@@ -114,4 +114,4 @@ members = [
   "crates/flow_utils_union_find",
   "crates/flow_watchman",
 ]
-resolver = "2"
+resolver = "3"
