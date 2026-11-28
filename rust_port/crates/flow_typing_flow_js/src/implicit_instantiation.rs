@@ -3229,24 +3229,40 @@ pub mod kit {
         t: &Type,
     ) -> Result<Type, FlowJsException> {
         let mut subst_map = BTreeMap::new();
+        // A bound or default may mention the type parameters before it, which are pinned by then.
+        let mut pinned: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
         for tparam in tparams.iter() {
             let targ_reason = instantiation_utils::implicit_type_argument::mk_targ_reason(
                 tparam,
                 reason_op,
                 reason_tapp,
             );
+            let subst_pinned = |cx: &mut Context<'cx>, t: &Type| {
+                type_subst::subst(
+                    cx,
+                    Some(unknown_use()),
+                    true,
+                    false,
+                    type_subst::Purpose::Normal,
+                    &pinned,
+                    t.dupe(),
+                )
+            };
+            let default = tparam.default.as_ref().map(|t| subst_pinned(cx, t));
+            let bound = subst_pinned(cx, &tparam.bound);
             let inferred = pin_without_bounds(
                 cx,
                 env,
                 &use_op,
                 tparam,
-                tparam.default.as_ref(),
-                &tparam.bound,
+                default.as_ref(),
+                &bound,
                 false,
                 false,
                 &targ_reason,
                 reason_op,
             )?;
+            pinned.insert(tparam.name.dupe(), inferred.dupe());
             let gt = GeneralizedTarg {
                 tparam: tparam.dupe(),
                 inferred: inferred.dupe(),

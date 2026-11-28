@@ -1536,6 +1536,24 @@ References:
              ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- poly_t_input.js:24:1
+
+Cannot cast `v5` to `empty` because `ReadonlyArray<Getter<interface {}>>` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   poly_t_input.js:24:1
+   24| v5 as empty; // error: ReadonlyArray ~> empty
+       ^^
+
+References:
+   poly_t_input.js:21:54
+   21| declare function g<T extends interface {}, G extends ReadonlyArray<Getter<T>>>(x: T, g: G): G;
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   poly_t_input.js:24:7
+   24| v5 as empty; // error: ReadonlyArray ~> empty
+             ^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------- rest_args.js:6:1
 
 Cannot cast `choose(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2045,4 +2063,4 @@ References:
 
 
 
-Found 127 errors
+Found 128 errors
