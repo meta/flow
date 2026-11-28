@@ -665,7 +665,9 @@ fn specialize_constructor<'cx>(
 /// object `link` it has just searched: up to `next`, with `link` added to the chain. A walk that
 /// has passed `link` before has gone around a cycle, and what lies beyond holds nothing it has
 /// not seen ([ChainAlternative]): it moves on to the alternatives it has left, as at the end of a
-/// chain, and with none left it ends without an answer, as a repeated constraint does.
+/// chain, and with none left it ends without an answer, as a repeated constraint does. So does a
+/// walk that passed `link` on an earlier chain and has alternatives left. Without any, it goes on
+/// up, since how the last chain ends decides how the walk ends.
 fn chain_next(
     chain: &Chain,
     link: ChainLink,
@@ -673,7 +675,7 @@ fn chain_next(
     next: &Type,
     alternatives_left: bool,
 ) -> Option<(Type, Chain)> {
-    if chain.contains(&link) {
+    if chain.contains(&link) || (alternatives_left && chain.passed(&link)) {
         alternatives_left.then(|| {
             (
                 Type::new(DefT(reason.dupe(), DefT::new(NullT))),
@@ -10653,7 +10655,7 @@ fn __flow_impl<'cx>(
                     lookup_action,
                     method_accessible,
                     ids,
-                    chain: _,
+                    chain,
                     ignore_dicts,
                 }),
             ),
@@ -10678,7 +10680,7 @@ fn __flow_impl<'cx>(
                         lookup_action: lookup_action.clone(),
                         method_accessible: *method_accessible,
                         ids: ids.dupe(),
-                        chain: next.chain.dupe(),
+                        chain: chain.resume(&next.chain),
                         ignore_dicts: *ignore_dicts,
                     }))),
                 ),
@@ -11218,7 +11220,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason: reason_ext,
                     targs: try_ts,
-                    chain: _,
+                    chain,
                     true_t: ext_l,
                     false_t: ext_u,
                 }),
@@ -11238,7 +11240,7 @@ fn __flow_impl<'cx>(
                         use_op: use_op.dupe(),
                         reason: reason_ext.dupe(),
                         targs: rest.into(),
-                        chain: next.chain.dupe(),
+                        chain: chain.resume(&next.chain),
                         true_t: ext_l.dupe(),
                         false_t: ext_u.dupe(),
                     }))),

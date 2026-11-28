@@ -2563,7 +2563,9 @@ pub struct LookupTData {
 /// means that the chain is cyclic: the walk still searches it, as a re-pointed copy of a base
 /// can carry properties of its own, but the rest of the chain holds nothing new. An alternative
 /// continues the chain it branched off from: the chain of an earlier alternative is not part of
-/// it.
+/// it. The walk also records what it passed on earlier chains, whose ancestors it has searched
+/// by the time it moves on to an alternative, as in a diamond (`interface I extends A, B`, where
+/// `A` and `B` both extend `X`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChainAlternative {
     pub t: Type,
@@ -2594,8 +2596,50 @@ impl ChainLink {
     }
 }
 
-/// The instances and objects a walk up a prototype chain has passed; see [ChainAlternative].
-pub type Chain = FlowOrdSet<ChainLink>;
+/// The instances and objects a walk up a prototype chain has passed, on the chain it is on and on
+/// any chain; see [ChainAlternative].
+#[derive(Debug, Clone, Dupe, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Chain {
+    on_chain: FlowOrdSet<ChainLink>,
+    passed: FlowOrdSet<ChainLink>,
+}
+
+impl Chain {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether `link` is on the chain the walk is on.
+    pub fn contains(&self, link: &ChainLink) -> bool {
+        self.on_chain.contains(link)
+    }
+
+    /// Whether the walk passed `link` on any chain.
+    pub fn passed(&self, link: &ChainLink) -> bool {
+        self.passed.contains(link)
+    }
+
+    pub fn insert(&mut self, link: ChainLink) {
+        self.passed.insert(link.clone());
+        self.on_chain.insert(link);
+    }
+
+    /// The chain of the alternative `alternative` for a walk that passed what `self` passed.
+    pub fn resume(&self, alternative: &Chain) -> Chain {
+        Chain {
+            on_chain: alternative.on_chain.dupe(),
+            passed: self.passed.dupe(),
+        }
+    }
+}
+
+impl FromIterator<ChainLink> for Chain {
+    fn from_iter<I: IntoIterator<Item = ChainLink>>(links: I) -> Self {
+        let mut chain = Chain::new();
+        links.into_iter().for_each(|link| chain.insert(link));
+        chain
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ArrRestTData {
