@@ -1068,6 +1068,45 @@ fn funt_to_funt_check_params_contravariant<'cx>(
     FlowJs::multiflow_subtype_with_env(cx, env, trace, use_op.dupe(), ureason, &args, ft1)
 }
 
+// The type of the argument at `index` that a rest param of type `rest_t`
+// receives, as a destructor of `rest_t`.
+pub(crate) fn rest_element_at(rest_t: &Type, index: usize) -> Destructor {
+    let index_t = Type::new(DefT(
+        type_util::reason_of_t(rest_t)
+            .dupe()
+            .replace_desc(VirtualReasonDesc::RNumberLit(index.to_string().into())),
+        DefT::new(SingletonNumT {
+            from_annot: true,
+            value: NumberLiteral(index as f64, index.to_string().into()),
+        }),
+    ));
+    Destructor::ElementType {
+        index_type: index_t,
+    }
+}
+
+// The type of the argument at `index` that a rest param of type `rest_t`
+// receives.
+pub(crate) fn rest_type_at_position<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    rest_t: &Type,
+    index: usize,
+) -> Result<Type, FlowJsException> {
+    FlowJs::mk_type_destructor_with_env(
+        cx,
+        env,
+        trace,
+        use_op.dupe(),
+        type_util::reason_of_t(rest_t),
+        rest_t,
+        &rest_element_at(rest_t, index),
+        eval::Id::generate_id(),
+    )
+}
+
 // TS-mode bivariant param-flow check used for method signatures: a
 // pairwise walk over their `subtyping_params` with `bivariant_param_flow`,
 // plus arity enforcement. Trailing ft1 params not provided by ft2 are
@@ -1091,38 +1130,6 @@ fn funt_to_funt_check_params_bivariant<'cx>(
     ft2: &flow_typing_type::type_::FunType,
     use_op: &UseOp,
 ) -> Result<(), FlowJsException> {
-    fn rest_type_at_position<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        use_op: &UseOp,
-        rest_t: &Type,
-        index: usize,
-    ) -> Result<Type, FlowJsException> {
-        let rest_reason = type_util::reason_of_t(rest_t);
-        let index_t = Type::new(DefT(
-            rest_reason
-                .dupe()
-                .replace_desc(VirtualReasonDesc::RNumberLit(index.to_string().into())),
-            DefT::new(SingletonNumT {
-                from_annot: true,
-                value: NumberLiteral(index as f64, index.to_string().into()),
-            }),
-        ));
-        FlowJs::mk_type_destructor_with_env(
-            cx,
-            env,
-            trace,
-            use_op.dupe(),
-            rest_reason,
-            rest_t,
-            &Destructor::ElementType {
-                index_type: index_t,
-            },
-            eval::Id::generate_id(),
-        )
-    }
-
     let lower_t = flow_js_utils::type_or_type_desc_for_error(lower);
     let upper_t = flow_js_utils::type_or_type_desc_for_error(upper);
     let concretize = |cx: &mut Context<'cx>, t: &Type| {

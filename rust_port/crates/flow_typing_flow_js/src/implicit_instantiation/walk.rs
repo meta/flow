@@ -6012,24 +6012,59 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// A function as a component: the config goes to its props, its first parameter, and what it
-    /// returns to what the component renders.
+    /// A function as a component: the config goes to its props, the first argument it receives,
+    /// and what it returns to what the component renders.
     fn walk_function_component<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
         lf: &FunType,
         uc: &ReactAbstractComponentTData,
     ) -> Result<(), FlowJsException> {
-        // Without parameters, the props are an exact empty object.
-        match lf.params.first() {
-            Some(props) => self.walk_to_slot(cx, &uc.config, &props.t, props.optional)?,
-            None => {
-                let reason = type_util::reason_of_t(&lf.return_t).dupe();
-                let props = obj_type::mk(ObjKind::Exact, cx, reason, ObjLiteral::NonLiteral);
-                self.walk(cx, &uc.config, &props)?
-            }
-        };
+        if let Some((props, optional)) = self.function_component_props(cx, &uc.config, lf)? {
+            self.walk_to_slot(cx, &uc.config, &props, optional)?;
+        }
         self.walk(cx, &lf.return_t, &uc.renders)
+    }
+
+    /// The props of a function component `f`, the first argument it receives, and whether they
+    /// may be omitted, as the config check reads them: its first parameter, also one that a tuple
+    /// rest parameter stands for (`subtyping_params`), or the element at 0 of its rest parameter.
+    /// Without parameters, the props are an exact empty object. `None` when the walk gives up on
+    /// `props` against a rest parameter whose element it can't evaluate.
+    fn function_component_props<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        props: &Type,
+        f: &FunType,
+    ) -> Result<Option<(Type, bool)>, FlowJsException> {
+        let (params, rest) = crate::subtyping_kit::subtyping_params(
+            cx,
+            &f.params,
+            f.rest_param.as_ref(),
+            |cx, t| self.concretize(cx, t),
+        )?;
+        match (params.first(), rest) {
+            (Some(param), _) => Ok(Some((param.t.dupe(), param.optional))),
+            (None, Some(FunRestParam(_, _, rest))) => {
+                let element = TypeDestructorT::new(TypeDestructorTInner(
+                    unknown_use(),
+                    type_util::reason_of_t(&rest).dupe(),
+                    Rc::new(crate::subtyping_kit::rest_element_at(&rest, 0)),
+                ));
+                match self.evaluate(cx, &rest, &element)? {
+                    Some(t) => Ok(Some((t, false))),
+                    None => {
+                        self.give_up(cx, "rest parameter", props, &rest)?;
+                        Ok(None)
+                    }
+                }
+            }
+            (None, None) => {
+                let reason = type_util::reason_of_t(&f.return_t).dupe();
+                let props = obj_type::mk(ObjKind::Exact, cx, reason, ObjLiteral::NonLiteral);
+                Ok(Some((props, false)))
+            }
+        }
     }
 
     /// A tuple with spreads (`items`, the side `lower` of the pair `l <: u`) against an array type
@@ -7819,7 +7854,12 @@ fn solve_targs_in_snapshot<'cx>(
                 let mut jsx_props = jsx_props.dupe();
                 let props = match component.deref() {
                     TypeInner::DefT(_, d) => match d.deref() {
-                        DefTInner::FunT(_, f) => f.params.first().map(|p| (p.t.dupe(), p.optional)),
+                        DefTInner::FunT(_, f) if f.params.is_empty() && f.rest_param.is_none() => {
+                            None
+                        }
+                        DefTInner::FunT(_, f) => {
+                            walker.function_component_props(cx, &jsx_props, f)?
+                        }
                         DefTInner::ReactAbstractComponentT(c) => Some((c.config.dupe(), false)),
                         DefTInner::ClassT(inner) => {
                             let instance = walker.normalize(cx, inner);

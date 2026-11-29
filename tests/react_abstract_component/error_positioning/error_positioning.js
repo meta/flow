@@ -27,8 +27,8 @@ const Component = fn<[{user: unknown}], _>(({user}) => (
 ));
 
 
-let RefetchContainer = HOC<any, _>(Component); // Error, mock is not a Component
-<RefetchContainer />; // Error, HOC rejected the component
+let RefetchContainer = HOC<any, _>(Component); // OK, the mock takes the props
+<RefetchContainer />; // Error, `user` is missing
 
 // This test makes sure that create element issues always point to callers of the
 // component instead of the defintion

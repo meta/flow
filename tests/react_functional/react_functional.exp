@@ -1,3 +1,36 @@
+Error ---------------------------------------------------------------------------------------------- rest_param.js:13:20
+
+Cannot create `PropsAndRest` element because in property `foo`: `0` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   rest_param.js:13:20
+   13| <PropsAndRest foo={0} />; // error: number ~> string
+                          ^ [1]
+
+References:
+   rest_param.js:9:17
+    9|   props: { foo: string },
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- rest_param.js:16:1
+
+Cannot cast `StringRest` to `React.ComponentType<{foo: string}>` because `{foo: string}` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   rest_param.js:16:1
+    16| StringRest as React.ComponentType<{ foo: string }>; // error: props ~> string
+        ^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:596:68
+   596|   declare export type ComponentType<in P extends {...}> = component(...P);
+                                                                           ^^^^^^ [1]
+   rest_param.js:15:51
+    15| declare const StringRest: (...args: ReadonlyArray<string>) => null;
+                                                          ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------------ test.js:6:2
 
 Cannot create `F` element because property `foo` is missing in `{}` [1] but exists in `{foo: string}` [2].
@@ -45,4 +78,4 @@ References:
 
 
 
-Found 3 errors
+Found 5 errors

@@ -37,6 +37,8 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::FieldData;
+use flow_typing_type::type_::FunRestParam;
+use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::ImplicitInstantiationTvarData;
 use flow_typing_type::type_::LookupAction;
@@ -87,6 +89,7 @@ use crate::flow_js::FlowJs;
 use crate::implicit_instantiation::generalize_singletons;
 use crate::natural_inference::has_ast_syntactic_hint;
 use crate::renders_kit;
+use crate::subtyping_kit;
 use crate::tvar_resolver;
 
 pub fn err_incompatible<'cx>(
@@ -353,6 +356,45 @@ fn add_optional_ref_prop_to_props<'cx>(
     Ok(())
 }
 
+// The props of a function component: the first argument it receives, which is
+// its first param or the first element of its rest param, and whether that
+// param is optional. A function that takes no arguments takes an exact empty
+// object.
+fn function_component_props<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    ft: &FunType,
+) -> Result<(Type, bool), FlowJsException> {
+    let (params, rest_param) =
+        subtyping_kit::subtyping_params(cx, &ft.params, ft.rest_param.as_ref(), |cx, t| {
+            FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                env,
+                type_util::reason_of_t(t),
+                t,
+            )
+        })?;
+    match (params.first(), rest_param) {
+        (Some(param), _) => Ok((param.t.dupe(), param.optional)),
+        (None, Some(FunRestParam(_, _, rest_t))) => {
+            let t =
+                subtyping_kit::rest_type_at_position(cx, env, trace, &unknown_use(), &rest_t, 0)?;
+            Ok((t, false))
+        }
+        (None, None) => {
+            let t = obj_type::mk(
+                ObjKind::Exact,
+                cx,
+                reason.dupe(),
+                ObjLiteral::of_literal(ft.literal),
+            );
+            Ok((t, false))
+        }
+    }
+}
+
 fn props_to_tout<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -376,29 +418,17 @@ fn props_to_tout<'cx>(
             //  Functional components.
             DefTInner::FunT(_, fun_t) => {
                 match fun_t.deref() {
-                    ft if ft.rest_param.is_none()
-                        && match &ft.type_guard {
-                            None => true,
-                            Some(tg) => tg.inferred,
-                        }
-                        && matches!(
-                            ft.effect_,
-                            ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect
-                        ) =>
+                    ft if match &ft.type_guard {
+                        None => true,
+                        Some(tg) => tg.inferred,
+                    } && matches!(
+                        ft.effect_,
+                        ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect
+                    ) =>
                     {
                         // Contravariance
-                        let t = ft
-                            .params
-                            .first()
-                            .map(|p| type_util::slot_value_t(&p.t, p.optional))
-                            .unwrap_or_else(|| {
-                                obj_type::mk(
-                                    ObjKind::Exact,
-                                    cx,
-                                    r.dupe(),
-                                    ObjLiteral::of_literal(ft.literal),
-                                )
-                            });
+                        let (t, optional) = function_component_props(cx, env, trace, r, ft)?;
+                        let t = type_util::slot_value_t(&t, optional);
                         FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, &tout)?;
                     }
                     _ => {
@@ -420,7 +450,6 @@ fn props_to_tout<'cx>(
                 let call_t = cx.find_call(id);
                 if let TypeInner::DefT(_, inner_def_t) = call_t.deref()
                     && let DefTInner::FunT(_, ft) = inner_def_t.deref()
-                    && ft.rest_param.is_none()
                     && match &ft.type_guard {
                         None => true,
                         Some(tg) => tg.inferred,
@@ -800,28 +829,13 @@ pub(super) fn run_with_env<'cx>(
                 // Stateless functional components.
                 DefTInner::FunT(_, fun_t) => {
                     match fun_t.deref() {
-                        ft if ft.rest_param.is_none()
-                            && matches!(
-                                ft.effect_,
-                                ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect
-                            ) =>
+                        ft if matches!(
+                            ft.effect_,
+                            ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect
+                        ) =>
                         {
                             // Contravariance
-                            let (t, optional) = ft
-                                .params
-                                .first()
-                                .map(|p| (p.t.dupe(), p.optional))
-                                .unwrap_or_else(|| {
-                                    (
-                                        obj_type::mk(
-                                            ObjKind::Exact,
-                                            cx,
-                                            r.dupe(),
-                                            ObjLiteral::of_literal(ft.literal),
-                                        ),
-                                        false,
-                                    )
-                                });
+                            let (t, optional) = function_component_props(cx, env, trace, r, ft)?;
                             FlowJs::rec_flow_with_env(
                                 cx,
                                 env,
@@ -863,7 +877,6 @@ pub(super) fn run_with_env<'cx>(
                     let call_t = cx.find_call(id);
                     if let TypeInner::DefT(_, inner_def_t) = call_t.deref()
                         && let DefTInner::FunT(_, ft) = inner_def_t.deref()
-                        && ft.rest_param.is_none()
                         && match &ft.type_guard {
                             None => true,
                             Some(tg) => tg.inferred,
