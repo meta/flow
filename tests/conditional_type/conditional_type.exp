@@ -1154,6 +1154,127 @@ References:
                                                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------- intersection_check_type.js:5:42
+
+Cannot assign `0` to `a2` because `0` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   intersection_check_type.js:5:42
+   5| const a2: C<{a: string} & {c: number}> = 0; // error
+                                               ^ [1]
+
+References:
+   intersection_check_type.js:5:11
+   5| const a2: C<{a: string} & {c: number}> = 0; // error
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- intersection_check_type.js:7:42
+
+Cannot assign `0` to `a4` because `0` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   intersection_check_type.js:7:42
+   7| const a4: C<{c: number} & {a: string}> = 0; // error
+                                               ^ [1]
+
+References:
+   intersection_check_type.js:7:11
+   7| const a4: C<{c: number} & {a: string}> = 0; // error
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:11:42
+
+Cannot assign `1` to `b2` because `1` [1] is incompatible with `0` [2]. [incompatible-type]
+
+   intersection_check_type.js:11:42
+   11| const b2: C<{a: string} & {b: string}> = 1; // error
+                                                ^ [1]
+
+References:
+   intersection_check_type.js:11:11
+   11| const b2: C<{a: string} & {b: string}> = 1; // error
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:16:28
+
+Cannot assign `0` to `e2` because `0` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   intersection_check_type.js:16:28
+   16| const e2: E<{a: string}> = 0; // error
+                                  ^ [1]
+
+References:
+   intersection_check_type.js:16:11
+   16| const e2: E<{a: string}> = 0; // error
+                 ^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:21:17
+
+Cannot assign `x` to `x2` because `1 | 0` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   intersection_check_type.js:21:17
+   21|   const x2: 1 = x; // error
+                       ^
+
+References:
+   intersection_check_type.js:19:18
+   19| function f<T>(x: C<{a: string} & T>, y: C<T & {c: number}>) {
+                        ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:21:13
+   21|   const x2: 1 = x; // error
+                   ^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:23:17
+
+Cannot assign `y` to `y2` because `1` [1] is incompatible with `0` [2]. [incompatible-type]
+
+   intersection_check_type.js:23:17
+   23|   const y2: 0 = y; // error
+                       ^
+
+References:
+   intersection_check_type.js:19:41
+   19| function f<T>(x: C<{a: string} & T>, y: C<T & {c: number}>) {
+                                               ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:23:13
+   23|   const y2: 0 = y; // error
+                   ^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:28:17
+
+Cannot assign `x` to `x2` because `1` [1] is incompatible with `0` [2]. [incompatible-type]
+
+   intersection_check_type.js:28:17
+   28|   const x2: 0 = x; // error
+                       ^
+
+References:
+   intersection_check_type.js:26:38
+   26| function g<T extends {c: number}>(x: C<{a: string} & T>) {
+                                            ^^^^^^^^^^^^^^^^^^ [1]
+   intersection_check_type.js:28:13
+   28|   const x2: 0 = x; // error
+                   ^ [2]
+
+
+Error --------------------------------------------------------------------------------- intersection_check_type.js:43:27
+
+Cannot assign `1` to `r2` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   intersection_check_type.js:43:27
+   43| const r2: RT<typeof ov> = 1; // error
+                                 ^ [1]
+
+References:
+   intersection_check_type.js:43:11
+   43| const r2: RT<typeof ov> = 1; // error
+                 ^^^^^^^^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- invalid_infer.js:2:10
 
 Invalid infer type declaration. `infer` declarations are only permitted in the `extends` clause of a conditional type.
@@ -2063,4 +2184,4 @@ References:
 
 
 
-Found 128 errors
+Found 136 errors

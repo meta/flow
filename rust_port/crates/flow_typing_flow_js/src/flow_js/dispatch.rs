@@ -482,6 +482,56 @@ pub(super) fn is_not_object<'cx>(
     })
 }
 
+/// The intersection `l` with its polymorphic members monomorphized, as the `PolyT ~> ConditionalT`
+/// rule does to a polymorphic check type; none when `l` has no polymorphic member.
+fn monomorphize_intersection_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    l: &Type,
+) -> Result<Option<Type>, FlowJsException> {
+    let IntersectionT(reason, rep) = l.deref() else {
+        return Ok(None);
+    };
+    let mut members = vec![];
+    let mut changed = false;
+    for t in rep.members_iter() {
+        let ts = helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
+        let member = match ts.as_slice() {
+            [concrete] => match concrete.deref() {
+                DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))) => {
+                    Some(implicit_instantiation::kit::run_monomorphize(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason_op,
+                        reason_tapp,
+                        Vec1::try_from_vec(tparams.to_vec())
+                            .expect("should have type parameters: a PolyT has at least one"),
+                        t_out,
+                    )?)
+                }
+                IntersectionT(..) => {
+                    monomorphize_intersection_members(cx, env, trace, use_op, reason_op, concrete)?
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        changed = changed || member.is_some();
+        members.push(member.unwrap_or_else(|| t.dupe()));
+    }
+    if !changed {
+        return Ok(None);
+    }
+    let mut members = members.into_iter();
+    let rep = rep.ident_map(|t| members.next().unwrap_or_else(|| t.dupe()));
+    Ok(Some(Type::new(IntersectionT(reason.dupe(), rep))))
+}
+
 /// The part of the member `t` of an intersection that has keys and values: `t` itself, the union
 /// of its possible types that are objects, or none.
 fn object_part_of_member<'cx>(
@@ -4231,7 +4281,9 @@ fn __flow_impl<'cx>(
                 speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
             }
         }
-        (IntersectionT(_, rep), _) => {
+        // A conditional type checks the whole intersection against its extends type: it
+        // distributes over unions only.
+        (IntersectionT(_, rep), _) if !matches!(u.deref(), ConditionalT(..)) => {
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
             // the specific branch that was selected. Therefore, we do not record
@@ -4878,8 +4930,9 @@ fn __flow_impl<'cx>(
                 })
                 .collect();
             let extends_t = subst(cx, extends_t.dupe());
-            // A member that is still a type parameter is known to satisfy the extends type in the
-            // true branch, which matters when the conditional type is kept abstract.
+            // A member that is still a type parameter, or an intersection, is known to satisfy the
+            // extends type in the true branch, which matters when the conditional type is kept
+            // abstract.
             let narrowed_true_t = type_util::narrow_tparam(l, extends_t.dupe()).map(|narrowed| {
                 flow_js_utils::mk_distributive_tparam_subst_fn(
                     cx,
@@ -4926,6 +4979,8 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
+            let check_t = monomorphize_intersection_members(cx, env, trace, use_op, reason, l)?
+                .unwrap_or_else(|| l.dupe());
             let result = implicit_instantiation::kit::run_conditional(
                 cx,
                 env,
@@ -4933,7 +4988,7 @@ fn __flow_impl<'cx>(
                 use_op.dupe(),
                 reason,
                 infer_tparams,
-                l,
+                &check_t,
                 extends_t,
                 true_t,
                 narrowed_true_t.as_ref(),

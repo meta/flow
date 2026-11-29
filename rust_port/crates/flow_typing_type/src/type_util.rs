@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::error_ref::ExpressionReferenceData;
@@ -3029,11 +3030,26 @@ pub fn reason_of_resolved_param(param: &crate::type_::ResolvedParam) -> &Reason 
 }
 
 /// The type parameter `t` where it is also known to satisfy `bound`, as in TypeScript: in the
-/// true branch of a conditional type that checks it.
+/// true branch of a conditional type that checks it. An intersection `t` gets `bound` as another
+/// member, as TypeScript does when a substitution type's base is not a type variable.
 pub fn narrow_tparam(t: &Type, bound: Type) -> Option<Type> {
     use crate::type_::DefTInner;
     use crate::type_::inter_rep;
 
+    if let TypeInner::IntersectionT(reason, rep) = t.deref() {
+        let members: Vec<Type> = rep
+            .members_iter()
+            .duped()
+            .chain(std::iter::once(bound))
+            .collect();
+        let [t0, t1, ts @ ..] = members.as_slice() else {
+            return None;
+        };
+        return Some(Type::new(TypeInner::IntersectionT(
+            reason.dupe(),
+            inter_rep::make(t0.dupe(), t1.dupe(), ts.into()),
+        )));
+    }
     let TypeInner::GenericT(
         deref!(GenericTData {
             reason,
