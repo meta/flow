@@ -2131,13 +2131,8 @@ pub(crate) mod scope {
             existing_binding: &BindingNode<'arena, 'ast>,
         ) {
             // Libraries may replace the JSX intrinsics wholesale by redeclaring
-            // React$JSXIntrinsicElements. They may also widen the user-visible string attributes of
-            // the React DOM intrinsics by redeclaring ReactDOM$UserVisibleString (see lib/react.js).
-            if in_global_scope
-                && name != "React$JSXIntrinsicElements"
-                && name != "ReactDOM$UserVisibleString"
-                && !legal
-            {
+            // React$JSXIntrinsicElements.
+            if in_global_scope && name != "React$JSXIntrinsicElements" && !legal {
                 let override_binding_loc = loc_of_binding(existing_binding);
                 tbls.additional_errors
                     .push(signature_error::BindingValidation::NameOverride {
