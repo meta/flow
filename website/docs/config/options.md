@@ -552,8 +552,8 @@ Then Flow resolves `"exports"` entries using the `import` and `node` conditions.
 
 Type: `string`
 
-By default, Flow will look in directories named `node_modules` for node modules.
-You can configure this behavior with this option.
+By default, Flow looks in directories named `node_modules` for packages.
+Setting this option replaces that default.
 
 For example, if you do:
 
@@ -565,6 +565,13 @@ module.system.node.resolve_dirname=custom_node_modules
 
 Then Flow will look in directories named `node_modules` or
 `custom_node_modules`.
+
+By default, Flow does not report type errors in directories with these names
+(`node_modules` in the default configuration). Set `node_modules_errors=true`
+to report those type errors.
+
+For aliases to your own source files, use [`module.name_mapper`](#toc-module-name-mapper)
+instead of adding your source directory to this list.
 
 > **Note:** you can specify `module.system.node.resolve_dirname` multiple times
 
