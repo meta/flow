@@ -232,8 +232,8 @@ can wrap it in `new Number(...))` to turn it into an object and attempt to use i
                    ^ [1]
 
 References:
-   <BUILTINS>/misc.js:271:11
-   271| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:279:11
+   279| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

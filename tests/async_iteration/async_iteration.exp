@@ -83,69 +83,6 @@ References:
                    ^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- iterator_object.js:7:1
-
-Cannot cast `gen()` to `AsyncIteratorObject<number | string, string | void, true>` because in type argument `T` [1]:
-`string` [2] is incompatible with `number` [3]. [incompatible-type]
-
-   iterator_object.js:7:1
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-        ^^^^^
-
-References:
-   <BUILTINS>/lib.esnext.disposable.js:193:31
-   193| interface AsyncIteratorObject<T, TReturn, TNext> extends AsyncDisposable {
-                                      ^ [1]
-   iterator_object.js:7:39
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-                                              ^^^^^^ [2]
-   iterator_object.js:1:39
-     1| async function* gen(): AsyncGenerator<number, string, boolean> {
-                                              ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------- iterator_object.js:7:1
-
-Cannot cast `gen()` to `AsyncIteratorObject<number | string, string | void, true>` because in type argument
-`TReturn` [1]: `void` [2] is incompatible with `string` [3]. [incompatible-type]
-
-   iterator_object.js:7:1
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-        ^^^^^
-
-References:
-   <BUILTINS>/lib.esnext.disposable.js:193:34
-   193| interface AsyncIteratorObject<T, TReturn, TNext> extends AsyncDisposable {
-                                         ^^^^^^^ [1]
-   iterator_object.js:7:56
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-                                                               ^^^^ [2]
-   iterator_object.js:1:47
-     1| async function* gen(): AsyncGenerator<number, string, boolean> {
-                                                      ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------- iterator_object.js:7:1
-
-Cannot cast `gen()` to `AsyncIteratorObject<number | string, string | void, true>` because in type argument `TNext` [1]:
-`boolean` [2] is incompatible with `true` [3]. [incompatible-type]
-
-   iterator_object.js:7:1
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-        ^^^^^
-
-References:
-   <BUILTINS>/lib.esnext.disposable.js:193:43
-   193| interface AsyncIteratorObject<T, TReturn, TNext> extends AsyncDisposable {
-                                                  ^^^^^ [1]
-   iterator_object.js:1:55
-     1| async function* gen(): AsyncGenerator<number, string, boolean> {
-                                                              ^^^^^^^ [2]
-   iterator_object.js:7:62
-     7| gen() as AsyncIteratorObject<number | string, string | void, true>; // ERROR: invariant type parameters
-                                                                     ^^^^ [3]
-
-
 Error ------------------------------------------------------------------------------------------- iterator_object.js:8:1
 
 Cannot cast `gen()` to `AsyncIteratorObject<number, number, boolean>` because in type argument `TReturn` [1]:
@@ -156,9 +93,9 @@ Cannot cast `gen()` to `AsyncIteratorObject<number, number, boolean>` because in
         ^^^^^
 
 References:
-   <BUILTINS>/lib.esnext.disposable.js:193:34
-   193| interface AsyncIteratorObject<T, TReturn, TNext> extends AsyncDisposable {
-                                         ^^^^^^^ [1]
+   <BUILTINS>/misc.js:249:42
+   249| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
+                                                 ^^^^^^^ [1]
    iterator_object.js:1:47
      1| async function* gen(): AsyncGenerator<number, string, boolean> {
                                                       ^^^^^^ [2]
@@ -298,8 +235,8 @@ Cannot cast `result.value` to `string` because `unknown` [1] is incompatible wit
             ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:443:34
-   443| interface AsyncGenerator<out T = unknown, out TReturn = any, in TNext = any> {}
+   <BUILTINS>/misc.js:451:34
+   451| interface AsyncGenerator<out T = unknown, out TReturn = any, in TNext = any> {}
                                          ^^^^^^^ [1]
    typescript_generator.js:20:21
     20|     result.value as string; // ERROR: unknown default yield
@@ -472,4 +409,4 @@ References:
 
 
 
-Found 24 errors
+Found 21 errors
