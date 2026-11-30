@@ -2210,7 +2210,10 @@ fn __flow_impl<'cx>(
         // distribute over them.
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
-                && !matches!(u.deref(), ReposLowerT { .. } | ResolveUnionT(..))
+                && !matches!(
+                    u.deref(),
+                    ReposLowerT { .. } | ResolveUnionT(..) | ObjKitT(..)
+                )
                 && match u.deref() {
                     ConditionalT(
                         deref!(ConditionalTData {
