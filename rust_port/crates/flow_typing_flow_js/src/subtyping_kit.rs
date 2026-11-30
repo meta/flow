@@ -5472,50 +5472,21 @@ pub fn rec_sub_t<'cx>(
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &ft.return_t, renders)
         }
 
-        // Object Component ~> AbstractComponent
-        #[rustfmt::skip]
+        // A callable component's props and render output must use the same
+        // instantiation of its call signature.
         (
-            DefT(reasonl, deref!(ObjT(deref!(ObjType { call_t: Some(call_t), .. })))),
-            DefT(reasonu, deref!(ReactAbstractComponentT(deref!(ReactAbstractComponentTData {
-                config, renders, component_kind: ComponentKind::Structural,
-            })))),
-        ) => {
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                l,
-                &UseT::new(ReactKitT(Box::new(ReactKitTData {
-                    use_op: use_op.dupe(),
-                    reason: reasonl.dupe(),
-                    tool: Box::new(react::Tool::<Cx>::ConfigCheck {
-                        props: config.dupe(),
-                    }),
+            DefT(reasonl, lower_def),
+            DefT(
+                _,
+                deref!(ReactAbstractComponentT(deref!(ReactAbstractComponentTData {
+                    component_kind: ComponentKind::Structural,
+                    ..
                 }))),
-            )?;
-            // Ensure the callable signature's return type is compatible with the rendered element (renders). We
-            // do this by flowing it to (...empty): renders
-            let funtype = mk_functiontype(
-                reasonu.dupe(),
-                None,
-                None,
-                vec![],
-                Some(FunRestParam(
-                    None,
-                    reasonu.loc().dupe(),
-                    empty_t::why(reasonu.dupe()),
-                )),
-                reasonl.dupe(),
-                flow_common::error_ref::FunctionReferenceKind::FunctionType,
-                None,
-                renders.dupe(),
-            );
-            let mixed = mixed_t::why(reasonu.dupe());
-            let call_t = cx.find_call(*call_t);
-            let fun_t = Type::new(DefT(
-                reasonu.dupe(),
-                DefT::new(FunT(mixed, Rc::new(funtype))),
-            ));
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &call_t, &fun_t)
+            ),
+        ) if let Some(id) = lower_def.callable_object_signature() => {
+            let call = cx.find_call(id);
+            let call = type_util::mod_reason_of_t(&|_| reasonl.dupe(), &call);
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &call, u)
         }
         // AbstractComponent ~> AbstractComponent
         #[rustfmt::skip]

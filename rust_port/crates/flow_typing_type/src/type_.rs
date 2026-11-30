@@ -531,6 +531,20 @@ pub enum DefTInner {
     },
 }
 
+impl DefTInner {
+    pub fn callable_object_signature(&self) -> Option<i32> {
+        match self {
+            Self::ObjT(obj) => obj.call_t,
+            Self::InstanceT(instance)
+                if matches!(instance.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
+            {
+                instance.inst.inst_call_t
+            }
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UniqueSymbolTData {
     pub symbol: SymbolID,

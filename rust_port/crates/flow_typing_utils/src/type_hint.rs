@@ -1126,8 +1126,8 @@ fn instantiate_component<'cx>(
                     t_out.dupe(),
                 ))
             }
-            DefTInner::ObjT(obj) if let Some(id) = obj.call_t.as_ref() => {
-                let call_fn = cx.find_call(*id);
+            callable if let Some(id) = callable.callable_object_signature() => {
+                let call_fn = cx.find_call(id);
                 let is_poly_fun = matches!(
                     call_fn.deref(),
                     TypeInner::DefT(_, inner_def)

@@ -1,3 +1,21 @@
+Error ------------------------------------------------------------------------------------- callable_interfaces.js:30:70
+
+Cannot assign `EchoComponent` to `inconsistent` because `React.Node` [1] does not render `First` [2].
+[incompatible-type]
+
+   callable_interfaces.js:30:70
+   30| const inconsistent: component(value: renders Second) renders First = EchoComponent; // error
+                                                                            ^^^^^^^^^^^^^
+
+References:
+   callable_interfaces.js:30:38
+   30| const inconsistent: component(value: renders Second) renders First = EchoComponent; // error
+                                            ^^^^^^^^^^^^^^ [1]
+   callable_interfaces.js:30:54
+   30| const inconsistent: component(value: renders Second) renders First = EchoComponent; // error
+                                                            ^^^^^^^^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------- generic_inference.js:8:1
 
 Cannot cast `viaComponentProps(...).name` to `number` because `string` [1] is incompatible with `number` [2].
@@ -73,4 +91,4 @@ References:
 
 
 
-Found 4 errors
+Found 5 errors

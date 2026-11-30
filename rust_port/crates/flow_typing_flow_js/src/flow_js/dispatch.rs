@@ -5869,13 +5869,7 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&t_, &new_u))?;
         }
         (
-            DefT(
-                r,
-                deref!(ObjT(deref!(ObjType {
-                    call_t: Some(id),
-                    ..
-                }))),
-            ),
+            DefT(r, callable_def),
             ReactKitT(
                 deref!(ReactKitTData {
                     use_op: _,
@@ -5887,10 +5881,11 @@ fn __flow_impl<'cx>(
                     ),
                 }),
             ),
-        ) if {
-            let found = cx.find_call(id.dupe());
-            match found.deref() {
-                #[rustfmt::skip]
+        ) if let Some(id) = callable_def.callable_object_signature()
+            && {
+                let found = cx.find_call(id);
+                match found.deref() {
+                    #[rustfmt::skip]
                 DefT(_, deref!(PolyT(deref!(PolyTData {
                     t_out: deref!(DefT(_, deref!(FunT(_, _)))), ..
                 })))) => {
@@ -5898,9 +5893,9 @@ fn __flow_impl<'cx>(
                     rec_flow(cx, env, trace, (&fun_t_repos, u))?;
                     true
                 }
-                _ => false,
-            }
-        } => {}
+                    _ => false,
+                }
+            } => {}
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))),
             ReactKitT(

@@ -445,8 +445,8 @@ fn props_to_tout<'cx>(
                 }
                 Ok(())
             }
-            DefTInner::ObjT(obj_t) if obj_t.call_t.is_some() => {
-                let id = obj_t.call_t.unwrap();
+            // Functional components represented by a callable object or interface.
+            def if let Some(id) = def.callable_object_signature() => {
                 let call_t = cx.find_call(id);
                 if let TypeInner::DefT(_, inner_def_t) = call_t.deref()
                     && let DefTInner::FunT(_, ft) = inner_def_t.deref()
@@ -871,9 +871,8 @@ pub(super) fn run_with_env<'cx>(
                         }
                     }
                 }
-                // Functional components, again. This time for callable `ObjT`s.
-                DefTInner::ObjT(obj_t) if obj_t.call_t.is_some() => {
-                    let id = obj_t.call_t.unwrap();
+                // Functional components represented by a callable object or interface.
+                def if let Some(id) = def.callable_object_signature() => {
                     let call_t = cx.find_call(id);
                     if let TypeInner::DefT(_, inner_def_t) = call_t.deref()
                         && let DefTInner::FunT(_, ft) = inner_def_t.deref()

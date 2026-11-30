@@ -2487,20 +2487,13 @@ impl<'e> Walker<'e> {
                 let (lf, uc) = (lf.dupe(), uc.dupe());
                 self.walk_function_component(cx, &lf, uc)
             }
-            (DefTInner::ObjT(lo), DefTInner::ReactAbstractComponentT(uc))
+            // A callable object or interface uses the same inference as its call signature.
+            (lower_def, DefTInner::ReactAbstractComponentT(uc))
                 if matches!(uc.component_kind, ComponentKind::Structural)
-                    && let Some(id) = lo.call_t =>
+                    && let Some(id) = lower_def.callable_object_signature() =>
             {
                 let call = cx.find_call(id);
-                let call = self.resolve(cx, &call);
-                let uc = uc.dupe();
-                match call.deref() {
-                    TypeInner::DefT(_, d) if let DefTInner::FunT(_, lf) = d.deref() => {
-                        let lf = lf.dupe();
-                        self.walk_function_component(cx, &lf, uc)
-                    }
-                    _ => Ok(()),
-                }
+                self.walk(cx, &call, u)
             }
             // A class as a component: the config goes to the config of the class (its props, with
             // the default props optional), and what `render` returns to what the component
