@@ -146,9 +146,9 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:31:12
    31|     done?: false;
                   ^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:40:74
-   40| type IteratorResult<out T, out TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
-                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/lib.es2015.iterable.js:40:66
+   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------- iterator_result.js:23:16
@@ -199,9 +199,9 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:36:11
    36|     done: true;
                  ^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:40:49
-   40| type IteratorResult<out T, out TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
-                                                       ^^^^^^^^^^^^^^^^^^^^^^ [4]
+   <BUILTINS>/lib.es2015.iterable.js:40:41
+   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+                                               ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- map.js:14:10
