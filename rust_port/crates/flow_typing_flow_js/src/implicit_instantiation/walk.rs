@@ -611,7 +611,7 @@ struct Walker<'e> {
     seen: BTreeMap<(usize, usize), (Type, Type)>,
     /// The changes to `seen` in order, so that a snapshot is restored by undoing those made since.
     seen_log: Vec<SeenChange>,
-    mentions_cache: std::cell::RefCell<BTreeMap<usize, (Type, bool)>>,
+    markers_cache: std::cell::RefCell<BTreeMap<usize, (Type, BTreeSet<SubstName>)>>,
     /// The pairs walked so far, including those of walks that were undone.
     steps: usize,
     /// Whether an invariant position records a lower and an upper bound rather than an exact one.
@@ -751,10 +751,9 @@ struct Snapshot {
 /// members (often a large library class) are not visited.
 struct MarkerVisitor<'a> {
     names: &'a BTreeMap<SubstName, Bounds>,
-    /// For `mentions`, which stops at the first marker: whether each type visited mentions one.
-    cache: Option<&'a mut BTreeMap<usize, (Type, bool)>>,
+    /// The markers of each type visited.
+    cache: &'a mut BTreeMap<usize, (Type, BTreeSet<SubstName>)>,
     found: BTreeSet<SubstName>,
-    mentions: bool,
 }
 
 impl MarkerVisitor<'_> {
@@ -770,21 +769,23 @@ impl MarkerVisitor<'_> {
 
 impl TypeVisitor<()> for MarkerVisitor<'_> {
     fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), t: &Type) {
-        if let Some(cache) = &self.cache {
-            if self.mentions {
-                return;
-            }
-            if let Some((_, found)) = cache.get(&addr(t)) {
-                self.mentions = *found;
-                return;
-            }
+        // A marker of an undone walk is no longer one.
+        if let Some((_, markers)) = self.cache.get(&addr(t)) {
+            let names = self.names;
+            self.found.extend(
+                markers
+                    .iter()
+                    .filter(|name| names.contains_key(*name))
+                    .duped(),
+            );
+            return;
         }
+        let outer = std::mem::take(&mut self.found);
         match t.deref() {
             TypeInner::GenericT(deref!(GenericTData { name, .. }))
                 if self.names.contains_key(name) =>
             {
                 self.found.insert(name.dupe());
-                self.mentions = true;
             }
             TypeInner::DefT(_, d)
                 if let DefTInner::InstanceT(i) = d.deref()
@@ -821,10 +822,9 @@ impl TypeVisitor<()> for MarkerVisitor<'_> {
             }
             _ => type_visitor::type_default(self, cx, pole, (), t),
         }
-        // Unless a marker was found, the whole of `t` was visited.
-        if let Some(cache) = &mut self.cache {
-            cache.insert(addr(t), (t.dupe(), self.mentions));
-        }
+        let markers = std::mem::replace(&mut self.found, outer);
+        self.found.extend(markers.iter().duped());
+        self.cache.insert(addr(t), (t.dupe(), markers));
     }
 }
 
@@ -877,7 +877,7 @@ impl<'e> Walker<'e> {
             depth: 0,
             seen: BTreeMap::new(),
             seen_log: Vec::new(),
-            mentions_cache: std::cell::RefCell::new(BTreeMap::new()),
+            markers_cache: std::cell::RefCell::new(BTreeMap::new()),
             steps: 0,
             soft_exact: false,
             expand_cache: std::cell::RefCell::new(BTreeMap::new()),
@@ -1020,36 +1020,22 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// The markers that occur in `t`.
+    /// The markers that occur in `t`. Each type visited is remembered with its markers, so that
+    /// the walk, which asks again at every level, visits each type once.
     fn markers_in<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> BTreeSet<SubstName> {
-        if !self.mentions(cx, t) {
-            return BTreeSet::new();
-        }
+        let mut cache = self.markers_cache.borrow_mut();
         let mut visitor = MarkerVisitor {
             names: &self.vars,
-            cache: None,
+            cache: &mut cache,
             found: BTreeSet::new(),
-            mentions: false,
         };
         visitor.type_(cx, Polarity::Positive, (), t);
         visitor.found
     }
 
-    /// Whether `t` mentions a marker. Each type the check visits is remembered, so that the walk,
-    /// which asks again at every level, visits each type once.
+    /// Whether `t` mentions a marker.
     fn mentions<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
-        if let Some((_, found)) = self.mentions_cache.borrow().get(&addr(t)) {
-            return *found;
-        }
-        let mut cache = self.mentions_cache.borrow_mut();
-        let mut visitor = MarkerVisitor {
-            names: &self.vars,
-            cache: Some(&mut cache),
-            found: BTreeSet::new(),
-            mentions: false,
-        };
-        visitor.type_(cx, Polarity::Positive, (), t);
-        visitor.mentions
+        !self.markers_in(cx, t).is_empty()
     }
 
     /// A bound as subtyping would see it: a `this`-abstracted instance is fixed first.
