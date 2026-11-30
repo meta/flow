@@ -234,6 +234,7 @@ Flags: --pretty
       "name":"CSSProperties",
       "type":"type CSSProperties = React$CSS.Properties<string | number>"
     },
+    {"name":"CacheSignal","type":"interface CacheSignal"},
     {
       "name":"CanvasHTMLAttributes",
       "type":"type CanvasHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -786,6 +787,20 @@ Flags: --pretty
     {
       "name":"VideoHTMLAttributes",
       "type":"type VideoHTMLAttributes<T> = React.HTMLAttributes<T>"
+    },
+    {
+      "name":"ViewTransitionClass",
+      "type":"type ViewTransitionClass = React.ViewTransitionClassPerType | React.ViewTransitionClassPerType[string]"
+    },
+    {
+      "name":"ViewTransitionClassPerType",
+      "type":"type ViewTransitionClassPerType = {[transitionType: string]: string, default: string}"
+    },
+    {"name":"ViewTransitionInstance","type":"interface ViewTransitionInstance"},
+    {"name":"ViewTransitionProps","type":"interface ViewTransitionProps"},
+    {
+      "name":"ViewTransitionPseudoElement",
+      "type":"interface ViewTransitionPseudoElement"
     },
     {
       "name":"WeakValidationMap",

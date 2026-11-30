@@ -1600,8 +1600,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -1710,8 +1710,8 @@ Cannot call `React.useDebugValue` because property `useDebugValue` is missing in
                                       ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -1976,8 +1976,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -1990,8 +1990,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2004,8 +2004,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2018,8 +2018,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2032,8 +2032,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2046,8 +2046,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2060,8 +2060,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2074,8 +2074,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2088,8 +2088,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2495,5 +2495,122 @@ References:
                                                  ^^^^^^^^^^^^^^^^ [3]
 
 
+Error -------------------------------------------------------------------------------- view_transition_and_cache.js:9:24
 
-Found 135 errors
+Cannot create `ViewTransition` element because in property `enter`: [incompatible-type]
+ - Either property `default` is missing in object literal [1] but exists in `React.ViewTransitionClassPerType` [2].
+ - Or object literal [1] is incompatible with `string` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   view_transition_and_cache.js:9:24
+      9| <ViewTransition enter={{navigation: 'slide'}} />; // ERROR: `default` is required
+                                ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   <BUILTINS>/react.js:1971:30
+   1971|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:1969:31
+   1969|     [transitionType: string]: string,
+                                       ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------- view_transition_and_cache.js:10:29
+
+Cannot create `React.ViewTransition` element because in property `exit`: [incompatible-type]
+ - Either `42` [1] is incompatible with `string` [2].
+ - Or `42` [1] is incompatible with `React.ViewTransitionClassPerType` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   view_transition_and_cache.js:10:29
+     10| <React.ViewTransition exit={42} />; // ERROR: invalid class
+                                     ^^ [1]
+
+References:
+   <BUILTINS>/react.js:1969:31
+   1969|     [transitionType: string]: string,
+                                       ^^^^^^ [2]
+   <BUILTINS>/react.js:1971:30
+   1971|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------- view_transition_and_cache.js:21:22
+
+Cannot create `ViewTransition` element because in property `ref`: [incompatible-type]
+ - Either in the return value > the return value: `42` [1] is incompatible with `undefined` [2].
+ - Or in the return value: `() => 42` [3] is incompatible with `void` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   view_transition_and_cache.js:21:22
+     21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
+                              ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   view_transition_and_cache.js:21:40
+     21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
+                                                ^^ [1]
+   <BUILTINS>/react.js:1985:69
+   1985|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+                                                                             ^^^^^^^^^ [2]
+   view_transition_and_cache.js:21:34
+     21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
+                                          ^^^^^^^^ [3]
+   <BUILTINS>/react.js:1985:55
+   1985|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+                                                               ^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------- view_transition_and_cache.js:27:19
+
+Cannot call `addTransitionType` with `42` bound to `type` because `42` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   view_transition_and_cache.js:27:19
+     27| addTransitionType(42); // ERROR
+                           ^^ [1]
+
+References:
+   <BUILTINS>/react.js:1872:46
+   1872|     declare function addTransitionType(type: string): void;
+                                                      ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- view_transition_and_cache.js:31:8
+
+Cannot call `lookup` with `42` bound to `key` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   view_transition_and_cache.js:31:8
+   31| lookup(42); // ERROR
+              ^^ [1]
+
+References:
+   view_transition_and_cache.js:29:28
+   29| const lookup = cache((key: string) => key.length);
+                                  ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- view_transition_and_cache.js:32:7
+
+Cannot call `cache` because in type argument `CachedFunction`: `number` [1], a primitive, cannot be used as a subtype of
+`Function` [2]. You can wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an
+interface. [incompatible-type]
+
+   view_transition_and_cache.js:32:7
+     32| cache(42); // ERROR
+               ^^ [1]
+
+References:
+   <BUILTINS>/react.js:1873:51
+   1873|     declare function cache<CachedFunction extends Function>(fn: CachedFunction): CachedFunction;
+                                                           ^^^^^^^^ [2]
+
+
+
+Found 141 errors

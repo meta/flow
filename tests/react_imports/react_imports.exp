@@ -111,8 +111,8 @@ Cannot get `React.Missing` because property `Missing` is missing in `...` [1]. [
                        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1868:26
-   1868|   declare export default typeof React;
+   <BUILTINS>/react.js:1883:26
+   1883|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 

@@ -44,8 +44,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:1887:29
-   1887|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:1914:29
+   1914|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -58,8 +58,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:1921:32
-   1921|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:1948:32
+   1948|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 

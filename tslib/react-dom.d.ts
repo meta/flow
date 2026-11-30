@@ -2313,4 +2313,18 @@ declare namespace React {
             view: React.SVGProps<SVGViewElement>;
         }
     }
+
+    // Renderer additions from @types/react-dom 19.3.0.
+    interface CacheSignal extends AbortSignal {}
+
+    interface ViewTransitionPseudoElement extends Animatable {
+        getComputedStyle: () => CSSStyleDeclaration;
+    }
+
+    interface ViewTransitionInstance {
+        group: ViewTransitionPseudoElement;
+        imagePair: ViewTransitionPseudoElement;
+        old: ViewTransitionPseudoElement;
+        new: ViewTransitionPseudoElement;
+    }
 }
