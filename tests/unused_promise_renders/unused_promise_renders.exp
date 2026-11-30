@@ -1,0 +1,20 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:10:1
+
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   10| node(); // error: a React.Node may be a promise
+       ^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:11:1
+
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   11| passthrough<Promise<null>>(Promise.resolve(null)); // error: the render payload is a promise
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 2 errors

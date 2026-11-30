@@ -1,0 +1,9 @@
+[libs]
+react-node.js
+
+[lints]
+unused-promise=error
+
+[options]
+all=true
+builtin_lib=core-only

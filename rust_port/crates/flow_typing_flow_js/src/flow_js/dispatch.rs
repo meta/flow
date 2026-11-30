@@ -1245,6 +1245,25 @@ fn __flow_impl<'cx>(
         {
             collector.add(l.dupe());
         }
+        // Inspect the actual structural render type for a discarded promise. Exiting through
+        // `React.Node` would invent a possible promise even when the payload is just `any`.
+        (
+            DefT(
+                _,
+                deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
+                    renders_variant: RendersVariant::RendersNormal,
+                    renders_structural_type,
+                }))),
+            ),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck,
+                    ..
+                }),
+            ),
+        ) => {
+            rec_flow(cx, env, trace, (renders_structural_type, u))?;
+        }
         (UnionT(_, urep), ConcretizeT(..)) => {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
