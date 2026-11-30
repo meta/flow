@@ -58,6 +58,7 @@ use flow_env_builder::invalidation_api;
 use flow_env_builder::provider_api;
 use flow_env_builder::refinement_key;
 use flow_env_builder::ssa_val;
+use flow_parser::ast;
 use flow_parser::ast::IdentifierInner;
 use flow_parser::ast::expression::ArgList;
 use flow_parser::ast::expression::CallTypeArgs;
@@ -3727,21 +3728,31 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let ploc = expr.loc().dupe();
 
         match expr {
-            Pattern::Object { inner, .. } => {
+            Pattern::Object { loc: _, inner } => {
+                let ast::pattern::Object {
+                    properties,
+                    annot,
+                    optional: _,
+                    comments: _,
+                } = inner.as_ref();
                 self.env_state.write_entries.insert(
                     env_api::EnvKey::new(env_api::DefLocType::PatternLoc, ploc.dupe()),
                     env_api::EnvEntry::AssigningWrite(VirtualReason::new(None, ploc.dupe())),
                 );
 
-                for prop in inner.properties.iter() {
+                for prop in properties.iter() {
                     match prop {
                         Property::RestElement(rest) => {
                             self.pattern_object_rest_property(kind, rest)?;
                         }
                         Property::NormalProperty(prop_inner) => {
-                            let key = &prop_inner.key;
-                            let pattern = &prop_inner.pattern;
-                            let default = &prop_inner.default;
+                            let ast::pattern::object::NormalProperty {
+                                loc: _,
+                                key,
+                                pattern,
+                                default,
+                                shorthand: _,
+                            } = prop_inner;
 
                             fn handle_prop_with_name<Cx: Context, Fl: Flow<Cx = Cx>>(
                                 this: &mut NameResolver<'_, Cx, Fl>,
@@ -3772,17 +3783,23 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
                                 match pattern {
                                     Pattern::Identifier {
-                                        inner: id_inner, ..
+                                        loc: _,
+                                        inner: id_inner,
                                     } => {
-                                        let id_loc = id_inner.name.loc.dupe();
-                                        let id_name = &id_inner.name.name;
+                                        let ast::pattern::Identifier {
+                                            name,
+                                            annot,
+                                            optional: _,
+                                        } = id_inner.as_ref();
+                                        let id_loc = name.loc.dupe();
+                                        let id_name = &name.name;
                                         this.recursively_record_member_read(&acc);
                                         match this.get_val_of_expression(&acc) {
                                             None => {
                                                 this.pattern(kind, pattern)?;
                                             }
                                             Some(refined_v) => {
-                                                this.type_annotation_hint(&id_inner.annot)?;
+                                                this.type_annotation_hint(annot)?;
                                                 let write_kind = variable_declaration_binding_kind_to_pattern_write_kind(kind);
                                                 let refined_v = refined_v.dupe();
                                                 this.bind_pattern_identifier_customized(
@@ -3801,7 +3818,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                             }
                                         }
                                     }
-                                    _ => {
+                                    Pattern::Object { loc: _, inner: _ }
+                                    | Pattern::Array { loc: _, inner: _ }
+                                    | Pattern::Expression { loc: _, inner: _ } => {
                                         this.binding_pattern_track_object_destructuring(
                                             kind, acc, pattern,
                                         )?;
@@ -3857,14 +3876,17 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     }
                 }
 
-                self.with_current_pattern_bindings(expr, |this| {
-                    this.type_annotation_hint(&inner.annot)
-                })?;
+                self.with_current_pattern_bindings(expr, |this| this.type_annotation_hint(annot))?;
             }
-            Pattern::Identifier { inner, .. } => {
-                self.pattern_identifier_with_annot_check(kind, ploc, &inner.name, &inner.annot)?;
+            Pattern::Identifier { loc: _, inner } => {
+                let ast::pattern::Identifier {
+                    name,
+                    annot,
+                    optional: _,
+                } = inner.as_ref();
+                self.pattern_identifier_with_annot_check(kind, ploc, name, annot)?;
             }
-            Pattern::Array { .. } | Pattern::Expression { .. } => {
+            Pattern::Array { loc: _, inner: _ } | Pattern::Expression { loc: _, inner: _ } => {
                 self.pattern(kind, expr)?;
             }
         }
@@ -4698,10 +4720,15 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     where
         F: FnMut(&mut Self, &'ast B) -> Result<(), AbruptCompletion>,
     {
-        let pattern = &case.pattern;
-        let body = &case.body;
-        let guard = &case.guard;
-        let case_match_root_loc = &case.case_match_root_loc;
+        let ast::match_::Case {
+            loc: _,
+            pattern,
+            body,
+            guard,
+            comments: _,
+            invalid_syntax: _,
+            case_match_root_loc,
+        } = case;
 
         let env0 = self.env_snapshot();
 
@@ -4803,11 +4830,17 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
         fn bindings_of_rest(bindings: &mut BindingsMap, rest: &Option<RestPattern<ALoc, ALoc>>) {
             if let Some(RestPattern {
+                loc: _,
                 argument: Some((_, binding)),
-                ..
+                comments: _,
             }) = rest
             {
-                add_binding(binding.kind, &binding.id, bindings);
+                let ast::match_pattern::BindingPattern {
+                    id,
+                    kind,
+                    comments: _,
+                } = binding;
+                add_binding(*kind, id, bindings);
             }
         }
 
@@ -5040,12 +5073,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         non_binding_leaves.insert(loc.dupe());
                     }
                     MatchPattern::UnaryPattern { loc, inner } => {
-                        let (_, ref arg) = inner.argument;
+                        let ast::match_pattern::UnaryPattern {
+                            operator,
+                            argument: (_, arg),
+                            comments: _,
+                        } = inner.as_ref();
                         match arg {
                             flow_parser::ast::match_pattern::unary_pattern::Argument::NumberLiteral(
                                 num_lit,
                             ) => {
-                                let (value, raw) = match inner.operator {
+                                let (value, raw) = match operator {
                                     flow_parser::ast::match_pattern::unary_pattern::Operator::Plus => {
                                         (num_lit.value, num_lit.raw.dupe())
                                     }
@@ -5074,7 +5111,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             flow_parser::ast::match_pattern::unary_pattern::Argument::BigIntLiteral(
                                 bigint_lit,
                             ) => {
-                                let (value, raw) = match inner.operator {
+                                let (value, raw) = match operator {
                                     flow_parser::ast::match_pattern::unary_pattern::Operator::Plus => {
                                         (bigint_lit.value , bigint_lit.raw.dupe())
                                     }
@@ -5103,30 +5140,49 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         }
                         non_binding_leaves.insert(loc.dupe());
                     }
-                    MatchPattern::AsPattern { inner, .. } => {
-                        match &inner.target {
+                    MatchPattern::AsPattern { loc: _, inner } => {
+                        let ast::match_pattern::AsPattern {
+                            pattern,
+                            target,
+                            comments: _,
+                        } = inner.as_ref();
+                        match target {
                             flow_parser::ast::match_pattern::as_pattern::Target::Binding {
+                                loc: _,
                                 pattern: binding,
-                                ..
                             } => {
-                                add_binding(binding.kind, &binding.id, bindings);
+                                let ast::match_pattern::BindingPattern {
+                                    id,
+                                    kind,
+                                    comments: _,
+                                } = binding;
+                                add_binding(*kind, id, bindings);
                             }
                             flow_parser::ast::match_pattern::as_pattern::Target::Identifier(id) => {
                                 add_binding(VariableKind::Const, id, bindings);
                             }
                         }
-                        self.recurse(acc, &inner.pattern, bindings, non_binding_leaves)?;
+                        self.recurse(acc, pattern, bindings, non_binding_leaves)?;
                     }
                     MatchPattern::BindingPattern { loc, inner } => {
+                        let ast::match_pattern::BindingPattern {
+                            id,
+                            kind,
+                            comments: _,
+                        } = inner.as_ref();
                         self.impossible_refinement(acc, loc.dupe());
-                        add_binding(inner.kind, &inner.id, bindings);
+                        add_binding(*kind, id, bindings);
                     }
-                    MatchPattern::WildcardPattern { loc, .. } => {
+                    MatchPattern::WildcardPattern { loc, inner: _ } => {
                         self.impossible_refinement(acc, loc.dupe());
                         non_binding_leaves.insert(loc.dupe());
                     }
-                    MatchPattern::OrPattern { inner, .. } => {
-                        let patterns_rev: Vec<_> = inner.patterns.iter().rev().collect();
+                    MatchPattern::OrPattern { loc: _, inner } => {
+                        let ast::match_pattern::OrPattern {
+                            patterns,
+                            comments: _,
+                        } = inner.as_ref();
+                        let patterns_rev: Vec<_> = patterns.iter().rev().collect();
                         self.check_or(&patterns_rev, acc, bindings, non_binding_leaves)?;
                     }
                     MatchPattern::ObjectPattern { loc, inner } => {
@@ -5147,7 +5203,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         self.array_pattern(acc, loc.dupe(), inner, bindings, non_binding_leaves)?;
                     }
                     MatchPattern::InstancePattern { loc, inner } => {
-                        let (expr, id) = match &inner.constructor {
+                        let ast::match_pattern::InstancePattern {
+                            constructor,
+                            properties: (_, properties),
+                            comments: _,
+                        } = inner.as_ref();
+                        let (expr, id) = match constructor {
                             flow_parser::ast::match_pattern::InstancePatternConstructor::IdentifierConstructor(ctor_id) => {
                                 self.resolver.identifier(ctor_id)?;
                                 let expr = Expression::new(ExpressionInner::Identifier {
@@ -5184,7 +5245,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         self.object_pattern_props(
                             true,
                             acc,
-                            &inner.properties.1,
+                            properties,
                             bindings,
                             non_binding_leaves,
                         )?;
@@ -5235,6 +5296,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 bindings: &mut BindingsMap,
                 non_binding_leaves: &mut ALocSet,
             ) -> Result<(), AbruptCompletion> {
+                let ast::match_pattern::ArrayPattern {
+                    elements,
+                    rest,
+                    comments: _,
+                } = pattern;
                 if let Some(key) = refinement_key::RefinementKey::of_expression(acc) {
                     let mut refining_locs = empty_refining_locs();
                     refining_locs.insert(loc.dupe());
@@ -5243,7 +5309,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         refining_locs.dupe(),
                         RefinementKind::IsArrayR,
                     );
-                    let op = if pattern.rest.is_some() {
+                    let op = if rest.is_some() {
                         env_api::refi::ArrayLengthOp::ArrLenGreaterThanEqual
                     } else {
                         env_api::refi::ArrayLengthOp::ArrLenEqual
@@ -5254,7 +5320,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         refining_locs,
                         RefinementKind::ArrLenR {
                             op,
-                            n: pattern.elements.len() as i32,
+                            n: elements.len() as i32,
                         },
                         refis,
                     );
@@ -5269,10 +5335,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     }
                 }
 
-                for (i, elem) in pattern.elements.iter().enumerate() {
-                    let pat_loc = elem.pattern.loc().dupe();
+                for (i, elem) in elements.iter().enumerate() {
+                    let ast::match_pattern::array_pattern::Element { pattern, index } = elem;
+                    let pat_loc = pattern.loc().dupe();
                     let member = Expression::new(ExpressionInner::Member {
-                        loc: elem.index.dupe(),
+                        loc: index.dupe(),
                         inner: Arc::new(Member {
                             object: acc.clone(),
                             property: MemberProperty::PropertyExpression(Expression::new(
@@ -5284,10 +5351,10 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             comments: None,
                         }),
                     });
-                    self.recurse(&member, &elem.pattern, bindings, non_binding_leaves)?;
+                    self.recurse(&member, pattern, bindings, non_binding_leaves)?;
                 }
 
-                bindings_of_rest(bindings, &pattern.rest);
+                bindings_of_rest(bindings, rest);
                 Ok(())
             }
 
@@ -5299,14 +5366,25 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 bindings: &mut BindingsMap,
                 non_binding_leaves: &mut ALocSet,
             ) -> Result<(), AbruptCompletion> {
-                for prop in pattern.properties.iter() {
+                let ast::match_pattern::ObjectPattern {
+                    properties,
+                    rest,
+                    comments: _,
+                } = pattern;
+                for prop in properties.iter() {
                     match prop {
                         object_pattern::Property::Valid {
                             loc,
                             property: inner,
                         } => {
+                            let object_pattern::PropertyStruct {
+                                key,
+                                pattern: property_pattern,
+                                shorthand: _,
+                                comments: _,
+                            } = inner;
                             let (property, propname): (MemberProperty<ALoc, ALoc>, FlowSmolStr) =
-                                match &inner.key {
+                                match key {
                                     object_pattern::Key::Identifier(id) => (
                                         MemberProperty::PropertyIdentifier(id.dupe()),
                                         id.name.dupe(),
@@ -5354,7 +5432,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             });
 
                             if !instance_pattern {
-                                if let Some(pat_loc) = needs_prop_exists_refi(&inner.pattern) {
+                                if let Some(pat_loc) = needs_prop_exists_refi(property_pattern) {
                                     if let Some(key) =
                                         refinement_key::RefinementKey::of_expression(acc)
                                     {
@@ -5373,13 +5451,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                 }
                             }
 
-                            self.recurse(&member, &inner.pattern, bindings, non_binding_leaves)?;
+                            self.recurse(&member, property_pattern, bindings, non_binding_leaves)?;
                         }
-                        object_pattern::Property::InvalidShorthand { .. } => {}
+                        object_pattern::Property::InvalidShorthand {
+                            loc: _,
+                            identifier: _,
+                        } => {}
                     }
                 }
 
-                bindings_of_rest(bindings, &pattern.rest);
+                bindings_of_rest(bindings, rest);
                 Ok(())
             }
         }
@@ -5918,6 +5999,13 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         _loc: ALoc,
         stmt: &flow_parser::ast::statement::For<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let ast::statement::For {
+            init,
+            test,
+            update,
+            body,
+            comments: _,
+        } = stmt;
         let continues: Vec<AbruptCompletion> = std::iter::once(AbruptCompletion::Continue(None))
             .chain(self.env_state.possible_labeled_continues.dupe())
             .collect();
@@ -5925,17 +6013,17 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let continues_for_scout = continues.clone();
 
         let scout = move |resolver: &mut Self| {
-            if let Some(init) = &stmt.init {
+            if let Some(init) = init {
                 resolver.for_statement_init(init)?;
             }
-            if let Some(test) = &stmt.test {
+            if let Some(test) = test {
                 resolver.expression(test)?;
             }
-            let loop_completion_state = resolver.run_to_completion(|r| r.statement(&stmt.body));
+            let loop_completion_state = resolver.run_to_completion(|r| r.statement(body));
             let loop_completion_state =
                 resolver.handle_continues(loop_completion_state.as_ref(), &continues_for_scout);
             if loop_completion_state.is_none() {
-                if let Some(update) = &stmt.update {
+                if let Some(update) = update {
                     resolver.expression(update)?;
                 }
             }
@@ -5945,23 +6033,23 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let continues_for_visit = continues.clone();
 
         let visit_guard_and_body = move |resolver: &mut Self| {
-            if let Some(init) = &stmt.init {
+            if let Some(init) = init {
                 if let Err(ac) = resolver.for_statement_init(init) {
                     return Ok((Some(ac), resolver.env_snapshot(), None));
                 }
             }
             let env_before_guard = resolver.env_snapshot();
-            if let Some(test) = &stmt.test {
+            if let Some(test) = test {
                 if let Err(ac) = resolver.expression_refinement(test) {
                     return Ok((Some(ac), env_before_guard, None));
                 }
             }
             let env = resolver.env_snapshot_without_latest_refinements();
-            let loop_completion_state = resolver.run_to_completion(|r| r.statement(&stmt.body));
+            let loop_completion_state = resolver.run_to_completion(|r| r.statement(body));
             let loop_completion_state =
                 resolver.handle_continues(loop_completion_state.as_ref(), &continues_for_visit);
             if loop_completion_state.is_none() {
-                if let Some(update) = &stmt.update {
+                if let Some(update) = update {
                     if let Err(ac) = resolver.expression(update) {
                         return Ok((Some(ac), env_before_guard, Some(env)));
                     }
@@ -5974,7 +6062,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             |loop_completion_state: Option<AbruptCompletion>| (None, vec![loop_completion_state]);
 
         self.env_loop(
-            stmt.test.as_ref(),
+            test.as_ref(),
             scout,
             visit_guard_and_body,
             make_completion_states,
@@ -5999,7 +6087,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         match &**declarations {
             [declarator] => {
                 use flow_parser::ast::pattern::Pattern;
-                let id = &declarator.id;
+                let ast::statement::variable::Declarator {
+                    loc: _,
+                    id,
+                    init: _,
+                    definite: _,
+                } = declarator;
                 match id {
                     Pattern::Identifier { .. } | Pattern::Object { .. } | Pattern::Array { .. } => {
                         self.pattern(Some(*kind), id)?;
@@ -6067,10 +6160,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         _loc: ALoc,
         stmt: &flow_parser::ast::statement::ForIn<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let traverse_left = |resolver: &mut Self| resolver.for_in_statement_lhs(&stmt.left);
+        let ast::statement::ForIn {
+            left,
+            right,
+            body,
+            comments: _,
+        } = stmt;
+        let traverse_left = |resolver: &mut Self| resolver.for_in_statement_lhs(left);
         self.push_refinement_scope(RefinementMaps::empty());
-        self.expression_refinement(&stmt.right)?;
-        self.scoped_for_in_or_of_statement(traverse_left, &stmt.body)?;
+        self.expression_refinement(right)?;
+        self.scoped_for_in_or_of_statement(traverse_left, body)?;
         self.pop_refinement_scope();
         Ok(())
     }
@@ -6080,9 +6179,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         _loc: ALoc,
         stmt: &flow_parser::ast::statement::ForOf<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.expression(&stmt.right)?;
-        let traverse_left = |resolver: &mut Self| resolver.for_of_statement_lhs(&stmt.left);
-        self.scoped_for_in_or_of_statement(traverse_left, &stmt.body)
+        let ast::statement::ForOf {
+            left,
+            right,
+            body,
+            await_: _,
+            comments: _,
+        } = stmt;
+        self.expression(right)?;
+        let traverse_left = |resolver: &mut Self| resolver.for_of_statement_lhs(left);
+        self.scoped_for_in_or_of_statement(traverse_left, body)
     }
 
     fn switch_completeness(&mut self, loc: ALoc) {
@@ -8833,7 +8939,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let loc = expr.loc().dupe();
         self.record_member_read(expr);
         match expr.deref() {
-            ExpressionInner::OptionalMember { .. } => {
+            ExpressionInner::OptionalMember { loc: _, inner: _ } => {
                 self.visit_optional_member(
                     can_refine_obj_prop,
                     loc,
@@ -8842,10 +8948,18 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     short_circuits,
                 )?;
             }
-            ExpressionInner::OptionalCall { inner, .. } => {
-                let callee = &inner.call.callee;
-                let targs = &inner.call.targs;
-                let arguments = &inner.call.arguments;
+            ExpressionInner::OptionalCall { loc: _, inner } => {
+                let ast::expression::OptionalCall {
+                    call:
+                        ast::expression::Call {
+                            callee,
+                            targs,
+                            arguments,
+                            comments: _,
+                        },
+                    filtered_out: _,
+                    optional,
+                } = inner.as_ref();
 
                 // TODO: Currently, optional call foo?.(...) is not modeled as NotR(MaybeR) on foo and
                 // then call foo(...) at all. Before MethodT is un-entangled, let's not add the
@@ -8864,7 +8978,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             callee,
                             short_circuits,
                         )?;
-                        if matches!(inner.optional, OptionalCallKind::Optional) {
+                        if matches!(optional, OptionalCallKind::Optional) {
                             this.save_short_circuit(expr, short_circuits);
                         }
                         this.commit_refinement(refi);
@@ -8892,14 +9006,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             ExpressionInner::Member {
                 inner,
                 loc: member_loc,
-                ..
             } => {
                 self.member(member_loc, inner)?;
             }
             ExpressionInner::Call {
                 inner,
                 loc: call_loc,
-                ..
             } => {
                 self.call(call_loc, inner)?;
             }
@@ -8935,45 +9047,51 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         use flow_parser::ast::expression::OptionalMemberKind;
         use flow_parser::ast::expression::member::Property as MemberProperty;
 
-        let optional = match expr.deref() {
-            ExpressionInner::OptionalMember { inner, .. } => matches!(
-                inner.optional,
-                OptionalMemberKind::AssertNonnull { .. } | OptionalMemberKind::Optional
-            ),
-            _ => false,
-        };
-
-        let (object, property) = match expr.deref() {
-            ExpressionInner::OptionalMember { inner, .. } => {
-                (&inner.member.object, &inner.member.property)
+        let (member, optional_kind) = match expr.deref() {
+            ExpressionInner::OptionalMember { loc: _, inner } => {
+                let ast::expression::OptionalMember {
+                    member,
+                    filtered_out: _,
+                    optional,
+                } = inner.as_ref();
+                (member, Some(optional))
             }
-            ExpressionInner::Member { inner, .. } => (&inner.object, &inner.property),
+            ExpressionInner::Member { loc: _, inner } => (inner.as_ref(), None),
             _ => {
                 panic!(
                     "member_expression_refinement can only be called on OptionalMember or Member"
                 );
             }
         };
+        let ast::expression::Member {
+            object,
+            property,
+            comments: _,
+        } = member;
+        let optional = match optional_kind {
+            Some(
+                OptionalMemberKind::AssertNonnull { assertion_loc: _ }
+                | OptionalMemberKind::Optional,
+            ) => true,
+            Some(OptionalMemberKind::NonOptional) | None => false,
+        };
 
-        match expr.deref() {
-            ExpressionInner::OptionalMember { inner, .. } => {
-                self.visit_optional_chain(
-                    OptionalChainingRefinement::CanApplyPropNonNullishRefi,
-                    object,
-                    short_circuits,
-                )?;
-                if matches!(inner.optional, OptionalMemberKind::Optional) {
-                    self.save_short_circuit(expr, short_circuits);
-                }
+        if let Some(optional_kind) = optional_kind {
+            self.visit_optional_chain(
+                OptionalChainingRefinement::CanApplyPropNonNullishRefi,
+                object,
+                short_circuits,
+            )?;
+            if matches!(optional_kind, OptionalMemberKind::Optional) {
+                self.save_short_circuit(expr, short_circuits);
             }
+        } else {
             // A plain member ends the chain of its object: in `(a?.b).c`, `.c` runs even when
             // `a?.b` stops.
-            _ => {
-                self.optional_chain_must_be_able_to_refine_base_object_to_non_maybe(
-                    OptionalChainingRefinement::CanApplyPropNonNullishRefi,
-                    object,
-                )?;
-            }
+            self.optional_chain_must_be_able_to_refine_base_object_to_non_maybe(
+                OptionalChainingRefinement::CanApplyPropNonNullishRefi,
+                object,
+            )?;
         }
 
         let propname: Option<FlowSmolStr> = match property {
@@ -9374,8 +9492,14 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     }
 
     fn visit_program(&mut self, program: &Program<ALoc, ALoc>) -> Option<AbruptCompletion> {
-        let loc = program.loc.dupe();
-        let statements = &program.statements;
+        let ast::Program {
+            loc,
+            statements,
+            interpreter: _,
+            comments: _,
+            all_comments: _,
+        } = program;
+        let loc = loc.dupe();
         use flow_analysis::hoister::Hoister;
         use flow_parser::ast_visitor::AstVisitor;
         let mut hoist = Hoister::new(self.enable_enums, true);
@@ -9407,14 +9531,116 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         match t.deref() {
             TypeInner::Infer { loc, inner } if !self.env_state.in_conditional_type_extends => {
                 Fl::add_output(self.cx, ErrorMessage::EInvalidInfer(loc.dupe()));
-                let name_loc = inner.tparam.name.loc.dupe();
+                let ast::types::Infer {
+                    tparam,
+                    comments: _,
+                } = inner.as_ref();
+                let ast::types::TypeParam {
+                    loc: _,
+                    name,
+                    bound: _,
+                    bound_kind: _,
+                    variance: _,
+                    default: _,
+                    const_: _,
+                } = tparam;
+                let name_loc = name.loc.dupe();
                 self.env_state.write_entries.insert(
                     env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, name_loc),
                     env_api::EnvEntry::NonAssigningWrite,
                 );
                 Ok(())
             }
-            _ => ast_visitor::type_default(self, t),
+            TypeInner::Any {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Mixed {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Empty {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Void {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Null {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Symbol {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Number {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::BigInt {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::String {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Boolean {
+                loc: _,
+                raw: _,
+                comments: _,
+            }
+            | TypeInner::Exists {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Unknown {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Never {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::Undefined {
+                loc: _,
+                comments: _,
+            }
+            | TypeInner::UniqueSymbol {
+                loc: _,
+                symbol_loc: _,
+                comments: _,
+            }
+            | TypeInner::StringLiteral { loc: _, literal: _ }
+            | TypeInner::NumberLiteral { loc: _, literal: _ }
+            | TypeInner::BigIntLiteral { loc: _, literal: _ }
+            | TypeInner::BooleanLiteral { loc: _, literal: _ }
+            | TypeInner::Nullable { loc: _, inner: _ }
+            | TypeInner::Array { loc: _, inner: _ }
+            | TypeInner::Conditional { loc: _, inner: _ }
+            | TypeInner::Infer { loc: _, inner: _ }
+            | TypeInner::Typeof { loc: _, inner: _ }
+            | TypeInner::Keyof { loc: _, inner: _ }
+            | TypeInner::Renders { loc: _, inner: _ }
+            | TypeInner::ReadOnly { loc: _, inner: _ }
+            | TypeInner::Function { loc: _, inner: _ }
+            | TypeInner::ConstructorType {
+                loc: _,
+                abstract_: _,
+                inner: _,
+            }
+            | TypeInner::Component { loc: _, inner: _ }
+            | TypeInner::Object { loc: _, inner: _ }
+            | TypeInner::Interface { loc: _, inner: _ }
+            | TypeInner::Generic { loc: _, inner: _ }
+            | TypeInner::IndexedAccess { loc: _, inner: _ }
+            | TypeInner::OptionalIndexedAccess { loc: _, inner: _ }
+            | TypeInner::Union { loc: _, inner: _ }
+            | TypeInner::Intersection { loc: _, inner: _ }
+            | TypeInner::Tuple { loc: _, inner: _ }
+            | TypeInner::TemplateLiteral { loc: _, inner: _ } => ast_visitor::type_default(self, t),
         }
     }
 
@@ -9697,12 +9923,23 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         key: &flow_parser::ast::expression::object::Key<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         match key {
-            flow_parser::ast::expression::object::Key::Computed(computed)
-                if flow_parser::ast_utils::is_entity_name_expression(&computed.expression) =>
-            {
-                self.expression(&computed.expression)
+            ast::expression::object::Key::Computed(computed) => {
+                let ast::ComputedKey {
+                    loc: _,
+                    expression,
+                    comments: _,
+                } = computed;
+                if ast_utils::is_entity_name_expression(expression) {
+                    self.expression(expression)
+                } else {
+                    self.object_key(key)
+                }
             }
-            _ => self.object_key(key),
+            ast::expression::object::Key::StringLiteral(_)
+            | ast::expression::object::Key::NumberLiteral(_)
+            | ast::expression::object::Key::BigIntLiteral(_)
+            | ast::expression::object::Key::Identifier(_)
+            | ast::expression::object::Key::PrivateName(_) => self.object_key(key),
         }
     }
 
@@ -9838,7 +10075,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     return Ok(());
                 }
                 Identifier::Qualified(qual) => {
-                    git = &qual.qualification;
+                    let ast::types::generic::Qualified {
+                        loc: _,
+                        qualification,
+                        id: _,
+                    } = qual.as_ref();
+                    git = qualification;
                 }
                 Identifier::ImportTypeAnnot(_) => {
                     return Ok(());
@@ -9851,7 +10093,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         ident: &flow_parser::ast::jsx::Identifier<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.any_identifier(ident.loc.dupe(), &ident.name);
+        let ast::jsx::Identifier {
+            loc,
+            name,
+            comments: _,
+        } = ident;
+        self.any_identifier(loc.dupe(), name);
         Ok(())
     }
 
@@ -9877,28 +10124,41 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         ) -> expression::Expression<ALoc, ALoc> {
             match obj {
                 member_expression::Object::Identifier(jsx_id) => {
-                    let id_loc = jsx_id.loc.dupe();
+                    let ast::jsx::Identifier {
+                        loc,
+                        name,
+                        comments,
+                    } = jsx_id;
+                    let id_loc = loc.dupe();
                     expression::Expression::new(expression::ExpressionInner::Identifier {
                         loc: id_loc.dupe(),
                         inner: Identifier::new(IdentifierInner {
                             loc: id_loc,
-                            name: jsx_id.name.dupe(),
-                            comments: jsx_id.comments.dupe(),
+                            name: name.dupe(),
+                            comments: comments.dupe(),
                         }),
                     })
                 }
                 member_expression::Object::MemberExpression(mem_expr) => {
-                    let loc = mem_expr.loc.dupe();
-                    let prop_loc = mem_expr.property.loc.dupe();
+                    let ast::jsx::MemberExpression {
+                        loc,
+                        object,
+                        property,
+                    } = mem_expr.as_ref();
+                    let ast::jsx::Identifier {
+                        loc: prop_loc,
+                        name,
+                        comments,
+                    } = property;
                     expression::Expression::new(expression::ExpressionInner::Member {
                         loc: loc.dupe(),
                         inner: Arc::new(expression::Member {
-                            object: obj_to_expr(&mem_expr.object),
+                            object: obj_to_expr(object),
                             property: member::Property::PropertyIdentifier(Identifier::new(
                                 IdentifierInner {
-                                    loc: prop_loc,
-                                    name: mem_expr.property.name.dupe(),
-                                    comments: mem_expr.property.comments.dupe(),
+                                    loc: prop_loc.dupe(),
+                                    name: name.dupe(),
+                                    comments: comments.dupe(),
                                 },
                             )),
                             comments: None,
@@ -9908,11 +10168,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             }
         }
 
+        let ast::jsx::MemberExpression {
+            loc,
+            object,
+            property,
+        } = jsx_mem_expr;
         let wrapped_obj = member_expression::Object::MemberExpression(Arc::new(
             flow_parser::ast::jsx::MemberExpression {
-                loc: jsx_mem_expr.loc.dupe(),
-                object: jsx_mem_expr.object.clone(),
-                property: jsx_mem_expr.property.clone(),
+                loc: loc.dupe(),
+                object: object.clone(),
+                property: property.clone(),
             },
         ));
         let expr = obj_to_expr(&wrapped_obj);
@@ -9935,7 +10200,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 env_api::EnvEntry::AssigningWrite(reason),
             );
         }
-        ast_visitor::pattern_default(self, kind, pattern)
+        match pattern {
+            ast::pattern::Pattern::Object { loc: _, inner: _ }
+            | ast::pattern::Pattern::Array { loc: _, inner: _ }
+            | ast::pattern::Pattern::Identifier { loc: _, inner: _ }
+            | ast::pattern::Pattern::Expression { loc: _, inner: _ } => {
+                ast_visitor::pattern_default(self, kind, pattern)
+            }
+        }
     }
 
     fn pattern_identifier(
@@ -9955,9 +10227,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         kind: Option<flow_parser::ast::VariableKind>,
         elem: &flow_parser::ast::pattern::array::NormalElement<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let ast::pattern::array::NormalElement {
+            loc: _,
+            argument,
+            default,
+        } = elem;
         // Flip order compared to base class
-        self.default_opt(elem.default.as_ref())?;
-        self.pattern_array_element_pattern(kind, &elem.argument)?;
+        self.default_opt(default.as_ref())?;
+        self.pattern_array_element_pattern(kind, argument)?;
         Ok(())
     }
 
@@ -9971,10 +10248,17 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         kind: Option<flow_parser::ast::VariableKind>,
         prop: &flow_parser::ast::pattern::object::NormalProperty<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.pattern_object_property_key(kind, &prop.key)?;
-        self.pattern_object_property_pattern(kind, &prop.pattern)?;
-        if let Some(default_expr) = &prop.default {
-            self.visit_default_with_pattern_bindings(&prop.pattern, default_expr)?;
+        let ast::pattern::object::NormalProperty {
+            loc: _,
+            key,
+            pattern,
+            default,
+            shorthand: _,
+        } = prop;
+        self.pattern_object_property_key(kind, key)?;
+        self.pattern_object_property_pattern(kind, pattern)?;
+        if let Some(default_expr) = default {
+            self.visit_default_with_pattern_bindings(pattern, default_expr)?;
         }
         Ok(())
     }
@@ -10004,7 +10288,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 argument,
                 default,
             } => (argument, default),
-            flow_parser::ast::function::Param::ParamProperty { .. } => {
+            flow_parser::ast::function::Param::ParamProperty {
+                loc: _,
+                property: _,
+            } => {
                 // Skip parameter properties, they are not supported
                 return Ok(());
             }
@@ -10032,15 +10319,24 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::pattern::Pattern;
 
         let assign_loc = loc.dupe();
-        let operator = &expr.operator;
-        let right = &expr.right;
-        let (left, _) = ast_utils::unwrap_nonnull_lhs(&expr.left);
+        let ast::expression::Assignment {
+            operator,
+            left: original_left,
+            right,
+            comments: _,
+        } = expr;
+        let (left, _) = ast_utils::unwrap_nonnull_lhs(original_left);
         let left_loc = left.loc().dupe();
         if let Pattern::Expression {
-            inner: member_expr, ..
+            loc: _,
+            inner: member_expr,
         } = &*left
         {
-            if let ExpressionInner::Member { inner: member, .. } = &***member_expr {
+            if let ExpressionInner::Member {
+                loc: _,
+                inner: member,
+            } = &***member_expr
+            {
                 if let MemberProperty::PropertyExpression(prop_expr) = &member.property {
                     let prop_loc = prop_expr.loc().dupe();
                     let reason = mk_expression_reason(prop_expr);
@@ -10054,12 +10350,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
 
         match operator {
             None => match &*left {
-                Pattern::Identifier { .. } | Pattern::Object { .. } | Pattern::Array { .. } => {
+                Pattern::Identifier { loc: _, inner: _ }
+                | Pattern::Object { loc: _, inner: _ }
+                | Pattern::Array { loc: _, inner: _ } => {
                     // given `x = e`, read e then write x
                     self.expression(right)?;
                     self.binding_pattern_track_object_destructuring(None, right.clone(), &left)?;
                 }
-                Pattern::Expression { inner: e, .. } => {
+                Pattern::Expression { loc: _, inner: e } => {
                     // given `o.x = e`, read o then read e
                     self.assign_expression(assign_loc, e, right)?;
                     self.check_field_initialized(e);
@@ -10083,18 +10381,18 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 | Operator::BitAndAssign,
             ) => {
                 match &*left {
-                    Pattern::Identifier { inner, .. } => {
+                    Pattern::Identifier { loc: _, inner } => {
                         // given `x += e`, read x then read e then write x
                         self.identifier(&inner.name)?;
                         self.expression(right)?;
                         self.assignment_pattern(&left)?;
                     }
-                    Pattern::Expression { inner: e, .. } => {
+                    Pattern::Expression { loc: _, inner: e } => {
                         // given `o.x += e`, read o then read e
                         self.pattern_expression(e)?;
                         self.assign_expression(assign_loc, e, right)?;
                     }
-                    Pattern::Object { .. } | Pattern::Array { .. } => {}
+                    Pattern::Object { loc: _, inner: _ } | Pattern::Array { loc: _, inner: _ } => {}
                 }
             }
             Some(op @ (Operator::OrAssign | Operator::AndAssign | Operator::NullishAssign)) => {
@@ -10110,7 +10408,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                         loc: lhs_loc,
                         inner,
                     } => {
-                        if let ExpressionInner::Member { inner: mem, .. } = &***inner {
+                        if let ExpressionInner::Member { loc: _, inner: mem } = &***inner {
                             Some(Expression::new(ExpressionInner::Member {
                                 loc: lhs_loc.dupe(),
                                 inner: mem.clone(),
@@ -10119,7 +10417,9 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                             None
                         }
                     }
-                    _ => None,
+                    Pattern::Object { loc: _, inner: _ } | Pattern::Array { loc: _, inner: _ } => {
+                        None
+                    }
                 };
 
                 self.push_refinement_scope(empty_refinements());
@@ -10170,7 +10470,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 }
                 match &*left {
                     Pattern::Expression { loc, inner } => {
-                        if let ExpressionInner::Member { inner: mem, .. } = &***inner {
+                        if let ExpressionInner::Member { loc: _, inner: mem } = &***inner {
                             let reason = flow_common::reason::VirtualReason::new(None, loc.dupe());
                             let assigned_val =
                                 ssa_val::one(&mut *self.cache.borrow_mut(), reason.dupe());
@@ -10188,10 +10488,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                             }
                         }
                     }
-                    Pattern::Identifier { .. } => {
+                    Pattern::Identifier { loc: _, inner: _ } => {
                         self.assignment_pattern(&left)?;
                     }
-                    _ => {}
+                    Pattern::Object { loc: _, inner: _ } | Pattern::Array { loc: _, inner: _ } => {}
                 }
             }
         }
@@ -10203,8 +10503,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         decl: &flow_parser::ast::statement::VariableDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let declarations = &decl.declarations;
-        let kind = decl.kind;
+        let ast::statement::VariableDeclaration {
+            declarations,
+            kind,
+            comments: _,
+        } = decl;
+        let kind = *kind;
 
         if kind != flow_parser::ast::VariableKind::Const {
             for declarator in declarations.iter() {
@@ -10231,16 +10535,41 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::pattern::Pattern;
         use flow_parser::ast::types::AnnotationOrHint;
 
-        let id = &decl.id;
-        let init = &decl.init;
+        let ast::statement::variable::Declarator {
+            loc: _,
+            id,
+            init,
+            definite,
+        } = decl;
 
         let annot = match id {
-            Pattern::Identifier { inner, .. } => &inner.annot,
-            Pattern::Object { inner, .. } => &inner.annot,
-            Pattern::Array { inner, .. } => &inner.annot,
-            _ => {
-                return Ok(());
+            Pattern::Identifier { loc: _, inner } => {
+                let ast::pattern::Identifier {
+                    name: _,
+                    annot,
+                    optional: _,
+                } = inner.as_ref();
+                annot
             }
+            Pattern::Object { loc: _, inner } => {
+                let ast::pattern::Object {
+                    properties: _,
+                    annot,
+                    optional: _,
+                    comments: _,
+                } = inner.as_ref();
+                annot
+            }
+            Pattern::Array { loc: _, inner } => {
+                let ast::pattern::Array {
+                    elements: _,
+                    annot,
+                    optional: _,
+                    comments: _,
+                } = inner.as_ref();
+                annot
+            }
+            Pattern::Expression { loc: _, inner: _ } => return Ok(()),
         };
 
         // Special case: empty array literal with identifier pattern and missing annotation
@@ -10337,7 +10666,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             // writes `x` with its annotation, as `declare let x: T` does, instead of leaving it
             // uninitialized.
             (None, Pattern::Identifier { inner, .. })
-                if decl.definite && matches!(inner.annot, AnnotationOrHint::Available(_)) =>
+                if *definite && matches!(inner.annot, AnnotationOrHint::Available(_)) =>
             {
                 self.record_pattern_loc_writes(id);
                 self.pattern_identifier(Some(kind), &inner.name)?;
@@ -10407,19 +10736,31 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         decl: &flow_parser::ast::statement::DeclareVariable<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let kind = decl.kind;
-        for declarator in decl.declarations.iter() {
-            if let flow_parser::ast::pattern::Pattern::Identifier { inner, .. } = &declarator.id {
-                let ident = &inner.name;
-                self.pattern_identifier(Some(kind), ident)?;
+        let ast::statement::DeclareVariable {
+            kind,
+            declarations,
+            comments: _,
+        } = decl;
+        for ast::statement::variable::Declarator {
+            loc: _,
+            id,
+            init,
+            definite: _,
+        } in declarations.iter()
+        {
+            if let flow_parser::ast::pattern::Pattern::Identifier { loc: _, inner } = id {
+                let ast::pattern::Identifier {
+                    name: ident,
+                    annot,
+                    optional: _,
+                } = inner.as_ref();
+                self.pattern_identifier(Some(*kind), ident)?;
                 self.hoist_annotations(|this| {
                     this.with_current_id_binding(ident, |this| {
-                        if let flow_parser::ast::types::AnnotationOrHint::Available(annot) =
-                            &inner.annot
-                        {
+                        if let flow_parser::ast::types::AnnotationOrHint::Available(annot) = annot {
                             this.type_annotation(annot)?;
                         }
-                        if let Some(init) = &declarator.init {
+                        if let Some(init) = init {
                             this.expression(init)?;
                         }
                         Ok(())
@@ -10437,7 +10778,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::expression::ExpressionInner;
 
-        let argument = &expr.argument;
+        let ast::expression::Update {
+            argument,
+            operator: _,
+            prefix: _,
+            comments: _,
+        } = expr;
         match argument.deref() {
             ExpressionInner::Identifier { inner: x, .. } => {
                 // given `x++`, read x then write x
@@ -10478,8 +10824,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         break_stmt: &flow_parser::ast::statement::Break<ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let label = break_stmt
-            .label
+        let ast::statement::Break { label, comments: _ } = break_stmt;
+        let label = label
             .as_ref()
             .map(|l| abrupt_completion::Label::from(l.name.dupe()));
         self.raise_abrupt_completion(AbruptCompletion::Break(label))
@@ -10490,8 +10836,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         cont: &flow_parser::ast::statement::Continue<ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let label = cont
-            .label
+        let ast::statement::Continue { label, comments: _ } = cont;
+        let label = label
             .as_ref()
             .map(|l| abrupt_completion::Label::from(l.name.dupe()));
         self.raise_abrupt_completion(AbruptCompletion::Continue(label))
@@ -10522,7 +10868,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         ret: &flow_parser::ast::statement::Return<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        match (self.env_state.type_guard_name.dupe(), &ret.argument) {
+        let ast::statement::Return {
+            argument,
+            comments: _,
+            return_out: _,
+        } = ret;
+        match (self.env_state.type_guard_name.dupe(), argument) {
             (Some(tg_info), argument) if tg_info.is_assertion => {
                 if let Some(arg) = argument {
                     self.expression(arg)?;
@@ -10530,7 +10881,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 self.record_assertion_exit(&tg_info, Some(loc.dupe()));
             }
             (None, _) | (Some(_), None) => {
-                if let Some(arg) = &ret.argument {
+                if let Some(arg) = argument {
                     self.expression(arg)?;
                 }
             }
@@ -10547,7 +10898,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         throw_stmt: &flow_parser::ast::statement::Throw<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.expression(&throw_stmt.argument)?;
+        let ast::statement::Throw {
+            argument,
+            comments: _,
+        } = throw_stmt;
+        self.expression(argument)?;
         self.raise_abrupt_completion(AbruptCompletion::Throw)
     }
 
@@ -10556,9 +10911,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         stmt: &flow_parser::ast::statement::If<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let test = &stmt.test;
-        let consequent = &stmt.consequent;
-        let alternate = &stmt.alternate;
+        let ast::statement::If {
+            test,
+            consequent,
+            alternate,
+            comments: _,
+        } = stmt;
 
         self.push_refinement_scope(empty_refinements());
         self.expression_refinement(test)?;
@@ -10576,8 +10934,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         self.push_refinement_scope(test_refinements);
         self.negate_new_refinements();
         let else_completion_state = self.run_to_completion(|r| {
-            if let Some(alt) = alternate {
-                r.statement(&alt.body)?;
+            if let Some(ast::statement::if_::Alternate {
+                loc: _,
+                body,
+                comments: _,
+            }) = alternate
+            {
+                r.statement(body)?;
             }
             Ok(())
         });
@@ -10608,12 +10971,18 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         expr: &flow_parser::ast::expression::Conditional<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let ast::expression::Conditional {
+            test,
+            consequent,
+            alternate,
+            comments: _,
+        } = expr;
         self.push_refinement_scope(empty_refinements());
-        self.expression_refinement(&expr.test)?;
+        self.expression_refinement(test)?;
         let test_refinements = self.peek_new_refinements();
         let env0 = self.env_snapshot_without_latest_refinements();
         let consequent_completion_state = self.run_to_completion(|r| {
-            r.expression(&expr.consequent)?;
+            r.expression(consequent)?;
             Ok(())
         });
         let consequent_env_no_refinements = self.env_snapshot_without_latest_refinements();
@@ -10623,7 +10992,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         self.push_refinement_scope(test_refinements);
         self.negate_new_refinements();
         let alternate_completion_state = self.run_to_completion(|r| {
-            r.expression(&expr.alternate)?;
+            r.expression(alternate)?;
             Ok(())
         });
         let alternate_env_no_refinements = self.env_snapshot_without_latest_refinements();
@@ -10742,8 +11111,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         stmt: &flow_parser::ast::statement::While<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let test = &stmt.test;
-        let body = &stmt.body;
+        let ast::statement::While {
+            test,
+            body,
+            comments: _,
+        } = stmt;
         let scout = |resolver: &mut Self| {
             resolver.expression(test)?;
             resolver.run_to_completion(|r| {
@@ -10784,6 +11156,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         _loc: &ALoc,
         stmt: &flow_parser::ast::statement::DoWhile<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let ast::statement::DoWhile {
+            body,
+            test,
+            comments: _,
+        } = stmt;
         let continues: Vec<AbruptCompletion> = std::iter::once(AbruptCompletion::Continue(None))
             .chain(self.env_state.possible_labeled_continues.dupe())
             .collect();
@@ -10792,12 +11169,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             let continues_clone = continues.clone();
             move |resolver: &mut Self| {
                 let loop_completion_state = resolver.run_to_completion(|r| {
-                    r.statement(&stmt.body)?;
+                    r.statement(body)?;
                     Ok(())
                 });
                 resolver.handle_continues(loop_completion_state.as_ref(), &continues_clone);
                 if loop_completion_state.is_none() {
-                    resolver.expression(&stmt.test)?;
+                    resolver.expression(test)?;
                 }
                 Ok(())
             }
@@ -10807,14 +11184,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             let continues_clone = continues.clone();
             move |resolver: &mut Self| {
                 let loop_completion_state = resolver.run_to_completion(|r| {
-                    r.statement(&stmt.body)?;
+                    r.statement(body)?;
                     Ok(())
                 });
                 let loop_completion_state =
                     resolver.handle_continues(loop_completion_state.as_ref(), &continues_clone);
                 let env_before_guard = resolver.env_snapshot();
                 if loop_completion_state.is_none() {
-                    if let Err(ac) = resolver.expression_refinement(&stmt.test) {
+                    if let Err(ac) = resolver.expression_refinement(test) {
                         return Ok((Some(ac), env_before_guard, None));
                     }
                 }
@@ -10826,7 +11203,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             |loop_completion_state: Option<AbruptCompletion>| (loop_completion_state, vec![]);
 
         self.env_loop(
-            Some(&stmt.test),
+            Some(test),
             scout,
             visit_guard_and_body,
             make_completion_states,
@@ -11116,11 +11493,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         rest_param: &flow_parser::ast::function::RestParam<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let argument = &rest_param.argument;
+        let ast::function::RestParam {
+            loc: _,
+            argument,
+            comments: _,
+        } = rest_param;
         let ploc = argument.loc().dupe();
         self.visit_function_or_component_param_pattern(true, ploc, argument);
-        ast_visitor::function_param_pattern_default(self, argument)?;
-        Ok(())
+        ast_visitor::function_param_pattern_default(self, argument)
     }
 
     fn component_param_pattern(
@@ -11137,11 +11517,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         rest_param: &flow_parser::ast::statement::component_params::RestParam<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let argument = &rest_param.argument;
+        let ast::statement::component_params::RestParam {
+            loc: _,
+            argument,
+            comments: _,
+        } = rest_param;
         let ploc = argument.loc().dupe();
         self.visit_function_or_component_param_pattern(true, ploc, argument);
-        ast_visitor::component_param_pattern_default(self, argument)?;
-        Ok(())
+        ast_visitor::component_param_pattern_default(self, argument)
     }
 
     fn function_declaration(
@@ -11388,11 +11771,18 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         decl: &flow_parser::ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::statement::import_equals_declaration::ModuleReference;
-        match &decl.module_reference {
-            ModuleReference::ExternalModuleReference(..) => {
+        let ast::statement::ImportEqualsDeclaration {
+            id: _,
+            module_reference,
+            import_kind: _,
+            is_export: _,
+            comments: _,
+        } = decl;
+        match module_reference {
+            ModuleReference::ExternalModuleReference(_, _) => {
                 flow_parser::ast_visitor::import_equals_declaration_default(self, loc, decl)
             }
-            ModuleReference::Identifier(..) => Ok(()),
+            ModuleReference::Identifier(_) => Ok(()),
         }
     }
 
@@ -11401,7 +11791,15 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         spec: &flow_parser::ast::statement::export_named_declaration::ExportSpecifier<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.identifier(&spec.local)?;
+        let ast::statement::export_named_declaration::ExportSpecifier {
+            loc: _,
+            local,
+            exported: _,
+            export_kind: _,
+            from_remote: _,
+            imported_name_def_loc: _,
+        } = spec;
+        self.identifier(local)?;
         Ok(())
     }
 
@@ -11444,13 +11842,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         // Give class body the location of the entire class,
         // so class body visitor can use it as the def loc of super.
-        let modified_cls = flow_parser::ast::class::Class {
-            body: flow_parser::ast::class::Body {
-                loc: loc.dupe(),
-                ..cls.body.clone()
-            },
-            ..cls.clone()
-        };
+        let mut modified_cls = cls.clone();
+        modified_cls.body.loc = loc.dupe();
         scope_builder::class_expression(self, loc, &modified_cls, |this, loc, cls| {
             this.class_impl(loc, cls)
         })
@@ -11545,13 +11938,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             cls,
         );
         self.class_stack.push_back(loc.dupe());
-        let modified_cls = flow_parser::ast::class::Class {
-            body: flow_parser::ast::class::Body {
-                loc: loc.dupe(),
-                ..cls.body.clone()
-            },
-            ..cls.clone()
-        };
+        let mut modified_cls = cls.clone();
+        modified_cls.body.loc = loc.dupe();
         // Give class body the location of the entire class,
         // so class body visitor can use it as the def loc of super.
         self.class_impl(loc, &modified_cls)?;
@@ -11588,8 +11976,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_analysis::bindings;
         use flow_parser::ast::class::BodyElement;
 
-        let loc = &cls_body.loc;
-        let body = &cls_body.body;
+        let ast::class::Body {
+            loc,
+            body,
+            comments: _,
+        } = cls_body;
 
         let (static_body, instance_body): (Vec<_>, Vec<_>) =
             body.iter().partition(|element| match element {
@@ -11671,9 +12062,17 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         meth: &flow_parser::ast::class::Method<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let key = &meth.key;
-        let (f_loc, f) = &meth.value;
-        let decorators = &meth.decorators;
+        let ast::class::Method {
+            loc: _,
+            kind: _,
+            key,
+            value: (f_loc, f),
+            static_: _,
+            override_: _,
+            ts_accessibility: _,
+            decorators,
+            comments: _,
+        } = meth;
         self.object_key(key)?;
         // When there is no `this` annotation, we treat the method like an arrow function:
         // it will now inherit `this` from parent scope.
@@ -11757,13 +12156,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         self.class_stack.push_back(loc.dupe());
         self.check_class_name(name_loc.dupe(), name);
 
-        let modified_record = flow_parser::ast::statement::RecordDeclaration {
-            body: flow_parser::ast::statement::record_declaration::Body {
-                loc: loc.dupe(),
-                ..record.body.clone()
-            },
-            ..record.clone()
-        };
+        let mut modified_record = record.clone();
+        modified_record.body.loc = loc.dupe();
         scope_builder::record_declaration(self, true, &modified_record, &|v, f| {
             v.hoist_annotations(f)
         })?;
@@ -11815,8 +12209,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_analysis::bindings;
         use flow_parser::ast::statement::record_declaration::BodyElement;
 
-        let loc = &body.loc;
-        let elements = &body.body;
+        let ast::statement::record_declaration::Body {
+            loc,
+            body: elements,
+            comments: _,
+        } = body;
 
         let (static_elements, instance_elements): (Vec<_>, Vec<_>) =
             elements.iter().partition(|element| match element {
@@ -11897,10 +12294,25 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::expression::object::NormalProperty;
 
         match prop {
-            NormalProperty::Init { .. } => ast_visitor::object_property_default(self, prop),
-            NormalProperty::Method { key, value, .. }
-            | NormalProperty::Get { key, value, .. }
-            | NormalProperty::Set { key, value, .. } => {
+            NormalProperty::Init {
+                loc: _,
+                key: _,
+                value: _,
+                shorthand: _,
+            } => ast_visitor::object_property_default(self, prop),
+            NormalProperty::Method { loc: _, key, value }
+            | NormalProperty::Get {
+                loc: _,
+                key,
+                value,
+                comments: _,
+            }
+            | NormalProperty::Set {
+                loc: _,
+                key,
+                value,
+                comments: _,
+            } => {
                 self.object_key(key)?;
                 let (loc, func) = value;
                 let mut illegal_this_super_binding =
@@ -11934,9 +12346,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_common::reason::mk_expression_reason;
         use flow_common::refinement_invalidation::Reason;
 
-        let callee = &expr.callee;
-        let targs = &expr.targs;
-        let arguments = &expr.arguments;
+        let ast::expression::Call {
+            callee,
+            targs,
+            arguments,
+            comments: _,
+        } = expr;
 
         match flow_parser::ast_utils::get_call_to_object_dot_freeze_arg(callee, targs, arguments) {
             Some((obj_loc, obj)) => {
@@ -11979,7 +12394,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_common::reason::mk_expression_reason;
         use flow_parser::ast::expression::ExpressionOrSpread;
 
-        let arguments = &arg_list.arguments;
+        let ast::expression::ArgList {
+            loc: _,
+            arguments,
+            comments: _,
+        } = arg_list;
         for arg in arguments.iter() {
             let expr = match arg {
                 ExpressionOrSpread::Expression(expr) => expr,
@@ -12017,8 +12436,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_common::refinement_invalidation::Reason;
         use flow_parser::ast::expression::UnaryOperator;
 
-        let argument = &expr.argument;
-        let operator = &expr.operator;
+        let ast::expression::Unary {
+            argument,
+            operator,
+            comments: _,
+        } = expr;
         self.expression(argument)?;
         match operator {
             UnaryOperator::Await => {
@@ -12027,7 +12449,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             UnaryOperator::Delete => {
                 self.delete(loc.dupe(), argument);
             }
-            _ => {}
+            UnaryOperator::Minus
+            | UnaryOperator::Plus
+            | UnaryOperator::Not
+            | UnaryOperator::BitNot
+            | UnaryOperator::Typeof
+            | UnaryOperator::Void
+            | UnaryOperator::Nonnull => {}
         }
         Ok(())
     }
@@ -12053,7 +12481,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_common::reason::mk_expression_reason;
 
-        let expression = &key.expression;
+        let ast::ComputedKey {
+            loc: _,
+            expression,
+            comments: _,
+        } = key;
         let expression_loc = expression.loc().dupe();
         let reason = mk_expression_reason(expression);
         self.env_state.write_entries.insert(
@@ -12072,8 +12504,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         stmt: &flow_parser::ast::statement::Labeled<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         self.expecting_abrupt_completions(|this| {
-            let label = &stmt.label;
-            let body = &stmt.body;
+            let ast::statement::Labeled {
+                label,
+                body,
+                comments: _,
+            } = stmt;
 
             let label_name: Option<abrupt_completion::Label> = Some(label.name.dupe().into());
             this.env_state
@@ -12093,13 +12528,52 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         stmt: &flow_parser::ast::statement::Statement<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         match stmt.deref() {
-            StatementInner::While { .. }
-            | StatementInner::DoWhile { .. }
-            | StatementInner::For { .. }
-            | StatementInner::ForIn { .. }
-            | StatementInner::ForOf { .. }
-            | StatementInner::Labeled { .. } => {}
-            _ => {
+            StatementInner::While { loc: _, inner: _ }
+            | StatementInner::DoWhile { loc: _, inner: _ }
+            | StatementInner::For { loc: _, inner: _ }
+            | StatementInner::ForIn { loc: _, inner: _ }
+            | StatementInner::ForOf { loc: _, inner: _ }
+            | StatementInner::Labeled { loc: _, inner: _ } => {}
+            StatementInner::Block { loc: _, inner: _ }
+            | StatementInner::Break { loc: _, inner: _ }
+            | StatementInner::ClassDeclaration { loc: _, inner: _ }
+            | StatementInner::ComponentDeclaration { loc: _, inner: _ }
+            | StatementInner::Continue { loc: _, inner: _ }
+            | StatementInner::Debugger { loc: _, inner: _ }
+            | StatementInner::DeclareClass { loc: _, inner: _ }
+            | StatementInner::DeclareComponent { loc: _, inner: _ }
+            | StatementInner::DeclareEnum { loc: _, inner: _ }
+            | StatementInner::EnumDeclaration { loc: _, inner: _ }
+            | StatementInner::DeclareExportDeclaration { loc: _, inner: _ }
+            | StatementInner::DeclareFunction { loc: _, inner: _ }
+            | StatementInner::DeclareInterface { loc: _, inner: _ }
+            | StatementInner::InterfaceDeclaration { loc: _, inner: _ }
+            | StatementInner::DeclareModule { loc: _, inner: _ }
+            | StatementInner::DeclareModuleExports { loc: _, inner: _ }
+            | StatementInner::DeclareNamespace { loc: _, inner: _ }
+            | StatementInner::DeclareTypeAlias { loc: _, inner: _ }
+            | StatementInner::TypeAlias { loc: _, inner: _ }
+            | StatementInner::DeclareOpaqueType { loc: _, inner: _ }
+            | StatementInner::OpaqueType { loc: _, inner: _ }
+            | StatementInner::DeclareVariable { loc: _, inner: _ }
+            | StatementInner::Empty { loc: _, inner: _ }
+            | StatementInner::ExportDefaultDeclaration { loc: _, inner: _ }
+            | StatementInner::ExportNamedDeclaration { loc: _, inner: _ }
+            | StatementInner::ExportAssignment { loc: _, inner: _ }
+            | StatementInner::NamespaceExportDeclaration { loc: _, inner: _ }
+            | StatementInner::Expression { loc: _, inner: _ }
+            | StatementInner::FunctionDeclaration { loc: _, inner: _ }
+            | StatementInner::If { loc: _, inner: _ }
+            | StatementInner::ImportDeclaration { loc: _, inner: _ }
+            | StatementInner::ImportEqualsDeclaration { loc: _, inner: _ }
+            | StatementInner::Match { loc: _, inner: _ }
+            | StatementInner::RecordDeclaration { loc: _, inner: _ }
+            | StatementInner::Return { loc: _, inner: _ }
+            | StatementInner::Switch { loc: _, inner: _ }
+            | StatementInner::Throw { loc: _, inner: _ }
+            | StatementInner::Try { loc: _, inner: _ }
+            | StatementInner::VariableDeclaration { loc: _, inner: _ }
+            | StatementInner::With { loc: _, inner: _ } => {
                 self.env_state.possible_labeled_continues.clear();
             }
         }
@@ -12220,10 +12694,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use env_api::RefinementKind;
         use flow_parser::ast::expression::LogicalOperator;
 
-        let operator = &expr.operator;
-        let left = &expr.left;
+        let ast::expression::Logical {
+            operator,
+            left,
+            right,
+            comments: _,
+        } = expr;
         let left_loc = left.loc().dupe();
-        let right = &expr.right;
         self.push_refinement_scope(empty_refinements());
         // THe LHS is unconditionally evaluated, so we don't run-to-completion and catch the error here
         match operator {
@@ -12277,10 +12754,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
 
         self.handle_array_providers(expr);
         let result = match expr.deref() {
-            ExpressionInner::Call { .. }
-            | ExpressionInner::OptionalCall { .. }
-            | ExpressionInner::Member { .. }
-            | ExpressionInner::OptionalMember { .. } => {
+            ExpressionInner::Call { loc: _, inner: _ }
+            | ExpressionInner::OptionalCall { loc: _, inner: _ }
+            | ExpressionInner::Member { loc: _, inner: _ }
+            | ExpressionInner::OptionalMember { loc: _, inner: _ } => {
                 self.push_refinement_scope(empty_refinements());
                 let res = self.optional_chain_must_be_able_to_refine_base_object_to_non_maybe(
                     // The refinement made here is local to the expression and won't escape
@@ -12290,13 +12767,52 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 self.pop_refinement_scope();
                 res
             }
-            _ => ast_visitor::expression_default(self, expr),
+            ExpressionInner::Array { loc: _, inner: _ }
+            | ExpressionInner::ArrowFunction { loc: _, inner: _ }
+            | ExpressionInner::AsConstExpression { loc: _, inner: _ }
+            | ExpressionInner::AsExpression { loc: _, inner: _ }
+            | ExpressionInner::Assignment { loc: _, inner: _ }
+            | ExpressionInner::Binary { loc: _, inner: _ }
+            | ExpressionInner::Class { loc: _, inner: _ }
+            | ExpressionInner::Conditional { loc: _, inner: _ }
+            | ExpressionInner::Function { loc: _, inner: _ }
+            | ExpressionInner::Identifier { loc: _, inner: _ }
+            | ExpressionInner::Import { loc: _, inner: _ }
+            | ExpressionInner::JSXElement { loc: _, inner: _ }
+            | ExpressionInner::JSXFragment { loc: _, inner: _ }
+            | ExpressionInner::StringLiteral { loc: _, inner: _ }
+            | ExpressionInner::BooleanLiteral { loc: _, inner: _ }
+            | ExpressionInner::NullLiteral { loc: _, inner: _ }
+            | ExpressionInner::NumberLiteral { loc: _, inner: _ }
+            | ExpressionInner::BigIntLiteral { loc: _, inner: _ }
+            | ExpressionInner::RegExpLiteral { loc: _, inner: _ }
+            | ExpressionInner::ModuleRefLiteral { loc: _, inner: _ }
+            | ExpressionInner::Logical { loc: _, inner: _ }
+            | ExpressionInner::Match { loc: _, inner: _ }
+            | ExpressionInner::MetaProperty { loc: _, inner: _ }
+            | ExpressionInner::New { loc: _, inner: _ }
+            | ExpressionInner::Object { loc: _, inner: _ }
+            | ExpressionInner::Record { loc: _, inner: _ }
+            | ExpressionInner::Sequence { loc: _, inner: _ }
+            | ExpressionInner::Super { loc: _, inner: _ }
+            | ExpressionInner::TaggedTemplate { loc: _, inner: _ }
+            | ExpressionInner::TemplateLiteral { loc: _, inner: _ }
+            | ExpressionInner::This { loc: _, inner: _ }
+            | ExpressionInner::TypeCast { loc: _, inner: _ }
+            | ExpressionInner::TSSatisfies { loc: _, inner: _ }
+            | ExpressionInner::Unary { loc: _, inner: _ }
+            | ExpressionInner::Update { loc: _, inner: _ }
+            | ExpressionInner::Yield { loc: _, inner: _ } => {
+                ast_visitor::expression_default(self, expr)
+            }
         };
         result?;
-        let call = match expr.deref() {
-            ExpressionInner::Call { loc, inner } => Some((loc, inner.as_ref())),
-            ExpressionInner::OptionalCall { loc, inner } => Some((loc, &inner.call)),
-            _ => None,
+        let call = if let ExpressionInner::Call { loc, inner } = expr.deref() {
+            Some((loc, inner.as_ref()))
+        } else if let ExpressionInner::OptionalCall { loc, inner } = expr.deref() {
+            Some((loc, &inner.call))
+        } else {
+            None
         };
         if let Some((loc, call)) = call
             && let Some(assertion) = self.assertion_calls.get(call.callee.loc()).copied()
@@ -12314,9 +12830,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::statement::component_params::ParamName;
 
-        let name = &param.name;
-        let local = &param.local;
-        let default = &param.default;
+        let ast::statement::component_params::Param {
+            loc: _,
+            name,
+            local,
+            default,
+            shorthand: _,
+        } = param;
         match name {
             ParamName::Identifier(id) if id.name.as_str() == "ref" => {
                 self.any_identifier(id.loc.dupe(), &FlowSmolStr::new_inline("React"));
@@ -12402,14 +12922,21 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_analysis::hoister::Hoister;
 
-        let (block_loc, block) = &m.body;
-        let statements = &block.body;
+        let ast::statement::DeclareModule {
+            id,
+            body: (block_loc, block),
+            comments: _,
+        } = m;
+        let ast::statement::Block {
+            body: statements,
+            comments: _,
+        } = block;
         let mut hoister = Hoister::new(self.enable_enums, true);
         for stmt in statements.iter() {
             let Ok(()) = hoister.statement(stmt);
         }
         let bindings = hoister.into_bindings();
-        let module = match &m.id {
+        let module = match id {
             flow_parser::ast::statement::declare_module::Id::Identifier(id) => id.name.dupe(),
             flow_parser::ast::statement::declare_module::Id::Literal((_, lit)) => lit.value.dupe(),
         };
@@ -12430,7 +12957,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::statement::Statement;
         use flow_parser::ast::statement::declare_namespace::Id;
 
-        match &m.id {
+        let ast::statement::DeclareNamespace {
+            id,
+            body: (block_loc, block),
+            implicit_declare: _,
+            comments: _,
+            keyword: _,
+        } = m;
+        match id {
             Id::Global(_) => {}
             Id::Local(id) => {
                 let merged_with_declaration = self.env_read_opt(&id.name).is_some_and(|env_val| {
@@ -12460,14 +12994,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             }
         }
 
-        let (block_loc, block) = &m.body;
-        let statements = &block.body;
+        let ast::statement::Block {
+            body: statements,
+            comments: _,
+        } = block;
         let mut hoister = Hoister::new(self.enable_enums, true);
         for stmt in statements.iter() {
             let Ok(()) = hoister.statement(stmt);
         }
         let bindings = hoister.into_bindings();
-        let saved_declare_namespace_path = if let Id::Local(id) = &m.id {
+        let saved_declare_namespace_path = if let Id::Local(id) = id {
             Some(
                 self.env_state
                     .declare_namespace_read_recorder
@@ -12477,7 +13013,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             None
         };
         let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
-        let _completion = if matches!(m.id, Id::Global(_)) {
+        let _completion = if matches!(id, Id::Global(_)) {
             if self.has_imports {
                 self.with_isolated_env(|resolver| {
                     resolver.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
@@ -12506,10 +13042,33 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::pattern::Pattern;
         let annot = match patt {
-            Pattern::Object { inner, .. } => &inner.annot,
-            Pattern::Array { inner, .. } => &inner.annot,
-            Pattern::Identifier { inner, .. } => &inner.annot,
-            Pattern::Expression { .. } => return Ok(()),
+            Pattern::Object { loc: _, inner } => {
+                let ast::pattern::Object {
+                    properties: _,
+                    annot,
+                    optional: _,
+                    comments: _,
+                } = inner.as_ref();
+                annot
+            }
+            Pattern::Array { loc: _, inner } => {
+                let ast::pattern::Array {
+                    elements: _,
+                    annot,
+                    optional: _,
+                    comments: _,
+                } = inner.as_ref();
+                annot
+            }
+            Pattern::Identifier { loc: _, inner } => {
+                let ast::pattern::Identifier {
+                    name: _,
+                    annot,
+                    optional: _,
+                } = inner.as_ref();
+                annot
+            }
+            Pattern::Expression { loc: _, inner: _ } => return Ok(()),
         };
         self.type_annotation_hint(annot)?;
         Ok(())
