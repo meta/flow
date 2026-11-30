@@ -76,10 +76,19 @@ pub enum Replacement {
     AlphaRename(SubstName),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 struct FvAcc {
-    bound: FlowOrdSet<SubstName>,
-    free: FlowOrdSet<SubstName>,
+    /// The type parameters bound where the visitor is, innermost last.
+    bound: Vec<SubstName>,
+    free: Vec<SubstName>,
+}
+
+impl FvAcc {
+    fn add_free(&mut self, name: &SubstName) {
+        if !self.bound.contains(name) && !self.free.contains(name) {
+            self.free.push(name.dupe());
+        }
+    }
 }
 
 #[derive(Default)]
@@ -87,7 +96,7 @@ struct FreeVarVisitor {
     /// The type parameters free in each property map already visited. Many properties can reach
     /// the same map, such as the source object of a mapped type, which each property's type
     /// refers to.
-    seen_props: BTreeMap<properties::Id, FlowOrdSet<SubstName>>,
+    seen_props: BTreeMap<properties::Id, Rc<[SubstName]>>,
 }
 
 impl TypeVisitor<FvAcc> for FreeVarVisitor {
@@ -101,14 +110,10 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
         match t.deref() {
             TypeInner::ImplicitInstantiationTvar(_) => acc,
             TypeInner::GenericT(deref!(GenericTData { name, .. })) if !acc.bound.contains(name) => {
-                acc.free.insert(name.dupe());
+                acc.add_free(name);
                 // A synthetic generic also refers to the generics it was built from.
                 if let SubstNameInner::Synthetic { ts, .. } = name.deref() {
-                    acc.free.extend(
-                        ts.iter()
-                            .filter(|n| !acc.bound.contains(*n))
-                            .map(Dupe::dupe),
-                    );
+                    ts.iter().for_each(|n| acc.add_free(n));
                 }
                 flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
             }
@@ -121,13 +126,13 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                     }),
                 ) = def_t.deref()
                 {
-                    let orig_bound = acc.bound.dupe();
+                    let depth = acc.bound.len();
                     for tp in xs.iter() {
-                        acc.bound.insert(tp.name.dupe());
+                        acc.bound.push(tp.name.dupe());
                         acc = self.type_param(cx, pole, acc, tp);
                     }
                     acc = self.type_(cx, pole, acc, inner);
-                    acc.bound = orig_bound;
+                    acc.bound.truncate(depth);
                     acc
                 } else {
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
@@ -140,10 +145,10 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                     ..
                 }),
             ) => {
-                let orig_bound = acc.bound.dupe();
-                acc.bound.insert(this_name.dupe());
+                let depth = acc.bound.len();
+                acc.bound.push(this_name.dupe());
                 acc = self.instance_type(cx, pole, acc, instance);
-                acc.bound = orig_bound;
+                acc.bound.truncate(depth);
                 acc
             }
             _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),
@@ -160,27 +165,20 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
         let free_vars = match self.seen_props.get(&props_id) {
             Some(free_vars) => free_vars.dupe(),
             None => {
-                let free_vars = flow_typing_visitors::type_visitor::props_default(
+                let free_vars: Rc<[SubstName]> = flow_typing_visitors::type_visitor::props_default(
                     self,
                     cx,
                     pole,
-                    FvAcc {
-                        free: FlowOrdSet::new(),
-                        bound: FlowOrdSet::new(),
-                    },
+                    FvAcc::default(),
                     props_id.dupe(),
                 )
-                .free;
+                .free
+                .into();
                 self.seen_props.insert(props_id, free_vars.dupe());
                 free_vars
             }
         };
-        acc.free.extend(
-            free_vars
-                .iter()
-                .filter(|name| !acc.bound.contains(*name))
-                .map(Dupe::dupe),
-        );
+        free_vars.iter().for_each(|name| acc.add_free(name));
         acc
     }
 
@@ -201,7 +199,7 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                     let pole = Polarity::Neutral;
                     acc = this.type_(cx, pole, acc, false_t);
                     for tp in infer_tparams.iter() {
-                        acc.bound.insert(tp.name.dupe());
+                        acc.bound.push(tp.name.dupe());
                         acc = this.type_param(cx, pole, acc, tp);
                     }
                     acc = this.type_(cx, pole, acc, extends_t);
@@ -250,12 +248,12 @@ impl FreeVarVisitor {
     where
         F: FnOnce(&mut Self, FvAcc) -> FvAcc,
     {
-        let orig_bound = acc.bound.dupe();
+        let depth = acc.bound.len();
         if let Some(n) = name {
-            acc.bound.insert(n.dupe());
+            acc.bound.push(n.dupe());
         }
         acc = f(self, acc);
-        acc.bound = orig_bound;
+        acc.bound.truncate(depth);
         acc
     }
 }
@@ -265,18 +263,20 @@ pub fn free_var_finder<'cx>(
     bound: Option<FlowOrdSet<SubstName>>,
     t: &Type,
 ) -> FlowOrdSet<SubstName> {
-    let bound = bound.unwrap_or_default();
+    let bound = bound
+        .map(|bound| bound.iter().map(Dupe::dupe).collect())
+        .unwrap_or_default();
     let mut visitor = FreeVarVisitor::default();
     let result = visitor.type_(
         cx,
         Polarity::Positive,
         FvAcc {
-            free: FlowOrdSet::new(),
+            free: Vec::new(),
             bound,
         },
         t,
     );
-    result.free
+    result.free.into_iter().collect()
 }
 
 /// The type parameters free in the property map `id`.
@@ -286,19 +286,9 @@ fn props_free_vars(cx: &mut Context<'_>, id: &properties::Id) -> Rc<[SubstName]>
     }
     let mut visitor = FreeVarVisitor::default();
     let free_vars: Rc<[SubstName]> = visitor
-        .props(
-            cx,
-            Polarity::Positive,
-            FvAcc {
-                free: FlowOrdSet::new(),
-                bound: FlowOrdSet::new(),
-            },
-            id.dupe(),
-        )
+        .props(cx, Polarity::Positive, FvAcc::default(), id.dupe())
         .free
-        .iter()
-        .map(Dupe::dupe)
-        .collect();
+        .into();
     cx.set_property_map_free_vars(id.dupe(), free_vars.dupe());
     free_vars
 }
@@ -308,17 +298,19 @@ pub fn free_var_finder_in_destructor<'cx>(
     bound: Option<FlowOrdSet<SubstName>>,
     d: &Destructor,
 ) -> FlowOrdSet<SubstName> {
-    let bound = bound.unwrap_or_default();
+    let bound = bound
+        .map(|bound| bound.iter().map(Dupe::dupe).collect())
+        .unwrap_or_default();
     let mut visitor = FreeVarVisitor::default();
     let result = visitor.destructor(
         cx,
         FvAcc {
-            free: FlowOrdSet::new(),
+            free: Vec::new(),
             bound,
         },
         d,
     );
-    result.free
+    result.free.into_iter().collect()
 }
 
 // Substitute bound type variables with associated types in a type.
@@ -517,15 +509,7 @@ impl Substituter {
             .any(|name| map.contains_key(name))
             || self
                 .free_var_visitor
-                .props(
-                    cx,
-                    Polarity::Positive,
-                    FvAcc {
-                        free: FlowOrdSet::new(),
-                        bound: FlowOrdSet::new(),
-                    },
-                    id.dupe(),
-                )
+                .props(cx, Polarity::Positive, FvAcc::default(), id.dupe())
                 .free
                 .iter()
                 .any(|name| map.contains_key(name))

@@ -34,6 +34,7 @@ use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::hash::Hash;
 use std::hash::Hasher;
+use std::iter;
 use std::ops::Deref;
 use std::ops::DerefPure;
 use std::rc::Rc;
@@ -2600,8 +2601,24 @@ impl ChainLink {
 /// any chain; see [ChainAlternative].
 #[derive(Debug, Clone, Dupe, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Chain {
-    on_chain: FlowOrdSet<ChainLink>,
-    passed: FlowOrdSet<ChainLink>,
+    on_chain: Option<Rc<[ChainLink]>>,
+    passed: Option<Rc<[ChainLink]>>,
+}
+
+/// `links` with `link` inserted where it sorts, so that chains compare as sets of links.
+fn with_link(links: Option<&Rc<[ChainLink]>>, link: ChainLink) -> Option<Rc<[ChainLink]>> {
+    let slice: &[ChainLink] = links.map_or(&[], |links| links);
+    match slice.binary_search(&link) {
+        Ok(_) => links.map(Dupe::dupe),
+        Err(i) => Some(
+            slice[..i]
+                .iter()
+                .cloned()
+                .chain(iter::once(link))
+                .chain(slice[i..].iter().cloned())
+                .collect(),
+        ),
+    }
 }
 
 impl Chain {
@@ -2611,17 +2628,21 @@ impl Chain {
 
     /// Whether `link` is on the chain the walk is on.
     pub fn contains(&self, link: &ChainLink) -> bool {
-        self.on_chain.contains(link)
+        self.on_chain
+            .iter()
+            .any(|links| links.binary_search(link).is_ok())
     }
 
     /// Whether the walk passed `link` on any chain.
     pub fn passed(&self, link: &ChainLink) -> bool {
-        self.passed.contains(link)
+        self.passed
+            .iter()
+            .any(|links| links.binary_search(link).is_ok())
     }
 
     pub fn insert(&mut self, link: ChainLink) {
-        self.passed.insert(link.clone());
-        self.on_chain.insert(link);
+        self.passed = with_link(self.passed.as_ref(), link.clone());
+        self.on_chain = with_link(self.on_chain.as_ref(), link);
     }
 
     /// The chain of the alternative `alternative` for a walk that passed what `self` passed.
