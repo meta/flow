@@ -1726,7 +1726,7 @@ Error --------------------------------------------------------------------------
 
 References:
    <BUILTINS>/misc.js:251:11
-   251| interface Generator<out T = unknown, out TReturn = any, in TNext = any> {}
+   251| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
 
 
@@ -1756,7 +1756,7 @@ Cannot return `(typeof x) == "number"` because `Generator<empty, boolean, empty>
 
 References:
    <BUILTINS>/misc.js:251:11
-   251| interface Generator<out T = unknown, out TReturn = any, in TNext = any> {}
+   251| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
    invalid.js:19:34
     19| function *generator(x: unknown): x is number { // error

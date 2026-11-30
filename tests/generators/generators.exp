@@ -39,9 +39,9 @@ Cannot return empty string because in type argument `TReturn` [1]: `""` [2] is i
                    ^^ [2]
 
 References:
-   <BUILTINS>/misc.js:251:42
-   251| interface Generator<out T = unknown, out TReturn = any, in TNext = any> {}
-                                                 ^^^^^^^ [1]
+   <BUILTINS>/misc.js:251:32
+   251| interface Generator<out T, out TReturn, in TNext> {}
+                                       ^^^^^^^ [1]
    class.js:23:39
     23|   *stmt_return_err(): Generator<void, number, void> {
                                               ^^^^^^ [3]
@@ -415,9 +415,9 @@ Cannot return empty string because in type argument `TReturn` [1]: `""` [2] is i
                  ^^ [2]
 
 References:
-   <BUILTINS>/misc.js:251:42
-   251| interface Generator<out T = unknown, out TReturn = any, in TNext = any> {}
-                                                 ^^^^^^^ [1]
+   <BUILTINS>/misc.js:251:32
+   251| interface Generator<out T, out TReturn, in TNext> {}
+                                       ^^^^^^^ [1]
    generators.js:22:46
     22| function *stmt_return_err(): Generator<void, number, void> {
                                                      ^^^^^^ [3]
