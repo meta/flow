@@ -488,7 +488,7 @@ Found exact match 'IsString' defined at complex_types.js:127:6,127:13 with type 
 Found exact match 'Middleware' defined at complex_types.js:143:6,143:15 with type `type Middleware<S, A> = (state: S, action: A, next: (A) => S) => S` 
 Found exact match 'Callback' defined at complex_types.js:144:6,144:13 with type `type Callback<T> = (error: Error | null, result: T) => void` 
 where
-'Error' is defined at [LIB] misc.js:299:11-15
+'Error' is defined at [LIB] misc.js:303:11-15
 
 Found exact match 'AsyncFn' defined at complex_types.js:145:6,145:12 with type `type AsyncFn<T> = () => Promise<T>` 
 where
@@ -522,7 +522,7 @@ component ComplexComponent(
 ```
 where
 'DeepConfig' is defined at complex_types.js:149:6-15 = {cache: {maxSize: number, ttl: number}, database: {credentials: {password: string, username: string}, host: string, port: number}, features: Readonly<{enableLogging: boolean, enableMetrics: boolean}>}
-'Error' is defined at [LIB] misc.js:299:11-15
+'Error' is defined at [LIB] misc.js:303:11-15
 'ReadOnlyUser' is defined at complex_types.js:13:6-17 = Readonly<User>
 'Result' is defined at complex_types.js:110:6-11
 
@@ -588,7 +588,7 @@ component ComplexComponent(
 ```
 where
 'DeepConfig' is defined at complex_types.js:149:6-15 = {cache: {maxSize: number, ttl: number}, database: {credentials: {password: string, username: string}, host: string, port: number}, features: Readonly<{enableLogging: boolean, enableMetrics: boolean}>}
-'Error' is defined at [LIB] misc.js:299:11-15
+'Error' is defined at [LIB] misc.js:303:11-15
 'ReadOnlyUser' is defined at complex_types.js:13:6-17 = Readonly<User>
 'Result' is defined at complex_types.js:110:6-11
 

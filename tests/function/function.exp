@@ -12,8 +12,8 @@ References:
    apply-array-like.js:5:16
      5| test.apply("", "foo"); // ERROR
                        ^^^^^ [1]
-   <BUILTINS>/misc.js:279:11
-   279| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -397,8 +397,8 @@ References:
    apply.js:22:16
     22| test.apply("", "not array"); // error: string ~> object
                        ^^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:279:11
-   279| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

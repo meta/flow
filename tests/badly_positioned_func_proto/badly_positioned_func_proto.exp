@@ -12,8 +12,8 @@ References:
    test.js:1:16
      1| const arr = [1,2,3];
                        ^ [1]
-   <BUILTINS>/misc.js:279:11
-   279| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -64,8 +64,8 @@ References:
    test.js:1:14
      1| const arr = [1,2,3];
                      ^ [1]
-   <BUILTINS>/misc.js:279:11
-   279| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -116,8 +116,8 @@ References:
    test.js:1:16
      1| const arr = [1,2,3];
                        ^ [1]
-   <BUILTINS>/misc.js:279:11
-   279| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

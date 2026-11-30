@@ -1,5 +1,14 @@
 --- tslib/lib.es2015.iterable.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2015.iterable.d.ts
+@@ -37,7 +37,7 @@
+     value: TReturn;
+ }
+ 
+-type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
++type IteratorResult<out T, out TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+ 
+ interface Iterator<T, TReturn = any, TNext = any> {
+     // NOTE: 'next' is defined using a tuple to ensure we report the correct assignability errors in all places.
 @@ -180,14 +180,11 @@
  }
  
