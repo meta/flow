@@ -298,3 +298,7 @@ utilities.js:87:21
 Flags:
 utilities.js:3:33,3:35
 
+namespace.js:4:4
+Flags:
+[LIB] lib/namespace.js:5:19,5:31
+

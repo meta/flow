@@ -6514,6 +6514,15 @@ pub(crate) mod scope {
             (false, None, Some(BindingNode::LocalBinding(node)))
                 if matches!(node.0.data().deref(), LocalBinding::NamespaceBinding { .. }) =>
             {
+                // A namespace with only types declares no value, so the value is defined by this
+                // instantiated namespace.
+                if let LocalBinding::NamespaceBinding {
+                    id_loc: binding_loc,
+                    ..
+                } = node.0.data_mut().deref_mut()
+                {
+                    *binding_loc = id_loc;
+                }
                 types.remove(&name);
                 values.insert(name, BindingNode::LocalBinding(node.dupe()));
                 merge_namespace_into_local_binding_node(scopes, tbls, &node, ns_values, ns_types);

@@ -24030,11 +24030,11 @@ Locs:
 10. [13:18-33]
 11. [14:16-17]
 12. [14:19-25]
-13. [16:18-33]
-14. [17:7-9]
-15. [17:12-18]
-16. [20:7-9]
-17. [20:12-18]
+13. [17:7-9]
+14. [17:12-18]
+15. [20:7-9]
+16. [20:12-18]
+17. [22:18-33]
 18. [23:16-17]
 19. [23:19-25]
 20. [25:14-26]
@@ -24187,11 +24187,11 @@ Local defs:
         },
         types: {
             "T1": (
-                16,
+                15,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 16,
+                            ref_loc: 15,
                             index: 10,
                         },
                     ),
@@ -24203,13 +24203,13 @@ Local defs:
 )
 8. TypeAlias(
     DefTypeAlias {
-        id_loc: 14,
+        id_loc: 13,
         custom_error_loc_opt: None,
         name: "T1",
         tparams: Mono,
         body: Annot(
             String(
-                15,
+                14,
             ),
         ),
         strictness_kind: Flow,
@@ -24217,7 +24217,7 @@ Local defs:
 )
 9. NamespaceBinding(
     DefNamespaceBinding {
-        id_loc: 13,
+        id_loc: 17,
         name: "ns_t_and_then_v",
         values: {
             "a": (
@@ -24234,11 +24234,11 @@ Local defs:
         },
         types: {
             "T1": (
-                14,
+                13,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 14,
+                            ref_loc: 13,
                             index: 8,
                         },
                     ),
@@ -24250,13 +24250,13 @@ Local defs:
 )
 10. TypeAlias(
     DefTypeAlias {
-        id_loc: 16,
+        id_loc: 15,
         custom_error_loc_opt: None,
         name: "T1",
         tparams: Mono,
         body: Annot(
             String(
-                17,
+                16,
             ),
         ),
         strictness_kind: Flow,
@@ -24326,11 +24326,11 @@ Local defs:
                 ),
             ),
             "ns_t_and_then_v": (
-                13,
+                17,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 13,
+                            ref_loc: 17,
                             index: 9,
                         },
                     ),
@@ -24414,12 +24414,12 @@ fn declare_namespace_declaration_merging_member_references() {
     "#;
     let expected_output = r#"
 Locs:
-0. [1:18-20]
-1. [2:7-16]
-2. [2:19-28]
-3. [3:7-17]
-4. [3:20-37]
-5. [3:27-37]
+0. [2:7-16]
+1. [2:19-28]
+2. [3:7-17]
+3. [3:20-37]
+4. [3:27-37]
+5. [5:18-20]
 6. [6:7-16]
 7. [6:19-25]
 8. [7:16-26]
@@ -24428,7 +24428,7 @@ Locs:
 Local defs:
 0. TypeAlias(
     DefTypeAlias {
-        id_loc: 1,
+        id_loc: 0,
         custom_error_loc_opt: None,
         name: "TypeAlias",
         tparams: Mono,
@@ -24436,7 +24436,7 @@ Local defs:
             Unqualified(
                 LocalRef(
                     PackedRefLocal {
-                        ref_loc: 2,
+                        ref_loc: 1,
                         index: 3,
                     },
                 ),
@@ -24448,21 +24448,21 @@ Local defs:
 )
 1. TypeAlias(
     DefTypeAlias {
-        id_loc: 3,
+        id_loc: 2,
         custom_error_loc_opt: None,
         name: "ValueAlias",
         tparams: Mono,
         body: Annot(
             Typeof(
                 AnnotTypeof {
-                    loc: 4,
+                    loc: 3,
                     qname: [
                         "laterValue",
                     ],
                     t: Ref(
                         LocalRef(
                             PackedRefLocal {
-                                ref_loc: 5,
+                                ref_loc: 4,
                                 index: 4,
                             },
                         ),
@@ -24476,7 +24476,7 @@ Local defs:
 )
 2. NamespaceBinding(
     DefNamespaceBinding {
-        id_loc: 0,
+        id_loc: 5,
         name: "ns",
         values: {
             "laterValue": (
@@ -24504,22 +24504,22 @@ Local defs:
                 ),
             ),
             "TypeAlias": (
-                1,
+                0,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 1,
+                            ref_loc: 0,
                             index: 0,
                         },
                     ),
                 ),
             ),
             "ValueAlias": (
-                3,
+                2,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 3,
+                            ref_loc: 2,
                             index: 1,
                         },
                     ),
@@ -24571,11 +24571,11 @@ Local defs:
                 ),
             ),
             "ns": (
-                0,
+                5,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 0,
+                            ref_loc: 5,
                             index: 2,
                         },
                     ),

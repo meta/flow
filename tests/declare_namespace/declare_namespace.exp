@@ -496,8 +496,8 @@ Cannot cast `ns_t_and_then_v` to `empty` because `{readonly a: string}` [1] is i
        ^^^^^^^^^^^^^^^
 
 References:
-   flow-typed/namespaces.js:20:19
-   20| declare namespace ns_t_and_then_v {
+   flow-typed/namespaces.js:26:19
+   26| declare namespace ns_t_and_then_v {
                          ^^^^^^^^^^^^^^^ [1]
    libdef_test.js:6:20
     6| ns_t_and_then_v as empty; // error: value namespace ~> empty
