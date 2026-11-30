@@ -7,11 +7,11 @@ regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error:
 
 var escaped: string = RegExp.escape("hello[world]");
 
-// `RegExpStringIterator<T>` is declared without variance, so `T` is invariant.
+// `RegExpStringIterator<T>` is covariant in `T`, as in TypeScript.
 const matches = "abc".matchAll(/b/g);
 matches as Iterator<RegExpExecArray | null>; // ok: `Iterator`'s element type is covariant
-matches as RegExpStringIterator<RegExpExecArray | null>; // error: invariant
-matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
+matches as RegExpStringIterator<RegExpExecArray | null>; // ok
+matches as RegExpStringIterator<Array<string>>; // ok: `RegExpExecArray` extends `Array<string>`
 
 // A string pattern, accepted at runtime, and a `string | RegExp` union fall back to Flow's signature.
 "abc".matchAll("b") as RegExpStringIterator<RegExpExecArray>; // ok

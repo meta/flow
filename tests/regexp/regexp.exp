@@ -82,90 +82,6 @@ References:
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- regexp.js:13:1
-
-Cannot cast `matches` to `RegExpStringIterator<RegExpExecArray | null>` because in type argument `T` [1]: `null` [2] is
-incompatible with `RegExpExecArray` [3]. [incompatible-type]
-
-   regexp.js:13:1
-   13| matches as RegExpStringIterator<RegExpExecArray | null>; // error: invariant
-       ^^^^^^^
-
-References:
-   <BUILTINS>/lib.es2020.symbol.wellknown.js:31:32
-   31| interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-                                      ^ [1]
-   regexp.js:13:51
-   13| matches as RegExpStringIterator<RegExpExecArray | null>; // error: invariant
-                                                         ^^^^ [2]
-   <BUILTINS>/lib.es2020.string.js:30:52
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                                                          ^^^^^^^^^^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------------- regexp.js:14:1
-
-Cannot cast `matches` to `RegExpStringIterator<Array<string>>` because in type argument `T` [1]: property `0` is missing
-in `Array<string>` [2] but exists in `RegExpExecArray` [3]. [incompatible-type]
-
-   regexp.js:14:1
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-       ^^^^^^^
-
-References:
-   <BUILTINS>/lib.es2020.symbol.wellknown.js:31:32
-   31| interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-                                      ^ [1]
-   regexp.js:14:33
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-                                       ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2020.string.js:30:52
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                                                          ^^^^^^^^^^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------------- regexp.js:14:1
-
-Cannot cast `matches` to `RegExpStringIterator<Array<string>>` because in type argument `T` [1]: property `index` (did
-you mean `indexOf`?) is missing in `Array<string>` [2] but exists in `RegExpExecArray` [3]. [incompatible-type]
-
-   regexp.js:14:1
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-       ^^^^^^^
-
-References:
-   <BUILTINS>/lib.es2020.symbol.wellknown.js:31:32
-   31| interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-                                      ^ [1]
-   regexp.js:14:33
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-                                       ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2020.string.js:30:52
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                                                          ^^^^^^^^^^^^^^^ [3]
-
-
-Error --------------------------------------------------------------------------------------------------- regexp.js:14:1
-
-Cannot cast `matches` to `RegExpStringIterator<Array<string>>` because in type argument `T` [1]: property `input` is
-missing in `Array<string>` [2] but exists in `RegExpExecArray` [3]. [incompatible-type]
-
-   regexp.js:14:1
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-       ^^^^^^^
-
-References:
-   <BUILTINS>/lib.es2020.symbol.wellknown.js:31:32
-   31| interface RegExpStringIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
-                                      ^ [1]
-   regexp.js:14:33
-   14| matches as RegExpStringIterator<Array<string>>; // error: invariant, so `Array<string>` needs `index` and `input`
-                                       ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2020.string.js:30:52
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
-                                                          ^^^^^^^^^^^^^^^ [3]
-
-
 Error --------------------------------------------------------------------------------------------------- regexp.js:20:7
 
 Cannot call `"abc".matchAll` because: [incompatible-type]
@@ -221,4 +137,4 @@ References:
 
 
 
-Found 11 errors
+Found 7 errors
