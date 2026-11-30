@@ -11,9 +11,9 @@ iterator.filter(check) as IteratorObject<number>; // OK
 declare const iteratorWithReturn: $Iterator<number, number, void>;
 iteratorWithReturn.filter(check) as $Iterator<number, void, void>; // OK
 
-// Filters nullish values with Boolean
+// As in TypeScript, `Boolean` is not a type guard, so it doesn't remove nullish values from the type
 declare const iteratorWithNullableValues: IteratorObject<?number>;
-iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // OK
+iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
 
 // Propagates type guards
 declare function guarded(x: ?number): implies x is number;

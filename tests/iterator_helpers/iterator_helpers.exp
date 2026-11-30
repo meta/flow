@@ -1,3 +1,45 @@
+Error --------------------------------------------------------------------------------------------------- filter.js:16:1
+
+Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>` because in type argument `T` [1]:
+`null` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   filter.js:16:1
+    16| iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:303:30
+   303| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   filter.js:15:58
+    15| declare const iteratorWithNullableValues: IteratorObject<?number>;
+                                                                 ^^^^^^^ [2]
+   filter.js:16:62
+    16| iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
+                                                                     ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- filter.js:16:1
+
+Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>` because in type argument `T` [1]:
+`undefined` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   filter.js:16:1
+    16| iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:303:30
+   303| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   filter.js:15:58
+    15| declare const iteratorWithNullableValues: IteratorObject<?number>;
+                                                                 ^^^^^^^ [2]
+   filter.js:16:62
+    16| iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
+                                                                     ^^^^^^ [3]
+
+
 Error --------------------------------------------------------------------------------------------------- reduce.js:9:10
 
 Cannot call `iterator.reduce` because: [incompatible-type]
@@ -27,4 +69,4 @@ References:
 
 
 
-Found 1 error
+Found 3 errors
