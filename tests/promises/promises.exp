@@ -349,98 +349,19 @@ References:
                                        ^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------------- finally.js:14:3
+Error ------------------------------------------------------------------------------------------------- finally.js:14:11
 
-Cannot call `p.finally` because: [incompatible-type]
- - Either `1` [1] is incompatible with `() => void` [2].
- - Or `1` [1] is incompatible with `() => unknown` [3].
+Cannot call `p.finally` with `1` bound to `onfinally` because `1` [1] is incompatible with `() => void` [2].
+[incompatible-type]
 
-   finally.js:14:3
-   14| p.finally(1); // Error: not a function
-         ^^^^^^^
-
-References:
    finally.js:14:11
    14| p.finally(1); // Error: not a function
                  ^ [1]
+
+References:
    <BUILTINS>/lib.es2018.promise.js:30:26
    30|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
                                 ^^^^^^^^^^ [2]
-   <BUILTINS>/fallbacks.js:40:24
-   40|   finally(onfinally?: (() => unknown) | undefined | null): Promise<T>;
-                              ^^^^^^^^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------- finally.js:18:22
-
-Cannot extend `Promise<R>` [1] with `NarrowFinally<R>` [2] because in property `finally` > the first parameter:
-`() => unknown` [3] is incompatible with `undefined` [4]. [incompatible-type]
-
-   finally.js:18:22
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-                            ^^^^^^^^^^^^^ [3]
-
-References:
-   finally.js:17:40
-   17| declare class NarrowFinally<R> extends Promise<R> {
-                                              ^^^^^^^^^^ [1]
-   finally.js:17:1
-       v--------------------------------------------------
-   17| declare class NarrowFinally<R> extends Promise<R> {
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-   19| }
-       ^ [2]
-   <BUILTINS>/fallbacks.js:40:23
-   40|   finally(onfinally?: (() => unknown) | undefined | null): Promise<T>;
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-
-
-Error ------------------------------------------------------------------------------------------------- finally.js:18:22
-
-Cannot extend `Promise<R>` [1] with `NarrowFinally<R>` [2] because in property `finally` > the first parameter:
-`() => unknown` [3] is incompatible with `undefined` [4]. [incompatible-type]
-
-   finally.js:18:22
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-                            ^^^^^^^^^^^^^ [3]
-
-References:
-   finally.js:17:40
-   17| declare class NarrowFinally<R> extends Promise<R> {
-                                              ^^^^^^^^^^ [1]
-   finally.js:17:1
-       v--------------------------------------------------
-   17| declare class NarrowFinally<R> extends Promise<R> {
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-   19| }
-       ^ [2]
-   <BUILTINS>/fallbacks.js:40:41
-   40|   finally(onfinally?: (() => unknown) | undefined | null): Promise<T>;
-                                               ^^^^^^^^^ [4]
-
-
-Error ------------------------------------------------------------------------------------------------- finally.js:18:22
-
-Cannot extend `Promise<R>` [1] with `NarrowFinally<R>` [2] because in property `finally` > the first parameter:
-`() => unknown` [3] is incompatible with `null` [4]. [incompatible-type]
-
-   finally.js:18:22
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-                            ^^^^^^^^^^^^^ [3]
-
-References:
-   finally.js:17:40
-   17| declare class NarrowFinally<R> extends Promise<R> {
-                                              ^^^^^^^^^^ [1]
-   finally.js:17:1
-       v--------------------------------------------------
-   17| declare class NarrowFinally<R> extends Promise<R> {
-   18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
-   19| }
-       ^ [2]
-   <BUILTINS>/fallbacks.js:40:53
-   40|   finally(onfinally?: (() => unknown) | undefined | null): Promise<T>;
-                                                           ^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- finally.js:18:22
@@ -1318,4 +1239,4 @@ References:
 
 
 
-Found 65 errors
+Found 62 errors

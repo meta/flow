@@ -102,11 +102,11 @@ References:
    <BUILTINS>/lib.es2020.string.js:30:22
    30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
                             ^^^^^^ [2]
-   <BUILTINS>/fallbacks.js:44:20
-   44|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
+   <BUILTINS>/fallbacks.js:40:20
+   40|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
                           ^^^^^^ [3]
-   <BUILTINS>/fallbacks.js:44:29
-   44|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
+   <BUILTINS>/fallbacks.js:40:29
+   40|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
                                    ^^^^^^ [4]
 
 
