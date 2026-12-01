@@ -22,6 +22,7 @@ use flow_typing_context::Cx;
 use flow_typing_errors::error_message::ENotAReactComponentData;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_errors::intermediate_error_types::ExpectedModulePurpose;
+use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::callee_recorder;
@@ -628,8 +629,18 @@ pub fn get_config<'cx>(
             component_class(cx, env, reason_class, &props)?
         };
         FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
-        // Apply an annotation operation, such as I['props'].
+        // Apply an annotation operation, such as I['props'], under the id of the operation on the
+        // same type, so that the config of a class is the same type each time.
         let eval = |cx: &mut Context<'cx>, type_: Type, destructor: Destructor| {
+            let defer_use_t = TypeDestructorT::new(TypeDestructorTInner(
+                unknown_use(),
+                reason_props.dupe(),
+                Rc::new(destructor.clone()),
+            ));
+            let id = match flow_cache::eval::id(cx, type_.dupe(), defer_use_t).deref() {
+                TypeInner::EvalT { id, .. } => id.dupe(),
+                _ => eval::Id::generate_id(),
+            };
             FlowJs::mk_type_destructor_with_env(
                 cx,
                 env,
@@ -638,7 +649,7 @@ pub fn get_config<'cx>(
                 &reason_props,
                 &type_,
                 &destructor,
-                eval::Id::generate_id(),
+                id,
             )
         };
         // type Props = I['props'];
