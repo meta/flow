@@ -762,7 +762,8 @@ pub fn acceptable_statement_in_declaration_context<M: Dupe, T: Dupe>(
             _ => {
                 if let Some(declaration) = &inner.declaration {
                     acceptable_statement_in_declaration_context(context, declaration)
-                } else if context == DeclarationContext::DeclareNamespace && inner.source.is_none()
+                } else if context == DeclarationContext::DeclareModule
+                    || context == DeclarationContext::DeclareNamespace && inner.source.is_none()
                     || inner.export_kind == statement::ExportKind::ExportType
                     || matches!(
                         &inner.specifiers,
