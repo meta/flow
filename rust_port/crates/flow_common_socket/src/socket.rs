@@ -133,7 +133,7 @@ pub fn get_path(path: &str) -> String {
         let len = root_part.len();
         let prefix = &root_part[..5];
         let suffix = &root_part[len - 5..];
-        let digest = format!("{:x}", md5::Md5::digest(root_part.as_bytes()));
+        let digest = hex::encode(md5::Md5::digest(root_part.as_bytes()));
         let max_digest_length = max_root_part_length - 12;
         let digest_part = if max_digest_length <= 0 {
             eprintln!("Socket name is too long: {:?}", filename);
@@ -229,7 +229,7 @@ impl Drop for CwdGuard {
 
 #[cfg(windows)]
 fn pipe_name(sock_name: &str) -> String {
-    let digest = format!("{:x}", md5::Md5::digest(sock_name.as_bytes()));
+    let digest = hex::encode(md5::Md5::digest(sock_name.as_bytes()));
     format!(r"\\.\pipe\flow-{}", digest)
 }
 

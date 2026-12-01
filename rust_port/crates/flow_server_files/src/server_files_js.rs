@@ -40,7 +40,7 @@ fn digest_root_part(root_part: &str, max_len: usize) -> String {
     if len <= max_len {
         root_part.to_string()
     } else if max_len <= 12 {
-        let digest = format!("{:x}", md5::Md5::digest(root_part.as_bytes()));
+        let digest = hex::encode(md5::Md5::digest(root_part.as_bytes()));
         if digest.len() > max_len {
             digest[..max_len].to_string()
         } else {
@@ -49,7 +49,7 @@ fn digest_root_part(root_part: &str, max_len: usize) -> String {
     } else {
         let prefix = &root_part[..5];
         let suffix = &root_part[len - 5..];
-        let digest = format!("{:x}", md5::Md5::digest(root_part.as_bytes()));
+        let digest = hex::encode(md5::Md5::digest(root_part.as_bytes()));
         // 5 char prefix + 5 char suffix + 2 underscores
         let max_digest_length = max_len - 12;
         let digest_part = if digest.len() > max_digest_length {
