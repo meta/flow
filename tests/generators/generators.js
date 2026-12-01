@@ -24,11 +24,11 @@ function *stmt_return_err(): Generator<void, number, void> {
 }
 
 function *infer_stmt() {
-  var x: boolean = yield 0; // nope
+  var x: boolean = yield 0; // ok: TNext is inferred as boolean
   return "";
 }
 for (var x of infer_stmt()) { x as string } // error: number ~> string
-var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> void
+var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> boolean
 if (typeof infer_stmt_next === "undefined") {
 } else if (typeof infer_stmt_next === "number") {
 } else {
@@ -62,11 +62,11 @@ for (var x1 of widen_yield()) {
 
 function *delegate_next_generator() {
   function *inner() {
-    var x: number = yield; // error: void ~> number
+    var x: number = yield; // ok: TNext is inferred as number
   }
   yield *inner();
 }
-delegate_next_generator().next(""); // err string -> void
+delegate_next_generator().next(""); // err string -> number
 
 function *delegate_yield_generator() {
   function *inner() {
@@ -87,11 +87,11 @@ function *delegate_return_generator() {
   var x: number = yield *inner(); // error: string ~> number
 }
 
-// only generators can make use of a value passed to next
+// An array iterator takes any value passed to next
 function *delegate_next_iterable(xs: Array<number>) {
   yield *xs;
 }
-delegate_next_iterable([]).next(""); // error: Iterator has no next value
+delegate_next_iterable([]).next(""); // ok: TNext is unknown
 
 function *delegate_yield_iterable(xs: Array<number>) {
   yield *xs;

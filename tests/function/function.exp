@@ -156,7 +156,7 @@ References:
 Error ---------------------------------------------------------------------------------------- apply-array-like.js:21:16
 
 Cannot call `test.apply` because in type argument `A`: property `length` is missing in
-`Generator<string, undefined, void>` [1] but exists in `ArrayLike<unknown>` [2]. [incompatible-type]
+`Generator<string, undefined, unknown>` [1] but exists in `ArrayLike<unknown>` [2]. [incompatible-type]
 
    apply-array-like.js:21:16
     21| test.apply([], gen()); // error: iterable ~> array-like
@@ -174,7 +174,7 @@ References:
 Error ---------------------------------------------------------------------------------------- apply-array-like.js:21:16
 
 Cannot call `test.apply` because in type argument `A`: property `length` is missing in
-`Generator<string, undefined, void>` [1] but exists in `ArrayLike<unknown>` [2]. [incompatible-type]
+`Generator<string, undefined, unknown>` [1] but exists in `ArrayLike<unknown>` [2]. [incompatible-type]
 
    apply-array-like.js:21:16
     21| test.apply([], gen()); // error: iterable ~> array-like

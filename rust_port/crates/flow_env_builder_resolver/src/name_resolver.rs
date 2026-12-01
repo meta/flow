@@ -1411,6 +1411,10 @@ struct NameResolverState {
     /// Where the walk is relative to the field initializers of the class being visited
     /// (`experimental.strict_property_initialization`).
     field_initializer: FieldInitializer,
+    /// Whether the `yield`s of the function being visited read its `GeneratorNext`. As in
+    /// TypeScript, only those of a generator with a return annotation do: an unannotated
+    /// generator's `TNext` is inferred from its `yield`s.
+    yields_read_generator_next: bool,
 }
 
 impl NameResolverState {
@@ -1459,6 +1463,7 @@ impl NameResolverState {
             class_field_inits: None,
             in_constructor: false,
             field_initializer: FieldInitializer::None,
+            yields_read_generator_next: false,
         }
     }
 }
@@ -6748,6 +6753,10 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     let saved_in_constructor =
                         std::mem::replace(&mut r.env_state.in_constructor, field_inits.is_some());
                     let saved_field_initializer = std::mem::take(&mut r.env_state.field_initializer);
+                    let saved_yields_read_generator_next = std::mem::replace(
+                        &mut r.env_state.yields_read_generator_next,
+                        matches!(return_, flow_parser::ast::function::ReturnAnnot::Available(_)),
+                    );
                     let saved_inferred_candidate = r.env_state.inferred_type_guard_candidate.dupe();
                     r.env_state.inferred_type_guard_candidate =
                         flow_parser::ast_utils::get_inferred_type_guard_candidate(params, body, return_)
@@ -6845,6 +6854,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     r.env_state.inferred_type_guard_candidate = saved_inferred_candidate;
                     r.env_state.in_constructor = saved_in_constructor;
                     r.env_state.field_initializer = saved_field_initializer;
+                    r.env_state.yields_read_generator_next = saved_yields_read_generator_next;
                     r.commit_abrupt_completion_matching(
                         |c| matches!(c, AbruptCompletion::Return | AbruptCompletion::Throw),
                         completion_state.as_ref(),
@@ -12466,10 +12476,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         expr: &flow_parser::ast::expression::Yield<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use flow_common::refinement_invalidation::Reason;
-        let next = self
-            .synthetic_env_read_opt(SyntheticVar::GeneratorNext)
-            .expect("should be bound by the generator that contains the `yield`");
-        self.record_read(loc.dupe(), next, None);
+        if self.env_state.yields_read_generator_next {
+            let next = self
+                .synthetic_env_read_opt(SyntheticVar::GeneratorNext)
+                .expect("should be bound by the generator that contains the `yield`");
+            self.record_read(loc.dupe(), next, None);
+        }
         ast_visitor::yield_default(self, loc, expr)?;
         self.havoc_current_env(Reason::Yield, loc.dupe());
         Ok(())
@@ -13088,6 +13100,8 @@ struct DeadCodeMarker<'a, Cx: Context> {
     values: Values<ALoc>,
     write_entries: EnvMap<ALoc, EnvEntry<ALoc>>,
     jsx_base_name: Option<FlowSmolStr>,
+    /// As in `NameResolverState`.
+    yields_read_generator_next: bool,
 }
 
 impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
@@ -13102,6 +13116,7 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
             values,
             write_entries,
             jsx_base_name,
+            yields_read_generator_next: false,
         }
     }
 
@@ -13238,7 +13253,14 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
         if self.cx.exhaustive_check(loc).is_none() {
             self.cx.add_exhaustive_check(loc.dupe(), (vec![], false));
         }
-        scope_builder::lambda(
+        let saved_yields_read_generator_next = std::mem::replace(
+            &mut self.yields_read_generator_next,
+            matches!(
+                return_,
+                flow_parser::ast::function::ReturnAnnot::Available(_)
+            ),
+        );
+        let result = scope_builder::lambda(
             self,
             true,
             true,
@@ -13249,7 +13271,9 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
             return_,
             predicate,
             body,
-        )
+        );
+        self.yields_read_generator_next = saved_yields_read_generator_next;
+        result
     }
 
     fn run(&mut self, program: &Program<ALoc, ALoc>) {
@@ -13597,7 +13621,9 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         loc: &ALoc,
         yield_: &flow_parser::ast::expression::Yield<ALoc, ALoc>,
     ) -> Result<(), !> {
-        self.mark_unreachable_read(loc.dupe(), None);
+        if self.yields_read_generator_next {
+            self.mark_unreachable_read(loc.dupe(), None);
+        }
         ast_visitor::yield_default(self, loc, yield_)
     }
 

@@ -1921,6 +1921,7 @@ dependencies = [
  "flow_typing_exists_check",
  "flow_typing_flow_common",
  "flow_typing_flow_js",
+ "flow_typing_flow_js_env",
  "flow_typing_loc_env",
  "flow_typing_statement",
  "flow_typing_tvar",

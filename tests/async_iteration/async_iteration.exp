@@ -15,15 +15,9 @@ References:
    delegate_yield.js:7:22
     7| delegate_next().next(0); // err number ~> void
                             ^ [1]
-   delegate_yield.js:1:33
-                                       v
-    1| async function *delegate_next() {
-    2|   async function *inner() {
+   delegate_yield.js:3:12
     3|     var x: void = yield; // ok, unannotated defaults to void
-    4|   }
-    5|   yield *inner();
-    6| }
-       ^ [2]
+                  ^^^^ [2]
    delegate_yield.js:7:1
     7| delegate_next().next(0); // err number ~> void
        ^^^^^^^^^^^^^^^^^^^^^^^ [3]

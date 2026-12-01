@@ -269,6 +269,22 @@ pub struct GeneratorAnnot {
     pub async_: bool,
 }
 
+/// The `TNext` of a generator: what its `next()` takes.
+#[derive(Clone)]
+pub enum GeneratorNextDef {
+    /// The `TNext` of the generator's return annotation, which its `yield`s evaluate to.
+    Annotated(GeneratorAnnot),
+    /// As in TypeScript, a generator without a return annotation takes the values its `yield`
+    /// expressions are expected to be (their hints) and that the iterables it delegates to with
+    /// `yield*` take.
+    Inferred {
+        async_: bool,
+        yield_hints: Vec<AstHints>,
+        /// The locations of the `yield*` expressions and their arguments.
+        delegates: Vec<(ALoc, ast::expression::Expression<ALoc, ALoc>)>,
+    },
+}
+
 #[derive(Clone)]
 pub struct ExpressionDef {
     pub cond_context: EnclosingContext,
@@ -415,7 +431,7 @@ pub enum Def {
         body: ast::statement::enum_declaration::Body<ALoc>,
     },
     Import(Box<ImportData>),
-    GeneratorNext(Box<Option<GeneratorAnnot>>),
+    GeneratorNext(Box<GeneratorNextDef>),
     DeclaredNamespace(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>),
     MissingThisAnnot,
 }

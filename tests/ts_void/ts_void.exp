@@ -224,12 +224,9 @@ References:
    <BUILTINS>/prelude.js:56:49
    56| interface Iterator<out Yield,out Return=void,in Next=void> {
                                                        ^^^^ [3]
-   generators.js:3:15
-                     v
-    3| function* g() {
+   generators.js:4:16
     4|   (yield 1) as void;
-    5| }
-       ^ [4]
+                      ^^^^ [4]
    generators.js:8:33
     8| const c: Iterator<number, void, number> = g(); // ERROR
                                        ^^^^^^ [5]

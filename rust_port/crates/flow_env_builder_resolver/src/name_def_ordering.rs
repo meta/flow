@@ -51,6 +51,7 @@ use flow_env_builder::name_def_types::ExpressionDef;
 use flow_env_builder::name_def_types::FunctionDefData;
 use flow_env_builder::name_def_types::FunctionSynthKind;
 use flow_env_builder::name_def_types::FunctionValueData;
+use flow_env_builder::name_def_types::GeneratorNextDef;
 use flow_env_builder::name_def_types::ImportData;
 use flow_env_builder::name_def_types::MatchCasePatternData;
 use flow_env_builder::name_def_types::MatchCaseRootData;
@@ -558,6 +559,15 @@ where
             if let Some(predicate) = predicate {
                 let Ok(()) = self.predicate(predicate);
             }
+            // An unannotated generator's signature takes its `TNext` from its `GeneratorNext`.
+            if expr.generator
+                && let ast::function::ReturnAnnot::Missing(return_loc) = return_
+            {
+                self.add(
+                    return_loc.dupe(),
+                    EnvKey::new(DefLocType::OrdinaryNameLoc, return_loc.dupe()),
+                );
+            }
         }
         if let Some(tparams) = tparams {
             let Ok(()) = self.type_params(&TypeParamsContext::Function, tparams);
@@ -1059,7 +1069,8 @@ where
     // In order to resolve a def containing a variable read, the writes that the
     // name_resolver determines reach the variable must be resolved
     fn yield_(&mut self, loc: &ALoc, expr: &ast::expression::Yield<ALoc, ALoc>) -> Result<(), !> {
-        let writes = self.find_writes(false, false, loc);
+        // Only the `yield`s of an annotated generator read its `GeneratorNext`.
+        let writes = self.find_writes(false, true, loc);
         for t in writes {
             self.add(loc.dupe(), t);
         }
@@ -3736,7 +3747,44 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
             refinement_of_id,
             inter,
         ),
-        Def::GeneratorNext(deref!(Some(gen_annot))) => {
+        Def::GeneratorNext(
+            deref!(GeneratorNextDef::Inferred {
+                yield_hints,
+                delegates,
+                ..
+            }),
+        ) => {
+            let state = yield_hints.iter().fold(EnvMap::empty(), |state, hints| {
+                depends_of_hints::<Cx, Fl>(
+                    cx,
+                    autocomplete_hooks,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    hints,
+                    state,
+                )
+            });
+            delegates.iter().fold(state, |state, (_, delegate)| {
+                depends_of_expression::<Cx, Fl>(
+                    cx,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    false,
+                    false,
+                    delegate,
+                    state,
+                )
+            })
+        }
+        Def::GeneratorNext(deref!(GeneratorNextDef::Annotated(gen_annot))) => {
             let return_annot_struct = ast::types::Annotation {
                 loc: gen_annot.return_annot.0.dupe(),
                 annotation: gen_annot.return_annot.1.clone(),
@@ -3764,7 +3812,6 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
             refinement_of_id,
             ns,
         ),
-        Def::GeneratorNext(deref!(None)) => EnvMap::empty(),
         Def::Enum { .. } => EnvMap::empty(),
         Def::Import(_) => EnvMap::empty(),
         Def::MissingThisAnnot => EnvMap::empty(),
@@ -4015,7 +4062,9 @@ fn annotation_locs(
 
     match def {
         Def::Binding(bind) => bind_loop(scopes, providers, &loc, bind),
-        Def::GeneratorNext(deref!(None)) => vec![AnnotLoc::Loc(loc)],
+        Def::GeneratorNext(deref!(GeneratorNextDef::Inferred { .. })) => {
+            vec![AnnotLoc::Loc(loc)]
+        }
         Def::Function(
             deref!(FunctionDefData {
                 synthesizable_from_annotation: FunctionSynthKind::MissingReturn(ret_loc),
@@ -4039,7 +4088,7 @@ fn annotation_locs(
         | Def::ExpressionDef(_)
         | Def::DeclaredNamespace(..)
         | Def::MissingThisAnnot
-        | Def::GeneratorNext(deref!(Some(_))) => vec![],
+        | Def::GeneratorNext(deref!(GeneratorNextDef::Annotated(_))) => vec![],
         // TODO
         Def::Update { .. } | Def::MemberAssign(_) | Def::OpAssign(_) => vec![],
     }

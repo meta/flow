@@ -57,7 +57,8 @@ pub enum SyntheticVar {
     /// Read at the end of a function or component body. Its writes are the `switch` statements
     /// without a `default` through which the end can be reached.
     MaybeExhaustivelyChecked,
-    /// The value a generator receives from `next()`. Each `yield` reads it.
+    /// The value a generator receives from `next()`. Each `yield` of a generator with a return
+    /// annotation reads it.
     GeneratorNext,
     /// Whether the constructor has assigned the instance field `name` (`#name` if `private_`).
     FieldInit { name: FlowSmolStr, private_: bool },

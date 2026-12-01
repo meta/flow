@@ -9510,7 +9510,7 @@ fn test_gen_next() {
         None,
         None,
         r#"
-function *f() {
+function *f(): Generator<void, void, void> {
   yield;
 }
 "#,
@@ -9518,10 +9518,29 @@ function *f() {
     assert_eq!(
         result,
         r#"[
+  (2, 15) to (2, 24) => {
+    Global Generator
+  };
   (3, 2) to (3, 7) => {
-    (2, 13) to (2, 13): ()
+    (2, 13) to (2, 42): ()
   }]"#
     );
+}
+
+#[test]
+fn test_gen_next_unannotated() {
+    let result = print_ssa_test(
+        None,
+        false,
+        None,
+        None,
+        r#"
+function *f() {
+  yield;
+}
+"#,
+    );
+    assert_eq!(result, "[\n  ]");
 }
 
 #[test]

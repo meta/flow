@@ -8156,7 +8156,21 @@ fn expression_<'a>(
                 }
                 None => (type_::void::at(loc.dupe()), None),
             };
-            let next_t = type_env::get_next(cx, loc.dupe())?;
+            let next_t = match type_env::get_next(cx, loc.dupe())? {
+                Some(next_t) => next_t,
+                // As in TypeScript, the `TNext` of a generator without a return annotation is
+                // inferred from what its `yield`s are expected to be, so a `yield` is what it is
+                // expected to be, or `unknown`.
+                None => {
+                    let reason = mk_reason(None, loc.dupe());
+                    let type_::LazyHintT(_, lazy_hint) = type_env::get_hint(cx, loc.dupe());
+                    type_hint::with_hint(
+                        |t| t,
+                        || mixed_t::at(loc.dupe()),
+                        lazy_hint(cx, false, false, None, reason)?,
+                    )
+                }
+            };
             expression::Expression::new(ExpressionInner::Yield {
                 loc: (loc.dupe(), next_t),
                 inner: expression::Yield {
@@ -8170,7 +8184,10 @@ fn expression_<'a>(
         }
         ExpressionInner::Yield { inner, .. } => {
             let reason = mk_reason(None, loc.dupe());
-            let next = type_env::get_next(cx, loc.dupe())?;
+            // The `TNext` of a generator without a return annotation is inferred from those of
+            // the iterables it delegates to, so it is no constraint on them.
+            let next =
+                type_env::get_next(cx, loc.dupe())?.unwrap_or_else(|| empty_t::why(reason.dupe()));
             let (t, argument_ast) = match &inner.argument {
                 Some(expr) => {
                     let expr_typed = expression(None, None, None, cx, expr)?;

@@ -423,27 +423,6 @@ References:
                                                      ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------- generators.js:27:20
-
-Cannot assign `yield 0` to `x` because `void` [1] is incompatible with `boolean` [2]. [incompatible-type]
-
-   generators.js:27:20
-   27|   var x: boolean = yield 0; // nope
-                          ^^^^^^^
-
-References:
-   generators.js:26:24
-                              v
-   26| function *infer_stmt() {
-   27|   var x: boolean = yield 0; // nope
-   28|   return "";
-   29| }
-       ^ [1]
-   generators.js:27:10
-   27|   var x: boolean = yield 0; // nope
-                ^^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------- generators.js:30:31
 
 Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -454,7 +433,7 @@ Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [
 
 References:
    generators.js:27:26
-   27|   var x: boolean = yield 0; // nope
+   27|   var x: boolean = yield 0; // ok: TNext is inferred as boolean
                                 ^ [1]
    generators.js:30:36
    30| for (var x of infer_stmt()) { x as string } // error: number ~> string
@@ -464,29 +443,25 @@ References:
 Error ---------------------------------------------------------------------------------------------- generators.js:31:36
 
 Cannot call `infer_stmt().next` because: [incompatible-type]
- - Either in index `0`: `0` [1] is incompatible with `void` [2].
+ - Either in index `0`: `0` [1] is incompatible with `boolean` [2].
  - Or `[0]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    generators.js:31:36
-   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> void
+   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> boolean
                                           ^^^^
 
 References:
    generators.js:31:41
-   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> void
+   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> boolean
                                                ^ [1]
-   generators.js:26:24
-                              v
-   26| function *infer_stmt() {
-   27|   var x: boolean = yield 0; // nope
-   28|   return "";
-   29| }
-       ^ [2]
+   generators.js:27:10
+   27|   var x: boolean = yield 0; // ok: TNext is inferred as boolean
+                ^^^^^^^ [2]
    generators.js:31:23
-   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> void
+   31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> boolean
                              ^^^^^^^^^^^^^^^^^^^^ [3]
    <BUILTINS>/lib.es2015.generator.js:24:22
    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
@@ -510,54 +485,28 @@ References:
                             ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- generators.js:65:21
-
-Cannot assign `yield` to `x` because `void` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   generators.js:65:21
-   65|     var x: number = yield; // error: void ~> number
-                           ^^^^^
-
-References:
-   generators.js:64:21
-                           v
-   64|   function *inner() {
-   65|     var x: number = yield; // error: void ~> number
-   66|   }
-         ^ [1]
-   generators.js:65:12
-   65|     var x: number = yield; // error: void ~> number
-                  ^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------- generators.js:69:27
 
 Cannot call `delegate_next_generator().next` because: [incompatible-type]
- - Either in index `0`: `""` [1] is incompatible with `void` [2].
+ - Either in index `0`: `""` [1] is incompatible with `number` [2].
  - Or `[""]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    generators.js:69:27
-   69| delegate_next_generator().next(""); // err string -> void
+   69| delegate_next_generator().next(""); // err string -> number
                                  ^^^^
 
 References:
    generators.js:69:32
-   69| delegate_next_generator().next(""); // err string -> void
+   69| delegate_next_generator().next(""); // err string -> number
                                       ^^ [1]
-   generators.js:63:37
-                                           v
-   63| function *delegate_next_generator() {
-   64|   function *inner() {
-   65|     var x: number = yield; // error: void ~> number
-   66|   }
-   67|   yield *inner();
-   68| }
-       ^ [2]
+   generators.js:65:12
+   65|     var x: number = yield; // ok: TNext is inferred as number
+                  ^^^^^^ [2]
    generators.js:69:1
-   69| delegate_next_generator().next(""); // err string -> void
+   69| delegate_next_generator().next(""); // err string -> number
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    <BUILTINS>/lib.es2015.generator.js:24:22
    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
@@ -596,37 +545,6 @@ References:
    generators.js:87:10
    87|   var x: number = yield *inner(); // error: string ~> number
                 ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- generators.js:94:28
-
-Cannot call `delegate_next_iterable(...).next` because: [incompatible-type]
- - Either in index `0`: `""` [1] is incompatible with `void` [2].
- - Or `[""]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   generators.js:94:28
-   94| delegate_next_iterable([]).next(""); // error: Iterator has no next value
-                                  ^^^^
-
-References:
-   generators.js:94:33
-   94| delegate_next_iterable([]).next(""); // error: Iterator has no next value
-                                       ^^ [1]
-   generators.js:91:53
-                                                           v
-   91| function *delegate_next_iterable(xs: Array<number>) {
-   92|   yield *xs;
-   93| }
-       ^ [2]
-   generators.js:94:1
-   94| delegate_next_iterable([]).next(""); // error: Iterator has no next value
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
-                            ^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- generators.js:100:3
@@ -708,6 +626,107 @@ References:
    generators.js:159:38
    159| function *delegate_hint(): Generator<YieldResult, void, void> {
                                              ^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- infer_next.js:9:10
+
+Cannot call `hinted().next` because: [incompatible-type]
+ - Either in index `0`: `1` [1] is incompatible with `string` [2].
+ - Or `[1]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   infer_next.js:9:10
+    9| hinted().next(1); // error: number ~> string
+                ^^^^
+
+References:
+   infer_next.js:9:15
+    9| hinted().next(1); // error: number ~> string
+                     ^ [1]
+   infer_next.js:5:12
+    5|   const x: string = yield 1; // ok
+                  ^^^^^^ [2]
+   infer_next.js:9:1
+    9| hinted().next(1); // error: number ~> string
+       ^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2015.generator.js:24:22
+   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+                            ^^ [4]
+
+
+Error ----------------------------------------------------------------------------------------------- infer_next.js:14:3
+
+Cannot cast `x` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   infer_next.js:14:3
+   14|   x as string; // error: unknown ~> string
+         ^
+
+References:
+   infer_next.js:12:13
+   12|   const x = yield 1;
+                   ^^^^^^^ [1]
+   infer_next.js:14:8
+   14|   x as string; // error: unknown ~> string
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- infer_next.js:25:14
+
+Cannot call `delegating().next` because: [incompatible-type]
+ - Either in index `0`: `"a"` [1] is incompatible with `void` [2].
+ - Or `["a"]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   infer_next.js:25:14
+   25| delegating().next('a'); // error: string ~> void
+                    ^^^^
+
+References:
+   infer_next.js:25:19
+   25| delegating().next('a'); // error: string ~> void
+                         ^^^ [1]
+   infer_next.js:19:53
+   19| declare function inner(): Generator<number, string, void>;
+                                                           ^^^^ [2]
+   infer_next.js:25:1
+   25| delegating().next('a'); // error: string ~> void
+       ^^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2015.generator.js:24:22
+   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+                            ^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- infer_next.js:58:15
+
+Cannot call `asyncHinted().next` because: [incompatible-type]
+ - Either in index `0`: `1` [1] is incompatible with `string` [2].
+ - Or `[1]` [3] has 1 element but `Readonly<[]>` [4] has 0 elements.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   infer_next.js:58:15
+   58| asyncHinted().next(1); // error: number ~> string
+                     ^^^^
+
+References:
+   infer_next.js:58:20
+   58| asyncHinted().next(1); // error: number ~> string
+                          ^ [1]
+   infer_next.js:55:12
+   55|   const x: string = yield 1;
+                  ^^^^^^ [2]
+   infer_next.js:58:1
+   58| asyncHinted().next(1); // error: number ~> string
+       ^^^^^^^^^^^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es2018.asyncgenerator.js:24:22
+   24|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+                            ^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------------ refi.js:5:3
@@ -844,4 +863,4 @@ References:
 
 
 
-Found 44 errors
+Found 45 errors

@@ -71,7 +71,9 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js::flow_js;
+use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::tvar_resolver;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_loc_env::loc_env::PredFuncLazy;
 use flow_typing_loc_env::match_pattern_ir;
 use flow_typing_statement::statement;
@@ -87,6 +89,7 @@ use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_util;
@@ -2875,14 +2878,76 @@ fn resolve_match_pattern<'cx>(
     Ok(type_::mixed_t::why(def_reason))
 }
 
+// As in TypeScript, a generator without a return annotation takes the values that all of its
+// `yield` expressions are expected to be and that all of the iterables it delegates to take: the
+// intersection of their types, or `unknown` without any.
+fn resolve_inferred_generator_next<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    async_: bool,
+    yield_hints: &[name_def_types::AstHints],
+    delegates: &[(ALoc, ast::expression::Expression<ALoc, ALoc>)],
+) -> Result<Type, CheckExprError> {
+    let mut nexts: Vec<Type> = Vec::new();
+    for hints in yield_hints {
+        let resolved = resolve_hints(cx, reason.loc().dupe(), hints);
+        if let type_::HintEvalResult::HintAvailable(t, _) =
+            type_hint::evaluate_hints(cx, false, false, None, &reason, resolved)?
+        {
+            nexts.push(t);
+        }
+    }
+    for (loc, delegate) in delegates {
+        let delegate_typed = statement::expression(None, None, None, cx, delegate)?;
+        let t = delegate_typed.loc().1.dupe();
+        cx.node_cache_mut().set_expression(delegate_typed);
+        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GeneratorYield {
+            value: type_::ValueReference::Expression(Box::new(reason::mk_expression_reference(
+                delegate,
+            ))),
+        }));
+        let targs = [
+            flow_typing_tvar::mk(cx, reason.dupe()),
+            flow_typing_tvar::mk(cx, reason.dupe()),
+            flow_typing_tvar::mk(cx, reason.dupe()),
+        ];
+        type_operation_utils::type_assertions::assert_iterable(
+            cx,
+            loc.dupe(),
+            async_,
+            &use_op,
+            &t,
+            &targs,
+        )?;
+        if let Some(t) = flow_js_utils::flow_js_result_to_job_error(
+            implicit_instantiation::pin_tvar(cx, &FlowJsEnv::entry(), &targs[2]),
+        )? {
+            nexts.push(t);
+        }
+    }
+    let mut nexts = nexts.into_iter();
+    Ok(match (nexts.next(), nexts.next()) {
+        (None, _) => type_::mixed_t::why(reason),
+        (Some(t), None) => t,
+        (Some(t0), Some(t1)) => Type::new(TypeInner::IntersectionT(
+            reason,
+            type_::inter_rep::make(t0, t1, nexts.collect::<Vec<_>>().into()),
+        )),
+    })
+}
+
 fn resolve_generator_next<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
-    gen_info: Option<&name_def_types::GeneratorAnnot>,
-) -> Result<Type, JobError> {
+    gen_info: &name_def_types::GeneratorNextDef,
+) -> Result<Type, CheckExprError> {
     match gen_info {
-        None => Ok(type_::ts_void::why(reason)),
-        Some(gen_info) => {
+        name_def_types::GeneratorNextDef::Inferred {
+            async_,
+            yield_hints,
+            delegates,
+        } => resolve_inferred_generator_next(cx, reason, *async_, yield_hints, delegates),
+        name_def_types::GeneratorNextDef::Annotated(gen_info) => {
             let tparams_map = mk_tparams_map(cx, &gen_info.tparams_map);
             let (t, anno) = type_annotation::mk_type_available_annotation(
                 cx,
@@ -3159,9 +3224,7 @@ fn resolve<'cx>(
             enum_,
         ),
         Def::TypeParam(_) => resolve_type_param(cx, &id_loc),
-        Def::GeneratorNext(gen_info) => {
-            resolve_generator_next(cx, def_reason, (**gen_info).as_ref())?
-        }
+        Def::GeneratorNext(gen_info) => resolve_generator_next(cx, def_reason, gen_info)?,
         Def::DeclaredNamespace(loc, ns) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
     };

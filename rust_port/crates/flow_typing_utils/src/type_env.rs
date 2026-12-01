@@ -3010,8 +3010,10 @@ pub fn discriminant_after_negated_cases<'cx>(
     .ok())
 }
 
-pub fn get_next<'cx>(cx: &mut Context<'cx>, loc: ALoc) -> Result<Type, JobError> {
+/// The `TNext` of the generator whose `yield` is at `loc`, unless the generator has no return
+/// annotation.
+pub fn get_next<'cx>(cx: &mut Context<'cx>, loc: ALoc) -> Result<Option<Type>, JobError> {
     use flow_common::reason::mk_reason;
 
-    read_entry_exn(LookupMode::ForValue, cx, loc.dupe(), mk_reason(None, loc))
+    Ok(read_entry(LookupMode::ForValue, cx, loc.dupe(), mk_reason(None, loc))?.ok())
 }

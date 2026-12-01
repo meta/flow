@@ -15,6 +15,7 @@ use flow_common::error_ref::FunctionReferenceKind;
 use flow_common::reason;
 use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_env_builder::env_api::DefLocType;
 use flow_parser::ast;
 use flow_parser::ast::function::Body as FunctionBody;
 use flow_parser::ast::function::Function;
@@ -530,16 +531,18 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
 
     // What the function returns at its end: its generator's return type, or its return type.
     let (yield_t, next_t, end_t) = match kind {
-        Kind::Generator { .. } | Kind::AsyncGenerator { .. } => {
+        Kind::Generator { return_loc } | Kind::AsyncGenerator { return_loc } => {
             let yield_t = flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None));
             let next_t = match return_t {
-                AnnotatedOrInferred::Annotated(_) | AnnotatedOrInferred::Hinted(_) => {
+                AnnotatedOrInferred::Annotated(_) => {
                     flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None))
                 }
-                AnnotatedOrInferred::Inferred(_) => {
-                    let reason = reason.dupe().replace_desc(reason::VirtualReasonDesc::RVoid);
-                    // Match the `TNext = void` default of the `Iterator` library types.
-                    type_::ts_void::why(reason)
+                AnnotatedOrInferred::Inferred(_) | AnnotatedOrInferred::Hinted(_) => {
+                    type_env::find_write(
+                        cx,
+                        DefLocType::OrdinaryNameLoc,
+                        reason::mk_reason(None, return_loc.dupe()),
+                    )
                 }
             };
             let return_targ = flow_typing_tvar::mk(cx, reason.dupe());

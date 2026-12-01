@@ -1748,6 +1748,14 @@ struct DefFinder<'a> {
     return_hint_stack: Vec<AstHints>,
     /// Hints of the arguments of `yield` and of `yield*` in the enclosing function
     yield_hint_stack: Vec<(AstHints, AstHints)>,
+    /// For each enclosing function that is a generator without a return annotation, the hints of
+    /// its `yield` expressions and the arguments of its `yield*` expressions
+    generator_next_stack: Vec<
+        Option<(
+            Vec<AstHints>,
+            Vec<(ALoc, ast::expression::Expression<ALoc, ALoc>)>,
+        )>,
+    >,
     predicate_kind: Option<PredicateKind>,
 }
 
@@ -1771,6 +1779,7 @@ impl<'a> DefFinder<'a> {
             class_stack: FlowVector::new(),
             return_hint_stack: Vec::new(),
             yield_hint_stack: Vec::new(),
+            generator_next_stack: Vec::new(),
             predicate_kind: None,
         }
     }
@@ -2864,6 +2873,10 @@ impl<'a> DefFinder<'a> {
             this.record_hint(return_loc.dupe(), return_hint.clone());
             this.return_hint_stack.push(return_hint.clone());
             this.yield_hint_stack.push(yield_hints);
+            this.generator_next_stack.push(
+                (generator && !matches!(return_, ast::function::ReturnAnnot::Available(_)))
+                    .then(|| (vec![], vec![])),
+            );
             let body_loc = match body {
                 ast::function::Body::BodyBlock((loc, block)) => {
                     this.block(loc, block)?;
@@ -2883,16 +2896,12 @@ impl<'a> DefFinder<'a> {
 
             this.return_hint_stack.pop();
             this.yield_hint_stack.pop();
+            let inferred_next = this.generator_next_stack.pop().flatten();
             this.predicate_kind = old_predicate_kind;
 
             if generator {
-                let (loc, gen_val) = match return_ {
-                    ast::function::ReturnAnnot::Missing(loc)
-                    | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
-                        loc,
-                        ..
-                    }) => (loc.dupe(), None),
-                    ast::function::ReturnAnnot::Available(return_annot) => {
+                let (loc, gen_val) = match (return_, inferred_next) {
+                    (ast::function::ReturnAnnot::Available(return_annot), _) => {
                         let gen_val = GeneratorAnnot {
                             tparams_map: this.tparams.clone(),
                             return_annot: (
@@ -2901,7 +2910,28 @@ impl<'a> DefFinder<'a> {
                             ),
                             async_,
                         };
-                        (return_annot.loc.dupe(), Some(gen_val))
+                        (
+                            return_annot.loc.dupe(),
+                            GeneratorNextDef::Annotated(gen_val),
+                        )
+                    }
+                    (
+                        ast::function::ReturnAnnot::Missing(loc)
+                        | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
+                            loc,
+                            ..
+                        }),
+                        inferred_next,
+                    ) => {
+                        let (yield_hints, delegates) = inferred_next.unwrap_or_default();
+                        (
+                            loc.dupe(),
+                            GeneratorNextDef::Inferred {
+                                async_,
+                                yield_hints,
+                                delegates,
+                            },
+                        )
                     }
                 };
                 this.add_ordinary_binding(
@@ -4054,7 +4084,9 @@ impl<'a> DefFinder<'a> {
             | ast::expression::ExpressionInner::BooleanLiteral { .. }
             | ast::expression::ExpressionInner::BigIntLiteral { .. }
             | ast::expression::ExpressionInner::Unary { .. }
-            | ast::expression::ExpressionInner::TemplateLiteral { .. } => {
+            | ast::expression::ExpressionInner::TemplateLiteral { .. }
+            // A `yield` of an unannotated generator is what it is expected to be.
+            | ast::expression::ExpressionInner::Yield { .. } => {
                 self.record_hint(loc.dupe(), hints_before_synthesizable_check.clone());
             }
             _ => {
@@ -4187,8 +4219,21 @@ impl<'a> DefFinder<'a> {
             | ast::expression::ExpressionInner::TypeCast { .. }
             | ast::expression::ExpressionInner::AsExpression { .. }
             | ast::expression::ExpressionInner::TSSatisfies { .. }
-            | ast::expression::ExpressionInner::Update { .. }
-            | ast::expression::ExpressionInner::Yield { .. } => {
+            | ast::expression::ExpressionInner::Update { .. } => {
+                ast_visitor::expression_default(self, expr)?;
+            }
+            ast::expression::ExpressionInner::Yield { inner, .. } => {
+                if let Some(Some((yield_hints, delegates))) = self.generator_next_stack.last_mut() {
+                    match &inner.argument {
+                        Some(argument) if inner.delegate => {
+                            delegates.push((loc.dupe(), argument.dupe()))
+                        }
+                        _ if !hints_before_synthesizable_check.is_empty() => {
+                            yield_hints.push(hints_before_synthesizable_check)
+                        }
+                        _ => {}
+                    }
+                }
                 ast_visitor::expression_default(self, expr)?;
             }
         }
