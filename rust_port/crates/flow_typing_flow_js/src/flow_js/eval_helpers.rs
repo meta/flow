@@ -319,6 +319,14 @@ pub(super) fn mk_type_destructor<'cx>(
     if let Some(cached_t) = evaluated.get(&id) {
         return Ok(cached_t.dupe());
     }
+    // The config of a component with only a rest parameter that is the config of a component is
+    // that config.
+    if let Destructor::ReactCheckComponentConfig { props } = d
+        && props.is_empty()
+        && type_util::is_component_config(t)
+    {
+        return Ok(t.dupe());
+    }
     if id.from_type_sig()
         && type_subst::free_var_finder(
             cx,

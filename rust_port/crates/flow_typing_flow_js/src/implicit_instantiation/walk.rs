@@ -6485,6 +6485,14 @@ impl<'e> Walker<'e> {
                     if self.spreads_pass {
                         return Ok(());
                     }
+                    // The config of a component with only a rest parameter, against the config of
+                    // a component: the parameter stands for that config, evaluated or not.
+                    if let Destructor::ReactCheckComponentConfig { props } = &d
+                        && props.is_empty()
+                        && type_util::is_component_config(u)
+                    {
+                        return self.add_reversal(cx, &target, u);
+                    }
                     let u = self.evaluated(cx, u)?;
                     let Some(reversed) = self.reverse_destructor(cx, reason, &d, &u)? else {
                         return self.give_up(cx, "destructor", l, &u);

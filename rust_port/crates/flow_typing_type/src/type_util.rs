@@ -44,6 +44,7 @@ use crate::type_::ConditionalTData;
 use crate::type_::ConformToCommonInterfaceData;
 use crate::type_::ConstrainedAssignmentData;
 use crate::type_::ConstructorTData;
+use crate::type_::Destructor;
 use crate::type_::ElemTData;
 use crate::type_::EvalMappedTypeData;
 use crate::type_::ExtendsUseTData;
@@ -3364,4 +3365,11 @@ pub fn normalize_construct_sig(override_return_t: Option<Type>, t: Type) -> Type
         }
     }
     go(t, &override_return_t)
+}
+
+/// Whether `t` is the config of a component, which the config of a component with only a rest
+/// parameter of that type leaves as it is.
+pub fn is_component_config(t: &Type) -> bool {
+    matches!(t.deref(), TypeInner::EvalT { defer_use_t, .. }
+        if matches!(defer_use_t.2.deref(), Destructor::ReactCheckComponentConfig { .. }))
 }
