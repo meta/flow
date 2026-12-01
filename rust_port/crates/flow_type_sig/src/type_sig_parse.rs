@@ -5588,9 +5588,10 @@ pub(crate) mod scope {
                                         | LocalBinding::FunBinding { .. }
                                         | LocalBinding::DeclareFunBinding { .. }
                                         | LocalBinding::ComponentBinding { .. }
-                                        | LocalBinding::EnumBinding { .. }
-                                        | LocalBinding::NamespaceBinding { .. } => {}
-                                        LocalBinding::TypeBinding { .. } => {
+                                        | LocalBinding::EnumBinding { .. } => {}
+                                        // A namespace with only types is bound as a type.
+                                        LocalBinding::TypeBinding { .. }
+                                        | LocalBinding::NamespaceBinding { .. } => {
                                             export_types.push((
                                                 name.clone(),
                                                 ExportType::ExportTypeBinding(node.dupe()),
