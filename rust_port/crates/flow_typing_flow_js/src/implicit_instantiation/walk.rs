@@ -2135,7 +2135,7 @@ impl<'e> Walker<'e> {
             },
             (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud)) => self.walk_def(cx, &l, ld, &u, ud),
             // A string literal against a template literal type: the parts of the string that the
-            // placeholders match go to them.
+            // placeholders match go to them, as what they give the type arguments in subtyping.
             (TypeInner::DefT(lr, ld), TypeInner::TemplateLiteralT { quasis, types, .. })
                 if let DefTInner::SingletonStrT { value, .. } = ld.deref() =>
             {
@@ -2154,25 +2154,28 @@ impl<'e> Walker<'e> {
                     if !self.mentions(cx, &t) {
                         continue;
                     }
+                    let bound = (self.marker_of(&t))
+                        .and_then(|name| self.tparams.get(&name))
+                        .map(|tparam| tparam.bound.dupe())
+                        .filter(|bound| !is_mixed_or_any(bound));
                     let part: FlowSmolStr = part.as_str().into();
-                    let r = lr
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RStringLit(part.dupe()));
-                    let part_t = Type::new(TypeInner::DefT(
-                        r,
-                        DefT::new(DefTInner::SingletonStrT {
-                            from_annot: true,
-                            value: part,
-                        }),
-                    ));
+                    let env = self.env;
+                    let part_t = match sandbox(cx, env, self.preserve, |cx| {
+                        crate::template_literal_type::matched_string_part(cx, env, lr, part.dupe(), bound.as_ref())
+                    })? {
+                        Some(part_t) => part_t,
+                        None => crate::template_literal_type::matched_string_part(cx, env, lr, part, None)?,
+                    };
                     self.walk(cx, &part_t, &t)?;
                 }
                 Ok(())
             }
-            // Two template literal types with the same texts around their placeholders: each
-            // placeholder of the lower type goes to the one it is matched with, as in subtyping.
+            // Two template literal types, as subtyping relates them: a lower type whose placeholders
+            // are all single strings is the string they spell, and otherwise each placeholder of the
+            // lower type goes to the one it is matched with when the texts around them are the same.
             (
                 TypeInner::TemplateLiteralT {
+                    reason,
                     quasis: lq,
                     types: lt,
                     ..
@@ -2184,6 +2187,21 @@ impl<'e> Walker<'e> {
                 },
             ) => {
                 let (lq, lt) = crate::template_literal_type::fold_concrete_placeholders(lq, lt);
+                if lt.is_empty() {
+                    let value: FlowSmolStr =
+                        lq.iter().map(|q| q.as_str()).collect::<String>().into();
+                    let r = reason
+                        .dupe()
+                        .replace_desc(VirtualReasonDesc::RStringLit(value.dupe()));
+                    let lit = Type::new(TypeInner::DefT(
+                        r,
+                        DefT::new(DefTInner::SingletonStrT {
+                            from_annot: true,
+                            value,
+                        }),
+                    ));
+                    return self.walk(cx, &lit, &u);
+                }
                 let (uq, ut) = crate::template_literal_type::fold_concrete_placeholders(uq, ut);
                 if lq != uq {
                     return self.give_up(cx, "unhandled pair", &l, &u);
@@ -2357,10 +2375,23 @@ impl<'e> Walker<'e> {
                     FlowJs::get_builtin_type_with_env(cx, self.env, None, &reason, None, "String")?;
                 self.walk(cx, &string, u)
             }
-            // A class flows to a construct signature: its instance is what the signature returns.
+            // A class flows to a construct signature as its constructor, as in subtyping, or else as
+            // its instance, which is what the signature returns.
             (DefTInner::ClassT(inst), DefTInner::InstanceT(ui))
                 if let Some(ctor) = ui.inst.inst_construct_t =>
             {
+                // The constructor that `find_ctor` reads from the instance.
+                let class_ctor = self.instance_of(cx, inst).and_then(|i| {
+                    (self.ancestors(cx, &i).iter())
+                        .find_map(|a| flow_js_utils::instance_constructor(cx, &a.inst))
+                        .and_then(|p| property::read_t(&p))
+                });
+                if let Some(class_ctor) = class_ctor {
+                    let class_ctor =
+                        type_util::normalize_construct_sig(Some(inst.dupe()), class_ctor);
+                    let ut = flow_js_utils::read_construct_t(cx, ctor);
+                    return self.walk(cx, &class_ctor, &ut);
+                }
                 let ctor = cx.find_call(ctor);
                 let ctor = self.resolve(cx, &ctor);
                 let inst = inst.dupe();
@@ -2552,13 +2583,7 @@ impl<'e> Walker<'e> {
                 }
             }
             (DefTInner::ClassT(instance), DefTInner::FunT(..) | DefTInner::InstanceT(_)) => {
-                let instance = self.normalize(cx, instance);
-                // The statics of `Class<C<T>>` are those of `C`.
-                let instance = self.expand_typeapp(cx, &instance).unwrap_or(instance);
-                let TypeInner::DefT(_, d) = instance.deref() else {
-                    return Ok(());
-                };
-                let DefTInner::InstanceT(i) = d.deref() else {
+                let Some(i) = self.instance_of(cx, instance) else {
                     return Ok(());
                 };
                 let statics = self.resolve(cx, &i.static_);
@@ -2578,6 +2603,15 @@ impl<'e> Walker<'e> {
                     }
                     _ => Ok(()),
                 }
+            }
+            // Class statics against an object type: subtyping checks the statics that `GetStaticsT`
+            // gives.
+            (DefTInner::ClassT(instance), DefTInner::ObjT(_)) => {
+                let Some(i) = self.instance_of(cx, instance) else {
+                    return Ok(());
+                };
+                let statics = self.resolve(cx, &i.static_);
+                self.walk(cx, &statics, u)
             }
             // A pair that fails regardless of the markers (a primitive against a structure, or the
             // reverse) says nothing about them; the check of the operation reports it.
@@ -3347,6 +3381,27 @@ impl<'e> Walker<'e> {
         ))
     }
 
+    /// `t` resolved, with the members of a union, which may nest, resolved too.
+    fn resolve_members<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
+        let t = self.resolve(cx, t);
+        let TypeInner::UnionT(reason, rep) = t.deref() else {
+            return t;
+        };
+        let members: Vec<Type> = rep.members_iter().duped().collect();
+        let resolved: Vec<Type> = members
+            .iter()
+            .map(|m| self.resolve_members(cx, m))
+            .collect();
+        if members
+            .iter()
+            .zip(&resolved)
+            .all(|(m, r)| addr(m) == addr(r))
+        {
+            return t;
+        }
+        type_util::union_of_ts(reason.dupe(), resolved, None)
+    }
+
     /// Whether `t` is an object, instance or array type, or a union of them, which may nest.
     fn is_structure_or_union_of<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
         match self.resolve(cx, t).deref() {
@@ -3806,10 +3861,23 @@ impl<'e> Walker<'e> {
         lo: &ObjType,
         uo: &ObjType,
     ) -> Result<(), FlowJsException> {
-        let lp = cx.find_props(lo.props_tmap.dupe());
+        let mut lp = cx.find_props(lo.props_tmap.dupe());
         let up = cx.find_props(uo.props_tmap.dupe());
         let ld = obj_type::get_dict_opt(&lo.flags.obj_kind).cloned();
         let ud = obj_type::get_dict_opt(&uo.flags.obj_kind).cloned();
+        // What `l` does not have, subtyping looks up in its prototype: the statics of a class
+        // inherit those of its superclass.
+        if ld.is_none() {
+            let inherited: Vec<(Name, Property)> = (up.iter())
+                .filter(|(name, _)| !lp.contains_key(name))
+                .filter_map(|(name, _)| {
+                    Some((name.dupe(), self.proto_prop(cx, &lo.proto_t, name)?))
+                })
+                .collect();
+            for (name, prop) in inherited {
+                lp.insert(name, prop);
+            }
+        }
         self.walk_props(
             cx,
             &lp,
@@ -3852,6 +3920,41 @@ impl<'e> Walker<'e> {
             self.walk(cx, &lc, &uc)?;
         }
         Ok(())
+    }
+
+    /// The property `name` of the prototype `proto`, own or inherited. The prototype of the statics
+    /// of a class is its superclass, whose statics have the superclass of that as theirs.
+    fn proto_prop<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        proto: &Type,
+        name: &Name,
+    ) -> Option<Property> {
+        let mut seen = Vec::new();
+        let mut proto = proto.dupe();
+        loop {
+            let mut obj = self.resolve(cx, &proto);
+            if let TypeInner::DefT(_, d) = obj.deref()
+                && let DefTInner::ClassT(instance) = d.deref()
+            {
+                let i = self.instance_of(cx, instance)?;
+                obj = self.resolve(cx, &i.static_);
+            }
+            let TypeInner::DefT(_, d) = obj.deref() else {
+                return None;
+            };
+            let DefTInner::ObjT(o) = d.deref() else {
+                return None;
+            };
+            if seen.contains(&addr(&obj)) {
+                return None;
+            }
+            if let Some(prop) = cx.find_props(o.props_tmap.dupe()).get(name) {
+                return Some(prop.dupe());
+            }
+            seen.push(addr(&obj));
+            proto = o.proto_t.dupe();
+        }
     }
 
     /// The instances an instance inherits from, itself first: its `super_` chain and, for an
@@ -4052,10 +4155,17 @@ impl<'e> Walker<'e> {
     fn any_super<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Option<Type> {
         self.ancestors(cx, inst).iter().find_map(|i| {
             let sup = self.resolve(cx, &i.super_);
-            let sup = match sup.deref() {
+            let class = match sup.deref() {
                 TypeInner::TypeAppT(a) => self.resolve(cx, &a.type_),
                 TypeInner::ThisTypeAppT(a) => self.resolve(cx, &a.type_),
-                _ => sup,
+                _ => return matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup),
+            };
+            // An application of `Class<any>` makes an instance that is `any`.
+            let sup = match class.deref() {
+                TypeInner::DefT(_, d) if let DefTInner::ClassT(instance) = d.deref() => {
+                    self.resolve(cx, instance)
+                }
+                _ => class,
             };
             matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup)
         })
@@ -5013,18 +5123,31 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// The instance that `t` is, or that an application in `t` stands for.
+    /// The instance that `t` is, or that the bound of a generic, an application or the first
+    /// member of an intersection in `t` stands for, as the speculation over its members finds it.
     fn instance_of<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<InstanceT> {
-        let t = self.resolve(cx, t);
-        let t = match t.deref() {
-            TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => self.expand_typeapp(cx, &t)?,
-            _ => t,
-        };
-        match self.resolve(cx, &t).deref() {
-            TypeInner::DefT(_, d) if let DefTInner::InstanceT(i) = d.deref() => Some((**i).dupe()),
-            TypeInner::ThisInstanceT(d) => Some(d.instance.dupe()),
-            _ => None,
+        let mut todo = vec![self.resolve(cx, t)];
+        for _ in 0..MAX_DEPTH {
+            let t = todo.pop()?;
+            match t.deref() {
+                TypeInner::DefT(_, d) if let DefTInner::InstanceT(i) = d.deref() => {
+                    return Some((**i).dupe());
+                }
+                TypeInner::ThisInstanceT(d) => return Some(d.instance.dupe()),
+                TypeInner::GenericT(g) => todo.push(self.resolve(cx, &g.bound)),
+                TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
+                    if let Some(expanded) = self.expand_typeapp(cx, &t) {
+                        todo.push(self.resolve(cx, &expanded));
+                    }
+                }
+                TypeInner::IntersectionT(_, rep) => {
+                    let members: Vec<Type> = rep.members_iter().duped().collect();
+                    todo.extend(members.iter().rev().map(|m| self.resolve(cx, m)));
+                }
+                _ => {}
+            }
         }
+        None
     }
 
     /// The head of `t`, through at most `MAX_DEPTH` aliases, as `structure_of` follows them.
@@ -5476,6 +5599,10 @@ impl<'e> Walker<'e> {
             }
             _ => c,
         };
+        // An application of `any` is `any`, as specializing `any` gives `any`.
+        if let TypeInner::AnyT(..) = c.deref() {
+            return Some(c);
+        }
         let TypeInner::DefT(_, d) = c.deref() else {
             return None;
         };
@@ -6904,8 +7031,9 @@ impl<'e> Walker<'e> {
             )
         });
         cx.reset_errors(errors);
+        // A spread of a union makes a union of type variables, which stand for its members.
         let result = match (instantiation_solver::sandboxed(result)?, evaluated) {
-            (Some(()), Some(result)) => self.resolve(cx, &result),
+            (Some(()), Some(result)) => self.resolve_members(cx, &result),
             _ => return Ok(None),
         };
         let stuck = match result.deref() {

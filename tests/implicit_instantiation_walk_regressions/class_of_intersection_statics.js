@@ -9,14 +9,14 @@ type RecOf<T> = RecOfImpl<T>;
 declare const Factory: Class<RecOf<{a: string}>>;
 
 declare function returnOf<R>(f: () => R): R;
-const made = returnOf(Factory); // error
+const made = returnOf(Factory); // ok
 made.a as string;
 
 declare const returned: ReturnType<typeof Factory>;
 returned.a as string;
 
 declare function defaultPropsOf<D>(c: {defaultProps: D, ...}): D;
-defaultPropsOf(Factory).b as number; // error
+defaultPropsOf(Factory).b as number; // ok
 
 type DefaultPropsOf<C> = C extends {defaultProps: infer D, ...} ? D : empty;
 declare const defaults: DefaultPropsOf<typeof Factory>;

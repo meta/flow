@@ -1184,12 +1184,16 @@ pub fn subtype_str_lit_into_template<'cx>(
                 // into a non-string type (NullT/VoidT/etc.) would emit a
                 // spurious error.
                 if lexical_validator_of(&t).is_none() && extract_strings(&t).is_none() {
+                    let bound = match placeholder_bound(cx, env, &t) {
+                        PlaceholderBound::Bound(bound) => Some(bound),
+                        _ => None,
+                    };
                     let part_t = matched_string_part(
                         cx,
                         env,
                         type_util::reason_of_t(lower),
                         part.as_str().into(),
-                        &t,
+                        bound,
                     )?;
                     crate::flow_js::FlowJs::rec_flow_t_with_env(
                         cx,
@@ -1206,16 +1210,16 @@ pub fn subtype_str_lit_into_template<'cx>(
     }
 }
 
-/// What the part `part` of a string literal gives the placeholder `t` that it matches. As in
-/// TypeScript, a type argument being inferred whose type parameter has a bound gets the string
-/// literal if that fits the bound, and otherwise the number, bigint, boolean, `undefined` or
-/// `null` that the part spells, if one fits. Anything else gets the string literal.
-fn matched_string_part<'cx>(
+/// What the part `part` of a string literal gives the placeholder that it matches. As in
+/// TypeScript, a type argument being inferred whose type parameter has the bound `bound` gets the
+/// string literal if that fits the bound, and otherwise the number, bigint, boolean, `undefined`
+/// or `null` that the part spells, if one fits. Anything else gets the string literal.
+pub(crate) fn matched_string_part<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     lower_reason: &reason::Reason,
     part: FlowSmolStr,
-    t: &Type,
+    bound: Option<&Type>,
 ) -> Result<Type, FlowJsException> {
     let reason = |desc| lower_reason.dupe().replace_desc(desc);
     let str_t = Type::new(TypeInner::DefT(
@@ -1225,7 +1229,7 @@ fn matched_string_part<'cx>(
             value: part.dupe(),
         }),
     ));
-    let PlaceholderBound::Bound(bound) = placeholder_bound(cx, env, t) else {
+    let Some(bound) = bound else {
         return Ok(str_t);
     };
     if crate::flow_js::FlowJs::speculative_subtyping_succeeds_with_flow_errors(

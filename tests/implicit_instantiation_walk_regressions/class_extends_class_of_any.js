@@ -6,7 +6,7 @@ declare class Child extends Base {}
 declare const child: Child;
 
 declare function unwrap<T>(p: Promise<T>): T;
-const unwrapped = unwrap(child); // error
+const unwrapped = unwrap(child); // ok
 unwrapped as empty;
 
 async function f() {

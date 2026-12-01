@@ -25,7 +25,7 @@ type Instr<D> = {g?: (v: D) => string};
 type Plugin<D> = {...Nested<D>, ...Instr<D>};
 declare function dataOf<D>(p: Plugin<D>): D;
 declare const member: {n?: void, g?: (v: {d: string}) => string};
-const fromMember = dataOf(member); // error
+const fromMember = dataOf(member); // ok
 fromMember as {d: string};
 type DataOf<P> = P extends Plugin<infer D> ? D : empty;
 declare const plugin: Plugin<{d: string}>;
