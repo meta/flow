@@ -116,12 +116,14 @@ use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::constraint;
+use flow_typing_type::type_::dummy_static;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::exports;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::implicit_instantiation_reference_kind;
 use flow_typing_type::type_::mixed_t;
+use flow_typing_type::type_::mk_functiontype;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::object;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
@@ -130,7 +132,6 @@ use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
-use flow_typing_type::type_::string_of_use_ctor;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
@@ -1509,24 +1510,6 @@ fn merge_upper_bounds<'cx>(
     }
 }
 
-/// Whether types have flowed into `t` and each of them mentions a placeholder.
-fn lowers_only_mention_placeholders<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-    let lowers: Vec<Type> = match pinning_source(cx, t) {
-        PinningSource::Constraints { constraints, .. } => match constraints {
-            constraint::Constraints::FullyResolved(s) => vec![cx.force_fully_resolved_tvar(&s)],
-            constraint::Constraints::Resolved(t) => vec![t],
-            constraint::Constraints::Unresolved(bounds) => {
-                bounds.borrow().lower.keys().duped().collect()
-            }
-        },
-        PinningSource::Concrete(_) => return false,
-    };
-    !lowers.is_empty()
-        && lowers
-            .iter()
-            .all(|t| flow_js_utils::tvar_visitors::has_placeholders(cx, t))
-}
-
 fn merge_lower_bounds<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1695,93 +1678,6 @@ fn log_pinned(cx: &mut Context<'_>, tparam: &TypeParam, inferred: &Type) {
             flow_typing_debug::dump_t(Some(3), cx, inferred),
         )]
     });
-}
-
-/// Pins `t`, the tvar a solve instantiated `tparam` with, to the merge of its bounds.
-///
-/// `polarity` is the mark of `tparam` (see `pin_without_bounds`). A negatively marked type
-/// parameter prefers its upper bounds, any other its lower bounds. Without usable bounds, a marked
-/// one is pinned to `error_fallback` if there is one, then to its default, and otherwise it is
-/// underconstrained. An unmarked one is pinned to its default, and otherwise to its bound. An
-/// upper bound that can't be merged makes a marked type parameter underconstrained.
-fn pin_type<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    use_op: &UseOp,
-    tparam: &TypeParam,
-    polarity: Option<Polarity>,
-    error_fallback: Option<Type>,
-    instantiation_reason: &Reason,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
-    let tparam_binder_reason = type_util::reason_of_t(t);
-    // An `empty` lower bound carries no values, e.g. the one an omitted optional argument gives
-    // `T` in `(x?: T)`. It is not evidence against a default, so a tparam with a default falls
-    // back to it as if it had no lower bounds. Without a default, `empty` is still the solution.
-    let filter_empty = tparam.default.is_some();
-    // The merged lower bounds, in the form of merged upper bounds.
-    let lower = |cx: &mut Context<'cx>| {
-        Ok::<_, FlowJsException>(match merge_lower_bounds(cx, env, filter_empty, t)? {
-            Some(t) => UseTResult::UpperT(t),
-            None => UseTResult::UpperEmpty,
-        })
-    };
-    let upper = |cx: &mut Context<'cx>| merge_upper_bounds(cx, env, &mut BTreeSet::new(), t);
-    let bounds = match polarity {
-        Some(Polarity::Negative) => match upper(cx)? {
-            UseTResult::UpperEmpty => lower(cx)?,
-            bounds => bounds,
-        },
-        None | Some(Polarity::Positive | Polarity::Neutral) => match lower(cx)? {
-            UseTResult::UpperEmpty => upper(cx)?,
-            bounds => bounds,
-        },
-    };
-    let marked = polarity.is_some();
-    match bounds {
-        UseTResult::UpperT(inferred) => {
-            log_pinned(cx, tparam, &inferred);
-            Ok(inferred)
-        }
-        UseTResult::UpperPlaceholder(inferred) => {
-            cx.set_synthesis_produced_uncacheable_result();
-            Ok(inferred)
-        }
-        UseTResult::UpperEmpty if marked && let Some(inferred) = &error_fallback => {
-            log_pinned(cx, tparam, inferred);
-            Ok(inferred.dupe())
-        }
-        UseTResult::UpperNonT(u) if marked => {
-            flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
-                vec![
-                    "Underconstrained due to upper_non_t".to_string(),
-                    string_of_use_ctor(&u),
-                ]
-            });
-            underconstrained(
-                cx,
-                env,
-                use_op,
-                tparam,
-                true,
-                tparam_binder_reason,
-                instantiation_reason,
-            )
-        }
-        // The flow-based solve doesn't know what reaches a type parameter.
-        UseTResult::UpperEmpty | UseTResult::UpperNonT(_) => pin_without_bounds(
-            cx,
-            env,
-            use_op,
-            tparam,
-            tparam.default.as_ref(),
-            &tparam.bound,
-            marked,
-            true,
-            tparam_binder_reason,
-            instantiation_reason,
-        ),
-    }
 }
 
 fn force_type_arguments(cx: &mut Context<'_>, targs: &[Targ]) {
@@ -2230,49 +2126,69 @@ pub mod instantiation_solver {
         true_t: &Type,
         restrictive_frozen_tvars: bool,
     ) -> Result<Option<FlowOrdMap<SubstName, Type>>, FlowJsException> {
-        let mut subst_map = FlowOrdMap::new();
-        let mut inferred_targ_list: Vec<(SubstName, Type, Type)> = Vec::new();
-        for tp in tparams {
-            let targ = instantiation_utils::implicit_type_argument::mk_targ(cx, tp, reason, reason);
-            subst_map.insert(tp.name.dupe(), targ.dupe());
-            // The bound that the positions of an `infer` type imply comes from the extends type
-            // as it is now, with the type arguments of the conditional type in place.
-            let bound = if crate::flow_js::FlowJs::is_infer_type_implied_bound(tp) {
-                crate::flow_js::FlowJs::infer_type_implied_bound(
-                    cx, &tp.reason, &tp.name, extends_t,
-                )?
-            } else {
-                tp.bound.dupe()
-            };
-            inferred_targ_list.push((tp.name.dupe(), targ, bound));
-        }
-        // OCaml builds this list with `::` (prepend) inside a left fold and does
-        // not reverse it afterwards, so the list ends up in reverse tparam order
-        // and is pinned in that order below. We push forward (keeping `mk_targ`'s
-        // tvar-creation order identical to OCaml's left fold) and reverse once to
-        // get that same pinning order in O(n). The order is significant: e.g. for
-        // `then(cb: infer F, ...args: infer _)`, pinning the rest tparam `_` first
-        // reverse-solves its spread to `[]`, which unblocks the multiflow so the
-        // regular param `F` gets its real bound.
-        inferred_targ_list.reverse();
-        // Template literal types match what is inferred for an `infer` type against its bound (see
-        // `template_literal_type::flow_matched_placeholder`).
-        let mut infer_type_bounds = BTreeMap::new();
-        for (_, targ, bound) in &inferred_targ_list {
-            if let TypeInner::OpenT(tvar) = targ.deref() {
-                let bound = type_subst::subst(
-                    cx,
-                    Some(unknown_use()),
-                    true,
-                    false,
-                    type_subst::Purpose::Normal,
-                    &subst_map,
-                    bound.dupe(),
-                );
-                infer_type_bounds.insert(tvar.id(), bound);
+        let mut subst_map: FlowOrdMap<SubstName, Type> = match Vec1::try_from_vec(tparams.to_vec())
+        {
+            Err(_) => FlowOrdMap::new(),
+            // The type parameters are inferred as the walk infers those of a call of
+            // `<tparams>(extends_t) => true_t` with `check_t`, without underconstrained errors.
+            Ok(_) if walk::conditional_fails_by_heads(cx, env, check_t, extends_t) => {
+                return Ok(None);
             }
-        }
-
+            Ok(tparams_vec1) => {
+                let funtype = mk_functiontype(
+                    reason.dupe(),
+                    None,
+                    None,
+                    vec![FunParam {
+                        name: None,
+                        t: extends_t.dupe(),
+                        optional: false,
+                    }],
+                    None,
+                    reason.dupe(),
+                    flow_common::error_ref::FunctionReferenceKind::FunctionType,
+                    None,
+                    true_t.dupe(),
+                );
+                let fun_t = Type::new(TypeInner::DefT(
+                    reason.dupe(),
+                    DefT::new(DefTInner::FunT(
+                        dummy_static(reason.dupe()),
+                        Rc::new(funtype),
+                    )),
+                ));
+                let call = flow_typing_implicit_instantiation_check::Call {
+                    call_this_t: unsoundness::bound_fn_this_any(reason.dupe()),
+                    call_targs: None,
+                    call_args_tlist: Rc::from([CallArg::arg(check_t.dupe())]),
+                    call_strict_arity: false,
+                    call_speculation_hint_state: None,
+                    call_specialized_callee: None,
+                };
+                let check = ImplicitInstantiationCheck::of_call(
+                    fun_t.dupe(),
+                    (
+                        reason.loc().dupe(),
+                        tparams_vec1,
+                        fun_t,
+                        TypeStrictnessKind::Flow,
+                    ),
+                    use_op.dupe(),
+                    reason.dupe(),
+                    call,
+                );
+                let errors = cx.errors();
+                let solved = sandboxed(walk::solve_conditional_targs(cx, env, use_op, &check));
+                cx.reset_errors(errors);
+                let Some((solution, _)) = solved? else {
+                    return Ok(None);
+                };
+                solution
+                    .into_iter()
+                    .map(|(name, targ)| (name, targ.inferred))
+                    .collect()
+            }
+        };
         let extends_subst = type_subst::subst(
             cx,
             Some(unknown_use()),
@@ -2286,158 +2202,85 @@ pub mod instantiation_solver {
             env.with_restrictive_frozen_tvars()
         } else {
             env.dupe()
-        }
-        .with_infer_type_bounds(infer_type_bounds);
-        if speculative_subtyping_succeeds(
+        };
+        // A literal of the solution is one of `check_t`, which the check meets where the solution
+        // came from. The flow-based solve met a tvar there, so it does not check the literal
+        // against a literal type.
+        let unchecked: Vec<flow_aloc::ALoc> = subst_map
+            .values()
+            .flat_map(|t| match t.deref() {
+                TypeInner::UnionT(_, rep) => rep.members_iter().duped().collect(),
+                _ => vec![t.dupe()],
+            })
+            .filter(walk::is_value_literal)
+            .map(|t| type_util::reason_of_t(&t).loc().dupe())
+            .filter(|loc| !cx.is_primitive_literal_checked(loc))
+            .collect();
+        let succeeds = speculative_subtyping_succeeds(
             cx,
             &check_env,
             trace,
             use_op.dupe(),
             check_t,
             &extends_subst,
-        )? {
-            let (tparams_map, tparams_set) = tparams.iter().fold(
-                (BTreeMap::new(), FlowOrdSet::new()),
-                |(mut map, mut set), tp| {
-                    map.insert(tp.name.dupe(), tp.dupe());
-                    set.insert(tp.name.dupe());
-                    (map, set)
-                },
-            );
-            let (marked_tparams, _) = {
-                let mut visitor = ImplicitInstantiationVisitor {
-                    tparams_map: &tparams_map,
-                };
-                visitor.type_(cx, Polarity::Positive, (Marked::new(), tparams_set), true_t)
-            };
-
-            // Pinning can finish the extends check: a reversed solution flows back into its tvar
-            // and resolves what waited on it, e.g. the tuple type `[infer A, ...infer B]` or the
-            // params `(a: infer A, ...rest: infer B)` once `B` is pinned. If that fails, so does
-            // the check.
-            let mut solution = None;
-            let mut replaced_by_bound = false;
-            let pinning = speculation_kit::try_singleton_custom_throw_on_failure(
-                cx,
-                env,
-                Box::new(|cx, env| {
-                    let mut result_map = FlowOrdMap::new();
-                    let mut pending: Vec<&(SubstName, Type, Type)> =
-                        inferred_targ_list.iter().collect();
-                    while !pending.is_empty() {
-                        // A bound that mentions other `infer` types, as an implied one can, is
-                        // checked with their inferred types, as TypeScript instantiates it with the
-                        // current inferences, so they are pinned first.
-                        let next = pending
-                            .iter()
-                            .position(|(name, _, bound)| {
-                                type_subst::free_var_finder(cx, None, bound)
-                                    .iter()
-                                    .all(|other| {
-                                        other == name
-                                            || result_map.contains_key(other)
-                                            || !tparams_map.contains_key(other)
-                                    })
-                            })
-                            .unwrap_or(0);
-                        let (name, targ, bound) = pending.remove(next);
-                        let bound = &if result_map.is_empty() {
-                            bound.dupe()
-                        } else {
-                            type_subst::subst(
-                                cx,
-                                Some(unknown_use()),
-                                true,
-                                false,
-                                type_subst::Purpose::Normal,
-                                &result_map,
-                                bound.dupe(),
-                            )
-                        };
-                        let tparam = match tparams_map.get(name) {
-                            Some(tp) => tp,
-                            None => return Ok(()),
-                        };
-                        // Pinning ignores the types that mention a placeholder. When they are all
-                        // that flowed in, the inferred type isn't known yet: it is a placeholder,
-                        // not what pinning falls back to without evidence.
-                        let inferred = if lowers_only_mention_placeholders(cx, targ) {
-                            cx.mk_placeholder(
-                                tparam.reason.dupe(),
-                                mixed_t::why(tparam.reason.dupe()),
-                                true,
-                            )
-                        } else {
-                            pin_type(
-                                cx,
-                                env,
-                                use_op,
-                                tparam,
-                                marked_tparams.get(name),
-                                Some(bound.dupe()),
-                                reason,
-                                targ,
-                            )?
-                        };
-                        if speculative_subtyping_succeeds(
-                            cx,
-                            env,
-                            trace,
-                            unknown_use(),
-                            &inferred,
-                            bound,
-                        )? {
-                            result_map.insert(name.dupe(), inferred);
-                        } else {
-                            // As in TypeScript, an inferred type that doesn't fit its bound is
-                            // replaced by the bound, and the extends type is checked again.
-                            result_map.insert(name.dupe(), bound.dupe());
-                            replaced_by_bound = true;
-                        }
-                    }
-                    solution = Some(result_map);
-                    Ok(())
-                }),
-            );
-            let solution = match pinning {
-                Ok(()) => solution,
-                Err(FlowJsException::SpeculationSingletonError) => None,
-                Err(e) => return Err(e),
-            };
-            match solution {
-                // Pinning skips placeholders, as TypeScript's inference skips `NoInfer`, so it
-                // doesn't finish a check that waits on what a placeholder flows into. As in
-                // TypeScript, the extends type with the pinned type arguments is checked instead.
-                // So it is when a bound replaced an inferred type.
-                Some(solution)
-                    if replaced_by_bound
-                        || (restrictive_frozen_tvars
-                            && flow_js_utils::tvar_visitors::has_placeholders(cx, check_t)) =>
-                {
-                    let pinned_extends_t = type_subst::subst(
-                        cx,
-                        Some(unknown_use()),
-                        true,
-                        false,
-                        type_subst::Purpose::Normal,
-                        &solution,
-                        extends_t.dupe(),
-                    );
-                    Ok(speculative_subtyping_succeeds(
-                        cx,
-                        &check_env,
-                        trace,
-                        use_op.dupe(),
-                        check_t,
-                        &pinned_extends_t,
-                    )?
-                    .then_some(solution))
-                }
-                solution => Ok(solution),
-            }
-        } else {
-            Ok(None)
+        )?;
+        for loc in &unchecked {
+            cx.unrecord_primitive_literal_check(loc);
         }
+        if !succeeds {
+            return Ok(None);
+        }
+        // As in TypeScript, an inferred type that doesn't fit its bound is replaced by the bound,
+        // and the extends type is checked again.
+        let mut replaced_by_bound = false;
+        for tp in tparams {
+            let Some(inferred) = subst_map.get(&tp.name) else {
+                continue;
+            };
+            // The bound that the positions of an `infer` type imply comes from the extends type
+            // as it is now, with the type arguments of the conditional type in place. A bound is
+            // checked with the solution in place of the `infer` types it mentions.
+            let bound = if FlowJs::is_infer_type_implied_bound(tp) {
+                FlowJs::infer_type_implied_bound(cx, &tp.reason, &tp.name, extends_t)?
+            } else {
+                tp.bound.dupe()
+            };
+            let bound = type_subst::subst(
+                cx,
+                Some(unknown_use()),
+                true,
+                false,
+                type_subst::Purpose::Normal,
+                &subst_map,
+                bound,
+            );
+            if !speculative_subtyping_succeeds(cx, env, trace, unknown_use(), inferred, &bound)? {
+                subst_map.insert(tp.name.dupe(), bound);
+                replaced_by_bound = true;
+            }
+        }
+        if replaced_by_bound {
+            let extends_subst = type_subst::subst(
+                cx,
+                Some(unknown_use()),
+                true,
+                false,
+                type_subst::Purpose::Normal,
+                &subst_map,
+                extends_t.dupe(),
+            );
+            if !speculative_subtyping_succeeds(
+                cx,
+                &check_env,
+                trace,
+                use_op.dupe(),
+                check_t,
+                &extends_subst,
+            )? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(subst_map))
     }
 }
 

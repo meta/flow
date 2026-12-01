@@ -277,10 +277,10 @@ s1n as string; // OK (never <: string)
 type Foo<T> = T extends `*${infer S}*` ? S : never;
 
 type TF1 = Foo<any>;      // TS: any (any short-circuits conditional types).
-                          // Flow LIMITATION: returns `string`, the bound of `S`, here.
+                          // Flow infers `any` for `S`.
 declare const tf1: TF1;
 tf1 as string; // OK
-tf1 as number; // ERROR (limitation: should be OK since `any` should short-circuit)
+tf1 as number; // OK
 
 type TF2 = Foo<string>;   // never (string is not a literal `*..*`)
 declare const tf2: TF2;

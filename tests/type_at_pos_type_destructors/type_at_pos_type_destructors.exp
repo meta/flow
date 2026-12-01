@@ -15,12 +15,12 @@ conditional-types.js:7:6,7:7
 
 conditional-types.js:11:6
 Flags:
-type T4_1 = string
+type T4_1 = number
 conditional-types.js:11:6,11:9
 
 conditional-types.js:13:6
 Flags:
-type T4_2 = string
+type T4_2 = number
 conditional-types.js:13:6,13:9
 
 conditional-types.js:17:6

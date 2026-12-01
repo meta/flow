@@ -2611,6 +2611,10 @@ impl<'a> Context<'a> {
         self.ccx_mut().primitive_literal_checks.insert(loc);
     }
 
+    pub fn unrecord_primitive_literal_check(&mut self, loc: &ALoc) {
+        self.ccx_mut().primitive_literal_checks.remove(loc);
+    }
+
     pub fn is_primitive_literal_checked(&self, loc: &ALoc) -> bool {
         self.ccx().primitive_literal_checks.contains(loc)
     }
@@ -2628,6 +2632,11 @@ impl<'a> Context<'a> {
     }
 
     pub fn get_enclosing_context_for_call(&self, loc: &ALoc) -> Option<EnclosingContext> {
+        // Calls are recorded at concrete locations, so a keyed one, such as that of a conditional
+        // type from a signature, is not a call.
+        if loc.is_keyed() {
+            return None;
+        }
         self.ccx().enclosing_context_for_call.get(loc).cloned()
     }
 

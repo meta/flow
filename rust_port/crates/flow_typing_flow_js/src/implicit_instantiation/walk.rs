@@ -475,7 +475,7 @@ fn nullish_members<'cx>(
 }
 
 /// Whether `t` is a literal of a value, which `update_lit_type_from_annot` keeps precise.
-fn is_value_literal(t: &Type) -> bool {
+pub(super) fn is_value_literal(t: &Type) -> bool {
     match t.deref() {
         TypeInner::DefT(_, d) => matches!(
             d.deref(),
@@ -1281,27 +1281,78 @@ impl<'e> Walker<'e> {
         for _ in 0..16 {
             let next = match t.deref() {
                 TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-                TypeInner::OpenT(tvar) => {
-                    let id = tvar.id() as i32;
-                    match cx.find_constraints(id).1 {
-                        constraint::Constraints::Resolved(r) => r,
-                        constraint::Constraints::FullyResolved(s) => {
-                            cx.force_fully_resolved_tvar(&s)
-                        }
-                        constraint::Constraints::Unresolved(_) => {
-                            let ts = flow_js_utils::possible_types(cx, id);
-                            if ts.is_empty() {
-                                return t;
-                            }
-                            type_util::union_of_ts(type_util::reason_of_t(&t).dupe(), ts, None)
-                        }
-                    }
-                }
+                TypeInner::OpenT(_) => self.resolve_tvar(cx, &t),
                 _ => return t,
             };
+            if addr(&next) == addr(&t) {
+                return t;
+            }
             t = next;
         }
         t
+    }
+
+    /// What the tvar `t` stands for: its type once resolved, or else the union of what has
+    /// flowed into it so far, or itself if nothing has.
+    fn resolve_tvar<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
+        let TypeInner::OpenT(tvar) = t.deref() else {
+            return t.dupe();
+        };
+        let id = tvar.id() as i32;
+        match cx.find_constraints(id).1 {
+            constraint::Constraints::Resolved(r) => r,
+            constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
+            constraint::Constraints::Unresolved(_) => {
+                let ts = flow_js_utils::possible_types(cx, id);
+                if ts.is_empty() {
+                    return t.dupe();
+                }
+                type_util::union_of_ts(type_util::reason_of_t(t).dupe(), ts, None)
+            }
+        }
+    }
+
+    /// `t` resolved as a lower bound: as in subtyping, an annotation repositions the object,
+    /// function, class or other definition it stands for, which flows out of the annotated site.
+    fn resolve_lower<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
+        let mut annot = None;
+        let mut t = t.dupe();
+        for _ in 0..16 {
+            let next = match t.deref() {
+                TypeInner::AnnotT(r, inner, use_desc) => {
+                    annot.get_or_insert((r.dupe(), *use_desc));
+                    inner.dupe()
+                }
+                TypeInner::OpenT(_) => self.resolve_tvar(cx, &t),
+                _ => break,
+            };
+            if addr(&next) == addr(&t) {
+                break;
+            }
+            t = next;
+        }
+        let Some((r, use_desc)) = annot else {
+            return t;
+        };
+        let repositioned = match t.deref() {
+            TypeInner::DefT(..) => true,
+            // `typeof f<T>`, which instantiation then repositions at the application.
+            TypeInner::TypeAppT(a) => a.from_value,
+            _ => false,
+        };
+        if !repositioned {
+            return t;
+        }
+        let loc = r.loc().dupe();
+        let annot_loc = r.annot_loc().map(|l| l.dupe());
+        let desc = use_desc.then(|| r.desc(false).cloned());
+        type_util::mod_reason_of_t(
+            &|reason: Reason| match &desc {
+                Some(desc) => Reason::new(desc.clone(), loc.dupe()),
+                None => reason.reposition_and_opt_annotate(loc.dupe(), annot_loc.dupe()),
+            },
+            &t,
+        )
     }
 
     /// Walks a position of the given variance. An invariant one is unified, as subtyping does.
@@ -1539,7 +1590,7 @@ impl<'e> Walker<'e> {
         l: &Type,
         u: &Type,
     ) -> Result<(), FlowJsException> {
-        let l = self.resolve(cx, l);
+        let l = self.resolve_lower(cx, l);
         let u = self.resolve(cx, u);
         log(cx, || {
             format!(
@@ -2037,7 +2088,10 @@ impl<'e> Walker<'e> {
             }
             (TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_), _) => {
                 match self.expand_typeapp(cx, &l) {
-                    Some(l) => self.walk(cx, &l, &u),
+                    Some(expanded) => {
+                        let expanded = self.instantiated_at(cx, &l, &expanded)?;
+                        self.walk(cx, &expanded, &u)
+                    }
                     None => self.give_up(cx, "type application", &l, &u),
                 }
             }
@@ -5546,6 +5600,43 @@ impl<'e> Walker<'e> {
         }
     }
 
+    /// What the application `tapp` stands for, `expanded`, as instantiation makes it: once it
+    /// evaluates to a definition, repositioned at the application, as in subtyping.
+    fn instantiated_at<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        tapp: &Type,
+        expanded: &Type,
+    ) -> Result<Type, FlowJsException> {
+        let t = self.evaluated(cx, expanded)?;
+        if !matches!(t.deref(), TypeInner::DefT(..) | TypeInner::UnionT(..)) {
+            return Ok(expanded.dupe());
+        }
+        let loc = type_util::reason_of_t(tapp).loc().dupe();
+        Ok(self.reposition_at(cx, &t, &loc))
+    }
+
+    /// `t` repositioned at `loc`, a union with its members, as `reposition` in subtyping.
+    fn reposition_at<'cx>(&self, cx: &mut Context<'cx>, t: &Type, loc: &ALoc) -> Type {
+        match t.deref() {
+            TypeInner::DefT(..) => {
+                type_util::mod_reason_of_t(&|reason: Reason| reason.reposition(loc.dupe()), t)
+            }
+            TypeInner::UnionT(reason, rep) => {
+                let members: Vec<Type> = rep.members_iter().duped().collect();
+                let members: Vec<Type> = members
+                    .iter()
+                    .map(|m| {
+                        let m = self.resolve(cx, m);
+                        self.reposition_at(cx, &m, loc)
+                    })
+                    .collect();
+                type_util::union_of_ts(reason.dupe().reposition(loc.dupe()), members, None)
+            }
+            _ => t.dupe(),
+        }
+    }
+
     /// The instance or alias body that a type application stands for, by substitution only.
     fn expand_typeapp<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
         if let Some((_, expanded)) = self.expand_cache.borrow().get(&addr(t)) {
@@ -7862,6 +7953,54 @@ pub(super) fn solve_targs<'cx>(
     result
 }
 
+/// Whether the check type `l` of a conditional type fails to match its extends type `u` whatever
+/// the `infer` types stand for, as their heads tell: a member of `l` that no member of `u` may
+/// match. A numeric key is a string too, and an object without a call signature is no function.
+pub(super) fn conditional_fails_by_heads<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    l: &Type,
+    u: &Type,
+) -> bool {
+    let loc = type_util::reason_of_t(u).loc().dupe();
+    let walker = Walker::new(env, 0, loc, std::iter::empty());
+    let members = |cx: &mut Context<'cx>, t: &Type| match walker.resolve(cx, t).deref() {
+        TypeInner::UnionT(_, rep) => rep.members_iter().map(|m| walker.resolve(cx, m)).collect(),
+        _ => vec![walker.resolve(cx, t)],
+    };
+    let (ls, us) = (members(cx, l), members(cx, u));
+    let us: Vec<Head> = us.iter().map(|u| walker.head_at(cx, u, 0)).collect();
+    ls.iter().any(|l| {
+        let (is_key, plain_object) = match l.deref() {
+            TypeInner::DefT(_, d) => match d.deref() {
+                DefTInner::NumericStrKeyT(_) => (true, false),
+                DefTInner::ObjT(o) => (false, o.call_t.is_none()),
+                _ => (false, false),
+            },
+            _ => (false, false),
+        };
+        let head = walker.head_at(cx, l, 0);
+        !is_key
+            && us
+                .iter()
+                .all(|u| !head.may_match(u) || (plain_object && *u == Head::Fun))
+    })
+}
+
+/// Solves the type parameters of a conditional type, `check`, by walking. As its flow-based solve,
+/// it keeps the caches, but for the constraint cache entries of flows with errors.
+pub(super) fn solve_conditional_targs<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    use_op: &UseOp,
+    check: &ImplicitInstantiationCheck,
+) -> Result<Solution, FlowJsException> {
+    let preserve_level = cx.constraint_cache().level_count() - 1;
+    // The type arguments are the inferred types, which need no generalization, as with a syntactic
+    // hint.
+    solve_targs_in_snapshot(cx, env, preserve_level, use_op, true, true, &None, check)
+}
+
 fn solve_targs_in_snapshot<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -7931,6 +8070,9 @@ fn solve_targs_in_snapshot<'cx>(
         }
     }
     let body = subst_markers_with_use_op(cx, Some(use_op.dupe()), &subst_map, poly_body);
+    // The walk's speculative checks see a placeholder as any type, even within a check that sees
+    // it as `mixed`, such as that of a conditional type whose extends type the walk evaluates.
+    let env = &env.without_restrictive_frozen_tvars();
     let mut walker = Walker::new(
         env,
         preserve,
