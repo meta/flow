@@ -2008,6 +2008,15 @@ impl<'a> DefFinder<'a> {
         res
     }
 
+    /// A namespace nested in a `declare module` is part of that module: its imports and
+    /// `import()` types read library modules.
+    fn declare_namespace_scope_kind(&self) -> ScopeKind {
+        match self.scope_kind {
+            ScopeKind::DeclareModule => ScopeKind::DeclareModule,
+            _ => ScopeKind::DeclareNamespace,
+        }
+    }
+
     fn in_new_tparams_env<T, F>(&mut self, keep: bool, f: F) -> T
     where
         F: FnOnce(&mut Self) -> T,
@@ -2698,7 +2707,7 @@ impl<'a> DefFinder<'a> {
         namespace: &ast::statement::DeclareNamespace<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let (body_loc, body_block) = &namespace.body;
-        self.in_scope(ScopeKind::DeclareNamespace, |this| {
+        self.in_scope(self.declare_namespace_scope_kind(), |this| {
             ast_visitor::block_default(this, body_loc, body_block)?;
             Ok(())
         })?;
@@ -6766,7 +6775,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 );
             }
         }
-        self.in_scope(ScopeKind::DeclareNamespace, |this| {
+        self.in_scope(self.declare_namespace_scope_kind(), |this| {
             ast_visitor::declare_namespace_default(this, loc, n)?;
             Ok(())
         })?;
