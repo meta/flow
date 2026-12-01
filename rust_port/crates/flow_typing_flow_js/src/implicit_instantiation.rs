@@ -2082,6 +2082,7 @@ fn type_param_pin_order<'cx>(cx: &mut Context<'cx>, tparams: &[TypeParam]) -> Ve
 fn marks_of_check<'cx>(
     cx: &mut Context<'cx>,
     check: &ImplicitInstantiationCheck,
+    allow_underconstrained: bool,
 ) -> Option<Marked<SubstName>> {
     let (_, ref tparams, ref t, _) = check.poly_t;
     let (_, _, ref op) = check.operation;
@@ -2095,6 +2096,8 @@ fn marks_of_check<'cx>(
             // can take its bound.
             (DefTInner::ReactAbstractComponentT(_), _)
             | (DefTInner::FunT(..), Operation::ReactJSX { .. }) => Marked::new(),
+            // The solve drops the polarities if it allows underconstrained type parameters.
+            (DefTInner::FunT(..), _) if allow_underconstrained => Marked::new(),
             (DefTInner::FunT(_, funtype), _) => {
                 let tparams_map: BTreeMap<SubstName, TypeParam> = tparams
                     .iter()

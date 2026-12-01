@@ -3402,6 +3402,10 @@ impl<'e> Walker<'e> {
         {
             return Ok(Some(expanded));
         }
+        // A conditional type on a marker stays as it is when concretized.
+        if self.undecided_check_marker(cx, t).is_some() {
+            return Ok(None);
+        }
         Ok(match self.concretize(cx, t)?.as_slice() {
             [only] if self.is_structure(cx, only) => Some(only.dupe()),
             _ => None,
@@ -5049,6 +5053,18 @@ impl<'e> Walker<'e> {
                 _ => Head::Other,
             },
             TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
+                // A structure or a primitive as the body of an alias or a class is the head of
+                // each application of it.
+                if let Some(body) = self.unsubstituted_body(cx, &t)
+                    && matches!(
+                        body.deref(),
+                        TypeInner::DefT(..) | TypeInner::ThisInstanceT(_)
+                    )
+                    && let head = self.head_at(cx, &body, depth + 1)
+                    && head != Head::Other
+                {
+                    return head;
+                }
                 match self.expand_typeapp(cx, &t) {
                     Some(e) => self.head_at(cx, &e, depth + 1),
                     None => Head::Other,
@@ -5063,6 +5079,29 @@ impl<'e> Walker<'e> {
                 _ => Head::Other,
             },
             _ => Head::Other,
+        }
+    }
+
+    /// The body of the alias or class that `t` applies, without its type arguments.
+    fn unsubstituted_body<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
+        let type_ = match t.deref() {
+            TypeInner::TypeAppT(a) => &a.type_,
+            TypeInner::ThisTypeAppT(a) => &a.type_,
+            _ => return None,
+        };
+        let c = self.resolve(cx, type_);
+        let TypeInner::DefT(_, d) = c.deref() else {
+            return None;
+        };
+        let DefTInner::PolyT(p) = d.deref() else {
+            return None;
+        };
+        let TypeInner::DefT(_, d) = p.t_out.deref() else {
+            return None;
+        };
+        match d.deref() {
+            DefTInner::TypeT(_, body) | DefTInner::ClassT(body) => Some(body.dupe()),
+            _ => None,
         }
     }
 
@@ -7681,7 +7720,7 @@ fn solve_targs_in_snapshot<'cx>(
     }
     // An operation that implicit instantiation ignores has nothing to infer, as in the flow-based
     // solve.
-    let Some(mut marked) = marks_of_check(cx, check) else {
+    let Some(mut marked) = marks_of_check(cx, check, allow_underconstrained) else {
         return Ok((BTreeMap::new(), Vec::new()));
     };
     // In the flow-based solve, too many explicit type arguments are an error of instantiating the
