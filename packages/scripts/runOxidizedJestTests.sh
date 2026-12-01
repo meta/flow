@@ -66,19 +66,6 @@ yarn install --offline
 # resolve the wasm wrapper from src-level imports.
 yarn build
 
-# The upstream jest testMatch is intentionally broad. In this fork it also
-# picks up standalone packages outside the oxidized workspace. Keep their
-# locked dependency trees available before the root Jest invocation.
-for standalone_package in \
-  babel-plugin-transform-flow-enums \
-  eslint-plugin-fb-flow
-do
-  (
-    cd "$WORKSPACE_DIR/$standalone_package"
-    yarn install --frozen-lockfile --offline --ignore-scripts --non-interactive
-  )
-done
-
 # Run jest from the workspace root using the unified jest.config.js. The
 # moduleNameMapper auto-derived from workspaces[] points each package name at
 # its src/index.js; the explicit FlowParserWASM mapping points wasm requires
