@@ -3144,14 +3144,16 @@ pub fn visible_underlying_t<'a>(
 
 /// A type that is known only through its upper bound and keeps its identity when an operation
 /// narrows that bound: a type parameter, or an opaque type outside the file that defines it.
-/// Gives its reason, its bound and its identity. A stuck evaluation is identified by its type
+/// Gives its reason, its bound and its identity. An opaque type without an upper bound is bounded
+/// by `mixed`, like a type parameter without a bound. A stuck evaluation is identified by its type
 /// arguments instead: its upper bound only approximates what it evaluates to.
 pub fn as_bounded<'a>(
     cx: &Context<'_>,
     t: &'a Type,
-) -> Option<(&'a Reason, &'a Type, flow_typing_type::type_::BoundedId)> {
+) -> Option<(&'a Reason, Type, flow_typing_type::type_::BoundedId)> {
     use flow_typing_type::type_::BoundedId;
     use flow_typing_type::type_::GenericTData;
+    use flow_typing_type::type_::mixed_t;
     use flow_typing_type::type_::nominal;
     match t.deref() {
         TypeInner::GenericT(
@@ -3164,7 +3166,7 @@ pub fn as_bounded<'a>(
             }),
         ) => Some((
             reason,
-            bound,
+            bound.dupe(),
             BoundedId::Generic {
                 id: id.clone(),
                 name: name.dupe(),
@@ -3174,11 +3176,15 @@ pub fn as_bounded<'a>(
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } if let Some(upper_t) = &nominal_type.upper_t
-            && !matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
+        } if !matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
             && visible_underlying_t(cx, nominal_type).is_none() =>
         {
-            Some((reason, upper_t, BoundedId::Nominal(nominal_type.dupe())))
+            let upper = match (&nominal_type.upper_t, &nominal_type.nominal_id) {
+                (Some(upper_t), _) => upper_t.dupe(),
+                (None, nominal::Id::UserDefinedOpaqueTypeId(_)) => mixed_t::make(reason.dupe()),
+                (None, _) => return None,
+            };
+            Some((reason, upper, BoundedId::Nominal(nominal_type.dupe())))
         }
         _ => None,
     }

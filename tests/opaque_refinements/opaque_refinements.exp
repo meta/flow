@@ -191,5 +191,57 @@ References:
                 ^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:76:5
 
-Found 10 errors
+Cannot cast `p` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:76:5
+   76|     p as empty; // error
+           ^
+
+References:
+   test.js:73:7
+   73|   if (typeof p === 'string') {
+             ^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:76:10
+   76|     p as empty; // error
+                ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:81:5
+
+Cannot cast `p` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:81:5
+   81|     p as empty; // error
+           ^
+
+References:
+   test.js:72:20
+   72|   declare const p: P;
+                          ^ [1]
+   test.js:81:10
+   81|     p as empty; // error
+                ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:81:5
+
+Cannot cast `p` to `empty` because `{readonly [string]: unknown}` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   test.js:81:5
+   81|     p as empty; // error
+           ^
+
+References:
+   test.js:72:20
+   72|   declare const p: P;
+                          ^ [1]
+   test.js:81:10
+   81|     p as empty; // error
+                ^^^^^ [2]
+
+
+
+Found 13 errors

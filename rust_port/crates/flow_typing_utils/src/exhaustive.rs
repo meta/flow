@@ -1279,7 +1279,7 @@ mod value_union_builder {
                     ) {
                         Some(bound_env) => {
                             let bound = flow_js_utils::flow_js_result_to_job_error(
-                                FlowJs::reposition_reason(cx, env, None, reason, None, bound),
+                                FlowJs::reposition_reason(cx, env, None, reason, None, &bound),
                             )?;
                             let values = of_type(cx, &bound_env, &bound)?;
                             if !values.is_empty() {

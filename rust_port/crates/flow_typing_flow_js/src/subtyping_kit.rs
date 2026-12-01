@@ -3596,12 +3596,12 @@ pub fn rec_sub_t<'cx>(
                     )?;
                 }
             }
-            // A stuck evaluation is identified by its type arguments alone: its upper bound only
-            // approximates what it evaluates to.
-            if !matches!(lnom.nominal_id, nominal::Id::StuckEval(_))
-                && let (Some(lupper), Some(uupper)) = (&lnom.upper_t, &unom.upper_t)
+            // The bounds of a stuck evaluation only approximate what it evaluates to, so it has
+            // none here and is identified by its type arguments alone.
+            if let (Some((_, lupper, _)), Some((_, uupper, _))) =
+                (flow_js_utils::as_bounded(cx, l), flow_js_utils::as_bounded(cx, u))
             {
-                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, lupper, uupper)?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &lupper, &uupper)?;
             }
             Ok(())
         }

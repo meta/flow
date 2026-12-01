@@ -859,7 +859,7 @@ fn __flow_impl<'cx>(
             any_propagated(cx, env, trace, l, u)?
         }
         _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
-            handle_bounded(cx, env, trace, reason, bound, &bounded_id, u)?
+            handle_bounded(cx, env, trace, reason, &bound, &bounded_id, u)?
         }
         // No solve infers a placeholder.
         ImplicitInstantiationTvar(data @ deref!(ImplicitInstantiationTvarData { .. })) => {

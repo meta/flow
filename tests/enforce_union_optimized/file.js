@@ -48,6 +48,7 @@ type Error6a = $Flow$EnforceOptimized<1>; // error non-union argument
 type Error6c = $Flow$EnforceOptimized<any>; // error non-union argument
 type Error6d = $Flow$EnforceOptimized<empty>; // error non-union argument
 type Error6e = $Flow$EnforceOptimized<() => void>; // error non-union argument
+type Error6f = $Flow$EnforceOptimized<?{f: 1}>; // error non-union argument
 
 type Error7a = $Flow$EnforceOptimized<>; // error no arg
 type Error7b = $Flow$EnforceOptimized<1 | 2, 1 | 2>; // error too many args

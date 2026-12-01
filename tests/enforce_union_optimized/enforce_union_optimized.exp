@@ -142,19 +142,33 @@ References:
                                              ^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- file.js:52:16
+Error ---------------------------------------------------------------------------------------------------- file.js:51:16
 
-Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
+Invalid use of $Flow$EnforceOptimized on non-union type `{f: 1}` [1]. [union-unoptimizable]
 
-   52| type Error7a = $Flow$EnforceOptimized<>; // error no arg
-                      ^^^^^^^^^^^^^^^^^^^^^^^^
+   file.js:51:16
+   51| type Error6f = $Flow$EnforceOptimized<?{f: 1}>; // error non-union argument
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   file.js:51:40
+   51| type Error6f = $Flow$EnforceOptimized<?{f: 1}>; // error non-union argument
+                                              ^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- file.js:53:16
 
 Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
 
-   53| type Error7b = $Flow$EnforceOptimized<1 | 2, 1 | 2>; // error too many args
+   53| type Error7a = $Flow$EnforceOptimized<>; // error no arg
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- file.js:54:16
+
+Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
+
+   54| type Error7b = $Flow$EnforceOptimized<1 | 2, 1 | 2>; // error too many args
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
@@ -187,4 +201,4 @@ References:
 
 
 
-Found 13 errors
+Found 14 errors

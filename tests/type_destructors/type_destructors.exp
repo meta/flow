@@ -322,7 +322,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:25:1
 
-Cannot cast `fn5(...)` to `B` because `A` [1] is incompatible with `B` [2]. [incompatible-type]
+Cannot cast `fn5(...)` to `B` because `unknown` [1] is incompatible with `B` [2]. [incompatible-type]
 
    tvar3.js:25:1
    25| fn5(a) as B; // Error
@@ -357,7 +357,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- tvar3.js:27:1
 
-Cannot cast `fn7(...)` to `C` because `A` [1] is incompatible with `C` [2]. [incompatible-type]
+Cannot cast `fn7(...)` to `C` because `unknown` [1] is incompatible with `C` [2]. [incompatible-type]
 
    tvar3.js:27:1
    27| fn7(a, (b: B) => {}) as C; // Error

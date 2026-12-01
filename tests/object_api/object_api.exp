@@ -532,24 +532,6 @@ References:
                    ^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- object_keys.js:79:3
-
-Cannot cast `Object.keys(...)[0]` to `OpaqueKey` because `string` [1] is incompatible with `OpaqueKey` [2].
-[incompatible-type]
-
-   object_keys.js:79:3
-   79|   Object.keys(opaqueDict)[0] as OpaqueKey; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   object_keys.js:79:3
-   79|   Object.keys(opaqueDict)[0] as OpaqueKey; // ERROR
-         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   object_keys.js:79:33
-   79|   Object.keys(opaqueDict)[0] as OpaqueKey; // ERROR
-                                       ^^^^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------- object_keys.js:86:3
 
 Cannot cast `Object.keys(...)[0]` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -1311,4 +1293,4 @@ References:
 
 
 
-Found 72 errors
+Found 71 errors

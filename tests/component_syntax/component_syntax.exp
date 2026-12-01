@@ -2845,7 +2845,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- refs.js:64:53
 
 Cannot create `MyNestedInput` element because in property `ref`: [incompatible-type]
- - Either in property `current`: `CommonInstance` [1] is incompatible with `InputInstance` [2].
+ - Either in property `current`: `unknown` [1] is incompatible with `InputInstance` [2].
  - Or `{writeonly current: ?InputInstance, ...}` [3] is incompatible with
    `(instance: ?CommonInstance) => void | (() => void)` [4].
 
@@ -2874,7 +2874,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- refs.js:64:53
 
 Cannot create `MyNestedInput` element because in property `ref`: [incompatible-type]
- - Either in the first parameter: `InputInstance` [1] is incompatible with `CommonInstance` [2].
+ - Either in the first parameter: `InputInstance` [1] is incompatible with `unknown` [2].
  - Or `(instance: ?InputInstance) => void | (() => void)` [3] is incompatible with
    `{writeonly current: ?CommonInstance, ...}` [4].
     - Functions without statics are not compatible with objects.

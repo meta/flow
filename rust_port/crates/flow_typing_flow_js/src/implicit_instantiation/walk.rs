@@ -2138,11 +2138,11 @@ impl<'e> Walker<'e> {
                 for (l, u, p) in pairs {
                     self.walk_by_polarity(cx, &l, &u, p)?;
                 }
-                match (&a.upper_t, &b.upper_t) {
-                    (Some(la), Some(ub)) if !matches!(a.nominal_id, nominal::Id::StuckEval(_)) => {
-                        let (la, ub) = (la.dupe(), ub.dupe());
-                        self.walk(cx, &la, &ub)
-                    }
+                match (
+                    flow_js_utils::as_bounded(cx, &l),
+                    flow_js_utils::as_bounded(cx, &u),
+                ) {
+                    (Some((_, lupper, _)), Some((_, uupper, _))) => self.walk(cx, &lupper, &uupper),
                     _ => Ok(()),
                 }
             }
@@ -6614,13 +6614,13 @@ impl<'e> Walker<'e> {
     ) -> Option<Type> {
         let (reason, bound, bounded_id) = flow_js_utils::as_bounded(cx, t)?;
         let mut members = vec![];
-        self.bound_members(cx, bound, &mut members);
+        self.bound_members(cx, &bound, &mut members);
         let (absorbed, kept): (Vec<Type>, Vec<Type>) =
             (members.into_iter()).partition(|t| absorbs(self.head(cx, t)));
         if absorbed.is_empty() {
             return None;
         }
-        let bound_reason = type_util::reason_of_t(bound).dupe();
+        let bound_reason = type_util::reason_of_t(&bound).dupe();
         let bound = match kept.len() {
             0 => empty_t::why(bound_reason),
             _ => type_util::union_of_ts(bound_reason, kept, None),

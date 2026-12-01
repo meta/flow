@@ -65,3 +65,19 @@ if (content != null) {
     d as empty; // error
   }
 }
+
+{
+  // An opaque type without an upper bound is refined like a type parameter without a bound.
+  declare opaque type P;
+  declare const p: P;
+  if (typeof p === 'string') {
+    p as P; // ok
+    p as string; // ok
+    p as empty; // error
+  }
+  if (typeof p === 'object') {
+    p as P; // ok
+    p as null | {readonly [key: string]: unknown} | ReadonlyArray<unknown>; // ok
+    p as empty; // error
+  }
+}

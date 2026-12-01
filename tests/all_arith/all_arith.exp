@@ -51,7 +51,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:27:2
 
-Cannot use operator `+` with operands `number` [1] and `T` [2] [unsafe-addition]
+Cannot use operator `+` with operands `number` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:27:2
    27| (aNumber + aT); // error
@@ -204,7 +204,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:41:2
 
-Cannot use operator `*` with operands `number` [1] and `T` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `number` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:41:2
    41| (aNumber * aT); // error
@@ -340,7 +340,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:54:2
 
-Cannot use operator `+` with operands `string` [1] and `T` [2] [unsafe-addition]
+Cannot use operator `+` with operands `string` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:54:2
    54| (aString + aT); // error
@@ -490,7 +490,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:67:2
 
-Cannot use operator `*` with operands `string` [1] and `T` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `string` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:67:2
    67| (aString * aT); // error
@@ -609,7 +609,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:79:2
 
-Cannot use operator `+` with operands `bigint` [1] and `T` [2] [unsafe-addition]
+Cannot use operator `+` with operands `bigint` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:79:2
    79| (aBigint + aT); // error
@@ -728,7 +728,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ all_arith.js:91:2
 
-Cannot use operator `*` with operands `bigint` [1] and `T` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `bigint` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:91:2
    91| (aBigint * aT); // error
@@ -844,7 +844,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:102:2
 
-Cannot use operator `+` with operands `Date` [1] and `T` [2] [unsafe-addition]
+Cannot use operator `+` with operands `Date` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:102:2
    102| (aDate + aT); // error
@@ -960,7 +960,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:113:2
 
-Cannot use operator `*` with operands `Date` [1] and `T` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `Date` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:113:2
    113| (aDate * aT); // error
@@ -1059,7 +1059,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:123:2
 
-Cannot use operator `+` with operands `boolean` [1] and `T` [2] [unsafe-addition]
+Cannot use operator `+` with operands `boolean` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:123:2
    123| (aBoolean + aT); // error
@@ -1158,7 +1158,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:133:2
 
-Cannot use operator `*` with operands `boolean` [1] and `T` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `boolean` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:133:2
    133| (aBoolean * aT); // error
@@ -1243,7 +1243,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:142:2
 
-Cannot use operator `+` with operands `T` [1] and `T` [1] [unsafe-addition]
+Cannot use operator `+` with operands `unknown` [1] and `unknown` [1] [unsafe-addition]
 
    all_arith.js:142:2
    142| (aT + aT); // error
@@ -1257,7 +1257,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:143:2
 
-Cannot use operator `+` with operands `T` [1] and `null` [2] [unsafe-addition]
+Cannot use operator `+` with operands `unknown` [1] and `null` [2] [unsafe-addition]
 
    all_arith.js:143:2
    143| (aT + null); // error
@@ -1274,7 +1274,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:144:2
 
-Cannot use operator `+` with operands `T` [1] and `Array<empty>` [2] [unsafe-addition]
+Cannot use operator `+` with operands `unknown` [1] and `Array<empty>` [2] [unsafe-addition]
 
    all_arith.js:144:2
    144| (aT + anArray); // error
@@ -1291,7 +1291,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:145:2
 
-Cannot use operator `+` with operands `T` [1] and `{}` [2] [unsafe-addition]
+Cannot use operator `+` with operands `unknown` [1] and `{}` [2] [unsafe-addition]
 
    all_arith.js:145:2
    145| (aT + anObject); // error
@@ -1308,7 +1308,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:146:2
 
-Cannot use operator `+` with operands `T` [1] and `unknown` [2] [unsafe-addition]
+Cannot use operator `+` with operands `unknown` [1] and `unknown` [2] [unsafe-addition]
 
    all_arith.js:146:2
    146| (aT + aMixed); // error
@@ -1325,7 +1325,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:151:2
 
-Cannot use operator `*` with operands `T` [1] and `T` [1] [unsafe-arithmetic]
+Cannot use operator `*` with operands `unknown` [1] and `unknown` [1] [unsafe-arithmetic]
 
    all_arith.js:151:2
    151| (aT * aT); // error
@@ -1339,7 +1339,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:152:2
 
-Cannot use operator `*` with operands `T` [1] and `null` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `unknown` [1] and `null` [2] [unsafe-arithmetic]
 
    all_arith.js:152:2
    152| (aT * null); // error
@@ -1356,7 +1356,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:153:2
 
-Cannot use operator `*` with operands `T` [1] and `Array<empty>` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `unknown` [1] and `Array<empty>` [2] [unsafe-arithmetic]
 
    all_arith.js:153:2
    153| (aT * anArray); // error
@@ -1373,7 +1373,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:154:2
 
-Cannot use operator `*` with operands `T` [1] and `{}` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `unknown` [1] and `{}` [2] [unsafe-arithmetic]
 
    all_arith.js:154:2
    154| (aT * anObject); // error
@@ -1390,7 +1390,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- all_arith.js:155:2
 
-Cannot use operator `*` with operands `T` [1] and `unknown` [2] [unsafe-arithmetic]
+Cannot use operator `*` with operands `unknown` [1] and `unknown` [2] [unsafe-arithmetic]
 
    all_arith.js:155:2
    155| (aT * aMixed); // error

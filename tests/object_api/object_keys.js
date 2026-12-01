@@ -76,7 +76,7 @@ Object.keys(true); // ERROR
 declare opaque type OpaqueKey;
 {
   declare const opaqueDict: {[key: OpaqueKey]: number};
-  Object.keys(opaqueDict)[0] as OpaqueKey; // ERROR
+  Object.keys(opaqueDict)[0] as OpaqueKey; // OK: the key stays opaque, as a generic key does
 }
 
 declare opaque type OpaqueKeyWithSupertype1: string;
