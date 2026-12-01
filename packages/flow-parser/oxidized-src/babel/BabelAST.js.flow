@@ -8,7 +8,7 @@
  * @format
  */
 
-import type {BaseNode, BaseToken, Program} from 'flow-estree';
+import type {BaseNode, ObjectWithLoc, Program} from 'flow-estree';
 
 export interface BabelFile extends BaseNode {
   readonly type: 'File';
@@ -16,14 +16,18 @@ export interface BabelFile extends BaseNode {
   readonly comments: ReadonlyArray<BabelComment>;
 }
 
-interface BabelCommentBlock extends BaseToken {
+interface BabelCommentBlock extends ObjectWithLoc {
   readonly type: 'CommentBlock';
   readonly value: string;
+  readonly start: number;
+  readonly end: number;
 }
 
-interface BabelCommentLine extends BaseToken {
+interface BabelCommentLine extends ObjectWithLoc {
   readonly type: 'CommentLine';
   readonly value: string;
+  readonly start: number;
+  readonly end: number;
 }
 
-type BabelComment = BabelCommentBlock | BabelCommentLine;
+export type BabelComment = BabelCommentBlock | BabelCommentLine;

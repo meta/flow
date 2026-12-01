@@ -149,6 +149,7 @@ export function parse(
   return FlowParser.parse(code, options);
 }
 
+export type {BabelComment} from './babel/BabelAST';
 export type {ParserOptions} from './ParserOptions';
 export * from './ParserOptions';
 export * from './traverse/SimpleTraverser';

@@ -12,6 +12,8 @@
 
 // $FlowExpectedError[untyped-import]
 import {transformSync} from '@babel/core';
+// $FlowExpectedError[untyped-import]
+import stripFlowTypes from '@babel/plugin-transform-flow-strip-types';
 
 // $FlowExpectedError[untyped-import] The re-export shim is intentionally untyped.
 import hermesParserPlugin from '..';
@@ -38,6 +40,67 @@ describe('babel-plugin-syntax-hermes-parser', () => {
       const a = 1;"
     `);
     expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('preserves translator comments on the intended calls with retainLines', () => {
+    const code = [
+      '// TRANSLATORS: noun',
+      'const noun: string = gettext("Open"); // trailing',
+      '// TRANSLATORS: verb',
+      '// Translate as a command, not as a status.',
+      'const verb = <span>{gettext(/* button label */ "Open")}</span>;',
+    ].join('\n');
+    const output = transformSync(code, {
+      babelrc: false,
+      configFile: false,
+      plugins: [hermesParserPlugin, stripFlowTypes],
+      retainLines: true,
+    });
+    expect(output.code).toMatchInlineSnapshot(`
+      "// TRANSLATORS: noun
+      const noun = gettext(\"Open\"); // trailing
+      // TRANSLATORS: verb
+      // Translate as a command, not as a status.
+      const verb = <span>{gettext(/* button label */\"Open\")}</span>;"
+    `);
+  });
+
+  test('preserves comments inside empty argument lists and JSX containers', () => {
+    const code = 'const label = <>{/* JSX */}{gettext(/* arguments */)}</>;';
+    const options = {
+      babelrc: false,
+      configFile: false,
+      plugins: [hermesParserPlugin],
+    };
+    expect(transformSync(code, options).code).toBe(code);
+    expect(
+      transformSync(code, {...options, parserOpts: {attachComment: false}})
+        .code,
+    ).toBe('const label = <>{}{gettext()}</>;');
+    expect(transformSync(code, {...options, comments: false}).code).toBe(
+      'const label = <>{}{gettext()}</>;',
+    );
+  });
+
+  test('keeps trailing comments inside a parenthesized JSX expression', () => {
+    const output = transformSync(
+      'const label = <X>{(value /* A */) /* B */}</X>;',
+      {
+        babelrc: false,
+        configFile: false,
+        plugins: [hermesParserPlugin],
+      },
+    );
+    expect(output.code).toBe('const label = <X>{value /* A */ /* B */}</X>;');
+  });
+
+  test('keeps purity annotations before parenthesized calls', () => {
+    const output = transformSync('const value = /*#__PURE__*/ (makeValue());', {
+      babelrc: false,
+      configFile: false,
+      plugins: [hermesParserPlugin],
+    });
+    expect(output.code).toBe('const value = /*#__PURE__*/makeValue();');
   });
 
   test('should parse files without @flow annotation', () => {
