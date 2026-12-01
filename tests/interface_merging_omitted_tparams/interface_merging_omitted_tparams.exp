@@ -1,0 +1,84 @@
+Error ------------------------------------------------------------------------------------------- lib/globals.d.ts:33:11
+
+Cannot merge interface `MissingDefault` [1] because type parameter lists differ. [libdef-override]
+
+   lib/globals.d.ts:33:11
+   33| interface MissingDefault<A> {} // ERROR
+                 ^^^^^^^^^^^^^^
+
+References:
+   lib/globals.d.ts:34:11
+   34| interface MissingDefault<A, B> {}
+                 ^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:6:1
+
+Cannot cast `d2.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:6:1
+   6| d2.a as string; // ERROR
+      ^^^^
+
+References:
+   test.js:4:34
+   4| declare const d2: DefaultedFirst<number>;
+                                       ^^^^^^ [1]
+   test.js:6:9
+   6| d2.a as string; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:12:1
+
+Cannot cast `m2.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:12:1
+   12| m2.a as string; // ERROR
+       ^^^^
+
+References:
+   test.js:11:29
+   11| declare const m2: MonoFirst<number>;
+                                   ^^^^^^ [1]
+   test.js:12:9
+   12| m2.a as string; // ERROR
+               ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+
+Cannot cast `p.c` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:18:1
+   18| p.c as string; // ERROR
+       ^^^
+
+References:
+   test.js:14:27
+   14| declare const p: Partial2<boolean>;
+                                 ^^^^^^^ [1]
+   test.js:18:8
+   18| p.c as string; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:24:1
+
+Cannot cast `s.b` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:24:1
+   24| s.b as number; // ERROR
+       ^^^
+
+References:
+   test.js:20:40
+   20| declare const s: ShorterFirst<boolean, string>;
+                                              ^^^^^^ [1]
+   test.js:24:8
+   24| s.b as number; // ERROR
+              ^^^^^^ [2]
+
+
+
+Found 5 errors

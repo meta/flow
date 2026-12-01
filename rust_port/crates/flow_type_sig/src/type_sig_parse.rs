@@ -3865,15 +3865,32 @@ pub(crate) mod scope {
             }
         }
 
+        /// Like TypeScript, a declaration can leave out the trailing type parameters that have
+        /// defaults, and the merged declaration has all of them.
         pub(super) fn merge_tparams<'arena, 'ast>(
             existing_tparams: &mut TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
             current_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) -> bool {
+            fn all_defaulted<Loc, T>(tparams: &[TParam<Loc, T>]) -> bool {
+                tparams.iter().all(|tparam| tparam.default.is_some())
+            }
             match (existing_tparams, current_tparams) {
                 (TParams::Mono, TParams::Mono) => true,
-                (TParams::Poly(existing), TParams::Poly(current))
-                    if existing.tparams.len() == current.tparams.len() =>
-                {
+                (TParams::Poly(existing), TParams::Mono) => all_defaulted(&existing.tparams),
+                (existing @ TParams::Mono, TParams::Poly(current)) => {
+                    let ok = all_defaulted(&current.tparams);
+                    if ok {
+                        *existing = TParams::Poly(current.clone());
+                    }
+                    ok
+                }
+                (TParams::Poly(existing), TParams::Poly(current)) => {
+                    let common = existing.tparams.len().min(current.tparams.len());
+                    if !all_defaulted(&existing.tparams[common..])
+                        || !all_defaulted(&current.tparams[common..])
+                    {
+                        return false;
+                    }
                     if existing
                         .tparams
                         .iter()
@@ -3885,6 +3902,46 @@ pub(crate) mod scope {
                         })
                     {
                         return false;
+                    }
+                    if current.tparams.len() > common {
+                        // Take the longer list, with the existing names, bounds and defaults of
+                        // the type parameters both declare.
+                        let rename_map: TParamRenameMap = current
+                            .tparams
+                            .iter()
+                            .zip(existing.tparams.iter())
+                            .map(|(current, existing)| (current.name.dupe(), existing.name.dupe()))
+                            .collect();
+                        let mut merged = (**current).clone();
+                        for (i, tparam) in merged.tparams.iter_mut().enumerate() {
+                            match existing.tparams.get(i) {
+                                Some(existing_tparam) => {
+                                    let polarity = existing_tparam.polarity.or(tparam.polarity);
+                                    let default = existing_tparam.default.clone().or_else(|| {
+                                        tparam.default.as_ref().map(|default| {
+                                            rename_tparams_in_parsed(&rename_map, default)
+                                        })
+                                    });
+                                    *tparam = TParam {
+                                        polarity,
+                                        default,
+                                        ..existing_tparam.clone()
+                                    };
+                                }
+                                None => {
+                                    tparam.bound = tparam
+                                        .bound
+                                        .as_ref()
+                                        .map(|bound| rename_tparams_in_parsed(&rename_map, bound));
+                                    tparam.default = tparam.default.as_ref().map(|default| {
+                                        rename_tparams_in_parsed(&rename_map, default)
+                                    });
+                                }
+                            }
+                        }
+                        merged.loc = existing.loc.dupe();
+                        **existing = merged;
+                        return true;
                     }
                     let rename_map = current
                         .tparams
@@ -3907,7 +3964,6 @@ pub(crate) mod scope {
                     }
                     true
                 }
-                _ => false,
             }
         }
 
