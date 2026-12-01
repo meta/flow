@@ -623,6 +623,9 @@ pub type LazyHintMapJsx = Rc<flow_lazy::Lazy<Cx, Result<Type, JobError>>>;
 pub struct LiteralCache {
     pub tvars: HashMap<(u32, bool), bool>,
     pub types: HashMap<(usize, bool), (Type, bool)>,
+    /// Whether the walk found a type that can keep a literal precise, by type variable and by type.
+    pub keeping_tvars: HashMap<u32, bool>,
+    pub keeping_types: HashMap<usize, (Type, bool)>,
 }
 
 /// The expansions by the implicit instantiation walk of the type applications without its markers:

@@ -3394,6 +3394,14 @@ impl<'e> Walker<'e> {
         if self.is_structure(cx, t) {
             return Ok(Some(t.dupe()));
         }
+        // An application stands for its expansion, as `head_at` follows it.
+        let resolved = self.resolve(cx, t);
+        if let TypeInner::TypeAppT(_) = resolved.deref()
+            && let Some(expanded) = self.expand_typeapp(cx, &resolved)
+            && self.is_structure(cx, &expanded)
+        {
+            return Ok(Some(expanded));
+        }
         Ok(match self.concretize(cx, t)?.as_slice() {
             [only] if self.is_structure(cx, only) => Some(only.dupe()),
             _ => None,
@@ -7322,6 +7330,95 @@ fn has_inferred_literal<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     find_value_literal(cx, t, true)
 }
 
+/// Whether a flow to `t` can keep a literal of a lower bound precise, so that the solve searches
+/// the lower bounds for literals only when an upper bound or the bound can use them. It errs toward
+/// yes and forces no type: forcing one to tell would cost what skipping the search saves.
+fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+    #[derive(Default)]
+    struct Visitor {
+        found: bool,
+        tvars: BTreeSet<u32>,
+        seen: BTreeSet<usize>,
+        incomplete: usize,
+    }
+    impl TypeVisitor<()> for Visitor {
+        fn tvar<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _: (), _: &Reason, id: u32) {
+            if let Some(found) = cx.literal_cache_mut().keeping_tvars.get(&id).copied() {
+                self.found |= found;
+                return;
+            }
+            if !self.tvars.insert(id) {
+                self.incomplete += 1;
+                return;
+            }
+            let t = match cx.find_constraints(id as i32).1 {
+                constraint::Constraints::Resolved(t) => t,
+                constraint::Constraints::FullyResolved(s) if let Some(t) = s.forced() => t,
+                constraint::Constraints::FullyResolved(_)
+                | constraint::Constraints::Unresolved(_) => {
+                    self.found = true;
+                    return;
+                }
+            };
+            let before = self.incomplete;
+            self.type_(cx, pole, (), &t);
+            if self.found || self.incomplete == before {
+                cx.literal_cache_mut().keeping_tvars.insert(id, self.found);
+            }
+        }
+
+        fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _: (), t: &Type) {
+            if self.found {
+                return;
+            }
+            if let Some((_, found)) = cx.literal_cache_mut().keeping_types.get(&addr(t)) {
+                self.found |= *found;
+                return;
+            }
+            if !self.seen.insert(addr(t)) {
+                self.incomplete += 1;
+                return;
+            }
+            let before = self.incomplete;
+            match t.deref() {
+                TypeInner::TemplateLiteralT { .. }
+                | TypeInner::KeysT(..)
+                | TypeInner::StringMappingT { .. } => self.found = true,
+                TypeInner::DefT(_, d) if is_atomic(d) => {
+                    self.found = matches!(
+                        d.deref(),
+                        DefTInner::SingletonStrT { .. }
+                            | DefTInner::SingletonNumT { .. }
+                            | DefTInner::SingletonBoolT { .. }
+                            | DefTInner::SingletonBigIntT { .. }
+                            | DefTInner::NumericStrKeyT(_)
+                    )
+                }
+                TypeInner::DefT(_, d)
+                    if let DefTInner::InstanceT(i) = d.deref()
+                        && !matches!(i.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
+                {
+                    for (_, _, targ, _) in i.inst.type_args.iter() {
+                        self.type_(cx, pole, (), targ);
+                    }
+                }
+                TypeInner::EvalT { defer_use_t, .. }
+                    if matches!(defer_use_t.2.deref(), Destructor::PropertyType { .. }) =>
+                {
+                    self.found = true
+                }
+                _ => type_visitor::type_default(self, cx, pole, (), t),
+            }
+            if self.found || self.incomplete == before {
+                (cx.literal_cache_mut().keeping_types).insert(addr(t), (t.dupe(), self.found));
+            }
+        }
+    }
+    let mut visitor = Visitor::default();
+    visitor.type_(cx, Polarity::Positive, (), t);
+    visitor.found
+}
+
 /// The search for a literal of a value skips what only annotations define: the body of a type
 /// alias or class, and the parts of a type destructor other than its argument. Of a function type
 /// it searches only the return, which a flow of the function to another one flows to the other's
@@ -7962,7 +8059,7 @@ fn solve_targs_in_snapshot<'cx>(
         let upper: Vec<Type> = types(&bounds.upper).duped().collect();
         let as_upper = |walker: &mut Walker<'_>, cx: &mut Context<'cx>, ts: &[Type]| {
             ts.iter()
-                .map(|t| !walker.mentions(cx, t))
+                .map(|t| !walker.mentions(cx, t) && keeps_literals(cx, t))
                 .collect::<Vec<bool>>()
         };
         let as_lower = |walker: &mut Walker<'_>, cx: &mut Context<'cx>, ts: &[Type]| {
@@ -7988,7 +8085,7 @@ fn solve_targs_in_snapshot<'cx>(
         // needs precise.
         if !is_mixed_or_any(&walker.resolve(cx, &tparam.bound)) {
             let bound = subst(cx, &open_map, &tparam.bound);
-            if !walker.mentions(cx, &bound) {
+            if !walker.mentions(cx, &bound) && keeps_literals(cx, &bound) {
                 let from = match bounds.exact.first() {
                     Some(t) => vec![t.dupe()],
                     None => lower.clone(),
@@ -8242,13 +8339,19 @@ fn pin_keeping_errors<'cx>(
     cx.run_and_rolled_back_cache(|cx| {
         cx.reset_errors(Default::default());
         let result = pin(cx, env, walker, pinning, has_new_errors);
-        let pinning_errors = cx.errors().filter(|error| {
-            matches!(
-                error.msg,
-                ErrorMessage::EImplicitInstantiationUnderconstrainedError(..)
-                    | ErrorMessage::EInternal(..)
-            )
-        });
+        // Filtering a set, even an empty one, makes a new one.
+        let errors = cx.errors();
+        let pinning_errors = if errors.is_empty() {
+            errors
+        } else {
+            errors.filter(|error| {
+                matches!(
+                    error.msg,
+                    ErrorMessage::EImplicitInstantiationUnderconstrainedError(..)
+                        | ErrorMessage::EInternal(..)
+                )
+            })
+        };
         let underconstrained = !pinning_errors.is_empty();
         cx.reset_errors(init_errors.union(&pinning_errors));
         result.map(|result| (result, underconstrained))
