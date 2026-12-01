@@ -60,6 +60,24 @@ References:
                                      ^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------- class_extends_class_of_any.js:9:19
+
+Cannot call `unwrap` because `T` [1] is underconstrained by call of `unwrap` [2]. Either add explicit type arguments or
+cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   class_extends_class_of_any.js:9:19
+   9| const unwrapped = unwrap(child); // error
+                        ^^^^^^
+
+References:
+   class_extends_class_of_any.js:8:25
+   8| declare function unwrap<T>(p: Promise<T>): T;
+                              ^ [1]
+   class_extends_class_of_any.js:9:19
+   9| const unwrapped = unwrap(child); // error
+                        ^^^^^^^^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------- class_extends_constructor.js:10:1
 
 Cannot cast `unwrap(...).status` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -93,6 +111,42 @@ References:
    class_extends_constructor.js:14:29
    14|   (await request).status as string; // error
                                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------- class_of_intersection_statics.js:12:14
+
+Cannot call `returnOf` because `R` [1] is underconstrained by call of `returnOf` [2]. Either add explicit type arguments
+or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   class_of_intersection_statics.js:12:14
+   12| const made = returnOf(Factory); // error
+                    ^^^^^^^^
+
+References:
+   class_of_intersection_statics.js:11:27
+   11| declare function returnOf<R>(f: () => R): R;
+                                 ^ [1]
+   class_of_intersection_statics.js:12:14
+   12| const made = returnOf(Factory); // error
+                    ^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- class_of_intersection_statics.js:19:1
+
+Cannot call `defaultPropsOf` because `D` [1] is underconstrained by call of `defaultPropsOf` [2]. Either add explicit
+type arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   class_of_intersection_statics.js:19:1
+   19| defaultPropsOf(Factory).b as number; // error
+       ^^^^^^^^^^^^^^
+
+References:
+   class_of_intersection_statics.js:18:33
+   18| declare function defaultPropsOf<D>(c: {defaultProps: D, ...}): D;
+                                       ^ [1]
+   class_of_intersection_statics.js:19:1
+   19| defaultPropsOf(Factory).b as number; // error
+       ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ class_typeapp_statics.js:11:1
@@ -216,6 +270,24 @@ References:
    conditional_indexed_marker.js:26:11
    26| i({a: {k: 1}, b: {k: 'x'}}); // error: `b` must be `{k: number}`
                  ^ [2]
+
+
+Error --------------------------------------------------------------------------- destructor_union_with_markers.js:28:20
+
+Cannot call `dataOf` because `D` [1] is underconstrained by call of `dataOf` [2]. Either add explicit type arguments or
+cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   destructor_union_with_markers.js:28:20
+   28| const fromMember = dataOf(member); // error
+                          ^^^^^^
+
+References:
+   destructor_union_with_markers.js:26:25
+   26| declare function dataOf<D>(p: Plugin<D>): D;
+                               ^ [1]
+   destructor_union_with_markers.js:28:20
+   28| const fromMember = dataOf(member); // error
+                          ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ failed_operations_any.js:6:13
@@ -1495,6 +1567,24 @@ References:
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------ spread_other_operands.js:4:11
+
+Cannot call `f` because `A` [1] is underconstrained by call of `f` [2]. Either add explicit type arguments or cast the
+expression to your expected type. [underconstrained-implicit-instantiation]
+
+   spread_other_operands.js:4:11
+   4| const a = f({f: 1, g: ''}); // error
+                ^
+
+References:
+   spread_other_operands.js:3:20
+   3| declare function f<A, R>(x: {f: A, ...R}): A;
+                         ^ [1]
+   spread_other_operands.js:4:11
+   4| const a = f({f: 1, g: ''}); // error
+                ^^^^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------ structural_variance_unions.js:42:10
 
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
@@ -1703,4 +1793,4 @@ References:
 
 
 
-Found 92 errors
+Found 97 errors

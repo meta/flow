@@ -481,3 +481,6 @@ const f2: 'f' = rw.f; // OK
 // EvalT (indexed access) as a placeholder.
 type Pick1 = {a: 'x', b: 'y'}['a'];
 const s: `pre-${Pick1}` = 'pre-x'; // OK
+
+declare function numOfLit<T extends number>(x: `n${T}`): T;
+numOfLit('n1') as 1; // ERROR: the string isn't read as the number its bound asks for

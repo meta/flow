@@ -2440,6 +2440,37 @@ References:
                           ^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- inference.js:486:10
+
+Cannot call `numOfLit` because in type argument `T`: `"1"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   inference.js:486:10
+   486| numOfLit('n1') as 1; // ERROR: the string isn't read as the number its bound asks for
+                 ^^^^ [1]
+
+References:
+   inference.js:485:37
+   485| declare function numOfLit<T extends number>(x: `n${T}`): T;
+                                            ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- inference.js:486:1
+
+Cannot cast `numOfLit(...)` to `1` because `"1"` [1] is incompatible with `1` [2]. [incompatible-type]
+
+   inference.js:486:1
+   486| numOfLit('n1') as 1; // ERROR: the string isn't read as the number its bound asks for
+        ^^^^^^^^^^^^^^
+
+References:
+   inference.js:486:10
+   486| numOfLit('n1') as 1; // ERROR: the string isn't read as the number its bound asks for
+                 ^^^^ [1]
+   inference.js:486:19
+   486| numOfLit('n1') as 1; // ERROR: the string isn't read as the number its bound asks for
+                          ^ [2]
+
+
 Error --------------------------------------------------------------------------------------- literal_precision.js:13:25
 
 Cannot add computed property because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
@@ -2835,4 +2866,4 @@ References:
 
 
 
-Found 182 errors
+Found 184 errors
