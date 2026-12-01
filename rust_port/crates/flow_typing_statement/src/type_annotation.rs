@@ -764,70 +764,53 @@ fn resolve_computed_key_name(
     ),
     flow_utils_concurrency::job_error::JobError,
 > {
-    if let Some(name) = flow_parser::ast_utils::well_known_symbol_name(expr) {
-        let typed_expr = match crate::statement::expression(None, None, None, cx, expr) {
+    // A key in a type is never evaluated, so a name in it, or a property read
+    // off one, is read as the `typeof` target it spells.
+    let typeof_key = match flow_parser::ast_utils::expression_typeof_target(expr) {
+        Some(target) => {
+            let (_, typed_target) = convert_typeof(cx, &target)?;
+            flow_parser::ast_utils::typeof_target_expression(&typed_target)
+        }
+        None => None,
+    };
+    let typed_expr = match typeof_key {
+        Some(typed_expr) => Ok(typed_expr),
+        None => crate::statement::expression(None, None, Some(true), cx, expr),
+    };
+    let typed_expr = match typed_expr {
+        Ok(v) => v,
+        Err(flow_typing_utils::abnormal::CheckExprError::Canceled(c)) => {
+            return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+        }
+        Err(flow_typing_utils::abnormal::CheckExprError::TimedOut(t)) => {
+            return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+        }
+        Err(flow_typing_utils::abnormal::CheckExprError::DebugThrow { loc }) => {
+            return Err(flow_utils_concurrency::job_error::JobError::DebugThrow { loc });
+        }
+        Err(_) => panic!("Should not be under speculation"),
+    };
+    let key_t = typed_expr.loc().1.dupe();
+    let reason = type_util::reason_of_t(&key_t);
+    let concrete_keys =
+        match FlowJs::possible_concrete_types_for_computed_object_keys(cx, reason, &key_t) {
             Ok(v) => v,
-            Err(flow_typing_utils::abnormal::CheckExprError::Canceled(c)) => {
-                return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+            Err(FlowJsException::WorkerCanceled(c)) => {
+                return Err(JobError::Canceled(c));
             }
-            Err(flow_typing_utils::abnormal::CheckExprError::TimedOut(t)) => {
-                return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+            Err(FlowJsException::TimedOut(t)) => {
+                return Err(JobError::TimedOut(t));
             }
-            Err(flow_typing_utils::abnormal::CheckExprError::DebugThrow { loc }) => {
-                return Err(flow_utils_concurrency::job_error::JobError::DebugThrow { loc });
-            }
-            Err(_) => panic!("Should not be under speculation"),
+            Err(err) => panic!("Should not be under speculation: {:?}", err),
         };
-        Ok((typed_expr, Some(Name::new(name))))
-    } else {
-        // A key in a type is never evaluated, so a name in it, or a property read
-        // off one, is read as the `typeof` target it spells.
-        let typeof_key = match flow_parser::ast_utils::expression_typeof_target(expr) {
-            Some(target) => {
-                let (_, typed_target) = convert_typeof(cx, &target)?;
-                flow_parser::ast_utils::typeof_target_expression(&typed_target)
-            }
-            None => None,
-        };
-        let typed_expr = match typeof_key {
-            Some(typed_expr) => Ok(typed_expr),
-            None => crate::statement::expression(None, None, Some(true), cx, expr),
-        };
-        let typed_expr = match typed_expr {
-            Ok(v) => v,
-            Err(flow_typing_utils::abnormal::CheckExprError::Canceled(c)) => {
-                return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
-            }
-            Err(flow_typing_utils::abnormal::CheckExprError::TimedOut(t)) => {
-                return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
-            }
-            Err(flow_typing_utils::abnormal::CheckExprError::DebugThrow { loc }) => {
-                return Err(flow_utils_concurrency::job_error::JobError::DebugThrow { loc });
-            }
-            Err(_) => panic!("Should not be under speculation"),
-        };
-        let key_t = typed_expr.loc().1.dupe();
-        let reason = type_util::reason_of_t(&key_t);
-        let concrete_keys =
-            match FlowJs::possible_concrete_types_for_computed_object_keys(cx, reason, &key_t) {
-                Ok(v) => v,
-                Err(FlowJsException::WorkerCanceled(c)) => {
-                    return Err(JobError::Canceled(c));
-                }
-                Err(FlowJsException::TimedOut(t)) => {
-                    return Err(JobError::TimedOut(t));
-                }
-                Err(err) => panic!("Should not be under speculation: {:?}", err),
-            };
-        let resolved_name = match concrete_keys.as_slice() {
-            [key] => match flow_js_utils::propref_for_elem_t(cx, key) {
-                type_::PropRef::Named { name, .. } => Some(name),
-                type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
-            },
-            _ => None,
-        };
-        Ok((typed_expr, resolved_name))
-    }
+    let resolved_name = match concrete_keys.as_slice() {
+        [key] => match flow_js_utils::propref_for_elem_t(cx, key) {
+            type_::PropRef::Named { name, .. } => Some(name),
+            type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
+        },
+        _ => None,
+    };
+    Ok((typed_expr, resolved_name))
 }
 
 /// The property a computed key names, or `None` when the key type is not a
@@ -7416,14 +7399,11 @@ fn interface_shadowing_member_last_locs(
 
 /// Whether the signature pipeline only learns this computed key's name at
 /// merge, so it appends the member after every member the body names outright.
-/// A literal key, and the well-known-symbol spelling that reads as one, is
-/// folded there by name in source order instead, exactly as it is here.
+/// A literal key is folded there by name in source order instead, exactly as it
+/// is here.
 fn computed_key_appends_at_merge(expr: &ast::expression::Expression<ALoc, ALoc>) -> bool {
     use ast::expression::ExpressionInner;
 
-    if flow_parser::ast_utils::well_known_symbol_name(expr).is_some() {
-        return false;
-    }
     matches!(
         &*expr.0,
         ExpressionInner::Identifier { .. } | ExpressionInner::Member { .. }

@@ -7832,9 +7832,6 @@ fn resolve_prop_key<'ast>(
             id_loc.dupe(),
         ),
         Key::Computed(ck) => {
-            if let Some(name) = ast_utils::well_known_symbol_name(&ck.expression) {
-                return ResolvedPropKey::Named(FlowSmolStr::from(name), ck.expression.loc().dupe());
-            }
             match ck.expression.deref() {
                 ExpressionInner::StringLiteral { loc, inner, .. } => {
                     ResolvedPropKey::Named(inner.value.dupe(), loc.dupe())
@@ -12546,8 +12543,7 @@ fn class_def<'arena: 'ast, 'ast>(
             )
         };
 
-    // The name of a method signature keyed by an identifier or, as in the checker, a
-    // well-known symbol.
+    // The name of a method signature keyed by an identifier.
     let declare_method_name = |key: &ObjKey<Loc, Loc>| -> Option<(FlowSmolStr, Loc)> {
         match key {
             ObjKey::Identifier(id)
@@ -12556,8 +12552,6 @@ fn class_def<'arena: 'ast, 'ast>(
             {
                 Some((id.name.dupe(), id.loc.dupe()))
             }
-            ObjKey::Computed(ck) => ast_utils::well_known_symbol_name(&ck.expression)
-                .map(|name| (FlowSmolStr::from(name), ck.expression.loc().dupe())),
             _ => None,
         }
     };

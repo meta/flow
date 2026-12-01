@@ -557,34 +557,6 @@ pub fn is_module_dot_exports<M: Dupe, T: Dupe>(callee: &expression::Expression<M
     }
 }
 
-pub fn well_known_symbol_name<M: Dupe, T: Dupe>(
-    expr: &expression::Expression<M, T>,
-) -> Option<&'static str> {
-    match expr.deref() {
-        ExpressionInner::Member { inner, .. } => {
-            if let ExpressionInner::Identifier {
-                inner: object_inner,
-                ..
-            } = inner.object.deref()
-            {
-                if object_inner.name == "Symbol" {
-                    if let expression::member::Property::PropertyIdentifier(id) = &inner.property {
-                        return match id.name.as_str() {
-                            "iterator" => Some("@@iterator"),
-                            "asyncIterator" => Some("@@asyncIterator"),
-                            "dispose" => Some("@@dispose"),
-                            "asyncDispose" => Some("@@asyncDispose"),
-                            _ => None,
-                        };
-                    }
-                }
-            }
-            None
-        }
-        _ => None,
-    }
-}
-
 /// Whether `expr` is a name or a chain of property reads off one, like `a.b.c`,
 /// what TypeScript calls an entity name expression.
 pub fn is_entity_name_expression<M: Dupe, T: Dupe>(expr: &expression::Expression<M, T>) -> bool {

@@ -16893,21 +16893,16 @@ pub fn mk_class_sig<'a>(
                                         continue;
                                     }
 
-                                    // The method name comes from a well-known symbol or, for a
-                                    // plain method, from a computed key that resolves to a single
-                                    // literal string or number, or to a `unique symbol` (mirroring
-                                    // computed fields). In the resolved case we keep the typed key
-                                    // expression so the element reuses it rather than re-checking
-                                    // it (which would duplicate any diagnostics the key emits).
+                                    // The name of a plain method comes from a computed key that
+                                    // resolves to a single literal string or number, or to a
+                                    // `unique symbol` (mirroring computed fields). We keep the
+                                    // typed key expression so the element reuses it rather than
+                                    // re-checking it (which would duplicate any diagnostics the
+                                    // key emits).
                                     let resolved: Option<(
                                         Name,
-                                        Option<expression::Expression<ALoc, (ALoc, Type)>>,
-                                    )> = if let Some(name) =
-                                        flow_parser::ast_utils::well_known_symbol_name(
-                                            &computed_key.expression,
-                                        ) {
-                                        Some((Name::new(FlowSmolStr::from(name)), None))
-                                    } else if kind == ast::class::MethodKind::Method {
+                                        expression::Expression<ALoc, (ALoc, Type)>,
+                                    )> = if kind == ast::class::MethodKind::Method {
                                         let k_typed = expression(
                                             Some(EnclosingContext::IndexContext),
                                             None,
@@ -16938,12 +16933,12 @@ pub fn mk_class_sig<'a>(
                                             }
                                             _ => None,
                                         };
-                                        name.map(|n| (n, Some(k_typed)))
+                                        name.map(|n| (n, k_typed))
                                     } else {
                                         None
                                     };
 
-                                    let Some((name, pre_typed_key)) = resolved else {
+                                    let Some((name, typed_key)) = resolved else {
                                         flow_js::add_output_non_speculating(
                                             cx,
                                             ErrorMessage::EUnsupportedComputedKeyInClass(
@@ -16966,13 +16961,6 @@ pub fn mk_class_sig<'a>(
                                     let id_loc = computed_key.expression.loc().dupe();
                                     let computed_loc_c = computed_loc.dupe();
                                     let computed_comments_c = computed_comments.clone();
-                                    // The untyped key is only needed to re-check the key in the
-                                    // well-known-symbol path; the literal path reuses `pre_typed_key`.
-                                    let computed_expr_c = if pre_typed_key.is_none() {
-                                        Some(computed_key.expression.clone())
-                                    } else {
-                                        None
-                                    };
                                     add_method_sig_and_element(
                                         cx,
                                         &tparams_map_with_this,
@@ -16992,21 +16980,10 @@ pub fn mk_class_sig<'a>(
                                         ts_accessibility.clone(),
                                         decorators,
                                         method_comments.clone(),
-                                        Box::new(move |cx, _func_t| {
-                                            let typed_expr = match pre_typed_key {
-                                                Some(k) => k,
-                                                None => crate::statement::expression(
-                                                    None,
-                                                    None,
-                                                    None,
-                                                    cx,
-                                                    computed_expr_c.as_ref().unwrap(),
-                                                )
-                                                .unwrap(),
-                                            };
+                                        Box::new(move |_cx, _func_t| {
                                             expression::object::Key::Computed(ast::ComputedKey {
                                                 loc: computed_loc_c,
-                                                expression: typed_expr,
+                                                expression: typed_key,
                                                 comments: computed_comments_c,
                                             })
                                         }),
@@ -17542,8 +17519,7 @@ pub fn mk_class_sig<'a>(
                             let ts_accessibility = dm.ts_accessibility.clone();
                             let comments = dm.comments.dupe();
                             // A computed key names the member the way it names a method with
-                            // a body: a well-known symbol, or a key that resolves to a single
-                            // literal or `unique symbol`.
+                            // a body: a key that resolves to a single literal or `unique symbol`.
                             let resolved_key: Option<(ALoc, Name, DeclareMethodKey)> = match &dm.key
                             {
                                 ast::expression::object::Key::Identifier(id) => Some((
@@ -17560,33 +17536,24 @@ pub fn mk_class_sig<'a>(
                                         cx,
                                         &computed_key.expression,
                                     )?;
-                                    let resolved = if let Some(name) =
-                                        flow_parser::ast_utils::well_known_symbol_name(
-                                            &computed_key.expression,
-                                        ) {
-                                        Some(Name::new(FlowSmolStr::from(name)))
-                                    } else {
-                                        let (_, kt) = k_typed.loc();
-                                        let key_reason = reason_of_t(kt).dupe();
-                                        let concretized_keys =
-                                            flow_js_utils::flow_js_result_to_job_error(
-                                                FlowJs::possible_concrete_types_for_computed_object_keys(
-                                                    cx, &key_reason, kt,
-                                                ),
-                                            )?;
-                                        match concretized_keys.as_slice() {
-                                            [single] => {
-                                                match flow_js_utils::propref_for_elem_t(cx, single)
-                                                {
-                                                    PropRef::Named { name, .. } => {
-                                                        Some(name.dupe())
-                                                    }
-                                                    PropRef::Computed(_)
-                                                    | PropRef::Constructor(_) => None,
+                                    let (_, kt) = k_typed.loc();
+                                    let key_reason = reason_of_t(kt).dupe();
+                                    let concretized_keys =
+                                        flow_js_utils::flow_js_result_to_job_error(
+                                            FlowJs::possible_concrete_types_for_computed_object_keys(
+                                                cx, &key_reason, kt,
+                                            ),
+                                        )?;
+                                    let resolved = match concretized_keys.as_slice() {
+                                        [single] => {
+                                            match flow_js_utils::propref_for_elem_t(cx, single) {
+                                                PropRef::Named { name, .. } => Some(name.dupe()),
+                                                PropRef::Computed(_) | PropRef::Constructor(_) => {
+                                                    None
                                                 }
                                             }
-                                            _ => None,
                                         }
+                                        _ => None,
                                     };
                                     match resolved {
                                         Some(name) => Some((
