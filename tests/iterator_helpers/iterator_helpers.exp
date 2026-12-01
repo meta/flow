@@ -98,6 +98,66 @@ References:
                                                                      ^^^^^^ [3]
 
 
+Error --------------------------------------------------------------------------------------------------- filter.js:25:1
+
+Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>` because in type argument `T` [1]:
+`null` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   filter.js:25:1
+    25| iteratorWithNullableValues.filter(oneSided) as IteratorObject<number>; // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:307:30
+   307| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   filter.js:15:58
+    15| declare const iteratorWithNullableValues: IteratorObject<?number>;
+                                                                 ^^^^^^^ [2]
+   filter.js:25:63
+    25| iteratorWithNullableValues.filter(oneSided) as IteratorObject<number>; // ERROR
+                                                                      ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- filter.js:25:1
+
+Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>` because in type argument `T` [1]:
+`undefined` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   filter.js:25:1
+    25| iteratorWithNullableValues.filter(oneSided) as IteratorObject<number>; // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:307:30
+   307| interface IteratorObject<out T, out TReturn, in TNext> {}
+                                     ^ [1]
+   filter.js:15:58
+    15| declare const iteratorWithNullableValues: IteratorObject<?number>;
+                                                                 ^^^^^^^ [2]
+   filter.js:25:63
+    25| iteratorWithNullableValues.filter(oneSided) as IteratorObject<number>; // ERROR
+                                                                      ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- find.js:16:1
+
+Cannot cast `mixedIterator.find(...)` to `?number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   find.js:16:1
+   16| mixedIterator.find(oneSided) as ?number; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   find.js:9:54
+    9| declare const mixedIterator: IteratorObject<number | string>;
+                                                            ^^^^^^ [1]
+   find.js:16:34
+   16| mixedIterator.find(oneSided) as ?number; // ERROR
+                                        ^^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- reduce.js:9:10
 
 Cannot call `iterator.reduce` because: [incompatible-type]
@@ -127,4 +187,4 @@ References:
 
 
 
-Found 6 errors
+Found 9 errors

@@ -16,5 +16,10 @@ declare const iteratorWithNullableValues: IteratorObject<?number>;
 iteratorWithNullableValues.filter(Boolean) as IteratorObject<number>; // ERROR
 
 // Propagates type guards
-declare function guarded(x: ?number): implies x is number;
+declare function guarded(x: ?number): x is number;
 iteratorWithNullableValues.filter(guarded) as IteratorObject<number>; // OK
+iteratorWithNullableValues.filter(x => x != null) as IteratorObject<number>; // OK: inferred two-sided guard
+
+// As in TypeScript, `filter` takes `value is S`, so a one-sided guard does not narrow
+declare function oneSided(x: ?number): implies x is number;
+iteratorWithNullableValues.filter(oneSided) as IteratorObject<number>; // ERROR
