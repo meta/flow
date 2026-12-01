@@ -639,6 +639,30 @@ pub(super) fn eval_destructor<'cx>(
         }
     };
 
+    // A distributive conditional type distributes over the union that the bound of a type
+    // parameter evaluates to, such as an indexed access, as over a union written as its bound.
+    let t = &match (t.deref(), d) {
+        (TypeInner::GenericT(g), Destructor::ConditionalType(c))
+            if c.distributive_tparam_name.is_some()
+                && matches!(g.bound.deref(), TypeInner::EvalT { .. }) =>
+        {
+            match possible_concrete_types_for_inspection(cx, env, reason, &g.bound)?.as_slice() {
+                members @ [_, _, ..] => Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                    reason: g.reason.dupe(),
+                    bound: type_util::union_of_ts(
+                        reason_of_t(&g.bound).dupe(),
+                        members.to_vec(),
+                        None,
+                    ),
+                    id: g.id.clone(),
+                    name: g.name.dupe(),
+                    no_infer: g.no_infer,
+                }))),
+                _ => t.dupe(),
+            }
+        }
+        _ => t.dupe(),
+    };
     match (t.deref(), d) {
         (
             TypeInner::GenericT(

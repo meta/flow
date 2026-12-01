@@ -170,6 +170,24 @@ References:
               ^^^^^^^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------- distributive_bound.js:7:3
+
+Cannot cast `props` to `{a: string, ...}` because property `a` is missing in `{b: number}` [1] but exists in
+`{a: string, ...}` [2]. [incompatible-type]
+
+   distributive_bound.js:7:3
+   7|   props as {a: string, ...}; // error: {b: number} ~> {a: string, ...}
+        ^^^^^
+
+References:
+   distributive_bound.js:5:40
+   5| function f<C extends Defs['f']>(props: Props<C>) {
+                                             ^^^^^^^^ [1]
+   distributive_bound.js:7:12
+   7|   props as {a: string, ...}; // error: {b: number} ~> {a: string, ...}
+                 ^^^^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------ duplicate_infer.js:1:89
 
 The infer type `Y` must have consistent bounds: `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2184,4 +2202,4 @@ References:
 
 
 
-Found 136 errors
+Found 137 errors

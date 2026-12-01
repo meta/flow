@@ -4,5 +4,5 @@ type Props<C> = C extends (props: infer P) => unknown ? P : empty;
 type Defs = {f: ((props: {a: string}) => void) | ((props: {b: number}) => void)};
 function f<C extends Defs['f']>(props: Props<C>) {
   props as {a: string} | {b: number}; // ok
-  props as {a: string, ...}; // ok
+  props as {a: string, ...}; // error: {b: number} ~> {a: string, ...}
 }
