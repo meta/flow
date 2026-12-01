@@ -6797,8 +6797,7 @@ fn __flow_impl<'cx>(
         // sig is the [inst_construct_t] slot plus anything inherited via
         // [extends]; [collect_construct_ts] collects both in
         // derived-first order.
-        (DefT(reason, deref!(InstanceT(instance_t))), ConstructorT(deref!(ctor_data))) => {
-            let inst_abstract = instance_t.inst.inst_abstract;
+        (DefT(reason, deref!(InstanceT(_))), ConstructorT(deref!(ctor_data))) => {
             let use_op = &ctor_data.use_op;
             let reason_op = &ctor_data.reason;
             let targs = &ctor_data.targs;
@@ -6806,7 +6805,11 @@ fn __flow_impl<'cx>(
             let t = &ctor_data.tout;
             let return_hint = &ctor_data.return_hint;
             let specialized_ctor = &ctor_data.specialized_ctor;
-            if inst_abstract {
+            let concretize =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                };
+            if flow_js_utils::is_class_abstract(cx, &concretize, l)? {
                 flow_js_utils::add_output_with_env(
                     cx,env,
                     ErrorMessage::EAbstractClass(Box::new(
@@ -6817,10 +6820,6 @@ fn __flow_impl<'cx>(
                     )),
                 )?;
             }
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
-                };
             match flow_js_utils::combine_construct_ts(flow_js_utils::collect_construct_ts(
                 &concretize,
                 cx,

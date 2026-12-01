@@ -1,0 +1,73 @@
+Error ------------------------------------------------------------------------------------------------- consumer.js:8:19
+
+Cannot call `ConcreteValue` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.js:8:19
+   8| new ConcreteValue(1); // ERROR
+                        ^ [1]
+
+References:
+   lib.ts:7:18
+   7|   constructor(x: string);
+                       ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:9:1
+
+Cannot instantiate an `abstract` class. [invalid-abstract]
+
+   9| new BaseValue<number>(); // ERROR: abstract
+      ^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:21:1
+
+Non-`abstract` class `Missing` does not implement inherited `abstract` member get [1]. [invalid-abstract]
+
+   consumer.js:21:1
+   21| class Missing extends BaseValue<number> {} // ERROR: `get` is not implemented
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:2:12
+    2|   abstract get(): T;
+                  ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:25:1
+
+Cannot cast `instance(...)` to `Base<number>` because `Concrete` [1] is incompatible with `Base<number>` [2]. For
+example, property `get` is missing in `Concrete` [1] but exists in `Base<number>` [2]. [incompatible-type]
+
+   consumer.js:25:1
+   25| instance(ConcreteValue) as Base<number>; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:6:22
+    6| export declare class Concrete {
+                            ^^^^^^^^ [1]
+   consumer.js:25:28
+   25| instance(ConcreteValue) as Base<number>; // ERROR
+                                  ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:29:1
+
+Cannot cast `got(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.js:29:1
+   29| got(new Sub()) as string; // ERROR
+       ^^^^^^^^^^^^^^
+
+References:
+   consumer.js:15:29
+   15| class Sub extends BaseValue<number> {
+                                   ^^^^^^ [1]
+   consumer.js:29:19
+   29| got(new Sub()) as string; // ERROR
+                         ^^^^^^ [2]
+
+
+
+Found 5 errors

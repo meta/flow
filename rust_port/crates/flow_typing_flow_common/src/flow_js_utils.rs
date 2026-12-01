@@ -251,13 +251,55 @@ pub fn is_class_abstract(
     concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
     t: &Type,
 ) -> Result<bool, FlowJsException> {
+    // An interface inherits the construct signatures of the interfaces and class
+    // values it extends ([collect_construct_ts]), and with them their abstractness.
+    fn super_is_abstract(
+        cx: &mut Context<'_>,
+        concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
+        inst: &InstType,
+        super_: &Type,
+    ) -> Result<bool, FlowJsException> {
+        if !matches!(inst.inst_kind, InstanceKind::InterfaceKind { .. }) {
+            return Ok(false);
+        }
+        for t in concretize(cx, super_)? {
+            let is_abstract = match t.deref() {
+                // A class's instance type has no construct signature.
+                TypeInner::DefT(_, def_t)
+                    if let DefTInner::InstanceT(inst_t) = def_t.deref()
+                        && matches!(inst_t.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
+                {
+                    inst_t.inst.inst_abstract
+                        || super_is_abstract(cx, concretize, &inst_t.inst, &inst_t.super_)?
+                }
+                TypeInner::IntersectionT(_, rep) => {
+                    let mut any = false;
+                    for m in rep.members_iter() {
+                        if super_is_abstract(cx, concretize, inst, m)? {
+                            any = true;
+                            break;
+                        }
+                    }
+                    any
+                }
+                _ if is_class_value(&t) => is_class_abstract(cx, concretize, &t)?,
+                _ => false,
+            };
+            if is_abstract {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
     for t in concretize(cx, t)? {
         let is_abstract = match t.deref() {
             TypeInner::DefT(_, def_t) if let DefTInner::InstanceT(inst_t) = def_t.deref() => {
                 inst_t.inst.inst_abstract
+                    || super_is_abstract(cx, concretize, &inst_t.inst, &inst_t.super_)?
             }
             TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
                 instance.inst.inst_abstract
+                    || super_is_abstract(cx, concretize, &instance.inst, &instance.super_)?
             }
             TypeInner::DefT(_, def_t) if let DefTInner::ClassT(inner) = def_t.deref() => {
                 is_class_abstract(cx, concretize, inner)?
@@ -307,12 +349,37 @@ pub fn read_construct_t<'cx>(cx: &mut Context<'cx>, id: i32) -> Type {
 // (derived-first). Order is preserved so callers can rely on a stable shape
 // when overload resolution is order-sensitive (e.g. [infer]'s overload pick).
 // Only [InterfaceKind] walks [super]; class [inst_kind]s use the
-// [proto_props.constructor] mechanism handled by [extract_class_ctor_t].
+// [proto_props.constructor] mechanism handled by [extract_class_ctor_t]. An
+// interface that extends a class value (`interface I extends typeof C`) inherits
+// the class's constructor ([class_value_construct_t]).
 pub fn collect_construct_ts<'cx>(
     concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
     cx: &mut Context<'cx>,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
+    fn go_super<'cx>(
+        concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
+        cx: &mut Context<'cx>,
+        mut acc: Vec<Type>,
+        super_: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        for t in concretize(cx, super_)? {
+            acc = match t.deref() {
+                TypeInner::IntersectionT(_, rep) => {
+                    for member in rep.members_iter() {
+                        acc = go_super(concretize, cx, acc, member)?;
+                    }
+                    acc
+                }
+                _ if is_class_value(&t) => {
+                    acc.extend(class_value_construct_t(concretize, cx, &t)?);
+                    acc
+                }
+                _ => go(concretize, cx, acc, &t)?,
+            };
+        }
+        Ok(acc)
+    }
     fn go<'cx>(
         concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
         cx: &mut Context<'cx>,
@@ -339,7 +406,7 @@ pub fn collect_construct_ts<'cx>(
                     }
                     match &inst_t.inst.inst_kind {
                         InstanceKind::InterfaceKind { .. } => {
-                            go(concretize, cx, acc, &inst_t.super_)?
+                            go_super(concretize, cx, acc, &inst_t.super_)?
                         }
                         _ => acc,
                     }
@@ -350,7 +417,7 @@ pub fn collect_construct_ts<'cx>(
                     }
                     match &instance.inst.inst_kind {
                         InstanceKind::InterfaceKind { .. } => {
-                            go(concretize, cx, acc, &instance.super_)?
+                            go_super(concretize, cx, acc, &instance.super_)?
                         }
                         _ => acc,
                     }
@@ -370,6 +437,67 @@ pub fn collect_construct_ts<'cx>(
         Ok(acc)
     }
     go(concretize, cx, Vec::new(), t)
+}
+
+// Whether [t] is the value of a class (`typeof C`), as opposed to an interface or
+// an instance type.
+pub fn is_class_value(t: &Type) -> bool {
+    let class_t = match t.deref() {
+        TypeInner::DefT(_, def_t) if let DefTInner::PolyT(poly_t) = def_t.deref() => &poly_t.t_out,
+        _ => t,
+    };
+    let TypeInner::DefT(_, def_t) = class_t.deref() else {
+        return false;
+    };
+    let DefTInner::ClassT(this) = def_t.deref() else {
+        return false;
+    };
+    let inst_kind = match this.deref() {
+        TypeInner::DefT(_, def_t) if let DefTInner::InstanceT(inst_t) = def_t.deref() => {
+            &inst_t.inst.inst_kind
+        }
+        TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
+            &instance.inst.inst_kind
+        }
+        _ => return false,
+    };
+    !matches!(inst_kind, InstanceKind::InterfaceKind { .. })
+}
+
+// The construct signature of a class value ([is_class_value]): its constructor,
+// generic over the class's type parameters when the class is polymorphic.
+pub fn class_value_construct_t<'cx>(
+    concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
+    cx: &mut Context<'cx>,
+    t: &Type,
+) -> Result<Option<Type>, FlowJsException> {
+    use flow_typing_type::type_::DefT;
+    use flow_typing_type::type_::poly;
+    if !is_class_value(t) {
+        return Ok(None);
+    }
+    match t.deref() {
+        TypeInner::DefT(_, def_t) if let DefTInner::ClassT(this) = def_t.deref() => {
+            extract_class_ctor_t(concretize, cx, this)
+        }
+        TypeInner::DefT(r, def_t)
+            if let DefTInner::PolyT(poly_t) = def_t.deref()
+                && let TypeInner::DefT(_, class_t) = poly_t.t_out.deref()
+                && let DefTInner::ClassT(this) = class_t.deref() =>
+        {
+            Ok(extract_class_ctor_t(concretize, cx, this)?.map(|ctor| {
+                Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::PolyT(Box::new(PolyTData {
+                        t_out: ctor,
+                        id: poly::Id::generate_id(),
+                        ..(**poly_t).clone()
+                    }))),
+                ))
+            }))
+        }
+        _ => Ok(None),
+    }
 }
 
 // The type of the `prototype` property an interface-typed constructor value

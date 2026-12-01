@@ -2461,19 +2461,31 @@ impl<'e> Walker<'e> {
                 }
             }
             // A value with a construct signature (`declare var HTMLElement: {new(): HTMLElement}`)
-            // against `Class<T>`: what the signature constructs, as in subtyping.
+            // against `Class<T>`: what the signature constructs, as in subtyping. An interface
+            // that extends a class value constructs the class's instance.
             (DefTInner::InstanceT(li), DefTInner::ClassT(b))
-                if let Some(ctor) =
-                    (self.ancestors(cx, li).into_iter()).find_map(|i| i.inst.inst_construct_t) =>
+                if let Some(ctor) = (self.ancestors(cx, li).into_iter()).find_map(|i| match i
+                    .inst
+                    .inst_construct_t
+                {
+                    Some(id) => Some(cx.find_call(id)),
+                    None => self.construct_signatures(cx, &i).into_iter().next(),
+                }) =>
             {
                 let b = b.dupe();
-                let ctor = cx.find_call(ctor);
                 let ctor = self.resolve(cx, &ctor);
                 match ctor.deref() {
-                    TypeInner::DefT(_, d) if let DefTInner::FunT(_, lf) = d.deref() => {
-                        let ret = lf.return_t.dupe();
-                        self.walk(cx, &ret, &b)
-                    }
+                    TypeInner::DefT(_, d) => match d.deref() {
+                        DefTInner::FunT(_, lf) => {
+                            let ret = lf.return_t.dupe();
+                            self.walk(cx, &ret, &b)
+                        }
+                        DefTInner::ClassT(instance) => {
+                            let instance = instance.dupe();
+                            self.walk(cx, &instance, &b)
+                        }
+                        _ => Ok(()),
+                    },
                     _ => Ok(()),
                 }
             }
@@ -4144,6 +4156,30 @@ impl<'e> Walker<'e> {
         }
     }
 
+    /// The construct signatures of an interface value, as `collect_construct_ts` gets them: its
+    /// own, then the class value it extends (`interface I extends typeof C`), which constructs the
+    /// class's instance.
+    fn construct_signatures<'cx>(&self, cx: &mut Context<'cx>, i: &InstanceT) -> Vec<Type> {
+        let mut signatures = match i.inst.inst_construct_t {
+            Some(id) => {
+                let ctor = cx.find_call(id);
+                let ctor = self.resolve(cx, &ctor);
+                match ctor.deref() {
+                    TypeInner::IntersectionT(_, rep) => rep.members_iter().duped().collect(),
+                    _ => vec![ctor],
+                }
+            }
+            None => Vec::new(),
+        };
+        if matches!(i.inst.inst_kind, InstanceKind::InterfaceKind { .. }) {
+            let sup = self.resolve(cx, &i.super_);
+            if flow_js_utils::is_class_value(&sup) {
+                signatures.push(sup);
+            }
+        }
+        signatures
+    }
+
     /// What a class extends when its superclass is a value with a construct signature (`class B
     /// extends Promise<T>`, with `declare var Promise: PromiseConstructor`), as subtyping gets it:
     /// what the first construct signature that takes the type arguments returns.
@@ -4163,12 +4199,7 @@ impl<'e> Walker<'e> {
         let DefTInner::InstanceT(i) = d.deref() else {
             return None;
         };
-        let ctor = cx.find_call(i.inst.inst_construct_t?);
-        let ctor = self.resolve(cx, &ctor);
-        let signatures: Vec<Type> = match ctor.deref() {
-            TypeInner::IntersectionT(_, rep) => rep.members_iter().duped().collect(),
-            _ => vec![ctor],
-        };
+        let signatures = self.construct_signatures(cx, i);
         signatures.iter().find_map(|signature| {
             let signature = self.resolve(cx, signature);
             let TypeInner::DefT(_, d) = signature.deref() else {
@@ -4176,6 +4207,7 @@ impl<'e> Walker<'e> {
             };
             match d.deref() {
                 DefTInner::FunT(_, f) if targs.is_empty() => Some(f.return_t.dupe()),
+                DefTInner::ClassT(instance) if targs.is_empty() => Some(instance.dupe()),
                 DefTInner::PolyT(p)
                     if targs.len() <= p.tparams.len()
                         && p.tparams
@@ -4194,9 +4226,11 @@ impl<'e> Walker<'e> {
                     }
                     let f = subst(cx, &map, &p.t_out);
                     match self.resolve(cx, &f).deref() {
-                        TypeInner::DefT(_, d) if let DefTInner::FunT(_, f) = d.deref() => {
-                            Some(f.return_t.dupe())
-                        }
+                        TypeInner::DefT(_, d) => match d.deref() {
+                            DefTInner::FunT(_, f) => Some(f.return_t.dupe()),
+                            DefTInner::ClassT(instance) => Some(instance.dupe()),
+                            _ => None,
+                        },
                         _ => None,
                     }
                 }
