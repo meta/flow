@@ -1,0 +1,76 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:2:29
+
+Cannot assign `'nope'` to `bad` because `"nope"` [1] is incompatible with `BufferEncoding` [2]. [incompatible-type]
+
+   test.js:2:29
+   2| const bad: BufferEncoding = 'nope'; // ERROR
+                                  ^^^^^^ [1]
+
+References:
+   test.js:2:12
+   2| const bad: BufferEncoding = 'nope'; // ERROR
+                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:6:1
+
+Cannot cast `u.local` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:6:1
+   6| u.local as string; // ERROR
+      ^^^^^^^
+
+References:
+   lib/modules.d.ts:3:12
+   3|     local: number;
+                 ^^^^^^ [1]
+   test.js:6:12
+   6| u.local as string; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:11:1
+
+Cannot cast `foo.y` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:11:1
+   11| foo.y as number; // ERROR
+       ^^^^^
+
+References:
+   lib/modules.d.ts:24:12
+   24|         y: string;
+                  ^^^^^^ [1]
+   test.js:11:10
+   11| foo.y as number; // ERROR
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:17:1
+
+Cannot cast `f()` to `number` because in at least one member of `BufferEncoding` [1]: `"utf8"` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   test.js:17:1
+   17| f() as number; // ERROR
+       ^^^
+
+References:
+   lib/modules.d.ts:17:24
+   17|   export function f(): BufferEncoding;
+                              ^^^^^^^^^^^^^^ [1]
+   test.js:17:8
+   17| f() as number; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:19:1
+
+Cannot resolve name `Local`. [cannot-resolve-name]
+
+   19| Local; // ERROR
+       ^^^^^
+
+
+
+Found 5 errors

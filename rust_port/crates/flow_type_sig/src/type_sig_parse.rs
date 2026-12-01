@@ -1271,6 +1271,19 @@ pub(crate) mod scope {
         }
     }
 
+    /// The global scope that a `global` block in the `declare module` `id` declares into: the
+    /// scope of the library that declares the module.
+    pub(super) fn declare_module_global_target(scopes: &Scopes, id: ScopeId) -> Option<ScopeId> {
+        match scopes.get(id) {
+            Scope::DeclareModule { parent, .. }
+                if matches!(scopes.get(*parent), Scope::Global { .. }) =>
+            {
+                Some(*parent)
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn push_lex(scopes: &mut Scopes, parent: ScopeId) -> ScopeId {
         scopes.push(Scope::Lexical {
             parent,
@@ -14713,7 +14726,14 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
     ),
 {
     match &decl.id {
-        ast::statement::declare_namespace::Id::Global(_) => {}
+        ast::statement::declare_namespace::Id::Global(_) => {
+            // Like TypeScript, a `global` block in a library `declare module` declares globals,
+            // which can refer to the module's declarations.
+            if let Some(global_target) = scope::declare_module_global_target(scopes, scope) {
+                let augmentation_scope = scope::push_declare_global(scopes, scope, global_target);
+                declare_global(opts, augmentation_scope, scopes, tbls, decl);
+            }
+        }
         ast::statement::declare_namespace::Id::Local(id) => {
             let id_loc = tbls.push_loc(id.loc.dupe());
             let name = id.name.dupe();
