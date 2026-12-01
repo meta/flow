@@ -1562,7 +1562,7 @@ impl<'e> Walker<'e> {
             }
             // The members of the bound of a generic or opaque type, which subtyping narrows: the
             // slot sees the type with the rest of its bound.
-            _ if let Some(narrowed) = self.narrowed_bounded(cx, l, |h| matches!(h, Head::Void)) => {
+            _ if let Some(narrowed) = self.narrowed_bounded(cx, l, false) => {
                 self.walk(cx, &narrowed, ui)
             }
             _ => self.walk(cx, l, ui),
@@ -1794,11 +1794,19 @@ impl<'e> Walker<'e> {
                         let empty = empty_t::why(type_util::reason_of_t(&l).dupe());
                         self.walk(cx, &empty, &ui)
                     }
+                    // `mixed` loses null and void, as in subtyping.
+                    TypeInner::DefT(reason, d)
+                        if matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)) =>
+                    {
+                        let mixed = Type::new(TypeInner::DefT(
+                            reason.dupe(),
+                            DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                        ));
+                        self.walk(cx, &mixed, &ui)
+                    }
                     // So are the members of the bound of a generic or opaque type, which subtyping
                     // narrows: the rest sees the type with the rest of its bound.
-                    _ if let Some(narrowed) =
-                        self.narrowed_bounded(cx, &l, |h| matches!(h, Head::Null | Head::Void)) =>
-                    {
+                    _ if let Some(narrowed) = self.narrowed_bounded(cx, &l, true) => {
                         self.walk(cx, &narrowed, &ui)
                     }
                     _ => self.walk(cx, &l, &ui),
@@ -6591,32 +6599,51 @@ impl<'e> Walker<'e> {
     }
 
     /// The members of the bound of a generic or opaque type that narrowing by a maybe or optional
-    /// type sees: the members of a union, at any depth, as subtyping distributes them.
-    fn bound_members<'cx>(&self, cx: &mut Context<'cx>, t: &Type, members: &mut Vec<Type>) {
+    /// type sees: the members of a union, at any depth, as subtyping distributes them. Narrowing
+    /// by a maybe type (`maybe`) also sees `mixed` as null, void and the rest of `mixed`, as
+    /// subtyping narrows it.
+    fn bound_members<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        maybe: bool,
+        members: &mut Vec<Type>,
+    ) {
         let resolved = self.resolve(cx, t);
         match resolved.deref() {
             TypeInner::UnionT(_, rep) => {
                 for m in rep.members_iter() {
-                    self.bound_members(cx, m, members);
+                    self.bound_members(cx, m, maybe, members);
                 }
+            }
+            TypeInner::DefT(r, d)
+                if maybe
+                    && matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)) =>
+            {
+                members.push(null::make(r.dupe()));
+                members.push(void::why(r.dupe()));
+                members.push(Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                )));
             }
             _ => members.push(resolved.dupe()),
         }
     }
 
-    /// A generic or opaque type narrowed by a maybe or optional type, as subtyping narrows it: the
-    /// members of its bound that the type absorbs are dropped, if there are any.
-    fn narrowed_bounded<'cx>(
-        &self,
-        cx: &mut Context<'cx>,
-        t: &Type,
-        absorbs: fn(Head) -> bool,
-    ) -> Option<Type> {
+    /// A generic or opaque type narrowed by a maybe type (`maybe`) or an optional type, as
+    /// subtyping narrows it: the members of its bound that the type absorbs are dropped, if there
+    /// are any.
+    fn narrowed_bounded<'cx>(&self, cx: &mut Context<'cx>, t: &Type, maybe: bool) -> Option<Type> {
         let (reason, bound, bounded_id) = flow_js_utils::as_bounded(cx, t)?;
         let mut members = vec![];
-        self.bound_members(cx, &bound, &mut members);
-        let (absorbed, kept): (Vec<Type>, Vec<Type>) =
-            (members.into_iter()).partition(|t| absorbs(self.head(cx, t)));
+        self.bound_members(cx, &bound, maybe, &mut members);
+        let (absorbed, kept): (Vec<Type>, Vec<Type>) = (members.into_iter()).partition(|t| {
+            matches!(
+                (self.head(cx, t), maybe),
+                (Head::Void, _) | (Head::Null, true)
+            )
+        });
         if absorbed.is_empty() {
             return None;
         }
