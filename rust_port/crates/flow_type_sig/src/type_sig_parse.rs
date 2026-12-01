@@ -3952,7 +3952,8 @@ pub(crate) mod scope {
 
     // Fold an [interface_sig] into an existing [declare_class_sig], producing a
     // new [declare_class_sig] whose own/proto props absorb the interface's props
-    // and whose implements list gains the interface's extends. The class wins on
+    // and whose instance also extends what the interface extends, as in
+    // TypeScript, where these are base types of the class. The class wins on
     // overlapping fields; overlapping methods build an overload chain. Type
     // mismatches between merged-in fields and class fields are caught later by
     // post-inference unification (see Context.interface_merge_unify_tasks).
@@ -3988,8 +3989,8 @@ pub(crate) mod scope {
         calls.extend(iface_sig.calls.iter().cloned());
         let mut constructs = dc_sig.constructs.clone();
         constructs.extend(iface_sig.constructs.iter().cloned());
-        let mut implements = dc_sig.implements.clone();
-        implements.extend(iface_sig.extends.iter().cloned());
+        let mut interface_extends = dc_sig.interface_extends.clone();
+        interface_extends.extend(iface_sig.extends.iter().cloned());
         let dict = match (&dc_sig.dict, &iface_sig.dict) {
             (Some(existing_dict), Some(_)) => {
                 tbls.additional_errors.push(
@@ -4008,7 +4009,8 @@ pub(crate) mod scope {
             tparams: dc_sig.tparams.clone(),
             extends: dc_sig.extends.clone(),
             mixins: dc_sig.mixins.clone(),
-            implements,
+            implements: dc_sig.implements.clone(),
+            interface_extends,
             static_props: dc_sig.static_props.clone(),
             own_props: dc_sig.own_props.clone(),
             proto_props,
@@ -7392,6 +7394,7 @@ mod declare_class_acc {
                 extends,
                 mixins,
                 implements,
+                interface_extends: Vec::new(),
                 static_props: self.static_,
                 own_props: self.own,
                 proto_props: self.proto,

@@ -1044,6 +1044,9 @@ pub struct DeclareClassSig<Loc, T> {
     pub extends: ClassExtends<Loc, T>,
     pub mixins: Vec<ClassMixins<Loc, T>>,
     pub implements: Vec<T>,
+    /// The `extends` of the interfaces merged into the class, which its instance extends after its
+    /// superclass.
+    pub interface_extends: Vec<T>,
     pub static_props: BTreeMap<FlowSmolStr, InterfaceProp<Loc, T>>,
     pub own_props: BTreeMap<FlowSmolStr, InterfaceProp<Loc, T>>,
     pub proto_props: BTreeMap<FlowSmolStr, InterfaceProp<Loc, T>>,
@@ -1073,6 +1076,9 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             m.iter(cx, f_loc, f_t);
         }
         for t in &self.implements {
+            f_t(cx, t);
+        }
+        for t in &self.interface_extends {
             f_t(cx, t);
         }
         for v in self.static_props.values() {
@@ -1130,6 +1136,7 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
                 .map(|m| m.map(cx, &f_loc, &f_t))
                 .collect(),
             implements: self.implements.iter().map(|t| f_t(cx, t)).collect(),
+            interface_extends: self.interface_extends.iter().map(|t| f_t(cx, t)).collect(),
             static_props: self
                 .static_props
                 .iter()

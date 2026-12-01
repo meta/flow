@@ -4946,6 +4946,7 @@ fn merge_class_extends<'cx>(
     reason: Reason,
     extends: &ClassExtends<ALoc, Pack::Packed<ALoc>>,
     mixins: &[ClassMixins<ALoc, Pack::Packed<ALoc>>],
+    interface_extends: &[Pack::Packed<ALoc>],
     strictness_kind: TypeStrictnessKind,
 ) -> (Type, Type) {
     let super_reason = reason.dupe().replace_desc(None);
@@ -4988,6 +4989,16 @@ fn merge_class_extends<'cx>(
         .map(|m| merge_class_mixin(env, cx, file, this.dupe(), m, strictness_kind))
         .collect();
     all.push(super_);
+    for packed in interface_extends {
+        let t = match merge_interface_extends(true, env, cx, file, packed) {
+            (t, true, targs) => {
+                let annot_loc = type_util::reason_of_t(&t).loc().dupe();
+                type_util::this_typeapp(t, this.dupe(), targs, Some(annot_loc))
+            }
+            (t, false, _) => t,
+        };
+        all.push(t);
+    }
     let super_ = match all.len() {
         0 => unreachable!("impossible"),
         1 => all.pop().unwrap(),
@@ -5140,6 +5151,7 @@ fn merge_this_class_t<'cx>(
             this.dupe(),
             reason.dupe(),
             &extends,
+            &[],
             &[],
             strictness_kind,
         );
@@ -5836,6 +5848,7 @@ fn merge_declare_class<'cx>(
         extends,
         mixins,
         implements,
+        interface_extends,
         static_props,
         own_props,
         proto_props,
@@ -5882,6 +5895,7 @@ fn merge_declare_class<'cx>(
             reason_c.dupe(),
             extends,
             mixins,
+            interface_extends,
             *strictness_kind,
         );
         let implements: Vec<Type> = implements

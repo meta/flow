@@ -7990,6 +7990,7 @@ Module {
                     extends: ClassImplicitExtends,
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {
                         "foo": InterfaceField(
@@ -11875,6 +11876,7 @@ Module {
                     extends: ClassImplicitExtends,
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {},
@@ -12023,6 +12025,7 @@ Module {
                     ),
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {},
@@ -12071,6 +12074,7 @@ Module {
                     ),
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {},
@@ -12247,6 +12251,7 @@ Module {
                     extends: ClassImplicitExtends,
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {
@@ -14089,6 +14094,7 @@ Module {
                     extends: ClassImplicitExtends,
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {},
@@ -15488,6 +15494,7 @@ Module {
                     extends: ClassImplicitExtends,
                     mixins: [],
                     implements: [],
+                    interface_extends: [],
                     static_props: {},
                     own_props: {},
                     proto_props: {
@@ -19671,6 +19678,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {},
             proto_props: {},
@@ -20453,6 +20461,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {},
             proto_props: {},
@@ -22013,6 +22022,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {
                 "x": InterfaceField(
@@ -22236,6 +22246,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {
                 "x": InterfaceField(
@@ -22569,6 +22580,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {
                 "x": InterfaceField(
@@ -22681,6 +22693,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {},
             proto_props: {},
@@ -22804,6 +22817,7 @@ Local defs:
             extends: ClassImplicitExtends,
             mixins: [],
             implements: [],
+            interface_extends: [],
             static_props: {},
             own_props: {
                 "x": InterfaceField(
