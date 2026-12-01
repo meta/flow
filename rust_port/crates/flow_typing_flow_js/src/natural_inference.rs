@@ -49,6 +49,7 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
+use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UniqueSymbolTData;
 use flow_typing_type::type_::constraint;
@@ -518,6 +519,21 @@ fn literal_type_mapper_type_dispatch<'cx>(
     }
 }
 
+// A two-sided type guard's type is invariant, and it also decides what the guard
+// rules out when the function returns false, so its literals stay precise.
+fn literal_func_type_guard<'cx, A, M: TypeMapper<'cx, A>>(
+    mapper: &mut M,
+    cx: &mut Context<'cx>,
+    map_cx: &A,
+    type_guard: &TypeGuard,
+) -> TypeGuard {
+    if type_guard.one_sided() {
+        type_mapper::func_type_guard_default(mapper, cx, map_cx, type_guard)
+    } else {
+        type_guard.dupe()
+    }
+}
+
 // `literal_type_mapper` walks a literal type and replaces singleton types that
 // originate from literals according to `singleton_action`.
 //
@@ -540,6 +556,15 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, Literal
         id: exports::Id,
     ) -> exports::Id {
         id
+    }
+
+    fn func_type_guard(
+        &mut self,
+        cx: &mut Context<'cx>,
+        map_cx: &LiteralMapCx,
+        type_guard: &TypeGuard,
+    ) -> TypeGuard {
+        literal_func_type_guard(self, cx, map_cx, type_guard)
     }
 
     fn props(
@@ -664,6 +689,15 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
 
     fn exports(&mut self, cx: &mut Context<'cx>, map_cx: &(), id: exports::Id) -> exports::Id {
         type_subst::exports(self, cx, map_cx, id)
+    }
+
+    fn func_type_guard(
+        &mut self,
+        cx: &mut Context<'cx>,
+        map_cx: &(),
+        type_guard: &TypeGuard,
+    ) -> TypeGuard {
+        literal_func_type_guard(self, cx, map_cx, type_guard)
     }
 
     fn type_(&mut self, cx: &mut Context<'cx>, map_cx: &(), t: Type) -> Type {

@@ -63,6 +63,31 @@ use crate::abnormal::CheckExprError;
 use crate::predicate_kit;
 use crate::type_env;
 
+// Whether a function returning `false` rules out `type_guard` for the guarded
+// parameter: under `neg_pred`, the refinement that holds when it does, nothing of
+// `type_guard` remains.
+fn negative_excludes_type_guard<'cx>(
+    cx: &mut Context<'cx>,
+    tg_reason: &Reason,
+    type_guard: &Type,
+    neg_pred: Option<Predicate>,
+) -> Result<bool, JobError> {
+    let type_guard_with_neg_pred = match neg_pred {
+        None => type_guard.dupe(),
+        Some(neg_pred) => {
+            predicate_kit::collect_predicate_for_filtering(cx, type_guard, &neg_pred)?
+                .union_opt(tg_reason.dupe())
+                .unwrap_or_else(|| default_no_lowers(tg_reason))
+        }
+    };
+    let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
+    Ok(FlowJs::speculative_subtyping_succeeds(
+        cx,
+        &type_guard_with_neg_pred,
+        &empty_t,
+    )?)
+}
+
 // This check to be performed after the function has been checked to ensure all
 // entries have been prepared for type checking.
 fn check_type_guard_consistency<'cx>(
@@ -150,33 +175,19 @@ fn check_type_guard_consistency<'cx>(
                             )?;
                         }
                         // Negative
-                        if !one_sided && !is_return_true_statement {
-                            let type_guard_with_neg_pred = match neg_pred {
-                                None => type_guard.dupe(),
-                                Some(neg_pred) => predicate_kit::collect_predicate_for_filtering(
-                                    cx, type_guard, &neg_pred,
-                                )?
-                                .union_opt(tg_reason.dupe())
-                                .unwrap_or_else(|| default_no_lowers(tg_reason)),
-                            };
-                            let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
-                            if !FlowJs::speculative_subtyping_succeeds(
+                        if !one_sided
+                            && !is_return_true_statement
+                            && !negative_excludes_type_guard(cx, tg_reason, type_guard, neg_pred)?
+                        {
+                            flow_js::add_output_non_speculating(
                                 cx,
-                                &type_guard_with_neg_pred,
-                                &empty_t,
-                            )? {
-                                flow_js::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::ENegativeTypeGuardConsistency(Box::new(
-                                        ENegativeTypeGuardConsistencyData {
-                                            return_expression: mk_expression_reference(ret_expr),
-                                            type_: flow_js_utils::type_reference_for_error(
-                                                type_guard,
-                                            ),
-                                        },
-                                    )),
-                                );
-                            }
+                                ErrorMessage::ENegativeTypeGuardConsistency(Box::new(
+                                    ENegativeTypeGuardConsistencyData {
+                                        return_expression: mk_expression_reference(ret_expr),
+                                        type_: flow_js_utils::type_reference_for_error(type_guard),
+                                    },
+                                )),
+                            );
                         }
                     }
                     Err(write_locs) => {
@@ -471,6 +482,8 @@ pub fn check_type_guard<'cx>(
 // 3. P narrows the type of `x`, ie. if T' the type of `x` after P has been
 //    applied to T, then it has to be the case that T </: T'. Due to T' being a
 //    refined version of T it trivially holds that T' <: T.
+// As in TypeScript, the guard is two-sided (`x is T'`) when the function
+// returning false rules out T', and one-sided (`implies x is T'`) otherwise.
 
 // All predicates are allowed to contribute to the inferred type guard except
 // for the trivial truthy predicate to avoid things like: `(x: mixed) => x`.
@@ -512,6 +525,7 @@ fn infer_type_guard_from_read<'cx, F>(
     return_expr: &Expression<ALoc, ALoc>,
     return_reason: &Reason,
     read: &flow_env_builder::env_api::Read<ALoc>,
+    neg_refi: &flow_env_builder::env_api::Read<ALoc>,
 ) -> Result<Option<TypeGuard>, CheckExprError>
 where
     F: Fn(
@@ -524,13 +538,13 @@ where
     let pname = &name.name;
     let param_reason = mk_reason(RParameter(Some(pname.dupe())), param_loc.dupe());
 
-    let mk_guard = |tg: Type| -> TypeGuard {
+    let mk_guard = |tg: Type, kind: TypeGuardKind| -> TypeGuard {
         TypeGuard::new(TypeGuardInner {
             inferred: true,
             reason: param_reason.dupe(),
             param_name: (param_loc.dupe(), pname.dupe()),
             type_guard: Some(tg),
-            kind: TypeGuardKind::Implies,
+            kind,
         })
     };
     let returns_bool = |cx: &mut Context<'cx>| -> Result<bool, CheckExprError> {
@@ -567,7 +581,13 @@ where
         if FlowJs::speculative_subtyping_succeeds(cx, &param_t, &guard_t)? || !returns_bool(cx)? {
             None
         } else {
-            Some(mk_guard(guard_t))
+            let neg_pred = type_env::read_to_predicate(cx, neg_refi)?;
+            let kind = if negative_excludes_type_guard(cx, &param_reason, &guard_t, neg_pred)? {
+                TypeGuardKind::Default
+            } else {
+                TypeGuardKind::Implies
+            };
+            Some(mk_guard(guard_t, kind))
         }
     } else {
         None
@@ -600,7 +620,7 @@ where
             None => return Ok(None),
             Some((Some(_havoced_loc_set), _)) => return Ok(None),
             Some((None, entries)) if entries.len() == 1 => {
-                let env_api::TypeGuardConsistencyEntry(ret_expr, return_reason, read, _neg_refi) =
+                let env_api::TypeGuardConsistencyEntry(ret_expr, return_reason, read, neg_refi) =
                     &entries[0];
                 return infer_type_guard_from_read(
                     infer_expr,
@@ -609,6 +629,7 @@ where
                     ret_expr,
                     return_reason,
                     read,
+                    neg_refi,
                 );
             }
             Some((None, _)) => return Ok(None),

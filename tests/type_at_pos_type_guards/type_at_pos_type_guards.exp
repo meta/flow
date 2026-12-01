@@ -210,37 +210,37 @@ test.js:91:11,91:13
 
 inferred.js:3:7
 Flags:
-const ok1: (x: unknown) => implies x is number
+const ok1: (x: unknown) => x is number
 inferred.js:3:7,3:9
 
 inferred.js:5:7
 Flags:
-const ok2: (x: unknown) => implies x is string
+const ok2: (x: unknown) => x is string
 inferred.js:5:7,5:9
 
 inferred.js:7:7
 Flags:
-const ok3: (x: unknown) => implies x is number
+const ok3: (x: unknown) => x is number
 inferred.js:7:7,7:9
 
 inferred.js:9:7
 Flags:
-const ok4: (x: unknown) => implies x is number | string
+const ok4: (x: unknown) => x is number | string
 inferred.js:9:7,9:9
 
 inferred.js:11:7
 Flags:
-const ok5: (x: number | "") => implies x is number
+const ok5: (x: number | "") => x is number
 inferred.js:11:7,11:9
 
 inferred.js:13:7
 Flags:
-const ok6: (x: number) => implies x is 42
+const ok6: (x: number) => x is 42
 inferred.js:13:7,13:9
 
 inferred.js:15:7
 Flags:
-const ok7: (x: 1 | 2) => implies x is 1
+const ok7: (x: 1 | 2) => x is 1
 inferred.js:15:7,15:9
 
 inferred.js:17:7
@@ -250,7 +250,7 @@ inferred.js:17:7,17:9
 
 inferred.js:19:7
 Flags:
-const ok9: (x: "a" | "b") => implies x is "a"
+const ok9: (x: "a" | "b") => x is "a"
 inferred.js:19:7,19:9
 
 inferred.js:21:7
@@ -260,12 +260,12 @@ inferred.js:21:7,21:10
 
 inferred.js:23:7
 Flags:
-const ok11: (x: boolean) => implies x is true
+const ok11: (x: boolean) => x is true
 inferred.js:23:7,23:10
 
 inferred.js:25:7
 Flags:
-const ok12: (x: boolean) => implies x is true
+const ok12: (x: boolean) => x is true
 inferred.js:25:7,25:10
 
 inferred.js:28:7

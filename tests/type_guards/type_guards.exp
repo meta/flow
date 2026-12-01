@@ -1265,7 +1265,7 @@ Error --------------------------------------------------------------------------
 Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
    inferred.js:50:5
-   50|     x as number; // error no refinement due to one-sided type guard
+   50|     x as number; // error string ~> number
            ^
 
 References:
@@ -1273,314 +1273,314 @@ References:
    44|   declare const x: number | string;
                                    ^^^^^^ [1]
    inferred.js:50:10
-   50|     x as number; // error no refinement due to one-sided type guard
+   50|     x as number; // error string ~> number
                 ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:51:5
+Error ------------------------------------------------------------------------------------------------- inferred.js:64:5
 
 Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   inferred.js:51:5
-   51|     x as string; // error no refinement due to one-sided type guard
+   inferred.js:64:5
+   64|     x as string; // error no refinement due to one-sided type guard
            ^
 
 References:
-   inferred.js:44:20
-   44|   declare const x: number | string;
+   inferred.js:59:20
+   59|   declare const x: number | string;
                           ^^^^^^ [1]
-   inferred.js:51:10
-   51|     x as string; // error no refinement due to one-sided type guard
+   inferred.js:64:10
+   64|     x as string; // error no refinement due to one-sided type guard
                 ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:54:3
+Error ------------------------------------------------------------------------------------------------- inferred.js:67:3
 
 Cannot cast `fn` to `(value: unknown) => value is number` because one-sided `value` [1] is incompatible with default
 type guard [2]. [function-predicate]
 
-   inferred.js:54:3
-   54|   fn as (value: unknown) => value is number; // error one-sided incompatible with two-sided
+   inferred.js:67:3
+   67|   fn as (value: unknown) => value is number; // error one-sided incompatible with two-sided
          ^^
 
 References:
-   inferred.js:43:15
-   43|   const fn = (value: unknown) => typeof value === "number"; // infers: (value: unknown) => implies value is number
+   inferred.js:58:15
+   58|   const fn = (value: unknown) => typeof value === "number" && value > 0; // infers: (value: unknown) => implies value is number
                      ^^^^^ [1]
-   inferred.js:54:29
-   54|   fn as (value: unknown) => value is number; // error one-sided incompatible with two-sided
+   inferred.js:67:29
+   67|   fn as (value: unknown) => value is number; // error one-sided incompatible with two-sided
                                    ^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:60:3
+Error ------------------------------------------------------------------------------------------------- inferred.js:75:3
+
+Cannot cast `fn` to `(key: string) => key is string` because in the type predicate: `string` [1] is incompatible with
+`"a"` [2]. [incompatible-type]
+
+   inferred.js:75:3
+   75|   fn as (key: string) => key is string; // error 'a' ~> string
+         ^^
+
+References:
+   inferred.js:75:33
+   75|   fn as (key: string) => key is string; // error 'a' ~> string
+                                       ^^^^^^ [1]
+   inferred.js:73:23
+   73|   const fn = id((key: string) => key === 'a'); // okay
+                             ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- inferred.js:81:3
 
 Cannot cast `fn` to `(value: unknown) => implies value is number` because `(value: unknown) => boolean` [1], a
 non-type-guard function, is incompatible with `(value: unknown) => implies value is number` [2], which is a type-guard
 function. [function-predicate]
 
-   inferred.js:60:3
-   60|   fn as (value: unknown) => implies value is number; // error non type guard
+   inferred.js:81:3
+   81|   fn as (value: unknown) => implies value is number; // error non type guard
          ^^
 
 References:
-   inferred.js:58:14
-   58|   const fn = (value: unknown): boolean => typeof value === "number"; // infers: (value: unknown) => boolean
+   inferred.js:79:14
+   79|   const fn = (value: unknown): boolean => typeof value === "number"; // infers: (value: unknown) => boolean
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inferred.js:60:9
-   60|   fn as (value: unknown) => implies value is number; // error non type guard
+   inferred.js:81:9
+   81|   fn as (value: unknown) => implies value is number; // error non type guard
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:61:3
+Error ------------------------------------------------------------------------------------------------- inferred.js:82:3
 
 Cannot cast `fn` to `(value: unknown) => value is number` because `(value: unknown) => boolean` [1], a non-type-guard
 function, is incompatible with `(value: unknown) => value is number` [2], which is a type-guard function.
 [function-predicate]
 
-   inferred.js:61:3
-   61|   fn as (value: unknown) => value is number; // error non type guard
+   inferred.js:82:3
+   82|   fn as (value: unknown) => value is number; // error non type guard
          ^^
 
 References:
-   inferred.js:58:14
-   58|   const fn = (value: unknown): boolean => typeof value === "number"; // infers: (value: unknown) => boolean
+   inferred.js:79:14
+   79|   const fn = (value: unknown): boolean => typeof value === "number"; // infers: (value: unknown) => boolean
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inferred.js:61:9
-   61|   fn as (value: unknown) => value is number; // error non type guard
+   inferred.js:82:9
+   82|   fn as (value: unknown) => value is number; // error non type guard
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:70:3
+Error ------------------------------------------------------------------------------------------------- inferred.js:91:3
 
 Cannot cast `u` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   inferred.js:70:3
-   70|   u as number; // error string ~> number
+   inferred.js:91:3
+   91|   u as number; // error string ~> number
          ^
 
 References:
-   inferred.js:67:25
-   67|   declare const value: ?string;
+   inferred.js:88:25
+   88|   declare const value: ?string;
                                ^^^^^^ [1]
-   inferred.js:70:8
-   70|   u as number; // error string ~> number
+   inferred.js:91:8
+   91|   u as number; // error string ~> number
               ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:80:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:101:3
 
 Cannot cast `u2` to `4` because `number` [1] is incompatible with `4` [2]. [incompatible-type]
 
-   inferred.js:80:3
-   80|   u2 as 4; // error number ~> 4: U is generalized, as in TypeScript
-         ^^
+   inferred.js:101:3
+   101|   u2 as 4; // error number ~> 4: U is generalized, as in TypeScript
+          ^^
 
 References:
-   inferred.js:77:43
-   77|   const [t2, u2] = takesPolyGuard((value: unknown) => value === 4);
-                                                 ^^^^^^^ [1]
-   inferred.js:80:9
-   80|   u2 as 4; // error number ~> 4: U is generalized, as in TypeScript
-               ^ [2]
+   inferred.js:98:43
+    98|   const [t2, u2] = takesPolyGuard((value: unknown) => value === 4);
+                                                  ^^^^^^^ [1]
+   inferred.js:101:9
+   101|   u2 as 4; // error number ~> 4: U is generalized, as in TypeScript
+                ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:81:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:102:3
 
 Cannot cast `u2` to `3` because `number` [1] is incompatible with `3` [2]. [incompatible-type]
 
-   inferred.js:81:3
-   81|   u2 as 3; // error 4 ~> 3
-         ^^
+   inferred.js:102:3
+   102|   u2 as 3; // error 4 ~> 3
+          ^^
 
 References:
-   inferred.js:77:43
-   77|   const [t2, u2] = takesPolyGuard((value: unknown) => value === 4);
-                                                 ^^^^^^^ [1]
-   inferred.js:81:9
-   81|   u2 as 3; // error 4 ~> 3
-               ^ [2]
+   inferred.js:98:43
+    98|   const [t2, u2] = takesPolyGuard((value: unknown) => value === 4);
+                                                  ^^^^^^^ [1]
+   inferred.js:102:9
+   102|   u2 as 3; // error 4 ~> 3
+                ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:93:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:114:3
 
 Cannot cast `u1` to `4` because `number` [1] is incompatible with `4` [2]. [incompatible-type]
 
-   inferred.js:93:3
-   93|   u1 as 4; // error number ~> 4: U is generalized, as in TypeScript
-         ^^
+   inferred.js:114:3
+   114|   u1 as 4; // error number ~> 4: U is generalized, as in TypeScript
+          ^^
 
 References:
-   inferred.js:91:45
-   91|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
-                                                   ^^^^^ [1]
-   inferred.js:93:9
-   93|   u1 as 4; // error number ~> 4: U is generalized, as in TypeScript
-               ^ [2]
+   inferred.js:112:45
+   112|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
+                                                    ^^^^^ [1]
+   inferred.js:114:9
+   114|   u1 as 4; // error number ~> 4: U is generalized, as in TypeScript
+                ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:94:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:115:3
 
 Cannot cast `u1` to `3` because `number` [1] is incompatible with `3` [2]. [incompatible-type]
 
-   inferred.js:94:3
-   94|   u1 as 3; // error 4 ~> 3
-         ^^
+   inferred.js:115:3
+   115|   u1 as 3; // error 4 ~> 3
+          ^^
 
 References:
-   inferred.js:91:45
-   91|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
-                                                   ^^^^^ [1]
-   inferred.js:94:9
-   94|   u1 as 3; // error 4 ~> 3
-               ^ [2]
+   inferred.js:112:45
+   112|   const [t1, u1] = takesOverloadedPolyGuard(value, x => x === 4); // picks the first overload
+                                                    ^^^^^ [1]
+   inferred.js:115:9
+   115|   u1 as 3; // error 4 ~> 3
+                ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- inferred.js:99:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:120:3
 
 Cannot cast `u2` to `4` because `number` [1] is incompatible with `4` [2]. [incompatible-type]
 
-   inferred.js:99:3
-   99|   u2 as 4; // error number ~> 4
-         ^^
+   inferred.js:120:3
+   120|   u2 as 4; // error number ~> 4
+          ^^
 
 References:
-   inferred.js:90:24
-   90|   declare const value: number;
-                              ^^^^^^ [1]
-   inferred.js:99:9
-   99|   u2 as 4; // error number ~> 4
-               ^ [2]
+   inferred.js:111:24
+   111|   declare const value: number;
+                               ^^^^^^ [1]
+   inferred.js:120:9
+   120|   u2 as 4; // error number ~> 4
+                ^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- inferred.js:108:45
+Error ----------------------------------------------------------------------------------------------- inferred.js:129:45
 
 An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
 
-   108|   const [t1, u1] = takesOverloadedPolyGuard(x => x === 4); // error missing-local-annot
+   129|   const [t1, u1] = takesOverloadedPolyGuard(x => x === 4); // error missing-local-annot
                                                     ^
 
 
-Error ------------------------------------------------------------------------------------------------ inferred.js:142:5
+Error ------------------------------------------------------------------------------------------------ inferred.js:163:5
 
 Cannot call `takesGuard` with function bound to `guard` because `(z: number) => number` [1], a non-type-guard function,
 is incompatible with `(x: number) => implies x is any` [2], which is a type-guard function. [function-predicate]
 
-   inferred.js:142:5
-   142|     (z) => z, // error non type guard function
+   inferred.js:163:5
+   163|     (z) => z, // error non type guard function
             ^^^^^^^^ [1]
 
 References:
-   inferred.js:138:55
-   138|   declare function takesGuard<T, U extends T>(guard: ?(x: T) => implies x is U, val: T): [T, U];
+   inferred.js:159:55
+   159|   declare function takesGuard<T, U extends T>(guard: ?(x: T) => implies x is U, val: T): [T, U];
                                                               ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- inferred.js:142:12
+Error ----------------------------------------------------------------------------------------------- inferred.js:163:12
 
 Cannot call `takesGuard` with function bound to `guard` because in the return value: `number` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
-   inferred.js:142:12
-   142|     (z) => z, // error non type guard function
+   inferred.js:163:12
+   163|     (z) => z, // error non type guard function
                    ^
 
 References:
-   inferred.js:140:20
-   140|   declare const x: number;
+   inferred.js:161:20
+   161|   declare const x: number;
                            ^^^^^^ [1]
-   inferred.js:138:65
-   138|   declare function takesGuard<T, U extends T>(guard: ?(x: T) => implies x is U, val: T): [T, U];
+   inferred.js:159:65
+   159|   declare function takesGuard<T, U extends T>(guard: ?(x: T) => implies x is U, val: T): [T, U];
                                                                         ^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inferred.js:158:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:182:3
 
-Cannot cast `fn` to `(x: ?number) => x is number` because one-sided `x` [1] is incompatible with default type guard [2].
-[function-predicate]
+Cannot cast `fn1` to `(x: ?number) => x is number` because in the type predicate: `null` [1] is incompatible with
+`number` [2]. [incompatible-type]
 
-   inferred.js:158:3
-   158|   fn as (x: ?number) => x is number; // error inferred type guard is one-sided
-          ^^
-
-References:
-   inferred.js:155:15
-   155|   const fn = (x: ?number)=> x != null;
-                      ^ [1]
-   inferred.js:158:25
-   158|   fn as (x: ?number) => x is number; // error inferred type guard is one-sided
-                                ^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------ inferred.js:161:3
-
-Cannot cast `fn1` to `(x: ?number) => implies x is number` because in the type predicate: `null` [1] is incompatible
-with `number` [2]. [incompatible-type]
-
-   inferred.js:161:3
-   161|   fn1 as typeof fn; // error ?number ~> number
+   inferred.js:182:3
+   182|   fn1 as typeof fn; // error ?number ~> number
           ^^^
 
 References:
-   inferred.js:160:44
-   160|   declare const fn1 : (x: ?number) => x is ?number;
+   inferred.js:181:44
+   181|   declare const fn1 : (x: ?number) => x is ?number;
                                                    ^^^^^^^ [1]
-   inferred.js:155:19
-   155|   const fn = (x: ?number)=> x != null;
+   inferred.js:176:19
+   176|   const fn = (x: ?number)=> x != null;
                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inferred.js:161:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:182:3
 
-Cannot cast `fn1` to `(x: ?number) => implies x is number` because in the type predicate: `undefined` [1] is
-incompatible with `number` [2]. [incompatible-type]
+Cannot cast `fn1` to `(x: ?number) => x is number` because in the type predicate: `undefined` [1] is incompatible with
+`number` [2]. [incompatible-type]
 
-   inferred.js:161:3
-   161|   fn1 as typeof fn; // error ?number ~> number
+   inferred.js:182:3
+   182|   fn1 as typeof fn; // error ?number ~> number
           ^^^
 
 References:
-   inferred.js:160:44
-   160|   declare const fn1 : (x: ?number) => x is ?number;
+   inferred.js:181:44
+   181|   declare const fn1 : (x: ?number) => x is ?number;
                                                    ^^^^^^^ [1]
-   inferred.js:155:19
-   155|   const fn = (x: ?number)=> x != null;
+   inferred.js:176:19
+   176|   const fn = (x: ?number)=> x != null;
                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inferred.js:186:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:207:3
 
 Cannot cast `fn` to `(x: unknown) => implies x is unknown` because `(x: unknown) => undefined | false | boolean` [1], a
 non-type-guard function, is incompatible with `(x: unknown) => implies x is unknown` [2], which is a type-guard
 function. [function-predicate]
 
-   inferred.js:186:3
-   186|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
+   inferred.js:207:3
+   207|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
           ^^
 
 References:
-   inferred.js:185:14
-   185|   const fn = (x: unknown) => typeof x === "object" && x?.hasOwnProperty("a");
+   inferred.js:206:14
+   206|   const fn = (x: unknown) => typeof x === "object" && x?.hasOwnProperty("a");
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   inferred.js:186:9
-   186|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
+   inferred.js:207:9
+   207|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ inferred.js:186:3
+Error ------------------------------------------------------------------------------------------------ inferred.js:207:3
 
 Cannot cast `fn` to `(x: unknown) => implies x is unknown` because in the return value: `undefined` [1] is incompatible
 with `boolean` [2]. [incompatible-type]
 
-   inferred.js:186:3
-   186|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
+   inferred.js:207:3
+   207|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
           ^^
 
 References:
-   inferred.js:185:18
-   185|   const fn = (x: unknown) => typeof x === "object" && x?.hasOwnProperty("a");
+   inferred.js:206:18
+   206|   const fn = (x: unknown) => typeof x === "object" && x?.hasOwnProperty("a");
                          ^^^^^^^ [1]
-   inferred.js:186:25
-   186|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
+   inferred.js:207:25
+   207|   fn as (x: unknown) => implies x is unknown; // error non-type guard function
                                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 

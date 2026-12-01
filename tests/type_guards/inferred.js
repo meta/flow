@@ -40,18 +40,39 @@ function test3() {
 }
 
 function test4() {
-  const fn = (value: unknown) => typeof value === "number"; // infers: (value: unknown) => implies value is number
+  const fn = (value: unknown) => typeof value === "number"; // infers: (value: unknown) => value is number
   declare const x: number | string;
 
   if (fn(x)) {
     x as number; // okay
     x as string; // error number ~> string
   } else {
-    x as number; // error no refinement due to one-sided type guard
+    x as number; // error string ~> number
+    x as string; // okay, returning false rules out number
+  }
+  fn as (value: unknown) => implies value is number; // okay
+  fn as (value: unknown) => value is number; // okay
+}
+
+function test4OneSided() {
+  const fn = (value: unknown) => typeof value === "number" && value > 0; // infers: (value: unknown) => implies value is number
+  declare const x: number | string;
+
+  if (fn(x)) {
+    x as number; // okay
+  } else {
     x as string; // error no refinement due to one-sided type guard
   }
   fn as (value: unknown) => implies value is number; // okay
   fn as (value: unknown) => value is number; // error one-sided incompatible with two-sided
+}
+
+function test4Generic() {
+  declare function id<T>(x: T): T;
+  // Implicit instantiation keeps the literal of a two-sided type guard.
+  const fn = id((key: string) => key === 'a'); // okay
+  fn as (key: string) => key is 'a'; // okay
+  fn as (key: string) => key is string; // error 'a' ~> string
 }
 
 function test5() {
@@ -155,7 +176,7 @@ function test15() {
   const fn = (x: ?number)=> x != null;
 
   fn as (x: ?number) => boolean;
-  fn as (x: ?number) => x is number; // error inferred type guard is one-sided
+  fn as (x: ?number) => x is number; // okay, returning false rules out number
 
   declare const fn1 : (x: ?number) => x is ?number;
   fn1 as typeof fn; // error ?number ~> number
