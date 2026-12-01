@@ -1567,22 +1567,21 @@ References:
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------ spread_other_operands.js:4:11
+Error ------------------------------------------------------------------------------------- spread_other_operands.js:6:1
 
-Cannot call `f` because `A` [1] is underconstrained by call of `f` [2]. Either add explicit type arguments or cast the
-expression to your expected type. [underconstrained-implicit-instantiation]
+Cannot cast `a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   spread_other_operands.js:4:11
-   4| const a = f({f: 1, g: ''}); // error
-                ^
+   spread_other_operands.js:6:1
+   6| a as string; // error
+      ^
 
 References:
-   spread_other_operands.js:3:20
-   3| declare function f<A, R>(x: {f: A, ...R}): A;
-                         ^ [1]
-   spread_other_operands.js:4:11
-   4| const a = f({f: 1, g: ''}); // error
-                ^^^^^^^^^^^^^^^^ [2]
+   spread_other_operands.js:4:17
+   4| const a = f({f: 1, g: ''}); // ok
+                      ^ [1]
+   spread_other_operands.js:6:6
+   6| a as string; // error
+           ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------ structural_variance_unions.js:42:10

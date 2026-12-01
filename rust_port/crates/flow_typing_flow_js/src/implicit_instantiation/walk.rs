@@ -5758,6 +5758,14 @@ impl<'e> Walker<'e> {
                         deref!(DestructorSpreadTypeData(_, todo_rev, head_slice,)),
                     ) = &d =>
             {
+                // Subtyping checks the props of `l` against those of the other operands in the
+                // spread made with the solution, after the other evidence, such as the hint: the
+                // pair waits for the second pass.
+                let slice_pairs = self.spread_slice_pairs(cx, l, head_slice.as_ref(), todo_rev);
+                if !slice_pairs.is_empty() && !self.second_pass {
+                    self.deferred.push((l.dupe(), u.dupe()));
+                    return Ok(());
+                }
                 let acc = match head_slice {
                     Some(slice) => flow_data_structure_wrapper::list::FlowOcamlList::unit(
                         object::spread::AccElement::InlineSlice(slice.clone()),
@@ -5772,7 +5780,11 @@ impl<'e> Walker<'e> {
                     return self.give_up(cx, "destructor", l, u);
                 };
                 let reversed = self.resolve(cx, &reversed);
-                self.add_reversal(cx, &bounded, &reversed)
+                self.add_reversal(cx, &bounded, &reversed)?;
+                for (lt, ut, polarity) in slice_pairs {
+                    self.walk_by_polarity(cx, &lt, &ut, polarity)?;
+                }
+                Ok(())
             }
             // `l <: {...A, ...B}` where no operand is a marker: `l` is walked against the spread
             // made in full, with the markers inside its props, as the flow-based solve flows `l`
@@ -6274,6 +6286,38 @@ impl<'e> Walker<'e> {
             }
             ReversalTarget::Spread(t) => self.walk(cx, t, reversed),
         }
+    }
+
+    /// The props of the slices of a spread whose reversal bounds a marker, which the spread keeps,
+    /// with markers inside, paired with the props of `l` that subtyping checks against them.
+    fn spread_slice_pairs<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        l: &Type,
+        head_slice: Option<&object::spread::OperandSlice>,
+        todo_rev: &flow_data_structure_wrapper::list::FlowOcamlList<object::spread::Operand>,
+    ) -> Vec<(Type, Type, Polarity)> {
+        // The slices from the last one: `head_slice` follows the marker and `todo_rev` holds the
+        // operands before it, the nearest first. A prop that a later slice has too is overridden,
+        // and so can be one before another operand.
+        let mut seen = BTreeSet::new();
+        head_slice
+            .into_iter()
+            .chain(todo_rev.iter().map_while(|operand| match operand {
+                object::spread::Operand::Slice(slice) => Some(slice),
+                object::spread::Operand::Type(_) => None,
+            }))
+            .flat_map(|slice| slice.prop_map.iter())
+            .filter(|(name, _)| seen.insert(*name))
+            .filter_map(|(name, prop)| {
+                let ut = property::read_t(prop)?;
+                if !self.mentions(cx, &ut) {
+                    return None;
+                }
+                let lt = self.prop_of(cx, l, name.as_str_opt()?)?;
+                Some((lt, ut, property::polarity(prop)))
+            })
+            .collect()
     }
 
     /// Whether `t` is a spread with markers inside.

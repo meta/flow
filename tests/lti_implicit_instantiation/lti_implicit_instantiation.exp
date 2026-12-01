@@ -1090,30 +1090,30 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- upper_non_t.js:88:5
 
-Cannot get `o.cp` because property `cp` is missing in object literal [1]. [prop-missing]
+Cannot get `o.cp` because property `cp` is missing in `{bar: number}` [1]. [prop-missing]
 
    upper_non_t.js:88:5
    88|   o.cp; // error
            ^^
 
 References:
-   upper_non_t.js:87:22
-   87|   const o = optional({cp, foo: '', bar: 3}); // ok
-                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   upper_non_t.js:85:21
+   85|   declare const cp: {bar: number};
+                           ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- upper_non_t.js:89:5
 
-Cannot get `o.foo` because property `foo` is missing in object literal [1]. [prop-missing]
+Cannot get `o.foo` because property `foo` is missing in `{bar: number}` [1]. [prop-missing]
 
    upper_non_t.js:89:5
    89|   o.foo; // error
            ^^^
 
 References:
-   upper_non_t.js:87:22
-   87|   const o = optional({cp, foo: '', bar: 3}); // ok
-                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   upper_non_t.js:85:21
+   85|   declare const cp: {bar: number};
+                           ^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- upper_non_t.js:99:6
