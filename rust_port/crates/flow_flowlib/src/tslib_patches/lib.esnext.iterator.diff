@@ -9,7 +9,7 @@
  
          /**
           * Creates an iterator whose values are those from this iterator for which the provided predicate returns true.
-@@ -127,12 +127,12 @@
+@@ -127,7 +127,7 @@
           * order, until it finds one where predicate returns true. If such an element is found, find
           * immediately returns that element value. Otherwise, find returns undefined.
           */
@@ -18,9 +18,3 @@
          find(predicate: (value: T, index: number) => unknown): T | undefined;
          readonly [Symbol.toStringTag]: string;
      }
-     // Global `IteratorConstructor` interface that can be augmented by polyfills
--    interface IteratorConstructor extends IteratorObjectConstructor {
-+    interface IteratorConstructor {
-         /**
-          * Creates a native iterator from an iterator or iterable object.
-          * Returns its input if the input already inherits from the built-in Iterator class.

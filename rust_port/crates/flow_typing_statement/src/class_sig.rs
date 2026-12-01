@@ -1840,9 +1840,10 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
                 own: own_name_map,
                 proto: proto_name_map,
                 static_: static_name_map,
-                // Overrides in library definitions are checked by TypeScript's rules: an
-                // inherited property may be redeclared with a subtype.
-                strictness_kind: if cx.is_global_lib_context() {
+                // Overrides in library definitions, including the modules that augment the
+                // global library, are checked by TypeScript's rules: an inherited property may
+                // be redeclared with a subtype.
+                strictness_kind: if cx.is_global_lib_context() || cx.is_ts_global_augmentation() {
                     TypeStrictnessKind::TypeScriptLoose
                 } else {
                     cx.type_strictness_kind()

@@ -1,3 +1,61 @@
+Error ----------------------------------------------------------------------------------------------- constructor.js:9:1
+
+Cannot cast `(new Counter()).next()` to `IteratorResult<string, undefined>` because in type argument `T` [1]:
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   constructor.js:9:1
+    9| new Counter().next() as IteratorResult<string, undefined>; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:40:21
+   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+                           ^ [1]
+   constructor.js:4:26
+    4|   next(): IteratorResult<number, undefined> {
+                                ^^^^^^ [2]
+   constructor.js:9:40
+    9| new Counter().next() as IteratorResult<string, undefined>; // ERROR
+                                              ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- constructor.js:13:1
+
+Cannot cast `(new Counter()).toArray()` to `Array<string>` because in array element: `number` [1] is not exactly the
+same as `string` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<number>` [3] and `Array<string>` [4] exactly the same
+- Or make `Array<string>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   constructor.js:13:1
+   13| new Counter().toArray() as Array<string>; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   constructor.js:3:32
+    3| class Counter extends Iterator<number> {
+                                      ^^^^^^ [1]
+   constructor.js:13:34
+   13| new Counter().toArray() as Array<string>; // ERROR
+                                        ^^^^^^ [2]
+   <BUILTINS>/lib.esnext.iterator.js:99:20
+   99|         toArray(): T[];
+                          ^^^ [3]
+   constructor.js:13:28
+   13| new Counter().toArray() as Array<string>; // ERROR
+                                  ^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- constructor.js:15:1
+
+Cannot instantiate an `abstract` class. [invalid-abstract]
+
+   15| new Iterator<number>(); // ERROR: abstract
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error --------------------------------------------------------------------------------------------------- filter.js:16:1
 
 Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>` because in type argument `T` [1]:
@@ -69,4 +127,4 @@ References:
 
 
 
-Found 3 errors
+Found 6 errors
