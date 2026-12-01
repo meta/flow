@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 #[cfg(test)]
 mod assertion_loc_test;
 pub mod ast;

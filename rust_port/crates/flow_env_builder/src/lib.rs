@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 pub mod assertion_call_target;
 pub mod env_api;
 pub mod eq_test;

@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 pub mod find_refs_js;
 pub mod find_refs_types;
 pub mod local_import_ref_searcher;

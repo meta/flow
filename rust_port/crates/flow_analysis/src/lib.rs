@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 pub mod bindings;
 pub mod hoister;
 pub mod infer_type_hoister;

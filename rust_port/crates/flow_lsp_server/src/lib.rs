@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
 #![feature(unwrap_infallible)]
 
 pub mod document_symbol_provider;

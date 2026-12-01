@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 pub mod ast_builder;
 pub mod ast_loc_utils;
 pub mod enum_validate;

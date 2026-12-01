@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#![feature(never_type)]
-
 use std::ops::Deref;
 use std::sync::Arc;
 

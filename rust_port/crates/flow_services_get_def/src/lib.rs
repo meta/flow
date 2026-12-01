@@ -8,7 +8,6 @@
 //! Port of `services/get_def/`
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 pub mod find_refs_utils;
 pub mod get_def_js;

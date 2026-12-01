@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 pub mod autocomplete_js;
 pub mod autocomplete_service_js;

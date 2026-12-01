@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 #![allow(clippy::todo)]
 
 pub mod class_sig;

@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 pub mod dependency_sigs;
 #[cfg(test)]

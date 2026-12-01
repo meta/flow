@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 pub mod annotate_exports;
 pub mod annotate_literal_declarations;

@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 pub mod cycles;
 mod declared_types;

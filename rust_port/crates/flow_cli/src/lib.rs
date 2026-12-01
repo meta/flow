@@ -6,7 +6,6 @@
  */
 
 #![feature(deref_patterns)]
-#![feature(never_type)]
 
 use std::path::Path;
 use std::sync::Arc;
