@@ -2188,24 +2188,20 @@ impl<'e> Walker<'e> {
                 }
                 None => Ok(()),
             },
-            // Elsewhere, a type flows to an opaque type through its lower bound, and into the upper
-            // bound of a narrowed opaque type, whose lower bound is the type it narrows.
-            (
-                _,
-                TypeInner::NominalT {
-                    nominal_type: b, ..
-                },
-            ) => match &b.lower_t {
-                Some(lower) => {
-                    let (lower, upper) = (lower.dupe(), b.narrowed_upper_t().map(|t| t.dupe()));
-                    self.walk(cx, &l, &lower)?;
-                    match upper {
-                        Some(upper) => self.walk(cx, &l, &upper),
-                        None => Ok(()),
-                    }
+            // Elsewhere, a type flows to a bounded type through its lower bound, and into the bound
+            // of a narrowed type, whose lower bound is the type it narrows.
+            (_, _)
+                if let Some((_, _, uid)) = flow_js_utils::as_bounded(cx, &u)
+                    && let Some(lower) = uid.lower_t() =>
+            {
+                let (lower, upper) = (lower.dupe(), uid.narrowed_upper_t().map(|t| t.dupe()));
+                self.walk(cx, &l, &lower)?;
+                match upper {
+                    Some(upper) => self.walk(cx, &l, &upper),
+                    None => Ok(()),
                 }
-                None => Ok(()),
-            },
+            }
+            (_, TypeInner::NominalT { .. }) => Ok(()),
             (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud)) => self.walk_def(cx, &l, ld, &u, ud),
             // A string literal against a template literal type: the parts of the string that the
             // placeholders match go to them, as what they give the type arguments in subtyping.
@@ -4637,18 +4633,18 @@ impl<'e> Walker<'e> {
         if members.iter().any(|m| m.ptr_eq(l)) {
             return Ok(());
         }
-        // A type flows to an opaque type through its lower bound: an opaque member whose lower
-        // bound is a union, such as `React.Node`, stands for the members of that union, also in
-        // a nested union.
+        // A type flows to a bounded type through its lower bound: a member whose lower bound is a
+        // union, such as `React.Node`, stands for the members of that union, also in a nested
+        // union.
         let resolved_l = self.resolve(cx, l);
         let members = self
             .flatten_aliases(cx, members)
             .into_iter()
             .map(|m| {
                 let resolved = self.resolve(cx, &m);
-                match resolved.deref() {
-                    TypeInner::NominalT { nominal_type, .. }
-                        if let Some(lower) = &nominal_type.lower_t
+                match flow_js_utils::as_bounded(cx, &resolved) {
+                    Some((_, _, id))
+                        if let Some(lower) = id.lower_t()
                             && !same_nominal(&resolved_l, &resolved)
                             && let lower = self.resolve(cx, lower)
                             && matches!(lower.deref(), TypeInner::UnionT(..)) =>

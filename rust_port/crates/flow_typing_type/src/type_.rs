@@ -3256,6 +3256,24 @@ impl BoundedId {
         };
         targs.iter().map(|(_, _, t, _)| t)
     }
+
+    /// The lower bound of a type with this identity, through which other types flow into it.
+    /// A type parameter has none.
+    pub fn lower_t(&self) -> Option<&Type> {
+        match self {
+            BoundedId::Nominal(nominal_type) => nominal_type.lower_t.as_ref(),
+            BoundedId::Generic { .. } => None,
+        }
+    }
+
+    /// The bound narrowed by an operation, which what flows in through the lower bound must fit
+    /// too: see `NominalType::narrowed_upper_t`.
+    pub fn narrowed_upper_t(&self) -> Option<&Type> {
+        match self {
+            BoundedId::Nominal(nominal_type) => nominal_type.narrowed_upper_t(),
+            BoundedId::Generic { .. } => None,
+        }
+    }
 }
 
 /// Gives the type flowing into it the identity `bounded_id`, with that type as its bound, and

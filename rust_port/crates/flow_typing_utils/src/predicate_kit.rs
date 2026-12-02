@@ -37,7 +37,6 @@ use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::BinaryTest;
-use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::DefT;
@@ -415,23 +414,21 @@ fn concretize_and_run_predicate_memo<'cx>(
                     refined_bounded_types,
                 )?;
                 let refined_bounds = bound_result_collector.collector.collect_to_vec();
-                let types = match &bounded_id {
-                    // The pieces of an opaque type with a lower bound would each carry it, so
-                    // its refined members make one piece.
-                    BoundedId::Nominal(nominal_type) if nominal_type.lower_t.is_some() => {
-                        match refined_bounds.is_empty() {
-                            true => vec![],
-                            false => {
-                                let bound = type_util::union_of_ts(
-                                    reason_of_t(&repositioned_bound).dupe(),
-                                    refined_bounds,
-                                    None,
-                                );
-                                vec![bounded_id.with_bound(reason_of_t(&bound).dupe(), bound)]
-                            }
+                let types = match bounded_id.lower_t() {
+                    // The pieces of a type with a lower bound would each carry it, so its refined
+                    // members make one piece.
+                    Some(_) => match refined_bounds.is_empty() {
+                        true => vec![],
+                        false => {
+                            let bound = type_util::union_of_ts(
+                                reason_of_t(&repositioned_bound).dupe(),
+                                refined_bounds,
+                                None,
+                            );
+                            vec![bounded_id.with_bound(reason_of_t(&bound).dupe(), bound)]
                         }
-                    }
-                    _ => (refined_bounds.into_iter())
+                    },
+                    None => (refined_bounds.into_iter())
                         .map(|bound| bounded_id.with_bound(reason_of_t(&bound).dupe(), bound))
                         .collect(),
                 };

@@ -3172,10 +3172,10 @@ fn take_n_from_set(n: usize, set: &UnionEnumSet) -> Vec<UnionEnum> {
     set.iter().take(n).cloned().collect()
 }
 
-/// Flows `l` into an opaque type through its lower bound `lower`. An opaque type narrowed by an
-/// operation has the type it narrows as its lower bound, whose values may not fit its narrowed
-/// upper bound `upper`, so `l` is checked against that too.
-fn flow_to_opaque_lower_bound<'cx>(
+/// Flows `l` into a bounded type through its lower bound `lower`. A type narrowed by an operation
+/// has the type it narrows as its lower bound, whose values may not fit its narrowed bound
+/// `upper`, so `l` is checked against that too.
+fn flow_to_lower_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -3207,6 +3207,50 @@ fn flow_to_opaque_lower_bound<'cx>(
         }
     }
     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, upper)
+}
+
+/// The bound that a type flows as when nothing more specific applies: the bound of a type
+/// parameter, or the upper bound of a nominal type.
+fn bound_to_flow_as(l: &Type) -> Option<(&Reason, &Type)> {
+    match l.deref() {
+        GenericT(deref!(GenericTData { reason, bound, .. })) => Some((reason, bound)),
+        NominalT {
+            reason,
+            nominal_type,
+        } => nominal_type.upper_t.as_ref().map(|t| (reason, t)),
+        _ => None,
+    }
+}
+
+/// Flows a bounded type `l`, with reason `reason`, into `u` as its bound `bound`.
+fn flow_as_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    l: &Type,
+    reason: &Reason,
+    bound: &Type,
+    u: &Type,
+) -> Result<(), FlowJsException> {
+    match l.deref() {
+        GenericT(_) => {
+            let t = FlowJs::reposition_reason(cx, env, Some(trace), reason, None, bound)?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
+        }
+        _ => {
+            let mk_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
+            let framed_use_op = VirtualUseOp::Frame(
+                Arc::new(VirtualFrameUseOp::OpaqueTypeUpperBound {
+                    opaque_t_reason: reason.dupe(),
+                }),
+                Arc::new(use_op.dupe()),
+            );
+            FlowJs::flow_upper_bound_unless_cycle(cx, env, l, mk_u, |cx| {
+                FlowJs::rec_flow_t_with_env(cx, env, trace, framed_use_op, bound, u)
+            })
+        }
+    }
 }
 
 pub fn union_to_union<'cx>(
@@ -6812,29 +6856,25 @@ pub fn rec_sub_t<'cx>(
         }
 
         // ************************************
-        // opaque types lower & upper bound
+        // bounded types lower & upper bound
         // ************************************
 
-        // When both bounds are available, we need to do a speculative check, since only one of them
-        // needs to pass.
-        (
-            NominalT {
-                reason: opaque_l_reason,
-                nominal_type: lnom,
-            },
-            NominalT {
-                reason: opaque_u_reason,
-                nominal_type: unom,
-            },
-        ) if lnom.upper_t.is_some() && unom.lower_t.is_some() => {
-            let lower_upper = lnom.upper_t.as_ref().unwrap().dupe();
-            let upper_lower = unom.lower_t.as_ref().unwrap().dupe();
-            let upper_upper = unom.narrowed_upper_t().duped();
+        // A type that flows as its bound into a bounded type with a lower bound goes through that
+        // lower bound or as its bound: only one of them needs to pass.
+        (_, _)
+            if let Some((lreason, lbound)) = bound_to_flow_as(l)
+                && let Some((ureason, _, uid)) = flow_js_utils::as_bounded(cx, u)
+                && let Some(upper_lower) = uid.lower_t() =>
+        {
+            let upper_lower = upper_lower.dupe();
+            let upper_upper = uid.narrowed_upper_t().duped();
+            let lreason = lreason.dupe();
+            let lbound = lbound.dupe();
+            let ureason = ureason.dupe();
+            let loc = lreason.loc().clone();
             let l_clone = l.dupe();
             let l_clone2 = l.dupe();
             let u_clone = u.dupe();
-            let opaque_u_reason_c = opaque_u_reason.dupe();
-            let opaque_l_reason_c = opaque_l_reason.dupe();
             let use_op_c1 = use_op.dupe();
             let use_op_c2 = use_op.dupe();
             speculation_kit::try_custom(
@@ -6842,16 +6882,16 @@ pub fn rec_sub_t<'cx>(
                 Some(use_op),
                 None,
                 None,
-                opaque_l_reason.loc().clone(),
+                loc,
                 vec![
                     Box::new(move |cx: &mut Context, env: &FlowJsEnv| {
                         let use_op = VirtualUseOp::Frame(
                             Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBound {
-                                opaque_t_reason: opaque_u_reason_c,
+                                opaque_t_reason: ureason,
                             }),
                             Arc::new(use_op_c1),
                         );
-                        flow_to_opaque_lower_bound(
+                        flow_to_lower_bound(
                             cx,
                             env,
                             trace,
@@ -6862,16 +6902,7 @@ pub fn rec_sub_t<'cx>(
                         )
                     }),
                     Box::new(move |cx: &mut Context, env: &FlowJsEnv| {
-                        let mk_u = || UseT::new(UseT(use_op_c2.dupe(), u_clone.dupe()));
-                        let use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::OpaqueTypeUpperBound {
-                                opaque_t_reason: opaque_l_reason_c,
-                            }),
-                            Arc::new(use_op_c2.dupe()),
-                        );
-                        FlowJs::flow_upper_bound_unless_cycle(cx, env, &l_clone2, mk_u, |cx| {
-                            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &lower_upper, &u_clone)
-                        })
+                        flow_as_bound(cx, env, trace, use_op_c2, &l_clone2, &lreason, &lbound, &u_clone)
                     }),
                 ],
             )
@@ -6884,94 +6915,21 @@ pub fn rec_sub_t<'cx>(
             },
             _,
         ) if let Some(t) = &lnom.upper_t => {
-            let mk_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
-            let framed_use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::OpaqueTypeUpperBound {
-                    opaque_t_reason: opaque_t_reason.dupe(),
-                }),
-                Arc::new(use_op.dupe()),
-            );
-            FlowJs::flow_upper_bound_unless_cycle(cx, env, l, mk_u, |cx| {
-                FlowJs::rec_flow_t_with_env(cx, env, trace, framed_use_op, t, u)
-            })
+            flow_as_bound(cx, env, trace, use_op, l, opaque_t_reason, t, u)
         }
 
-        // Similar to the NominalT ~> NominalT case where the lower bound has an
-        // `upper_t` and the upper bound has a `lower_t`.
-        // We need to do the same for GenericT.
-        (
-            GenericT(deref!(GenericTData {
-                reason,
-                bound: lower_upper,
-                ..
-            })),
-            NominalT {
-                reason: opaque_u_reason,
-                nominal_type: unom,
-            },
-        ) if unom.lower_t.is_some() => {
-            let upper_lower = unom.lower_t.as_ref().unwrap().dupe();
-            let upper_upper = unom.narrowed_upper_t().duped();
-            let l_clone = l.dupe();
-            let u_clone = u.dupe();
-            let lower_upper = lower_upper.dupe();
-            let opaque_u_reason_c = opaque_u_reason.dupe();
-            let reason_c = reason.dupe();
-            let use_op_c1 = use_op.dupe();
-            let use_op_c2 = use_op.dupe();
-            speculation_kit::try_custom(
-                cx, env,
-                Some(use_op),
-                None,
-                None,
-                reason.loc().clone(),
-                vec![
-                    Box::new(move |cx: &mut Context, env: &FlowJsEnv| {
-                        let use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBound {
-                                opaque_t_reason: opaque_u_reason_c,
-                            }),
-                            Arc::new(use_op_c1),
-                        );
-                        flow_to_opaque_lower_bound(
-                            cx,
-                            env,
-                            trace,
-                            use_op,
-                            &l_clone,
-                            &upper_lower,
-                            upper_upper.as_ref(),
-                        )
-                    }),
-                    Box::new(move |cx: &mut Context, env: &FlowJsEnv| {
-                        let repositioned = FlowJs::reposition_reason(
-                            cx, env,
-                            Some(trace),
-                            &reason_c,
-                            None,
-                            &lower_upper,
-                        )?;
-                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op_c2, &repositioned, &u_clone)
-                    }),
-                ],
-            )
-        }
-
-        // Opaque types may be treated as their lower bound when they are a upper bound for a use
-        (
-            _,
-            NominalT {
-                reason: opaque_t_reason,
-                nominal_type: unom,
-            },
-        ) if let Some(t) = &unom.lower_t => {
+        // A type flows into a bounded type with a lower bound through that lower bound.
+        (_, _)
+            if let Some((ureason, _, uid)) = flow_js_utils::as_bounded(cx, u)
+                && let Some(lower) = uid.lower_t() =>
+        {
             let use_op = VirtualUseOp::Frame(
                 Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBound {
-                    opaque_t_reason: opaque_t_reason.dupe(),
+                    opaque_t_reason: ureason.dupe(),
                 }),
                 Arc::new(use_op),
             );
-            flow_to_opaque_lower_bound(cx, env, trace, use_op, l, t, unom.narrowed_upper_t())
+            flow_to_lower_bound(cx, env, trace, use_op, l, lower, uid.narrowed_upper_t())
         }
 
         // `ExactObjectType` is the supertype of every exact object type, a lower bound no type
@@ -7274,8 +7232,7 @@ pub fn rec_sub_t<'cx>(
         }
 
         (GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
-            let t = FlowJs::reposition_reason(cx, env, Some(trace), reason, None, bound)?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
+            flow_as_bound(cx, env, trace, use_op, l, reason, bound, u)
         }
         // A restrictive check sees a placeholder as `mixed`.
         (ImplicitInstantiationTvar(data), _) if env.restrictive_frozen_tvars() =>
