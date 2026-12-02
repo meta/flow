@@ -543,6 +543,17 @@ where
         }
     }
 
+    fn generator_next(&mut self, expr: &Function<ALoc, ALoc>) {
+        if expr.generator
+            && let ast::function::ReturnAnnot::Missing(return_loc) = &expr.return_
+        {
+            self.add(
+                return_loc.dupe(),
+                EnvKey::new(DefLocType::OrdinaryNameLoc, return_loc.dupe()),
+            );
+        }
+    }
+
     // For classes/functions that are known to be fully annotated, we skip property bodies
     fn function_def(&mut self, fully_annotated: bool, expr: &Function<ALoc, ALoc>) {
         let params = &expr.params;
@@ -560,14 +571,7 @@ where
                 let Ok(()) = self.predicate(predicate);
             }
             // An unannotated generator's signature takes its `TNext` from its `GeneratorNext`.
-            if expr.generator
-                && let ast::function::ReturnAnnot::Missing(return_loc) = return_
-            {
-                self.add(
-                    return_loc.dupe(),
-                    EnvKey::new(DefLocType::OrdinaryNameLoc, return_loc.dupe()),
-                );
-            }
+            self.generator_next(expr);
         }
         if let Some(tparams) = tparams {
             let Ok(()) = self.type_params(&TypeParamsContext::Function, tparams);
@@ -1374,6 +1378,7 @@ where
                     );
                 }
             }
+            self.generator_next(expr);
             flow_parser::ast_visitor::function_default(self, loc, expr)
         } else {
             // Even if we skip the body of the function,

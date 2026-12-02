@@ -56,3 +56,28 @@ async function* asyncHinted() {
 }
 asyncHinted() as AsyncGenerator<number, void, string>; // ok
 asyncHinted().next(1); // error: number ~> string
+
+// Synthesizing another argument's hint must prepare a generator callback's inferred TNext.
+declare function withValidator<T, S = string>(
+  value: T,
+  options: {label: S, validate?: (value: T) => Array<S> | Generator<S, void, void>},
+): {value: T};
+function generatorCallback() {
+  const result = withValidator<string>('', {
+    label: 'value',
+    *validate(value: string) {
+      yield value;
+    },
+  });
+}
+
+// Signature-only synthesis must not depend on a body that reads contextual parameters.
+declare function validatorInner(value: string): Generator<string, void, void>;
+function contextualGeneratorCallback() {
+  const result = withValidator<string>('', {
+    label: 'value',
+    *validate(value) {
+      yield* validatorInner(value);
+    },
+  });
+}
