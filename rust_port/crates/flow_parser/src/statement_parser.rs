@@ -5104,6 +5104,31 @@ fn import_declaration(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
     Ok(statement::Statement::new(s))
 }
 
+/// Like TypeScript, a variable statement without initializers in an ambient context declares its
+/// variables, as `declare` does.
+fn ambient_variable_statement(
+    env: &ParserEnv,
+    stmt: statement::Statement<Loc, Loc>,
+) -> statement::Statement<Loc, Loc> {
+    match stmt.deref() {
+        StatementInner::VariableDeclaration { loc, inner }
+            if env.is_ts()
+                && env.in_ambient_context()
+                && ast_utils::is_ambient_variable_declaration(inner) =>
+        {
+            statement::Statement::new(StatementInner::DeclareVariable {
+                loc: loc.dupe(),
+                inner: Arc::new(statement::DeclareVariable {
+                    kind: inner.kind,
+                    declarations: inner.declarations.dupe(),
+                    comments: inner.comments.clone(),
+                }),
+            })
+        }
+        _ => stmt,
+    }
+}
+
 fn parse_statement_list_item(
     env: &mut ParserEnv,
     decorators: Vec<class::Decorator<Loc, Loc>>,
@@ -5119,7 +5144,10 @@ fn parse_statement_list_item(
     match &current_token {
         // Remember kids, these look like statements but they're not
         // statements... (see section 13)
-        TokenKind::TLet => let_statement(env),
+        TokenKind::TLet => {
+            let stmt = let_statement(env)?;
+            Ok(ambient_variable_statement(env, stmt))
+        }
         TokenKind::TConst => {
             let start_loc = peek::loc(env).dupe();
             let leading = peek::comments(env);
@@ -5127,8 +5155,13 @@ fn parse_statement_list_item(
             if parse_enums && peek::token(env) == &TokenKind::TEnum {
                 declaration_parser::parse_enum_declaration(env, Some(start_loc), None, true)
             } else {
-                const_statement_after_const(env, start_loc, leading)
+                let stmt = const_statement_after_const(env, start_loc, leading)?;
+                Ok(ambient_variable_statement(env, stmt))
             }
+        }
+        TokenKind::TVar => {
+            let stmt = parse_statement(env, true)?;
+            Ok(ambient_variable_statement(env, stmt))
         }
         TokenKind::TInterface => interface(env),
         TokenKind::TDeclare => declare(env, false),

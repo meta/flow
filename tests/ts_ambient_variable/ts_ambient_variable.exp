@@ -1,0 +1,95 @@
+Error ------------------------------------------------------------------------------------------------------ test.js:8:1
+
+Cannot cast `C.label` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:8:1
+   8| C.label as number; // ERROR
+      ^^^^^^^
+
+References:
+   lib/modules.d.ts:6:18
+   6|     const label: string;
+                       ^^^^^^ [1]
+   test.js:8:12
+   8| C.label as number; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:10:1
+
+Cannot cast `f.count` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:10:1
+   10| f.count as string; // ERROR
+       ^^^^^^^
+
+References:
+   lib/modules.d.ts:10:16
+   10|     let count: number;
+                      ^^^^^^ [1]
+   test.js:10:12
+   10| f.count as string; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast `0` to `Label` because `0` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:13:1
+   13| 0 as Label; // ERROR
+       ^ [1]
+
+References:
+   test.js:13:6
+   13| 0 as Label; // ERROR
+            ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:15:1
+
+Cannot cast empty string to `Count` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:15:1
+   15| "" as Count; // ERROR
+       ^^ [1]
+
+References:
+   test.js:15:7
+   15| "" as Count; // ERROR
+             ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+
+Cannot cast `0` to `Label` because `0` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:18:1
+   18| 0 as Outer.Label; // ERROR
+       ^ [1]
+
+References:
+   test.js:18:6
+   18| 0 as Outer.Label; // ERROR
+            ^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:22:1
+
+Cannot cast `k[key]()` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:22:1
+   22| k[key]() as number; // ERROR
+       ^^^^^^^^
+
+References:
+   lib/modules.d.ts:20:14
+   20|     [key](): string;
+                    ^^^^^^ [1]
+   test.js:22:13
+   22| k[key]() as number; // ERROR
+                   ^^^^^^ [2]
+
+
+
+Found 6 errors

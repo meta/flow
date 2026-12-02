@@ -95,7 +95,7 @@
         0,
         15
       ],
-      "type": "VariableDeclaration"
+      "type": "DeclareVariable"
     }
   ],
   "comments": [],

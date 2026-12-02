@@ -164,7 +164,7 @@
                     59,
                     75
                   ],
-                  "type": "VariableDeclaration"
+                  "type": "DeclareVariable"
                 }
               ],
               "loc": {
