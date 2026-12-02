@@ -435,6 +435,21 @@ References:
                ^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- tvar4.js:28:17
+
+Cannot call `a` with object literal bound to `t` because object literal [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   tvar4.js:28:17
+   28|   return x => a({...x, p: 42});
+                       ^^^^^^^^^^^^^ [1]
+
+References:
+   tvar4.js:27:46
+   27| function fn3<T extends {p: any, ...}>(a: (t: T) => void): (t: Omit<T, 'p'>) => void {
+                                                    ^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- tvar4.js:33:53
 
 Cannot call `fn3(...)` with object literal bound to `t` because in property `foo`: `42` [1] is incompatible with
@@ -643,4 +658,4 @@ References:
 
 
 
-Found 40 errors
+Found 41 errors

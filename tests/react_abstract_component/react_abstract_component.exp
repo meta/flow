@@ -1,7 +1,7 @@
 Error ---------------------------------------------------------------------- error_positioning/error_positioning.js:31:2
 
 Cannot create `RefetchContainer` element because property `user` is missing in `{}` [1] but exists in
-`{readonly user: unknown}` [2]. [incompatible-type]
+`{readonly user: {user: unknown}["user"]}` [2]. [incompatible-type]
 
    error_positioning/error_positioning.js:31:2
    31| <RefetchContainer />; // Error, `user` is missing

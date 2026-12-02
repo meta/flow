@@ -223,7 +223,7 @@ Found 1 error
 === block 17 ===
 Error ----------------------------------------------------------------------------- -:7:9
 
-Cannot get `justBaz.foo` because property `foo` is missing in `{baz: boolean}` [1]. [prop-missing]
+Cannot get `justBaz.foo` because property `foo` is missing in `{baz: O["baz"]}` [1]. [prop-missing]
 
    -:7:9
    7| justBaz.foo; // error: missing foo
@@ -236,7 +236,8 @@ References:
 
 Error ----------------------------------------------------------------------------- -:8:9
 
-Cannot get `justBaz.bar` because property `bar` (did you mean `baz`?) is missing in `{baz: boolean}` [1]. [prop-missing]
+Cannot get `justBaz.bar` because property `bar` (did you mean `baz`?) is missing in `{baz: O["baz"]}` [1].
+[prop-missing]
 
    -:8:9
    8| justBaz.bar; // error: missing bar
@@ -253,7 +254,7 @@ Found 2 errors
 === block 18 ===
 Error ---------------------------------------------------------------------------- -:7:11
 
-Cannot get `withoutId[id]` because property `[symbol]` is missing in `{name: string}` [1]. [prop-missing]
+Cannot get `withoutId[id]` because property `[symbol]` is missing in `{name: Tagged["name"]}` [1]. [prop-missing]
 
    -:7:11
    7| withoutId[id]; // Error! `id` was omitted

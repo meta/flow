@@ -5,7 +5,7 @@ type Props = {t: T};
 declare const props: Props;
 
 type D<Context extends {readonly context: unknown, ...}, Props> = Omit<
-  Props, // error: Props is not known to be an object
+  Props,
   'context'
 >;
 type X<Context extends {readonly context: unknown, ...}, Props> = {
@@ -21,7 +21,7 @@ class Foo<
 <Foo x={props.t} />;
 
 type Y<Context extends {readonly context: unknown, ...}, Props> = {
-  y: Omit<Props, 'context'>; // error: Props is not known to be an object
+  y: Omit<Props, 'context'>;
 };
 class Bar<
   Props extends {readonly context: unknown, ...},

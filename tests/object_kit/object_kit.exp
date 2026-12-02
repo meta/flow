@@ -73,7 +73,8 @@ References:
 Error -------------------------------------------------------------------------------------------- dict_polarity.js:46:3
 
 Cannot cast `omit` to `{[key: string]: number}` because an index signature declaring the expected key / value type is
-read-only in `{readonly [string]: number}` [1] but writable in `{[key: string]: number}` [2]. [incompatible-variance]
+read-only in `{readonly [string]: ReadonlyDict[string]}` [1] but writable in `{[key: string]: number}` [2].
+[incompatible-variance]
 
    dict_polarity.js:46:3
    46|   omit as {[key: string]: number}; // ERROR
@@ -163,10 +164,19 @@ References:
                      ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------- dict_polarity.js:66:23
+
+Cannot instantiate `Omit` because an index signature declaring the expected key / value type is not readable.
+[cannot-read]
+
+   66|   declare const omit: Omit<WriteonlyDict, empty>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error -------------------------------------------------------------------------------------------- dict_polarity.js:67:3
 
 Cannot cast `omit` to `{[key: string]: unknown}` because an index signature declaring the expected key / value type is
-write-only in `{writeonly [string]: unknown}` [1] but readable in `{[key: string]: unknown}` [2].
+write-only in `{writeonly [string]: WriteonlyDict[string]}` [1] but readable in `{[key: string]: unknown}` [2].
 [incompatible-variance]
 
    dict_polarity.js:67:3
@@ -247,4 +257,4 @@ References:
 
 
 
-Found 15 errors
+Found 16 errors

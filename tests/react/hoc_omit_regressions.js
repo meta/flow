@@ -16,14 +16,13 @@ type BannerProps = {
   ...
 };
 
-function serviceToProps(
-  _services: number,
-  ownProps: {
-    location?: string,
-    history?: {push(path: string): void, ...},
-    ...
-  },
-): BannerProps {
+type OwnProps = {
+  location?: string,
+  history?: {push(path: string): void, ...},
+};
+type AllBannerProps = {...BannerProps, ...OwnProps, ...};
+
+function serviceToProps(_services: number, ownProps: OwnProps): BannerProps {
   const props: BannerProps = {
     title: 'Untitled',
     description: '',
@@ -41,7 +40,7 @@ function Banner(props: BannerProps): React.Node {
   return props.title;
 }
 
-const wrapBanner = connect(serviceToProps);
+const wrapBanner = connect<AllBannerProps, BannerProps>(serviceToProps);
 const ConnectedBanner = wrapBanner(Banner);
 
 <ConnectedBanner />;

@@ -213,11 +213,12 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:68:1
 
-Cannot cast `flowOmitted` to `{a: PartialNode | Node, b: Node}` because in property `a`: `Node` [1] is not exactly the
-same as `PartialNode | Node` [2]. [incompatible-type]
+Cannot cast `flowOmitted` to `{a: PartialNode | Node, b: Node}` because in property `a`:
+`{a: Node, b: Node, c: Node}["a"]` [1] is not exactly the same as `PartialNode | Node` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
-- Either make `{a: Node, b: Node}` [3] and `{a: PartialNode | Node, b: Node}` [4] exactly the same
+- Either make `{a: {a: Node, b: Node, c: Node}["a"], b: {a: Node, b: Node, c: Node}["b"]}` [3] and
+`{a: PartialNode | Node, b: Node}` [4] exactly the same
 - Or make property `a` in `{a: PartialNode | Node, b: Node}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
@@ -226,15 +227,15 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
          ^^^^^^^^^^^
 
 References:
-   test.js:66:37
-     66| declare const flowOmitted: Omit<{a: Node, b: Node, c: Node}, 'c'>;
-                                             ^^^^ [1]
+   <BUILTINS>/lib.es5.js:1563:15
+   1563|     [P in K]: T[P];
+                       ^^^^ [1]
    test.js:68:20
      68| flowOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant
                             ^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1586:40
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                                                ^^^^^^^^^^^ [3]
+   <BUILTINS>/lib.es5.js:1563:5
+   1563|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [3]
    test.js:68:16
      68| flowOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]

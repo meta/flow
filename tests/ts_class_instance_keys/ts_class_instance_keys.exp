@@ -29,7 +29,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:19:9
 
 Cannot get `omitted.field` because property `field` is missing in
-`interface {baseField: number; baseMethod(this: Editor): void; getRootElement(this: Editor): null | s...` [1].
+`interface {baseField: Editor["baseField"]; readonly baseMethod: Editor["baseMethod"]; readonly getRo...` [1].
 [prop-missing]
 
    test.js:19:9

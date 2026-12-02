@@ -286,7 +286,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- declaration.js:416:21
 
-Operation `Omit` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
+Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
    declaration.js:416:21
@@ -294,9 +294,9 @@ Operation `Omit` [1] is not allowed on record `R` [2]. To fix, turn the record t
                              ^ [2]
 
 References:
-   <BUILTINS>/lib.es5.js:1586:40
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                                                ^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1563:5
+   1563|     [P in K]: T[P];
+             ^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:418:24
@@ -314,43 +314,28 @@ References:
                         ^^^^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- declaration.js:420:35
+Error --------------------------------------------------------------------------------------------- declaration.js:421:3
 
-Cannot instantiate `Omit` because in type argument `T`: `unknown` [1] is incompatible with `interface {}` [2].
-[incompatible-type]
+Cannot call `fun` because `T` [1] is underconstrained by call of `fun` [2]. Either add explicit type arguments or cast
+the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   declaration.js:420:35
-    420|   declare function fun<T>(x: Omit<T, 'a'>): T; // error: T is not known to be an object
-                                           ^ [1]
-
-References:
-   <BUILTINS>/lib.es5.js:1586:21
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                             ^^^^^^^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- declaration.js:421:7
-
-Cannot call `fun` with `x` bound to `x` because `R` [1] is not a subtype of `{}` [2]. Records are not subtypes of object
-types; consider rewriting `{}` [2] as an interface. [class-object-subtyping]
-
-   declaration.js:421:7
+   declaration.js:421:3
    421|   fun(x); // ERROR
-              ^
+          ^^^
 
 References:
-   declaration.js:409:20
-   409|   declare const x: R;
-                           ^ [1]
-   declaration.js:420:30
-   420|   declare function fun<T>(x: Omit<T, 'a'>): T; // error: T is not known to be an object
-                                     ^^^^^^^^^^^^ [2]
+   declaration.js:420:24
+   420|   declare function fun<T>(x: Omit<T, 'a'>): T;
+                               ^ [1]
+   declaration.js:421:3
+   421|   fun(x); // ERROR
+          ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:435:4
 
 Cannot cast object literal to `OmitObjR` because property `a` is extra in object literal [1] but missing in
-`{b: string}` [2]. Exact objects do not accept extra props. [incompatible-type]
+`{b: {a: number, b: string}["b"]}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    declaration.js:435:4
    435|   ({a: 1, b: 's'}) as OmitObjR; // ERROR: property `a` is extra
@@ -1106,4 +1091,4 @@ or interface methods. [function-predicate]
 
 
 
-Found 76 errors
+Found 75 errors

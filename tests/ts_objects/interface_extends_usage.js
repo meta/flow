@@ -5,7 +5,7 @@
 
 import type {Base, Ext} from "./interface_extends_lib";
 
-interface JsExtFromTs extends Omit<Base, "b"> {
+interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
   c: boolean;
 }
 

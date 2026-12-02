@@ -34,19 +34,22 @@ References:
                                                              ^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------------ test.js:8:3
+Error ----------------------------------------------------------------------------------------------------- test.js:21:2
 
-Cannot instantiate `Omit` because in type argument `T`: `unknown` [1] is incompatible with `interface {}` [2].
-[incompatible-type]
+Cannot create `Foo` element because `Props` [1] is underconstrained by `Foo` element [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   test.js:8:3
-      8|   Props, // error: Props is not known to be an object
-           ^^^^^ [1]
+   test.js:21:2
+   21| <Foo x={props.t} />;
+        ^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1586:21
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                             ^^^^^^^^^^^^ [2]
+   test.js:15:3
+   15|   Props extends {},
+         ^^^^^ [1]
+   test.js:21:1
+   21| <Foo x={props.t} />;
+       ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:21:2
@@ -67,21 +70,6 @@ References:
        ^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:24:11
-
-Cannot instantiate `Omit` because in type argument `T`: `unknown` [1] is incompatible with `interface {}` [2].
-[incompatible-type]
-
-   test.js:24:11
-     24|   y: Omit<Props, 'context'>; // error: Props is not known to be an object
-                   ^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es5.js:1586:21
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                             ^^^^^^^^^^^^ [2]
-
-
 Error ----------------------------------------------------------------------------------------------------- test.js:30:5
 
 Cannot instantiate `Y` because in type argument `Context`: property `context` is missing in `{}` [1] but exists in
@@ -95,6 +83,24 @@ References:
    test.js:23:24
    23| type Y<Context extends {readonly context: unknown, ...}, Props> = {
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:33:2
+
+Cannot create `Bar` element because `Props` [1] is underconstrained by `Bar` element [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   test.js:33:2
+   33| <Bar y={props.t} />;
+        ^^^
+
+References:
+   test.js:27:3
+   27|   Props extends {readonly context: unknown, ...},
+         ^^^^^ [1]
+   test.js:33:1
+   33| <Bar y={props.t} />;
+       ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:33:2

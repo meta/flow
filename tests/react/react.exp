@@ -742,7 +742,8 @@ References:
 Error ----------------------------------------------------------------------------------------------------- hoc4.js:24:2
 
 Cannot create `MyEnhancedComponent` element because properties `a` and `b` are missing in `{}` [1] but exist in
-`{readonly a: number, readonly b: number, readonly ref?: React.RefSetter<MyComponent>}` [2]. [incompatible-type]
+`{readonly a: {readonly a: number, readonly b: number, readonly prop: number, readonly ref?: React.Re...` [2].
+[incompatible-type]
 
    hoc4.js:24:2
    24| <MyEnhancedComponent />; // Error: Needs `a` and `b`.
@@ -775,7 +776,8 @@ References:
 Error ----------------------------------------------------------------------------------------------------- hoc4.js:28:2
 
 Cannot create `MyEnhancedFunctionComponent` element because properties `a` and `b` are missing in `{}` [1] but exist in
-`{readonly a: number, readonly b: number}` [2]. [incompatible-type]
+`{readonly a: {a: number, b: number, prop: number, ...}["a"], readonly b: {a: number, b: number, prop...` [2].
+[incompatible-type]
 
    hoc4.js:28:2
    28| <MyEnhancedFunctionComponent/>; // Error: Needs `a` and `b`.
@@ -917,48 +919,76 @@ References:
                                                             ^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- hoc_omit_regressions.js:78:2
+Error ------------------------------------------------------------------------------------- hoc_omit_regressions.js:77:2
 
-Cannot create `Resize` element because in property `component`: property `foo` is missing in
-`{height?: number, width?: number, ...}` [1] but exists in `{foo: string, height?: ?number, width?: ?number, ...}` [2].
-[incompatible-type]
+Cannot create `Resize` element because in type argument `Props` > property `height`: `null` [1] is incompatible with
+`number` [2]. [incompatible-type]
 
-   hoc_omit_regressions.js:78:2
-    78| <Resize component={ComponentWithSize} foo="ok" />; // ERROR
-         ^^^^^^
-
-References:
-   <BUILTINS>/react.js:596:68
-   596|   declare export type ComponentType<in P extends {...}> = component(...P);
-                                                                           ^^^^^^ [1]
-   hoc_omit_regressions.js:72:43
-                                                  v
-    72| declare function ComponentWithSize(props: {
-    73|   foo: string,
-    74|   height?: ?number,
-    75|   width?: ?number,
-    76|  ...}): React.Node;
-         ---^ [2]
-
-
-Error ----------------------------------------------------------------------------------- hoc_omit_regressions.js:104:13
-
-Cannot call `takesConfig` with object literal bound to `props` because in property `component`: properties `foo` and
-`ref` are missing in `{readonly height?: number, readonly width?: number, ...}` [1] but exist in
-`{readonly foo: string, readonly height?: ?number, readonly ref?: React.RefSetter<SizedComponent>, re...` [2].
-[incompatible-type]
-
-   hoc_omit_regressions.js:104:13
-   104| takesConfig({component: SizedComponent, foo: 'ok'}); // ERROR
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   hoc_omit_regressions.js:77:2
+   77| <Resize component={ComponentWithSize} foo="ok" />; // ERROR
+        ^^^^^^
 
 References:
-   hoc_omit_regressions.js:89:26
-    89|   Props extends Readonly<{height?: number, width?: number, ...}>,
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   hoc_omit_regressions.js:98:7
-    98| class SizedComponent extends React.Component<ComponentProps> {
-              ^^^^^^^^^^^^^^ [2]
+   hoc_omit_regressions.js:73:12
+   73|   height?: ?number,
+                  ^^^^^^^ [1]
+   hoc_omit_regressions.js:63:50
+   63| function Resize<Props extends Readonly<{height?: number, width?: number, ...}>>(
+                                                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- hoc_omit_regressions.js:77:2
+
+Cannot create `Resize` element because in type argument `Props` > property `width`: `null` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   hoc_omit_regressions.js:77:2
+   77| <Resize component={ComponentWithSize} foo="ok" />; // ERROR
+        ^^^^^^
+
+References:
+   hoc_omit_regressions.js:74:11
+   74|   width?: ?number,
+                 ^^^^^^^ [1]
+   hoc_omit_regressions.js:63:66
+   63| function Resize<Props extends Readonly<{height?: number, width?: number, ...}>>(
+                                                                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- hoc_omit_regressions.js:103:25
+
+Cannot call `takesConfig` because in type argument `Props` > property `height`: `null` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   hoc_omit_regressions.js:103:25
+   103| takesConfig({component: SizedComponent, foo: 'ok'}); // ERROR
+                                ^^^^^^^^^^^^^^
+
+References:
+   hoc_omit_regressions.js:93:12
+    93|   height?: ?number,
+                   ^^^^^^^ [1]
+   hoc_omit_regressions.js:88:36
+    88|   Props extends Readonly<{height?: number, width?: number, ...}>,
+                                           ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- hoc_omit_regressions.js:103:25
+
+Cannot call `takesConfig` because in type argument `Props` > property `width`: `null` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   hoc_omit_regressions.js:103:25
+   103| takesConfig({component: SizedComponent, foo: 'ok'}); // ERROR
+                                ^^^^^^^^^^^^^^
+
+References:
+   hoc_omit_regressions.js:94:11
+    94|   width?: ?number,
+                  ^^^^^^^ [1]
+   hoc_omit_regressions.js:88:52
+    88|   Props extends Readonly<{height?: number, width?: number, ...}>,
+                                                           ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- import_react.js:7:17
@@ -2613,4 +2643,4 @@ References:
 
 
 
-Found 141 errors
+Found 143 errors

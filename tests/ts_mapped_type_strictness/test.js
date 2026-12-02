@@ -61,8 +61,8 @@ flowMapped as {a: PartialNode | Node, b: Node}; // ERROR: invariant
 flowMappedArray as Array<PartialNode | Node>; // ERROR: invariant
 flowMappedInterface as interface {a: PartialNode | Node, b: Node}; // ERROR: invariant
 
-// `Omit` keeps the strictness of the object it omits from.
+// Builtin `Omit` uses `Pick` declared in Flow, so both results are invariant.
 declare const tsOmitted: OmittedNodes;
 declare const flowOmitted: Omit<{a: Node, b: Node, c: Node}, 'c'>;
-tsOmitted as {a: PartialNode | Node, b: Node}; // OK
+tsOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant
 flowOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant

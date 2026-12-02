@@ -108,7 +108,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ omit.js:7:7
 
-Cannot get `noFoo.foo` because property `foo` is missing in `{bar: number, baz: number}` [1]. [prop-missing]
+Cannot get `noFoo.foo` because property `foo` is missing in `{bar: O["bar"], baz: O["baz"]}` [1]. [prop-missing]
 
    omit.js:7:7
    7| noFoo.foo; // ERROR
@@ -122,7 +122,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- omit.js:12:12
 
-Cannot get `noFooOrBar.foo` because property `foo` is missing in `{baz: number}` [1]. [prop-missing]
+Cannot get `noFooOrBar.foo` because property `foo` is missing in `{baz: O["baz"]}` [1]. [prop-missing]
 
    omit.js:12:12
    12| noFooOrBar.foo; // ERROR
@@ -136,7 +136,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- omit.js:13:12
 
-Cannot get `noFooOrBar.bar` because property `bar` (did you mean `baz`?) is missing in `{baz: number}` [1].
+Cannot get `noFooOrBar.bar` because property `bar` (did you mean `baz`?) is missing in `{baz: O["baz"]}` [1].
 [prop-missing]
 
    omit.js:13:12
@@ -151,7 +151,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:30:9
 
-Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: number; baz: number}` [1]. [prop-missing]
+Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: I["bar"]; baz: I["baz"]}` [1].
+[prop-missing]
 
    omit.js:30:9
    30|   noFoo.foo; // ERROR: omitted
@@ -165,7 +166,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:31:3
 
-Cannot cast `noFoo` to `{bar: number, baz: number, ...}` because `interface {bar: number; baz: number}` [1] is not a
+Cannot cast `noFoo` to `{bar: number, baz: number, ...}` because `interface {bar: I["bar"]; baz: I["baz"]}` [1] is not a
 subtype of `{bar: number, baz: number, ...}` [2]. Class instances are not subtypes of object types; consider rewriting
 `{bar: number, baz: number, ...}` [2] as an interface. [class-object-subtyping]
 
@@ -184,7 +185,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:46:9
 
-Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: number; baz: number}` [1]. [prop-missing]
+Cannot get `noFoo.foo` because property `foo` is missing in `interface {bar: C["bar"]; baz: C["baz"]}` [1].
+[prop-missing]
 
    omit.js:46:9
    46|   noFoo.foo; // ERROR: omitted
@@ -198,7 +200,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:47:3
 
-Cannot cast `noFoo` to `{bar: number, baz: number, ...}` because `interface {bar: number; baz: number}` [1] is not a
+Cannot cast `noFoo` to `{bar: number, baz: number, ...}` because `interface {bar: C["bar"]; baz: C["baz"]}` [1] is not a
 subtype of `{bar: number, baz: number, ...}` [2]. Class instances are not subtypes of object types; consider rewriting
 `{bar: number, baz: number, ...}` [2] as an interface. [class-object-subtyping]
 
@@ -217,8 +219,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:54:3
 
-Cannot cast `x` to `{foo: 1}` because property `foo` is read-only in `{readonly foo: 1}` [1] but writable in
-`{foo: 1}` [2]. [incompatible-variance]
+Cannot cast `x` to `{foo: 1}` because property `foo` is read-only in
+`{readonly foo: {bar: 2, readonly foo: 1}["foo"]}` [1] but writable in `{foo: 1}` [2]. [incompatible-variance]
 
    omit.js:54:3
    54|   x as {foo: 1}; // ERROR
@@ -299,32 +301,6 @@ References:
                   ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------- omit_inference.js:5:1
-
-Cannot call `projectWithoutA` because in type argument `T` > property `a`: `unknown` [1] is not exactly the same as
-`number` [2]. [incompatible-type]
-
-The above-mentioned two types must be the same because property `a` is invariantly typed. To fix the error,
-- Either make `{a: unknown, b: string}` [1] and `{a: number, b: string}` [3] exactly the same
-- Or make property `a` in `{a: number, b: string}` [3] readonly. See
-https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
-
-   omit_inference.js:5:1
-      5| projectWithoutA() as {b: string}; // ERROR
-         ^^^^^^^^^^^^^^^
-
-References:
-   <BUILTINS>/lib.es5.js:1586:40
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                                                ^^^^^^^^^^^ [1]
-   omit_inference.js:1:40
-      1| function projectWithoutA<T extends {a: number, b: string}>(): Omit<T, 'a'> {
-                                                ^^^^^^ [2]
-   omit_inference.js:1:36
-      1| function projectWithoutA<T extends {a: number, b: string}>(): Omit<T, 'a'> {
-                                            ^^^^^^^^^^^^^^^^^^^^^^ [3]
-
-
 Error ------------------------------------------------------------------------------------------- omit_inference.js:18:1
 
 Cannot cast `actionWithDefaults(...)` to `(x: {b: string}) => string` because in the first parameter: property `b` is
@@ -379,19 +355,12 @@ References:
          ^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ omit_inference.js:53:45
+Error ------------------------------------------------------------------------------------------- omit_inference.js:45:4
 
-Cannot instantiate `Omit` because in type argument `T`: `unknown` [1] is incompatible with `interface {}` [2].
-[incompatible-type]
+An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
 
-   omit_inference.js:53:45
-     53| declare function acceptsOmit<T>(value: Omit<T, 'b'>): void; // error: T is not known to be an object
-                                                     ^ [1]
-
-References:
-   <BUILTINS>/lib.es5.js:1586:21
-   1586| type Omit<T extends interface {}, K> = $Omit<T, K>;
-                             ^^^^^^^^^^^^ [2]
+   45|   ({a, b}) => b, // ERROR: no contextual type for the parameter
+          ^^^^^^
 
 
 Error ----------------------------------------------------------------------------------------------------- pick.js:8:10
@@ -555,4 +524,4 @@ References:
 
 
 
-Found 32 errors
+Found 31 errors

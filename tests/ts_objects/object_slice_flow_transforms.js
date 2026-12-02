@@ -15,10 +15,7 @@ import {
   tsNarrowValue,
 } from './object_slice_ts';
 
-export type MixedIntersectionValue = Omit<
-  FlowNarrowValue & TsMarker,
-  'marker',
->;
+export type MixedIntersectionValue = {...(FlowNarrowValue & TsMarker)};
 
 export interface FlowDerivedFromTs extends TsNarrowInterface {
   marker: string;

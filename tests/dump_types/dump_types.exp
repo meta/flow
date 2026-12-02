@@ -1431,8 +1431,8 @@
 === type-destructors.js ===
 type-destructors.js:7:1-4: Omit<Props, "age">
 type-destructors.js:7:1-4: Omit<Props, "age">
-type-destructors.js:7:1-9: string
-type-destructors.js:7:6-9: string
+type-destructors.js:7:1-9: Props["name"]
+type-destructors.js:7:6-9: Props["name"]
 === type-destructors.js (--evaluate-type-destructors) ===
 type-destructors.js:7:1-4: Omit<Props, "age">
 type-destructors.js:7:1-4: Omit<Props, "age">

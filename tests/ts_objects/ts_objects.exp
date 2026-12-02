@@ -1,41 +1,41 @@
-Error ---------------------------------------------------------------------------------- class_implements_object.ts:43:7
+Error ---------------------------------------------------------------------------------- class_implements_object.ts:52:7
 
-Cannot implement `Omit<Animal, "sound">` [1] with `Bad` because property `age` is missing in `Bad` [2] but exists in
-`{age: number, name: string}` [1]. [incompatible-type]
+Cannot implement `PetShape` [1] with `Bad` because property `age` is missing in `Bad` [2] but exists in
+`{age: Animal["age"], name: Animal["name"]}` [1]. [incompatible-type]
 
-   class_implements_object.ts:43:7
-   43| class Bad implements Omit<Animal, "sound"> {
+   class_implements_object.ts:52:7
+   52| class Bad implements PetShape {
              ^^^ [2]
 
 References:
-   class_implements_object.ts:43:22
-   43| class Bad implements Omit<Animal, "sound"> {
-                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   class_implements_object.ts:52:22
+   52| class Bad implements PetShape {
+                            ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------- class_implements_object.ts:50:10
+Error --------------------------------------------------------------------------------- class_implements_object.ts:59:10
 
 Cannot implement `Box<string>` [1] with `WrongType` because in property `value`: `number` [2] is incompatible with
 `string` [3]. [incompatible-type]
 
-   class_implements_object.ts:50:10
-   50|   value: number = 1; // ERROR: number incompatible with string
+   class_implements_object.ts:59:10
+   59|   value: number = 1; // ERROR: number incompatible with string
                 ^^^^^^ [2]
 
 References:
-   class_implements_object.ts:49:28
-   49| class WrongType implements Box<string> {
+   class_implements_object.ts:58:28
+   58| class WrongType implements Box<string> {
                                   ^^^^^^^^^^^ [1]
-   class_implements_object.ts:49:32
-   49| class WrongType implements Box<string> {
+   class_implements_object.ts:58:32
+   58| class WrongType implements Box<string> {
                                       ^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------- class_implements_object.ts:66:28
+Error --------------------------------------------------------------------------------- class_implements_object.ts:75:28
 
 Cannot implement `{[string]: number}` [1] because it is not an interface. [cannot-implement]
 
-   66| class NoIndexer implements Record<string, number> { // ERROR: indexed ObjT not accepted
+   75| class NoIndexer implements Record<string, number> { // ERROR: indexed ObjT not accepted
                                   ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -444,8 +444,8 @@ References:
    interface_extends_indexed_usage.js:12:30
    12| ({label: 'x', 'data-testid': 1}) as InputProps; // ERROR: number vs string
                                     ^ [3]
-   interface_extends_indexed_lib.ts:5:37
-    5|   [key: `data-${string}`]: string | undefined;
+   interface_extends_indexed_lib.ts:11:37
+   11|   [key: `data-${string}`]: string | undefined;
                                            ^^^^^^^^^ [4]
 
 
@@ -465,8 +465,8 @@ References:
    interface_extends_indexed_usage.js:13:26
    13| ({label: 'x', className: 1}) as InputProps; // ERROR: number vs string
                                 ^ [3]
-   interface_extends_indexed_lib.ts:6:15
-    6|   className?: string;
+   interface_extends_indexed_lib.ts:12:15
+   12|   className?: string;
                      ^^^^^^ [4]
 
 
@@ -487,7 +487,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- interface_extends_jslib.js:8:11
 
-Cannot extend `Omit<Base, "b">` [1] with `JsExt` [2] because `{a: number}` [1] is not inheritable. [incompatible-use]
+Cannot extend `Omit<Base, "b">` [1] with `JsExt` [2] because `{a: Base["a"]}` [1] is not inheritable. [incompatible-use]
 
    interface_extends_jslib.js:8:11
     8| interface JsExt extends Omit<Base, "b"> { // ERROR: not inheritable in .js
@@ -537,6 +537,45 @@ Cannot resolve name `T`. [cannot-resolve-name]
                                  ^
 
 
+Error ---------------------------------------------------------------------------------- interface_extends_usage.js:8:11
+
+Cannot extend `Omit<Base, "b">` [1] with `JsExtFromTs` [2] because `{a: Base["a"]}` [1] is not inheritable.
+[incompatible-use]
+
+   interface_extends_usage.js:8:11
+    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+                 ^^^^^^^^^^^
+
+References:
+   interface_extends_usage.js:8:31
+    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+                                     ^^^^^^^^^^^^^^^ [1]
+   interface_extends_usage.js:8:1
+       v------------------------------------------------------------------------------------
+    8| interface JsExtFromTs extends Omit<Base, "b"> { // ERROR: builtin Omit is Flow-strict
+    9|   c: boolean;
+   10| }
+       ^ [2]
+
+
+Error ------------------------------------------------------------------------------------ object_slice_consumer.js:27:1
+
+Cannot cast `superAccumulatedValue` to `FlowWideValue` because property `value` is missing in `{}` [1] but exists in
+`FlowWideValue` [2]. [incompatible-type]
+
+   object_slice_consumer.js:27:1
+   27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
+       ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   object_slice_consumer.js:26:38
+   26| declare const superAccumulatedValue: SuperAccumulatedValue;
+                                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   object_slice_consumer.js:27:26
+   27| superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
+                                ^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------ object_slice_consumer.js:40:1
 
 Cannot cast `flowTypeSpreadOfFlow` to `FlowWideValue` because property `extra` is extra in
@@ -566,8 +605,8 @@ missing in `FlowWideValue` [2]. Exact objects do not accept extra props. [incomp
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   object_slice_flow_transforms.js:46:38
-   46| export const flowValueSpreadOfFlow = {...flowNarrowValue};
+   object_slice_flow_transforms.js:43:38
+   43| export const flowValueSpreadOfFlow = {...flowNarrowValue};
                                             ^^^^^^^^^^^^^^^^^^^^ [1]
    object_slice_consumer.js:41:26
    41| flowValueSpreadOfFlow as FlowWideValue; // ERROR: Flow value-spread target and operand
@@ -981,4 +1020,4 @@ References:
 
 
 
-Found 52 errors
+Found 54 errors

@@ -1299,6 +1299,24 @@ References:
        ^ [1]
 
 
+Error --------------------------------------------------------------------------------------------------- react.js:65:13
+
+Cannot create `Component` element because `{commentsConfig: 42}` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   react.js:65:13
+   65|     return <Component {...props} commentsConfig={42} />;
+                   ^^^^^^^^^
+
+References:
+   react.js:65:12
+   65|     return <Component {...props} commentsConfig={42} />;
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   react.js:61:51
+   61| export function withCommentsConfig<TProps extends PCCP>(
+                                                         ^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- refinements.js:11:5
 
 Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -1369,7 +1387,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ rest.js:4:3
 
-Cannot cast `x` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is incompatible with `empty` [2].
+Cannot cast `x` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is incompatible with `{}` [2].
 [incompatible-type]
 
    rest.js:4:3
@@ -1387,7 +1405,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ rest.js:5:3
 
-Cannot cast `y` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is incompatible with `empty` [2].
+Cannot cast `y` to `Omit<{...X, ...Y, ...}, keyof Y>` because `{...}` [1] is incompatible with `{}` [2].
 [incompatible-type]
 
    rest.js:5:3
@@ -1726,4 +1744,4 @@ References:
 
 
 
-Found 97 errors
+Found 98 errors

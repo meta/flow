@@ -1,7 +1,5 @@
-// A rest that removes the props of another type parameter (`Omit<AllProps, keyof ServiceProps>`)
-// is reversed once that type parameter has evidence, as the flow-based solve reverses it once its
-// tvar has lower bounds: `AllProps` has the props of `ServiceProps` too, so the component that
-// takes `Props` fits.
+// Resolving ServiceProps from the callback return does not infer AllProps
+// through Omit. Explicit type arguments supply both types.
 import * as React from 'react';
 
 declare function connect<AllProps extends {...}, ServiceProps extends {...}>(
@@ -9,8 +7,9 @@ declare function connect<AllProps extends {...}, ServiceProps extends {...}>(
 ): (c: React.ComponentType<AllProps>) => React.ComponentType<Omit<AllProps, keyof ServiceProps>>;
 
 type Props = {title: string, description: string, ...};
+type AllProps = {...Props, location?: string, ...};
 declare function mapToProps(own: {location?: string, ...}): Props;
 declare function Banner(props: Props): React.Node;
 
-const wrap = connect(mapToProps);
-wrap(Banner); // ok
+connect(mapToProps); // ERROR: AllProps is underconstrained
+connect<AllProps, Props>(mapToProps)(Banner); // OK

@@ -2,7 +2,7 @@ function projectWithoutA<T extends {a: number, b: string}>(): Omit<T, 'a'> {
   throw 'unimplemented';
 }
 
-projectWithoutA() as {b: string}; // ERROR
+projectWithoutA() as {b: string}; // OK: `T` is its bound
 
 function actionWithDefaults<
   TArgs extends any,
@@ -42,7 +42,7 @@ function actionWithoutLiteralKey<
 }
 
 actionWithoutLiteralKey(
-  ({a, b}) => b,
+  ({a, b}) => b, // ERROR: no contextual type for the parameter
 ) as (x: {b: string}) => string;
 
 type HasB = {
@@ -50,6 +50,6 @@ type HasB = {
   b: number,
 };
 
-declare function acceptsOmit<T>(value: Omit<T, 'b'>): void; // error: T is not known to be an object
+declare function acceptsOmit<T>(value: Omit<T, 'b'>): void;
 
 acceptsOmit<HasB>({a: 'x'});

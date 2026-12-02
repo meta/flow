@@ -24,7 +24,7 @@ declare const mixedIntersectionValue: MixedIntersectionValue;
 mixedIntersectionValue as FlowWideValue; // OK: intersection slices join strictness
 
 declare const superAccumulatedValue: SuperAccumulatedValue;
-superAccumulatedValue as FlowWideValue; // OK: superclass slices join strictness
+superAccumulatedValue as FlowWideValue; // ERROR: `keyof` of a Flow interface omits inherited properties
 
 <FlowComponent {...flowNarrowValue} />; // OK: config and default-props slices join strictness
 

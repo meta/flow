@@ -252,7 +252,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------- class_operations.js:21:3
 
-Cannot get `o[a]` because property `[symbol]` is missing in `interface {x: boolean; [symbol]: string}` [1].
+Cannot get `o[a]` because property `[symbol]` is missing in `interface {x: C["x"]; [symbol]: C[unique symbol]}` [1].
 [prop-missing]
 
    class_operations.js:21:3
@@ -828,7 +828,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- omit.js:12:3
 
-Cannot get `o[Keys.a]` because property `[a]` is missing in `{x: boolean, [b]: string}` [1]. [prop-missing]
+Cannot get `o[Keys.a]` because property `[a]` is missing in `{x: T["x"], [b]: T[unique symbol]}` [1]. [prop-missing]
 
    omit.js:12:3
    12| o[Keys.a]; // ERROR: [a] removed

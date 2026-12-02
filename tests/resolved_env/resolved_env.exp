@@ -924,8 +924,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:23:11
 
-Cannot return array literal because in index `0`: inexact `{...}` [1] is incompatible with exact `{}` [2].
-[incompatible-exact]
+Cannot return array literal because in index `0`: `{...}` [1] is incompatible with `{}` [2]. [incompatible-type]
 
    tparams.js:23:11
    23|   return [o, p];
