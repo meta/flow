@@ -821,9 +821,25 @@
           {
             "declaration": {
               "body": {
-                "body": [
+                "callProperties": [],
+                "exact": false,
+                "indexers": [],
+                "internalSlots": [],
+                "loc": {
+                  "end": {
+                    "column": 67,
+                    "line": 9
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 22,
+                    "line": 9
+                  }
+                },
+                "properties": [
                   {
-                    "computed": false,
+                    "abstract": false,
+                    "init": null,
                     "key": {
                       "loc": {
                         "end": {
@@ -845,9 +861,10 @@
                       "type": "Identifier",
                       "typeAnnotation": null
                     },
+                    "kind": "init",
                     "loc": {
                       "end": {
-                        "column": 38,
+                        "column": 37,
                         "line": 9
                       },
                       "source": null,
@@ -856,15 +873,16 @@
                         "line": 9
                       }
                     },
+                    "method": false,
                     "optional": false,
+                    "proto": false,
                     "range": [
                       309,
-                      323
+                      322
                     ],
                     "static": false,
-                    "tsAccessibility": null,
-                    "type": "PropertyDefinition",
-                    "typeAnnotation": {
+                    "type": "ObjectTypeProperty",
+                    "value": {
                       "loc": {
                         "end": {
                           "column": 37,
@@ -872,39 +890,21 @@
                         },
                         "source": null,
                         "start": {
-                          "column": 29,
+                          "column": 31,
                           "line": 9
                         }
                       },
                       "range": [
-                        314,
+                        316,
                         322
                       ],
-                      "type": "TypeAnnotation",
-                      "typeAnnotation": {
-                        "loc": {
-                          "end": {
-                            "column": 37,
-                            "line": 9
-                          },
-                          "source": null,
-                          "start": {
-                            "column": 31,
-                            "line": 9
-                          }
-                        },
-                        "range": [
-                          316,
-                          322
-                        ],
-                        "type": "NumberTypeAnnotation"
-                      }
+                      "type": "NumberTypeAnnotation"
                     },
-                    "value": null,
                     "variance": null
                   },
                   {
-                    "computed": false,
+                    "abstract": false,
+                    "init": null,
                     "key": {
                       "loc": {
                         "end": {
@@ -926,6 +926,7 @@
                       "type": "Identifier",
                       "typeAnnotation": null
                     },
+                    "kind": "init",
                     "loc": {
                       "end": {
                         "column": 64,
@@ -937,13 +938,15 @@
                         "line": 9
                       }
                     },
+                    "method": true,
                     "optional": false,
+                    "proto": false,
                     "range": [
                       324,
                       349
                     ],
                     "static": false,
-                    "type": "DeclareMethodDefinition",
+                    "type": "ObjectTypeProperty",
                     "value": {
                       "loc": {
                         "end": {
@@ -952,32 +955,27 @@
                         },
                         "source": null,
                         "start": {
-                          "column": 45,
+                          "column": 39,
                           "line": 9
                         }
                       },
-                      "range": [
-                        330,
-                        349
-                      ],
-                      "type": "TypeAnnotation",
-                      "typeAnnotation": {
-                        "loc": {
-                          "end": {
-                            "column": 64,
-                            "line": 9
+                      "params": [
+                        {
+                          "loc": {
+                            "end": {
+                              "column": 55,
+                              "line": 9
+                            },
+                            "source": null,
+                            "start": {
+                              "column": 46,
+                              "line": 9
+                            }
                           },
-                          "source": null,
-                          "start": {
-                            "column": 45,
-                            "line": 9
-                          }
-                        },
-                        "params": [
-                          {
+                          "name": {
                             "loc": {
                               "end": {
-                                "column": 55,
+                                "column": 47,
                                 "line": 9
                               },
                               "source": null,
@@ -986,101 +984,78 @@
                                 "line": 9
                               }
                             },
-                            "name": {
-                              "loc": {
-                                "end": {
-                                  "column": 47,
-                                  "line": 9
-                                },
-                                "source": null,
-                                "start": {
-                                  "column": 46,
-                                  "line": 9
-                                }
-                              },
-                              "name": "s",
-                              "optional": false,
-                              "range": [
-                                331,
-                                332
-                              ],
-                              "type": "Identifier",
-                              "typeAnnotation": null
-                            },
+                            "name": "s",
                             "optional": false,
                             "range": [
                               331,
+                              332
+                            ],
+                            "type": "Identifier",
+                            "typeAnnotation": null
+                          },
+                          "optional": false,
+                          "range": [
+                            331,
+                            340
+                          ],
+                          "type": "FunctionTypeParam",
+                          "typeAnnotation": {
+                            "loc": {
+                              "end": {
+                                "column": 55,
+                                "line": 9
+                              },
+                              "source": null,
+                              "start": {
+                                "column": 49,
+                                "line": 9
+                              }
+                            },
+                            "range": [
+                              334,
                               340
                             ],
-                            "type": "FunctionTypeParam",
-                            "typeAnnotation": {
-                              "loc": {
-                                "end": {
-                                  "column": 55,
-                                  "line": 9
-                                },
-                                "source": null,
-                                "start": {
-                                  "column": 49,
-                                  "line": 9
-                                }
-                              },
-                              "range": [
-                                334,
-                                340
-                              ],
-                              "type": "StringTypeAnnotation"
-                            }
+                            "type": "StringTypeAnnotation"
                           }
-                        ],
+                        }
+                      ],
+                      "range": [
+                        324,
+                        349
+                      ],
+                      "rest": null,
+                      "returnType": {
+                        "loc": {
+                          "end": {
+                            "column": 64,
+                            "line": 9
+                          },
+                          "source": null,
+                          "start": {
+                            "column": 58,
+                            "line": 9
+                          }
+                        },
                         "range": [
-                          330,
+                          343,
                           349
                         ],
-                        "rest": null,
-                        "returnType": {
-                          "loc": {
-                            "end": {
-                              "column": 64,
-                              "line": 9
-                            },
-                            "source": null,
-                            "start": {
-                              "column": 58,
-                              "line": 9
-                            }
-                          },
-                          "range": [
-                            343,
-                            349
-                          ],
-                          "type": "NumberTypeAnnotation"
-                        },
-                        "this": null,
-                        "type": "FunctionTypeAnnotation",
-                        "typeParameters": null
-                      }
-                    }
+                        "type": "NumberTypeAnnotation"
+                      },
+                      "this": null,
+                      "type": "FunctionTypeAnnotation",
+                      "typeParameters": null
+                    },
+                    "variance": null
                   }
                 ],
-                "loc": {
-                  "end": {
-                    "column": 67,
-                    "line": 9
-                  },
-                  "source": null,
-                  "start": {
-                    "column": 22,
-                    "line": 9
-                  }
-                },
                 "range": [
                   307,
                   352
                 ],
-                "type": "ClassBody"
+                "type": "ObjectTypeAnnotation"
               },
-              "decorators": [],
+              "extends": [],
               "id": {
                 "loc": {
                   "end": {
@@ -1114,16 +1089,15 @@
                   "line": 9
                 }
               },
+              "mixins": [],
               "range": [
                 294,
                 352
               ],
-              "superClass": null,
-              "superTypeArguments": null,
-              "type": "ClassDeclaration",
+              "type": "DeclareClass",
               "typeParameters": null
             },
-            "exportKind": "value",
+            "default": false,
             "loc": {
               "end": {
                 "column": 67,
@@ -1141,15 +1115,31 @@
             ],
             "source": null,
             "specifiers": [],
-            "type": "ExportNamedDeclaration"
+            "type": "DeclareExportDeclaration"
           },
           {
             "declaration": {
               "abstract": true,
               "body": {
-                "body": [
+                "callProperties": [],
+                "exact": false,
+                "indexers": [],
+                "internalSlots": [],
+                "loc": {
+                  "end": {
+                    "column": 57,
+                    "line": 10
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 29,
+                    "line": 10
+                  }
+                },
+                "properties": [
                   {
-                    "computed": false,
+                    "abstract": true,
+                    "init": null,
                     "key": {
                       "loc": {
                         "end": {
@@ -1171,9 +1161,10 @@
                       "type": "Identifier",
                       "typeAnnotation": null
                     },
+                    "kind": "init",
                     "loc": {
                       "end": {
-                        "column": 55,
+                        "column": 54,
                         "line": 10
                       },
                       "source": null,
@@ -1182,27 +1173,31 @@
                         "line": 10
                       }
                     },
+                    "method": true,
+                    "optional": false,
+                    "proto": false,
                     "range": [
                       384,
-                      408
+                      407
                     ],
-                    "type": "AbstractMethodDefinition",
+                    "static": false,
+                    "type": "ObjectTypeProperty",
                     "value": {
                       "loc": {
                         "end": {
-                          "column": 48,
+                          "column": 54,
                           "line": 10
                         },
                         "source": null,
                         "start": {
-                          "column": 46,
+                          "column": 31,
                           "line": 10
                         }
                       },
                       "params": [],
                       "range": [
-                        399,
-                        401
+                        384,
+                        407
                       ],
                       "rest": null,
                       "returnType": {
@@ -1226,27 +1221,17 @@
                       "this": null,
                       "type": "FunctionTypeAnnotation",
                       "typeParameters": null
-                    }
+                    },
+                    "variance": null
                   }
                 ],
-                "loc": {
-                  "end": {
-                    "column": 57,
-                    "line": 10
-                  },
-                  "source": null,
-                  "start": {
-                    "column": 29,
-                    "line": 10
-                  }
-                },
                 "range": [
                   382,
                   410
                 ],
-                "type": "ClassBody"
+                "type": "ObjectTypeAnnotation"
               },
-              "decorators": [],
+              "extends": [],
               "id": {
                 "loc": {
                   "end": {
@@ -1280,16 +1265,15 @@
                   "line": 10
                 }
               },
+              "mixins": [],
               "range": [
                 362,
                 410
               ],
-              "superClass": null,
-              "superTypeArguments": null,
-              "type": "ClassDeclaration",
+              "type": "DeclareClass",
               "typeParameters": null
             },
-            "exportKind": "value",
+            "default": false,
             "loc": {
               "end": {
                 "column": 57,
@@ -1307,7 +1291,7 @@
             ],
             "source": null,
             "specifiers": [],
-            "type": "ExportNamedDeclaration"
+            "type": "DeclareExportDeclaration"
           },
           {
             "declaration": {

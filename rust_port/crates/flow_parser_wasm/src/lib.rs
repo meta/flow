@@ -1113,17 +1113,19 @@ mod tests {
     #[test]
     fn declare_methods_serialize_accessibility() {
         for filename in ["test.ts", "test.tsx", "test.mts", "test.cts", "test.d.ts"] {
+            // A class in a `.d.ts` file is a declared class, whose methods are object type properties.
+            let kind = if filename == "test.d.ts" {
+                NodeKind::ObjectTypeProperty
+            } else {
+                NodeKind::DeclareMethodDefinition
+            };
             for accessibility in [Some("private"), Some("protected"), Some("public"), None] {
                 let modifier = accessibility.unwrap_or("");
                 for method in ["m(x: number): void;", "m?<T>(x: T): T;"] {
                     let source = format!("class C {{ {modifier} {method} }}");
                     let buffers = parse_and_serialize_with_filename(&source, filename);
                     assert_eq!(
-                        optional_string_prop(
-                            &buffers,
-                            NodeKind::DeclareMethodDefinition,
-                            "tsAccessibility",
-                        ),
+                        optional_string_prop(&buffers, kind, "tsAccessibility"),
                         accessibility,
                         "{filename}: {source}",
                     );
@@ -1142,15 +1144,11 @@ mod tests {
                 let source = format!("export class C {{ {accessibility} {method} }}");
                 let buffers = parse_and_serialize_with_filename(&source, "test.d.ts");
                 assert_eq!(
-                    string_prop(
-                        &buffers,
-                        NodeKind::DeclareMethodDefinition,
-                        "tsAccessibility"
-                    ),
+                    string_prop(&buffers, NodeKind::ObjectTypeProperty, "tsAccessibility"),
                     accessibility,
                 );
                 assert_eq!(
-                    string_prop(&buffers, NodeKind::DeclareMethodDefinition, "kind"),
+                    string_prop(&buffers, NodeKind::ObjectTypeProperty, "kind"),
                     kind,
                 );
             }

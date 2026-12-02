@@ -187,9 +187,9 @@ Cannot call `WithConstructor` because `(x: string) => void` [1] requires another
                            ^^^^^^^^^^^^^^^
 
 References:
-   declare_constructors.d.ts:2:14
+   declare_constructors.d.ts:2:3
     2|   constructor(x: string);
-                    ^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- use_declare_methods.js:31:25
@@ -203,15 +203,15 @@ Cannot call `WithOverloadedConstructor` because: [incompatible-type]
                                ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   declare_constructors.d.ts:6:14
+   declare_constructors.d.ts:6:3
     6|   constructor(x: string);
-                    ^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^^^^^^^^ [1]
    use_declare_methods.js:31:21
    31| const badOverCtor = new WithOverloadedConstructor(); // ERROR: missing argument (both overloads require one)
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   declare_constructors.d.ts:7:14
+   declare_constructors.d.ts:7:3
     7|   constructor(x: number);
-                    ^^^^^^^^^^^ [3]
+         ^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- use_declare_methods.js:36:21

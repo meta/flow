@@ -1,381 +1,988 @@
 {
-  "type":"Program",
-  "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":17,"column":0}},
-  "range":[0,337],
-  "body":[
+  "body": [
     {
-      "type":"ExportNamedDeclaration",
-      "loc":{"source":null,"start":{"line":2,"column":0},"end":{"line":4,"column":1}},
-      "range":[54,97],
-      "declaration":{
-        "type":"ClassDeclaration",
-        "loc":{"source":null,"start":{"line":2,"column":7},"end":{"line":4,"column":1}},
-        "range":[61,97],
-        "id":{
-          "type":"Identifier",
-          "loc":{"source":null,"start":{"line":2,"column":13},"end":{"line":2,"column":14}},
-          "range":[67,68],
-          "name":"A",
-          "typeAnnotation":null,
-          "optional":false
-        },
-        "body":{
-          "type":"ClassBody",
-          "loc":{"source":null,"start":{"line":2,"column":15},"end":{"line":4,"column":1}},
-          "range":[69,97],
-          "body":[
+      "declaration": {
+        "body": {
+          "callProperties": [],
+          "exact": false,
+          "indexers": [],
+          "internalSlots": [],
+          "loc": {
+            "end": {
+              "column": 1,
+              "line": 4
+            },
+            "source": null,
+            "start": {
+              "column": 15,
+              "line": 2
+            }
+          },
+          "properties": [
             {
-              "type":"DeclareMethodDefinition",
-              "loc":{"source":null,"start":{"line":3,"column":2},"end":{"line":3,"column":24}},
-              "range":[73,95],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":3,"column":2},"end":{"line":3,"column":13}},
-                "range":[73,84],
-                "name":"constructor",
-                "typeAnnotation":null,
-                "optional":false
+              "abstract": false,
+              "init": null,
+              "key": {
+                "loc": {
+                  "end": {
+                    "column": 13,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 3
+                  }
+                },
+                "name": "constructor",
+                "optional": false,
+                "range": [
+                  73,
+                  84
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
               },
-              "value":{
-                "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":3,"column":13},"end":{"line":3,"column":24}},
-                "range":[84,95],
-                "typeAnnotation":{
-                  "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":3,"column":13},"end":{"line":3,"column":24}},
-                  "range":[84,95],
-                  "params":[
-                    {
-                      "type":"FunctionTypeParam",
-                      "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":23}},
-                      "range":[85,94],
-                      "name":{
-                        "type":"Identifier",
-                        "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":15}},
-                        "range":[85,86],
-                        "name":"x",
-                        "typeAnnotation":null,
-                        "optional":false
-                      },
-                      "typeAnnotation":{
-                        "type":"NumberTypeAnnotation",
-                        "loc":{"source":null,"start":{"line":3,"column":17},"end":{"line":3,"column":23}},
-                        "range":[88,94]
-                      },
-                      "optional":false
-                    }
-                  ],
-                  "returnType":null,
-                  "rest":null,
-                  "typeParameters":null,
-                  "this":null
+              "kind": "init",
+              "loc": {
+                "end": {
+                  "column": 24,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 3
                 }
               },
-              "static":false,
-              "optional":false,
-              "computed":false
+              "method": true,
+              "optional": false,
+              "proto": false,
+              "range": [
+                73,
+                95
+              ],
+              "static": false,
+              "type": "ObjectTypeProperty",
+              "value": {
+                "loc": {
+                  "end": {
+                    "column": 24,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 3
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 23,
+                        "line": 3
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 14,
+                        "line": 3
+                      }
+                    },
+                    "name": {
+                      "loc": {
+                        "end": {
+                          "column": 15,
+                          "line": 3
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 14,
+                          "line": 3
+                        }
+                      },
+                      "name": "x",
+                      "optional": false,
+                      "range": [
+                        85,
+                        86
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "optional": false,
+                    "range": [
+                      85,
+                      94
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 23,
+                          "line": 3
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 17,
+                          "line": 3
+                        }
+                      },
+                      "range": [
+                        88,
+                        94
+                      ],
+                      "type": "NumberTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  73,
+                  95
+                ],
+                "rest": null,
+                "returnType": null,
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              },
+              "variance": null
             }
-          ]
+          ],
+          "range": [
+            69,
+            97
+          ],
+          "type": "ObjectTypeAnnotation"
         },
-        "typeParameters":null,
-        "superClass":null,
-        "superTypeArguments":null,
-        "implements":[],
-        "decorators":[]
+        "extends": [],
+        "id": {
+          "loc": {
+            "end": {
+              "column": 14,
+              "line": 2
+            },
+            "source": null,
+            "start": {
+              "column": 13,
+              "line": 2
+            }
+          },
+          "name": "A",
+          "optional": false,
+          "range": [
+            67,
+            68
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "implements": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 7,
+            "line": 2
+          }
+        },
+        "mixins": [],
+        "range": [
+          61,
+          97
+        ],
+        "type": "DeclareClass",
+        "typeParameters": null
       },
-      "specifiers":[],
-      "source":null,
-      "exportKind":"value"
+      "default": false,
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 2
+        }
+      },
+      "range": [
+        54,
+        97
+      ],
+      "source": null,
+      "specifiers": [],
+      "type": "DeclareExportDeclaration"
     },
     {
-      "type":"ExportNamedDeclaration",
-      "loc":{"source":null,"start":{"line":7,"column":0},"end":{"line":10,"column":1}},
-      "range":[155,218],
-      "declaration":{
-        "type":"ClassDeclaration",
-        "loc":{"source":null,"start":{"line":7,"column":7},"end":{"line":10,"column":1}},
-        "range":[162,218],
-        "id":{
-          "type":"Identifier",
-          "loc":{"source":null,"start":{"line":7,"column":13},"end":{"line":7,"column":14}},
-          "range":[168,169],
-          "name":"B",
-          "typeAnnotation":null,
-          "optional":false
-        },
-        "body":{
-          "type":"ClassBody",
-          "loc":{"source":null,"start":{"line":7,"column":15},"end":{"line":10,"column":1}},
-          "range":[170,218],
-          "body":[
+      "declaration": {
+        "body": {
+          "callProperties": [],
+          "exact": false,
+          "indexers": [],
+          "internalSlots": [],
+          "loc": {
+            "end": {
+              "column": 1,
+              "line": 10
+            },
+            "source": null,
+            "start": {
+              "column": 15,
+              "line": 7
+            }
+          },
+          "properties": [
             {
-              "type":"DeclareMethodDefinition",
-              "loc":{"source":null,"start":{"line":8,"column":2},"end":{"line":8,"column":21}},
-              "range":[174,193],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":8,"column":2},"end":{"line":8,"column":7}},
-                "range":[174,179],
-                "name":"meth1",
-                "typeAnnotation":null,
-                "optional":false
+              "abstract": false,
+              "init": null,
+              "key": {
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 8
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 8
+                  }
+                },
+                "name": "meth1",
+                "optional": false,
+                "range": [
+                  174,
+                  179
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
               },
-              "value":{
-                "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":8,"column":7},"end":{"line":8,"column":21}},
-                "range":[179,193],
-                "typeAnnotation":{
-                  "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":8,"column":7},"end":{"line":8,"column":21}},
-                  "range":[179,193],
-                  "params":[
-                    {
-                      "type":"FunctionTypeParam",
-                      "loc":{"source":null,"start":{"line":8,"column":8},"end":{"line":8,"column":20}},
-                      "range":[180,192],
-                      "name":{
-                        "type":"Identifier",
-                        "loc":{"source":null,"start":{"line":8,"column":8},"end":{"line":8,"column":12}},
-                        "range":[180,184],
-                        "name":"node",
-                        "typeAnnotation":null,
-                        "optional":false
-                      },
-                      "typeAnnotation":{
-                        "type":"StringTypeAnnotation",
-                        "loc":{"source":null,"start":{"line":8,"column":14},"end":{"line":8,"column":20}},
-                        "range":[186,192]
-                      },
-                      "optional":false
-                    }
-                  ],
-                  "returnType":null,
-                  "rest":null,
-                  "typeParameters":null,
-                  "this":null
+              "kind": "init",
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 8
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 8
                 }
               },
-              "static":false,
-              "optional":false,
-              "computed":false
+              "method": true,
+              "optional": false,
+              "proto": false,
+              "range": [
+                174,
+                193
+              ],
+              "static": false,
+              "type": "ObjectTypeProperty",
+              "value": {
+                "loc": {
+                  "end": {
+                    "column": 21,
+                    "line": 8
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 8
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 8
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 8,
+                        "line": 8
+                      }
+                    },
+                    "name": {
+                      "loc": {
+                        "end": {
+                          "column": 12,
+                          "line": 8
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 8,
+                          "line": 8
+                        }
+                      },
+                      "name": "node",
+                      "optional": false,
+                      "range": [
+                        180,
+                        184
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "optional": false,
+                    "range": [
+                      180,
+                      192
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 20,
+                          "line": 8
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 14,
+                          "line": 8
+                        }
+                      },
+                      "range": [
+                        186,
+                        192
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  174,
+                  193
+                ],
+                "rest": null,
+                "returnType": null,
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              },
+              "variance": null
             },
             {
-              "type":"DeclareMethodDefinition",
-              "loc":{"source":null,"start":{"line":9,"column":2},"end":{"line":9,"column":21}},
-              "range":[197,216],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":9,"column":2},"end":{"line":9,"column":7}},
-                "range":[197,202],
-                "name":"meth2",
-                "typeAnnotation":null,
-                "optional":false
+              "abstract": false,
+              "init": null,
+              "key": {
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 9
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 9
+                  }
+                },
+                "name": "meth2",
+                "optional": false,
+                "range": [
+                  197,
+                  202
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
               },
-              "value":{
-                "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":9,"column":7},"end":{"line":9,"column":21}},
-                "range":[202,216],
-                "typeAnnotation":{
-                  "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":9,"column":7},"end":{"line":9,"column":21}},
-                  "range":[202,216],
-                  "params":[
-                    {
-                      "type":"FunctionTypeParam",
-                      "loc":{"source":null,"start":{"line":9,"column":8},"end":{"line":9,"column":20}},
-                      "range":[203,215],
-                      "name":{
-                        "type":"Identifier",
-                        "loc":{"source":null,"start":{"line":9,"column":8},"end":{"line":9,"column":12}},
-                        "range":[203,207],
-                        "name":"node",
-                        "typeAnnotation":null,
-                        "optional":false
-                      },
-                      "typeAnnotation":{
-                        "type":"NumberTypeAnnotation",
-                        "loc":{"source":null,"start":{"line":9,"column":14},"end":{"line":9,"column":20}},
-                        "range":[209,215]
-                      },
-                      "optional":false
-                    }
-                  ],
-                  "returnType":null,
-                  "rest":null,
-                  "typeParameters":null,
-                  "this":null
+              "kind": "init",
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 9
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 9
                 }
               },
-              "static":false,
-              "optional":false,
-              "computed":false
+              "method": true,
+              "optional": false,
+              "proto": false,
+              "range": [
+                197,
+                216
+              ],
+              "static": false,
+              "type": "ObjectTypeProperty",
+              "value": {
+                "loc": {
+                  "end": {
+                    "column": 21,
+                    "line": 9
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 9
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 9
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 8,
+                        "line": 9
+                      }
+                    },
+                    "name": {
+                      "loc": {
+                        "end": {
+                          "column": 12,
+                          "line": 9
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 8,
+                          "line": 9
+                        }
+                      },
+                      "name": "node",
+                      "optional": false,
+                      "range": [
+                        203,
+                        207
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "optional": false,
+                    "range": [
+                      203,
+                      215
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 20,
+                          "line": 9
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 14,
+                          "line": 9
+                        }
+                      },
+                      "range": [
+                        209,
+                        215
+                      ],
+                      "type": "NumberTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  197,
+                  216
+                ],
+                "rest": null,
+                "returnType": null,
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              },
+              "variance": null
             }
-          ]
+          ],
+          "range": [
+            170,
+            218
+          ],
+          "type": "ObjectTypeAnnotation"
         },
-        "typeParameters":null,
-        "superClass":null,
-        "superTypeArguments":null,
-        "implements":[],
-        "decorators":[]
+        "extends": [],
+        "id": {
+          "loc": {
+            "end": {
+              "column": 14,
+              "line": 7
+            },
+            "source": null,
+            "start": {
+              "column": 13,
+              "line": 7
+            }
+          },
+          "name": "B",
+          "optional": false,
+          "range": [
+            168,
+            169
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "implements": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 10
+          },
+          "source": null,
+          "start": {
+            "column": 7,
+            "line": 7
+          }
+        },
+        "mixins": [],
+        "range": [
+          162,
+          218
+        ],
+        "type": "DeclareClass",
+        "typeParameters": null
       },
-      "specifiers":[],
-      "source":null,
-      "exportKind":"value"
+      "default": false,
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 10
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 7
+        }
+      },
+      "range": [
+        155,
+        218
+      ],
+      "source": null,
+      "specifiers": [],
+      "type": "DeclareExportDeclaration"
     },
     {
-      "type":"ExportNamedDeclaration",
-      "loc":{"source":null,"start":{"line":13,"column":0},"end":{"line":16,"column":1}},
-      "range":[274,336],
-      "declaration":{
-        "type":"ClassDeclaration",
-        "loc":{"source":null,"start":{"line":13,"column":7},"end":{"line":16,"column":1}},
-        "range":[281,336],
-        "id":{
-          "type":"Identifier",
-          "loc":{"source":null,"start":{"line":13,"column":13},"end":{"line":13,"column":14}},
-          "range":[287,288],
-          "name":"C",
-          "typeAnnotation":null,
-          "optional":false
-        },
-        "body":{
-          "type":"ClassBody",
-          "loc":{"source":null,"start":{"line":13,"column":15},"end":{"line":16,"column":1}},
-          "range":[289,336],
-          "body":[
+      "declaration": {
+        "body": {
+          "callProperties": [],
+          "exact": false,
+          "indexers": [],
+          "internalSlots": [],
+          "loc": {
+            "end": {
+              "column": 1,
+              "line": 16
+            },
+            "source": null,
+            "start": {
+              "column": 15,
+              "line": 13
+            }
+          },
+          "properties": [
             {
-              "type":"DeclareMethodDefinition",
-              "loc":{"source":null,"start":{"line":14,"column":2},"end":{"line":14,"column":21}},
-              "range":[293,312],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":14,"column":2},"end":{"line":14,"column":7}},
-                "range":[293,298],
-                "name":"meth1",
-                "typeAnnotation":null,
-                "optional":false
+              "abstract": false,
+              "init": null,
+              "key": {
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 14
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 14
+                  }
+                },
+                "name": "meth1",
+                "optional": false,
+                "range": [
+                  293,
+                  298
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
               },
-              "value":{
-                "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":14,"column":7},"end":{"line":14,"column":21}},
-                "range":[298,312],
-                "typeAnnotation":{
-                  "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":14,"column":7},"end":{"line":14,"column":21}},
-                  "range":[298,312],
-                  "params":[
-                    {
-                      "type":"FunctionTypeParam",
-                      "loc":{"source":null,"start":{"line":14,"column":8},"end":{"line":14,"column":20}},
-                      "range":[299,311],
-                      "name":{
-                        "type":"Identifier",
-                        "loc":{"source":null,"start":{"line":14,"column":8},"end":{"line":14,"column":12}},
-                        "range":[299,303],
-                        "name":"node",
-                        "typeAnnotation":null,
-                        "optional":false
-                      },
-                      "typeAnnotation":{
-                        "type":"StringTypeAnnotation",
-                        "loc":{"source":null,"start":{"line":14,"column":14},"end":{"line":14,"column":20}},
-                        "range":[305,311]
-                      },
-                      "optional":false
-                    }
-                  ],
-                  "returnType":null,
-                  "rest":null,
-                  "typeParameters":null,
-                  "this":null
+              "kind": "init",
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 14
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 14
                 }
               },
-              "static":false,
-              "optional":false,
-              "computed":false
+              "method": true,
+              "optional": false,
+              "proto": false,
+              "range": [
+                293,
+                312
+              ],
+              "static": false,
+              "type": "ObjectTypeProperty",
+              "value": {
+                "loc": {
+                  "end": {
+                    "column": 21,
+                    "line": 14
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 14
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 14
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 8,
+                        "line": 14
+                      }
+                    },
+                    "name": {
+                      "loc": {
+                        "end": {
+                          "column": 12,
+                          "line": 14
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 8,
+                          "line": 14
+                        }
+                      },
+                      "name": "node",
+                      "optional": false,
+                      "range": [
+                        299,
+                        303
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "optional": false,
+                    "range": [
+                      299,
+                      311
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 20,
+                          "line": 14
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 14,
+                          "line": 14
+                        }
+                      },
+                      "range": [
+                        305,
+                        311
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  293,
+                  312
+                ],
+                "rest": null,
+                "returnType": null,
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              },
+              "variance": null
             },
             {
-              "type":"DeclareMethodDefinition",
-              "loc":{"source":null,"start":{"line":15,"column":2},"end":{"line":15,"column":21}},
-              "range":[315,334],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":15,"column":2},"end":{"line":15,"column":7}},
-                "range":[315,320],
-                "name":"meth2",
-                "typeAnnotation":null,
-                "optional":false
+              "abstract": false,
+              "init": null,
+              "key": {
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 15
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 15
+                  }
+                },
+                "name": "meth2",
+                "optional": false,
+                "range": [
+                  315,
+                  320
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
               },
-              "value":{
-                "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":15,"column":7},"end":{"line":15,"column":21}},
-                "range":[320,334],
-                "typeAnnotation":{
-                  "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":15,"column":7},"end":{"line":15,"column":21}},
-                  "range":[320,334],
-                  "params":[
-                    {
-                      "type":"FunctionTypeParam",
-                      "loc":{"source":null,"start":{"line":15,"column":8},"end":{"line":15,"column":20}},
-                      "range":[321,333],
-                      "name":{
-                        "type":"Identifier",
-                        "loc":{"source":null,"start":{"line":15,"column":8},"end":{"line":15,"column":12}},
-                        "range":[321,325],
-                        "name":"node",
-                        "typeAnnotation":null,
-                        "optional":false
-                      },
-                      "typeAnnotation":{
-                        "type":"NumberTypeAnnotation",
-                        "loc":{"source":null,"start":{"line":15,"column":14},"end":{"line":15,"column":20}},
-                        "range":[327,333]
-                      },
-                      "optional":false
-                    }
-                  ],
-                  "returnType":null,
-                  "rest":null,
-                  "typeParameters":null,
-                  "this":null
+              "kind": "init",
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 15
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 15
                 }
               },
-              "static":false,
-              "optional":false,
-              "computed":false
+              "method": true,
+              "optional": false,
+              "proto": false,
+              "range": [
+                315,
+                334
+              ],
+              "static": false,
+              "type": "ObjectTypeProperty",
+              "value": {
+                "loc": {
+                  "end": {
+                    "column": 21,
+                    "line": 15
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 2,
+                    "line": 15
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 15
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 8,
+                        "line": 15
+                      }
+                    },
+                    "name": {
+                      "loc": {
+                        "end": {
+                          "column": 12,
+                          "line": 15
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 8,
+                          "line": 15
+                        }
+                      },
+                      "name": "node",
+                      "optional": false,
+                      "range": [
+                        321,
+                        325
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "optional": false,
+                    "range": [
+                      321,
+                      333
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 20,
+                          "line": 15
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 14,
+                          "line": 15
+                        }
+                      },
+                      "range": [
+                        327,
+                        333
+                      ],
+                      "type": "NumberTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  315,
+                  334
+                ],
+                "rest": null,
+                "returnType": null,
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              },
+              "variance": null
             }
-          ]
+          ],
+          "range": [
+            289,
+            336
+          ],
+          "type": "ObjectTypeAnnotation"
         },
-        "typeParameters":null,
-        "superClass":null,
-        "superTypeArguments":null,
-        "implements":[],
-        "decorators":[]
+        "extends": [],
+        "id": {
+          "loc": {
+            "end": {
+              "column": 14,
+              "line": 13
+            },
+            "source": null,
+            "start": {
+              "column": 13,
+              "line": 13
+            }
+          },
+          "name": "C",
+          "optional": false,
+          "range": [
+            287,
+            288
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "implements": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 16
+          },
+          "source": null,
+          "start": {
+            "column": 7,
+            "line": 13
+          }
+        },
+        "mixins": [],
+        "range": [
+          281,
+          336
+        ],
+        "type": "DeclareClass",
+        "typeParameters": null
       },
-      "specifiers":[],
-      "source":null,
-      "exportKind":"value"
+      "default": false,
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 16
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 13
+        }
+      },
+      "range": [
+        274,
+        336
+      ],
+      "source": null,
+      "specifiers": [],
+      "type": "DeclareExportDeclaration"
     }
   ],
-  "comments":[
+  "comments": [
     {
-      "type":"Line",
-      "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":1,"column":53}},
-      "range":[0,53],
-      "value":" Constructor without return type in ambient context"
+      "loc": {
+        "end": {
+          "column": 53,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        53
+      ],
+      "type": "Line",
+      "value": " Constructor without return type in ambient context"
     },
     {
-      "type":"Line",
-      "loc":{"source":null,"start":{"line":6,"column":0},"end":{"line":6,"column":55}},
-      "range":[99,154],
-      "value":" Methods without return type in .d.ts, semi separator"
+      "loc": {
+        "end": {
+          "column": 55,
+          "line": 6
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 6
+        }
+      },
+      "range": [
+        99,
+        154
+      ],
+      "type": "Line",
+      "value": " Methods without return type in .d.ts, semi separator"
     },
     {
-      "type":"Line",
-      "loc":{"source":null,"start":{"line":12,"column":0},"end":{"line":12,"column":53}},
-      "range":[220,273],
-      "value":" Methods without return type in .d.ts, no separator"
+      "loc": {
+        "end": {
+          "column": 53,
+          "line": 12
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 12
+        }
+      },
+      "range": [
+        220,
+        273
+      ],
+      "type": "Line",
+      "value": " Methods without return type in .d.ts, no separator"
     }
-  ]
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 17
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    337
+  ],
+  "type": "Program"
 }

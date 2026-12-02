@@ -2,10 +2,25 @@
   "body": [
     {
       "body": {
-        "body": [
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 3
+          },
+          "source": null,
+          "start": {
+            "column": 8,
+            "line": 1
+          }
+        },
+        "properties": [
           {
-            "computed": false,
-            "definite": true,
+            "abstract": false,
+            "init": null,
             "key": {
               "loc": {
                 "end": {
@@ -27,9 +42,10 @@
               "type": "Identifier",
               "typeAnnotation": null
             },
+            "kind": "init",
             "loc": {
               "end": {
-                "column": 13,
+                "column": 3,
                 "line": 2
               },
               "source": null,
@@ -38,15 +54,64 @@
                 "line": 2
               }
             },
+            "method": false,
             "optional": false,
+            "proto": false,
             "range": [
               12,
-              23
+              13
             ],
             "static": false,
-            "tsAccessibility": null,
-            "type": "PropertyDefinition",
-            "typeAnnotation": {
+            "type": "ObjectTypeProperty",
+            "value": null,
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 4,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 3,
+                  "line": 2
+                }
+              },
+              "name": "",
+              "optional": false,
+              "range": [
+                13,
+                14
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 12,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 3,
+                "line": 2
+              }
+            },
+            "method": false,
+            "optional": false,
+            "proto": false,
+            "range": [
+              13,
+              22
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
               "loc": {
                 "end": {
                   "column": 12,
@@ -54,56 +119,26 @@
                 },
                 "source": null,
                 "start": {
-                  "column": 4,
+                  "column": 6,
                   "line": 2
                 }
               },
               "range": [
-                14,
+                16,
                 22
               ],
-              "type": "TypeAnnotation",
-              "typeAnnotation": {
-                "loc": {
-                  "end": {
-                    "column": 12,
-                    "line": 2
-                  },
-                  "source": null,
-                  "start": {
-                    "column": 6,
-                    "line": 2
-                  }
-                },
-                "range": [
-                  16,
-                  22
-                ],
-                "type": "NumberTypeAnnotation"
-              }
+              "type": "NumberTypeAnnotation"
             },
-            "value": null,
             "variance": null
           }
         ],
-        "loc": {
-          "end": {
-            "column": 1,
-            "line": 3
-          },
-          "source": null,
-          "start": {
-            "column": 8,
-            "line": 1
-          }
-        },
         "range": [
           8,
           25
         ],
-        "type": "ClassBody"
+        "type": "ObjectTypeAnnotation"
       },
-      "decorators": [],
+      "extends": [],
       "id": {
         "loc": {
           "end": {
@@ -137,13 +172,12 @@
           "line": 1
         }
       },
+      "mixins": [],
       "range": [
         0,
         25
       ],
-      "superClass": null,
-      "superTypeArguments": null,
-      "type": "ClassDeclaration",
+      "type": "DeclareClass",
       "typeParameters": null
     }
   ],
@@ -161,7 +195,21 @@
           "line": 2
         }
       },
-      "message": "A definite assignment assertion `!` is not permitted in this context. It cannot be used on a `declare`, `static` or `abstract` field, in a declaration file, or in a `declare module` or `declare namespace` body."
+      "message": "Unexpected token `!`, expected the token `,`"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 4,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 3,
+          "line": 2
+        }
+      },
+      "message": "Unexpected token `!`, expected an identifier"
     }
   ],
   "loc": {

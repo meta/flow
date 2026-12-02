@@ -1792,11 +1792,14 @@ fn declare_class_helper(
 
 fn declare_class_statement(
     env: &mut ParserEnv,
+    declare: bool,
     abstract_: bool,
 ) -> Result<statement::Statement<Loc, Loc>, Rollback> {
     let (loc, s) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
-        expect::token(env, TokenKind::TDeclare)?;
+        if declare {
+            expect::token(env, TokenKind::TDeclare)?;
+        }
         if abstract_ {
             expect::identifier(env, "abstract")?;
         }
@@ -2452,9 +2455,9 @@ fn declare(
     let current_token_is_import = peek::token(env) == &TokenKind::TImport;
     // Eventually, just emit a wrapper AST node
     match peek::declaration_after_declare(env) {
-        TokenKind::TClass => declare_class_statement(env, false),
+        TokenKind::TClass => declare_class_statement(env, true, false),
         TokenKind::TIdentifier { raw, .. } if raw == "abstract" => {
-            declare_class_statement(env, true)
+            declare_class_statement(env, true, true)
         }
         TokenKind::TConst => declare_const_or_enum(env),
         TokenKind::TEnum if parse_enums => declare_enum(env, false),
@@ -5155,6 +5158,15 @@ fn parse_statement_list_item(
         _ => {
             if peek::is_function(env) || peek::is_hook(env) {
                 declaration_parser::parse_function(env)
+            } else if peek::is_class(env)
+                && env.is_ts()
+                && in_ambient_context
+                && decorators.is_empty()
+                && peek::token(env) != &TokenKind::TAt
+            {
+                // Like TypeScript, a class in an ambient context is a declared class.
+                let abstract_ = peek::token(env) != &TokenKind::TClass;
+                declare_class_statement(env, false, abstract_)
             } else if peek::is_class(env) {
                 object_parser::class_declaration(env, decorators)
             } else if peek::is_record(env) {

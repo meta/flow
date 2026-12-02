@@ -318,7 +318,7 @@ describe('TypeScript-compatible syntax', () => {
 
   test('class indexers are class members', () => {
     const [indexed] = parse('export class Indexed {[key: string]: number;}', {
-      sourceFilename: 'definition.d.ts',
+      sourceFilename: 'definition.js.flow',
     }).body;
     if (indexed.type !== 'ExportNamedDeclaration') {
       throw new Error('expected an exported class declaration');
@@ -420,7 +420,7 @@ describe('TypeScript-compatible syntax', () => {
   test('parameter properties', () => {
     const [declaration] = parse(
       'class C { constructor(public value: number) {} }',
-      {sourceFilename: 'definition.d.ts'},
+      {sourceFilename: 'definition.ts'},
     ).body;
     if (declaration.type !== 'ClassDeclaration') {
       throw new Error('expected a class declaration');
@@ -477,7 +477,7 @@ describe('TypeScript-compatible syntax', () => {
 
   test('declare method definitions', () => {
     const [declaration] = parse('class C { method(): void; }', {
-      sourceFilename: 'definition.d.ts',
+      sourceFilename: 'definition.js.flow',
     }).body;
     if (declaration.type !== 'ClassDeclaration') {
       throw new Error('expected a class declaration');
@@ -534,15 +534,17 @@ describe('TypeScript-compatible syntax', () => {
       {sourceFilename: 'definition.d.ts'},
     ).body;
     if (
-      declaration.type !== 'ExportNamedDeclaration' ||
-      declaration.declaration?.type !== 'ClassDeclaration'
+      declaration.type !== 'DeclareExportDeclaration' ||
+      declaration.declaration?.type !== 'DeclareClass'
     ) {
-      throw new Error('expected an exported class declaration');
+      throw new Error('expected an exported declare class');
     }
-    const methods = declaration.declaration.body.body;
-    expect(methods.every(isDeclareMethodDefinition)).toBe(true);
+    const methods = declaration.declaration.body.properties;
+    expect(methods.every(method => method.type === 'ObjectTypeProperty')).toBe(
+      true,
+    );
     expect(methods).toMatchObject([
-      {tsAccessibility: 'private'},
+      {tsAccessibility: 'private', key: {name: 'constructor'}},
       {tsAccessibility: 'private'},
       {tsAccessibility: 'protected'},
       {tsAccessibility: 'public'},
@@ -554,9 +556,11 @@ describe('TypeScript-compatible syntax', () => {
       {tsAccessibility: 'protected', kind: 'set'},
       {tsAccessibility: 'public', kind: 'get'},
       {tsAccessibility: 'public', kind: 'set'},
-      {optional: false, override: false, static: false, computed: false},
+      {optional: false, static: false},
     ]);
     expect(methods[12]).not.toHaveProperty('tsAccessibility');
+    expect(methods[12]).not.toHaveProperty('override');
+    expect(methods[12]).not.toHaveProperty('computed');
   });
 
   test('declare export namespace specifiers', () => {
