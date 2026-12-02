@@ -2744,7 +2744,11 @@ pub(crate) mod scope {
         mut id: ScopeId,
         name: &FlowSmolStr,
         loc: &Loc,
-    ) -> Option<(&'a ConditionalTypeExtends<'arena, 'ast>, ImpliedBound)> {
+    ) -> Option<(
+        ScopeId,
+        &'a ConditionalTypeExtends<'arena, 'ast>,
+        ImpliedBound,
+    )> {
         loop {
             match scopes.get(id) {
                 Scope::Global { .. }
@@ -2755,7 +2759,9 @@ pub(crate) mod scope {
                 Scope::Lexical { parent, .. } => id = *parent,
                 Scope::ConditionalTypeExtends(cond_scope) => {
                     return match cond_scope.infer_type_names.get(name) {
-                        Some((l, implied_bound)) if l == loc => Some((cond_scope, *implied_bound)),
+                        Some((l, implied_bound)) if l == loc => {
+                            Some((id, cond_scope, *implied_bound))
+                        }
                         _ => None,
                     };
                 }
@@ -10776,7 +10782,7 @@ fn infer_type<'arena, 'ast>(
     let name = &t.tparam.name.name;
     match scope::scope_of_infer_name(scopes, scope, name, tp_loc) {
         None => Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(loc)))),
-        Some((infer_scope, implied_bound)) => {
+        Some((infer_scope_id, infer_scope, implied_bound)) => {
             let name_loc = if let Some(name_loc) = infer_scope
                 .infer_tparams
                 .iter()
@@ -10787,7 +10793,9 @@ fn infer_type<'arena, 'ast>(
             } else {
                 let tp = infer_tparam(opts, scope, scopes, tbls, xs, &t.tparam, implied_bound);
                 let name_loc = tp.name_loc.dupe();
-                if let scope::Scope::ConditionalTypeExtends(cond_scope) = scopes.get_mut(scope) {
+                if let scope::Scope::ConditionalTypeExtends(cond_scope) =
+                    scopes.get_mut(infer_scope_id)
+                {
                     cond_scope.infer_tparams.push(tp);
                 }
                 name_loc
