@@ -495,9 +495,9 @@ Cannot cast `foo[Symbol.iterator]` to `boolean` because `Iterator<number, any, a
       ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   iterator.js:2:15
-   2|   @@iterator: Iterator<number>,
-                    ^^^^^^^^^^^^^^^^ [1]
+   iterator.js:2:22
+   2|   [Symbol.iterator]: Iterator<number>,
+                           ^^^^^^^^^^^^^^^^ [1]
    iterator.js:6:25
    6| foo[Symbol.iterator] as boolean; // Error
                               ^^^^^^^ [2]

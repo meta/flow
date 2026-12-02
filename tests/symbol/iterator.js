@@ -1,5 +1,5 @@
 declare const foo: {
-  @@iterator: Iterator<number>,
+  [Symbol.iterator]: Iterator<number>,
 };
 
 foo[Symbol.iterator] as Iterator<number>; // OK

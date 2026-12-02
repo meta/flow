@@ -3,3 +3,4 @@ lib.d.ts
 
 [options]
 all=true
+builtin_lib=core-only

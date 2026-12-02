@@ -45,10 +45,10 @@ function testSet2(set: Set<any>): void {
   }
 }
 
-declare const funky1: {@@iterator(): $Iterator<string, number, boolean>};
-declare const funky2: {@@iterator(): $Iterator<() => {}, empty, unknown>};
-declare const funky3: {@@iterator(): $Iterator<?typeof funky2, unknown, void>};
-declare const funky4: {@@iterator(): $Iterator<void, null, void>};
+declare const funky1: {[Symbol.iterator](): $Iterator<string, number, boolean>};
+declare const funky2: {[Symbol.iterator](): $Iterator<() => {}, empty, unknown>};
+declare const funky3: {[Symbol.iterator](): $Iterator<?typeof funky2, unknown, void>};
+declare const funky4: {[Symbol.iterator](): $Iterator<void, null, void>};
 function* funky() {
   yield 0;
   yield true;

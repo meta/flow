@@ -153,13 +153,13 @@ Error --------------------------------------------------------------------------
 `new String(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
    test.js:63:5
-   63| [..."hello"] as Array<number>; // ERROR
-           ^^^^^^^ [1]
+    63| [..."hello"] as Array<number>; // ERROR
+            ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/prelude.js:62:11
-   62| interface Iterable<out Yield,out Return=void,in Next=void> {
-                 ^^^^^^^^ [2]
+   <BUILTINS>/misc.js:283:11
+   283| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:70:30

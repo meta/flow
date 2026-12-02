@@ -19,15 +19,11 @@ declare class Boolean {}
 
 declare class Number {}
 
-declare class String {
-  @@iterator(): Iterator<string>;
-}
+declare class String {}
 
 declare class RegExp {}
 
-declare class ReadonlyArray<out T> {
-  @@iterator(): Iterator<T>;
-}
+declare class ReadonlyArray<out T> {}
 type $ReadOnlyArray<out T> = ReadonlyArray<T>;
 declare class Array<T> extends ReadonlyArray<T> {
   constructor(arrayLength?: number): void;
@@ -53,38 +49,26 @@ declare var Promise: PromiseConstructor;
 
 // Iterable/Iterator/Generator
 
-interface Iterator<out Yield,out Return=void,in Next=void> {
-  @@iterator(): Iterator<Yield,Return,Next>;
-}
+interface Iterator<out Yield,out Return=void,in Next=void> {}
 type $IteratorProtocol<out Yield,out Return=void,in Next=void> = Iterator<Yield,Return,Next>;
 type $Iterator<out Yield,out Return,in Next> = Iterator<Yield,Return,Next>;
 
-interface Iterable<out Yield,out Return=void,in Next=void> {
-  @@iterator(): Iterator<Yield,Return,Next>;
-}
+interface Iterable<out Yield,out Return=void,in Next=void> {}
 type $Iterable<out Yield,out Return,in Next> = Iterable<Yield,Return,Next>;
 
-interface Generator<out Yield,out Return,in Next> {
-  @@iterator(): Iterator<Yield,Return,Next>;
-}
+interface Generator<out Yield,out Return,in Next> {}
 
 declare function $iterate<T>(p: Iterable<T>): T;
 
 // Async Iterable/Iterator/Generator
 
-interface AsyncIterator<out Yield,out Return=void,in Next=void> {
-  @@asyncIterator(): AsyncIterator<Yield,Return,Next>;
-}
+interface AsyncIterator<out Yield,out Return=void,in Next=void> {}
 type $AsyncIterator<out Yield,out Return,in Next> = AsyncIterator<Yield,Return,Next>;
 
-interface AsyncIterable<out Yield,out Return=void,in Next=void> {
-  @@asyncIterator(): AsyncIterator<Yield,Return,Next>;
-}
+interface AsyncIterable<out Yield,out Return=void,in Next=void> {}
 type $AsyncIterable<out Yield,out Return,in Next> = AsyncIterable<Yield,Return,Next>;
 
-interface AsyncGenerator<out Yield,out Return,in Next> {
-  @@asyncIterator(): AsyncIterator<Yield,Return,Next>;
-}
+interface AsyncGenerator<out Yield,out Return,in Next> {}
 
 /* Type used internally for inferring the type of the yield delegate */
 type $IterableOrAsyncIterableInternal<Input, out Yield, out Return, in Next> =

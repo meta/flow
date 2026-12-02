@@ -63,13 +63,13 @@ Error --------------------------------------------------------------------------
 Cannot get `React.unstable_AsyncMode` because property `unstable_AsyncMode` is missing in `{}` [1]. [prop-missing]
 
    B.js:4:34
-     4| const AsyncMode: boolean = React.unstable_AsyncMode;
-                                         ^^^^^^^^^^^^^^^^^^
+    4| const AsyncMode: boolean = React.unstable_AsyncMode;
+                                        ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/prelude.js:106:16
-   106| declare module 'react' {
-                       ^^^^^^^ [1]
+   <BUILTINS>/prelude.js:90:16
+   90| declare module 'react' {
+                      ^^^^^^^ [1]
 
 
 

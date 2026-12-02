@@ -4,23 +4,23 @@
 // Implicit_instantiation.instantiate_poly_with_subst_map
 
 interface $Iterator_<out Yield,out Return,in Next> {
-  @@iterator(): $Iterator_<Yield,Return,Next>;
+  [Symbol.iterator](): $Iterator_<Yield,Return,Next>;
 }
 
 type Iterator_<out T> = $Iterator_<T,void,void>;
 
 interface $Iterable_<out Yield,out Return,in Next> {
-  @@iterator(): $Iterator<Yield,Return,Next>;
+  [Symbol.iterator](): $Iterator<Yield,Return,Next>;
 }
 
 type Iterable_<out T> = $Iterable_<T,void,void>;
 
 declare class $CustomReadOnlyMap<K, out V> {
-  @@iterator(): Iterator_<[K, V]>;
+  [Symbol.iterator](): Iterator_<[K, V]>;
 }
 
 declare class Map<K, V> extends $CustomReadOnlyMap<K, V> {
-  @@iterator(): Iterator_<[K, V]>;
+  [Symbol.iterator](): Iterator_<[K, V]>;
   constructor(iterable: Iterable_<[K, V]>): void;
 }
 

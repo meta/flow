@@ -34,14 +34,14 @@ Static members cannot reference class type parameter `T`. [cannot-resolve-name]
                                              ^
 
 
-Error --------------------------------------------------------------------------------- new_map_perf_regression.js:19:31
+Error --------------------------------------------------------------------------------- new_map_perf_regression.js:19:38
 
 Cannot use `V` [1] in an input/output position because `V` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   new_map_perf_regression.js:19:31
-   19|   @@iterator(): Iterator_<[K, V]>;
-                                     ^
+   new_map_perf_regression.js:19:38
+   19|   [Symbol.iterator](): Iterator_<[K, V]>;
+                                            ^
 
 References:
    new_map_perf_regression.js:18:41

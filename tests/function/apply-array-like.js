@@ -5,7 +5,7 @@ function test(this: interface {length: number}, a: string, b: string): number {
 test.apply("", "foo"); // ERROR
 declare class MyArrayLike<T> {
   readonly [index: number]: T;
-  @@iterator(): Iterator<T>;
+  [Symbol.iterator](): Iterator<T>;
   length: number;
 }
 var x = new MyArrayLike<string>();

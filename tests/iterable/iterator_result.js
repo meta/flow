@@ -2,7 +2,7 @@
 
 function makeIterator1(coin_flip: () => boolean ): $IteratorProtocol<string> {
   return {
-    "@@iterator"() { return makeIterator1(coin_flip); },
+    [Symbol.iterator]() { return makeIterator1(coin_flip); },
     next(): IteratorResult<string, void> {
       var done = coin_flip();
       if (!done) {
@@ -16,7 +16,7 @@ function makeIterator1(coin_flip: () => boolean ): $IteratorProtocol<string> {
 
 function makeIterator2(coin_flip: () => boolean ): $IteratorProtocol<string> {
   return {
-    "@@iterator"() { return makeIterator2(coin_flip); },
+    [Symbol.iterator]() { return makeIterator2(coin_flip); },
     next(): IteratorResult<string, void> {
       var done = coin_flip();
       if (done) { // Whoops, made a mistake and forgot to negate done

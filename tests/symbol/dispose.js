@@ -1,6 +1,6 @@
 declare const foo: {
-  @@dispose: void,
-  @@asyncDispose: Promise<void>,
+  [Symbol.dispose]: void,
+  [Symbol.asyncDispose]: Promise<void>,
 };
 
 foo[Symbol.dispose] as void; // OK
