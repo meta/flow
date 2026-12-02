@@ -66,8 +66,8 @@ Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>`
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:299:30
-   299| interface IteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:294:30
+   294| interface IteratorObject<out T, out TReturn, in TNext> {}
                                      ^ [1]
    filter.js:15:58
     15| declare const iteratorWithNullableValues: IteratorObject<?number>;
@@ -87,8 +87,8 @@ Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>`
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:299:30
-   299| interface IteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:294:30
+   294| interface IteratorObject<out T, out TReturn, in TNext> {}
                                      ^ [1]
    filter.js:15:58
     15| declare const iteratorWithNullableValues: IteratorObject<?number>;
@@ -108,8 +108,8 @@ Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>`
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:299:30
-   299| interface IteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:294:30
+   294| interface IteratorObject<out T, out TReturn, in TNext> {}
                                      ^ [1]
    filter.js:15:58
     15| declare const iteratorWithNullableValues: IteratorObject<?number>;
@@ -129,8 +129,8 @@ Cannot cast `iteratorWithNullableValues.filter(...)` to `IteratorObject<number>`
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:299:30
-   299| interface IteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:294:30
+   294| interface IteratorObject<out T, out TReturn, in TNext> {}
                                      ^ [1]
    filter.js:15:58
     15| declare const iteratorWithNullableValues: IteratorObject<?number>;

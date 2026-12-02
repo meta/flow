@@ -2077,12 +2077,8 @@ fn print_name_as_indexer(
     token: &str,
     name: &str,
 ) -> String {
-    if let Some(symbol) = name.strip_prefix("@@") {
-        format!("Symbol.{symbol}")
-    } else {
-        let opts = gen_layout_options(layout_options, token);
-        js_layout_generator::quote_string(opts.single_quotes, name)
-    }
+    let opts = gen_layout_options(layout_options, token);
+    js_layout_generator::quote_string(opts.single_quotes, name)
 }
 
 fn print_name_as_indexer_with_edit_locs(

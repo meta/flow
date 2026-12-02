@@ -209,8 +209,8 @@ In the indexer property's key: unique symbol [1] is incompatible with `string` [
                              ^
 
 References:
-   <BUILTINS>/misc.js:275:11
-   275| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [1]
    misc.js:5:20
      5| export const c = {['a' + 'b']: 42};

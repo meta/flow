@@ -2758,11 +2758,39 @@ Flags: --lsp
   "command":{
     "arguments":[
       "textDocument/completion",
+      "bracket syntax member",
+      {
+        "ac_type":"Acmem",
+        "completion":"'@@iterator'",
+        "index":0,
+        "session_requests":null,
+        "token":null,
+        "typed_length":null
+      }
+    ],
+    "command":"log:<PLACEHOLDER_PROJECT_URL>",
+    "title":""
+  },
+  "detail":"Iterator<number>",
+  "insertTextFormat":1,
+  "kind":6,
+  "label":"'@@iterator'",
+  "labelDetails":{"detail":": Iterator<number>"},
+  "sortText":"00000000000000000000",
+  "textEdit":{
+    "newText":"'@@iterator'",
+    "range":{"end":{"character":4,"line":3},"start":{"character":4,"line":3}}
+  }
+}
+{
+  "command":{
+    "arguments":[
+      "textDocument/completion",
       "local value identifier",
       {
         "ac_type":"Acmem",
         "completion":"bar",
-        "index":0,
+        "index":1,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2790,7 +2818,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"foo",
-        "index":1,
+        "index":2,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2807,34 +2835,6 @@ Flags: --lsp
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"foo",
-    "range":{"end":{"character":4,"line":3},"start":{"character":4,"line":3}}
-  }
-}
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "bracket syntax member",
-      {
-        "ac_type":"Acmem",
-        "completion":"Symbol.iterator",
-        "index":2,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"Iterator<number>",
-  "insertTextFormat":1,
-  "kind":6,
-  "label":"Symbol.iterator",
-  "labelDetails":{"detail":": Iterator<number>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"Symbol.iterator",
     "range":{"end":{"character":4,"line":3},"start":{"character":4,"line":3}}
   }
 }
@@ -2901,11 +2901,39 @@ Flags: --lsp
   "command":{
     "arguments":[
       "textDocument/completion",
+      "bracket syntax member",
+      {
+        "ac_type":"Acmem",
+        "completion":"'@@asyncIterator'",
+        "index":0,
+        "session_requests":null,
+        "token":null,
+        "typed_length":null
+      }
+    ],
+    "command":"log:<PLACEHOLDER_PROJECT_URL>",
+    "title":""
+  },
+  "detail":"AsyncIterator<number>",
+  "insertTextFormat":1,
+  "kind":6,
+  "label":"'@@asyncIterator'",
+  "labelDetails":{"detail":": AsyncIterator<number>"},
+  "sortText":"00000000000000000000",
+  "textEdit":{
+    "newText":"'@@asyncIterator'",
+    "range":{"end":{"character":4,"line":7},"start":{"character":4,"line":7}}
+  }
+}
+{
+  "command":{
+    "arguments":[
+      "textDocument/completion",
       "local value identifier",
       {
         "ac_type":"Acmem",
         "completion":"bar",
-        "index":0,
+        "index":1,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2933,7 +2961,7 @@ Flags: --lsp
       {
         "ac_type":"Acmem",
         "completion":"foo",
-        "index":1,
+        "index":2,
         "session_requests":null,
         "token":null,
         "typed_length":null
@@ -2950,34 +2978,6 @@ Flags: --lsp
   "sortText":"00000000000000000000",
   "textEdit":{
     "newText":"foo",
-    "range":{"end":{"character":4,"line":7},"start":{"character":4,"line":7}}
-  }
-}
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "bracket syntax member",
-      {
-        "ac_type":"Acmem",
-        "completion":"Symbol.asyncIterator",
-        "index":2,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"AsyncIterator<number>",
-  "insertTextFormat":1,
-  "kind":6,
-  "label":"Symbol.asyncIterator",
-  "labelDetails":{"detail":": AsyncIterator<number>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"Symbol.asyncIterator",
     "range":{"end":{"character":4,"line":7},"start":{"character":4,"line":7}}
   }
 }

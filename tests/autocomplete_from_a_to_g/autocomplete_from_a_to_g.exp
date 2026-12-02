@@ -59,9 +59,9 @@ dispose.js:4:5
 Flags: --pretty
 {
   "result":[
+    {"name":"'@@dispose'","type":"void"},
     {"name":"bar","type":"{\"@@asyncDispose\": Promise<void>}"},
-    {"name":"foo","type":"{\"@@dispose\": void}"},
-    {"name":"Symbol.dispose","type":"void"}
+    {"name":"foo","type":"{\"@@dispose\": void}"}
   ]
 }
 
@@ -69,9 +69,9 @@ dispose.js:8:5
 Flags: --pretty
 {
   "result":[
+    {"name":"'@@asyncDispose'","type":"Promise<void>"},
     {"name":"bar","type":"{\"@@asyncDispose\": Promise<void>}"},
-    {"name":"foo","type":"{\"@@dispose\": void}"},
-    {"name":"Symbol.asyncDispose","type":"Promise<void>"}
+    {"name":"foo","type":"{\"@@dispose\": void}"}
   ]
 }
 

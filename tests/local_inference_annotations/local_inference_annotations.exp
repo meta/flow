@@ -56,8 +56,8 @@ Cannot call `f` because property `[iterator]` is missing in `{...}` [1] but exis
                ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:275:11
-   275| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -564,8 +564,8 @@ Property `[iterator]` is missing in `{...}` [1] but exists in
                          ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:275:11
-   275| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

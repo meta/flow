@@ -87,8 +87,8 @@ Cannot cast `gen()` to `AsyncIteratorObject<number, number, boolean>` because in
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:245:42
-   245| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:240:42
+   240| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
                                                  ^^^^^^^ [1]
    iterator_object.js:1:47
      1| async function* gen(): AsyncGenerator<number, string, boolean> {

@@ -470,10 +470,10 @@ upper_bounds_6.js:5:5
 Flags: --pretty
 {
   "result":[
+    {"name":"'@@iterator'","type":"any"},
     {"name":"'foo.bar'","type":"boolean"},
     {"name":"bar","type":"string"},
-    {"name":"foo","type":"number"},
-    {"name":"Symbol.iterator","type":"any"}
+    {"name":"foo","type":"number"}
   ]
 }
 

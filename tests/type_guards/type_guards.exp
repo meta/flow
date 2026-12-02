@@ -1725,8 +1725,8 @@ Error --------------------------------------------------------------------------
                                          ^^^^^^^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:247:11
-   247| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:242:11
+   242| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
 
 
@@ -1740,8 +1740,8 @@ Error --------------------------------------------------------------------------
                                          ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:275:11
-   275| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -1755,8 +1755,8 @@ Cannot return `(typeof x) == "number"` because `Generator<empty, boolean, empty>
                  ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:247:11
-   247| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:242:11
+   242| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
    invalid.js:19:34
     19| function *generator(x: unknown): x is number { // error

@@ -44,8 +44,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:273:24
-   273| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:268:24
+   268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
@@ -78,8 +78,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:273:24
-   273| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:268:24
+   268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:28:29
     28|     let x = new Map(['foo', 123]); // error
@@ -111,8 +111,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:273:24
-   273| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:268:24
+   268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:29:44
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -144,8 +144,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:273:24
-   273| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:268:24
+   268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:29:51
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
