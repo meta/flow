@@ -10,13 +10,13 @@
 import * as React from 'react';
 
 component Panel(
-  header: React.Node,
+  header as headerContent: React.Node,
   children: React.Node,
   footer as footerContent?: React.Node,
 ) {
   return (
     <section className="panel">
-      <header>{header}</header>
+      <header>{headerContent}</header>
       <div className="panel-body">{children}</div>
       {footerContent != null && <footer>{footerContent}</footer>}
     </section>
