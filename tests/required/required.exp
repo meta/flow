@@ -220,14 +220,6 @@ References:
                                  ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:36:21
-
-Cannot instantiate `Required<number>` [1] because `number` [1] is not an object. [not-an-object]
-
-   36| type Err = Required<number>; // ERROR
-                           ^^^^^^ [1]
-
-
 Error ----------------------------------------------------------------------------------------------------- test.js:51:2
 
 Cannot cast object literal to `Required<IFace>` because properties `x` and `y` are missing in object literal [1] but
@@ -410,4 +402,4 @@ Cannot get `x.w` because property `w` is not readable. [cannot-read]
 
 
 
-Found 28 errors
+Found 27 errors

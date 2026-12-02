@@ -93,9 +93,9 @@ declare const writeOnlyObj: Readonly<WriteOnlyObj>;
 writeOnlyObj.p = 42; // Should error!
 writeOnlyObj.p as number // OK
 
-// Invalid usage
+// Readonly of a primitive
 type readOnlyNum = Readonly<number>;
-42 as readOnlyNum; // Should error!
+42 as readOnlyNum; // OK, as in TypeScript: Readonly of a primitive is the primitive
 
 // $ReadOnly preserves literal-ness
 declare function create<S>(obj: S): Readonly<S>;

@@ -181,60 +181,12 @@ Cannot assign `"b"` to `x[0]` because read-only arrays cannot be written to. [ca
       ^^^^
 
 
-Error -------------------------------------------------------------------------------------------------- invalid.js:2:29
-
-Cannot make this type read-only because `string` [1] is not an object, array, or tuple. [not-an-object]
-
-   2|   declare const x: Readonly<string>; // ERROR
-                                  ^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------------- invalid.js:5:29
-
-Cannot make this type read-only because `boolean` [1] is not an object, array, or tuple. [not-an-object]
-
-   5|   declare const x: Readonly<boolean>; // ERROR
-                                  ^^^^^^^ [1]
-
-
 Error -------------------------------------------------------------------------------------------------- invalid.js:8:29
 
 Cannot make this type read-only because `() => void` [1] is not an object, array, or tuple. [not-an-object]
 
    8|   declare const x: Readonly<() => void>; // ERROR
                                   ^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- invalid.js:12:29
-
-Cannot make this type read-only because `number` [1] is not an object, array, or tuple. [not-an-object]
-
-   12|   declare const x: Readonly<Primitive>; // ERROR
-                                   ^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- invalid.js:12:29
-
-Cannot make this type read-only because `string` [1] is not an object, array, or tuple. [not-an-object]
-
-   12|   declare const x: Readonly<Primitive>; // ERROR
-                                   ^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- invalid.js:15:28
-
-Cannot instantiate `Partial<number>` [1] because `number` [1] is not an object. [not-an-object]
-
-   15|   declare const x: Partial<number>; // ERROR: still requires an object
-                                  ^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- invalid.js:16:29
-
-Cannot instantiate `Required<number>` [1] because `number` [1] is not an object. [not-an-object]
-
-   16|   declare const y: Required<number>; // ERROR: still requires an object
-                                   ^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------------ test.js:4:5
@@ -443,13 +395,5 @@ Cannot assign `42` to `writeOnlyObj.p` because property `p` is not writable. [ca
                     ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:97:29
 
-Cannot make this type read-only because `number` [1] is not an object, array, or tuple. [not-an-object]
-
-   97| type readOnlyNum = Readonly<number>;
-                                   ^^^^^^ [1]
-
-
-
-Found 46 errors
+Found 39 errors

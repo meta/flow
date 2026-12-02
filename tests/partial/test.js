@@ -31,8 +31,8 @@ type PMaybeFooAndBar = Partial<?Foo & {z : string}>;
 let q : PMaybeFooAndBar = {x : "", z : ""};
 let q2 : PMaybeFooAndBar = {x : 3}; // error
 
-type Err = Partial<number> // error
-3 as Err;
+type PartialNumber = Partial<number> // OK, as in TypeScript: Partial of a primitive is the primitive
+3 as PartialNumber;
 
 interface IFace {
     x : string,

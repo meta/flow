@@ -398,6 +398,49 @@ fn is_type_operation(tool: &object::Tool) -> bool {
     )
 }
 
+/// The operations that are homomorphic mapped types in TypeScript (`Readonly`, `Partial`,
+/// `Required` and `{[K in keyof T]: ...}`), with the generic operation each records.
+fn homomorphic_mapping_op_kind(tool: &object::Tool) -> Option<flow_common::subst_name::OpKind> {
+    match tool {
+        object::Tool::ReadOnly => Some(flow_common::subst_name::OpKind::ReadOnly),
+        object::Tool::Partial => Some(flow_common::subst_name::OpKind::Partial),
+        object::Tool::Required => Some(flow_common::subst_name::OpKind::Required),
+        object::Tool::ObjectMap(
+            deref!(ObjectToolObjectMapData {
+                selected_keys_opt: None,
+                ..
+            }),
+        ) => Some(flow_common::subst_name::OpKind::MappedObject),
+        _ => None,
+    }
+}
+
+/// The types a homomorphic mapped type gives back unchanged in TypeScript.
+fn is_primitive(t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::DefT(_, def_t) => matches!(
+            def_t.deref(),
+            DefTInner::NumGeneralT(_)
+                | DefTInner::StrGeneralT(_)
+                | DefTInner::BoolGeneralT
+                | DefTInner::BigIntGeneralT(_)
+                | DefTInner::SingletonNumT { .. }
+                | DefTInner::SingletonStrT { .. }
+                | DefTInner::SingletonBoolT { .. }
+                | DefTInner::SingletonBigIntT { .. }
+                | DefTInner::NumericStrKeyT(_)
+                | DefTInner::SymbolT
+                | DefTInner::UniqueSymbolT(_)
+                | DefTInner::EnumValueT(_)
+                | DefTInner::NullT
+                | DefTInner::VoidT
+                | DefTInner::TsVoidT
+        ),
+        TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => true,
+        _ => false,
+    }
+}
+
 /// Spreading a record is allowed; every other object type operation on a record is banned.
 fn record_banned_type_util_op(tool: &object::Tool) -> Option<RecordBannedTypeUtilOp> {
     match tool {
@@ -2502,6 +2545,15 @@ fn resolve_with_env<'cx, A>(
         }
         loop_generic(cx, t, flow_typing_generics::spread_empty())
     };
+    // A homomorphic mapped type of a primitive is that primitive, as in TypeScript. It keeps
+    // the generics of its operand as the mapping does for an object.
+    if matches!(resolve_tool, object::Resolve::Next)
+        && let Some(kind) = homomorphic_mapping_op_kind(tool)
+        && is_primitive(&t)
+    {
+        let reason = type_util::reason_of_t(&t).dupe();
+        return return_(cx, use_op, wrap_generics(reason, kind, t_generic_id, t));
+    }
     match t.deref() {
         // An `ExactObjectType` has the props of its inexact upper bound, but is exact.
         TypeInner::NominalT { nominal_type, .. }
@@ -3045,6 +3097,27 @@ fn resolve_with_env<'cx, A>(
             let members_filtered =
                 flow_typing_visitors::type_mapper::union_flatten(cx, rep.members_iter().duped());
             match resolve_tool {
+                // A homomorphic mapped type distributes over a union, as in TypeScript.
+                object::Resolve::Next
+                    if homomorphic_mapping_op_kind(tool).is_some()
+                        && !members_filtered.is_empty() =>
+                {
+                    let outputs = members_filtered
+                        .iter()
+                        .map(|t| {
+                            recurse(
+                                cx,
+                                env,
+                                use_op.dupe(),
+                                reason,
+                                object::ResolveTool::Resolve(object::Resolve::Next),
+                                tool,
+                                t.dupe(),
+                            )
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    return Ok(join_outputs(cx, reason, outputs));
+                }
                 // A union that is a member of an intersection being resolved: each of its members
                 // goes on with the intersection.
                 object::Resolve::List0(_, object::Join(_, object::JoinOp::And))

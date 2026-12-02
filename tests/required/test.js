@@ -32,9 +32,9 @@ undefined as Required<?A>; // OK
 null as Required<?A>; // OK
 ({x: 1, y: 1}) as Required<?A>; // OK
 
-// Invalid
-type Err = Required<number>; // ERROR
-1 as Err;
+// Required of a primitive
+type RequiredNumber = Required<number>; // OK, as in TypeScript: Required of a primitive is the primitive
+1 as RequiredNumber;
 
 // Interface
 interface IFace {

@@ -1,0 +1,157 @@
+Error ---------------------------------------------------------------------------------------------------- import.js:5:1
+
+Cannot cast `readonlyUnionLength` to `string` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   import.js:5:1
+     5| readonlyUnionLength as string; // ERROR
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:502:22
+   502|     readonly length: number;
+                             ^^^^^^ [1]
+   import.js:5:24
+     5| readonlyUnionLength as string; // ERROR
+                               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:31:18
+
+Cannot make this type read-only because enum `E` [1] is not an object, array, or tuple. [not-an-object]
+
+   31| any_ as Readonly<typeof E>; // ERROR: an enum object is not an object, array, or tuple
+                        ^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:38:1
+
+Cannot cast `'abc'` to `Readonly<Uppercase<string>>` because `"abc"` [1] is incompatible with `Uppercase<string>` [2].
+[incompatible-type]
+
+The string literal must already be in `Uppercase` canonical form to be a member of this type.
+
+   test.js:38:1
+   38| 'abc' as Readonly<Uppercase<string>>; // ERROR
+       ^^^^^ [1]
+
+References:
+   test.js:38:19
+   38| 'abc' as Readonly<Uppercase<string>>; // ERROR
+                         ^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:45:3
+
+Cannot cast `'b'` to `Readonly<T>` because `"b"` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:45:3
+   45|   'b' as Readonly<T>; // ERROR
+         ^^^ [1]
+
+References:
+   test.js:45:19
+   45|   'b' as Readonly<T>; // ERROR
+                         ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:46:3
+
+Cannot cast `'b'` to `Partial<T>` because `"b"` [1] is incompatible with `Partial<T>` [2]. [incompatible-type]
+
+   test.js:46:3
+   46|   'b' as Partial<T>; // ERROR
+         ^^^ [1]
+
+References:
+   test.js:46:18
+   46|   'b' as Partial<T>; // ERROR
+                        ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:49:10
+
+Cannot return `t` because `string` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:49:10
+   49|   return t; // ERROR: `T` may be a branded string, which is mapped as an object
+                ^
+
+References:
+   test.js:48:40
+   48| function deferred<T extends string>(t: T): ToNumber<T> {
+                                              ^ [1]
+   test.js:48:44
+   48| function deferred<T extends string>(t: T): ToNumber<T> {
+                                                  ^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:54:18
+
+Cannot cast `any_` to `Array<number>` because `ReadonlyArray<number>` [1] is incompatible with `Array<number>` [2].
+[incompatible-type]
+
+   test.js:54:18
+   54| any_ as Readonly<Array<number>> as Array<number>; // ERROR
+                        ^^^^^^^^^^^^^ [1]
+
+References:
+   test.js:54:36
+   54| any_ as Readonly<Array<number>> as Array<number>; // ERROR
+                                          ^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:63:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either `{a?: number}` [1] is incompatible with `null` [2].
+ - Or `{a?: number}` [1] is incompatible with `void` [3].
+
+   test.js:63:10
+   63|   return x; // ERROR: may be `{a?: number}`
+                ^
+
+References:
+   test.js:62:65
+   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+                                                                       ^ [1]
+   test.js:62:70
+   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+                                                                            ^^^^ [2]
+   test.js:62:77
+   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+                                                                                   ^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:67:18
+
+Cannot make this type read-only because `string` [1] is not an object, array, or tuple. [not-an-object]
+
+   67| any_ as Readonly<string & {_b: 1}>; // ERROR
+                        ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:70:14
+
+Cannot instantiate `Pick` because `string` [1] is not an object. [not-an-object]
+
+   70| any_ as Pick<string, 'length'> as string; // ERROR
+                    ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:70:22
+
+Cannot instantiate `Pick` because in type argument `K`: property `length` is missing in `string` [1]. [incompatible-use]
+
+   test.js:70:22
+   70| any_ as Pick<string, 'length'> as string; // ERROR
+                            ^^^^^^^^
+
+References:
+   test.js:70:14
+   70| any_ as Pick<string, 'length'> as string; // ERROR
+                    ^^^^^^ [1]
+
+
+
+Found 11 errors

@@ -1,17 +1,17 @@
 {
-  declare const x: Readonly<string>; // ERROR
+  declare const x: Readonly<string>; // OK, as in TypeScript: Readonly of a primitive is the primitive
 }
 {
-  declare const x: Readonly<boolean>; // ERROR
+  declare const x: Readonly<boolean>; // OK, as in TypeScript: Readonly of a primitive is the primitive
 }
 {
   declare const x: Readonly<() => void>; // ERROR
 }
 {
   type Primitive = number | string;
-  declare const x: Readonly<Primitive>; // ERROR
+  declare const x: Readonly<Primitive>; // OK, as in TypeScript: Readonly of a primitive is the primitive
 }
 {
-  declare const x: Partial<number>; // ERROR: still requires an object
-  declare const y: Required<number>; // ERROR: still requires an object
+  declare const x: Partial<number>; // OK, as in TypeScript: Partial of a primitive is the primitive
+  declare const y: Required<number>; // OK, as in TypeScript: Required of a primitive is the primitive
 }

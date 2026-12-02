@@ -1870,37 +1870,6 @@ References:
                                      ^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- issue-9448.js:23:26
-
-Template literal type is not enabled. [unsupported-syntax]
-
-   23|     : K extends 'root' | `root.${string}` // ERROR - template literal types are unsupported
-                                ^^^^^^^^^^^^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------- issue-9448.js:56:1
-
-Cannot get `form.formState.errors.name` because: [incompatible-use]
- - Either cannot call `useForm` because `boolean` [1] is not an object.
- - Or property `name` is missing in `{root?: {[key: string]: GlobalError} & GlobalError, ...}` [2].
-
-   issue-9448.js:56:1
-   56| form.formState.errors.name?.message as ?string; // ERROR
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   issue-9448.js:47:13
-   47|   enabled?: boolean,
-                   ^^^^^^^ [1]
-   issue-9448.js:32:5
-           v
-   32| > & {
-   33|   root?: ({[key: string]: GlobalError, ...} & GlobalError),
-   34|   ...
-   35| };
-       ^ [2]
-
-
 Error ------------------------------------------------------------------------------------------------ key_mirror.js:9:1
 
 Cannot cast `o.FOO` to `"BAR"` because `"FOO"` [1] is incompatible with `"BAR"` [2]. [incompatible-type]
@@ -3163,4 +3132,4 @@ References:
 
 
 
-Found 190 errors
+Found 188 errors

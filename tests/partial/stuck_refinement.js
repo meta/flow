@@ -1,6 +1,6 @@
 // A stuck evaluation is refined through its upper bound, like a type parameter: `mixed` when it
 // has none.
-function f<T extends {a: string} | number>(x: Partial<T>, y: Partial<T>): Partial<T> {
+function f<T extends {a: string} | (() => void)>(x: Partial<T>, y: Partial<T>): Partial<T> {
   x.a; // error: `a` is missing in `Partial<T>`
   if (typeof x === 'object') {
     x.a; // error: `x` may be `null`

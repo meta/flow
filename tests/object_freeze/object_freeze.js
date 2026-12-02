@@ -10,7 +10,7 @@ const any_ = 0 as any;
 
 export const frozenObject = Object.freeze({bar: '12345'});
 export const frozenObjectWithSpread = Object.freeze({bar: '12345', ...baz});
-export const frozenNumber = Object.freeze(123); // TODO type_sig support
+export const frozenNumber = Object.freeze(123); // TODO type_sig support. The call is OK, as in TypeScript
 export const frozenSpreadAny = Object.freeze({...any_});
 export const frozenInexact = Object.freeze({...inexact});
 export const frozenNegativeNumber = Object.freeze({foo: -1});

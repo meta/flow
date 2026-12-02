@@ -20,7 +20,7 @@ type DeepRequired<T> = T extends BrowserNativeObject
 type FieldErrorsImpl<T extends FieldValues = FieldValues> = {
   [K in keyof T]?: T[K] extends BrowserNativeObject
     ? FieldError
-    : K extends 'root' | `root.${string}` // ERROR - template literal types are unsupported
+    : K extends 'root' | `root.${string}`
       ? GlobalError
       : T[K] extends {...}
         ? FieldError & FieldErrorsImpl<T[K]>
@@ -53,6 +53,6 @@ type LoginForm = {
 };
 
 const form = useForm<LoginForm>();
-form.formState.errors.name?.message as ?string; // ERROR
+form.formState.errors.name?.message as ?string; // OK
 form.formState.errors.enabled?.message as ?string; // OK
 form.formState.errors.nested?.count?.message as ?string; // OK
