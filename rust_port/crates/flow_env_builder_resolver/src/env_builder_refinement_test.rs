@@ -144,6 +144,12 @@ where
                 )
             }
             WriteLoc::FunctionThis(_) => "This(function)".to_string(),
+            WriteLoc::FunctionTypeParam(reason) => {
+                format!(
+                    "function type param at {}",
+                    reason.loc().debug_to_string(false)
+                )
+            }
             WriteLoc::GlobalThis(_) => "This(global)".to_string(),
             WriteLoc::IllegalThis(_) => "This(illegal)".to_string(),
             WriteLoc::ClassInstanceThis(_) => "This(instance)".to_string(),

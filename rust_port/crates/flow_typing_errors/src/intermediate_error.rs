@@ -10162,6 +10162,13 @@ where
                              the place of the one this annotation names.",
                         ),
                     ]),
+                    TypeofParamShadowedTypeParam => friendly::Message(vec![
+                        code("typeof"),
+                        text(
+                            " of a parameter is not supported where a type parameter that the \
+                             parameter's type refers to is shadowed.",
+                        ),
+                    ]),
                     UniqueSymbolLoopBinding => friendly::Message(vec![
                         text("A loop binding whose type is "),
                         code("unique symbol"),

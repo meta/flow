@@ -36,6 +36,9 @@ pub enum Kind {
     DeclaredClass,
     DeclaredNamespace,
     Parameter,
+    /// A labeled parameter of a function type, as `x` in `(x: T, y: typeof x) => void`. The
+    /// conversion of the function type writes it.
+    FunctionTypeParameter,
     CatchParameter,
     Import {
         /// Set for `import * as X`, which binds a namespace: `X.Y` can reach a

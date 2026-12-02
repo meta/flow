@@ -304,7 +304,8 @@ pub trait NormalizerInput {
         t: Type,
     ) -> Result<A, Error>;
 
-    /// Reduce mapped type property and key expressions before normalizing their bodies.
+    /// Reduce mapped type property and key expressions before normalizing their bodies, and
+    /// instantiate a polymorphic value applied to as many type arguments as it has parameters.
     fn typeapp<'cx, A>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
@@ -321,12 +322,14 @@ pub trait NormalizerInput {
             Some(TypeInner::DefT(_, def_t))
                 if let DefTInner::PolyT(
                     deref!(PolyTData {
-                        kind: PolyTKind::MappedType,
+                        kind,
                         tparams,
                         t_out,
                         ..
                     }),
-                ) = def_t.deref() =>
+                ) = def_t.deref()
+                    && (*kind == PolyTKind::MappedType
+                        || (from_value && tparams.len() == targs.len())) =>
             {
                 if tparams.len() != targs.len() {
                     return Err(terr(

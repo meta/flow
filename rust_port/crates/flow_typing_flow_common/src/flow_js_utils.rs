@@ -21,6 +21,7 @@ use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::code_desc_of_expression;
+use flow_common::subst_name::SubstName;
 use flow_common_utils::utils_js;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -7082,6 +7083,57 @@ pub mod copy_type_exports_t_kit {
         );
         Ok(())
     }
+}
+
+/// A parameter of type `t` as a type-position read of it sees it, when `t` mentions any of the
+/// type parameters `tparams` in scope where the parameter is bound: polymorphic over them, as a
+/// parameter of a generic function signature is, so that the read can instantiate it with the
+/// type parameters of the same names there and substituting those reaches `t`. Returns it and the
+/// type parameters it is over, or `None` when `t` mentions none of them.
+pub fn param_type_view<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    tparams: &FlowOrdMap<SubstName, Type>,
+) -> Option<(Type, Rc<[(SubstName, Type)]>)> {
+    use flow_typing_type::type_::PolyTKind;
+    use flow_typing_type::type_::TypeParamInner;
+    use flow_typing_type::type_::mixed_t;
+    use flow_typing_type::type_::poly;
+
+    let mentioned: Vec<(SubstName, Type)> = crate::type_subst::free_var_finder(cx, None, t)
+        .into_iter()
+        .filter_map(|name| Some((name.dupe(), tparams.get(&name)?.dupe())))
+        .collect();
+    let poly_tparams = Vec1::try_from_vec(
+        mentioned
+            .iter()
+            .map(|(name, generic)| {
+                TypeParam::new(TypeParamInner {
+                    reason: reason_of_t(generic).dupe(),
+                    name: name.dupe(),
+                    bound: mixed_t::why(reason_of_t(generic).dupe()),
+                    polarity: None,
+                    default: None,
+                    is_this: false,
+                    is_const: false,
+                    recursive: false,
+                })
+            })
+            .collect(),
+    )
+    .ok()?;
+    let poly = type_util::poly_type(
+        poly::Id::generate_id(),
+        type_util::loc_of_t(t).dupe(),
+        poly_tparams,
+        t.dupe(),
+        cx.type_strictness_kind(),
+        PolyTKind::Regular,
+    );
+    // A walk of a type that reads the parameter stops at the type variable, so it visits the
+    // parameter's type once however often it is read.
+    let poly = flow_typing_tvar::mk_fully_resolved(cx, reason_of_t(t).dupe(), poly);
+    Some((poly, mentioned.into()))
 }
 
 pub mod cjs_extract_named_exports_t_kit {

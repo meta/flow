@@ -632,13 +632,7 @@ where
         if let Some(this_param) = &params.this {
             this.function_this_param_type(this_param)?;
         }
-        for param in params.params.iter() {
-            this.function_param_type(param)?;
-        }
-        if let Some(rest) = &params.rest {
-            this.function_rest_param_type(rest)?;
-        }
-        this.function_type_return_annotation(return_)
+        function_type_params(this, &params.params, params.rest.as_ref(), return_)
     };
     scoped_type_params(
         visitor,
@@ -648,6 +642,69 @@ where
         hoist_annotations,
         &in_tparam_scope,
     )
+}
+
+/// Visits a function type's parameters and return annotation. A parameter's label is in scope in
+/// the parameters after it and the return annotation, as a function declaration's parameter is.
+fn function_type_params<Loc: Dupe + Eq + Hash + Default, E, V>(
+    visitor: &mut V,
+    params: &[ast::types::function::Param<Loc, Loc>],
+    rest: Option<&ast::types::function::RestParam<Loc, Loc>>,
+    return_: &ast::types::function::ReturnAnnotation<Loc, Loc>,
+) -> Result<(), E>
+where
+    V: for<'a> AstVisitor<'a, Loc, Loc, &'a Loc, E> + WithBindings<Loc, E>,
+{
+    match (params, rest) {
+        ([param, params @ ..], _) => {
+            visitor.function_param_type(param)?;
+            with_function_type_param_label(visitor, param, |v| {
+                function_type_params(v, params, rest, return_)
+            })
+        }
+        ([], Some(rest)) => {
+            visitor.function_rest_param_type(rest)?;
+            with_function_type_param_label(visitor, &rest.argument, |v| {
+                v.function_type_return_annotation(return_)
+            })
+        }
+        ([], None) => visitor.function_type_return_annotation(return_),
+    }
+}
+
+fn with_function_type_param_label<Loc: Dupe + Eq + Hash + Default, E, V>(
+    visitor: &mut V,
+    param: &ast::types::function::Param<Loc, Loc>,
+    visit: impl FnOnce(&mut V) -> Result<(), E>,
+) -> Result<(), E>
+where
+    V: WithBindings<Loc, E>,
+{
+    let Some(label) = function_type_param_label(&param.param) else {
+        return visit(visitor);
+    };
+    let mut bindings = Bindings::empty();
+    bindings.add(Entry {
+        loc: label.loc.dupe(),
+        key: VarKey::Name(label.name.dupe()),
+        kind: Kind::FunctionTypeParameter,
+    });
+    visitor.with_bindings(false, label.loc.dupe(), bindings, visit)
+}
+
+/// The label a function type parameter binds. A label whose annotation declares an `infer` type
+/// binds nothing, since the `infer` type is only in scope in its conditional type.
+pub fn function_type_param_label<Loc: Dupe>(
+    param: &ast::types::function::ParamKind<Loc, Loc>,
+) -> Option<&ast::Identifier<Loc, Loc>> {
+    match param {
+        ast::types::function::ParamKind::Labeled { name, annot, .. }
+            if infer_type_hoister::hoist_infer_types(annot).is_empty() =>
+        {
+            Some(name)
+        }
+        _ => None,
+    }
 }
 
 pub fn component_type<Loc: Dupe + Eq + Hash + Default, E, V>(
@@ -1506,6 +1563,15 @@ impl<Loc: Dupe> Env<Loc> {
         }
         None
     }
+
+    /// The definition that a name read in type position finds, which is not the label of a
+    /// function type parameter: a label is only a value.
+    fn get_type(&self, name: &str) -> Option<&Def<Loc>> {
+        self.stack.iter().rev().find_map(|map| {
+            map.get(name)
+                .filter(|def| def.kind != Kind::FunctionTypeParameter)
+        })
+    }
 }
 
 // The main scope builder visitor
@@ -1518,7 +1584,8 @@ pub struct ScopeBuilder<Loc> {
     current_scope: Option<ScopeId>,
     scope_counter: u32,
     counter: u32,
-    uses: Vec<(Loc, FlowSmolStr)>,
+    /// The names read in the current scope, each with whether it is read in type position.
+    uses: Vec<(Loc, FlowSmolStr, bool)>,
 }
 
 impl<Loc: Dupe + Eq + Ord + Hash + Default> ScopeBuilder<Loc> {
@@ -1754,14 +1821,19 @@ impl<Loc: Dupe + Eq + Ord + Hash + Default, E> WithBindings<Loc, E> for ScopeBui
             let mut locals = BTreeMap::new();
             let mut globals_set = std::collections::HashSet::new();
             let mut globals = Vec::new();
-            for use_id in &self.uses {
-                match self.env.get(&use_id.1) {
+            for (use_loc, use_name, in_type) in &self.uses {
+                let def = if *in_type {
+                    self.env.get_type(use_name)
+                } else {
+                    self.env.get(use_name)
+                };
+                match def {
                     Some(def) => {
-                        locals.insert(use_id.0.dupe(), def.clone());
+                        locals.insert(use_loc.dupe(), def.clone());
                     }
                     None => {
-                        if globals_set.insert(use_id.1.dupe()) {
-                            globals.push(use_id.1.dupe());
+                        if globals_set.insert(use_name.dupe()) {
+                            globals.push(use_name.dupe());
                         }
                     }
                 }
@@ -1812,7 +1884,12 @@ impl<'ast, Loc: Dupe + Eq + Ord + Hash + Default> AstVisitor<'ast, Loc> for Scop
     }
 
     fn identifier(&mut self, id: &ast::Identifier<Loc, Loc>) -> Result<(), !> {
-        self.uses.push((id.loc.dupe(), id.name.dupe()));
+        self.uses.push((id.loc.dupe(), id.name.dupe(), false));
+        Ok(())
+    }
+
+    fn type_identifier_reference(&mut self, id: &ast::Identifier<Loc, Loc>) -> Result<(), !> {
+        self.uses.push((id.loc.dupe(), id.name.dupe(), true));
         Ok(())
     }
 
@@ -1820,7 +1897,7 @@ impl<'ast, Loc: Dupe + Eq + Ord + Hash + Default> AstVisitor<'ast, Loc> for Scop
         &mut self,
         ident: &ast::jsx::Identifier<Loc, Loc>,
     ) -> Result<(), !> {
-        self.uses.push((ident.loc.dupe(), ident.name.dupe()));
+        self.uses.push((ident.loc.dupe(), ident.name.dupe(), false));
         Ok(())
     }
 

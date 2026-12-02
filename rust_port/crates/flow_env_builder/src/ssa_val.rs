@@ -34,6 +34,8 @@ pub enum WriteStateInner<L: LocSig> {
     DeclaredButSkipped(FlowSmolStr, L),
     Projection(L),
     FunctionThis(VirtualReason<L>),
+    /// A function type parameter, which the conversion of the function type writes.
+    FunctionTypeParam(VirtualReason<L>),
     GlobalThis(VirtualReason<L>),
     IllegalThis(VirtualReason<L>),
     ClassInstanceThis(VirtualReason<L>),
@@ -76,6 +78,7 @@ impl<L: LocSig + std::hash::Hash> std::hash::Hash for WriteStateInner<L> {
                 l.hash(state);
             }
             WriteStateInner::FunctionThis(r)
+            | WriteStateInner::FunctionTypeParam(r)
             | WriteStateInner::GlobalThis(r)
             | WriteStateInner::IllegalThis(r)
             | WriteStateInner::ClassInstanceThis(r)
@@ -214,6 +217,7 @@ where
             )
         }
         WriteStateInner::FunctionThis(_) => "This(function)".to_string(),
+        WriteStateInner::FunctionTypeParam(r) => format!("FunctionTypeParam({:?})", r.loc()),
         WriteStateInner::GlobalThis(_) => "This(global)".to_string(),
         WriteStateInner::IllegalThis(_) => "This(illegal)".to_string(),
         WriteStateInner::ClassInstanceThis(_) => "This(instance)".to_string(),
@@ -490,6 +494,7 @@ fn normalize<L: LocSig>(t: &WriteStateInner<L>) -> BTreeSet<WriteStateInner<L>> 
         | WriteStateInner::DeclaredButSkipped(_, _)
         | WriteStateInner::Projection(_)
         | WriteStateInner::FunctionThis(_)
+        | WriteStateInner::FunctionTypeParam(_)
         | WriteStateInner::GlobalThis(_)
         | WriteStateInner::IllegalThis(_)
         | WriteStateInner::ClassInstanceThis(_)
@@ -531,6 +536,10 @@ pub fn merge<L: LocSig>(cache: &mut ValCache<L>, t1: Val<L>, t2: Val<L>) -> Val<
 
 pub fn function_this<L: LocSig>(cache: &mut ValCache<L>, reason: VirtualReason<L>) -> Val<L> {
     mk_with_write_state(cache, WriteStateInner::FunctionThis(reason))
+}
+
+pub fn function_type_param<L: LocSig>(cache: &mut ValCache<L>, reason: VirtualReason<L>) -> Val<L> {
+    mk_with_write_state(cache, WriteStateInner::FunctionTypeParam(reason))
 }
 
 pub fn global_this<L: LocSig>(cache: &mut ValCache<L>, reason: VirtualReason<L>) -> Val<L> {
@@ -625,6 +634,7 @@ fn simplify_val<L: LocSig>(
                 )),
                 WriteStateInner::Projection(loc) => WriteLoc::Projection(loc.dupe()),
                 WriteStateInner::FunctionThis(r) => WriteLoc::FunctionThis(r.dupe()),
+                WriteStateInner::FunctionTypeParam(r) => WriteLoc::FunctionTypeParam(r.dupe()),
                 WriteStateInner::GlobalThis(r) => WriteLoc::GlobalThis(r.dupe()),
                 WriteStateInner::IllegalThis(r) => WriteLoc::IllegalThis(r.dupe()),
                 WriteStateInner::ClassInstanceThis(r) => WriteLoc::ClassInstanceThis(r.dupe()),
@@ -760,6 +770,7 @@ where
             WriteStateInner::EmptyArray { .. } => BTreeSet::new(),
             WriteStateInner::IllegalWrite(_) => BTreeSet::new(),
             WriteStateInner::FunctionThis(_) => BTreeSet::new(),
+            WriteStateInner::FunctionTypeParam(_) => BTreeSet::new(),
             WriteStateInner::GlobalThis(_) => BTreeSet::new(),
             WriteStateInner::IllegalThis(_) => BTreeSet::new(),
             WriteStateInner::ClassInstanceThis(_) => BTreeSet::new(),

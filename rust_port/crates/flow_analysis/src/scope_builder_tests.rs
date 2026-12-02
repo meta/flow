@@ -779,3 +779,22 @@ fn identifier_test_component() {
         vec!["F", "xaaa"],
     );
 }
+
+#[test]
+fn function_type_param_label_locs_of_defs_of_all_uses() {
+    // `typeof T` reads the label `T`; the type `T` reads the type alias.
+    mk_scope_builder_locs_of_defs_of_all_uses_test(
+        false,
+        "type T = string; declare function f(T: number, y: T, z: typeof T): T;",
+        vec![
+            vec![mk_loc((1, 5), (1, 6))],
+            vec![mk_loc((1, 34), (1, 35))],
+            vec![mk_loc((1, 36), (1, 37))],
+            vec![mk_loc((1, 47), (1, 48))],
+            vec![mk_loc((1, 5), (1, 6))],
+            vec![mk_loc((1, 53), (1, 54))],
+            vec![mk_loc((1, 36), (1, 37))],
+            vec![mk_loc((1, 5), (1, 6))],
+        ],
+    );
+}

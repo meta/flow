@@ -56,6 +56,7 @@ use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::intersection_kit;
 use flow_typing_flow_js::template_literal_type;
+use flow_typing_generics::GenericId;
 use flow_typing_loc_env::func_class_sig_types;
 use flow_typing_loc_env::func_class_sig_types::class::ClassLikeBindingKind;
 use flow_typing_type::type_;
@@ -473,10 +474,10 @@ fn use_distributive_tparam_name<'a>(
     cx: &mut Context<'a>,
     name: &FlowSmolStr,
     name_loc: ALoc,
-    tparams_map: &mut FlowOrdMap<SubstName, Type>,
+    env: &mut ConvertEnv,
 ) -> Option<SubstName> {
     let subst_name = SubstName::name(name.dupe());
-    match tparams_map.get(&subst_name) {
+    match env.tparams_map.get(&subst_name) {
         Some(bound) => {
             let bound = bound.dupe();
             let distributive_tparam = TypeParam::new(type_::TypeParamInner {
@@ -494,7 +495,10 @@ fn use_distributive_tparam_name<'a>(
             });
             let generic =
                 flow_js_utils::generic_of_tparam(cx, |_, x: &Type| x.dupe(), &distributive_tparam);
-            tparams_map.insert(subst_name.dupe(), generic);
+            if let FlowTypeInner::GenericT(data) = generic.deref() {
+                env.distributive_tparams.insert(data.id.clone());
+            }
+            env.tparams_map.insert(subst_name.dupe(), generic);
             Some(subst_name)
         }
         None => None,
@@ -504,7 +508,7 @@ fn use_distributive_tparam_name<'a>(
 fn use_distributive_tparam_name_from_ast<'a>(
     cx: &mut Context<'a>,
     ast_type: &ast::types::Type<ALoc, ALoc>,
-    tparams_map: &mut FlowOrdMap<SubstName, Type>,
+    env: &mut ConvertEnv,
 ) -> Option<SubstName> {
     use flow_parser::ast::types::TypeInner;
     use flow_parser::ast::types::generic::Identifier as GenericId;
@@ -513,7 +517,7 @@ fn use_distributive_tparam_name_from_ast<'a>(
             if let GenericId::Unqualified(ref ident) = inner.id
                 && inner.targs.is_none() =>
         {
-            use_distributive_tparam_name(cx, &ident.name, ident.loc.dupe(), tparams_map)
+            use_distributive_tparam_name(cx, &ident.name, ident.loc.dupe(), env)
         }
         _ => None,
     }
@@ -721,6 +725,8 @@ pub enum BindsSingleValue {
 struct ConvertEnv {
     tparams_map: FlowOrdMap<SubstName, Type>,
     infer_tparams_map: Rc<ALocMap<(ast::types::TypeParam<ALoc, (ALoc, Type)>, Type)>>,
+    /// The ids of the type parameters that `use_distributive_tparam_name` bound.
+    distributive_tparams: FlowOrdSet<GenericId>,
     in_no_infer: bool,
     in_renders_arg: bool,
     /// Whether the annotation this env was built to convert binds exactly one
@@ -740,6 +746,7 @@ impl ConvertEnv {
         Self {
             tparams_map,
             infer_tparams_map: Rc::new(infer_tparams_map.unwrap_or_default()),
+            distributive_tparams: FlowOrdSet::new(),
             in_no_infer: in_no_infer.unwrap_or(false),
             in_renders_arg: in_renders_arg.unwrap_or(false),
             binds_single_value,
@@ -756,6 +763,7 @@ impl ConvertEnv {
 
 fn resolve_computed_key_name(
     cx: &mut Context,
+    env: &ConvertEnv,
     expr: &ast::expression::Expression<ALoc, ALoc>,
 ) -> Result<
     (
@@ -768,7 +776,7 @@ fn resolve_computed_key_name(
     // off one, is read as the `typeof` target it spells.
     let typeof_key = match flow_parser::ast_utils::expression_typeof_target(expr) {
         Some(target) => {
-            let (_, typed_target) = convert_typeof(cx, &target)?;
+            let (_, typed_target) = convert_typeof(cx, env, &target)?;
             flow_parser::ast_utils::typeof_target_expression(&typed_target)
         }
         None => None,
@@ -1433,7 +1441,7 @@ fn convert_inner<'a>(
             })
         }
         TypeInner::Typeof { loc, inner } => {
-            let (valtype, qualification_ast) = convert_typeof(cx, &inner.argument)?;
+            let (valtype, qualification_ast) = convert_typeof(cx, env, &inner.argument)?;
             let name = FlowSmolStr::new(typeof_name(&inner.argument));
             let reason = reason::mk_reason(None, loc.dupe());
             let (targs, targs_ast) = match &inner.targs {
@@ -1720,7 +1728,7 @@ fn convert_inner<'a>(
                 }
             };
             let distributive_tparam_name =
-                use_distributive_tparam_name_from_ast(cx, &inner.check_type, &mut env.tparams_map);
+                use_distributive_tparam_name_from_ast(cx, &inner.check_type, &mut *env);
             let check_type_ast = convert_inner(cx, &mut *env, &inner.check_type)?;
             let check_t = check_type_ast.loc().1.dupe();
             let hoisted_infer_types =
@@ -3231,6 +3239,12 @@ fn convert_inner<'a>(
                 let annot_ast = convert_inner(cx, env, annot)?;
                 let (_, t) = annot_ast.loc();
                 let t = t.dupe();
+                bind_function_type_param_label(
+                    cx,
+                    &env.tparams_map,
+                    &param.param,
+                    type_util::slot_value_t(&t, optional),
+                );
                 let fun_param_name = name.map(ident_name);
                 params.push(type_::FunParam {
                     name: fun_param_name,
@@ -3285,6 +3299,12 @@ fn convert_inner<'a>(
                     let annot_ast = convert_inner(cx, env, annot)?;
                     let (_, rest_t) = annot_ast.loc();
                     let rest_t = rest_t.dupe();
+                    bind_function_type_param_label(
+                        cx,
+                        &env.tparams_map,
+                        &param.param,
+                        rest_t.dupe(),
+                    );
                     let rest_name = name.map(ident_name);
                     let rest_param = Some(type_::FunRestParam(
                         rest_name,
@@ -3514,7 +3534,7 @@ fn convert_inner<'a>(
                                             cx,
                                             obj_name.string_of_subst_name(),
                                             obj_reason.def_loc().dupe(),
-                                            &mut env.tparams_map,
+                                            env,
                                         ),
                                         _ => None,
                                     };
@@ -3557,11 +3577,8 @@ fn convert_inner<'a>(
                                 })
                                 .into(),
                             });
-                            let distributive_tparam_name = use_distributive_tparam_name_from_ast(
-                                cx,
-                                argument,
-                                &mut env.tparams_map,
-                            );
+                            let distributive_tparam_name =
+                                use_distributive_tparam_name_from_ast(cx, argument, env);
                             (
                                 type_::MappedTypeHomomorphicFlag::Homomorphic,
                                 source_type_t,
@@ -4267,8 +4284,91 @@ fn convert_qualification_with_lookup_mode<'a>(
     })
 }
 
+/// Whether the `typeof` target `target` reads a property of a parameter whose type mentions type
+/// parameters.
+fn reads_param_type_view(
+    cx: &mut Context,
+    mut target: &ast::types::typeof_::Target<ALoc, ALoc>,
+) -> bool {
+    use flow_parser::ast::types::typeof_::Target;
+    loop {
+        match target {
+            Target::Qualified(q) => target = &q.qualification,
+            Target::Unqualified(ident) => {
+                return type_env::param_type_view(cx, &ident.loc).is_some();
+            }
+            Target::Import(_) => return false,
+        }
+    }
+}
+
+/// `typeof` of a parameter whose type mentions type parameters, read at `loc`: its type
+/// instantiated with the type parameters of the same names there (see
+/// `flow_js_utils::param_type_view`). When one of those is not the one that the parameter's type
+/// mentions, instantiating it would replace that one too, since type parameters are substituted
+/// by name, so this is unsupported.
+fn instantiate_param_type_view(
+    cx: &mut Context,
+    env: &ConvertEnv,
+    loc: &ALoc,
+    view: Type,
+    tparams: &[(SubstName, Type)],
+) -> Type {
+    let targs: Option<Vec<Type>> = tparams
+        .iter()
+        .map(|(name, generic)| {
+            let infer_here = env.infer_tparams_map.values().map(|(_, t)| t).find(
+                |t| matches!(t.deref(), type_::TypeInner::GenericT(here) if here.name == *name),
+            );
+            match infer_here.or_else(|| env.tparams_map.get(name)) {
+                None => Some(generic.dupe()),
+                Some(here) if is_same_tparam(env, here, generic) => Some(here.dupe()),
+                Some(_) => None,
+            }
+        })
+        .collect();
+    match targs {
+        Some(targs) => {
+            let reason = type_util::reason_of_t(&view).dupe().reposition(loc.dupe());
+            type_util::typeapp(true, false, reason, view, targs, cx.type_strictness_kind())
+        }
+        None => {
+            flow_js_utils::add_output_non_speculating(
+                cx,
+                ErrorMessage::EUnsupportedSyntax(Box::new((
+                    loc.dupe(),
+                    intermediate_error_types::UnsupportedSyntax::TypeofParamShadowedTypeParam,
+                ))),
+            );
+            type_::any_t::at(type_::AnySource::AnyError(None), loc.dupe())
+        }
+    }
+}
+
+/// Whether `here`, the type parameter of some name where a parameter is read in type position, is
+/// `generic`, the one of that name the parameter's type mentions, or the checker's own rebinding
+/// of it: `narrow_tparam` keeps the id of the type parameter it narrows, alone or in an
+/// intersection, and `use_distributive_tparam_name` binds a new type parameter of the same name,
+/// bounded by it, and records its id. Type parameters are substituted by name, so any other would
+/// capture `generic` when instantiated.
+fn is_same_tparam(env: &ConvertEnv, here: &Type, generic: &Type) -> bool {
+    match (here.deref(), generic.deref()) {
+        (type_::TypeInner::GenericT(here_data), type_::TypeInner::GenericT(generic_data)) => {
+            here_data.name == generic_data.name
+                && (here_data.id == generic_data.id
+                    || (env.distributive_tparams.contains(&here_data.id)
+                        && is_same_tparam(env, &here_data.bound, generic)))
+        }
+        (type_::TypeInner::IntersectionT(_, rep), _) => rep
+            .members_iter()
+            .any(|member| is_same_tparam(env, member, generic)),
+        _ => here.ptr_eq(generic),
+    }
+}
+
 fn convert_typeof<'a>(
     cx: &mut Context<'a>,
+    env: &ConvertEnv,
     target: &ast::types::typeof_::Target<ALoc, ALoc>,
 ) -> Result<
     (Type, ast::types::typeof_::Target<ALoc, (ALoc, Type)>),
@@ -4277,7 +4377,7 @@ fn convert_typeof<'a>(
     use flow_parser::ast::types::typeof_::Target;
     Ok(match target {
         Target::Qualified(q) => {
-            let (m, qualification_ast) = convert_typeof(cx, &q.qualification)?;
+            let (m, qualification_ast) = convert_typeof(cx, env, &q.qualification)?;
             let id_loc = q.id.loc.dupe();
             let id_name = &q.id;
             let name = &id_name.name;
@@ -4288,15 +4388,25 @@ fn convert_typeof<'a>(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::new(&tname)),
                     q.loc.dupe(),
                 ))));
-            let t = crate::type_annotation_cons_gen::qualify_type(
-                cx,
-                use_op,
-                id_reason.dupe(),
-                id_reason,
-                Name::new(name.dupe()),
-                m,
-                QualifiedMeaning::Typeof,
-            );
+            // A property of a parameter whose type mentions type parameters is read off its type
+            // as in `T['x']`, so that substituting them reaches it too.
+            let t = if reads_param_type_view(cx, &q.qualification) {
+                let index_type = mk_singleton_string(id_loc.dupe(), name.as_str());
+                let destructor = type_::Destructor::PropertyType {
+                    name: Name::new(name.dupe()),
+                };
+                indexed_access_type(cx, &q.loc, &m, &index_type, &destructor)?
+            } else {
+                crate::type_annotation_cons_gen::qualify_type(
+                    cx,
+                    use_op,
+                    id_reason.dupe(),
+                    id_reason,
+                    Name::new(name.dupe()),
+                    m,
+                    QualifiedMeaning::Typeof,
+                )
+            };
             let final_ast = Target::Qualified(
                 ast::types::typeof_::Qualified {
                     loc: (q.loc.dupe(), t.dupe()),
@@ -4335,12 +4445,18 @@ fn convert_typeof<'a>(
                 ) {
                     type_::unsoundness::at(type_::UnsoundnessKind::InferenceHooks, ident.loc.dupe())
                 } else {
-                    type_env::lookup_type_identifier(
+                    let t = type_env::lookup_type_identifier(
                         type_env::LookupMode::ForTypeof,
                         cx,
                         &ident.name,
                         ident.loc.dupe(),
-                    )?
+                    )?;
+                    match type_env::param_type_view(cx, &ident.loc) {
+                        Some((view, tparams)) => {
+                            instantiate_param_type_view(cx, env, &ident.loc, view, &tparams)
+                        }
+                        None => t,
+                    }
                 };
                 (
                     t.dupe(),
@@ -5006,7 +5122,7 @@ fn convert_object<'a>(
                     }
                     Key::Computed(comp) => {
                         let (typed_expr, resolved_name) =
-                            resolve_computed_key_name(cx, &comp.expression)?;
+                            resolve_computed_key_name(cx, env, &comp.expression)?;
                         match resolved_name {
                             Some(name) => {
                                 // A computed key names one property just as a
@@ -6187,11 +6303,17 @@ fn mk_method_func_sig<'a>(
         param: &ast::types::function::Param<ALoc, ALoc>,
     ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
         let param_loc = param.loc.dupe();
-        let (_name, annot, _optional) =
+        let (_name, annot, optional) =
             flow_parser::ast_utils::function_type_param_parts(&param.param);
         let annot_ast = convert_inner(cx, env, annot)?;
         let (_, t) = annot_ast.loc();
         let t = t.dupe();
+        bind_function_type_param_label(
+            cx,
+            &env.tparams_map,
+            &param.param,
+            type_util::slot_value_t(&t, optional),
+        );
         let param_ast = typed_function_param_ast(&param.param, t.dupe(), annot_ast);
         let typed_param = ast::types::function::Param {
             loc: param_loc,
@@ -6215,6 +6337,7 @@ fn mk_method_func_sig<'a>(
         let annot_ast = convert_inner(cx, env, annot)?;
         let (_, t) = annot_ast.loc();
         let t = t.dupe();
+        bind_function_type_param_label(cx, &env.tparams_map, &argument.param, t.dupe());
         let rest_param_ast_inner = typed_function_param_ast(&argument.param, t.dupe(), annot_ast);
         let typed_rest = ast::types::function::RestParam {
             loc: rest_loc,
@@ -7990,7 +8113,7 @@ fn add_interface_properties<'a>(
                         }
                         Key::Computed(ck) => {
                             let (typed_expr, resolved_name) =
-                                resolve_computed_key_name(cx, &ck.expression)?;
+                                resolve_computed_key_name(cx, env, &ck.expression)?;
                             match resolved_name {
                                 Some(name) => {
                                     // Keep the full `Name` so a `unique symbol` computed
@@ -10009,6 +10132,18 @@ pub fn convert<'a>(
 ) -> Result<ast::types::Type<ALoc, (ALoc, Type)>, flow_utils_concurrency::job_error::JobError> {
     let mut env = ConvertEnv::new(None, None, None, tparams_map, BindsSingleValue::No);
     convert_inner(cx, &mut env, t)
+}
+
+/// Writes the label of a function type parameter of type `t`, where `tparams_map` is in scope.
+pub fn bind_function_type_param_label(
+    cx: &mut Context,
+    tparams_map: &FlowOrdMap<SubstName, Type>,
+    param: &ast::types::function::ParamKind<ALoc, ALoc>,
+    t: Type,
+) {
+    if let Some(label) = flow_analysis::scope_builder::function_type_param_label(param) {
+        type_env::bind_function_type_param(cx, t, label.loc.dupe(), tparams_map);
+    }
 }
 
 pub fn convert_list<'a>(

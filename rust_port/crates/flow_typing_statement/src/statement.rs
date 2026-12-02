@@ -16517,6 +16517,12 @@ pub fn mk_class_sig<'a>(
                             type_annotation::convert(cx, tparams_map_prime.dupe(), annot)?;
                         let (_, t) = annot_ast.loc();
                         let t = t.dupe();
+                        type_annotation::bind_function_type_param_label(
+                            cx,
+                            &tparams_map_prime,
+                            p,
+                            slot_value_t(&t, optional),
+                        );
                         let typed_param_ast = ast::types::function::Param {
                             loc: param_loc.dupe(),
                             param: type_annotation::typed_function_param_ast(
@@ -19954,6 +19960,15 @@ pub fn mk_func_sig<'a>(
                         let (t, typed_id) = id_param(cx, tparams_map, id, move |name| {
                             mk_reason(VirtualReasonDesc::RParameter(Some(name)), ploc_clone)
                         })?;
+                        if has_param_anno {
+                            type_env::record_param_type_view(
+                                cx,
+                                flow_env_builder::env_api::DefLocType::OrdinaryNameLoc,
+                                id.name.loc.dupe(),
+                                slot_value_t(&t, id.optional && default.is_none()),
+                                tparams_map,
+                            );
+                        }
                         (t, func_stmt_config_types::Pattern::Id(typed_id))
                     }
                     ast::pattern::Pattern::Object { inner, .. } => {
@@ -20021,6 +20036,15 @@ pub fn mk_func_sig<'a>(
                 let ploc_clone = ploc.dupe();
                 let (t, typed_id) =
                     id_param(cx, tparams_map, id, move |_| mk_reason(None, ploc_clone))?;
+                if has_param_anno {
+                    type_env::record_param_type_view(
+                        cx,
+                        flow_env_builder::env_api::DefLocType::OrdinaryNameLoc,
+                        id.name.loc.dupe(),
+                        t.dupe(),
+                        tparams_map,
+                    );
+                }
                 Ok(func_stmt_config_types::Rest {
                     t,
                     loc,

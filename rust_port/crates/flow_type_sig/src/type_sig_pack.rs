@@ -967,6 +967,8 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             name,
             def,
             tparams,
+            tparams_depth: _,
+            label: _,
             strictness_kind,
         } => {
             let id_loc = pack_loc(id_loc);

@@ -17,6 +17,8 @@ use flow_common::flow_import_specifier::Userland;
 use flow_common::reason::Reason;
 use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReasonDesc;
+use flow_common::subst_name::SubstName;
+use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_data_structure_wrapper::vector::FlowVector;
@@ -291,7 +293,7 @@ fn recorded_declare_namespace_member_opt<'cx>(
         if !has_assigning_write(entry_key, &env.var_info.env_entries) {
             return None;
         }
-        let TypeEntry { t, state } = env.find_write(kind, loc)?;
+        let TypeEntry { t, state, .. } = env.find_write(kind, loc)?;
         if state.is_forced() {
             Some(t.dupe())
         } else {
@@ -1663,6 +1665,9 @@ fn possibly_refined_write_state_of_state<'cx>(
                         );
                         base(find_write_exn(cx, DefLocType::FunctionThisLoc, wr), vec![])
                     }
+                    (WriteLoc::FunctionTypeParam(wr), _) => {
+                        base(find_write_exn(cx, DefLocType::FunctionParamLoc, wr), vec![])
+                    }
                     (WriteLoc::ClassInstanceThis(wr), _) => {
                         flow_typing_debug::verbose::print_if_verbose(
                             cx,
@@ -2859,6 +2864,67 @@ pub fn bind_function_param<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
     resolve_env_entry(cx, t, DefLocType::FunctionParamLoc, false, loc)
 }
 
+/// Writes the labeled function type parameter at `loc`, of type `t`, where `tparams` are in
+/// scope.
+pub fn bind_function_type_param<'cx>(
+    cx: &mut Context<'cx>,
+    t: Type,
+    loc: ALoc,
+    tparams: &FlowOrdMap<SubstName, Type>,
+) {
+    resolve_env_entry(
+        cx,
+        t.dupe(),
+        DefLocType::FunctionParamLoc,
+        false,
+        loc.dupe(),
+    );
+    record_param_type_view(cx, DefLocType::FunctionParamLoc, loc, t, tparams);
+}
+
+/// Records, with the write of a parameter of type `t` where `tparams` are in scope, what a
+/// type-position read of it instantiates (see `flow_js_utils::param_type_view`). It is built at
+/// the first such read.
+pub fn record_param_type_view<'cx>(
+    cx: &mut Context<'cx>,
+    kind: DefLocType,
+    loc: ALoc,
+    t: Type,
+    tparams: &FlowOrdMap<SubstName, Type>,
+) {
+    if tparams.is_empty() || cx.environment().find_write(kind, loc.dupe()).is_none() {
+        return;
+    }
+    let tparams = tparams.dupe();
+    let view = flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+        flow_js_utils::param_type_view(cx, &t, &tparams)
+    });
+    cx.environment_mut().set_type_view(kind, loc, Rc::new(view));
+}
+
+/// What a type-position read of the parameter that the name at `loc` reads instantiates, with
+/// the type parameters it is over, when that parameter's type mentions type parameters.
+pub fn param_type_view<'cx>(
+    cx: &mut Context<'cx>,
+    loc: &ALoc,
+) -> Option<(Type, Rc<[(SubstName, Type)]>)> {
+    let write_locs = find_var_opt(&cx.environment().var_info, loc)
+        .ok()?
+        .write_locs
+        .clone();
+    let (kind, write) = match &write_locs[..] {
+        [WriteLoc::Write(write)] => (DefLocType::OrdinaryNameLoc, write),
+        [WriteLoc::FunctionTypeParam(write)] => (DefLocType::FunctionParamLoc, write),
+        _ => return None,
+    };
+    let view = cx
+        .environment()
+        .find_write(kind, write.loc().dupe())?
+        .type_view
+        .dupe()?;
+    view.get_forced(cx).clone()
+}
+
 pub fn bind_function_this<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
     if matches!(cx.typing_mode(), TypingMode::CheckingMode) {
         resolve_env_entry(cx, t, DefLocType::FunctionThisLoc, false, loc)
@@ -3012,7 +3078,15 @@ pub fn init_env<'cx>(cx: &mut Context<'cx>, toplevel_scope_kind: ScopeKind) {
                     },
                 );
                 let current_env = cx.environment_mut();
-                current_env.initialize(def_loc_type, loc, TypeEntry { t, state });
+                current_env.initialize(
+                    def_loc_type,
+                    loc,
+                    TypeEntry {
+                        t,
+                        state,
+                        type_view: None,
+                    },
+                );
             }
             EnvEntry::NonAssigningWrite => {
                 if is_provider(cx, loc.dupe()) {
@@ -3036,7 +3110,15 @@ pub fn init_env<'cx>(cx: &mut Context<'cx>, toplevel_scope_kind: ScopeKind) {
                         },
                     );
                     let current_env = cx.environment_mut();
-                    current_env.initialize(def_loc_type, loc, TypeEntry { t, state });
+                    current_env.initialize(
+                        def_loc_type,
+                        loc,
+                        TypeEntry {
+                            t,
+                            state,
+                            type_view: None,
+                        },
+                    );
                 }
             }
         }

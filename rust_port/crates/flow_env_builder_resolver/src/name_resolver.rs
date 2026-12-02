@@ -488,18 +488,19 @@ mod full_env {
     ) -> Option<(EnvVal, TypeLookupNamespace)> {
         match function_scope_read_type(x, scope) {
             Some(v) => Some((v, TypeLookupNamespace::Type)),
-            // TypeScript keeps the two namespaces apart: a value binding names a type there only
-            // if it is an import, which binds both, a namespace, whose types are reached through
-            // it (alone or merged with a function), or a global, which the checker looks up as a
-            // builtin of either.
+            // A function type's label is only a value. TypeScript keeps the two namespaces apart:
+            // a value binding names a type there only if it is an import, which binds both, a
+            // namespace, whose types are reached through it (alone or merged with a function), or
+            // a global, which the checker looks up as a builtin of either.
             None => function_scope_read_value(x, scope)
                 .filter(|v| {
-                    !is_ts
-                        || v.kind == BindingsKind::TsImport
-                        || v.kind_at_loc
-                            .values()
-                            .any(|kind| *kind == BindingsKind::DeclaredNamespace)
-                        || v.def_loc.is_none()
+                    v.kind != BindingsKind::FunctionTypeParameter
+                        && (!is_ts
+                            || v.kind == BindingsKind::TsImport
+                            || v.kind_at_loc
+                                .values()
+                                .any(|kind| *kind == BindingsKind::DeclaredNamespace)
+                            || v.def_loc.is_none())
                 })
                 .map(|v| (v, TypeLookupNamespace::Value)),
         }
@@ -3181,6 +3182,26 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         EnvEntry::AssigningWrite(reason.dupe()),
                     );
                     let val = ssa_val::one(&mut *self.cache.borrow_mut(), reason.dupe());
+                    EnvVal::new(EnvValInner {
+                        id: self.env_state.env.add_binding(key, val.dupe()),
+                        havoc: val,
+                        writes_by_closure_provider_val: None,
+                        def_loc: Some(loc.dupe()),
+                        invalidated_by_call,
+                        invalidated_by_all,
+                        kind: *kind,
+                        kind_at_loc: kind_at_loc.clone(),
+                    })
+                }
+                BindingsKind::FunctionTypeParameter => {
+                    let desc = VirtualReasonDesc::RIdentifier(name.dupe());
+                    let reason = VirtualReason::new(desc, loc.dupe());
+                    self.env_state.write_entries.insert(
+                        EnvKey::new(DefLocType::FunctionParamLoc, loc.dupe()),
+                        EnvEntry::AssigningWrite(reason.dupe()),
+                    );
+                    let val =
+                        ssa_val::function_type_param(&mut *self.cache.borrow_mut(), reason.dupe());
                     EnvVal::new(EnvValInner {
                         id: self.env_state.env.add_binding(key, val.dupe()),
                         havoc: val,

@@ -35,13 +35,20 @@ use flow_typing_type::type_util::mod_reason_of_t;
 pub struct TypeEntry<CX: ContextFamily = ()> {
     pub t: Type,
     pub state: Rc<flow_lazy::Lazy<CX, Type>>,
+    /// For a parameter whose type mentions type parameters in scope where it is bound, what a
+    /// type-position read of it instantiates, and those type parameters (see
+    /// `flow_js_utils::param_type_view`).
+    pub type_view: Option<ParamTypeView<CX>>,
 }
+
+pub type ParamTypeView<CX> = Rc<flow_lazy::Lazy<CX, Option<(Type, Rc<[(SubstName, Type)]>)>>>;
 
 impl<CX: ContextFamily> Clone for TypeEntry<CX> {
     fn clone(&self) -> Self {
         TypeEntry {
             t: self.t.clone(),
             state: self.state.clone(),
+            type_view: self.type_view.clone(),
         }
     }
 }
@@ -116,10 +123,15 @@ impl<CX: ContextFamily> LocEnv<CX> {
         let f = |_: Reason| reason.dupe();
         let key = EnvKey::new(def_loc_kind, loc);
         match self.types.get(&key) {
-            Some(TypeEntry { t, state }) => {
+            Some(TypeEntry {
+                t,
+                state,
+                type_view,
+            }) => {
                 let new_entry = TypeEntry {
                     t: mod_reason_of_t(&f, t),
                     state: state.dupe(),
+                    type_view: type_view.clone(),
                 };
                 self.types.insert(key, new_entry);
             }
@@ -135,14 +147,30 @@ impl<CX: ContextFamily> LocEnv<CX> {
     ) {
         let key = EnvKey::new(def_loc_kind, loc);
         match self.types.get(&key) {
-            Some(TypeEntry { t, .. }) => {
+            Some(TypeEntry { t, type_view, .. }) => {
                 let new_entry = TypeEntry {
                     t: t.dupe(),
                     state: Rc::new(state),
+                    type_view: type_view.clone(),
                 };
                 self.types.insert(key, new_entry);
             }
             None => panic!("Cannot update state on non-existent entry"),
+        }
+    }
+
+    pub fn set_type_view(&mut self, def_loc_kind: DefLocType, loc: ALoc, view: ParamTypeView<CX>) {
+        let key = EnvKey::new(def_loc_kind, loc);
+        match self.types.get(&key) {
+            Some(TypeEntry { t, state, .. }) => {
+                let new_entry = TypeEntry {
+                    t: t.dupe(),
+                    state: state.dupe(),
+                    type_view: Some(view),
+                };
+                self.types.insert(key, new_entry);
+            }
+            None => panic!("Cannot set the type view of a non-existent entry"),
         }
     }
 

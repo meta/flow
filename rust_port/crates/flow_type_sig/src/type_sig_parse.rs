@@ -65,6 +65,7 @@ use crate::type_sig::*;
 use crate::type_sig_options::TypeSigOptions;
 
 mod tparam_stack {
+    use std::collections::BTreeSet;
     use std::collections::HashMap;
 
     use dupe::Dupe;
@@ -82,6 +83,9 @@ mod tparam_stack {
         // reference context allows forward references.
         frames: Vec1<HashMap<FlowSmolStr, bool>>,
         reference_contexts: Vec<ReferenceContext>,
+        // For each annotation being recorded (`begin_recording`), the number of frames when it
+        // began, and the type parameters of those frames that it references.
+        recordings: Vec<(usize, BTreeSet<FlowSmolStr>)>,
     }
 
     impl TParamStack {
@@ -89,6 +93,7 @@ mod tparam_stack {
             TParamStack {
                 frames: Vec1::new(HashMap::new()),
                 reference_contexts: Vec::new(),
+                recordings: Vec::new(),
             }
         }
 
@@ -139,6 +144,11 @@ mod tparam_stack {
         pub(super) fn reference(&mut self, name: &FlowSmolStr) -> Option<bool> {
             for (frame_index, frame) in self.frames.iter().enumerate().rev() {
                 if let Some(initialized) = frame.get(name) {
+                    for (depth, names) in &mut self.recordings {
+                        if frame_index < *depth {
+                            names.insert(name.dupe());
+                        }
+                    }
                     if let Some(context) = self
                         .reference_contexts
                         .iter()
@@ -151,6 +161,32 @@ mod tparam_stack {
                 }
             }
             None
+        }
+
+        /// Starts recording the type parameters bound so far that the annotation parsed next
+        /// references, until `finish_recording` returns them.
+        pub(super) fn begin_recording(&mut self) {
+            self.recordings.push((self.frames.len(), BTreeSet::new()));
+        }
+
+        pub(super) fn finish_recording(&mut self) -> BTreeSet<FlowSmolStr> {
+            let (_, names) = self
+                .recordings
+                .pop()
+                .expect("a type parameter recording should be active");
+            names
+        }
+
+        pub(super) fn depth(&self) -> usize {
+            self.frames.len()
+        }
+
+        /// Whether a frame after the first `depth` binds `name`.
+        pub(super) fn binds_since(&self, depth: usize, name: &FlowSmolStr) -> bool {
+            self.frames
+                .iter()
+                .skip(depth)
+                .any(|frame| frame.contains_key(name))
         }
 
         /// Temporarily remove [name] from all frames; returns the frames it was
@@ -374,7 +410,13 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        /// The type parameters that its type mentions, which it is polymorphic over.
         tparams: TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
+        /// The depth of the type parameter stack where it is bound.
+        tparams_depth: usize,
+        /// Whether it is the label of a function type parameter, which is only a value: a name in
+        /// type position never finds it.
+        label: bool,
         strictness_kind: TypeStrictnessKind,
     },
     ConstRefBinding {
@@ -481,6 +523,11 @@ impl<'arena, 'ast, T> Lazy<'arena, 'ast, T> {
         >,
     ) -> Self {
         Self(UnsafeCell::new(LazyInner::Lazy(v)))
+    }
+
+    /// A lazy value that is already computed.
+    fn forced(v: T) -> Self {
+        Self(UnsafeCell::new(LazyInner::Forced(v)))
     }
 
     pub(super) fn get_forced(
@@ -1176,6 +1223,8 @@ pub(crate) mod scope {
                     name: ref_.name.dupe(),
                     def,
                     tparams: TParams::Mono,
+                    tparams_depth: 0,
+                    label: false,
                     strictness_kind: tbls.strictness_kind,
                 },
             )))
@@ -2327,9 +2376,10 @@ pub(crate) mod scope {
         }
     }
 
-    /// The binding that a name written in type position finds in a scope. TypeScript keeps the
-    /// two namespaces apart, so in a TypeScript file it does not find a value binding that names
-    /// no type.
+    /// The binding that a name written in type position finds in a scope. It does not find the
+    /// label of a function type parameter, which is only a value. TypeScript keeps the two
+    /// namespaces apart, so in a TypeScript file it does not find a value binding that names no
+    /// type.
     fn lookup_scope<'arena, 'ast>(
         name: &FlowSmolStr,
         values: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
@@ -2339,11 +2389,16 @@ pub(crate) mod scope {
         types
             .get(name)
             .or_else(|| {
-                values
-                    .get(name)
-                    .filter(|binding| !is_ts || binds_type_in_ts(binding))
+                values.get(name).filter(|binding| {
+                    !is_function_type_param_label(binding) && (!is_ts || binds_type_in_ts(binding))
+                })
             })
             .map(|b| b.dupe())
+    }
+
+    fn is_function_type_param_label(binding: &BindingNode) -> bool {
+        matches!(binding, BindingNode::LocalBinding(node)
+            if matches!(&*node.0.data(), LocalBinding::ParamBinding { label: true, .. }))
     }
 
     /// Whether a binding of the value namespace names a type as well under TypeScript's rules:
@@ -4918,6 +4973,9 @@ pub(crate) mod scope {
         );
     }
 
+    /// Binds a parameter whose type `def` mentions the type parameters `tparams`, which are bound
+    /// in the first `tparams_depth` frames of the type parameter stack. `label` is whether it is
+    /// the label of a function type parameter.
     pub(super) fn bind_param<'arena, 'ast>(
         id: ScopeId,
         scopes: &mut Scopes<'arena, 'ast>,
@@ -4925,9 +4983,31 @@ pub(crate) mod scope {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
-        tparams: TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
+        tparams: BTreeSet<FlowSmolStr>,
+        tparams_depth: usize,
+        label: bool,
         k: impl Fn(&mut Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
     ) {
+        let tparams = tparams
+            .into_iter()
+            .map(|name| TParam {
+                name_loc: id_loc.dupe(),
+                name,
+                polarity: None,
+                bound: None,
+                default: None,
+                is_const: false,
+            })
+            .collect();
+        let tparams = match Vec1::try_from_vec(tparams) {
+            Err(_) => TParams::Mono,
+            Ok(tparams) => TParams::Poly(Box::new(PolyTParams {
+                loc: id_loc.dupe(),
+                bound_order: (0..tparams.len()).collect(),
+                recursive: Vec::new(),
+                tparams,
+            })),
+        };
         bind_local(
             false,
             id,
@@ -4940,6 +5020,8 @@ pub(crate) mod scope {
                 name: name.clone(),
                 def,
                 tparams,
+                tparams_depth,
+                label,
                 strictness_kind: tbls.strictness_kind,
             },
             k,
@@ -8422,15 +8504,26 @@ fn typeof_<'arena, 'ast>(
         mut qname: Vec<FlowSmolStr>,
         targs: &Option<ast::types::TypeArgs<Loc, Loc>>,
         chain: Vec<(Loc, FlowSmolStr)>,
+        of_param_type: bool,
     ) -> Parsed<'arena, 'ast> {
         for (id_loc, x) in chain.into_iter().rev() {
             let id_loc = tbls.push_loc(id_loc);
-            t = Parsed::Eval(
-                id_loc,
-                Box::new(t),
-                Box::new(Op::TypeofMember(Box::new(x.clone()))),
-                tbls.strictness_kind,
-            );
+            t = if of_param_type {
+                Parsed::Annot(Box::new(ParsedAnnot::PropertyType(Box::new(
+                    AnnotPropertyType {
+                        loc: id_loc,
+                        obj: t,
+                        prop: x.dupe(),
+                    },
+                ))))
+            } else {
+                Parsed::Eval(
+                    id_loc,
+                    Box::new(t),
+                    Box::new(Op::TypeofMember(Box::new(x.clone()))),
+                    tbls.strictness_kind,
+                )
+            };
             qname.push(x);
         }
         let targs = targs.as_ref().map(|targs| {
@@ -8461,7 +8554,44 @@ fn typeof_<'arena, 'ast>(
             ast::types::typeof_::Target::Unqualified(id) => {
                 let id_loc = tbls.push_loc(id.loc.dupe());
                 let name = id.name.dupe();
-                let t = typeof_ref(scope, id_loc, name.clone());
+                let t = typeof_ref(scope, id_loc.dupe(), name.clone());
+                // A parameter whose type mentions type parameters is polymorphic over them, so it
+                // is instantiated with the type parameters of the same names here, and a property
+                // of it is read off its type. When one of them was bound again since the
+                // parameter was, instantiating it would replace that one too, since type
+                // parameters are substituted by name, so this is unsupported.
+                let (t, of_param_type) = match param_tparams(scopes, scope, &name) {
+                    None => (t, false),
+                    Some((tparams, depth)) => {
+                        let targs: Option<Vec<_>> = tparams
+                            .into_iter()
+                            .map(|tparam| {
+                                if xs.binds_since(depth, &tparam) {
+                                    return None;
+                                }
+                                xs.reference(&tparam).filter(|initialized| *initialized)?;
+                                Some(Parsed::Annot(Box::new(ParsedAnnot::Bound(Box::new(
+                                    AnnotBound {
+                                        ref_loc: id_loc.dupe(),
+                                        name: tparam,
+                                    },
+                                )))))
+                            })
+                            .collect();
+                        let t = match targs {
+                            Some(targs) => Parsed::Annot(Box::new(ParsedAnnot::Typeof(Box::new(
+                                AnnotTypeof {
+                                    loc: id_loc.dupe(),
+                                    qname: vec![name.dupe()],
+                                    t,
+                                    targs: Some(targs),
+                                },
+                            )))),
+                            None => Parsed::Err(id_loc, Errno::CheckError),
+                        };
+                        (t, true)
+                    }
+                };
                 return finish(
                     opts,
                     scope,
@@ -8473,6 +8603,7 @@ fn typeof_<'arena, 'ast>(
                     vec![name],
                     targs,
                     chain,
+                    of_param_type,
                 );
             }
             ast::types::typeof_::Target::Import(it) => {
@@ -8496,10 +8627,38 @@ fn typeof_<'arena, 'ast>(
                     vec![value.dupe()],
                     targs,
                     chain,
+                    false,
                 );
             }
         }
     }
+}
+
+/// The type parameters that the parameter which `name` reads in `scope` is polymorphic over, if
+/// it reads a parameter whose type mentions type parameters, and the depth of the type parameter
+/// stack where that parameter is bound.
+fn param_tparams<'arena, 'ast>(
+    scopes: &scope::Scopes<'arena, 'ast>,
+    scope: ScopeId,
+    name: &FlowSmolStr,
+) -> Option<(Vec<FlowSmolStr>, usize)> {
+    let (BindingNode::LocalBinding(node), _) = scope::lookup_value(scopes, scope, name)? else {
+        return None;
+    };
+    let LocalBinding::ParamBinding {
+        tparams: TParams::Poly(poly),
+        tparams_depth,
+        ..
+    } = &*node.0.data()
+    else {
+        return None;
+    };
+    let tparams = poly
+        .tparams
+        .iter()
+        .map(|tparam| tparam.name.dupe())
+        .collect();
+    Some((tparams, *tparams_depth))
 }
 
 fn tuple_element<'arena, 'ast>(
@@ -8682,8 +8841,9 @@ fn function_type<'arena, 'ast>(
     xs.push_new_frame();
     let tparams = tparams(opts, scope, scopes, tbls, xs, f.tparams.as_ref());
     let this_param = function_type_this_param(opts, scope, scopes, tbls, xs, &f.params.this);
-    let params = function_type_params(opts, scope, scopes, tbls, xs, &f.params.params);
-    let rest_param = function_type_rest_param(opts, scope, scopes, tbls, xs, &f.params.rest);
+    let (params, scope) = function_type_params(opts, scope, scopes, tbls, xs, &f.params.params);
+    let (rest_param, scope) =
+        function_type_rest_param(opts, scope, scopes, tbls, xs, &f.params.rest);
     let (return_, type_guard) = return_annot(is_method, opts, scope, scopes, tbls, xs, &f.return_);
     let effect_ = convert_effect(opts, tbls.strictness_kind, &f.effect, None, None);
     xs.pop_frame();
@@ -8717,24 +8877,73 @@ fn function_component_type_param<'arena, 'ast>(
     }
 }
 
+/// The parameters of a function type, and the scope of its return type. A parameter's label is in
+/// scope in the parameters after it and the return type, as a function declaration's parameter
+/// is.
 fn function_type_params<'arena, 'ast>(
     opts: &TypeSigOptions,
-    scope: ScopeId,
+    mut scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
     xs: &mut tparam_stack::TParamStack,
     params: &[ast::types::function::Param<Loc, Loc>],
-) -> Vec<FunParam<Parsed<'arena, 'ast>>> {
-    params
+) -> (Vec<FunParam<Parsed<'arena, 'ast>>>, ScopeId) {
+    let params = params
         .iter()
         .map(|p| {
             let (id, annot_t, optional) =
                 flow_parser::ast_utils::function_type_param_parts(&p.param);
             let name = id.map(|id| id_name(id).clone());
+            let label = flow_analysis::scope_builder::function_type_param_label(&p.param)
+                .map(|label| tbls.push_loc(label.loc.dupe()));
+            xs.begin_recording();
             let t = function_component_type_param(opts, scope, scopes, tbls, xs, annot_t, optional);
+            let tparams = xs.finish_recording();
+            if let (Some(id_loc), Some(name)) = (label, &name) {
+                scope = bind_function_type_param(
+                    scope,
+                    scopes,
+                    tbls,
+                    xs.depth(),
+                    id_loc,
+                    name,
+                    &t,
+                    tparams,
+                );
+            }
             FunParam { name, t }
         })
-        .collect()
+        .collect();
+    (params, scope)
+}
+
+/// Binds the label of a function type parameter of type `t`, which mentions the type parameters
+/// `tparams`, bound in the first `tparams_depth` frames, in a new scope inside `scope`, and
+/// returns it.
+fn bind_function_type_param<'arena, 'ast>(
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    tparams_depth: usize,
+    id_loc: LocNode<'arena>,
+    name: &FlowSmolStr,
+    t: &Parsed<'arena, 'ast>,
+    tparams: BTreeSet<FlowSmolStr>,
+) -> ScopeId {
+    let scope = scope::push_lex(scopes, scope);
+    scope::bind_param(
+        scope,
+        scopes,
+        tbls,
+        id_loc,
+        name.dupe(),
+        Lazy::forced(t.clone()),
+        tparams,
+        tparams_depth,
+        true,
+        |_, _, _| {},
+    );
+    scope
 }
 
 fn function_type_rest_param<'arena, 'ast>(
@@ -8744,15 +8953,29 @@ fn function_type_rest_param<'arena, 'ast>(
     tbls: &mut Tables<'arena, 'ast>,
     xs: &mut tparam_stack::TParamStack,
     rest: &Option<ast::types::function::RestParam<Loc, Loc>>,
-) -> Option<FunRestParam<LocNode<'arena>, Parsed<'arena, 'ast>>> {
-    rest.as_ref().map(|rp| {
-        let loc = tbls.push_loc(rp.loc.dupe());
-        let (id, annot_t, _optional) =
-            flow_parser::ast_utils::function_type_param_parts(&rp.argument.param);
-        let name = id.map(|id| id_name(id).clone());
-        let t = annot(opts, scope, scopes, tbls, xs, annot_t);
-        FunRestParam { name, loc, t }
-    })
+) -> (
+    Option<FunRestParam<LocNode<'arena>, Parsed<'arena, 'ast>>>,
+    ScopeId,
+) {
+    let Some(rp) = rest else {
+        return (None, scope);
+    };
+    let loc = tbls.push_loc(rp.loc.dupe());
+    let (id, annot_t, _optional) =
+        flow_parser::ast_utils::function_type_param_parts(&rp.argument.param);
+    let name = id.map(|id| id_name(id).clone());
+    let label = flow_analysis::scope_builder::function_type_param_label(&rp.argument.param)
+        .map(|label| tbls.push_loc(label.loc.dupe()));
+    xs.begin_recording();
+    let t = annot(opts, scope, scopes, tbls, xs, annot_t);
+    let tparams = xs.finish_recording();
+    let scope = match (label, &name) {
+        (Some(id_loc), Some(name)) => {
+            bind_function_type_param(scope, scopes, tbls, xs.depth(), id_loc, name, &t, tparams)
+        }
+        _ => scope,
+    };
+    (Some(FunRestParam { name, loc, t }), scope)
 }
 
 fn function_type_this_param<'arena, 'ast>(
@@ -12160,7 +12383,6 @@ fn param<'arena: 'ast, 'ast>(
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
     xs: &mut tparam_stack::TParamStack,
-    tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
     loc: &Loc,
     patt: &'ast ast::pattern::Pattern<Loc, Loc>,
     bind_names: bool,
@@ -12174,6 +12396,7 @@ fn param<'arena: 'ast, 'ast>(
             let id = &ident_pattern.name;
             let id_loc = tbls.push_loc(id.loc.dupe());
             let name = id.name.dupe();
+            xs.begin_recording();
             let t = annot_or_hint(
                 ExpectedAnnotationSort::Identifier,
                 Some(&id_loc),
@@ -12184,6 +12407,7 @@ fn param<'arena: 'ast, 'ast>(
                 xs,
                 &ident_pattern.annot,
             );
+            let tparams = xs.finish_recording();
             let name_t = if ident_pattern.optional && default.is_none() {
                 Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(t.clone()))))
             } else {
@@ -12203,7 +12427,9 @@ fn param<'arena: 'ast, 'ast>(
                     id_loc,
                     name.clone(),
                     tbls.lazy(Box::new(move |_, _, _| name_t)),
-                    tparams.clone(),
+                    tparams,
+                    xs.depth(),
+                    false,
                     |_, _, _| {},
                 );
                 scope
@@ -12358,7 +12584,6 @@ fn rest_param<'arena: 'ast, 'ast>(
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
     xs: &mut tparam_stack::TParamStack,
-    tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
     param_loc: &Loc,
     bind_names: bool,
     p: &ast::pattern::Pattern<Loc, Loc>,
@@ -12376,6 +12601,7 @@ fn rest_param<'arena: 'ast, 'ast>(
             let id = &ident_pattern.name;
             let name = Some(id.name.dupe());
             let id_loc = tbls.push_loc(id.loc.dupe());
+            xs.begin_recording();
             let t = annot_or_hint(
                 ExpectedAnnotationSort::Identifier,
                 Some(&id_loc),
@@ -12386,6 +12612,7 @@ fn rest_param<'arena: 'ast, 'ast>(
                 xs,
                 &ident_pattern.annot,
             );
+            let tparams = xs.finish_recording();
             let scope = if bind_names {
                 let scope = scope::push_lex(scopes, scope);
                 scope::bind_param(
@@ -12398,7 +12625,9 @@ fn rest_param<'arena: 'ast, 'ast>(
                         let t = t.clone();
                         tbls.lazy(Box::new(move |_, _, _| t))
                     },
-                    tparams.clone(),
+                    tparams,
+                    xs.depth(),
+                    false,
                     |_, _, _| {},
                 );
                 scope
@@ -12493,7 +12722,6 @@ fn function_def_helper<'arena: 'ast, 'ast>(
             scopes,
             tbls,
             xs,
-            &tparams,
             loc,
             patt,
             true,
@@ -12508,17 +12736,7 @@ fn function_def_helper<'arena: 'ast, 'ast>(
             argument: p,
             ..
         }) => {
-            let (rp, scope) = rest_param(
-                opts,
-                param_scope,
-                scopes,
-                tbls,
-                xs,
-                &tparams,
-                param_loc,
-                true,
-                p,
-            );
+            let (rp, scope) = rest_param(opts, param_scope, scopes, tbls, xs, param_loc, true, p);
             (rp, scope)
         }
         None => (None, param_scope),
@@ -12659,7 +12877,7 @@ fn component_sig_helper<'arena: 'ast, 'ast>(
         };
         let name_loc = tbls.push_loc(name_loc);
         let (_, _, t) = param(
-            opts, scope, scopes, tbls, &mut xs, &tparams, param_loc, patt, false, default,
+            opts, scope, scopes, tbls, &mut xs, param_loc, patt, false, default,
         );
 
         params_vec.push(ComponentParam {
@@ -12675,7 +12893,7 @@ fn component_sig_helper<'arena: 'ast, 'ast>(
             ..
         }) => {
             let (rp_opt, _scope) = rest_param(
-                opts, scope, scopes, tbls, &mut xs, &tparams, param_loc, false, // bind_names
+                opts, scope, scopes, tbls, &mut xs, param_loc, false, // bind_names
                 patt,
             );
             rp_opt.map(|rp| ComponentRestParam { t: rp.t })
@@ -14840,7 +15058,7 @@ fn declare_function_decl<'arena: 'ast, 'ast>(
                                 &mut xs,
                                 &params_inner.this,
                             );
-                            let params = function_type_params(
+                            let (params, scope) = function_type_params(
                                 opts,
                                 scope,
                                 scopes,
@@ -14848,7 +15066,7 @@ fn declare_function_decl<'arena: 'ast, 'ast>(
                                 &mut xs,
                                 &params_inner.params,
                             );
-                            let rest_param = function_type_rest_param(
+                            let (rest_param, scope) = function_type_rest_param(
                                 opts,
                                 scope,
                                 scopes,
@@ -16534,7 +16752,9 @@ pub(crate) fn bind_lexical_annotation_roots<'arena: 'ast, 'ast>(
                     id_loc_node,
                     name.dupe(),
                     def,
-                    TParams::Mono,
+                    BTreeSet::new(),
+                    0,
+                    false,
                     move |_, _, node| {
                         *slot.borrow_mut() = Some(node.dupe());
                     },

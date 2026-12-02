@@ -103,6 +103,7 @@ pub fn binder_kind_of_binding_kind(kind: bindings::Kind) -> Option<BinderKind> {
         bindings::Kind::Const | bindings::Kind::DeclaredConst => Some(BinderKind::Const),
         bindings::Kind::Function | bindings::Kind::DeclaredFunction => Some(BinderKind::Function),
         bindings::Kind::Parameter
+        | bindings::Kind::FunctionTypeParameter
         | bindings::Kind::CatchParameter
         | bindings::Kind::ComponentParameter => Some(BinderKind::Parameter),
         bindings::Kind::TypeParam => Some(BinderKind::TypeParameter),
@@ -138,6 +139,7 @@ fn is_imported_binding_kind(kind: bindings::Kind) -> bool {
         | bindings::Kind::Function
         | bindings::Kind::DeclaredFunction
         | bindings::Kind::Parameter
+        | bindings::Kind::FunctionTypeParameter
         | bindings::Kind::CatchParameter
         | bindings::Kind::ComponentParameter
         | bindings::Kind::ThisAnnot

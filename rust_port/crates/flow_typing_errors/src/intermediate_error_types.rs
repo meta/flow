@@ -289,6 +289,7 @@ pub enum UnsupportedSyntax {
     UniqueSymbolNotReadOnly,
     UniqueSymbolNotStaticReadOnly,
     UniqueSymbolLoopBinding,
+    TypeofParamShadowedTypeParam,
 }
 
 #[derive(

@@ -1087,11 +1087,33 @@ Module {
                                         qname: [
                                             "x",
                                         ],
-                                        t: Ref(
-                                            LocalRef(
-                                                PackedRefLocal {
-                                                    ref_loc: 7,
-                                                    index: 1,
+                                        t: Annot(
+                                            Typeof(
+                                                AnnotTypeof {
+                                                    loc: 7,
+                                                    qname: [
+                                                        "x",
+                                                    ],
+                                                    t: Ref(
+                                                        LocalRef(
+                                                            PackedRefLocal {
+                                                                ref_loc: 7,
+                                                                index: 1,
+                                                            },
+                                                        ),
+                                                    ),
+                                                    targs: Some(
+                                                        [
+                                                            Annot(
+                                                                Bound(
+                                                                    AnnotBound {
+                                                                        ref_loc: 7,
+                                                                        name: "X",
+                                                                    },
+                                                                ),
+                                                            ),
+                                                        ],
+                                                    ),
                                                 },
                                             ),
                                         ),
@@ -1130,10 +1152,10 @@ Module {
                 ),
                 tparams: Poly(
                     (
-                        2,
+                        4,
                         [
                             TParam {
-                                name_loc: 3,
+                                name_loc: 4,
                                 name: "X",
                                 polarity: None,
                                 bound: None,
@@ -1367,11 +1389,33 @@ Module {
                                 qname: [
                                     "x",
                                 ],
-                                t: Ref(
-                                    LocalRef(
-                                        PackedRefLocal {
-                                            ref_loc: 7,
-                                            index: 1,
+                                t: Annot(
+                                    Typeof(
+                                        AnnotTypeof {
+                                            loc: 7,
+                                            qname: [
+                                                "x",
+                                            ],
+                                            t: Ref(
+                                                LocalRef(
+                                                    PackedRefLocal {
+                                                        ref_loc: 7,
+                                                        index: 1,
+                                                    },
+                                                ),
+                                            ),
+                                            targs: Some(
+                                                [
+                                                    Annot(
+                                                        Bound(
+                                                            AnnotBound {
+                                                                ref_loc: 7,
+                                                                name: "X",
+                                                            },
+                                                        ),
+                                                    ),
+                                                ],
+                                            ),
                                         },
                                     ),
                                 ),
@@ -1401,10 +1445,10 @@ Module {
                 ),
                 tparams: Poly(
                     (
-                        2,
+                        4,
                         [
                             TParam {
-                                name_loc: 3,
+                                name_loc: 4,
                                 name: "X",
                                 polarity: None,
                                 bound: None,

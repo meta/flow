@@ -278,6 +278,9 @@ pub enum WriteLoc<L: Dupe + Eq + Ord + Hash> {
         write_id: Option<i32>,
     },
     FunctionThis(VirtualReason<L>),
+    /// A function type parameter. The conversion of the annotation that contains the function
+    /// type writes it, so reading it depends on no other definition.
+    FunctionTypeParam(VirtualReason<L>),
     GlobalThis(VirtualReason<L>),
     IllegalThis(VirtualReason<L>),
     ClassInstanceThis(VirtualReason<L>),
@@ -760,6 +763,7 @@ where
             | WriteLoc::GlobalThis(_)
             | WriteLoc::IllegalThis(_)
             | WriteLoc::FunctionThis(_)
+            | WriteLoc::FunctionTypeParam(_)
             | WriteLoc::ClassInstanceThis(_)
             | WriteLoc::ClassStaticThis(_)
             | WriteLoc::ClassInstanceSuper(_)
@@ -834,6 +838,7 @@ pub fn writes_of_write_loc<L: LocSig>(
                 acc.push(EnvKey::new(DefLocType::FunctionThisLoc, r.loc().dupe()));
             }
             WriteLoc::GlobalThis(_) => {}
+            WriteLoc::FunctionTypeParam(_) => {}
             WriteLoc::IllegalThis(_) => {}
             WriteLoc::ClassInstanceThis(r) => {
                 acc.push(EnvKey::new(

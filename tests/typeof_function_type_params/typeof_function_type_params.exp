@@ -1,0 +1,659 @@
+Error ------------------------------------------------------------------------------------------------------ decl.js:9:8
+
+Cannot call `c.m` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   decl.js:9:8
+   9| c.m(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   decl.js:5:14
+   5|   m(x: T, y: typeof x): void {}
+                   ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- decl.js:20:42
+
+Cannot use `Data` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   20| declare export function v(Data: string): Data; // error
+                                                ^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- decl.js:23:6
+
+Cannot call `w` with `2` bound to `y` because `2` [1] is incompatible with `Shadowed` [2]. [incompatible-type]
+
+   decl.js:23:6
+   23| w(1, 2); // error
+            ^ [1]
+
+References:
+   decl.js:22:48
+   22| declare export function w(Shadowed: number, y: Shadowed): Shadowed;
+                                                      ^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- decl_import.js:8:8
+
+Cannot call `c.m` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   decl_import.js:8:8
+   8| c.m(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   decl.js:5:14
+   5|   m(x: T, y: typeof x): void {}
+                   ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- decl_import.js:12:21
+
+Cannot call `handlers.a` with object literal bound to `message` because in property `type`: `"b"` [1] is incompatible
+with `"a"` [2]. [incompatible-type]
+
+   decl_import.js:12:21
+   12| handlers.a?.({type: 'b'}); // error
+                           ^^^ [1]
+
+References:
+   decl_import.js:10:34
+   10| declare const handlers: Handlers<'a' | 'b'>;
+                                        ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- decl_import.js:18:6
+
+Cannot call `rest` with empty string bound to `n` because `""` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   decl_import.js:18:6
+   18| rest('') as boolean; // error
+            ^^ [1]
+
+References:
+   decl_import.js:16:41
+   16| declare const rest: Rest<(v: string, n: number) => boolean>;
+                                               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- decl_import.js:20:6
+
+Cannot call `w` with `2` bound to `y` because `2` [1] is incompatible with `Shadowed` [2]. [incompatible-type]
+
+   decl_import.js:20:6
+   20| w(1, 2); // error
+            ^ [1]
+
+References:
+   decl.js:22:48
+   22| declare export function w(Shadowed: number, y: Shadowed): Shadowed;
+                                                      ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- import.js:8:6
+
+Cannot call `h` with `'a'` bound to `prev` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   import.js:8:6
+   8| h(1, 'a'); // error
+           ^^^ [1]
+
+References:
+   local.js:3:43
+   3| export type Handler<T> = (value: T, prev: typeof value) => void;
+                                                ^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:10:7
+
+Cannot call `f1` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   import.js:10:7
+   10| f1(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   local.js:4:42
+    4| declare export function f1(x: number, y: typeof x): void;
+                                                ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:12:1
+
+Cannot cast `f2(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   import.js:12:1
+   12| f2({f: 1}) as string; // error
+       ^^^^^^^^^^
+
+References:
+   local.js:5:45
+    5| declare export function f2(x: {f: number}): typeof x.f;
+                                                   ^^^^^^^^^^ [1]
+   import.js:12:15
+   12| f2({f: 1}) as string; // error
+                     ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:15:3
+
+Cannot cast `y` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   import.js:15:3
+   15|   y as string; // error
+         ^
+
+References:
+   local.js:6:47
+    6| declare export function f3(x: number, cb: (y: typeof x) => void): void;
+                                                     ^^^^^^^^ [1]
+   import.js:15:8
+   15|   y as string; // error
+              ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:19:7
+
+Cannot call `f4` because in array element: `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   import.js:19:7
+   19| f4(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   local.js:7:42
+    7| export type F4 = (x: number, ...y: Array<typeof x>) => typeof y;
+                                                ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:21:1
+
+Cannot cast `f5(...)` to `number` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   import.js:21:1
+   21| f5({v: 1}, 'a') as number; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   local.js:8:58
+    8| declare export function f5<T>(x: {v: T}, y: typeof x.v): typeof x.v;
+                                                                ^^^^^^^^^^ [1]
+   import.js:21:20
+   21| f5({v: 1}, 'a') as number; // error
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:24:3
+
+Cannot cast `t` to `boolean` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   import.js:24:3
+   24|   t as boolean; // error
+         ^
+
+References:
+   local.js:29:47
+   29| declare export function f6(g: string, cb: (t: typeof g) => void): void;
+                                                     ^^^^^^^^ [1]
+   import.js:24:8
+   24|   t as boolean; // error
+              ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:27:1
+
+Cannot cast `f7` to `(this: string, s: string) => void` because in the `this` parameter: `number` [1] is incompatible
+with `string` [2]. [incompatible-type]
+
+   import.js:27:1
+   27| f7 as (this: string, s: string) => void; // error
+       ^^
+
+References:
+   local.js:43:34
+   43| declare export function f7(this: typeof s, s: string): void;
+                                        ^^^^^^^^ [1]
+   import.js:27:14
+   27| f7 as (this: string, s: string) => void; // error
+                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- import.js:28:17
+
+Cannot call `f9` with `1` bound to `c` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   import.js:28:17
+   28| f9<string>('a', 1); // error
+                       ^ [1]
+
+References:
+   local.js:52:59
+   52| declare export function f9<T>(x: T, c: T extends string ? typeof x : empty): void;
+                                                                 ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:30:8
+
+Cannot call `f10` with function bound to `f` because in the `this` parameter: `string` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   import.js:30:8
+   30| f10(1, function (this: string, x: string) {}); // error
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   import.js:30:24
+   30| f10(1, function (this: string, x: string) {}); // error
+                              ^^^^^^ [1]
+   local.js:56:50
+   56| declare export function f10(x: number, f: (this: typeof x, x: string) => void): void;
+                                                        ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- import.js:32:8
+
+Cannot call `f11` with function bound to `cb` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   import.js:32:8
+   32| f11(1, <U extends string>(u: U): U => u); // error
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   local.js:61:55
+   61| declare export function f11(z: number, cb: <U extends typeof z>(u: U) => U): void;
+                                                             ^^^^^^^^ [1]
+   import.js:32:19
+   32| f11(1, <U extends string>(u: U): U => u); // error
+                         ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lib.d.ts:52:66
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   52| export declare function capture1<T>(x: T, f: <T>(y: T, z: typeof x) => void): void;
+                                                                        ^
+
+
+Error --------------------------------------------------------------------------------------------------- lib.d.ts:53:72
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   53| export declare function capture2<K>(x: K, o: {[K in 'a' | 'b']: typeof x}): void;
+                                                                              ^
+
+
+Error --------------------------------------------------------------------------------------------------- lib.d.ts:56:35
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   56|   c: U extends [infer U] ? typeof x : never,
+                                         ^
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:12:6
+
+Cannot call `h` with `'a'` bound to `prev` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   local.js:12:6
+   12| h(1, 'a'); // error
+            ^^^ [1]
+
+References:
+   local.js:3:43
+    3| export type Handler<T> = (value: T, prev: typeof value) => void;
+                                                 ^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:14:7
+
+Cannot call `f1` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   local.js:14:7
+   14| f1(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   local.js:4:42
+    4| declare export function f1(x: number, y: typeof x): void;
+                                                ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:16:1
+
+Cannot cast `f2(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   local.js:16:1
+   16| f2({f: 1}) as string; // error
+       ^^^^^^^^^^
+
+References:
+   local.js:5:45
+    5| declare export function f2(x: {f: number}): typeof x.f;
+                                                   ^^^^^^^^^^ [1]
+   local.js:16:15
+   16| f2({f: 1}) as string; // error
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:19:3
+
+Cannot cast `y` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   local.js:19:3
+   19|   y as string; // error
+         ^
+
+References:
+   local.js:6:47
+    6| declare export function f3(x: number, cb: (y: typeof x) => void): void;
+                                                     ^^^^^^^^ [1]
+   local.js:19:8
+   19|   y as string; // error
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:23:7
+
+Cannot call `f4` because in array element: `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   local.js:23:7
+   23| f4(1, 'a'); // error
+             ^^^ [1]
+
+References:
+   local.js:7:42
+    7| export type F4 = (x: number, ...y: Array<typeof x>) => typeof y;
+                                                ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:25:1
+
+Cannot cast `f5(...)` to `number` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   local.js:25:1
+   25| f5({v: 1}, 'a') as number; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   local.js:8:58
+    8| declare export function f5<T>(x: {v: T}, y: typeof x.v): typeof x.v;
+                                                                ^^^^^^^^^^ [1]
+   local.js:25:20
+   25| f5({v: 1}, 'a') as number; // error
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:32:3
+
+Cannot cast `t` to `boolean` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   local.js:32:3
+   32|   t as boolean; // error
+         ^
+
+References:
+   local.js:29:47
+   29| declare export function f6(g: string, cb: (t: typeof g) => void): void;
+                                                     ^^^^^^^^ [1]
+   local.js:32:8
+   32|   t as boolean; // error
+              ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:38:6
+
+Cannot call `x` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   local.js:38:6
+   38| x(1, 'a'); // error
+            ^^^ [1]
+
+References:
+   local.js:36:25
+   36| const x: (x: number, y: typeof x) => void = (a, b) => {};
+                               ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:45:1
+
+Cannot cast `f7` to `(this: string, s: string) => void` because in the `this` parameter: `number` [1] is incompatible
+with `string` [2]. [incompatible-type]
+
+   local.js:45:1
+   45| f7 as (this: string, s: string) => void; // error
+       ^^
+
+References:
+   local.js:43:34
+   43| declare export function f7(this: typeof s, s: string): void;
+                                        ^^^^^^^^ [1]
+   local.js:45:14
+   45| f7 as (this: string, s: string) => void; // error
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.js:48:61
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   48| declare export function f8<T>(y: T, cb: <T>(z: T, w: typeof y) => void): void; // error
+                                                                   ^
+
+
+Error --------------------------------------------------------------------------------------------------- local.js:49:88
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   49| declare export function f12<T, U extends T>(x: T, u: U): <T extends U>(y: T, z: typeof x) => void; // error
+                                                                                              ^
+
+
+Error --------------------------------------------------------------------------------------------------- local.js:53:17
+
+Cannot call `f9` with `1` bound to `c` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   local.js:53:17
+   53| f9<string>('a', 1); // error
+                       ^ [1]
+
+References:
+   local.js:52:59
+   52| declare export function f9<T>(x: T, c: T extends string ? typeof x : empty): void;
+                                                                 ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:58:8
+
+Cannot call `f10` with function bound to `f` because in the `this` parameter: `string` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   local.js:58:8
+   58| f10(1, function (this: string, x: string) {}); // error
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   local.js:58:24
+   58| f10(1, function (this: string, x: string) {}); // error
+                              ^^^^^^ [1]
+   local.js:56:50
+   56| declare export function f10(x: number, f: (this: typeof x, x: string) => void): void;
+                                                        ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- local.js:63:8
+
+Cannot call `f11` with function bound to `cb` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   local.js:63:8
+   63| f11(1, <U extends string>(u: U): U => u); // error
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   local.js:61:55
+   61| declare export function f11(z: number, cb: <U extends typeof z>(u: U) => U): void;
+                                                             ^^^^^^^^ [1]
+   local.js:63:19
+   63| f11(1, <U extends string>(u: U): U => u); // error
+                         ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.js:66:53
+
+Invalid trivially recursive definition of `T`.  [recursive-definition]
+
+   66| declare export function f13<T>(x: T, cb: <T extends T>(t: T) => typeof x): void; // error
+                                                           ^
+
+
+Error --------------------------------------------------------------------------------------------------- local.js:66:72
+
+`typeof` of a parameter is not supported where a type parameter that the parameter's type refers to is shadowed.
+[unsupported-syntax]
+
+   66| declare export function f13<T>(x: T, cb: <T extends T>(t: T) => typeof x): void; // error
+                                                                              ^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:21:5
+
+Cannot cast `target` to `string` because `TextNodeLike` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:21:5
+   21|     target as string; // error
+           ^^^^^^
+
+References:
+   lib.d.ts:17:76
+   17|   patch: Record<string, string | null | ((current: string | null, _target: typeof target) => string)>,
+                                                                                  ^^^^^^^^^^^^^ [1]
+   test.js:21:15
+   21|     target as string; // error
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:28:6
+
+Cannot call `h` with `'a'` bound to `prev` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:28:6
+   28| h(1, 'a'); // error
+            ^^^ [1]
+
+References:
+   lib.d.ts:20:43
+   20| export type Handler<T> = (value: T, prev: typeof value) => void;
+                                                 ^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:31:1
+
+Cannot cast `prop(...)` to `number` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:31:1
+   31| prop({v: 1}, 'a') as number; // error
+       ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.d.ts:25:60
+   25| export declare function prop<T>(x: {v: T}, y: typeof x.v): typeof x.v;
+                                                                  ^^^^^^^^^^ [1]
+   test.js:31:22
+   31| prop({v: 1}, 'a') as number; // error
+                            ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:34:1
+
+Cannot cast `unbox(...)` to `string` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:34:1
+   34| unbox(b, 1) as string; // error
+       ^^^^^^^^^^^
+
+References:
+   lib.d.ts:26:61
+   26| export declare function unbox<T>(b: Box<T>, y: typeof b.v): typeof b.v;
+                                                                   ^^^^^^^^^^ [1]
+   test.js:34:16
+   34| unbox(b, 1) as string; // error
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:38:3
+
+Cannot cast `y` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:38:3
+   38|   y as number; // error
+         ^
+
+References:
+   lib.d.ts:31:22
+   31|   cb: (x: string, y: typeof x) => void,
+                            ^^^^^^^^ [1]
+   test.js:38:8
+   38|   y as number; // error
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:42:13
+
+Cannot call `optional` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:42:13
+   42| optional(1, 'a'); // error
+                   ^^^ [1]
+
+References:
+   lib.d.ts:34:38
+   34| export declare function optional(x?: number, y?: typeof x): void;
+                                            ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:51:1
+
+Cannot cast `bodyless.m(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:51:1
+   51| bodyless.m(1) as string; // error
+       ^^^^^^^^^^^^^
+
+References:
+   lib.d.ts:41:17
+   41|   m(x: number): typeof x;
+                       ^^^^^^^^ [1]
+   test.js:51:18
+   51| bodyless.m(1) as string; // error
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:54:1
+
+Cannot cast `err(...)` to `string` because `Error` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:54:1
+   54| err('') as string; // error
+       ^^^^^^^
+
+References:
+   lib.d.ts:45:45
+   45| export declare function err(Error: string): Error;
+                                                   ^^^^^ [1]
+   test.js:54:12
+   54| err('') as string; // error
+                  ^^^^^^ [2]
+
+
+
+Found 45 errors

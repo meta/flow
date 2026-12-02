@@ -288,6 +288,8 @@ fn mark_local_binding<'arena, 'ast>(
             name: _,
             def,
             tparams,
+            tparams_depth: _,
+            label: _,
             strictness_kind: _,
         } => {
             mark_loc(marker, id_loc);

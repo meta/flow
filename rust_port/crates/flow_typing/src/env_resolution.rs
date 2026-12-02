@@ -1377,10 +1377,18 @@ fn resolve_binding<'cx>(
             if let Some(param_loc) = param_loc {
                 type_env::bind_function_param(cx, t.dupe(), param_loc.dupe());
             }
-            Ok(type_util::slot_value_t(
-                &t,
-                *optional && !*has_default_expression,
-            ))
+            let t = type_util::slot_value_t(&t, *optional && !*has_default_expression);
+            if param_loc.is_some() {
+                let tparams = mk_tparams_map(cx, tparams_map);
+                type_env::record_param_type_view(
+                    cx,
+                    env_api::DefLocType::OrdinaryNameLoc,
+                    loc,
+                    t.dupe(),
+                    &tparams,
+                );
+            }
+            Ok(t)
         }
         Binding::Root(Root::Value(
             deref!(name_def_types::Value {

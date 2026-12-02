@@ -48,34 +48,6 @@ References:
                                        ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- function_typeof.js:26:10
-
-Cannot call `poly1` with `2` bound to `y` because `2` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof.js:26:10
-   26| poly1(1, 2); // TODO okay
-                ^ [1]
-
-References:
-   function_typeof.js:10:35
-   10| export function poly1<X>(x: X, y: typeof x) {}
-                                         ^^^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------- function_typeof.js:27:10
-
-Cannot call `poly1` with `'a'` bound to `y` because `"a"` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof.js:27:10
-   27| poly1(1, 'a'); // error (TODO string ~> number)
-                ^^^ [1]
-
-References:
-   function_typeof.js:10:35
-   10| export function poly1<X>(x: X, y: typeof x) {}
-                                         ^^^^^^^^ [2]
-
-
 Error ----------------------------------------------------------------------------------------- function_typeof.js:30:15
 
 Cannot call `poly2` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -90,23 +62,9 @@ References:
                                                              ^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- function_typeof.js:32:15
-
-Cannot call `poly3` with `3` bound to `y` because `3` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof.js:32:15
-   32| poly3({f: 1}, 3); // TODO okay
-                     ^ [1]
-
-References:
-   function_typeof.js:12:53
-   12| export function poly3<V, X extends {f: V}>(x: X, y: typeof x.f) {}
-                                                           ^^^^^^^^^^ [2]
-
-
 Error ----------------------------------------------------------------------------------------- function_typeof.js:33:15
 
-Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
 
    function_typeof.js:33:15
    33| poly3({f: 1}, 'a'); // error (TODO string ~> number)
@@ -342,34 +300,6 @@ References:
                                        ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- function_typeof_import.js:28:10
-
-Cannot call `poly1` with `2` bound to `y` because `2` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof_import.js:28:10
-   28| poly1(1, 2); // TODO okay
-                ^ [1]
-
-References:
-   function_typeof.js:10:23
-   10| export function poly1<X>(x: X, y: typeof x) {}
-                             ^ [2]
-
-
-Error ---------------------------------------------------------------------------------- function_typeof_import.js:29:10
-
-Cannot call `poly1` with `'a'` bound to `y` because `"a"` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof_import.js:29:10
-   29| poly1(1, 'a'); // error (TODO string ~> number)
-                ^^^ [1]
-
-References:
-   function_typeof.js:10:23
-   10| export function poly1<X>(x: X, y: typeof x) {}
-                             ^ [2]
-
-
 Error ---------------------------------------------------------------------------------- function_typeof_import.js:32:15
 
 Cannot call `poly2` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -384,23 +314,9 @@ References:
                                                              ^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- function_typeof_import.js:34:15
-
-Cannot call `poly3` with `3` bound to `y` because `3` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   function_typeof_import.js:34:15
-   34| poly3({f: 1}, 3); // TODO okay
-                     ^ [1]
-
-References:
-   function_typeof.js:12:53
-   12| export function poly3<V, X extends {f: V}>(x: X, y: typeof x.f) {}
-                                                           ^^^^^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------- function_typeof_import.js:35:15
 
-Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `poly3` with `'a'` bound to `y` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
 
    function_typeof_import.js:35:15
    35| poly3({f: 1}, 'a'); // error (TODO string ~> number)
@@ -448,6 +364,53 @@ References:
                                  ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------- function_typeof_import.js:46:1
+
+Cannot cast `r4` to `<X>(x: X) => empty` because in the return value: `unknown` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   function_typeof_import.js:46:1
+   46| r4 as <X>(x: X) => empty // TODO error
+       ^^
+
+References:
+   function_typeof.js:38:30
+   38| export function r4<X>(x: X): typeof x { return x; }
+                                    ^^^^^^^^ [1]
+   function_typeof_import.js:46:20
+   46| r4 as <X>(x: X) => empty // TODO error
+                          ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- function_typeof_import.js:49:1
+
+Cannot cast `r5` to `<X>(x: X) => {f: empty}` because in the return value > property `f`: `X` [1] is not exactly the
+same as `empty` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
+- Either make `{f: X}` [3] and `{f: empty}` [4] exactly the same
+- Or make property `f` in `{f: empty}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   function_typeof_import.js:49:1
+   49| r5 as <X>(x: X) => {f: empty}; // error
+       ^^
+
+References:
+   function_typeof.js:39:33
+   39| export function r5<X>(x: X): {f:typeof x} { return {f: x}; }
+                                       ^^^^^^^^ [1]
+   function_typeof_import.js:49:24
+   49| r5 as <X>(x: X) => {f: empty}; // error
+                              ^^^^^ [2]
+   function_typeof.js:39:30
+   39| export function r5<X>(x: X): {f:typeof x} { return {f: x}; }
+                                    ^^^^^^^^^^^^ [3]
+   function_typeof_import.js:49:20
+   49| r5 as <X>(x: X) => {f: empty}; // error
+                          ^^^^^^^^^^ [4]
+
+
 Error ----------------------------------------------------------------------------------- function_typeof_import.js:52:1
 
 Cannot cast `r6` to `<X extends {f: number}>(x: X) => string` because in the return value: `number` [1] is incompatible
@@ -482,6 +445,35 @@ References:
    function_typeof_import.js:55:38
    55| r7 as <V, X extends {f: V}>(x: X) => empty; // error
                                             ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- function_typeof_import.js:58:1
+
+Cannot cast `r8` to `<X>(...x: Array<X>) => Array<empty>` because in the return value > array element: `X` [1] is not
+exactly the same as `empty` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<X>` [3] and `Array<empty>` [4] exactly the same
+- Or make `Array<empty>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   function_typeof_import.js:58:1
+   58| r8 as <X>(...x: Array<X>) => Array<empty>; // TODO error
+       ^^
+
+References:
+   function_typeof.js:42:35
+   42| export function r8<X>(...x: Array<X>): typeof x { return x; }
+                                         ^ [1]
+   function_typeof_import.js:58:36
+   58| r8 as <X>(...x: Array<X>) => Array<empty>; // TODO error
+                                          ^^^^^ [2]
+   function_typeof.js:42:29
+   42| export function r8<X>(...x: Array<X>): typeof x { return x; }
+                                   ^^^^^^^^ [3]
+   function_typeof_import.js:58:30
+   58| r8 as <X>(...x: Array<X>) => Array<empty>; // TODO error
+                                    ^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------- function_typeof_import.js:62:5
@@ -910,4 +902,4 @@ Static members cannot reference class type parameter `T`. [cannot-resolve-name]
 
 
 
-Found 58 errors
+Found 55 errors
