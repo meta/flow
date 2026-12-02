@@ -27,3 +27,18 @@ declare function emptyArray<T>(): Array<T>;
 declare const strs: ?Array<string>;
 const f = strs || emptyArray();
 f as Array<string>;
+
+// A best-effort hint that the return type fits only with a type argument outside the bound says
+// nothing about the type parameter either.
+declare function cleanPartial<T extends {...}>(
+  obj: {...$Exact<T>, extra?: unknown},
+): Partial<$Exact<T>>;
+const g = b ? cleanPartial({a: 1}) : null;
+declare function cleanExact<T extends {...}>(
+  obj: {...$Exact<T>, extra?: unknown},
+): $Exact<T>;
+const h = b ? cleanExact({a: 1}) : null;
+declare function make<T extends {...}>(): T;
+const i = b || make();
+const j = b ? {a: 1} : make();
+j.a as number;

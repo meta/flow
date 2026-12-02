@@ -635,6 +635,9 @@ struct Walker<'e> {
     nesting: Vec<(Nesting, usize, usize)>,
     /// The defaults of the markers' type parameters, for fixing a marker without evidence.
     defaults: BTreeMap<SubstName, Type>,
+    /// The bounds of the markers' type parameters, with the markers in place of the type
+    /// parameters, for the ones that bound anything.
+    bounds: BTreeMap<SubstName, Type>,
     /// Set while the return type is walked against the hint.
     in_hint: bool,
     /// Set while the solution of a type parameter is walked against its bound.
@@ -888,6 +891,7 @@ impl<'e> Walker<'e> {
             spreads_pass: false,
             nesting: Vec::new(),
             defaults: BTreeMap::new(),
+            bounds: BTreeMap::new(),
             tparams: BTreeMap::new(),
             spread_tuple_pairs: Vec::new(),
             reached: BTreeSet::new(),
@@ -2859,6 +2863,9 @@ impl<'e> Walker<'e> {
         // hint with the solution so far, and if it leaves no marker standing for a type with
         // placeholders, which it counts as placeholders leaked into the bounds. The solve of a
         // hint keeps no evidence of a partial hint, with placeholders, only what it reaches.
+        // A full best-effort hint is the type of another operand, which the result does not flow
+        // to: keep its evidence also only if it does not take the solution of a marker outside
+        // the bound of its type parameter.
         let snapshot =
             (*kind == flow_common::hint::HintKind::BestEffortHint).then(|| self.snapshot());
         self.in_hint = true;
@@ -2869,6 +2876,7 @@ impl<'e> Walker<'e> {
             if partial && matches!(*cx.typing_mode(), TypingMode::HintEvaluationMode)
                 || !(self.agrees_with(cx, &snapshot.vars)?
                     && self.fits_solution_so_far(cx, result, hint)?
+                    && (partial || self.within_bounds(cx, &snapshot.vars)?)
                     && !(partial
                         && self
                             .vars
@@ -5050,6 +5058,50 @@ impl<'e> Walker<'e> {
             FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &l, &u)
         })?;
         Ok(ok == Some(true))
+    }
+
+    /// Whether the evidence since `before` leaves each marker it changed with a solution, the one
+    /// `pin_bounds` would pin, within the bound of its type parameter, unless that solution was
+    /// outside the bound before too. The flow-based solve flows each tvar to its bound.
+    fn within_bounds<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        before: &BTreeMap<SubstName, Bounds>,
+    ) -> Result<bool, FlowJsException> {
+        let env = self.env;
+        let changed: Vec<(Bounds, Bounds, TypeParam, Type)> = (self.bounds.iter())
+            .filter_map(|(name, bound)| {
+                let (old, now) = (before.get(name)?, self.vars.get(name)?);
+                let changed = old.lower.len() != now.lower.len()
+                    || old.upper.len() != now.upper.len()
+                    || old.exact.len() != now.exact.len();
+                if !changed || now.placeholder().is_some() {
+                    return None;
+                }
+                let tparam = self.tparams.get(name)?.dupe();
+                Some((old.clone(), now.clone(), tparam, bound.dupe()))
+            })
+            .collect();
+        let solved = FlowOrdMap::new();
+        for (old, now, tparam, bound) in changed {
+            let reason = &tparam.reason;
+            let Some((t, _)) = pin_bounds(cx, env, &now, &tparam, None, reason, &solved)? else {
+                continue;
+            };
+            if self.fits_solution_so_far(cx, &t, &bound)? {
+                continue;
+            }
+            // A placeholder, before the hint, is no solution.
+            let was_outside = old.placeholder().is_none()
+                && match pin_bounds(cx, env, &old, &tparam, None, reason, &solved)? {
+                    Some((t, _)) => !self.fits_solution_so_far(cx, &t, &bound)?,
+                    None => false,
+                };
+            if !was_outside {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Whether every member of an intersection is a function: a list of overloads.
@@ -8152,6 +8204,10 @@ fn solve_targs_in_snapshot<'cx>(
         if let Some(default) = &tparam.default {
             let default = subst(cx, &subst_map, default);
             walker.defaults.insert(name.dupe(), default);
+        }
+        if !is_mixed_or_any(&tparam.bound) {
+            let bound = subst(cx, &subst_map, &tparam.bound);
+            walker.bounds.insert(name.dupe(), bound);
         }
     }
     let mut return_t = None;
