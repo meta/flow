@@ -31,6 +31,7 @@ fn spec() -> flow_command_spec::Spec {
     let spec = flow_command_utils::add_no_restart_flag(spec);
     let spec = flow_command_utils::add_file_watcher_flag(spec);
     let spec = flow_command_utils::add_no_cgroup_flag(spec);
+    let spec = flow_command_utils::add_coverage_flag(spec);
     spec.anon("root", &arg_spec::optional(arg_spec::string()))
 }
 
@@ -163,7 +164,10 @@ pub(crate) fn command() -> flow_command_spec::Command {
         main(
             flow_command_utils::get_base_flags(args),
             flow_command_utils::get_lazy_flags(args),
-            flow_command_utils::get_options_flags(args),
+            flow_command_utils::OptionsFlags {
+                coverage: flow_command_utils::get_coverage_flag(args),
+                ..flow_command_utils::get_options_flags(args)
+            },
             flow_command_utils::get_saved_state_flags(args),
             flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy()).unwrap(),
             server_log_file,

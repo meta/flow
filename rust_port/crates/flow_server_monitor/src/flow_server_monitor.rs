@@ -61,6 +61,7 @@ pub struct DaemonizeArgs {
     pub merge_timeout: Option<i32>,
     pub munge_underscore_members: bool,
     pub no_autoimports: bool,
+    pub coverage: bool,
     pub slow_to_check_logging: SlowToCheckLogging,
     pub vpn_less: Option<bool>,
     pub flowconfig_ignores: Vec<String>,

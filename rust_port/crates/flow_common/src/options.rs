@@ -121,6 +121,7 @@ pub struct Options {
     pub component_syntax: bool,
     pub async_component_syntax: bool,
     pub async_component_syntax_includes: Arc<[Regex]>,
+    pub compute_coverage: bool,
     pub debug: bool,
     pub definite_assignment_assertions: bool,
     pub dev_only_refinement_info_as_errors: bool,

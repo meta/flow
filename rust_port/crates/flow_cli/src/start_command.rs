@@ -40,6 +40,7 @@ fn spec() -> flow_command_spec::Spec {
     let spec = flow_command_utils::add_no_restart_flag(spec);
     let spec = flow_command_utils::add_file_watcher_flag(spec);
     let spec = flow_command_utils::add_no_cgroup_flag(spec);
+    let spec = flow_command_utils::add_coverage_flag(spec);
     spec.anon("root", &arg_spec::optional(arg_spec::string()))
 }
 
@@ -182,6 +183,7 @@ fn main(
         merge_timeout: options_flags.merge_timeout,
         munge_underscore_members: options_flags.munge_underscore_members,
         no_autoimports: options_flags.no_autoimports,
+        coverage: options_flags.coverage,
         slow_to_check_logging: options_flags.slow_to_check_logging.clone(),
         vpn_less: options_flags.vpn_less,
         flowconfig_ignores: options_flags.flowconfig_flags.ignores.clone(),
@@ -218,6 +220,7 @@ pub(crate) fn command() -> flow_command_spec::Command {
         let options_flags = flow_command_utils::get_options_flags(args);
         let options_flags = flow_command_utils::OptionsFlags {
             quiet: options_flags.quiet || json_flags.json || json_flags.pretty,
+            coverage: flow_command_utils::get_coverage_flag(args),
             ..options_flags
         };
         let (server_log_file, monitor_log_file) = flow_command_utils::get_log_file_flags(args);

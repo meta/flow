@@ -22,6 +22,9 @@ assert_ok "$FLOW" type-at-pos --strip-root --root ./config/no-config ./config/no
 echo "with bad root directory, and file"
 assert_ok "$FLOW" type-at-pos --strip-root --root ./config/no-config ./config/no-config/d2.js 3 5
 
+assert_ok "$FLOW" stop config
+assert_ok "$FLOW" start --coverage config
+
 echo "with file batch coverage"
 assert_ok "$FLOW" batch-coverage --strip-root ./config/no-config/d2.js
 

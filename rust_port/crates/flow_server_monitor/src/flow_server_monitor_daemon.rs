@@ -298,6 +298,7 @@ pub fn daemonize(
         merge_timeout: server_options.merge_timeout.map(|t| t as i32),
         munge_underscore_members: server_options.munge_underscores,
         no_autoimports: cli_overrides.no_autoimports,
+        coverage: server_options.compute_coverage,
         slow_to_check_logging: server_options.slow_to_check_logging,
         vpn_less: Some(server_options.vpn_less),
         flowconfig_ignores: cli_overrides.flowconfig_ignores.clone(),

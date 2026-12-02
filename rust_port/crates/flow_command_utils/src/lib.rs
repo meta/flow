@@ -1474,6 +1474,7 @@ pub struct OptionsFlags {
     pub estimate_recheck_time: Option<bool>,
     pub distributed: bool,
     pub no_autoimports: bool,
+    pub coverage: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1744,6 +1745,8 @@ pub fn get_options_flags(args: &arg_spec::Values) -> OptionsFlags {
         distributed: flow_command_spec::get(args, "--distributed", &arg_spec::truthy()).unwrap(),
         no_autoimports: flow_command_spec::get(args, "--no-autoimports", &arg_spec::truthy())
             .unwrap(),
+        // Only `flow start` and `flow server` take `--coverage`.
+        coverage: false,
     }
 }
 
@@ -1986,6 +1989,19 @@ pub fn get_json_version(
     })
 }
 
+pub fn add_coverage_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
+    spec.flag(
+        "--coverage",
+        &arg_spec::truthy(),
+        "Compute expression coverage for `flow batch-coverage`",
+        None,
+    )
+}
+
+pub fn get_coverage_flag(args: &arg_spec::Values) -> bool {
+    flow_command_spec::get(args, "--coverage", &arg_spec::truthy()).unwrap()
+}
+
 pub fn add_no_cgroup_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
     // If a command uses this flag, then it will automatically exec systemd-run (if systemd-run is
     // available). This can add a couple hundred ms to the start up time of the command. Only commands
@@ -2129,6 +2145,7 @@ pub fn make_options(
         estimate_recheck_time: estimate_recheck_time_override,
         distributed: distributed_override,
         no_autoimports: no_autoimports_override,
+        coverage: compute_coverage,
     } = options_flags;
 
     let SavedStateFlags {
@@ -2538,6 +2555,7 @@ pub fn make_options(
         component_syntax,
         async_component_syntax,
         async_component_syntax_includes,
+        compute_coverage,
         debug: debug_override,
         definite_assignment_assertions,
         dev_only_refinement_info_as_errors,

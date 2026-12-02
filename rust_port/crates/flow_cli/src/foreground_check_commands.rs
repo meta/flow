@@ -207,6 +207,7 @@ pub(crate) fn full_check_json(flowconfig_name: &str, root: &Path) -> serde_json:
             estimate_recheck_time: None,
             distributed: false,
             no_autoimports: true,
+            coverage: false,
         },
         false,
     );

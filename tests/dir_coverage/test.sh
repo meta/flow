@@ -9,7 +9,7 @@ coverage() {
   echo "restart server"
   echo "-----------------------------"
   assert_ok "$FLOW" stop
-  assert_ok "$FLOW" start
+  assert_ok "$FLOW" start --coverage
   echo "-----------------------------"
   echo "root"
   echo "-----------------------------"

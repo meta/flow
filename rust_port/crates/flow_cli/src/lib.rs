@@ -122,6 +122,7 @@ fn build_monitor_options_and_start_args(
         estimate_recheck_time: args.estimate_recheck_time,
         distributed: args.distributed,
         no_autoimports: args.no_autoimports,
+        coverage: args.coverage,
     };
     let saved_state_options_flags = flow_command_utils::SavedStateFlags {
         saved_state_fetcher: args.saved_state_fetcher,
@@ -204,6 +205,7 @@ fn build_server_daemon_options(
         estimate_recheck_time: args.estimate_recheck_time,
         distributed: args.distributed,
         no_autoimports: args.cli_overrides.no_autoimports,
+        coverage: args.coverage,
     };
     let saved_state_options_flags = flow_command_utils::SavedStateFlags {
         saved_state_fetcher: args.saved_state_fetcher,
