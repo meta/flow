@@ -2036,6 +2036,27 @@ fn export_specifiers<'a>(
                             )?,
                         )
                     }
+                    // A global that is only a type
+                    None | Some(type_env::LocalExportBinding { def_loc: None, .. })
+                        if cx.builtin_value_opt(local_name).is_none()
+                            && cx.builtin_type_opt(local_name).is_some() =>
+                    {
+                        let t = type_env::var_ref(
+                            Some(type_env::LookupMode::ForType),
+                            cx,
+                            None,
+                            local_name,
+                            loc,
+                        )?;
+                        (
+                            None,
+                            type_operation_utils::type_assertions::assert_export_is_type(
+                                cx,
+                                &Name::new(local_name.dupe()),
+                                &t,
+                            )?,
+                        )
+                    }
                     _ => {
                         let t = type_env::var_ref(
                             Some(type_env::LookupMode::ForValue),

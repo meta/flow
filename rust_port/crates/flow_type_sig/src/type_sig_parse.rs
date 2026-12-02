@@ -5187,7 +5187,6 @@ pub(crate) mod scope {
     }
 
     pub(super) fn export_ref<'arena, 'ast>(
-        opts: &TypeSigOptions,
         scopes: &mut Scopes<'arena, 'ast>,
         id: ScopeId,
         tbls: &mut Tables<'arena, 'ast>,
@@ -5246,71 +5245,108 @@ pub(crate) mod scope {
                     exports.add_type(exported_name, ExportType::ExportTypeRef(ref_))
                 });
             }
-            ast::statement::ExportKind::ExportValue if opts.is_ts_file => {
-                // In .ts files, check if this is a local type binding
-                match lookup_value(scopes, id, &name) {
-                    None => {
-                        // Not in value scope; check type scope
-                        match lookup_type(
-                            scopes,
-                            id,
-                            &name,
-                            tbls.strictness_kind.is_typescript_loose(),
-                        ) {
-                            Some(_) => {
-                                // Local type binding: emit as type export immediately
-                                modify_exports(scopes, id, |exports| {
-                                    exports.add_type(exported_name, ExportType::ExportTypeRef(ref_))
-                                });
-                            }
-                            None => {
-                                // Not found anywhere; keep as value export
-                                modify_exports(scopes, id, |exports| {
-                                    exports.add(exported_name, Export::ExportRef(ref_))
-                                });
-                            }
-                        }
+            // In TypeScript files, `resolve_module_exports` classifies it once the module is bound.
+            ast::statement::ExportKind::ExportValue => {
+                modify_exports(scopes, id, |exports| {
+                    exports.add(exported_name, Export::ExportRef(ref_))
+                });
+            }
+        }
+    }
+
+    /// Like TypeScript, which binds the declarations of a module before it resolves its exports,
+    /// the export specifiers of a TypeScript module are classified once the module is bound, so
+    /// they can name a declaration that comes after them. An export names every meaning of its
+    /// name: its value, and a type declared under the name of the value in the same scope.
+    pub(crate) fn resolve_module_exports<'arena, 'ast>(
+        opts: &TypeSigOptions,
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &Tables<'arena, 'ast>,
+        id: ScopeId,
+    ) {
+        if !opts.is_ts_file && !tbls.strictness_kind.is_typescript_loose() {
+            return;
+        }
+        let refs = match scopes.get(id) {
+            Scope::Module { exports, .. } | Scope::DeclareModule { exports, .. } => {
+                match &mut exports.borrow_mut().kind {
+                    ModuleKind::ESModule { names, .. } => {
+                        let ref_names: Vec<FlowSmolStr> = names
+                            .iter()
+                            .filter(|(_, export)| matches!(export, Export::ExportRef(_)))
+                            .map(|(name, _)| name.dupe())
+                            .collect();
+                        ref_names
+                            .into_iter()
+                            .filter_map(|name| match names.remove(&name) {
+                                Some(Export::ExportRef(ref_)) => Some((name, ref_)),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>()
                     }
-                    Some((BindingNode::RemoteBinding(node), _)) => {
-                        let data = node.0.data();
-                        match &*data {
-                            RemoteBinding::ImportBinding { mref, remote, .. } => {
-                                let mref = mref.dupe();
-                                let remote = remote.dupe();
-                                drop(data);
-                                // Imported value binding in .ts: defer classification to merge/check
-                                modify_exports(scopes, id, |exports| {
-                                    exports.add_ts_pending(
-                                        exported_name,
-                                        TsPendingExport::TsExportRef {
-                                            export_loc: ref_loc,
-                                            ref_,
-                                            import_provenance: Some((mref, remote)),
-                                        },
-                                    )
-                                });
-                            }
-                            _ => {
-                                drop(data);
-                                // Other remote bindings: keep as value export
-                                modify_exports(scopes, id, |exports| {
-                                    exports.add(exported_name, Export::ExportRef(ref_))
-                                });
-                            }
-                        }
-                    }
-                    Some((BindingNode::LocalBinding(_), _)) => {
-                        // Local value binding: keep as value export
+                    _ => return,
+                }
+            }
+            _ => return,
+        };
+        let is_ts = tbls.strictness_kind.is_typescript_loose();
+        for (exported_name, ref_) in refs {
+            match lookup_value(scopes, id, &ref_.name) {
+                None => {
+                    if lookup_type(scopes, id, &ref_.name, is_ts).is_some() {
+                        modify_exports(scopes, id, |exports| {
+                            exports.add_type(exported_name, ExportType::ExportTypeRef(ref_))
+                        });
+                    } else {
                         modify_exports(scopes, id, |exports| {
                             exports.add(exported_name, Export::ExportRef(ref_))
                         });
                     }
                 }
-            }
-            ast::statement::ExportKind::ExportValue => {
-                modify_exports(scopes, id, |exports| {
-                    exports.add(exported_name, Export::ExportRef(ref_))
-                });
+                Some((BindingNode::RemoteBinding(node), _)) => {
+                    let import_provenance = match &*node.0.data() {
+                        RemoteBinding::ImportBinding { mref, remote, .. } => {
+                            Some((mref.dupe(), remote.dupe()))
+                        }
+                        _ => None,
+                    };
+                    modify_exports(scopes, id, |exports| match import_provenance {
+                        // Imported value binding: defer classification to merge/check
+                        Some(import_provenance) => exports.add_ts_pending(
+                            exported_name,
+                            TsPendingExport::TsExportRef {
+                                export_loc: ref_.ref_loc.dupe(),
+                                ref_,
+                                import_provenance: Some(import_provenance),
+                            },
+                        ),
+                        None => exports.add(exported_name, Export::ExportRef(ref_)),
+                    });
+                }
+                Some((BindingNode::LocalBinding(value_node), value_scope)) => {
+                    let type_ref = match lookup_type(scopes, id, &ref_.name, is_ts) {
+                        Some((BindingNode::LocalBinding(type_node), type_scope))
+                            if type_scope == value_scope && !type_node.0.ptr_eq(&value_node.0) =>
+                        {
+                            Some(Ref {
+                                ref_loc: ref_.ref_loc.dupe(),
+                                name: ref_.name.dupe(),
+                                scope: id,
+                                resolved: OnceCell::new(),
+                            })
+                        }
+                        _ => None,
+                    };
+                    modify_exports(scopes, id, |exports| {
+                        if let Some(type_ref) = type_ref {
+                            exports.add_type(
+                                exported_name.dupe(),
+                                ExportType::ExportTypeRef(type_ref),
+                            );
+                        }
+                        exports.add(exported_name, Export::ExportRef(ref_))
+                    });
+                }
             }
         }
     }
@@ -6520,9 +6556,10 @@ pub(crate) mod scope {
     pub(super) fn resolve_declare_namespace_exports(
         opts: &TypeSigOptions,
         scopes: &mut Scopes<'_, '_>,
+        tbls: &Tables<'_, '_>,
         id: ScopeId,
     ) {
-        if !opts.is_ts_file {
+        if !opts.is_ts_file && !tbls.strictness_kind.is_typescript_loose() {
             return;
         }
         let exports = match scopes.get_mut(id) {
@@ -6532,17 +6569,33 @@ pub(crate) mod scope {
             _ => return,
         };
         for (name, (loc, mut value)) in exports {
-            let type_only = if let Parsed::ValRef { lookup, ref_ } = &mut value {
-                if lookup_value(scopes, id, &ref_.name).is_none()
-                    && lookup_type(scopes, id, &ref_.name, opts.is_ts_file).is_some()
-                {
-                    *lookup = ValRefLookup::TypeRefLookup;
-                    true
-                } else {
-                    false
+            // Like TypeScript, the export names every meaning of the name: its value, and a type
+            // declared under the name of the value in the same scope.
+            let (type_only, type_export) = if let Parsed::ValRef { lookup, ref_ } = &mut value {
+                match (
+                    lookup_value(scopes, id, &ref_.name),
+                    lookup_type(
+                        scopes,
+                        id,
+                        &ref_.name,
+                        tbls.strictness_kind.is_typescript_loose(),
+                    ),
+                ) {
+                    (None, Some(_)) => {
+                        *lookup = ValRefLookup::TypeRefLookup;
+                        (true, None)
+                    }
+                    (
+                        Some((BindingNode::LocalBinding(value_node), value_scope)),
+                        Some((BindingNode::LocalBinding(type_node), type_scope)),
+                    ) if type_scope == value_scope && !type_node.0.ptr_eq(&value_node.0) => (
+                        false,
+                        Some(val_ref(true, id, ref_.ref_loc.dupe(), ref_.name.dupe())),
+                    ),
+                    _ => (false, None),
                 }
             } else {
-                false
+                (false, None)
             };
             if let Scope::DeclareNamespace {
                 exported_values,
@@ -6550,6 +6603,9 @@ pub(crate) mod scope {
                 ..
             } = scopes.get_mut(id)
             {
+                if let Some(type_export) = type_export {
+                    exported_types.insert(name.dupe(), (loc.dupe(), type_export));
+                }
                 let members = if type_only {
                     exported_types
                 } else {
@@ -14901,7 +14957,7 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             }) {
                 visit_statement(opts, scope, scopes, tbls, s);
             }
-            scope::resolve_declare_namespace_exports(opts, scopes, scope);
+            scope::resolve_declare_namespace_exports(opts, scopes, tbls, scope);
             scope::finalize_declare_namespace_exn(scope, scopes, tbls, is_type_only, id_loc, name);
         }
     }
@@ -15336,7 +15392,7 @@ fn declare_export_decl<'arena: 'ast, 'ast>(
                     for s in stmts {
                         statement(opts, ns_scope, scopes, tbls, s);
                     }
-                    scope::resolve_declare_namespace_exports(opts, scopes, ns_scope);
+                    scope::resolve_declare_namespace_exports(opts, scopes, tbls, ns_scope);
                     scope::finalize_declare_namespace_exported_exn(
                         ns_scope,
                         scopes,
@@ -15551,7 +15607,6 @@ fn export_specifiers<'arena, 'ast>(
                 match &source_opt {
                     None => {
                         scope::export_ref(
-                            opts,
                             scopes,
                             scope,
                             tbls,
@@ -16125,7 +16180,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                                     }
                                     _ => ast::statement::ExportKind::ExportValue,
                                 };
-                                scope::export_ref(opts, scopes, scope, tbls, export_kind, id, None);
+                                scope::export_ref(scopes, scope, tbls, export_kind, id, None);
                             }
                         }
                         ast::statement::import_equals_declaration::ModuleReference::Identifier(_) => {
@@ -16152,7 +16207,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                                     }
                                     _ => ast::statement::ExportKind::ExportValue,
                                 };
-                                scope::export_ref(opts, scopes, scope, tbls, export_kind, id, None);
+                                scope::export_ref(scopes, scope, tbls, export_kind, id, None);
                             }
                         }
                     }
@@ -16180,6 +16235,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                     Err(_) => {}
                 }
             }
+            scope::resolve_module_exports(opts, scopes, tbls, scope);
             scope::finalize_declare_module_exports_exn(scopes, scope, tbls.strictness_kind);
             scope::merge_declare_module(scopes, tbls, scope, loc, name);
         }

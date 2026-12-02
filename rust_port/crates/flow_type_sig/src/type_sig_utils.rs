@@ -284,6 +284,7 @@ fn parse_module<'arena: 'ast, 'ast>(
     for stmt in ast.statements.iter() {
         parse::statement(opts, scope, &mut scopes, &mut tbls, stmt);
     }
+    parse::scope::resolve_module_exports(opts, &mut scopes, &tbls, scope);
     let exports = parse::scope::exports_exn(&mut scopes, scope);
     (scope, scopes, tbls, file_loc, exports)
 }

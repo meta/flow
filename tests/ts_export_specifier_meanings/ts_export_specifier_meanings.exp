@@ -1,0 +1,114 @@
+Error ------------------------------------------------------------------------------------------------------ test.js:9:1
+
+Cannot cast `b.length` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:9:1
+    9| b.length as string; // ERROR
+       ^^^^^^^^
+
+References:
+   lib/modules.d.ts:15:15
+   15|       length: number;
+                     ^^^^^^ [1]
+   test.js:9:13
+    9| b.length as string; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:1
+
+Cannot cast `s.side` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:14:1
+   14| s.side as string; // ERROR
+       ^^^^^^
+
+References:
+   lib/modules.d.ts:42:11
+   42|     side: number;
+                 ^^^^^^ [1]
+   test.js:14:11
+   14| s.side as string; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:17:11
+
+Cannot cast object literal to `Shapes.Circle` because in property `radius`: `"x"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:17:11
+   17| ({radius: 'x'}) as Shapes.Exported.Circle; // ERROR
+                 ^^^ [1]
+
+References:
+   lib/modules.d.ts:47:27
+   47|   type Circle = { radius: number };
+                                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:21:1
+
+Cannot cast `p.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:21:1
+   21| p.x as string; // ERROR
+       ^^^
+
+References:
+   exporter.ts:4:6
+    4|   x: number;
+            ^^^^^^ [1]
+   test.js:21:8
+   21| p.x as string; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:23:1
+
+Cannot cast `1` to `Late` because `1` [1] is incompatible with `Late` [2]. [incompatible-type]
+
+   test.js:23:1
+   23| 1 as Late; // ERROR
+       ^ [1]
+
+References:
+   test.js:23:6
+   23| 1 as Late; // ERROR
+            ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:26:1
+
+Cannot cast `'x'` to `Encoding` because `"x"` [1] is incompatible with `Encoding` [2]. [incompatible-type]
+
+   test.js:26:1
+   26| 'x' as Encodings.Encoding; // ERROR
+       ^^^ [1]
+
+References:
+   test.js:26:8
+   26| 'x' as Encodings.Encoding; // ERROR
+              ^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:28:14
+
+Cannot use `Shadowed` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   28| ({s: ''}) as Shadowed; // ERROR
+                    ^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:29:14
+
+Cannot use `Shadowed` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   29| ({s: ''}) as Shadowing.Exported.Shadowed; // ERROR
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 8 errors
