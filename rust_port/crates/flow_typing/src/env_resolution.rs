@@ -1020,7 +1020,11 @@ fn namespace_member_polarity(cx: &Context<'_>, key: &env_api::EnvKey<ALoc>) -> P
         .scopes
         .def_of_use_opt(&key.loc)
         .is_some_and(|def| {
-            def.is(&key.loc) && matches!(def.kind, Kind::Const | Kind::DeclaredConst)
+            def.is(&key.loc)
+                && matches!(
+                    def.kind,
+                    Kind::Const | Kind::DeclaredConst | Kind::DeclaredNamespace
+                )
         })
     {
         Polarity::Positive

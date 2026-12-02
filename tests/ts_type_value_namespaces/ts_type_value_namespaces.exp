@@ -1,0 +1,237 @@
+Error ---------------------------------------------------------------------------------------------------- body.ts:21:12
+
+Cannot resolve name `Qux`. [cannot-resolve-name]
+
+   21|   const z: Qux = 1; // error: a value is not a type
+                  ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- body.ts:30:24
+
+Cannot assign `1` to `l2` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   body.ts:30:24
+   30| export const l2: L.T = 1; // error: number ~> string
+                              ^ [1]
+
+References:
+   body.ts:30:18
+   30| export const l2: L.T = 1; // error: number ~> string
+                        ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- body.ts:45:9
+
+Invalid type annotation for `Self`. It contains a reference [1] to the binding being declared. [recursive-definition]
+
+   body.ts:45:9
+   45|   const Self: typeof Self = 1; // error: recursive definition
+               ^^^^
+
+References:
+   body.ts:45:22
+   45|   const Self: typeof Self = 1; // error: recursive definition
+                            ^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- flow.js:3:28
+
+Cannot use `Foo` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   3| function f(Foo: number, x: Foo) {} // error: Flow resolves a type name to a value
+                                 ^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- flow.js:11:3
+
+Cannot cast `(new HD()).b` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   flow.js:11:3
+   11|   new HD().b as number; // error
+         ^^^^^^^^^^
+
+References:
+   flow.js:7:6
+    7|   b: string;
+            ^^^^^^ [1]
+   flow.js:11:17
+   11|   new HD().b as number; // error
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- flow.js:16:15
+
+Invalid type annotation for `FSelf`. It contains a reference [1] to the binding being declared. [recursive-definition]
+
+   flow.js:16:15
+   16| declare const FSelf: typeof FSelf; // error: recursive definition
+                     ^^^^^
+
+References:
+   flow.js:16:29
+   16| declare const FSelf: typeof FSelf; // error: recursive definition
+                                   ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ shadow.d.ts:39:22
+
+Cannot get `fm.inner` because property `inner` is missing in `{...}` [1]. [prop-missing]
+
+   shadow.d.ts:39:22
+   39| export type FmT = fm.inner.T;
+                            ^^^^^
+
+References:
+   shadow.d.ts:32:27
+   32| export declare function fm(): void;
+                                 ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ shadow.d.ts:39:19
+
+Cannot use `T` as a type because it is an `any`-typed value. Type `T` properly, so it is no longer `any`-typed, to use
+it as an annotation. [value-as-type]
+
+   39| export type FmT = fm.inner.T;
+                         ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:7:1
+
+Cannot cast `1` to `T` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   test.js:7:1
+   7| 1 as N.T; // error: number ~> string
+      ^ [1]
+
+References:
+   test.js:7:6
+   7| 1 as N.T; // error: number ~> string
+           ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:9:1
+
+Cannot cast `1` to `T` because property `r` is missing in `Number` [1] but exists in `Readable` [2]. [incompatible-type]
+
+   test.js:9:1
+    9| 1 as M.T; // error
+       ^
+
+References:
+   <BUILTINS>/lib.es2020.number.js:22:11
+   22| interface Number {
+                 ^^^^^^ [1]
+   test.js:9:6
+    9| 1 as M.T; // error
+            ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:11:7
+
+Cannot call `e1` with `1` bound to `x` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   test.js:11:7
+   11| e1(1, 1); // error
+             ^ [1]
+
+References:
+   shadow.d.ts:18:44
+   18| export declare function e1(Foo: number, x: Foo): Foo; // (number, string) => string
+                                                  ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:12:7
+
+Cannot call `e2` with `1` bound to `x` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   test.js:12:7
+   12| e2(1, 1); // error
+             ^ [1]
+
+References:
+   shadow.d.ts:19:36
+   19| export function e2(Foo: number, x: Foo): Foo;
+                                          ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:7
+
+Cannot call `e3` with `1` bound to `x` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   test.js:14:7
+   14| e3(1, 1); // error
+             ^ [1]
+
+References:
+   shadow.d.ts:20:35
+   20| export type E3 = (Foo: number, x: Foo) => Foo;
+                                         ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:16:6
+
+Cannot call `f` with `1` bound to `x` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
+
+   test.js:16:6
+   16| f(1, 1); // error
+            ^ [1]
+
+References:
+   body.ts:5:35
+    5| export function f(Foo: number, x: Foo): Foo {
+                                         ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:20:1
+
+Cannot cast `(new Derived()).b` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:20:1
+   20| new Derived().b as number; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   shadow.d.ts:24:6
+   24|   b: string;
+            ^^^^^^ [1]
+   test.js:20:20
+   20| new Derived().b as number; // error
+                          ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:22:1
+
+Cannot cast `1` to `FmT` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   test.js:22:1
+   22| 1 as FmT; // error
+       ^ [1]
+
+References:
+   test.js:22:6
+   22| 1 as FmT; // error
+            ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:25:1
+
+Cannot cast `arr` to `Array<number>` because in array element: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:25:1
+   25| arr as Array<number>; // error
+       ^^^
+
+References:
+   expando.ts:4:25
+    4| export const arr: Array<string> = [];
+                               ^^^^^^ [1]
+   test.js:25:14
+   25| arr as Array<number>; // error
+                    ^^^^^^ [2]
+
+
+
+Found 17 errors

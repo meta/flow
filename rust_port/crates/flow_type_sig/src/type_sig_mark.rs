@@ -337,6 +337,7 @@ fn mark_local_binding<'arena, 'ast>(
             def,
             statics,
             namespace_types,
+            namespace_merged: _,
         } => {
             mark_loc(marker, id_loc);
             mark_loc(marker, fn_loc);
@@ -411,6 +412,7 @@ fn mark_local_binding<'arena, 'ast>(
             defs,
             statics,
             namespace_types,
+            namespace_merged: _,
         } => {
             for (id_loc, fn_loc, def) in defs {
                 mark_loc(marker, id_loc);

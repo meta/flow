@@ -5532,7 +5532,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         //   function/class appearing FIRST: merge (preserves existing behavior).
                         // - Value-bodied namespace + sibling function/class, with the
                         //   namespace appearing FIRST: do NOT merge. The namespace binds as
-                        //   `DeclaredConst` on the value side and gets its own
+                        //   `DeclaredNamespace` on the value side and gets its own
                         //   `DeclaredNamespace` def. Forcing a merge here would drop that
                         //   def and leave the namespace's value-side AssigningWrite
                         //   unresolved, crashing with `MissingEnvWrite`.

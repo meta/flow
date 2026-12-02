@@ -294,6 +294,7 @@ impl<'a, L: LocSig> Collector<'a, L> {
                 | Kind::DeclaredVar
                 | Kind::DeclaredLet
                 | Kind::DeclaredConst
+                | Kind::DeclaredNamespace
                 | Kind::Parameter
                 | Kind::CatchParameter
                 | Kind::ComponentParameter

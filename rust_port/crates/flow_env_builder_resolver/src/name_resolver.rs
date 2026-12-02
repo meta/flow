@@ -484,10 +484,24 @@ mod full_env {
     fn function_scope_read_type_or_value(
         x: &VarKey,
         scope: &FunctionScope,
+        is_ts: bool,
     ) -> Option<(EnvVal, TypeLookupNamespace)> {
         match function_scope_read_type(x, scope) {
             Some(v) => Some((v, TypeLookupNamespace::Type)),
-            None => function_scope_read_value(x, scope).map(|v| (v, TypeLookupNamespace::Value)),
+            // TypeScript keeps the two namespaces apart: a value binding names a type there only
+            // if it is an import, which binds both, a namespace, whose types are reached through
+            // it (alone or merged with a function), or a global, which the checker looks up as a
+            // builtin of either.
+            None => function_scope_read_value(x, scope)
+                .filter(|v| {
+                    !is_ts
+                        || v.kind == BindingsKind::TsImport
+                        || v.kind_at_loc
+                            .values()
+                            .any(|kind| *kind == BindingsKind::DeclaredNamespace)
+                        || v.def_loc.is_none()
+                })
+                .map(|v| (v, TypeLookupNamespace::Value)),
         }
     }
 
@@ -531,18 +545,22 @@ mod full_env {
     #[derive(Debug, Clone)]
     pub(super) struct FullEnv {
         scopes: Vec<FunctionScope>,
+        /// Whether the file is TypeScript, where types and values are apart.
+        is_ts: bool,
     }
 
     impl FullEnv {
         pub(super) fn init(
             globals: HashMap<VarKey, EnvVal>,
             values: Rc<RefCell<EnvValues>>,
+            is_ts: bool,
         ) -> Self {
             let mut scope = FunctionScope::new(values);
             scope.value_local_stacked_env =
                 globals.into_iter().map(|(k, v)| (k, vec![v])).collect();
             FullEnv {
                 scopes: vec![scope],
+                is_ts,
             }
         }
 
@@ -555,7 +573,7 @@ mod full_env {
                     stack.first().map(|binding| (name.dupe(), binding.dupe()))
                 })
                 .collect();
-            FullEnv::init(globals, root_scope.values.dupe())
+            FullEnv::init(globals, root_scope.values.dupe(), self.is_ts)
         }
 
         fn current_values(&self) -> &RefCell<EnvValues> {
@@ -824,25 +842,27 @@ mod full_env {
             x: &VarKey,
         ) -> Option<EnvVal> {
             let curr_scope = self.scopes.last().unwrap();
-            if let Some((v, _)) = function_scope_read_type_or_value(x, curr_scope) {
+            if let Some((v, _)) = function_scope_read_type_or_value(x, curr_scope, self.is_ts) {
                 return Some(v);
             }
             let len = self.scopes.len();
             for i in (0..len.saturating_sub(1)).rev() {
                 if let Some((env_val, namespace)) =
-                    function_scope_read_type_or_value(x, &self.scopes[i])
+                    function_scope_read_type_or_value(x, &self.scopes[i], self.is_ts)
                 {
                     let copy = self.copy_env_val_from_env_below(&should_havoc, x, &env_val);
                     match namespace {
-                        TypeLookupNamespace::Type => {
+                        // In TypeScript a value lookup may find a nearer value binding that this
+                        // lookup skipped, so only a type lookup may reuse what it found.
+                        TypeLookupNamespace::Value if !self.is_ts => {
                             curr_scope
-                                .type_captured
+                                .value_captured
                                 .borrow_mut()
                                 .insert(x.dupe(), copy.dupe());
                         }
-                        TypeLookupNamespace::Value => {
+                        TypeLookupNamespace::Type | TypeLookupNamespace::Value => {
                             curr_scope
-                                .value_captured
+                                .type_captured
                                 .borrow_mut()
                                 .insert(x.dupe(), copy.dupe());
                         }
@@ -1586,7 +1606,10 @@ fn error_for_assignment_kind(
     }
 
     match (stored_binding_kind, pattern_write_kind) {
-        (BK::Const | BK::DeclaredConst, PatternWriteKind::AssignmentWrite) => Some(binding_error(
+        (
+            BK::Const | BK::DeclaredConst | BK::DeclaredNamespace,
+            PatternWriteKind::AssignmentWrite,
+        ) => Some(binding_error(
             BindingError::EConstReassigned,
             assignment_loc,
             name.dupe(),
@@ -1708,7 +1731,7 @@ fn error_for_assignment_kind(
             None
         }
         (
-            BK::DeclaredClass | BK::DeclaredConst | BK::DeclaredLet,
+            BK::DeclaredClass | BK::DeclaredConst | BK::DeclaredNamespace | BK::DeclaredLet,
             PatternWriteKind::VarBinding
             | PatternWriteKind::LetBinding
             | PatternWriteKind::ClassBinding
@@ -1980,7 +2003,11 @@ fn initial_env<Cx: Context>(
     }
 
     (
-        full_env::FullEnv::init(globals, Rc::new(RefCell::new(values))),
+        full_env::FullEnv::init(
+            globals,
+            Rc::new(RefCell::new(values)),
+            flow_common::files::has_ts_ext(&cx.file()),
+        ),
         jsx_base_name,
     )
 }
@@ -2446,6 +2473,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         }
     }
 
+    /// Read a name written in type position. In a TypeScript file, where a value binding other
+    /// than an import or a namespace never names a type, a name that no binding of the type
+    /// namespace covers is a global.
     fn type_env_read_opt(&self, x: &FlowSmolStr) -> Option<EnvVal> {
         let key = &VarKey::Name(x.dupe());
         match self
@@ -2454,6 +2484,19 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             .type_env_read_opt(|env_val| self.should_havoc_val_to_initialized(env_val), key)
         {
             Some(v) => Some(v),
+            None if self.is_ts => {
+                let global_val = ssa_val::global(&mut *self.cache.borrow_mut(), x.dupe());
+                Some(EnvVal::new(EnvValInner {
+                    id: self.env_state.env.add_binding(key, global_val.dupe()),
+                    havoc: global_val,
+                    writes_by_closure_provider_val: None,
+                    def_loc: None,
+                    invalidated_by_call: true,
+                    invalidated_by_all: true,
+                    kind: BindingsKind::Var,
+                    kind_at_loc: BTreeMap::new(),
+                }))
+            }
             None => self.env_read_opt(x),
         }
     }
@@ -3129,7 +3172,8 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 BindingsKind::DeclaredClass
                 | BindingsKind::DeclaredVar
                 | BindingsKind::DeclaredLet
-                | BindingsKind::DeclaredConst => {
+                | BindingsKind::DeclaredConst
+                | BindingsKind::DeclaredNamespace => {
                     let desc = VirtualReasonDesc::RIdentifier(name.dupe());
                     let reason = VirtualReason::new(desc, loc.dupe());
                     self.env_state.write_entries.insert(
@@ -3436,8 +3480,8 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             // find the resolved merged type. The lookup walks the full entries
             // list rather than only checking `full`'s canonical kind so that
             // namespace-before-function order is handled too. A value-bodied
-            // `declare namespace` binds as `DeclaredConst` (see hoister.rs) and
-            // never enters this type-side map.
+            // `declare namespace` binds as `DeclaredNamespace` (see hoister.rs), which
+            // populates only the value namespace, and never enters this type-side map.
             let (canonical_loc, canonical_kind) = match (canonical_kind, full.get(key)) {
                 (
                     BindingsKind::Type {
@@ -4268,21 +4312,16 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         })
     }
 
-    /// This method is invoked for both value- and type-position identifiers
-    /// (and also typeof identifiers). The check is "is this id referring to
-    /// a name that's currently being declared?", which doesn't depend on
-    /// the namespace. Use `type_env_read` which falls back to value, so we
-    /// handle both type-only and value bindings.
+    /// Reports `id` if `env_val`, the binding it reads, is one that is currently being declared.
     fn error_on_reference_to_currently_declared_id(
         &mut self,
         id: &flow_parser::ast::Identifier<ALoc, ALoc>,
+        env_val: EnvVal,
     ) {
         use flow_common::reason::VirtualReason;
         use flow_common::reason::VirtualReasonDesc;
 
         let loc = id.loc.dupe();
-        let name = &id.name;
-        let env_val = self.type_env_read(name);
         let def_loc_opt = env_val.def_loc.dupe();
         if let Some(def_loc) = def_loc_opt {
             match self.env_state.current_bindings.get(&def_loc) {
@@ -4315,10 +4354,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     fn error_on_reference_to_currently_declared_id_in_default(
         &mut self,
         id: &flow_parser::ast::Identifier<ALoc, ALoc>,
+        env_val: EnvVal,
     ) {
         let loc = id.loc.dupe();
-        let name = &id.name;
-        let env_val = self.type_env_read(name);
         let def_loc_opt = env_val.def_loc.dupe();
         if let Some(def_loc) = def_loc_opt {
             match self.env_state.current_bindings.get(&def_loc) {
@@ -5810,7 +5848,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 if let Some(env_val) = env_val {
                     if !matches!(
                         env_val.kind,
-                        BindingsKind::Const | BindingsKind::DeclaredConst
+                        BindingsKind::Const
+                            | BindingsKind::DeclaredConst
+                            | BindingsKind::DeclaredNamespace
                     ) && !ssa_val::is_undeclared_or_skipped(&self.env_state.env.val(&env_val))
                     {
                         self.havoc_heap_refinements(&env_val);
@@ -6423,7 +6463,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             }
             use flow_analysis::bindings::Kind;
             match kind {
-                Kind::Let | Kind::Const | Kind::DeclaredLet | Kind::DeclaredConst => {
+                Kind::Let
+                | Kind::Const
+                | Kind::DeclaredLet
+                | Kind::DeclaredConst
+                | Kind::DeclaredNamespace => {
                     let env_entry = self.env_read(name);
                     self.havoc_heap_refinements(&env_entry);
                     let (loc, _) = locs.first();
@@ -7351,6 +7395,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             BindingsKind::Const
                                 | BindingsKind::Let
                                 | BindingsKind::DeclaredConst
+                                | BindingsKind::DeclaredNamespace
                                 | BindingsKind::DeclaredLet
                         ) && ssa_val::is_undeclared_or_skipped(&self.env_state.env.val(&env_val))
                             && env_val.def_loc.is_some()
@@ -9996,10 +10041,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         id: &flow_parser::ast::Identifier<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let env_val = self.type_env_read(&id.name);
         if self.env_state.in_param_default {
-            self.error_on_reference_to_currently_declared_id_in_default(id);
+            self.error_on_reference_to_currently_declared_id_in_default(id, env_val);
         } else {
-            self.error_on_reference_to_currently_declared_id(id);
+            self.error_on_reference_to_currently_declared_id(id, env_val);
         }
         ast_visitor::type_identifier_reference_default(self, id)
     }
@@ -10024,7 +10070,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         id: &flow_parser::ast::Identifier<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        self.error_on_reference_to_currently_declared_id(id);
+        let env_val = self.env_read(&id.name);
+        self.error_on_reference_to_currently_declared_id(id, env_val);
         let loc = id.loc.dupe();
         let name = id.name.dupe();
         self.any_identifier(loc, &name);
@@ -10056,7 +10103,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         let loc = id.loc.dupe();
         let x = &id.name;
         if self.env_state.in_param_default {
-            self.error_on_reference_to_currently_declared_id_in_default(id);
+            let env_val = self.env_read(x);
+            self.error_on_reference_to_currently_declared_id_in_default(id, env_val);
         }
         self.any_identifier(loc, x);
         ast_visitor::identifier_default(self, id)

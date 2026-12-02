@@ -420,6 +420,8 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         def: Lazy<'arena, 'ast, FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>>,
         statics: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
         namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a `declare namespace` of the same name merges into the function.
+        namespace_merged: bool,
     },
     DeclareFunBinding {
         name: FlowSmolStr,
@@ -430,6 +432,8 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         )>,
         statics: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
         namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a `declare namespace` of the same name merges into the function.
+        namespace_merged: bool,
     },
     ComponentBinding {
         id_loc: LocNode<'arena>,
@@ -1135,7 +1139,12 @@ pub(crate) mod scope {
             type_only: bool,
         ) -> Option<BindingNode<'arena, 'ast>> {
             let native = if type_only {
-                lookup_type(self, ref_.scope, &ref_.name)
+                lookup_type(
+                    self,
+                    ref_.scope,
+                    &ref_.name,
+                    tbls.strictness_kind.is_typescript_loose(),
+                )
             } else {
                 lookup_value(self, ref_.scope, &ref_.name)
             }
@@ -2318,21 +2327,58 @@ pub(crate) mod scope {
         }
     }
 
+    /// The binding that a name written in type position finds in a scope. TypeScript keeps the
+    /// two namespaces apart, so in a TypeScript file it does not find a value binding that names
+    /// no type.
     fn lookup_scope<'arena, 'ast>(
         name: &FlowSmolStr,
         values: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
         types: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        is_ts: bool,
     ) -> Option<BindingNode<'arena, 'ast>> {
         types
             .get(name)
-            .or_else(|| values.get(name))
+            .or_else(|| {
+                values
+                    .get(name)
+                    .filter(|binding| !is_ts || binds_type_in_ts(binding))
+            })
             .map(|b| b.dupe())
+    }
+
+    /// Whether a binding of the value namespace names a type as well under TypeScript's rules:
+    /// an import, a class, an enum, a record, a namespace, or a function merged with one.
+    fn binds_type_in_ts(binding: &BindingNode) -> bool {
+        let BindingNode::LocalBinding(node) = binding else {
+            return true;
+        };
+        match &*node.0.data() {
+            LocalBinding::FunBinding {
+                namespace_merged, ..
+            }
+            | LocalBinding::DeclareFunBinding {
+                namespace_merged, ..
+            } => *namespace_merged,
+            LocalBinding::TypeBinding { .. }
+            | LocalBinding::ClassBinding { .. }
+            | LocalBinding::DeclareClassBinding { .. }
+            | LocalBinding::RecordBinding { .. }
+            | LocalBinding::EnumBinding { .. }
+            | LocalBinding::NamespaceBinding { .. } => true,
+            LocalBinding::VarBinding { .. }
+            | LocalBinding::LetConstBinding { .. }
+            | LocalBinding::ParamBinding { .. }
+            | LocalBinding::ConstRefBinding { .. }
+            | LocalBinding::ConstFunBinding { .. }
+            | LocalBinding::ComponentBinding { .. } => false,
+        }
     }
 
     fn namespace_member_type<'arena, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         binding: BindingNode<'arena, 'ast>,
         name: &FlowSmolStr,
+        is_ts: bool,
     ) -> Option<BindingNode<'arena, 'ast>> {
         let BindingNode::LocalBinding(node) = binding else {
             return None;
@@ -2361,12 +2407,16 @@ pub(crate) mod scope {
             } => types
                 .get(name)
                 .and_then(|entry| local_binding_node_of_namespace_entry(scopes, true, name, entry))
+                .map(BindingNode::LocalBinding)
                 .or_else(|| {
-                    values.get(name).and_then(|entry| {
-                        local_value_binding_node_of_namespace_entry(scopes, name, entry)
-                    })
-                })
-                .map(BindingNode::LocalBinding),
+                    values
+                        .get(name)
+                        .and_then(|entry| {
+                            local_value_binding_node_of_namespace_entry(scopes, name, entry)
+                        })
+                        .map(BindingNode::LocalBinding)
+                        .filter(|binding| !is_ts || binds_type_in_ts(binding))
+                }),
             _ => None,
         }
     }
@@ -2406,15 +2456,16 @@ pub(crate) mod scope {
         scopes: &Scopes<'arena, 'ast>,
         id: ScopeId,
         name: &FlowSmolStr,
+        is_ts: bool,
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(id) {
             Scope::Global { values, types, .. }
             | Scope::DeclareModule { values, types, .. }
             | Scope::DeclareNamespace { values, types, .. }
             | Scope::Module { values, types, .. }
-            | Scope::Lexical { values, types, .. } => lookup_scope(name, values, types),
+            | Scope::Lexical { values, types, .. } => lookup_scope(name, values, types, is_ts),
             Scope::DeclareGlobal { global_target, .. } => {
-                lookup_type_in_scope(scopes, *global_target, name)
+                lookup_type_in_scope(scopes, *global_target, name, is_ts)
             }
             Scope::ConditionalTypeExtends(_) => None,
         }
@@ -2454,6 +2505,7 @@ pub(crate) mod scope {
         scopes: &Scopes<'arena, 'ast>,
         id: ScopeId,
         name: &FlowSmolStr,
+        is_ts: bool,
     ) -> Option<BindingNode<'arena, 'ast>> {
         let (host, path) = namespace_path_and_host(scopes, id)?;
         let mut path = path.iter();
@@ -2468,16 +2520,16 @@ pub(crate) mod scope {
             } => lookup_declare_module_export(
                 exports,
                 module_exports.as_ref(),
-                lookup_scope(first, values, types).as_ref(),
+                lookup_scope(first, values, types, is_ts).as_ref(),
                 true,
                 first,
             ),
-            _ => lookup_type_in_scope(scopes, host, first),
+            _ => lookup_type_in_scope(scopes, host, first, is_ts),
         }?;
         for namespace_name in path {
-            binding = namespace_member_type(scopes, binding, namespace_name)?;
+            binding = namespace_member_type(scopes, binding, namespace_name, is_ts)?;
         }
-        namespace_member_type(scopes, binding, name)
+        namespace_member_type(scopes, binding, name, is_ts)
     }
 
     fn lookup_merged_namespace_member_value<'arena, 'ast>(
@@ -2509,15 +2561,18 @@ pub(crate) mod scope {
         namespace_member_value(scopes, binding, name)
     }
 
+    /// The binding that a name written in type position refers to, and its scope. `is_ts` says
+    /// whether the name is in a TypeScript file (see `lookup_scope`).
     pub(crate) fn lookup_type<'a, 'arena, 'ast>(
         scopes: &'a Scopes<'arena, 'ast>,
         mut id: ScopeId,
         name: &FlowSmolStr,
+        is_ts: bool,
     ) -> Option<(BindingNode<'arena, 'ast>, ScopeId)> {
         loop {
             match scopes.get(id) {
                 Scope::Global { values, types, .. } => {
-                    return lookup_scope(name, values, types).map(|binding| (binding, id));
+                    return lookup_scope(name, values, types, is_ts).map(|binding| (binding, id));
                 }
                 Scope::ConditionalTypeExtends(ConditionalTypeExtends { parent, .. }) => {
                     id = *parent;
@@ -2527,8 +2582,8 @@ pub(crate) mod scope {
                     values,
                     types,
                     ..
-                } => match lookup_merged_namespace_member_type(scopes, id, name)
-                    .or_else(|| lookup_scope(name, values, types))
+                } => match lookup_merged_namespace_member_type(scopes, id, name, is_ts)
+                    .or_else(|| lookup_scope(name, values, types, is_ts))
                 {
                     Some(binding) => return Some((binding, id)),
                     None => {
@@ -2539,7 +2594,7 @@ pub(crate) mod scope {
                     parent,
                     values,
                     types,
-                } => match lookup_scope(name, values, types) {
+                } => match lookup_scope(name, values, types, is_ts) {
                     Some(binding) => return Some((binding, id)),
                     None => {
                         id = *parent;
@@ -2550,7 +2605,7 @@ pub(crate) mod scope {
                     values,
                     types,
                     ..
-                } => match lookup_scope(name, values, types) {
+                } => match lookup_scope(name, values, types, is_ts) {
                     Some(binding) => return Some((binding, id)),
                     None => id = (*parent)?,
                 },
@@ -2563,7 +2618,7 @@ pub(crate) mod scope {
                 } => match lookup_declare_module_export(
                     exports,
                     module_exports.as_ref(),
-                    lookup_scope(name, values, types).as_ref(),
+                    lookup_scope(name, values, types, is_ts).as_ref(),
                     true,
                     name,
                 ) {
@@ -2576,7 +2631,7 @@ pub(crate) mod scope {
                     parent,
                     global_target,
                 } => {
-                    if let Some(binding) = lookup_type(scopes, *global_target, name) {
+                    if let Some(binding) = lookup_type(scopes, *global_target, name, is_ts) {
                         return Some(binding);
                     }
                     id = *parent;
@@ -2600,7 +2655,7 @@ pub(crate) mod scope {
         id: ScopeId,
         name: &FlowSmolStr,
     ) -> bool {
-        match lookup_type(scopes, id, name) {
+        match lookup_type(scopes, id, name, false) {
             None => false,
             Some((binding, _)) => match binding {
                 BindingNode::LocalBinding(node) => match &*node.0.data() {
@@ -2737,7 +2792,8 @@ pub(crate) mod scope {
             } => (name, namespace_types),
             _ => return tbls.push_local_def(def),
         };
-        if let Some(BindingNode::LocalBinding(node)) = lookup_type_in_scope(scopes, id, name) {
+        if let Some(BindingNode::LocalBinding(node)) = lookup_type_in_scope(scopes, id, name, false)
+        {
             let types = match node.0.data_mut().deref_mut() {
                 LocalBinding::NamespaceBinding { values, types, .. } if values.is_empty() => {
                     Some(std::mem::take(types))
@@ -4728,6 +4784,7 @@ pub(crate) mod scope {
                         def,
                         statics,
                         namespace_types,
+                        namespace_merged: false,
                     };
                     let node = push_value_def_with_namespace(scopes, tbls, id, def);
                     k(scopes, &name, node.dupe());
@@ -4778,6 +4835,7 @@ pub(crate) mod scope {
                         defs,
                         statics,
                         namespace_types,
+                        namespace_merged: false,
                     };
                     let node = push_value_def_with_namespace(scopes, tbls, id, def);
                     k(scopes, &name, node.dupe());
@@ -5187,7 +5245,12 @@ pub(crate) mod scope {
                 match lookup_value(scopes, id, &name) {
                     None => {
                         // Not in value scope; check type scope
-                        match lookup_type(scopes, id, &name) {
+                        match lookup_type(
+                            scopes,
+                            id,
+                            &name,
+                            tbls.strictness_kind.is_typescript_loose(),
+                        ) {
                             Some(_) => {
                                 // Local type binding: emit as type export immediately
                                 modify_exports(scopes, id, |exports| {
@@ -6117,24 +6180,34 @@ pub(crate) mod scope {
                     defs,
                     statics,
                     namespace_types,
+                    namespace_merged,
                 } => {
                     let name = name.dupe();
                     let defs = std::mem::take(defs);
                     let statics = statics.clone();
                     let namespace_types = namespace_types.clone();
+                    let namespace_merged = *namespace_merged;
                     let (defs_for_existing, defs_for_restore) = restore_declare_fun_defs(defs);
                     *data = LocalBinding::DeclareFunBinding {
                         name: name.dupe(),
                         defs: defs_for_restore,
                         statics: statics.clone(),
                         namespace_types: namespace_types.clone(),
+                        namespace_merged,
                     };
-                    Some((defs_for_existing, statics, namespace_types))
+                    Some((
+                        defs_for_existing,
+                        statics,
+                        namespace_types,
+                        namespace_merged,
+                    ))
                 }
                 _ => None,
             }
         };
-        let Some((new_defs, new_statics, new_namespace_types)) = new_declare_fun else {
+        let Some((new_defs, new_statics, new_namespace_types, new_namespace_merged)) =
+            new_declare_fun
+        else {
             return false;
         };
         let mut data = existing_node.0.data_mut();
@@ -6143,6 +6216,7 @@ pub(crate) mod scope {
                 defs,
                 statics,
                 namespace_types,
+                namespace_merged,
                 ..
             } => {
                 merge_namespace_entries(
@@ -6154,6 +6228,7 @@ pub(crate) mod scope {
                     new_namespace_types,
                 );
                 defs.extend(new_defs);
+                *namespace_merged |= new_namespace_merged;
                 true
             }
             _ => false,
@@ -6384,11 +6459,17 @@ pub(crate) mod scope {
         ns_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
     ) -> bool {
         let mut binding = node.0.data_mut();
-        if let LocalBinding::NamespaceBinding {
-            strictness_kind, ..
-        } = binding.deref_mut()
-        {
-            *strictness_kind = strictness_kind.join(tbls.strictness_kind);
+        match binding.deref_mut() {
+            LocalBinding::NamespaceBinding {
+                strictness_kind, ..
+            } => *strictness_kind = strictness_kind.join(tbls.strictness_kind),
+            LocalBinding::FunBinding {
+                namespace_merged, ..
+            }
+            | LocalBinding::DeclareFunBinding {
+                namespace_merged, ..
+            } => *namespace_merged = true,
+            _ => {}
         }
         match binding.deref_mut() {
             LocalBinding::NamespaceBinding {
@@ -6447,7 +6528,7 @@ pub(crate) mod scope {
         for (name, (loc, mut value)) in exports {
             let type_only = if let Parsed::ValRef { lookup, ref_ } = &mut value {
                 if lookup_value(scopes, id, &ref_.name).is_none()
-                    && lookup_type(scopes, id, &ref_.name).is_some()
+                    && lookup_type(scopes, id, &ref_.name, opts.is_ts_file).is_some()
                 {
                     *lookup = ValRefLookup::TypeRefLookup;
                     true
@@ -10172,7 +10253,15 @@ fn maybe_special_unqualified_generic<'arena, 'ast>(
     }
 
     match name.as_str() {
-        _ if !opts.for_builtins && scope::lookup_type(scopes, scope, name).is_some() => {
+        _ if !opts.for_builtins
+            && scope::lookup_type(
+                scopes,
+                scope,
+                name,
+                tbls.strictness_kind.is_typescript_loose(),
+            )
+            .is_some() =>
+        {
             let name = TyName::Unqualified(
                 Box::new(Ref {
                     ref_loc,

@@ -489,7 +489,7 @@ impl<Loc: Dupe> AstVisitor<'_, Loc> for HoisterBase<Loc> {
                         type_only_namespace: true,
                     }
                 } else {
-                    Kind::DeclaredConst
+                    Kind::DeclaredNamespace
                 };
                 self.bindings.add(Entry {
                     loc: id.loc.dupe(),

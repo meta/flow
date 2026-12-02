@@ -1135,6 +1135,7 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             def,
             statics,
             namespace_types,
+            namespace_merged: _,
         } => {
             let id_loc = pack_loc(id_loc);
             let fn_loc = pack_loc(fn_loc);
@@ -1202,6 +1203,7 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             defs,
             statics,
             namespace_types,
+            namespace_merged: _,
         } => {
             let mut packed_defs: Vec<_> = defs
                 .iter()

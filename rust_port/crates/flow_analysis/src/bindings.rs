@@ -187,14 +187,14 @@ impl Kind {
         }
     }
 
-    /// The namespaces a binding kind populates.
+    /// The namespaces a binding kind populates. A `declare namespace` with values binds the
+    /// namespace object, and a name written in type position reaches its types through it.
     pub fn namespaces(&self) -> &'static [Namespace] {
         match self {
             Self::Type { .. } | Self::TypeParam | Self::Interface { .. } => &[Namespace::Type],
             Self::Class
             | Self::DeclaredClass
             | Self::Enum
-            | Self::DeclaredNamespace
             | Self::Record
             | Self::Import { namespace: true } => &[Namespace::Value, Namespace::Type],
             _ => &[Namespace::Value],

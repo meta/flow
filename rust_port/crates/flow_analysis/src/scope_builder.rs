@@ -1376,7 +1376,23 @@ where
         {
             match ext {
                 ast::statement::DeclareClassExtends::ExtendsIdent(generic) => {
-                    visitor.generic_identifier_type(&generic.id)?;
+                    // A declared class is ambient, so its heritage is read like `typeof`.
+                    let mut head = &generic.id;
+                    loop {
+                        match head {
+                            ast::types::generic::Identifier::Unqualified(id) => {
+                                visitor.typeof_identifier(id)?;
+                                break;
+                            }
+                            ast::types::generic::Identifier::Qualified(qual) => {
+                                head = &qual.qualification;
+                            }
+                            ast::types::generic::Identifier::ImportTypeAnnot(_) => {
+                                visitor.generic_identifier_type(head)?;
+                                break;
+                            }
+                        }
+                    }
                     Ok(generic.targs.as_ref())
                 }
                 ast::statement::DeclareClassExtends::ExtendsCall { callee: _, arg } => {
