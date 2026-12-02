@@ -1980,9 +1980,10 @@ pub(crate) trait SliceIntersection {
     fn indexer_types_other_props(&self) -> bool;
 }
 
-/// Spreads and rests copy props into a new object, so indexers become neutral
-/// and shared types stay plain intersections. A prop required by one slice is
-/// present in the copy, so it takes the other slice's declared type.
+/// Shared props stay plain intersections, and an indexer in both slices keeps the variance both
+/// allow: spreads and rests, which copy props into a new object, have already made the indexers of
+/// their slices neutral (see `object_tool_dict_polarity_override`). A prop required by one slice is
+/// present in the result, so it takes the other slice's declared type.
 struct ObjectKitIntersection<'a> {
     env: &'a FlowJsEnv,
     reason: &'a Reason,
@@ -2000,8 +2001,8 @@ impl SliceIntersection for ObjectKitIntersection<'_> {
         }
     }
 
-    fn dict_polarity(&self, _: Polarity) -> Polarity {
-        Polarity::Neutral
+    fn dict_polarity(&self, polarity: Polarity) -> Polarity {
+        polarity
     }
 
     fn optional_prop_type(&self, t: Type) -> Type {
@@ -2034,6 +2035,16 @@ impl SliceIntersection for ObjectKitInheritance<'_> {
 
     fn indexer_types_other_props(&self) -> bool {
         false
+    }
+}
+
+/// The variance of a prop or indexer that both members of an intersection declare: what either
+/// allows, so a read-only one and a write-only one make one that is both.
+fn intersect_polarity(p1: Polarity, p2: Polarity) -> Polarity {
+    if Polarity::equal(p1, p2) {
+        p1
+    } else {
+        Polarity::Neutral
     }
 }
 
@@ -2107,7 +2118,13 @@ fn intersect_slice_contents<'cx>(
             t2
         };
         let t = policy.intersect(cx, t1, t2);
-        mk_slice_prop(key_loc, t, Polarity::mult(p1, p2), m1 || m2, opt1 && opt2)
+        mk_slice_prop(
+            key_loc,
+            t,
+            intersect_polarity(p1, p2),
+            m1 || m2,
+            opt1 && opt2,
+        )
     };
     // A key read from an indexer is present exactly when the prop it merges with is.
     let read_dict_prop = |r: &Reason, d: &DictType, optional: bool| -> Property {
@@ -2148,7 +2165,8 @@ fn intersect_slice_contents<'cx>(
             dict_name: None,
             key: policy.intersect(cx, d1.key.dupe(), d2.key.dupe()),
             value: policy.intersect(cx, read_dict(r1, d1), read_dict(r2, d2)),
-            dict_polarity: policy.dict_polarity(Polarity::mult(d1.dict_polarity, d2.dict_polarity)),
+            dict_polarity: policy
+                .dict_polarity(intersect_polarity(d1.dict_polarity, d2.dict_polarity)),
         }),
         (Some(d), None) | (None, Some(d)) => Some(d.clone()),
         (None, None) => None,

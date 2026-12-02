@@ -267,5 +267,13 @@ Cannot get `x.w` because property `w` is not readable. [cannot-read]
            ^
 
 
+Error ------------------------------------------------------------------------------------------------- variance.js:28:5
 
-Found 19 errors
+Cannot assign `1` to `x.k` because property `k` is not writable. [cannot-write]
+
+   28|   x.k = 1; // ERROR
+           ^
+
+
+
+Found 20 errors
