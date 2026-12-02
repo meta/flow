@@ -55,43 +55,43 @@ Flow-typed JavaScript can use this to generate Flow's syntax tree with annotated
 
 ## Building Flow from source
 
-Flow is written in Rust. GitHub CI builds Flow from the `rust_port` workspace with nightly Rust.
+Flow is written in Rust. GitHub CI builds Flow from the `rust_port` workspace with Rust 1.100.0 and `RUSTC_BOOTSTRAP=1`.
 
 1. Install system dependencies:
 
     - Install [Rust via rustup](https://rustup.rs/).
-    - Install the nightly Rust toolchain:
+    - Install the Rust toolchain:
 
       ```sh
-      rustup toolchain install nightly
+      rustup toolchain install 1.100.0
       ```
 
 2. Build the Rust workspace:
 
     ```sh
     cd rust_port
-    cargo +nightly build
+    RUSTC_BOOTSTRAP=1 cargo +1.100.0 build
     ```
 
 3. Run the Rust tests:
 
     ```sh
-    cargo +nightly test
+    RUSTC_BOOTSTRAP=1 cargo +1.100.0 test
     ```
 
 4. Build an optimized `flow` binary:
 
     ```sh
-    cargo +nightly build --release --bin flow_cli
+    RUSTC_BOOTSTRAP=1 cargo +1.100.0 build --release --bin flow_cli
     ```
 
 5. Build `flow.js` (optional):
 
-    The `flow.js` build also uses the Rust port. Install Emscripten, Node, Yarn, and a Rust nightly toolchain with the `wasm32-unknown-emscripten` target and `rust-src` component first. GitHub CI uses Emscripten 3.1.44 and nightly Rust for this build.
+    The `flow.js` build also uses the Rust port. Install Emscripten, Node, Yarn, and the Rust toolchain with the `wasm32-unknown-emscripten` target and `rust-src` component first. GitHub CI uses Emscripten 3.1.44 and Rust 1.100.0 for this build.
 
     ```sh
-    rustup toolchain install nightly-2026-04-14 --target wasm32-unknown-emscripten --component rust-src
-    RUSTUP_TOOLCHAIN=nightly-2026-04-14 make js FLOW_JS_IMPL=rust-wasm
+    rustup toolchain install 1.100.0 --target wasm32-unknown-emscripten --component rust-src
+    RUSTUP_TOOLCHAIN=1.100.0 make js FLOW_JS_IMPL=rust-wasm
     ```
 
     This produces `bin/flow.js`.
@@ -99,7 +99,7 @@ Flow is written in Rust. GitHub CI builds Flow from the `rust_port` workspace wi
     To build a faster, larger local development version instead, run:
 
     ```sh
-    RUSTUP_TOOLCHAIN=nightly-2026-04-14 make js FLOW_JS_IMPL=rust-wasm FLOW_DOT_JS_WASM_PROFILE=dev
+    RUSTUP_TOOLCHAIN=1.100.0 make js FLOW_JS_IMPL=rust-wasm FLOW_DOT_JS_WASM_PROFILE=dev
     ```
 
     The Flow parser can also be compiled to JavaScript. [Read how here](src/parser/README.md).

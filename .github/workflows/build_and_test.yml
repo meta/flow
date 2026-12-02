@@ -11,7 +11,7 @@ on:
 env:
   FLOW_BIN_PRIVATE_KEY_BASE64: ${{ secrets.FLOW_BIN_PRIVATE_KEY_BASE64 }}
   NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-  RUST_TOOLCHAIN: nightly-2026-04-11
+  RUST_TOOLCHAIN: "1.100.0"
 jobs:
   build_and_test:
     runs-on: ubuntu-22.04
