@@ -3596,10 +3596,13 @@ pub fn rec_sub_t<'cx>(
                     )?;
                 }
             }
-            // The bounds of a stuck evaluation only approximate what it evaluates to, so it has
-            // none here and is identified by its type arguments alone.
-            if let (Some((_, lupper, _)), Some((_, uupper, _))) =
-                (flow_js_utils::as_bounded(cx, l), flow_js_utils::as_bounded(cx, u))
+            // The bounds of a stuck evaluation only approximate what it evaluates to, so it is
+            // identified by its type arguments alone, unless an operation narrowed the bound of
+            // the one flowed into.
+            if (!matches!(lnom.nominal_id, nominal::Id::StuckEval(_))
+                || unom.narrowed_upper_t().is_some())
+                && let (Some((_, lupper, _)), Some((_, uupper, _))) =
+                    (flow_js_utils::as_bounded(cx, l), flow_js_utils::as_bounded(cx, u))
             {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &lupper, &uupper)?;
             }

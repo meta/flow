@@ -3143,10 +3143,12 @@ pub fn visible_underlying_t<'a>(
 }
 
 /// A type that is known only through its upper bound and keeps its identity when an operation
-/// narrows that bound: a type parameter, or an opaque type outside the file that defines it.
-/// Gives its reason, its bound and its identity. An opaque type without an upper bound is bounded
-/// by `mixed`, like a type parameter without a bound. A stuck evaluation is identified by its type
-/// arguments instead: its upper bound only approximates what it evaluates to.
+/// narrows that bound: a type parameter, or a nominal type whose underlying type is not visible,
+/// such as an opaque type outside the file that defines it or a stuck evaluation. Gives its
+/// reason, its bound and its identity. A nominal type without an upper bound is bounded by
+/// `mixed`, like a type parameter without a bound. Not a stuck conditional type, whose bound is
+/// its branches, which mention its `infer` type parameters and the conditional type itself, nor
+/// the marker that enforces union optimization.
 pub fn as_bounded<'a>(
     cx: &Context<'_>,
     t: &'a Type,
@@ -3176,14 +3178,16 @@ pub fn as_bounded<'a>(
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } if !matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_))
-            && visible_underlying_t(cx, nominal_type).is_none() =>
+        } if !matches!(
+            nominal_type.nominal_id,
+            nominal::Id::InternalEnforceUnionOptimized
+                | nominal::Id::StuckEval(
+                    nominal::StuckEvalKind::StuckEvalForConditionalType { .. }
+                )
+        ) && visible_underlying_t(cx, nominal_type).is_none() =>
         {
-            let upper = match (&nominal_type.upper_t, &nominal_type.nominal_id) {
-                (Some(upper_t), _) => upper_t.dupe(),
-                (None, nominal::Id::UserDefinedOpaqueTypeId(_)) => mixed_t::make(reason.dupe()),
-                (None, _) => return None,
-            };
+            let upper = (nominal_type.upper_t.as_ref().map(|t| t.dupe()))
+                .unwrap_or_else(|| mixed_t::make(reason.dupe()));
             Some((reason, upper, BoundedId::Nominal(nominal_type.dupe())))
         }
         _ => None,

@@ -3198,16 +3198,21 @@ impl BoundedId {
                     upper_t: Some(bound),
                     // What flows in through the lower bound is of the type narrowed, and fits the
                     // narrowed bound. Only the type narrowed's lower bound and, if it is narrowed
-                    // itself, its narrowed bound tell what it lets in.
-                    lower_t: nominal_type.lower_t.as_ref().map(|_| {
-                        Type::new(TypeInner::NominalT {
-                            reason: reason.dupe(),
-                            nominal_type: Rc::new(NominalType::new(NominalTypeInner {
-                                upper_t: nominal_type.narrowed_upper_t().map(|t| t.dupe()),
-                                ..NominalTypeInner::clone(nominal_type)
-                            })),
-                        })
-                    }),
+                    // itself, its narrowed bound tell what it lets in. A stuck evaluation, which
+                    // is otherwise identified by its type arguments alone, records the type it
+                    // narrows too, so that what flows into it is checked against its bound.
+                    lower_t: match (&nominal_type.lower_t, &nominal_type.nominal_id) {
+                        (Some(_), _) | (None, nominal::Id::StuckEval(_)) => {
+                            Some(Type::new(TypeInner::NominalT {
+                                reason: reason.dupe(),
+                                nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+                                    upper_t: nominal_type.narrowed_upper_t().map(|t| t.dupe()),
+                                    ..NominalTypeInner::clone(nominal_type)
+                                })),
+                            }))
+                        }
+                        (None, _) => None,
+                    },
                     ..NominalTypeInner::clone(nominal_type)
                 })),
                 reason,
@@ -7007,8 +7012,8 @@ impl NominalType {
         Rc::ptr_eq(&self.0, &other.0)
     }
 
-    /// The upper bound of an opaque type narrowed by an operation, which what flows in through
-    /// its lower bound must fit too: a narrowed opaque type has the type it narrows as its lower
+    /// The upper bound of a nominal type narrowed by an operation, which what flows in through
+    /// its lower bound must fit too: a narrowed nominal type has the type it narrows as its lower
     /// bound.
     pub fn narrowed_upper_t(&self) -> Option<&Type> {
         match self.lower_t.as_ref()?.deref() {
