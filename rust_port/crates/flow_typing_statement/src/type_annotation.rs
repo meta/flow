@@ -1931,18 +1931,10 @@ fn convert_inner<'a>(
             })
         }
         TypeInner::IndexedAccess { loc, inner } => {
-            let reason = reason::mk_reason(None, loc.dupe());
             let object_ast = convert_inner(cx, env, &inner.object)?;
             let object_type = object_ast.loc().1.dupe();
             let index_ast = convert_inner(cx, env, &inner.index)?;
             let index_type = index_ast.loc().1.dupe();
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::IndexedTypeAccess(Box::new(
-                type_::IndexedTypeAccessData {
-                    index_loc: type_util::loc_of_t(&index_type).dupe(),
-                    object: flow_js_utils::type_or_type_desc_for_error(&object_type),
-                    index: flow_js_utils::type_or_type_desc_for_error(&index_type),
-                },
-            ))));
             let destructor = match index_ast.deref() {
                 TypeInner::StringLiteral { literal, .. } => type_::Destructor::PropertyType {
                     name: Name::new(literal.value.dupe()),
@@ -1951,23 +1943,7 @@ fn convert_inner<'a>(
                     index_type: index_type.dupe(),
                 },
             };
-            let t = match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
-                cx,
-                use_op,
-                &reason,
-                &object_type,
-                &destructor,
-                mk_eval_id(cx, loc.dupe()),
-            ) {
-                Ok(v) => v,
-                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
-                    return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
-                }
-                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
-                    return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
-                }
-                Err(err) => panic!("Should not be under speculation: {:?}", err),
-            };
+            let t = indexed_access_type(cx, loc, &object_type, &index_type, &destructor)?;
             ast::types::Type::new(TypeInner::IndexedAccess {
                 loc: (loc.dupe(), t),
                 inner: ast::types::IndexedAccess {
@@ -6465,6 +6441,42 @@ fn mk_function_type_annotation_inner<'a>(
         } => (function_type.dupe(), (loc.dupe(), f_ast.as_ref().clone())),
         _ => panic!("convert of Function should return Function"),
     })
+}
+
+/// The type of an indexed access type at `loc`: `destructor` applied to `object_type`, where
+/// `index_type` is the type of the index.
+fn indexed_access_type(
+    cx: &mut Context,
+    loc: &ALoc,
+    object_type: &Type,
+    index_type: &Type,
+    destructor: &type_::Destructor,
+) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
+    let reason = reason::mk_reason(None, loc.dupe());
+    let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::IndexedTypeAccess(Box::new(
+        type_::IndexedTypeAccessData {
+            index_loc: type_util::loc_of_t(index_type).dupe(),
+            object: flow_js_utils::type_or_type_desc_for_error(object_type),
+            index: flow_js_utils::type_or_type_desc_for_error(index_type),
+        },
+    ))));
+    match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
+        cx,
+        use_op,
+        &reason,
+        object_type,
+        destructor,
+        mk_eval_id(cx, loc.dupe()),
+    ) {
+        Ok(v) => Ok(v),
+        Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+            Err(flow_utils_concurrency::job_error::JobError::Canceled(c))
+        }
+        Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
+            Err(flow_utils_concurrency::job_error::JobError::TimedOut(t))
+        }
+        Err(err) => panic!("Should not be under speculation: {:?}", err),
+    }
 }
 
 fn mk_singleton_string(loc: ALoc, key: &str) -> Type {
