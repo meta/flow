@@ -798,6 +798,68 @@ fn import_type_binding_value<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> Opti
     }
 }
 
+/// Like TypeScript, an import in a TypeScript file names every meaning of the export, so the TS
+/// import read at `loc` in a type position is the type export of its name, even when the module
+/// also exports a value of that name.
+fn ts_import_type_export<'cx>(cx: &mut Context<'cx>, loc: &ALoc) -> Result<Option<Type>, JobError> {
+    use flow_common::reason::Name;
+
+    let def_loc = match find_var_opt(&cx.environment().var_info, loc) {
+        Ok(EnvRead {
+            def_loc: Some(def_loc),
+            val_kind: ValKind::TsImport,
+            ..
+        }) => def_loc.dupe(),
+        _ => return Ok(None),
+    };
+    let (remote, local, source, scope_kind) = match cx
+        .environment()
+        .name_defs
+        .get(&EnvKey::new(DefLocType::OrdinaryNameLoc, def_loc))
+    {
+        Some((NameDef::Import(data), scope_kind, ..)) => match &data.import {
+            NameDefImport::Named {
+                kind,
+                remote,
+                local,
+            } if kind.unwrap_or(data.import_kind) == AstImportKind::ImportValue
+                && remote.as_str() != "default" =>
+            {
+                (remote.dupe(), local.dupe(), data.source.dupe(), *scope_kind)
+            }
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    let module_name = Userland::from_smol_str(source);
+    let Some(module_) = flow_js_utils::import_export_utils::imported_module_opt(
+        cx,
+        scope_kind == ScopeKind::DeclareModule,
+        &FlowImportSpecifier::Userland(module_name.dupe()),
+    ) else {
+        return Ok(None);
+    };
+    let type_exports_tmap = cx.find_exports(module_.module_export_types.type_exports_tmap);
+    if !type_exports_tmap.contains_key(&Name::new(remote.dupe())) {
+        return Ok(None);
+    }
+    let reason =
+        flow_common::reason::mk_reason(VirtualReasonDesc::RIdentifier(local.dupe()), loc.dupe());
+    let (_, t) = flow_js_utils::flow_js_result_to_job_error(
+        flow_js_utils::import_export_utils::import_named_specifier_type(
+            cx,
+            reason,
+            &|cx, reason, t| FlowJs::singleton_concretize_type_for_imports_exports(cx, &reason, &t),
+            &AstImportKind::ImportType,
+            module_name,
+            &Ok(module_),
+            &remote,
+            &local,
+        ),
+    )?;
+    Ok(Some(t))
+}
+
 fn find_refi(var_info: &EnvInfo<ALoc>, id: i32) -> Refinement<ALoc> {
     (var_info.refinement_of_id)(id)
 }
@@ -2294,6 +2356,11 @@ pub fn lookup_type_identifier<'cx>(
         }
     }
 
+    if lookup_mode == LookupMode::ForType
+        && let Some(t) = ts_import_type_export(cx, &loc)?
+    {
+        return Ok(t);
+    }
     if let Some(t) = query_var_opt(lookup_mode, cx, name, loc.dupe())? {
         return Ok(t);
     }

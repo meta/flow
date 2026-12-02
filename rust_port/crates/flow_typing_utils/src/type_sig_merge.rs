@@ -235,23 +235,42 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
                         },
                     );
                     let reason_for_extends = reason.dupe();
+                    let reason_for_extends_tvar = reason.dupe();
+                    let remote_ref_for_extends = remote_ref.clone();
                     let t_for_extends: LazyType =
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            mk_targeted_sig_tvar(
+                                cx,
+                                file_id,
+                                reason_for_extends_tvar,
+                                move |cx: &mut Context<'_>, file: &SigFile| {
+                                    merge_remote_ref_for_extends(
+                                        cx,
+                                        file,
+                                        reason_for_extends,
+                                        &remote_ref_for_extends,
+                                    )
+                                },
+                            )
+                        }));
+                    let reason_for_type_position = reason.dupe();
+                    let t_for_type: LazyType =
                         Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                             mk_targeted_sig_tvar(
                                 cx,
                                 file_id,
                                 reason,
                                 move |cx: &mut Context<'_>, file: &SigFile| {
-                                    merge_remote_ref_for_extends(
+                                    merge_remote_ref_for_type(
                                         cx,
                                         file,
-                                        reason_for_extends,
+                                        reason_for_type_position,
                                         &remote_ref,
                                     )
                                 },
                             )
                         }));
-                    (loc, name, t, t_for_extends)
+                    (loc, name, t, t_for_extends, t_for_type)
                 }));
             entry
         });
@@ -302,7 +321,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
                 }
                 TargetedRoot::RemoteRef(index) => {
                     let entry = file.remote_refs.get(index).dupe();
-                    let (_, _, type_, _) = entry.get_forced(cx);
+                    let (_, _, type_, _, _) = entry.get_forced(cx);
                     type_.dupe()
                 }
             };
@@ -1245,6 +1264,51 @@ pub fn merge_remote_ref_for_extends<'cx>(
     }
 }
 
+/// Like TypeScript, an import in a TypeScript file names every meaning of the export, so in a
+/// type position it is the type export of that name, even when the module also exports a value of
+/// that name.
+pub fn merge_remote_ref_for_type<'cx>(
+    cx: &mut Context<'cx>,
+    file: &SigFile,
+    reason: Reason,
+    remote_ref: &Pack::RemoteRef<ALoc>,
+) -> Type {
+    if let Pack::RemoteRef::Import {
+        id_loc: _,
+        name,
+        index,
+        remote,
+        strictness_kind,
+    } = remote_ref
+        && strictness_kind.is_typescript_loose()
+        && remote.as_str() != "default"
+    {
+        let resolved_require = file.dependencies.get(index.clone()).1.dupe();
+        let has_type_export = match resolved_require.get_forced(cx).dupe() {
+            ResolvedRequire::TypedModule(f) => f(cx).is_ok_and(|m| {
+                cx.find_exports(m.module_export_types.type_exports_tmap)
+                    .contains_key(&Name::new(remote.dupe()))
+            }),
+            ResolvedRequire::UncheckedModule(_)
+            | ResolvedRequire::MissingModule
+            | ResolvedRequire::GlobalLibdefModule(_) => false,
+        };
+        if has_type_export {
+            return import(
+                cx,
+                file,
+                reason,
+                index.clone(),
+                type_::ImportKind::ImportType,
+                remote,
+                name,
+                *strictness_kind,
+            );
+        }
+    }
+    merge_remote_ref(cx, file, reason, remote_ref)
+}
+
 fn merge_ref<'cx, R>(
     cx: &mut Context<'cx>,
     file: &SigFile,
@@ -1268,7 +1332,7 @@ fn merge_ref<'cx, R>(
         Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })) => {
             let __rc = file.remote_refs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (def_loc, name, t, _t_for_extends) = entry;
+            let (def_loc, name, t, _t_for_extends, _t_for_type) = entry;
             let t = reposition_sig_tvar(cx, ref_loc.dupe(), t.dupe());
             f(cx, t, ref_loc.dupe(), def_loc.dupe(), name)
         }
@@ -1303,6 +1367,16 @@ fn merge_tyref<'cx, R>(
     let mut current = tyref;
     let (mut t, mut loc, mut names) = loop {
         match current {
+            Pack::TyRef::Unqualified(
+                Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })),
+                _,
+            ) => {
+                let __rc = file.remote_refs.get(*index).dupe();
+                let (_def_loc, name, _t, _t_for_extends, t_for_type) = __rc.get_forced(cx);
+                let t = t_for_type.get_forced(cx).dupe();
+                let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
+                break (t, ref_loc.dupe(), vec![name.dupe()]);
+            }
             Pack::TyRef::Unqualified(packed_ref, _) => {
                 break merge_ref(
                     cx,
@@ -1391,8 +1465,9 @@ pub fn merge_type_export<'cx>(
             Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })) => {
                 let __rc = file.remote_refs.get(*index).dupe();
                 let entry = __rc.get_forced(cx);
-                let (def_loc, name, t, t_for_extends) = entry;
-                let t = reposition_sig_tvar(cx, ref_loc.dupe(), t.dupe());
+                let (def_loc, name, _t, t_for_extends, t_for_type) = entry;
+                let t = t_for_type.get_forced(cx).dupe();
+                let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
                 let type_ =
                     annotation_inference::assert_export_is_type(cx, reason, name.as_str(), t);
                 NamedSymbol::new(
@@ -1432,7 +1507,7 @@ pub fn merge_type_export<'cx>(
         Pack::TypeExport::ExportTypeFrom(index) => {
             let __rc = file.remote_refs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (loc, _name, type_, t_for_extends) = entry;
+            let (loc, _name, type_, t_for_extends, _t_for_type) = entry;
             NamedSymbol::new(
                 Some(loc.dupe()),
                 None,
@@ -4510,7 +4585,7 @@ fn merge_interface_extends<'cx>(
                 ) => {
                     let __rc = file.remote_refs.get(*index).dupe();
                     let entry = __rc.get_forced(cx);
-                    let (_def_loc, _name, _t, t_for_extends) = entry;
+                    let (_def_loc, _name, _t, t_for_extends, _t_for_type) = entry;
                     let t = t_for_extends.get_forced(cx).dupe();
                     reposition_sig_tvar(cx, ref_loc.dupe(), t)
                 }
@@ -6464,7 +6539,7 @@ pub fn merge_export<'cx>(
             Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })) => {
                 let __rc = file.remote_refs.get(*index).dupe();
                 let entry = __rc.get_forced(cx);
-                let (def_loc, _name, type_, t_for_extends) = entry;
+                let (def_loc, _name, type_, t_for_extends, _t_for_type) = entry;
                 let type_ = reposition_sig_tvar(cx, ref_loc.dupe(), type_.dupe());
                 NamedSymbol::new(
                     Some(def_loc.dupe()),
@@ -6491,7 +6566,7 @@ pub fn merge_export<'cx>(
                     ) => {
                         let __rc = file.remote_refs.get(*index).dupe();
                         let entry = __rc.get_forced(cx);
-                        let (def_loc, _name, type_, t_for_extends) = entry;
+                        let (def_loc, _name, type_, t_for_extends, _t_for_type) = entry;
                         let type_ = reposition_sig_tvar(cx, ref_loc.dupe(), type_.dupe());
                         NamedSymbol::new(
                             Some(def_loc.dupe()),
@@ -6544,7 +6619,7 @@ pub fn merge_export<'cx>(
         Pack::Export::ExportFrom(index) => {
             let __rc = file.remote_refs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (loc, _name, type_, t_for_extends) = entry;
+            let (loc, _name, type_, t_for_extends, _t_for_type) = entry;
             NamedSymbol::new(
                 Some(loc.dupe()),
                 None,
@@ -6858,11 +6933,22 @@ pub fn merge_builtins(
                         let file = cx.sig_file(file_id);
                         merge_remote_ref_for_extends(cx, &file, reason2, &rref2)
                     }));
+                let reason3 = reason.dupe();
                 let t_for_extends: LazyType =
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        annotation_inference::mk_sig_tvar(cx, reason, resolved_for_extends)
+                        annotation_inference::mk_sig_tvar(cx, reason3, resolved_for_extends)
                     }));
-                (loc, name, t, t_for_extends)
+                let reason2 = reason.dupe();
+                let resolved_for_type: LazyType =
+                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                        let file = cx.sig_file(file_id);
+                        merge_remote_ref_for_type(cx, &file, reason2, &rref)
+                    }));
+                let t_for_type: LazyType =
+                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                        annotation_inference::mk_sig_tvar(cx, reason, resolved_for_type)
+                    }));
+                (loc, name, t, t_for_extends, t_for_type)
             }))
         }
     };

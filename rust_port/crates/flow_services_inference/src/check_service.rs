@@ -699,11 +699,26 @@ pub fn mk_check_file(
                                     &remote_ref2,
                                 )
                             }));
+                        let reason3 = reason.dupe();
                         let t_for_extends: LazyType =
                             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                annotation_inference::mk_sig_tvar(cx, reason, resolved_for_extends)
+                                annotation_inference::mk_sig_tvar(cx, reason3, resolved_for_extends)
                             }));
-                        (loc, name, t, t_for_extends)
+                        let reason2 = reason.dupe();
+                        let resolved_for_type: LazyType =
+                            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                                type_sig_merge::merge_remote_ref_for_type(
+                                    cx,
+                                    &cx.sig_file(file_id),
+                                    reason2,
+                                    &remote_ref,
+                                )
+                            }));
+                        let t_for_type: LazyType =
+                            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                                annotation_inference::mk_sig_tvar(cx, reason, resolved_for_type)
+                            }));
+                        (loc, name, t, t_for_extends, t_for_type)
                     }));
                 entry
             };

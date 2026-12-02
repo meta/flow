@@ -697,7 +697,9 @@ pub enum LocalDefBindingKind {
 
 pub type LocalDefEntry = (ALoc, FlowSmolStr, LocalDefBindingKind, LazyType, LazyType);
 
-pub type RemoteRefEntry = (ALoc, FlowSmolStr, Type, LazyType);
+/// The location and name of a remote reference, its type, its type in an `extends`, and its type
+/// in a type position.
+pub type RemoteRefEntry = (ALoc, FlowSmolStr, Type, LazyType, LazyType);
 
 /// The tables of a packed type signature, each entry merged into types when it is first forced.
 /// Entries find the file they belong to again through its [SigFileId].
