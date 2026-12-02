@@ -661,12 +661,111 @@ describe('flowToFlowDef', () => {
         `export class A {
            [Symbol.iterator]() {}
            static get [Symbol.asyncIterator]() {}
+           [Symbol.dispose]() {}
+           [Symbol.asyncDispose](): Promise<void> { return Promise.resolve(); }
+           [Symbol.toStringTag]: string = 'A';
          }`,
         `declare export class A {
-           @@iterator(): void;
-           static get @@asyncIterator(): void;
+           [Symbol.iterator](): void;
+           static get [Symbol.asyncIterator](): void;
+           [Symbol.dispose](): void;
+           [Symbol.asyncDispose](): Promise<void>;
+           [Symbol.toStringTag]: string;
          }`,
       );
+      await expectTranslate(
+        `import {MY_SYM} from './sym';
+         import {NS} from './ns';
+         import type {Symbol} from './ast';
+         function helper(s: Symbol): void {}
+         const iterator = 1;
+         export class A {
+           [Symbol.iterator](): Iterator<string> { throw new Error(); }
+           [MY_SYM](): void {}
+           [MY_SYM]: number = 1;
+           [NS.KEY](): number { return 1; }
+           [NS.KEY]: string = '';
+         }`,
+        `import {MY_SYM} from './sym';
+         import {NS} from './ns';
+         declare export class A {
+           [Symbol.iterator](): Iterator<string>;
+           [MY_SYM](): void;
+           [MY_SYM]: number;
+           [NS.KEY](): number;
+           [NS.KEY]: string;
+         }`,
+      );
+      await expectTranslate(
+        `import {_SYM} from './sym';
+         export class A {
+           _private(): void {}
+           [_SYM](): void {}
+           [_SYM]: string = '';
+         }`,
+        `import {_SYM} from './sym';
+         declare export class A {
+           [_SYM](): void;
+           [_SYM]: string;
+         }`,
+        {mungeUnderscores: true},
+      );
+      await expectTranslate(
+        `import {MY_SYM} from './sym';
+         declare const localSym: unique symbol;
+         import type {Symbol} from './ast';
+         function helper(s: Symbol): void {}
+         const iterator = 1;
+         export interface I {
+           [Symbol.iterator](): Iterator<string>;
+           [MY_SYM](): void;
+           [localSym]: number;
+         }`,
+        `import {MY_SYM} from './sym';
+         declare const localSym: unique symbol;
+         export interface I {
+           [Symbol.iterator](): Iterator<string>;
+           [MY_SYM](): void;
+           [localSym]: number;
+         }`,
+      );
+      await expectTranslate(
+        `import {MY_SYM} from './sym';
+         export const obj = {
+           [Symbol.iterator](): void {},
+           [Symbol.toStringTag]: 'obj',
+           [MY_SYM](): number { return 1; },
+           [MY_SYM]: 1,
+         };`,
+        `import {MY_SYM} from './sym';
+         declare export const obj: {
+           [Symbol.iterator](): void,
+           [Symbol.toStringTag]: 'obj',
+           [MY_SYM](): number,
+           [MY_SYM]: 1,
+         };`,
+      );
+      for (const badCode of [
+        `declare function getKey(): symbol;
+         export class A { [getKey()](): void {} }`,
+        `export class A { static #k: string = 'a'; [A.#k](): void {} }`,
+        `const Symbol = {a: {b: 'x'}};
+         export class A { [Symbol.a.b](): void {} }`,
+        `export class A { [Symbol.static]: string = ''; }`,
+        `const string = {k: 'foo'};
+         export class A { [string.k](): void {} }`,
+        `const keyof = 'bar';
+         export class A { [keyof](): void {} }`,
+        `export class A { [true](): void {} }`,
+        `export class A { [null](): void {} }`,
+        `export class A { [1n](): void {} }`,
+        `export class A { [-1n](): void {} }`,
+        `export const obj = { get [Symbol.toStringTag](): string { return 'x'; } };`,
+      ]) {
+        await expect(translate(badCode)).rejects.toThrow(
+          'Unsupported key type',
+        );
+      }
     });
     it('strips munged underscore members', async () => {
       await expectTranslate(

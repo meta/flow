@@ -16,6 +16,7 @@ import type {TranslationOptions} from './utils/TranslationUtils';
 import * as FlowESTree from 'flow-estree';
 import * as TSESTree from './utils/ts-estree-ast-types';
 import {makeCommentOwnLine as makeCommentOwnLineOriginal} from 'flow-transform';
+import {isFlowParsableComputedKey} from './utils/ComputedKeyUtils';
 import {
   buildCodeFrame,
   translationError as translationErrorBase,
@@ -208,7 +209,7 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
           case 'MethodDefinition':
           case 'TSAbstractMethodDefinition':
             // $FlowFixMe[incompatible-type] ambiguous node
-            Transform._translateIntoObjectMethod(classItem, properties);
+            Transform._translateIntoObjectMethod(classItem, properties, true);
             break;
         }
       }
@@ -633,7 +634,7 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
         return constructFlowNode<FlowESTree.NumericLiteral>({
           type: 'Literal',
           literalType: 'numeric',
-          value: Number(node.raw),
+          value: node.value,
           raw: node.raw,
         });
       } else if (typeof node.value === 'string') {
@@ -1617,7 +1618,11 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
             break;
           }
           case 'TSMethodSignature': {
-            Transform._translateIntoObjectMethod(prop, properties);
+            Transform._translateIntoObjectMethod(
+              prop,
+              properties,
+              node.type === 'TSInterfaceBody',
+            );
             break;
           }
           case 'TSCallSignatureDeclaration':
@@ -1709,6 +1714,71 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
       });
     }
 
+    static _translateQualifiedMemberExpression(
+      expr: TSESTree.Expression,
+    ): ?(
+      FlowESTree.Identifier | FlowESTree.MemberExpressionWithNonComputedName
+    ) {
+      if (expr.type === 'Identifier') {
+        return Transform.Identifier(expr, false);
+      }
+      if (expr.type === 'MemberExpression' && expr.computed === false) {
+        const property = expr.property;
+        if (property.type !== 'Identifier') {
+          return null;
+        }
+        const object = Transform._translateQualifiedMemberExpression(
+          expr.object,
+        );
+        if (object == null) {
+          return null;
+        }
+        return constructFlowNode<FlowESTree.MemberExpressionWithNonComputedName>(
+          {
+            type: 'MemberExpression',
+            computed: false,
+            object,
+            optional: false,
+            property: Transform.Identifier(property, false),
+          },
+        );
+      }
+      return null;
+    }
+
+    static _translateComputedPropertyKey(
+      expr: TSESTree.Expression,
+      isAccessor: boolean,
+    ): ?FlowESTree.Expression {
+      let flowKey: ?FlowESTree.Expression =
+        Transform._translateQualifiedMemberExpression(expr);
+      if (flowKey == null) {
+        if (
+          expr.type === 'Literal' &&
+          (typeof expr.value === 'string' || typeof expr.value === 'number')
+        ) {
+          flowKey = Transform.Literal(expr);
+        } else if (
+          expr.type === 'UnaryExpression' &&
+          expr.operator === '-' &&
+          expr.prefix &&
+          expr.argument.type === 'Literal' &&
+          typeof expr.argument.value === 'number'
+        ) {
+          flowKey = constructFlowNode<FlowESTree.UnaryExpression>({
+            type: 'UnaryExpression',
+            operator: '-',
+            prefix: true,
+            argument: Transform.Literal(expr.argument),
+          });
+        }
+      }
+      if (flowKey == null || !isFlowParsableComputedKey(flowKey, isAccessor)) {
+        return null;
+      }
+      return flowKey;
+    }
+
     static _translateIntoObjectProp(
       prop:
         | TSESTree.TSPropertySignatureComputedName
@@ -1720,6 +1790,11 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
       properties: Array<FlowESTree.ObjectTypeProperty>,
       indexers: Array<FlowESTree.ObjectTypeIndexer>,
     ): void {
+      const isStatic =
+        prop.type === 'PropertyDefinition' ||
+        prop.type === 'TSAbstractPropertyDefinition'
+          ? Boolean(prop.static)
+          : false;
       // eslint-disable-next-line no-extra-boolean-cast
       const variance = Boolean(prop.readonly)
         ? constructFlowNode<FlowESTree.Variance>({
@@ -1735,7 +1810,7 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
             kind: 'init',
             method: false,
             optional: Boolean(prop.optional),
-            static: false,
+            static: isStatic,
             proto: false,
             variance,
             key:
@@ -1760,13 +1835,36 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
           }),
         );
       } else {
+        const computedKey = Transform._translateComputedPropertyKey(
+          prop.key,
+          false,
+        );
+        if (computedKey != null) {
+          properties.push(
+            constructFlowNode<FlowESTree.ObjectTypePropertySignature>({
+              type: 'ObjectTypeProperty',
+              kind: 'init',
+              method: false,
+              optional: Boolean(prop.optional),
+              static: isStatic,
+              proto: false,
+              variance,
+              computed: true,
+              key: computedKey,
+              value: Transform.TSTypeAnnotationOpt(
+                prop.typeAnnotation?.typeAnnotation,
+              ),
+            }),
+          );
+          return;
+        }
         indexers.push(
           constructFlowNode<FlowESTree.ObjectTypeIndexer>({
             type: 'ObjectTypeIndexer',
             kind: 'init',
             method: false,
             optional: Boolean(prop.optional),
-            static: false,
+            static: isStatic,
             proto: false,
             variance,
             id: null,
@@ -1790,27 +1888,48 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
         | TSESTree.TSAbstractMethodDefinitionComputedName
         | TSESTree.TSAbstractMethodDefinitionNonComputedName,
       properties: Array<FlowESTree.ObjectTypeProperty>,
+      allowComputedAccessors: boolean,
     ): void {
+      const isStatic =
+        prop.type === 'MethodDefinition' ||
+        prop.type === 'TSAbstractMethodDefinition'
+          ? Boolean(prop.static)
+          : false;
+      const isAccessor = prop.kind === 'get' || prop.kind === 'set';
+      let key: FlowESTree.Expression;
+      let computed: true | void = undefined;
       if (prop.computed === true) {
-        throw translationError(prop, 'computed method signature');
+        if (isAccessor && !allowComputedAccessors) {
+          throw translationError(prop, 'computed accessor signature');
+        }
+        const computedKey = Transform._translateComputedPropertyKey(
+          prop.key,
+          isAccessor,
+        );
+        if (computedKey == null) {
+          throw translationError(prop, 'computed method signature');
+        }
+        key = computedKey;
+        computed = true;
+      } else {
+        const originalKey = prop.key;
+        key =
+          originalKey.type === 'Identifier'
+            ? Transform.Identifier(originalKey, false)
+            : originalKey.type === 'PrivateIdentifier'
+              ? (constructFlowNode<FlowESTree.PrivateIdentifier>({
+                  type: 'PrivateIdentifier',
+                  name: originalKey.name,
+                  optional: false,
+                  typeAnnotation: null,
+                }) as $FlowFixMe)
+              : constructFlowNode<FlowESTree.StringLiteral>({
+                  type: 'Literal',
+                  literalType: 'string',
+                  value: String(originalKey.value),
+                  raw: JSON.stringify(String(originalKey.value)),
+                });
       }
-      const originalKey = prop.key;
-      const key: FlowESTree.Identifier | FlowESTree.StringLiteral =
-        originalKey.type === 'Identifier'
-          ? Transform.Identifier(originalKey, false)
-          : originalKey.type === 'PrivateIdentifier'
-            ? (constructFlowNode<FlowESTree.PrivateIdentifier>({
-                type: 'PrivateIdentifier',
-                name: originalKey.name,
-                optional: false,
-                typeAnnotation: null,
-              }) as $FlowFixMe)
-            : constructFlowNode<FlowESTree.StringLiteral>({
-                type: 'Literal',
-                literalType: 'string',
-                value: String(originalKey.value),
-                raw: JSON.stringify(String(originalKey.value)),
-              });
       const value = Transform.TSFunctionType(
         {
           type: 'TSFunctionType',
@@ -1825,7 +1944,11 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
             prop.type === 'TSAbstractMethodDefinition'
               ? prop.value.returnType
               : prop.returnType,
-          typeParameters: prop.typeParameters,
+          typeParameters:
+            prop.type === 'MethodDefinition' ||
+            prop.type === 'TSAbstractMethodDefinition'
+              ? (prop.value.typeParameters ?? prop.typeParameters)
+              : prop.typeParameters,
         },
         true,
       );
@@ -1836,9 +1959,10 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
             kind: 'init',
             method: true,
             optional: false,
-            static: false,
+            static: isStatic,
             proto: false,
             variance: null,
+            ...(computed === true ? {computed: true} : {}),
             key,
             value,
           }),
@@ -1850,9 +1974,10 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
             kind: prop.kind,
             method: false,
             optional: false,
-            static: false,
+            static: isStatic,
             proto: false,
             variance: null,
+            ...(computed === true ? {computed: true} : {}),
             key,
             value,
           }),
@@ -1864,8 +1989,16 @@ const getTransforms = (originalCode: string, opts: TranslationOptions) => {
       node: TSESTree.TSTypeOperator,
     ): FlowESTree.TypeAnnotationType {
       switch (node.operator) {
-        case 'unique':
+        case 'unique': {
+          if (node.typeAnnotation?.type === 'TSSymbolKeyword') {
+            return constructFlowNode<FlowESTree.UniqueTypeOperator>({
+              type: 'TypeOperator',
+              operator: 'unique',
+              typeAnnotation: Transform.TSSymbolType(),
+            });
+          }
           return unsupportedAnnotation(node, 'unique operator');
+        }
         case 'keyof':
           return constructFlowNode<FlowESTree.KeyofTypeAnnotation>({
             type: 'KeyofTypeAnnotation',

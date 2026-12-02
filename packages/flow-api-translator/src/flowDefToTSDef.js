@@ -12,7 +12,7 @@
 
 import type {ObjectWithLoc} from 'flow-estree';
 import type {TranslationOptions} from './utils/TranslationUtils';
-import type {ScopeManager} from 'flow-eslint';
+import type {ScopeManager, Variable} from 'flow-eslint';
 
 import * as FlowESTree from 'flow-estree';
 import * as TSESTree from './utils/ts-estree-ast-types';
@@ -1036,6 +1036,146 @@ const getTransforms = (
     );
   };
 
+  const referenceMap = new Map<
+    FlowESTree.Identifier | FlowESTree.JSXIdentifier,
+    Variable,
+  >();
+  if (scopeManager != null) {
+    for (const scope of scopeManager.scopes) {
+      for (const variable of scope.variables) {
+        for (const reference of variable.references) {
+          referenceMap.set(reference.identifier, variable);
+        }
+      }
+    }
+  }
+
+  const isValueBindingForComputedKey = (
+    head: FlowESTree.Identifier,
+  ): boolean => {
+    const variable = referenceMap.get(head);
+    if (variable == null || variable.defs.length === 0) {
+      return false;
+    }
+    return (
+      variable.defs.some(
+        def =>
+          def.type === 'Variable' ||
+          (def.type === 'ImportBinding' &&
+            def.isVariableDefinition &&
+            !(
+              def.parent.type === 'ImportDeclaration' &&
+              (def.parent.importKind === 'type' ||
+                def.parent.importKind === 'typeof')
+            )),
+      ) &&
+      !variable.defs.some(
+        def =>
+          def.type === 'Type' ||
+          def.type === 'TypeParameter' ||
+          def.type === 'ClassName' ||
+          def.type === 'Enum',
+      )
+    );
+  };
+
+  const getGenericIdHead = (
+    id:
+      | FlowESTree.Identifier
+      | FlowESTree.QualifiedTypeIdentifier
+      | FlowESTree.ImportType,
+  ): ?FlowESTree.Identifier => {
+    let current = id;
+    while (current.type === 'QualifiedTypeIdentifier') {
+      current = current.qualification;
+    }
+    return current.type === 'Identifier' ? current : null;
+  };
+
+  const transformGenericIdToMemberExpression = (
+    id:
+      | FlowESTree.Identifier
+      | FlowESTree.QualifiedTypeIdentifier
+      | FlowESTree.ImportType,
+  ): ?(TSESTree.Identifier | TSESTree.MemberExpressionNonComputedName) => {
+    if (id.type === 'Identifier') {
+      return transform.Identifier(id, false);
+    }
+    if (id.type === 'ImportType') {
+      return null;
+    }
+    const object = transformGenericIdToMemberExpression(id.qualification);
+    if (object == null) {
+      return null;
+    }
+    return {
+      type: 'MemberExpression',
+      computed: false,
+      object,
+      optional: false,
+      property: transform.Identifier(id.id, false),
+      loc: DUMMY_LOC,
+    };
+  };
+
+  const transformQualifiedMemberExpression = (
+    expr: FlowESTree.Expression | FlowESTree.Super,
+  ): ?(TSESTree.Identifier | TSESTree.MemberExpressionNonComputedName) => {
+    if (expr.type === 'Identifier') {
+      return transform.Identifier(expr, false);
+    }
+    if (expr.type === 'MemberExpression' && expr.computed === false) {
+      const property = expr.property;
+      if (property.type !== 'Identifier') {
+        return null;
+      }
+      const object = transformQualifiedMemberExpression(expr.object);
+      if (object == null) {
+        return null;
+      }
+      return {
+        type: 'MemberExpression',
+        computed: false,
+        object,
+        optional: false,
+        property: transform.Identifier(property, false),
+        loc: DUMMY_LOC,
+      };
+    }
+    return null;
+  };
+
+  const transformComputedPropertyKey = (
+    expr: FlowESTree.Expression,
+  ): ?TSESTree.PropertyNameComputed => {
+    const qualified = transformQualifiedMemberExpression(expr);
+    if (qualified != null) {
+      return qualified;
+    }
+    if (
+      expr.type === 'Literal' &&
+      (expr.literalType === 'string' || expr.literalType === 'numeric')
+    ) {
+      return transform.Literal(expr);
+    }
+    if (
+      expr.type === 'UnaryExpression' &&
+      expr.operator === '-' &&
+      expr.prefix &&
+      expr.argument.type === 'Literal' &&
+      expr.argument.literalType === 'numeric'
+    ) {
+      return {
+        type: 'UnaryExpression',
+        operator: '-',
+        prefix: true,
+        argument: transform.Literal(expr.argument),
+        loc: DUMMY_LOC,
+      };
+    }
+    return null;
+  };
+
   const wellKnownSymbols = new Set([
     'iterator',
     'asyncIterator',
@@ -1220,7 +1360,11 @@ const getTransforms = (
             } else {
               const [key, computed] = ((): [TSESTree.PropertyName, boolean] => {
                 const _key = member.key;
-                if (_key.type === 'Identifier' && _key.name.startsWith('@@')) {
+                if (
+                  !member.computed &&
+                  _key.type === 'Identifier' &&
+                  _key.name.startsWith('@@')
+                ) {
                   const name = _key.name.slice(2);
                   if (wellKnownSymbols.has(name)) {
                     return [
@@ -4118,6 +4262,74 @@ const getTransforms = (
     ObjectTypeIndexer(
       node: FlowESTree.ObjectTypeIndexer,
     ): TSESTree.TSIndexSignature | TSESTree.TSPropertySignatureComputedName {
+      if (node.id == null) {
+        let computedKey: ?TSESTree.PropertyNameComputed = null;
+        const indexerKey = node.key;
+        if (indexerKey.type === 'StringLiteralTypeAnnotation') {
+          computedKey = {
+            type: 'Literal',
+            loc: DUMMY_LOC,
+            value: indexerKey.value,
+            raw: indexerKey.raw,
+          };
+        } else if (indexerKey.type === 'NumberLiteralTypeAnnotation') {
+          const {value, raw} = indexerKey;
+          if (raw.startsWith('-')) {
+            const unsignedArg: TSESTree.NumberLiteral = {
+              type: 'Literal',
+              loc: DUMMY_LOC,
+              value: -value,
+              raw: raw.slice(1),
+            };
+            computedKey = {
+              type: 'UnaryExpression',
+              operator: '-',
+              prefix: true,
+              argument: unsignedArg,
+              loc: DUMMY_LOC,
+            };
+          } else {
+            computedKey = {
+              type: 'Literal',
+              loc: DUMMY_LOC,
+              value,
+              raw,
+            };
+          }
+        } else if (
+          indexerKey.type === 'GenericTypeAnnotation' &&
+          indexerKey.typeArguments == null &&
+          indexerKey.id.type !== 'ImportType'
+        ) {
+          const head = getGenericIdHead(indexerKey.id);
+          if (head != null && isValueBindingForComputedKey(head)) {
+            computedKey = transformGenericIdToMemberExpression(indexerKey.id);
+          }
+        }
+        if (computedKey != null) {
+          return {
+            type: 'TSPropertySignature',
+            computed: true,
+            loc: DUMMY_LOC,
+            key: computedKey,
+            optional: node.optional,
+            readonly:
+              node.variance?.kind === 'plus' ||
+              node.variance?.kind === 'readonly',
+            static: node.static,
+            typeAnnotation: {
+              type: 'TSTypeAnnotation',
+              loc: DUMMY_LOC,
+              typeAnnotation:
+                node.optional === true
+                  ? ensureTypeIncludesUndefined(
+                      transformTypeAnnotationType(node.value),
+                    )
+                  : transformTypeAnnotationType(node.value),
+            },
+          };
+        }
+      }
       if (node.key.type === 'GenericTypeAnnotation') {
         if (!opts.recoverFromErrors) {
           throw translationError(
@@ -4196,6 +4408,14 @@ const getTransforms = (
         );
       }
       const [key, computed] = ((): [TSESTree.PropertyName, boolean] => {
+        if (node.computed === true) {
+          const computedKey = transformComputedPropertyKey(node.key);
+          if (computedKey == null) {
+            throw unexpectedTranslationError(node, 'Unsupported key type');
+          }
+          return [computedKey, true];
+        }
+
         if (node.key.type === 'Identifier' && node.key.name.startsWith('@@')) {
           const name = node.key.name.slice(2);
           if (node.method === true && wellKnownSymbols.has(name)) {

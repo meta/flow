@@ -419,6 +419,41 @@ describe('Identifiers not mistakenly treated as references', () => {
         {name: 'Bar', count: 1},
       ],
     );
+    verifyHasReferences(
+      `
+        import Foo from 'Foo';
+        import type Bar from 'Bar';
+        (1: { [Foo](): Bar });
+      `,
+      [
+        {name: 'Foo', count: 1},
+        {name: 'Bar', count: 1},
+      ],
+    );
+    verifyHasReferences(
+      `
+        import Foo from 'Foo';
+        import type Bar from 'Bar';
+        import type Baz from 'Baz';
+        (1: { [Foo.Bar](): Baz });
+      `,
+      [
+        {name: 'Foo', count: 1},
+        {name: 'Bar', count: 0},
+        {name: 'Baz', count: 1},
+      ],
+    );
+    verifyHasReferences(
+      `
+        import type iterator from 'iterator';
+        import type Bar from 'Bar';
+        (1: { [Symbol.iterator](): Bar });
+      `,
+      [
+        {name: 'iterator', count: 0},
+        {name: 'Bar', count: 1},
+      ],
+    );
   });
 
   describe('ObjectTypeIndexer', () => {
@@ -430,6 +465,17 @@ describe('Identifiers not mistakenly treated as references', () => {
       `,
       [
         {name: 'Foo', count: 0},
+        {name: 'Bar', count: 1},
+      ],
+    );
+    verifyHasReferences(
+      `
+        declare const Foo: unique symbol;
+        import type Bar from 'Bar';
+        (1: { [Foo]: Bar });
+      `,
+      [
+        {name: 'Foo', count: 1},
         {name: 'Bar', count: 1},
       ],
     );

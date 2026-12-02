@@ -25,6 +25,7 @@ import {
 export type ObjectTypeMethodSignatureProps = {
   readonly key: MaybeDetachedNode<ObjectTypeMethodSignatureType['key']>,
   readonly value: MaybeDetachedNode<ObjectTypeMethodSignatureType['value']>,
+  readonly computed?: ObjectTypeMethodSignatureType['computed'],
 
   // optional because they only apply to the class decl case
   readonly static?: ObjectTypeMethodSignatureType['static'],
@@ -44,6 +45,7 @@ export function ObjectTypeMethodSignature(props: {
     static: props.static ?? false,
     value: asDetachedNode(props.value),
     variance: null,
+    ...(props.computed === true ? {computed: true} : {}),
   });
   setParentPointersInDirectChildren(node);
   return node;
@@ -58,6 +60,7 @@ export type ObjectTypePropertySignatureProps = {
   readonly variance?: ?MaybeDetachedNode<
     ObjectTypePropertySignatureType['variance'],
   >,
+  readonly computed?: ObjectTypePropertySignatureType['computed'],
 
   // optional because they only apply to the class decl case
   readonly static?: ObjectTypeMethodSignatureType['static'],
@@ -83,6 +86,7 @@ export function ObjectTypePropertySignature(props: {
           ),
     // $FlowFixMe[incompatible-type]
     variance: asDetachedNode(props.variance),
+    ...(props.computed === true ? {computed: true} : {}),
   });
   setParentPointersInDirectChildren(node);
   return node;
@@ -92,6 +96,7 @@ export type ObjectTypeAccessorSignatureProps = {
   readonly key: MaybeDetachedNode<ObjectTypeAccessorSignatureType['key']>,
   readonly value: MaybeDetachedNode<ObjectTypeAccessorSignatureType['value']>,
   readonly kind: ObjectTypeAccessorSignatureType['kind'],
+  readonly computed?: ObjectTypeAccessorSignatureType['computed'],
 
   // optional because they only apply to the class decl case
   readonly static?: ObjectTypeMethodSignatureType['static'],
@@ -111,6 +116,7 @@ export function ObjectTypeAccessorSignature(props: {
     static: props.static ?? false,
     value: asDetachedNode(props.value),
     variance: null,
+    ...(props.computed === true ? {computed: true} : {}),
   });
   setParentPointersInDirectChildren(node);
   return node;

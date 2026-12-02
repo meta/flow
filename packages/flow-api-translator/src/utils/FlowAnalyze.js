@@ -37,18 +37,66 @@ export function analyzeFunctionReturn(func: AFunction): TypeAnnotation {
   });
 }
 
-export function analyzeTypeDependencies(
+export function analyzeValueDependencies(
   rootNode: ESNode,
   context: TranslationContext,
 ): ReadonlyArray<Dep> {
   const deps = [];
   SimpleTraverser.traverse(rootNode, {
     enter(node: ESNode) {
-      if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+      if (node.type === 'Identifier') {
+        if (
+          node.parent != null &&
+          node.parent.type === 'MemberExpression' &&
+          !node.parent.computed &&
+          node.parent.property === node
+        ) {
+          return;
+        }
         const variable = context.referenceMap.get(node);
         if (variable != null) {
           deps.push(variable.name);
-        } else if (context.variableMap.has(node.name)) {
+        }
+      }
+    },
+    leave() {},
+  });
+  return deps;
+}
+
+export function analyzeTypeDependencies(
+  rootNode: ESNode,
+  context: TranslationContext,
+): ReadonlyArray<Dep> {
+  const deps = [];
+  let computedKeyDepth = 0;
+  SimpleTraverser.traverse(rootNode, {
+    enter(node: ESNode) {
+      if (
+        node.parent != null &&
+        node.parent.type === 'ObjectTypeProperty' &&
+        node.parent.computed === true &&
+        node.parent.key === node
+      ) {
+        computedKeyDepth++;
+      }
+      if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+        if (
+          node.type === 'Identifier' &&
+          node.parent != null &&
+          node.parent.type === 'MemberExpression' &&
+          !node.parent.computed &&
+          node.parent.property === node
+        ) {
+          return;
+        }
+        const variable = context.referenceMap.get(node);
+        if (variable != null) {
+          deps.push(variable.name);
+        } else if (
+          computedKeyDepth === 0 &&
+          context.variableMap.has(node.name)
+        ) {
           // The scope manager may not track type references to value
           // variables (e.g. `const Foo = require('foo')` used as `Foo`
           // in a GenericTypeAnnotation). Fall back to variableMap.
@@ -56,7 +104,16 @@ export function analyzeTypeDependencies(
         }
       }
     },
-    leave() {},
+    leave(node: ESNode) {
+      if (
+        node.parent != null &&
+        node.parent.type === 'ObjectTypeProperty' &&
+        node.parent.computed === true &&
+        node.parent.key === node
+      ) {
+        computedKeyDepth--;
+      }
+    },
   });
   return deps;
 }

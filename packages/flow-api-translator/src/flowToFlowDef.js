@@ -80,7 +80,9 @@ import {t} from 'flow-transform';
 import {
   analyzeFunctionReturn,
   analyzeTypeDependencies,
+  analyzeValueDependencies,
 } from './utils/FlowAnalyze';
+import {isFlowParsableComputedKey} from './utils/ComputedKeyUtils';
 import {createTranslationContext} from './utils/TranslationUtils';
 import {
   asDetachedNode,
@@ -96,7 +98,6 @@ import {
   isStringLiteral,
   isNumericLiteral,
   isIdentifier,
-  isMemberExpressionWithNonComputedProperty,
 } from 'flow-estree';
 
 const EMPTY_TRANSLATION_RESULT: TranslatedResultOrNull<empty> = [null, []];
@@ -749,7 +750,19 @@ function convertObjectExpression(
         return [t.ObjectTypeSpreadProperty({argument: resultExpr}), deps];
       }
       case 'Property': {
-        if (
+        if (prop.computed === true) {
+          // Flow does not support computed getters/setters in object types.
+          const supported =
+            (prop.method === true || prop.kind === 'init') &&
+            isFlowParsableComputedKey(prop.key, false);
+          if (!supported) {
+            throw translationError(
+              prop.key,
+              `ObjectExpression Property: Unsupported key type of "${prop.key.type}"`,
+              context,
+            );
+          }
+        } else if (
           !isIdentifier(prop.key) &&
           !isStringLiteral(prop.key) &&
           !isNumericLiteral(prop.key)
@@ -760,6 +773,12 @@ function convertObjectExpression(
             context,
           );
         }
+
+        const computed = prop.computed === true ? true : undefined;
+        const keyDeps =
+          prop.computed === true
+            ? analyzeValueDependencies(prop.key, context)
+            : [];
 
         if (prop.method === true) {
           if (
@@ -783,9 +802,10 @@ function convertObjectExpression(
                   Identifier | NumericLiteral | StringLiteral | Expression,
                 >(prop.key),
                 value: resultExpr,
+                computed,
               }),
             ),
-            deps,
+            [...keyDeps, ...deps],
           ];
         }
 
@@ -813,9 +833,10 @@ function convertObjectExpression(
                 >(prop.key),
                 kind,
                 value: resultExpr,
+                computed,
               }),
             ),
-            deps,
+            [...keyDeps, ...deps],
           ];
         }
 
@@ -835,9 +856,10 @@ function convertObjectExpression(
               value: resultExpr,
               optional: false,
               variance: null,
+              computed,
             }),
           ),
-          deps,
+          [...keyDeps, ...deps],
         ];
       }
     }
@@ -1507,6 +1529,7 @@ function convertClassMember(
         return EMPTY_TRANSLATION_RESULT;
       }
       if (
+        !member.computed &&
         context.mungeUnderscores &&
         member.key.type === 'Identifier' &&
         member.key.name.length >= 2 &&
@@ -1515,7 +1538,15 @@ function convertClassMember(
       ) {
         return EMPTY_TRANSLATION_RESULT;
       }
-      if (
+      if (member.computed === true) {
+        if (!isFlowParsableComputedKey(member.key, false)) {
+          throw translationError(
+            member.key,
+            `ClassMember PropertyDefinition: Unsupported key type of "${member.key.type}"`,
+            context,
+          );
+        }
+      } else if (
         !isIdentifier(member.key) &&
         !isStringLiteral(member.key) &&
         !isNumericLiteral(member.key)
@@ -1526,6 +1557,12 @@ function convertClassMember(
           context,
         );
       }
+
+      const computed = member.computed === true ? true : undefined;
+      const keyDeps =
+        member.computed === true
+          ? analyzeValueDependencies(member.key, context)
+          : [];
 
       if (
         member.value?.type === 'ArrowFunctionExpression' &&
@@ -1548,9 +1585,10 @@ function convertClassMember(
               optional: member.optional,
               static: member.static,
               variance: member.variance,
+              computed,
             }),
           ),
-          deps,
+          [...keyDeps, ...deps],
         ];
       }
 
@@ -1572,9 +1610,10 @@ function convertClassMember(
             optional: member.optional,
             static: member.static,
             variance: member.variance,
+            computed,
           }),
         ),
-        deps,
+        [...keyDeps, ...deps],
       ];
     }
     case 'MethodDefinition': {
@@ -1583,6 +1622,7 @@ function convertClassMember(
         return EMPTY_TRANSLATION_RESULT;
       }
       if (
+        !member.computed &&
         context.mungeUnderscores &&
         member.key.type === 'Identifier' &&
         member.key.name.length >= 2 &&
@@ -1591,16 +1631,19 @@ function convertClassMember(
       ) {
         return EMPTY_TRANSLATION_RESULT;
       }
-      if (
+      if (member.computed === true) {
+        const isAccessor = member.kind === 'get' || member.kind === 'set';
+        if (!isFlowParsableComputedKey(member.key, isAccessor)) {
+          throw translationError(
+            member.key,
+            `ClassMember PropertyDefinition: Unsupported key type of "${member.key.type}"`,
+            context,
+          );
+        }
+      } else if (
         !isIdentifier(member.key) &&
         !isStringLiteral(member.key) &&
-        !isNumericLiteral(member.key) &&
-        !(
-          isMemberExpressionWithNonComputedProperty(member.key) &&
-          member.key.object.type === 'Identifier' &&
-          member.key.object.name === 'Symbol' &&
-          ['iterator', 'asyncIterator'].includes(member.key.property.name)
-        )
+        !isNumericLiteral(member.key)
       ) {
         throw translationError(
           member.key,
@@ -1609,14 +1652,12 @@ function convertClassMember(
         );
       }
 
+      const computed = member.computed === true ? true : undefined;
+      const keyDeps =
+        member.computed === true
+          ? analyzeValueDependencies(member.key, context)
+          : [];
       const [resultValue, deps] = convertAFunction(member.value, context);
-
-      const newKey =
-        isMemberExpressionWithNonComputedProperty(member.key) &&
-        member.key.object.type === 'Identifier' &&
-        member.key.object.name === 'Symbol'
-          ? t.Identifier({name: `@@${member.key.property.name}`})
-          : member.key;
 
       if (member.kind === 'get' || member.kind === 'set') {
         // accessors are methods - but flow accessor signatures are properties
@@ -1629,13 +1670,14 @@ function convertClassMember(
               // $FlowFixMe[incompatible-type]
               key: asDetachedNode<
                 ClassPropertyNameComputed | ClassPropertyNameNonComputed,
-              >(newKey),
+              >(member.key),
               value: resultValue,
               static: member.static,
               kind,
+              computed,
             }),
           ),
-          deps,
+          [...keyDeps, ...deps],
         ];
       }
 
@@ -1646,12 +1688,13 @@ function convertClassMember(
             // $FlowFixMe[incompatible-type]
             key: asDetachedNode<
               ClassPropertyNameComputed | ClassPropertyNameNonComputed,
-            >(newKey),
+            >(member.key),
             value: resultValue,
             static: member.static,
+            computed,
           }),
         ),
-        deps,
+        [...keyDeps, ...deps],
       ];
     }
     default: {

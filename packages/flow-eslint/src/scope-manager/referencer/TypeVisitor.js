@@ -399,7 +399,20 @@ class TypeVisitor extends Visitor {
     // Do not visit 'id' child to prevent id from being treated as a reference.
     // e.g. 'foo' is an unreferenceable name for the indexer parameter in
     // `type T = { [foo: string]: number }`.
-    this.visit(node.key);
+    // An unlabeled `[K]: V` with a bare identifier key may reference either a
+    // type (index signature) or a value such as a `unique symbol` (computed key).
+    const key = node.key;
+    if (
+      node.id == null &&
+      key.type === 'GenericTypeAnnotation' &&
+      key.typeArguments == null &&
+      key.id.type === 'Identifier'
+    ) {
+      const keyId = key.id;
+      this._referencer.currentScope().referenceDualValueType(keyId);
+    } else {
+      this.visit(key);
+    }
     this.visit(node.value);
     this.visit(node.variance);
   }
@@ -411,10 +424,11 @@ class TypeVisitor extends Visitor {
   }
 
   ObjectTypeProperty(node: ObjectTypeProperty): void {
-    // Do not visit 'key' child if it is an identifier to prevent key being treated as a reference.
-    // e.g. 'foo' is a property name in `type T = { foo: string }`.
-    if (node.key.type !== 'Identifier') {
-      this.visit(node.key);
+    // Only computed keys (e.g. `[Symbol.iterator]` or `[MY_KEY]`) reference
+    // values; non-computed keys like `foo` in `{ foo: string }` are property
+    // names, not references.
+    if (node.computed === true) {
+      this._referencer.visit(node.key);
     }
 
     this.visit(node.value);

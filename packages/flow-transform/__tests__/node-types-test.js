@@ -154,6 +154,40 @@ describe('generated node builders', () => {
       optional: false,
     });
     expect(annotated).toHaveProperty('value.parent', annotated); // OK
+    expect(annotated).not.toHaveProperty('computed'); // OK
+
+    const computedMethod = t.ObjectTypeMethodSignature({
+      key: t.MemberExpression({
+        object: t.Identifier({name: 'Symbol'}),
+        property: t.Identifier({name: 'iterator'}),
+        computed: false,
+      }),
+      value: t.FunctionTypeAnnotation({
+        params: [],
+        returnType: t.VoidTypeAnnotation(),
+      }),
+      computed: true,
+    });
+    expect(computedMethod).toMatchObject({computed: true, method: true}); // OK
+
+    const computedProperty = t.ObjectTypePropertySignature({
+      key: t.Identifier({name: 'SYM'}),
+      value: t.StringTypeAnnotation(),
+      optional: false,
+      computed: true,
+    });
+    expect(computedProperty).toMatchObject({computed: true, method: false}); // OK
+
+    const computedAccessor = t.ObjectTypeAccessorSignature({
+      key: t.Identifier({name: 'SYM'}),
+      value: t.FunctionTypeAnnotation({
+        params: [],
+        returnType: t.StringTypeAnnotation(),
+      }),
+      kind: 'get',
+      computed: true,
+    });
+    expect(computedAccessor).toMatchObject({computed: true, kind: 'get'}); // OK
   });
 
   test('parents abstract property type annotations', () => {

@@ -84,14 +84,14 @@ export default function mutate(
           node.method === false &&
           node.kind === 'init' &&
           node.value != null &&
-          node.range[0] === 1 &&
-          node.value.range[0] === 1
+          (node.range[0] === 0 || node.range[0] === 1) &&
+          node.value.range[0] === node.range[0]
         ) {
           // $FlowExpectedError[cannot-write]
           // $FlowExpectedError[cannot-spread-interface]
           node.value = {
             ...node.value,
-            range: [2, node.value.range[1]],
+            range: [node.range[0] + 1, node.value.range[1]],
           };
         }
         return node;
