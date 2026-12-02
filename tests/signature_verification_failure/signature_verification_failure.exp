@@ -184,7 +184,7 @@ spread in array: [signature-verification-failure]
 
 Error ----------------------------------------------------------------------------------------------------- misc.js:7:22
 
-In property `@@iterator`: `number` [1] is incompatible with
+In property `[iterator]`: `number` [1] is incompatible with
 `(this: Iterable<empty, any, any>) => Iterator<empty, any, any>` [2]. [incompatible-type]
 
    misc.js:7:22
@@ -198,6 +198,23 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:5
    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- misc.js:7:22
+
+In the indexer property's key: unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+
+   misc.js:7:22
+     7| export const d = [...c];
+                             ^
+
+References:
+   <BUILTINS>/misc.js:275:11
+   275| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [1]
+   misc.js:5:20
+     5| export const c = {['a' + 'b']: 42};
+                           ^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- misc.js:9:19
@@ -351,4 +368,4 @@ annotation at declaration of variable `x`: [signature-verification-failure]
 
 
 
-Found 36 errors
+Found 37 errors

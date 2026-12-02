@@ -87,8 +87,8 @@ Cannot cast `gen()` to `AsyncIteratorObject<number, number, boolean>` because in
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:249:42
-   249| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:245:42
+   245| interface AsyncIteratorObject<out T, out TReturn, in TNext> {}
                                                  ^^^^^^^ [1]
    iterator_object.js:1:47
      1| async function* gen(): AsyncGenerator<number, string, boolean> {
@@ -331,7 +331,7 @@ References:
 
 Error --------------------------------------------------------------------------------------- typescript_iterator.js:8:1
 
-Cannot cast `iterator` to `AsyncIterable<number, string, boolean>` because property `@@asyncIterator` is missing in
+Cannot cast `iterator` to `AsyncIterable<number, string, boolean>` because property `[asyncIterator]` is missing in
 `AsyncIterator<number, string, boolean>` [1] but exists in `AsyncIterable<number, string, boolean>` [2].
 [incompatible-type]
 

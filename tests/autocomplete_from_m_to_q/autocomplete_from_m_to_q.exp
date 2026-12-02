@@ -2,10 +2,6 @@ member_class_extends_constructor.js:4:9
 Flags: --pretty
 {
   "result":[
-    {
-      "name":"[Symbol.iterator]",
-      "type":"(this: M) => MapIterator<[string, number]>"
-    },
     {"name":"clear","type":"(this: M) => void"},
     {"name":"delete","type":"(this: M, key: string) => boolean"},
     {"name":"entries","type":"(this: M) => MapIterator<[string, number]>"},

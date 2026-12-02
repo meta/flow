@@ -2,7 +2,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `m` because: [incompatible-type]
  - Either in array element: `Array<T[number]>` [1] is incompatible with `number` [2].
- - Or `interface {readonly "@@iterator": Array<T["@@iterator"]>}` [3] is incompatible with `ReadonlyArray<number>` [4].
+ - Or `interface {readonly [iterator]: Array<T[unique symbol]>}` [3] is incompatible with `ReadonlyArray<number>` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.

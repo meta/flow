@@ -1,7 +1,7 @@
 Error ------------------------------------------------------------------------------------------ class_iterator.js:39:31
 
 Cannot assign `new BadIterable()` to `bad` because: [incompatible-type]
- - in property `@@iterator`: `IteratorObject<string, undefined>` [1] is incompatible with
+ - in property `[iterator]`: `IteratorObject<string, undefined>` [1] is incompatible with
    `Iterator<number, any, any>` [2]
     - in the return value > type argument `T` [3]: `string` [4] is incompatible with `number` [5]
 
@@ -16,8 +16,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:281:24
-   281| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:273:24
+   273| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    class_iterator.js:35:40
     35|   *[Symbol.iterator](): IteratorObject<string, undefined> {
@@ -67,7 +67,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `clear` is missing in
 `ReadonlyMap<string, number>` [1] but exists in
-`interface {"@@iterator"(this: Map<string, number>): MapIterator<[string, number]>; "@@iterator"(this...` [2].
+`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
@@ -87,7 +87,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `delete` is missing in
 `ReadonlyMap<string, number>` [1] but exists in
-`interface {"@@iterator"(this: Map<string, number>): MapIterator<[string, number]>; "@@iterator"(this...` [2].
+`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
@@ -107,7 +107,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrInsert` is missing in
 `ReadonlyMap<string, number>` [1] but exists in
-`interface {"@@iterator"(this: Map<string, number>): MapIterator<[string, number]>; "@@iterator"(this...` [2].
+`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
@@ -127,7 +127,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrInsertComputed` is missing in
 `ReadonlyMap<string, number>` [1] but exists in
-`interface {"@@iterator"(this: Map<string, number>): MapIterator<[string, number]>; "@@iterator"(this...` [2].
+`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
@@ -147,7 +147,7 @@ Error --------------------------------------------------------------------------
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `set` (did you mean `get`?) is missing in
 `ReadonlyMap<string, number>` [1] but exists in
-`interface {"@@iterator"(this: Map<string, number>): MapIterator<[string, number]>; "@@iterator"(this...` [2].
+`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
 [incompatible-type]
 
    collection_to_string_tag.js:14:1
@@ -644,7 +644,7 @@ References:
 Error ----------------------------------------------------------------------------------- type_well_known_symbol.js:18:1
 
 Cannot cast `bad` to `Iterable<number>` because: [incompatible-type]
- - in property `@@iterator`: `Iterator<string>` [1] is incompatible with `Iterator<number, any, any>` [2]
+ - in property `[iterator]`: `Iterator<string>` [1] is incompatible with `Iterator<number, any, any>` [2]
     - in the return value > type argument `T` [3]: `string` [4] is incompatible with `number` [5]
 
    type_well_known_symbol.js:18:1
@@ -658,8 +658,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:281:24
-   281| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:273:24
+   273| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    type_well_known_symbol.js:16:44
     16| type Bad = { [Symbol.iterator](): Iterator<string> };
@@ -671,7 +671,7 @@ References:
 
 Error ----------------------------------------------------------------------------------- type_well_known_symbol.js:31:1
 
-Cannot cast `new DStaticIterable()` to `Iterable<number>` because property `@@iterator` is missing in
+Cannot cast `new DStaticIterable()` to `Iterable<number>` because property `[iterator]` is missing in
 `DStaticIterable` [1] but exists in `Iterable<number, any, any>` [2]. [incompatible-type]
 
    type_well_known_symbol.js:31:1

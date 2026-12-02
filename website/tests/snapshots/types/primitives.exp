@@ -511,7 +511,7 @@ No errors!
 Error ---------------------------------------------------------------------------- -:9:1
 
 Cannot cast `countdown` to `Iterable<string>` because: [incompatible-type]
- - in property `@@iterator`: `Iterator<number>` [1] is incompatible with `Iterator<string, any, any>` [2]
+ - in property `[iterator]`: `Iterator<number>` [1] is incompatible with `Iterator<string, any, any>` [2]
     - in the return value > type argument `T` [3]: `number` [4] is incompatible with `string` [5]
 
    -:9:1
@@ -525,8 +525,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:281:24
-   281| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:273:24
+   273| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    -:3:33
      3|   [Symbol.iterator](): Iterator<number>,

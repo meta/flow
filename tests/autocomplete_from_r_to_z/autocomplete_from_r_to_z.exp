@@ -802,7 +802,6 @@ str.js:3:9
 Flags: --pretty
 {
   "result":[
-    {"name":"[Symbol.iterator]","type":"(this: String) => StringIterator<string>"},
     {"name":"anchor","type":"(this: String, name: string) => string"},
     {"name":"at","type":"(this: String, index: number) => string | undefined"},
     {"name":"big","type":"(this: String) => string"},

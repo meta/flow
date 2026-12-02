@@ -49,7 +49,6 @@ if.js:3:7
 Flags: --pretty
 {
   "result":[
-    {"name":"[Symbol.iterator]","type":"(this: String) => StringIterator<string>"},
     {"name":"anchor","type":"(this: String, name: string) => string"},
     {"name":"at","type":"(this: String, index: number) => string | undefined"},
     {"name":"big","type":"(this: String) => string"},
@@ -2474,10 +2473,6 @@ Flags: --pretty
 {
   "result":[
     {
-      "name":"?.[Symbol.iterator]",
-      "type":"undefined | ((this: this) => ArrayIterator<T>)"
-    },
-    {
       "name":"?.at",
       "type":"undefined | ((this: this, index: number) => T | undefined)"
     },
@@ -2613,7 +2608,6 @@ indirect_array.js:11:3
 Flags: --pretty
 {
   "result":[
-    {"name":"[Symbol.iterator]","type":"(this: this) => ArrayIterator<T>"},
     {"name":"at","type":"(this: this, index: number) => T | undefined"},
     {
       "name":"concat",
@@ -3075,35 +3069,6 @@ Flags: --lsp
     "range":{"end":{"character":10,"line":11},"start":{"character":8,"line":11}}
   }
 }
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "dot-member switched to bracket-syntax member",
-      {
-        "ac_type":"Acmem",
-        "completion":"[Symbol.iterator]",
-        "index":1,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"(this: Map<number, string>) => MapIterator<[number, string]>",
-  "documentation":{"kind":"markdown","value":"Returns an iterable of entries in the map."},
-  "insertTextFormat":1,
-  "kind":3,
-  "label":"[Symbol.iterator]",
-  "labelDetails":{"detail":": (this: Map<number, string>) => MapIterator<[number, string]>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"[Symbol.iterator]",
-    "range":{"end":{"character":10,"line":11},"start":{"character":7,"line":11}}
-  }
-}
 
 iterator.js:17:11
 Flags: --lsp
@@ -3135,35 +3100,6 @@ Flags: --lsp
     "insert":{"end":{"character":10,"line":16},"start":{"character":8,"line":16}},
     "newText":"size",
     "replace":{"end":{"character":12,"line":16},"start":{"character":8,"line":16}}
-  }
-}
-{
-  "command":{
-    "arguments":[
-      "textDocument/completion",
-      "dot-member switched to bracket-syntax member",
-      {
-        "ac_type":"Acmem",
-        "completion":"[Symbol.iterator]",
-        "index":1,
-        "session_requests":null,
-        "token":null,
-        "typed_length":null
-      }
-    ],
-    "command":"log:<PLACEHOLDER_PROJECT_URL>",
-    "title":""
-  },
-  "detail":"(this: Map<number, string>) => MapIterator<[number, string]>",
-  "documentation":{"kind":"markdown","value":"Returns an iterable of entries in the map."},
-  "insertTextFormat":1,
-  "kind":3,
-  "label":"[Symbol.iterator]",
-  "labelDetails":{"detail":": (this: Map<number, string>) => MapIterator<[number, string]>"},
-  "sortText":"00000000000000000000",
-  "textEdit":{
-    "newText":"[Symbol.iterator]",
-    "range":{"end":{"character":12,"line":16},"start":{"character":7,"line":16}}
   }
 }
 

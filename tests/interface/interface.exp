@@ -1619,8 +1619,8 @@ References:
    string.js:1:18
      1| declare const s: string;
                          ^^^^^^ [1]
-   <BUILTINS>/misc.js:283:11
-   283| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:275:11
+   275| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 

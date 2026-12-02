@@ -213,8 +213,8 @@ Cannot assign `g()` to `c` because in type argument `TNext` [1]: `void` [2] is i
                                                   ^^^
 
 References:
-   <BUILTINS>/misc.js:281:43
-   281| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:273:43
+   273| interface Iterator<out T, out TReturn, in TNext> {}
                                                   ^^^^^ [1]
    generators.js:4:16
      4|   (yield 1) as void;

@@ -48,16 +48,16 @@ Missing an annotation on this parameter. [missing-local-annot]
 
 Error ----------------------------------------------------------------------------------------------------- call.js:12:8
 
-Cannot call `f` because property `@@iterator` is missing in `{...}` [1] but exists in
-`{"@@iterator"(this: Iterable<any, any, any>): Iterator<any, any, any>, ...}` [2]. [incompatible-type]
+Cannot call `f` because property `[iterator]` is missing in `{...}` [1] but exists in
+`{[iterator](this: Iterable<any, any, any>): Iterator<any, any, any>, ...}` [2]. [incompatible-type]
 
    call.js:12:8
     12| }, ...((x) => 3));
                ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:283:11
-   283| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:275:11
+   275| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -556,16 +556,16 @@ Missing an annotation on this parameter. [missing-local-annot]
 
 Error --------------------------------------------------------------------------------------------------- for_of.js:7:18
 
-Property `@@iterator` is missing in `{...}` [1] but exists in
-`{"@@iterator"(this: Iterable<any, unknown, empty>): Iterator<any, unknown, empty>, ...}` [2]. [incompatible-type]
+Property `[iterator]` is missing in `{...}` [1] but exists in
+`{[iterator](this: Iterable<any, unknown, empty>): Iterator<any, unknown, empty>, ...}` [2]. [incompatible-type]
 
    for_of.js:7:18
      7|   for (let x of ((x) => 3)) { // Only the body is covered, missing annot! Also a type error
                          ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:283:11
-   283| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:275:11
+   275| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
