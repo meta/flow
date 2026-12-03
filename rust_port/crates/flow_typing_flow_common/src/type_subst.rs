@@ -482,6 +482,19 @@ struct Substituter {
     /// each map once. Many properties can reach the same map, such as the source object of a
     /// mapped type, which each property's type refers to.
     free_var_visitor: FreeVarVisitor,
+    /// The objects substituted without a `use_op`, as under a polymorphic type, by address, with
+    /// the map, the result, and whether it changes the id of an enclosing polymorphic type. The
+    /// polymorphic type of each property of a mapped type refers to the whole source object, which
+    /// is then substituted once instead of once per property.
+    obj_memo: BTreeMap<
+        usize,
+        (
+            Rc<ObjType>,
+            FlowOrdMap<SubstName, Replacement>,
+            Rc<ObjType>,
+            bool,
+        ),
+    >,
 }
 
 impl Substituter {
@@ -492,6 +505,7 @@ impl Substituter {
             cached_fvs: None,
             poly_depth: 0,
             free_var_visitor: FreeVarVisitor::default(),
+            obj_memo: BTreeMap::new(),
         }
     }
 
@@ -1052,6 +1066,21 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
     }
 
     fn obj_type(&mut self, cx: &mut Context<'cx>, map_cx: &MapCx, t: Rc<ObjType>) -> Rc<ObjType> {
+        let (map, _, placeholder_no_infer, _, use_op) = map_cx;
+        let memoize = use_op.is_none() && !placeholder_no_infer;
+        let key = Rc::as_ptr(&t) as usize;
+        if memoize
+            && let Some((_, memo_map, t_prime, change_id)) = self.obj_memo.get(&key)
+            && memo_map.as_inner().ptr_eq(map.as_inner())
+        {
+            let (t_prime, change_id) = (t_prime.dupe(), *change_id);
+            if let Some(targs) = &mut self.obj_reachable_targs {
+                targs.extend(t_prime.reachable_targs.iter().map(|(t, p)| (t.dupe(), *p)));
+            }
+            self.change_id |= change_id;
+            return t_prime;
+        }
+        let outer_change_id = std::mem::replace(&mut self.change_id, false);
         let old_obj_reachable_targs = self.obj_reachable_targs.replace(Vec::new());
         let t_prime = type_mapper::obj_type_default(self, cx, map_cx, t.dupe());
         let reachable_targs = self
@@ -1070,7 +1099,7 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 .iter()
                 .zip(t_prime.reachable_targs.iter())
                 .all(|((t1, p1), (t2, p2))| t1.ptr_eq(t2) && p1 == p2);
-        if targs_same {
+        let result = if targs_same {
             t_prime
         } else {
             Rc::new(ObjType {
@@ -1082,7 +1111,13 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 strictness_kind: t_prime.strictness_kind,
                 literal: t_prime.literal,
             })
+        };
+        let change_id = self.change_id;
+        self.change_id |= outer_change_id;
+        if memoize {
+            (self.obj_memo).insert(key, (t, map.dupe(), result.dupe(), change_id));
         }
+        result
     }
 
     fn destructor(
