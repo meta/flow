@@ -22,7 +22,6 @@ use flow_common::subst_name;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
-use flow_lazy::ContextFamily;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_context::TypingMode;
@@ -44,7 +43,6 @@ use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::Operation;
 use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::ArrLiteral;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CallAction;
@@ -54,26 +52,18 @@ use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::ComponentKind;
-use flow_typing_type::type_::ConcretizationKind;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::ConstructorTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorConditionalTypeData;
-use flow_typing_type::type_::DestructorMappedTypeData;
-use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
-use flow_typing_type::type_::EvalTypeDestructorTData;
-use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetEnumKind;
-use flow_typing_type::type_::GetEnumTData;
 use flow_typing_type::type_::HintEvalResult;
 use flow_typing_type::type_::ImplicitInstantiationReferenceKind;
 use flow_typing_type::type_::LazyHintT;
@@ -90,12 +80,6 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactKitTData;
-use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::ResolveSpreadTData;
-use flow_typing_type::type_::ResolveUnionTData;
-use flow_typing_type::type_::ResolvedParam;
-use flow_typing_type::type_::ResolvedSpreadArgData;
-use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleView;
@@ -126,13 +110,10 @@ use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::mk_functiontype;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::object;
-use flow_typing_type::type_::object::ObjectToolObjectMapData;
-use flow_typing_type::type_::object::ObjectToolReactConfigData;
 use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
-use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::unsoundness;
@@ -217,20 +198,6 @@ fn get_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
         }
         None => t.dupe(),
     }
-}
-
-// Sorting of the upper bounds is mostly done for compatibility with the version
-// before EvalTypeDestructorT was a use_t.
-fn sort_upper_bounds_for_merging<CX: ContextFamily>(
-    xs: Vec<(UseT<CX>, DepthTrace)>,
-) -> Vec<(UseT<CX>, DepthTrace)> {
-    let (use_t, rest_t): (Vec<_>, Vec<_>) = xs.into_iter().partition(|(u, _): &(UseT<CX>, _)| {
-        matches!(
-            u.deref(),
-            UseTInner::UseT(_, _) | UseTInner::EvalTypeDestructorT { .. }
-        )
-    });
-    use_t.into_iter().chain(rest_t).collect()
 }
 
 fn speculative_subtyping_succeeds<'cx>(
@@ -422,591 +389,6 @@ impl ImplicitInstantiationVisitor<'_> {
     }
 }
 
-enum UseTResult {
-    UpperEmpty,
-    UpperPlaceholder(Type),
-    UpperNonT(UseT<Cx>),
-    UpperT(Type),
-}
-
-fn t_of_use_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    seen: &mut BTreeSet<i32>,
-    tvar: &Type,
-    u: &UseT<Cx>,
-) -> Result<UseTResult, FlowJsException> {
-    fn use_t_result_of_t_option(
-        opt: Result<Option<Type>, FlowJsException>,
-    ) -> Result<UseTResult, FlowJsException> {
-        match opt? {
-            Some(t) => Ok(UseTResult::UpperT(t)),
-            None => Ok(UseTResult::UpperEmpty),
-        }
-    }
-    fn merge_lower_or_upper_bounds<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        seen: &mut BTreeSet<i32>,
-        t: &Type,
-    ) -> Result<UseTResult, FlowJsException> {
-        match merge_lower_bounds(cx, env, false, t)? {
-            Some(t) => Ok(UseTResult::UpperT(t)),
-            None => merge_upper_bounds(cx, env, seen, t),
-        }
-    }
-    fn bind_use_t_result<'cx>(
-        cx: &mut Context<'cx>,
-        result: UseTResult,
-        f: impl FnOnce(&mut Context<'cx>, Type) -> Result<UseTResult, FlowJsException>,
-    ) -> Result<UseTResult, FlowJsException> {
-        match result {
-            UseTResult::UpperEmpty => Ok(UseTResult::UpperEmpty),
-            UseTResult::UpperPlaceholder(t) => Ok(UseTResult::UpperPlaceholder(t)),
-            UseTResult::UpperNonT(u) => Ok(UseTResult::UpperNonT(u)),
-            UseTResult::UpperT(t) => f(cx, t),
-        }
-    }
-
-    match u.deref() {
-        UseTInner::UseT(_, t) if type_util::constraint_node_id(t).is_some() => {
-            merge_upper_bounds(cx, env, seen, t)
-        }
-        UseTInner::UseT(_, t) => Ok(UseTResult::UpperT(t.dupe())),
-        UseTInner::EvalTypeDestructorT(
-            deref!(EvalTypeDestructorTData {
-                reason: r,
-                destructor,
-                tout,
-                ..
-            }),
-        ) => {
-            let tout_t = Type::new(TypeInner::OpenT((**tout).dupe()));
-            match destructor {
-                deref!(Destructor::PropertyType { .. })
-                | deref!(Destructor::ElementType { .. })
-                | deref!(Destructor::OptionalIndexedAccessNonMaybeType { .. })
-                | deref!(Destructor::OptionalIndexedAccessResultType { .. })
-                | deref!(Destructor::ValuesType)
-                | deref!(Destructor::ConditionalType(deref!(
-                    DestructorConditionalTypeData { .. }
-                )))
-                | deref!(Destructor::TypeMap(_))
-                | deref!(Destructor::MappedType(deref!(
-                    DestructorMappedTypeData { .. }
-                ))) => {
-                    // Mapped Type reversals
-                    Ok(UseTResult::UpperEmpty)
-                }
-                deref!(Destructor::EnumType) => {
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    bind_use_t_result(cx, result, |cx, tout_val: Type| {
-                        let collector = TypeCollector::create();
-                        let u_inner = UseTInner::GetEnumT(Box::new(GetEnumTData {
-                            use_op: unknown_use(),
-                            loc: r.loc().dupe(),
-                            orig_t: None,
-                            kind: GetEnumKind::GetEnumValue,
-                            collector: collector.dupe(),
-                        }));
-                        FlowJs::flow_with_env(cx, env, &tout_val, &UseT::new(u_inner))?;
-                        let mut collected = Vec::new();
-                        collect_pinning_lowers(
-                            cx,
-                            &mut BTreeSet::new(),
-                            &mut collected,
-                            collector.collect_to_vec(),
-                        );
-                        let filtered = union_flatten_list(collected)
-                            .into_iter()
-                            .filter(|t| !flow_js_utils::tvar_visitors::has_placeholders(cx, t))
-                            .collect();
-                        let result = type_util::union_of_ts_opt(
-                            r.dupe(),
-                            filtered,
-                            Some(union_rep::UnionKind::ImplicitInstantiationKind),
-                        );
-                        Ok(match result {
-                            Some(t) => UseTResult::UpperT(t),
-                            None => UseTResult::UpperEmpty,
-                        })
-                    })
-                }
-                deref!(Destructor::ReactElementConfigType) => {
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    bind_use_t_result(cx, result, |cx, config: Type| {
-                        let react_node = FlowJs::get_builtin_react_type_with_env(
-                            cx, env,
-                            None,
-                            r,
-                            None,
-                            flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactNodeType,
-                        )?;
-                        Ok(UseTResult::UpperT(Type::new(TypeInner::DefT(
-                            r.dupe(),
-                            DefT::new(DefTInner::ReactAbstractComponentT(Box::new(
-                                ReactAbstractComponentTData {
-                                    config,
-                                    renders: react_node,
-                                    component_kind: ComponentKind::Structural,
-                                },
-                            ))),
-                        ))))
-                    })
-                }
-                deref!(Destructor::RestType(_, t_rest)) => {
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    let t_rest = t_rest.dupe();
-                    bind_use_t_result(cx, result, |cx, tout_val: Type| {
-                        let reversed = reverse_obj_kit_rest(cx, env, r, &t_rest, &tout_val, false)?;
-                        use_t_result_of_t_option(merge_lower_bounds(cx, env, false, &reversed))
-                    })
-                }
-                deref!(Destructor::NonMaybeType) => {
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    bind_use_t_result(cx, result, |_, t: Type| {
-                        Ok(UseTResult::UpperT(type_util::maybe_t(None, r.dupe(), t)))
-                    })
-                }
-                deref!(Destructor::NormalizeIntersection { .. })
-                | deref!(Destructor::ExactType)
-                | deref!(Destructor::ReadOnlyType)
-                | deref!(Destructor::ReactDRO(_))
-                | deref!(Destructor::PartialType)
-                | deref!(Destructor::RequiredType) => {
-                    merge_lower_or_upper_bounds(cx, env, seen, &tout_t)
-                }
-                deref!(Destructor::ReactCheckComponentConfig { props: pmap }) => {
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    let pmap = pmap.clone();
-                    bind_use_t_result(cx, result, |cx, t: Type| {
-                        let reversed =
-                            reverse_component_check_config(cx, env, r, &pmap, &t, false)?;
-                        use_t_result_of_t_option(merge_lower_bounds(cx, env, false, &reversed))
-                    })
-                }
-                deref!(Destructor::SpreadType(deref!(DestructorSpreadTypeData(
-                    _,
-                    todo_rev,
-                    head_slice,
-                )))) => {
-                    let acc_elements: flow_data_structure_wrapper::list::FlowOcamlList<
-                        object::spread::AccElement,
-                    > = match head_slice {
-                        Some(x) => flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                            object::spread::AccElement::InlineSlice(x.clone()),
-                        ),
-                        None => flow_data_structure_wrapper::list::FlowOcamlList::new(),
-                    };
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                    let todo_rev = todo_rev.dupe();
-                    bind_use_t_result(cx, result, |cx, t: Type| {
-                        let reversed = reverse_obj_spread(
-                            cx,
-                            env,
-                            r,
-                            &todo_rev,
-                            &acc_elements,
-                            &t,
-                            ObjLiteral::NonLiteral,
-                        )?;
-                        use_t_result_of_t_option(merge_lower_bounds(cx, env, false, &reversed))
-                    })
-                }
-                deref!(Destructor::SpreadTupleType(deref!(
-                    DestructorSpreadTupleTypeData {
-                        reason_tuple: _,
-                        inexact,
-                        reason_spread,
-                        resolved: resolved_rev,
-                        unresolved,
-                        strictness_kind: _,
-                    }
-                ))) => {
-                    fn is_spread(rp: &ResolvedParam) -> bool {
-                        match rp {
-                            ResolvedParam::ResolvedArg(..) => false,
-                            ResolvedParam::ResolvedSpreadArg(..)
-                            | ResolvedParam::ResolvedAnySpreadArg(..) => true,
-                        }
-                    }
-                    // Reverse if the spread is the last item in the tuple, there are
-                    // no other spreads, and the tuple type is not inexact.
-                    match (unresolved.is_empty(), resolved_rev.iter().any(is_spread)) {
-                        (true, false) if !inexact => {
-                            let n = resolved_rev.len() as i32;
-                            let result = merge_lower_or_upper_bounds(cx, env, seen, &tout_t)?;
-                            let reason_spread = reason_spread.dupe();
-                            bind_use_t_result(cx, result, |cx, t: Type| {
-                                let arr_rest_result =
-                                    tvar_resolver::mk_tvar_and_fully_resolve_where(
-                                        cx,
-                                        reason_spread.dupe(),
-                                        |cx, t_prime| {
-                                            let u_inner =
-                                                UseTInner::ArrRestT(Box::new(ArrRestTData {
-                                                    literal: false,
-                                                    use_op: unknown_use(),
-                                                    reason: reason_spread.dupe(),
-                                                    index: n,
-                                                    tout: t_prime.dupe(),
-                                                }));
-                                            FlowJs::flow_with_env(
-                                                cx,
-                                                env,
-                                                &t,
-                                                &UseT::new(u_inner),
-                                            )?;
-                                            if !flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(cx, &t) {
-                                            tvar_resolver::resolve(
-                                                cx,
-                                                tvar_resolver::default_no_lowers,
-                                                true,
-                                                t_prime,
-                                            );
-                                        }
-                                            Ok::<(), FlowJsException>(())
-                                        },
-                                    )?;
-                                match merge_lower_bounds(cx, env, false, &arr_rest_result)? {
-                                    None => Ok(UseTResult::UpperEmpty),
-                                    Some(solution) => {
-                                        FlowJs::flow_t_with_env(cx, env, &solution, tvar)?;
-                                        Ok(UseTResult::UpperT(solution))
-                                    }
-                                }
-                            })
-                        }
-                        _ => Ok(UseTResult::UpperNonT(u.dupe())),
-                    }
-                }
-            }
-        }
-        UseTInner::ArrRestT(deref!(ArrRestTData { index: i, tout, .. })) => {
-            if let TypeInner::DefT(_, def_t) = get_t(cx, tout).deref()
-                && let DefTInner::ArrT(arr_t) = def_t.deref()
-            {
-                match arr_t.as_ref() {
-                    ArrType::ArrayAT(
-                        deref!(ArrayATData {
-                            tuple_view: None,
-                            ..
-                        }),
-                    )
-                    | ArrType::ROArrayAT(deref!(ROArrayATData { .. })) => {
-                        identity_reverse_upper_bound(cx, env, seen, tvar, tout)
-                    }
-                    ArrType::ArrayAT(
-                        deref!(ArrayATData {
-                            tuple_view: Some(_),
-                            ..
-                        }),
-                    )
-                    | ArrType::TupleAT(deref!(TupleATData { .. }))
-                        if *i == 0 =>
-                    {
-                        identity_reverse_upper_bound(cx, env, seen, tvar, tout)
-                    }
-                    _ => Ok(UseTResult::UpperEmpty),
-                }
-            } else {
-                Ok(UseTResult::UpperEmpty)
-            }
-        }
-        // Call related upper bounds are ignored because there is not enough info to reverse.
-        // Get/set-prop related upper bounds are ignored
-        // because there is not enough info to reverse.
-        UseTInner::CallT(..)
-        | UseTInner::ConditionalT(..)
-        | UseTInner::MethodT(..)
-        | UseTInner::PrivateMethodT(..)
-        | UseTInner::ConstructorT(..)
-        | UseTInner::ToStringT { .. }
-        | UseTInner::MapTypeT(..)
-        | UseTInner::SetPropT(..)
-        | UseTInner::SetPrivatePropT(..)
-        | UseTInner::GetElemT { .. }
-        | UseTInner::SetElemT(..)
-        | UseTInner::CallElemT(..)
-        | UseTInner::GetPropT(..)
-        | UseTInner::GetPrivatePropT(..)
-        | UseTInner::TestPropT { .. }
-        | UseTInner::GetStaticsT(..)
-        | UseTInner::GetProtoT(..)
-        | UseTInner::ObjTestProtoT(..)
-        | UseTInner::HasOwnPropT(..)
-        | UseTInner::LookupT { .. }
-        | UseTInner::OptionalIndexedAccessT { .. }
-        | UseTInner::GetKeysT { .. }
-        | UseTInner::GetKeysDictKeyT { .. }
-        | UseTInner::GetValuesT(..)
-        | UseTInner::GetDictValuesT(..)
-        | UseTInner::SuperT(..)
-        | UseTInner::ImplementsT(..)
-        | UseTInner::MixinT(..)
-        | UseTInner::ExtendsUseT(..)
-        | UseTInner::GetEnumT { .. }
-        | UseTInner::CondT(..)
-        | UseTInner::ConvertEmptyPropsToMixedT(..)
-        | UseTInner::ValueToTypeReferenceT(..)
-        | UseTInner::ExitRendersT { .. }
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructorReturn,
-                ..
-            }),
-        ) => Ok(UseTResult::UpperEmpty),
-        // Remaining unhandled upper bounds
-        UseTInner::SpecializeT(..)
-        | UseTInner::ThisSpecializeT(..)
-        | UseTInner::ConcretizeTypeAppsT(..)
-        | UseTInner::ObjRestT(..)
-        | UseTInner::ElemT(..)
-        | UseTInner::ReactKitT(..)
-        | UseTInner::ConcretizeT(..)
-        | UseTInner::FilterOptionalT(..)
-        | UseTInner::FilterMaybeT(..)
-        | UseTInner::SealGenericT { .. } => Ok(UseTResult::UpperNonT(u.dupe())),
-        UseTInner::DeepReadOnlyT(tvar_out, _) => {
-            let tout = Type::new(TypeInner::OpenT((**tvar_out).dupe()));
-            identity_reverse_upper_bound(cx, env, seen, tvar, &tout)
-        }
-        UseTInner::HooklikeT(tvar_out) => {
-            let tout = Type::new(TypeInner::OpenT((**tvar_out).dupe()));
-            identity_reverse_upper_bound(cx, env, seen, tvar, &tout)
-        }
-        UseTInner::ReposLowerT { use_t, .. } => t_of_use_t(cx, env, seen, tvar, use_t),
-        UseTInner::ReposUseT(deref!(ReposUseTData { type_: t, .. })) => {
-            FlowJs::flow_t_with_env(cx, env, t, tvar)?;
-            Ok(UseTResult::UpperT(t.dupe()))
-        }
-        UseTInner::ResolveSpreadT(
-            deref!(ResolveSpreadTData {
-                reason,
-                resolve_spread_type,
-                ..
-            }),
-        ) if resolve_spread_type.rrt_unresolved.is_empty() => {
-            match &resolve_spread_type.rrt_resolve_to {
-                SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(_, funtype) => {
-                    use_t_result_of_t_option(
-                        reverse_resolve_spread_multiflow_subtype_full_partial_resolution(
-                            cx,
-                            env,
-                            tvar,
-                            reason,
-                            &resolve_spread_type.rrt_resolved,
-                            funtype,
-                        ),
-                    )
-                }
-                // The spread receives what the tuple does, minus the elements before it.
-                SpreadResolve::ResolveSpreadsToTupleType {
-                    inexact: false,
-                    tout,
-                    ..
-                } => {
-                    let Some(n) = resolved_elements_count(&resolve_spread_type.rrt_resolved) else {
-                        return Ok(UseTResult::UpperNonT(u.dupe()));
-                    };
-                    let result = merge_lower_or_upper_bounds(cx, env, seen, tout)?;
-                    bind_use_t_result(cx, result, |cx, t: Type| {
-                        let arr_rest_result = tvar_resolver::mk_tvar_and_fully_resolve_where(
-                            cx,
-                            reason.dupe(),
-                            |cx, t_prime| {
-                                let u_inner = UseTInner::ArrRestT(Box::new(ArrRestTData {
-                                    literal: false,
-                                    use_op: unknown_use(),
-                                    reason: reason.dupe(),
-                                    index: n as i32,
-                                    tout: t_prime.dupe(),
-                                }));
-                                FlowJs::flow_with_env(cx, env, &t, &UseT::new(u_inner))?;
-                                Ok::<(), FlowJsException>(())
-                            },
-                        )?;
-                        match merge_lower_bounds(cx, env, false, &arr_rest_result)? {
-                            None => Ok(UseTResult::UpperEmpty),
-                            Some(solution) => {
-                                FlowJs::flow_t_with_env(cx, env, &solution, tvar)?;
-                                Ok(UseTResult::UpperT(solution))
-                            }
-                        }
-                    })
-                }
-                SpreadResolve::ResolveSpreadsToTupleType { .. }
-                | SpreadResolve::ResolveSpreadsToArrayLiteral { .. }
-                | SpreadResolve::ResolveSpreadsToArray { .. }
-                | SpreadResolve::ResolveSpreadsToMultiflowCallFull(..) => {
-                    Ok(UseTResult::UpperNonT(u.dupe()))
-                }
-            }
-        }
-        UseTInner::ResolveSpreadT(..) => Ok(UseTResult::UpperNonT(u.dupe())),
-        UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
-            t_of_use_t(cx, env, seen, tvar, upper)
-        }
-        UseTInner::ObjKitT(_, r, _, deref!(tool), tout) => match tool {
-            object::Tool::MakeExact
-            | object::Tool::ReadOnly
-            | object::Tool::Partial
-            | object::Tool::Required
-            | object::Tool::ObjectRep => identity_reverse_upper_bound(cx, env, seen, tvar, tout),
-            object::Tool::ReactConfig(
-                deref!(ObjectToolReactConfigData {
-                    ref_manipulation: object::react_config::RefManipulation::KeepRef,
-                    ..
-                }),
-            ) => identity_reverse_upper_bound(cx, env, seen, tvar, tout),
-            object::Tool::ReactConfig(
-                deref!(ObjectToolReactConfigData {
-                    ref_manipulation: object::react_config::RefManipulation::AddRef(ref_t),
-                    literal,
-                    ..
-                }),
-            ) => {
-                let solution = merge_upper_bounds(cx, env, seen, tout)?;
-                match solution {
-                    UseTResult::UpperEmpty => Ok(UseTResult::UpperEmpty),
-                    UseTResult::UpperPlaceholder(t) => Ok(UseTResult::UpperPlaceholder(t)),
-                    UseTResult::UpperNonT(u) => Ok(UseTResult::UpperNonT(u)),
-                    UseTResult::UpperT(t) => {
-                        let pmap = properties::PropertiesMap::from_btree_map(BTreeMap::from([(
-                            flow_common::reason::Name::new("ref"),
-                            Property::new(PropertyInner::Field(Box::new(FieldData {
-                                preferred_def_locs: None,
-                                key_loc: None,
-                                type_: ref_t.dupe(),
-                                polarity: Polarity::Neutral,
-                                optional: true,
-                            }))),
-                        )]));
-                        let reversed =
-                            reverse_component_check_config(cx, env, r, &pmap, &t, *literal)?;
-                        match merge_lower_bounds(cx, env, false, &reversed)? {
-                            None => Ok(UseTResult::UpperEmpty),
-                            Some(reversed) => {
-                                FlowJs::flow_t_with_env(cx, env, &reversed, tvar)?;
-                                Ok(UseTResult::UpperT(reversed))
-                            }
-                        }
-                    }
-                }
-            }
-            object::Tool::ReactCheckComponentConfig { props: pmap } => {
-                let solution = merge_upper_bounds(cx, env, seen, tout)?;
-                match solution {
-                    UseTResult::UpperEmpty => Ok(UseTResult::UpperEmpty),
-                    UseTResult::UpperPlaceholder(t) => Ok(UseTResult::UpperPlaceholder(t)),
-                    UseTResult::UpperNonT(u) => Ok(UseTResult::UpperNonT(u)),
-                    UseTResult::UpperT(t) => {
-                        let reversed = reverse_component_check_config(cx, env, r, pmap, &t, false)?;
-                        match merge_lower_bounds(cx, env, false, &reversed)? {
-                            None => Ok(UseTResult::UpperEmpty),
-                            Some(reversed) => {
-                                FlowJs::flow_t_with_env(cx, env, &reversed, tvar)?;
-                                Ok(UseTResult::UpperT(reversed))
-                            }
-                        }
-                    }
-                }
-            }
-            object::Tool::ObjectMap(deref!(ObjectToolObjectMapData { .. })) => {
-                Ok(UseTResult::UpperEmpty)
-            }
-            object::Tool::Spread(deref!((target, state))) => {
-                let literal = target.literal();
-                let solution = merge_upper_bounds(cx, env, seen, tout)?;
-                match solution {
-                    UseTResult::UpperEmpty => Ok(UseTResult::UpperEmpty),
-                    UseTResult::UpperPlaceholder(t) => Ok(UseTResult::UpperPlaceholder(t)),
-                    UseTResult::UpperNonT(u) => Ok(UseTResult::UpperNonT(u)),
-                    UseTResult::UpperT(t) => {
-                        let reversed = reverse_obj_spread(
-                            cx,
-                            env,
-                            r,
-                            &state.todo_rev,
-                            &state.acc,
-                            &t,
-                            literal,
-                        )?;
-                        match merge_lower_bounds(cx, env, false, &reversed)? {
-                            None => Ok(UseTResult::UpperEmpty),
-                            Some(reversed) => {
-                                FlowJs::flow_t_with_env(cx, env, &reversed, tvar)?;
-                                Ok(UseTResult::UpperT(reversed))
-                            }
-                        }
-                    }
-                }
-            }
-            object::Tool::Rest(deref!((_, object::rest::State::One(t_rest)))) => {
-                let result = merge_upper_bounds(cx, env, seen, tout)?;
-                let t_rest = t_rest.dupe();
-                bind_use_t_result(cx, result, |cx, t: Type| {
-                    let reversed = reverse_obj_kit_rest(cx, env, r, &t_rest, &t, false)?;
-                    match merge_lower_bounds(cx, env, false, &reversed)? {
-                        None => Ok(UseTResult::UpperEmpty),
-                        Some(reversed) => {
-                            FlowJs::flow_t_with_env(cx, env, &reversed, tvar)?;
-                            Ok(UseTResult::UpperT(reversed))
-                        }
-                    }
-                })
-            }
-            object::Tool::Rest(deref!((_, object::rest::State::Done(_)))) => {
-                Ok(UseTResult::UpperNonT(u.dupe()))
-            }
-        },
-    }
-}
-
-fn resolved_elements_count(
-    resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
-) -> Option<usize> {
-    resolved.iter().try_fold(0, |n, param| match param {
-        ResolvedParam::ResolvedArg(_) => Some(n + 1),
-        ResolvedParam::ResolvedSpreadArg(
-            deref!(ResolvedSpreadArgData(
-                _,
-                ArrType::TupleAT(deref!(TupleATData {
-                    elements,
-                    inexact: false,
-                    rest: None,
-                    ..
-                })) | ArrType::ArrayAT(deref!(ArrayATData {
-                    tuple_view: Some(TupleView {
-                        elements,
-                        inexact: false,
-                        rest: None,
-                        ..
-                    }),
-                    ..
-                })),
-                _,
-            )),
-        ) => Some(n + elements.len()),
-        ResolvedParam::ResolvedSpreadArg(_) | ResolvedParam::ResolvedAnySpreadArg(..) => None,
-    })
-}
-
-fn identity_reverse_upper_bound<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    seen: &mut BTreeSet<i32>,
-    tvar: &Type,
-    tout: &Type,
-) -> Result<UseTResult, FlowJsException> {
-    let solution = merge_upper_bounds(cx, env, seen, tout)?;
-    match &solution {
-        UseTResult::UpperT(t) => FlowJs::flow_t_with_env(cx, env, t, tvar)?,
-        _ => {}
-    }
-    Ok(solution)
-}
-
 /// The types that the reversal of a spread takes away from its result, in order: its accumulated
 /// elements, then its remaining operands.
 fn spread_reversal_rests<'cx>(
@@ -1087,29 +469,6 @@ fn flow_spread_reversal_rest<'cx>(
     FlowJs::flow_with_env(cx, env, l, &UseT::new(u_inner))
 }
 
-fn reverse_obj_spread<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    r: &Reason,
-    todo_rev: &flow_data_structure_wrapper::list::FlowOcamlList<object::spread::Operand>,
-    acc_elements: &flow_data_structure_wrapper::list::FlowOcamlList<object::spread::AccElement>,
-    tout: &Type,
-    literal: ObjLiteral,
-) -> Result<Type, FlowJsException> {
-    let mut tout_val =
-        tvar_resolver::mk_tvar_and_fully_resolve_where(cx, r.dupe(), |cx, t_prime| {
-            FlowJs::flow_t_with_env(cx, env, tout, t_prime)?;
-            Ok::<(), FlowJsException>(())
-        })?;
-    for rest in spread_reversal_rests(cx, r, todo_rev, acc_elements, literal) {
-        let next = tvar_resolver::mk_tvar_and_fully_resolve_where(cx, r.dupe(), |cx, t_prime| {
-            flow_spread_reversal_rest(cx, env, r, &tout_val, rest, t_prime)
-        })?;
-        tout_val = next;
-    }
-    Ok(tout_val)
-}
-
 /// The props of a component of component syntax other than its declared props `pmap`, which its
 /// config check takes away from the props of an element.
 fn component_config_rest<'cx>(
@@ -1129,23 +488,6 @@ fn component_config_rest<'cx>(
         Type::new(TypeInner::ObjProtoT(reason.dupe())),
         ObjLiteral::of_literal(literal),
     )
-}
-
-fn reverse_component_check_config<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    reason: &Reason,
-    pmap: &properties::PropertiesMap,
-    tout: &Type,
-    literal: bool,
-) -> Result<Type, FlowJsException> {
-    if pmap.is_empty() {
-        return Ok(tout.dupe());
-    }
-    tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, t_prime| {
-        let rest = component_config_rest(cx, reason, pmap, literal);
-        flow_spread_reversal_rest(cx, env, reason, tout, rest, t_prime)
-    })
 }
 
 /// Flows `tout` spread with `t_rest` into `t_prime`, as the reversal of a rest puts back the props
@@ -1187,27 +529,6 @@ fn flow_rest_reversal<'cx>(
         &env.push_parts_marker(spread_id),
         tout,
         &UseT::new(u_inner),
-    )
-}
-
-fn reverse_obj_kit_rest<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    reason: &Reason,
-    t_rest: &Type,
-    tout: &Type,
-    literal: bool,
-) -> Result<Type, FlowJsException> {
-    tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-        cx,
-        reason.dupe(),
-        |cx, _r, t_prime_id| {
-            let open_t_prime = Type::new(TypeInner::OpenT(Tvar::new(
-                reason.dupe(),
-                t_prime_id as u32,
-            )));
-            flow_rest_reversal(cx, env, reason, t_rest, tout, literal, &open_t_prime)
-        },
     )
 }
 
@@ -1313,273 +634,6 @@ pub(crate) fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
         reason_out,
         DefT::new(DefTInner::ArrT(std::rc::Rc::new(arr_type))),
     )))
-}
-
-fn reverse_resolve_spread_multiflow_subtype_full_partial_resolution<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    tvar: &Type,
-    reason: &Reason,
-    resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
-    funtype: &FunType,
-) -> Result<Option<Type>, FlowJsException> {
-    let FunType {
-        params,
-        rest_param,
-        strictness_kind,
-        ..
-    } = funtype;
-    // The spread receives the params after the resolved arguments. The resolved arguments past
-    // the positional params went to the rest param, so they are dropped from it.
-    let remaining_params = params.get(resolved.len()..).unwrap_or_default();
-    let params_t = reverse_resolve_spread_multiflow_subtype_full_no_resolution(
-        cx,
-        reason,
-        remaining_params,
-        rest_param,
-        *strictness_kind,
-    )?;
-    let solution = match resolved.len().saturating_sub(params.len()) {
-        0 => Some(params_t),
-        index => {
-            let arr_rest_result =
-                tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
-                    let u_inner = UseTInner::ArrRestT(Box::new(ArrRestTData {
-                        literal: false,
-                        use_op: unknown_use(),
-                        reason: reason.dupe(),
-                        index: index as i32,
-                        tout: tout.dupe(),
-                    }));
-                    FlowJs::flow_with_env(cx, env, &params_t, &UseT::new(u_inner))?;
-                    Ok::<(), FlowJsException>(())
-                })?;
-            merge_lower_bounds(cx, env, false, &arr_rest_result)?
-        }
-    };
-    if let Some(solution) = &solution {
-        FlowJs::flow_t_with_env(cx, env, solution, tvar)?;
-    }
-    Ok(solution)
-}
-
-enum PinningSource {
-    Constraints {
-        id: i32,
-        constraints: constraint::Constraints<Cx>,
-    },
-    Concrete(Type),
-}
-
-fn pinning_source<'cx>(cx: &mut Context<'cx>, t: &Type) -> PinningSource {
-    match type_util::constraint_node_id(t) {
-        Some(node) => {
-            let id = node.id();
-            let (_, constraints) = cx.find_constraints(id);
-            PinningSource::Constraints { id, constraints }
-        }
-        None => PinningSource::Concrete(t.dupe()),
-    }
-}
-
-fn collect_pinning_lowers<'cx>(
-    cx: &mut Context<'cx>,
-    seen: &mut BTreeSet<i32>,
-    acc: &mut Vec<Type>,
-    ts: Vec<Type>,
-) {
-    let mut work_list = VecDeque::from(ts);
-    while let Some(t) = work_list.pop_front() {
-        match pinning_source(cx, &t) {
-            PinningSource::Constraints { id, .. } if seen.insert(id) => {
-                for t in flow_js_utils::possible_types(cx, id).into_iter().rev() {
-                    work_list.push_front(t);
-                }
-            }
-            PinningSource::Constraints { .. } => {}
-            PinningSource::Concrete(t) => acc.push(t),
-        }
-    }
-}
-
-// merge_upper_bounds is complex — it looks at upper bounds and tries to find a consistent type.
-// For now we provide a simplified version that handles the common cases.
-fn merge_upper_bounds<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    seen: &mut BTreeSet<i32>,
-    tvar: &Type,
-) -> Result<UseTResult, FlowJsException> {
-    let filter_placeholder = |cx: &mut Context<'cx>, t: Type| -> UseTResult {
-        if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
-            UseTResult::UpperEmpty
-        } else {
-            UseTResult::UpperT(t)
-        }
-    };
-    let equal = |cx: &mut Context<'cx>, t1: &Type, t2: &Type| {
-        concrete_type_eq::eq_with_env(cx, env, t1, t2)
-    };
-
-    match pinning_source(cx, tvar) {
-        PinningSource::Constraints { id, constraints } => {
-            if seen.contains(&id) {
-                return Ok(UseTResult::UpperEmpty);
-            }
-            match constraints {
-                constraint::Constraints::FullyResolved(s) => {
-                    let t = cx.force_fully_resolved_tvar(&s);
-                    Ok(filter_placeholder(cx, t))
-                }
-                constraint::Constraints::Resolved(t) => {
-                    if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
-                        Ok(match *cx.typing_mode() {
-                            TypingMode::CheckingMode => UseTResult::UpperEmpty,
-                            TypingMode::SynthesisMode { .. } | TypingMode::HintEvaluationMode => {
-                                UseTResult::UpperPlaceholder(t)
-                            }
-                        })
-                    } else {
-                        Ok(UseTResult::UpperT(t))
-                    }
-                }
-                constraint::Constraints::Unresolved(bounds) => {
-                    let uppers: Vec<_> = bounds
-                        .borrow()
-                        .upper
-                        .iter()
-                        .map(|(k, v)| (k.use_t.dupe(), *v))
-                        .collect();
-                    let inserted = seen.insert(id);
-                    let sorted_uppers = sort_upper_bounds_for_merging(uppers);
-
-                    let mut acc = UseTResult::UpperEmpty;
-                    for (u, _) in sorted_uppers {
-                        // Pinning ignores a bound that mentions a placeholder.
-                        let result = match t_of_use_t(cx, env, seen, tvar, &u)? {
-                            UseTResult::UpperT(t)
-                                if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) =>
-                            {
-                                UseTResult::UpperEmpty
-                            }
-                            result => result,
-                        };
-                        acc = match (acc, result) {
-                            (UseTResult::UpperNonT(u), _) | (_, UseTResult::UpperNonT(u)) => {
-                                UseTResult::UpperNonT(u)
-                            }
-                            (acc, UseTResult::UpperEmpty) | (UseTResult::UpperEmpty, acc) => acc,
-                            (UseTResult::UpperPlaceholder(t), UseTResult::UpperPlaceholder(_)) => {
-                                UseTResult::UpperPlaceholder(t)
-                            }
-                            (UseTResult::UpperPlaceholder(_), UseTResult::UpperT(t))
-                            | (UseTResult::UpperT(t), UseTResult::UpperPlaceholder(_)) => {
-                                UseTResult::UpperT(t)
-                            }
-                            (UseTResult::UpperT(t_prime), UseTResult::UpperT(t)) => {
-                                if equal(cx, &t_prime, &t)
-                                    || type_util::quick_subtype(
-                                        None::<&mut fn(&Type)>,
-                                        &t,
-                                        &t_prime,
-                                    )
-                                    || speculative_subtyping_succeeds(
-                                        cx,
-                                        env,
-                                        DepthTrace::dummy_trace(),
-                                        unknown_use(),
-                                        &t,
-                                        &t_prime,
-                                    )?
-                                {
-                                    UseTResult::UpperT(t)
-                                } else {
-                                    UseTResult::UpperT(t_prime)
-                                }
-                            }
-                        };
-                    }
-                    if inserted {
-                        seen.remove(&id);
-                    }
-                    Ok(acc)
-                }
-            }
-        }
-        PinningSource::Concrete(t) => Ok(UseTResult::UpperT(t)),
-    }
-}
-
-fn merge_lower_bounds<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    filter_empty: bool,
-    t: &Type,
-) -> Result<Option<Type>, FlowJsException> {
-    // When the input tvar has a ReposUseT upper bound it means that we might be
-    // discounting lower bounds that are just waiting to be added as soon as the
-    // ReposUseT fires. Here, we make sure we record the result of the ReposUseT
-    // before we make a decision based on lower bounds.
-    if let PinningSource::Constraints {
-        constraints: constraint::Constraints::Unresolved(bounds),
-        ..
-    } = pinning_source(cx, t)
-    {
-        let upper = bounds.borrow().upper.clone();
-        for key in upper.keys() {
-            if let UseTInner::ReposUseT(deref!(ReposUseTData { type_: ref l, .. })) = *key.use_t {
-                FlowJs::flow_t_with_env(cx, env, l, t)?;
-            }
-        }
-    }
-
-    Ok(match pinning_source(cx, t) {
-        PinningSource::Constraints { id, constraints } => match constraints {
-            constraint::Constraints::FullyResolved(s) => {
-                let t = cx.force_fully_resolved_tvar(&s);
-                if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
-                    None
-                } else {
-                    Some(t)
-                }
-            }
-            constraint::Constraints::Resolved(t) => {
-                if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
-                    None
-                } else {
-                    Some(t)
-                }
-            }
-            constraint::Constraints::Unresolved(bounds) => {
-                let lower_types: Vec<Type> = bounds.borrow().lower.keys().duped().collect();
-                if lower_types.is_empty() {
-                    None
-                } else {
-                    let mut seen = BTreeSet::new();
-                    seen.insert(id);
-                    let mut collected = Vec::new();
-                    collect_pinning_lowers(cx, &mut seen, &mut collected, lower_types);
-                    let flattened = union_flatten_list(collected);
-                    let filtered: Vec<Type> = flattened
-                        .into_iter()
-                        .filter(|t| match t.deref() {
-                            TypeInner::DefT(_, def_t) => {
-                                !(filter_empty && matches!(def_t.deref(), DefTInner::EmptyT))
-                            }
-                            _ => true,
-                        })
-                        .filter(|t| !flow_js_utils::tvar_visitors::has_placeholders(cx, t))
-                        .collect();
-                    type_util::union_of_ts_opt(
-                        type_util::reason_of_t(t).dupe(),
-                        filtered,
-                        Some(union_rep::UnionKind::ImplicitInstantiationKind),
-                    )
-                }
-            }
-        },
-        PinningSource::Concrete(t) => Some(t),
-    })
 }
 
 /// The solution for a type parameter without usable bounds: its default, or else its bound if it
@@ -2039,25 +1093,35 @@ fn marks_of_check<'cx>(
     Some(marked_tparams)
 }
 
-/// Pins `t`, the element type of an empty array literal decomposed from its hint, to the merge of
-/// its bounds, or to `None` if it has none.
-pub fn pin_tvar<'cx>(
+/// The element type of an empty array literal decomposed from its hint `t`, or `None` if the hint
+/// says nothing about it.
+pub fn empty_array_element<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
-    let bounds = match merge_lower_bounds(cx, env, false, t)? {
-        Some(t) => UseTResult::UpperT(t),
-        None => merge_upper_bounds(cx, env, &mut BTreeSet::new(), t)?,
-    };
-    match bounds {
-        UseTResult::UpperT(inferred) => Ok(Some(inferred)),
-        UseTResult::UpperPlaceholder(inferred) => {
-            cx.set_synthesis_produced_uncacheable_result();
-            Ok(Some(inferred))
-        }
-        UseTResult::UpperEmpty | UseTResult::UpperNonT(_) => Ok(None),
-    }
+    let env = &env.solving_implicit_instantiation();
+    walk::solve_empty_array_element(cx, env, reason, t)
+}
+
+/// The `TNext` of the iterable `t`, or of the async iterable when `async_`: what walking `t`
+/// against `Iterable<mixed, mixed, N>` says about `N`, or `None` if it says nothing.
+pub fn iterable_next<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    async_: bool,
+    t: &Type,
+) -> Result<Option<Type>, FlowJsException> {
+    let env = &env.solving_implicit_instantiation();
+    let name = if async_ { "AsyncIterable" } else { "Iterable" };
+    walk::solve_marker(cx, env, reason, |cx, next| {
+        let mixed = mixed_t::why(reason.dupe());
+        let targs = vec![mixed.dupe(), mixed, next];
+        let iterable = FlowJs::get_builtin_typeapp_with_env(cx, env, reason, None, name, targs);
+        (t.dupe(), iterable)
+    })
 }
 
 mod walk;

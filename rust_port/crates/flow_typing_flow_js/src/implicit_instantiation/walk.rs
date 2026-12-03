@@ -43,6 +43,7 @@ use flow_common::subst_name::SubstNameInner;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_errors::intermediate_error_types::ExpectedModulePurpose;
 use flow_typing_type::type_::CanonicalRendersForm;
+use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::EnumInfoInner;
@@ -70,6 +71,7 @@ use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::dummy_prototype;
+use flow_typing_type::type_::empty_tuple_view;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::null;
@@ -4630,6 +4632,12 @@ impl<'e> Walker<'e> {
         if members.iter().any(|m| m.ptr_eq(l)) {
             return Ok(());
         }
+        // As in subtyping, a member that `l` is a quick subtype of, such as `mixed`, takes it
+        // without a speculation over the members, which bounds nothing.
+        let flattened = type_mapper::union_flatten(cx, members.iter().duped());
+        if (flattened.iter()).any(|m| type_util::quick_subtype(None::<&mut fn(&Type)>, l, m)) {
+            return Ok(());
+        }
         // A type flows to a bounded type through its lower bound: a member whose lower bound is a
         // union, such as `React.Node`, stands for the members of that union, also in a nested
         // union.
@@ -5007,19 +5015,23 @@ impl<'e> Walker<'e> {
         l: &Type,
         u: &Type,
     ) -> Result<bool, FlowJsException> {
-        let mut names = self.markers_in(cx, l);
-        names.extend(self.markers_in(cx, u));
         let reason = type_util::reason_of_t(u).dupe();
-        let map: FlowOrdMap<SubstName, Type> = names
-            .into_iter()
-            .map(|name| {
-                (
-                    name,
-                    placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
-                )
-            })
-            .collect();
-        let (l, u) = (subst(cx, &map, l), subst(cx, &map, u));
+        let placeholders = |cx: &mut Context<'cx>, t: &Type| {
+            let map: FlowOrdMap<SubstName, Type> = (self.markers_in(cx, t).into_iter())
+                .map(|name| {
+                    let placeholder =
+                        placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe()));
+                    (name, placeholder)
+                })
+                .collect();
+            // A side without markers, as a member of a union of nested tuples, is not rebuilt.
+            if map.is_empty() {
+                t.dupe()
+            } else {
+                subst(cx, &map, t)
+            }
+        };
+        let (l, u) = (placeholders(cx, l), placeholders(cx, u));
         let env = self.env;
         // The types here are made for this question alone: the cache entries of its flows would
         // never be read again.
@@ -8112,6 +8124,80 @@ pub(super) fn solve_conditional_targs<'cx>(
     // The type arguments are the inferred types, which need no generalization, as with a syntactic
     // hint.
     solve_targs_in_snapshot(cx, env, preserve_level, use_op, true, true, &None, check)
+}
+
+/// The element type of an empty array literal from its hint: what walking `Array<T>` against the
+/// hint says about `T`, pinned as a type parameter is. `None` if it says nothing.
+pub(super) fn solve_empty_array_element<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    hint: &Type,
+) -> Result<Option<Type>, FlowJsException> {
+    solve_marker(cx, env, reason, |cx, elem_t| {
+        let arr_t = Type::new(TypeInner::DefT(
+            reason.dupe(),
+            DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
+                ArrayATData {
+                    elem_t,
+                    tuple_view: Some(empty_tuple_view()),
+                    react_dro: None,
+                    strictness_kind: cx.type_strictness_kind(),
+                    literal: ArrLiteral::NonLiteral,
+                    fresh: false,
+                },
+            ))))),
+        ));
+        (arr_t, hint.dupe())
+    })
+}
+
+/// What walking `l` against `u`, which `mk` builds with a marker for a type parameter bounded by
+/// `mixed`, says about the marker, pinned as a type parameter is. `None` if it says nothing.
+pub(super) fn solve_marker<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    mk: impl FnOnce(&mut Context<'cx>, Type) -> (Type, Type),
+) -> Result<Option<Type>, FlowJsException> {
+    let preserve_level = cx.constraint_cache().level_count();
+    cx.constraint_cache_mut().push_level();
+    let result = cx.run_and_rolled_back_cache(|cx| {
+        let tparam = TypeParam::new(TypeParamInner {
+            reason: reason.dupe(),
+            name: SubstName::name("T".into()),
+            bound: mixed_t::make(reason.dupe()),
+            polarity: None,
+            default: None,
+            is_this: false,
+            is_const: false,
+            recursive: false,
+        });
+        let (name, marker) = mk_marker(cx, &tparam);
+        let (l, u) = mk(cx, marker);
+        let mut walker = Walker::new(
+            env,
+            preserve_level,
+            reason.loc().dupe(),
+            std::iter::once(name.dupe()),
+        );
+        walker.tparams.insert(name.dupe(), tparam.dupe());
+        // A `u` that no `l` of this shape fits says nothing, as the flow-based solve failed there.
+        if !walker.fits_open(cx, &l, &u)? {
+            return Ok(None);
+        }
+        walker.walk(cx, &l, &u)?;
+        walker.walk_deferred(cx)?;
+        let bounds = walker.vars[&name].clone();
+        let pinned = pin_bounds(cx, env, &bounds, &tparam, None, reason, &FlowOrdMap::new())?;
+        // A tvar that the marker unifies with stands for what it is resolved to, as in pinning.
+        Ok(pinned.map(|(t, _)| through_tvars(cx, &t).unwrap_or(t)))
+    });
+    // Its entries join the enclosing level, as those of `solve_targs` do.
+    let cache = cx.constraint_cache_mut();
+    cache.move_top_entries_to_level(preserve_level - 1);
+    cache.pop_level();
+    result
 }
 
 fn solve_targs_in_snapshot<'cx>(

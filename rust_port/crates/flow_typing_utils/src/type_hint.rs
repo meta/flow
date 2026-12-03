@@ -49,10 +49,8 @@ use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::ArrLiteral;
 use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::ArrType;
-use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::BigIntLiteral;
 use flow_typing_type::type_::BinaryTest;
 use flow_typing_type::type_::CallAction;
@@ -103,7 +101,6 @@ use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
-use flow_typing_type::type_::empty_tuple_view;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
@@ -1519,25 +1516,7 @@ fn type_of_hint_decomposition<'cx>(
                         false,
                     ))
                 } else {
-                    let elem_t = flow_typing_tvar::mk(cx, reason.dupe());
-                    let arr_t = Type::new(TypeInner::DefT(
-                        reason.dupe(),
-                        DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
-                            ArrayATData {
-                                elem_t: elem_t.dupe(),
-                                tuple_view: Some(empty_tuple_view()),
-                                react_dro: None,
-                                strictness_kind: cx.type_strictness_kind(),
-                                literal: ArrLiteral::NonLiteral,
-                                fresh: false,
-                            },
-                        ))))),
-                    ));
-                    {
-                        let env = &env.solving_implicit_instantiation();
-                        speculation_flow::flow_t_unsafe(cx, env, (arr_t, t.dupe()))
-                    }?;
-                    implicit_instantiation::pin_tvar(cx, env, &elem_t)?
+                    implicit_instantiation::empty_array_element(cx, env, reason, &t)?
                         .ok_or_else(|| UnconstrainedTvarException.into())
                 }
             }

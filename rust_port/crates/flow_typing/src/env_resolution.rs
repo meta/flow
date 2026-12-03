@@ -2932,7 +2932,7 @@ fn resolve_inferred_generator_next<'cx>(
             &targs,
         )?;
         if let Some(t) = flow_js_utils::flow_js_result_to_job_error(
-            implicit_instantiation::pin_tvar(cx, &FlowJsEnv::entry(), &targs[2]),
+            implicit_instantiation::iterable_next(cx, &FlowJsEnv::entry(), &reason, async_, &t),
         )? {
             nexts.push(t);
         }
