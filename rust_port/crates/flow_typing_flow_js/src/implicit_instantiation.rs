@@ -454,7 +454,7 @@ fn flow_spread_reversal_rest<'cx>(
     r: &Reason,
     l: &Type,
     rest: Type,
-    tout: &Type,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let u_inner = UseTInner::ObjKitT(
         unknown_use(),
@@ -499,7 +499,7 @@ fn flow_rest_reversal<'cx>(
     t_rest: &Type,
     tout: &Type,
     literal: bool,
-    t_prime: &Type,
+    t_prime: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
     let options = object::spread::Target::Value {

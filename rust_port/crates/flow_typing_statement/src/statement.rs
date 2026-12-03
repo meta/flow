@@ -727,7 +727,7 @@ pub mod object_expression_acc {
                         union_t: None,
                         curr_resolve_idx: 0,
                     };
-                    let tout = flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where::<
+                    let tout = flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where::<
                         JobError,
                     >(cx, reason.dupe(), |cx, tout| {
                         let use_op =

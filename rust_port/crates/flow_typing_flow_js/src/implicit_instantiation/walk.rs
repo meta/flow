@@ -79,6 +79,7 @@ use flow_typing_type::type_::object::ObjectToolReactConfigData;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::property;
+use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::*;
 
@@ -264,15 +265,27 @@ fn run_keeping_clean_flows<'cx, T>(
     result
 }
 
-/// The result of an operation that `f` flows into the tvar it is given: the tvar, resolved to it
-/// (see `resolve_result`). `None` if the operation gives nothing.
+/// The result of an operation that `f` adds to the collector it is given, resolved as
+/// `resolve_result` resolves a tvar. `None` if the operation gives nothing.
 fn flowed<'cx>(
     cx: &mut Context<'cx>,
     reason: &Reason,
-    f: impl FnOnce(&mut Context<'cx>, &Type) -> Result<(), FlowJsException>,
+    f: impl FnOnce(&mut Context<'cx>, &TypeCollector) -> Result<(), FlowJsException>,
 ) -> Result<Option<Type>, FlowJsException> {
-    let tvar = flow_typing_tvar::mk_where(cx, reason.dupe(), f)?;
-    Ok(resolve_result(cx, &tvar).then_some(tvar))
+    let collector = TypeCollector::create();
+    f(cx, &collector)?;
+    let lowers = collector.collect_to_vec();
+    if (lowers.iter()).any(|t| flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)) {
+        return Ok(collector.union_opt(reason.dupe()));
+    }
+    if lowers.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(tvar_resolver::mk_fully_resolved_of_collector(
+        cx,
+        reason.dupe(),
+        &collector,
+    )))
 }
 
 /// Resolves `tvar`, which an operation flowed its result into, to that result, as

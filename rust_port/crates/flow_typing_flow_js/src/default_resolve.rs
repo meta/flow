@@ -315,8 +315,11 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
-        UseTInner::MapTypeT(deref!(MapTypeTData { tout: t, .. }))
-        | UseTInner::ObjKitT(_, _, _, _, t) => resolve(cx, t.dupe()),
+        UseTInner::MapTypeT(deref!(MapTypeTData { tout: t, .. })) => resolve(cx, t.dupe()),
+        UseTInner::ObjKitT(_, _, _, _, tout) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::ReactKitT(deref!(ReactKitTData { tool, .. })) => resolve_react_tool(cx, tool),
         UseTInner::ConcretizeT(..) => Ok(()),
         UseTInner::ResolveSpreadT(

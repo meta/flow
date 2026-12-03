@@ -329,6 +329,7 @@ fn add_optional_ref_prop_to_props<'cx>(
         ExpectedModulePurpose::ReactModuleForReactRefSetterType,
         vec![instance.dupe()],
     )?;
+    let collector = TypeCollector::create();
     FlowJs::rec_flow_with_env(
         cx,
         env,
@@ -349,10 +350,13 @@ fn add_optional_ref_prop_to_props<'cx>(
                     literal: false,
                 },
             ))),
-            tout,
+            collector.dupe(),
         )),
     )?;
-    Ok(())
+    collector
+        .collect_to_vec()
+        .iter()
+        .try_for_each(|t| FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), t, &tout))
 }
 
 // The props of a function component: the first argument it receives, which is
@@ -987,13 +991,14 @@ pub(super) fn run_with_env<'cx>(
         // speculation error message score. Usually we will already have a
         // ReactCreateElementCall use_op, but we want errors after this point to
         // win when picking the best errors speculation discovered.
+        let collector = TypeCollector::create();
         FlowJs::rec_flow_with_env(
             cx,
             env,
             trace,
             jsx_props,
             &UseT::new(UseTInner::ObjKitT(
-                use_op,
+                use_op.dupe(),
                 reason,
                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                 Box::new(object::Tool::ReactConfig(Box::new(
@@ -1005,9 +1010,12 @@ pub(super) fn run_with_env<'cx>(
                         literal: true,
                     },
                 ))),
-                component_props,
+                collector.dupe(),
             )),
         )?;
+        for t in collector.collect_to_vec() {
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &t, &component_props)?;
+        }
         Ok(component_config)
     }
 
@@ -1060,7 +1068,7 @@ pub(super) fn run_with_env<'cx>(
         // and ref.
         let normalized_jsx_props = {
             let use_op_clone = use_op.dupe();
-            tvar_resolver::mk_tvar_and_fully_resolve_where(
+            tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 type_util::reason_of_t(jsx_props).dupe(),
                 |cx, normalized_config| {

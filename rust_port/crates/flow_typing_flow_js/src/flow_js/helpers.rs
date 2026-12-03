@@ -1319,36 +1319,18 @@ pub(super) fn handle_frozen_tvar<'cx>(
     let ImplicitInstantiationTvarData { reason, bound, .. } = tvar;
     let derive = |cx: &mut Context<'cx>,
                   use_reason: &Reason,
-                  mk_use_t: &dyn Fn(Tvar) -> UseT<Cx>,
-                  use_op: UseOp,
-                  tout: &Type|
-     -> Result<bool, FlowJsException> {
+                  bound_of: &dyn Fn(&mut Context<'cx>, Type) -> Result<Type, FlowJsException>|
+     -> Result<Type, FlowJsException> {
         // The derived placeholder is bounded by what the use computes from the bound.
         // Whether the use holds for the placeholder is left to the final check, so a use
         // that fails on the bound computes a placeholder bounded by `mixed`.
-        let rigid = Tvar::new(
-            use_reason.dupe(),
-            flow_typing_tvar::mk_no_wrap(cx, use_reason) as u32,
-        );
         let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-        let bound = match speculation_kit::try_singleton_throw_on_failure(
-            cx,
-            env,
-            trace,
-            repos_bound,
-            mk_use_t(rigid.dupe()),
-        ) {
-            Ok(()) => {
-                let t = Type::new(TypeInner::OpenT(rigid));
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
-                t
-            }
+        let bound = match bound_of(cx, repos_bound) {
+            Ok(t) => t,
             Err(FlowJsException::SpeculationSingletonError) => mixed_t::make(use_reason.dupe()),
             Err(e) => return Err(e),
         };
-        let derived = cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached);
-        rec_flow_t(cx, env, trace, use_op, (&derived, tout))?;
-        Ok(true)
+        Ok(cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached))
     };
     match u.deref() {
         // Whether a conditional holds for the bound says nothing about the tvar.
@@ -1359,38 +1341,61 @@ pub(super) fn handle_frozen_tvar<'cx>(
             repos,
             destructor,
             tout,
-        })) if !matches!(**destructor, Destructor::ConditionalType(_)) => derive(
-            cx,
-            use_reason,
-            &|tout| {
-                UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                    EvalTypeDestructorTData {
-                        destructor_use_op: destructor_use_op.dupe(),
-                        reason: use_reason.dupe(),
-                        repos: repos.clone(),
-                        destructor: destructor.clone(),
-                        tout: Box::new(tout),
-                    },
-                )))
-            },
-            destructor_use_op.dupe(),
-            &Type::new(TypeInner::OpenT((**tout).dupe())),
-        ),
-        UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => derive(
-            cx,
-            reason_op,
-            &|tout| {
-                UseT::new(UseTInner::ObjKitT(
-                    use_op.dupe(),
-                    reason_op.dupe(),
-                    resolve_tool.clone(),
-                    tool.clone(),
-                    Type::new(TypeInner::OpenT(tout)),
-                ))
-            },
-            use_op.dupe(),
-            tout,
-        ),
+        })) if !matches!(**destructor, Destructor::ConditionalType(_)) => {
+            let derived = derive(cx, use_reason, &|cx, repos_bound| {
+                let rigid = Tvar::new(
+                    use_reason.dupe(),
+                    flow_typing_tvar::mk_no_wrap(cx, use_reason) as u32,
+                );
+                speculation_kit::try_singleton_throw_on_failure(
+                    cx,
+                    env,
+                    trace,
+                    repos_bound,
+                    UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
+                        EvalTypeDestructorTData {
+                            destructor_use_op: destructor_use_op.dupe(),
+                            reason: use_reason.dupe(),
+                            repos: repos.clone(),
+                            destructor: destructor.clone(),
+                            tout: Box::new(rigid.dupe()),
+                        },
+                    ))),
+                )?;
+                let t = Type::new(TypeInner::OpenT(rigid));
+                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
+                Ok(t)
+            })?;
+            rec_flow_t(
+                cx,
+                env,
+                trace,
+                destructor_use_op.dupe(),
+                (&derived, &Type::new(TypeInner::OpenT((**tout).dupe()))),
+            )?;
+            Ok(true)
+        }
+        UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => {
+            let derived = derive(cx, reason_op, &|cx, repos_bound| {
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, rigid| {
+                    speculation_kit::try_singleton_throw_on_failure(
+                        cx,
+                        env,
+                        trace,
+                        repos_bound,
+                        UseT::new(UseTInner::ObjKitT(
+                            use_op.dupe(),
+                            reason_op.dupe(),
+                            resolve_tool.clone(),
+                            tool.clone(),
+                            rigid.dupe(),
+                        )),
+                    )
+                })
+            })?;
+            tout.add(derived);
+            Ok(true)
+        }
         _ if !env.restrictive_frozen_tvars() => any_propagated(cx, env, trace, l, u),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.

@@ -1702,25 +1702,23 @@ fn type_of_hint_decomposition<'cx>(
                 {
                     return Err(UnconstrainedTvarException.into());
                 }
-                let reason2 = reason.dupe();
-                Ok(flow_typing_tvar::mk_no_wrap_where(
+                Ok(tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     reason.dupe(),
-                    move |cx, r, id| {
+                    |cx, tout| {
                         let use_t = UseT::new(UseTInner::ObjKitT(
                             unknown_use(),
-                            reason2.dupe(),
+                            reason.dupe(),
                             Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                             Box::new(object::Tool::ReadOnly),
-                            Type::new(TypeInner::OpenT(Tvar::new(r.dupe(), id as u32))),
+                            tout.dupe(),
                         ));
                         speculation_flow::resolved_lower_flow_unsafe(
                             cx,
                             env,
-                            &reason2,
+                            reason,
                             (&rest_t, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
+                        )
                     },
                 )?)
             }

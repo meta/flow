@@ -3502,7 +3502,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         Reason,
         Box<object::ResolveTool>,
         Box<object::Tool>,
-        Type,
+        type_collector::TypeCollector,
     ),
     ReactKitT(Box<ReactKitTData<CX>>),
 

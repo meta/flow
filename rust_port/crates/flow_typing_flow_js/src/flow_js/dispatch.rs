@@ -4083,30 +4083,34 @@ fn __flow_impl<'cx>(
         ) if has_array_member(cx, env, reason_op, rep)? => {
             let mapped = flow_js_utils::map_inter(
                 |cx, trace, t| {
-                    flow_typing_tvar::mk_where(cx, type_util::reason_of_t(t).dupe(), |cx, tout| {
-                        rec_flow(
-                            cx,
-                            env,
-                            *trace,
-                            (
-                                t,
-                                &UseT::new(ObjKitT(
-                                    use_op.dupe(),
-                                    reason_op.dupe(),
-                                    resolve_tool.clone(),
-                                    tool.clone(),
-                                    tout.dupe(),
-                                )),
-                            ),
-                        )
-                    })
+                    tvar_resolver::collect_and_fully_resolve_where(
+                        cx,
+                        type_util::reason_of_t(t).dupe(),
+                        |cx, tout| {
+                            rec_flow(
+                                cx,
+                                env,
+                                *trace,
+                                (
+                                    t,
+                                    &UseT::new(ObjKitT(
+                                        use_op.dupe(),
+                                        reason_op.dupe(),
+                                        resolve_tool.clone(),
+                                        tool.clone(),
+                                        tout.dupe(),
+                                    )),
+                                ),
+                            )
+                        },
+                    )
                 },
                 cx,
                 &trace,
                 rep,
                 reason_op.dupe(),
             )?;
-            rec_flow_t(cx, env, trace, unknown_use(), (&mapped, tout))?;
+            tout.add(mapped);
         }
         (IntersectionT(_, _), ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
             object_kit::run_with_env(
@@ -7678,31 +7682,24 @@ fn __flow_impl<'cx>(
                 union_t: None,
                 curr_resolve_idx: 0,
             };
-            let o2 = tvar_resolver::mk_tvar_and_fully_resolve_where(
+            rec_flow(
                 cx,
-                reason_op.dupe(),
-                |cx, tvar| {
-                    rec_flow(
-                        cx,
-                        &env.push_parts_marker(spread_id),
-                        trace,
-                        (
-                            &obj_super,
-                            &UseT::new(ObjKitT(
-                                use_op.dupe(),
-                                reason_op.dupe(),
-                                Box::new(spread_tool.clone()),
-                                Box::new(object::Tool::Spread(Box::new((
-                                    spread_target,
-                                    spread_state.clone(),
-                                )))),
-                                tvar.dupe(),
-                            )),
-                        ),
-                    )
-                },
+                &env.push_parts_marker(spread_id),
+                trace,
+                (
+                    &obj_super,
+                    &UseT::new(ObjKitT(
+                        use_op,
+                        reason_op.dupe(),
+                        Box::new(spread_tool),
+                        Box::new(object::Tool::Spread(Box::new((
+                            spread_target,
+                            spread_state,
+                        )))),
+                        t.dupe(),
+                    )),
+                ),
             )?;
-            t.add(o2);
         }
         (AnyT(_, _) | ImplicitInstantiationTvar(_), ObjRestT(reason, _, t, _, _)) => {
             t.add(flow_js_utils::any_result(l, reason.dupe()));
@@ -8723,7 +8720,7 @@ fn __flow_impl<'cx>(
                     name_type: Some(_),
                     ..
                 }))),
-                deref!(OpenT(tout_tvar)),
+                tout,
             ),
         ) if {
             match l_inner {
@@ -8755,16 +8752,7 @@ fn __flow_impl<'cx>(
                     ),
                 ))),
             )?;
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &any_t::error(reason_op.dupe()),
-                    &Type::new(OpenT(tout_tvar.dupe())),
-                ),
-            )?;
+            tout.add(any_t::error(reason_op.dupe()));
         }
         (
             GenericT(
@@ -8831,7 +8819,7 @@ fn __flow_impl<'cx>(
                 }
                 loop_generic(l, flow_typing_generics::spread_empty())
             };
-            let mapped_bound = tvar_resolver::mk_tvar_and_fully_resolve_where(
+            let mapped_bound = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_op.dupe(),
                 |cx, tout_inner| {
@@ -8874,7 +8862,7 @@ fn __flow_impl<'cx>(
                 }))),
                 None => t,
             };
-            rec_flow_t(cx, env, trace, unknown_use(), (&mapped_generic_t, tout))?;
+            tout.add(mapped_generic_t);
         }
         (
             DefT(_, deref!(ArrT(arrtype))),
@@ -8889,7 +8877,7 @@ fn __flow_impl<'cx>(
                     selected_keys_opt: None,
                     strictness_kind,
                 }))),
-                deref!(OpenT(tout_tvar)),
+                tout,
             ),
         ) => {
             let mapped_type_variance = &mapped_type_flags.variance;
@@ -9152,13 +9140,7 @@ fn __flow_impl<'cx>(
                     .replace_desc(flow_common::reason::VirtualReasonDesc::RArrayType);
                 Type::new(DefT(arr_reason, DefT::new(ArrT(Rc::new(new_arrtype)))))
             };
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&t, &Type::new(OpenT(tout_tvar.dupe()))),
-            )?;
+            tout.add(t);
         }
         (_, ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
             object_kit::run_with_env(

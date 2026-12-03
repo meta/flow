@@ -56,7 +56,6 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_::union_rep;
-use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
 use vec1::Vec1;
 
@@ -559,7 +558,7 @@ pub fn run<'cx>(
     resolve_tool: &object::ResolveTool,
     tool: &object::Tool,
     l: &Type,
-    tout: &Type,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     run_with_env(
         trace,
@@ -583,7 +582,7 @@ pub(super) fn run_with_env<'cx>(
     resolve_tool: &object::ResolveTool,
     tool: &object::Tool,
     l: &Type,
-    tout: &Type,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let object_spread = |options: &object::spread::Target,
                          state: &object::spread::State,
@@ -591,7 +590,7 @@ pub(super) fn run_with_env<'cx>(
                          use_op: UseOp,
                          reason: &Reason,
                          x: Vec1<object::Slice>,
-                         tout: &Type| {
+                         tout: &TypeCollector| {
         let env = &env.pop_to_parts_marker(state.spread_id);
         let dict_check = |cx: &mut Context<'cx>,
                           use_op: UseOp,
@@ -602,8 +601,8 @@ pub(super) fn run_with_env<'cx>(
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &d2.value, &d1.value)?;
             Ok(())
         };
-        let return_ = |cx: &mut Context<'cx>, use_op: UseOp, t: Type| {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)?;
+        let return_ = |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| {
+            tout.add_including_empty(t);
             Ok(())
         };
         let recurse = |cx: &mut Context<'cx>,
@@ -650,10 +649,10 @@ pub(super) fn run_with_env<'cx>(
                                   use_op: UseOp,
                                   reason: &Reason,
                                   x: Vec1<object::Slice>,
-                                  tout: &Type|
+                                  tout: &TypeCollector|
      -> Result<(), FlowJsException> {
-        let return_ = |cx: &mut Context<'cx>, use_op: UseOp, t: Type| {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)?;
+        let return_ = |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| {
+            tout.add_including_empty(t);
             Ok(())
         };
         slice_utils::check_component_config(
@@ -675,10 +674,10 @@ pub(super) fn run_with_env<'cx>(
                        use_op: UseOp,
                        reason: &Reason,
                        x: Vec1<object::Slice>,
-                       tout: &Type| {
-        let return_ = |cx: &mut Context<'cx>, t: Type| {
-            // Intentional UnknownUse here.
-            FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, tout)
+                       tout: &TypeCollector| {
+        let return_ = |_cx: &mut Context<'cx>, t: Type| {
+            tout.add_including_empty(t);
+            Ok(())
         };
         let recurse = |cx: &mut Context<'cx>,
                        env: &FlowJsEnv,
@@ -728,13 +727,13 @@ pub(super) fn run_with_env<'cx>(
                              _use_op: UseOp,
                              reason: &Reason,
                              x: Vec1<object::Slice>,
-                             tout: &Type|
+                             tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // We always use an unknown_use intentionally when flowing to the tout. The use_op associated
         // with the tvar is more relevant with the use of the $Exact type than the use_op associated
         // with the $Exact instantiation
         let t = slice_utils::object_make_exact(cx, env, reason, x)?;
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, tout)?;
+        tout.add(t);
         Ok(())
     };
 
@@ -742,13 +741,13 @@ pub(super) fn run_with_env<'cx>(
                             _use_op: UseOp,
                             reason: &Reason,
                             x: Vec1<object::Slice>,
-                            tout: &Type|
+                            tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // We always use an unknown_use intentionally when flowing to the tout. The use_op associated
         // with the tvar is more relevant with the use of the ReadOnly type than the use_op associated
         // with the ReadOnly instantiation
         let read_only = slice_utils::object_read_only(cx, reason, x);
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &read_only, tout)?;
+        tout.add(read_only);
         Ok(())
     };
 
@@ -757,7 +756,7 @@ pub(super) fn run_with_env<'cx>(
                           _use_op: UseOp,
                           reason: &Reason,
                           x: Vec1<object::Slice>,
-                          tout: &Type|
+                          tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // We always use an unknown_use intentionally when flowing to the tout. The use_op associated
         // with the tvar is more relevant with the use of the Partial type than the use_op associated
@@ -768,7 +767,7 @@ pub(super) fn run_with_env<'cx>(
             reason,
             x,
         );
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &partial, tout)?;
+        tout.add(partial);
         Ok(())
     };
 
@@ -777,7 +776,7 @@ pub(super) fn run_with_env<'cx>(
                            _use_op: UseOp,
                            reason: &Reason,
                            x: Vec1<object::Slice>,
-                           tout: &Type|
+                           tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // We always use an unknown_use intentionally when flowing to the tout. The use_op associated
         // with the tvar is more relevant with the use of the Required type than the use_op associated
@@ -788,16 +787,16 @@ pub(super) fn run_with_env<'cx>(
             reason,
             x,
         );
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &required, tout)?;
+        tout.add(required);
         Ok(())
     };
 
     // Object Rep
     let object_rep = |cx: &mut Context<'cx>,
-                      use_op: UseOp,
+                      _use_op: UseOp,
                       reason: &Reason,
                       x: Vec1<object::Slice>,
-                      tout: &Type|
+                      tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         let mk_object = |slice: &object::Slice| -> Type {
             let object::Slice {
@@ -858,7 +857,7 @@ pub(super) fn run_with_env<'cx>(
                 union_rep::make(None, union_rep::UnionKind::UnknownKind, t0, t1, remaining),
             ))
         };
-        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)?;
+        tout.add(t);
         Ok(())
     };
 
@@ -869,7 +868,7 @@ pub(super) fn run_with_env<'cx>(
                         use_op: UseOp,
                         reason: &Reason,
                         x: Vec1<object::Slice>,
-                        tout: &Type|
+                        tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // All props currently have a neutral polarity. However, they should have a
         // positive polarity (or even better, constant) since React.createElement()
@@ -1208,13 +1207,7 @@ pub(super) fn run_with_env<'cx>(
                 } else {
                     t0
                 };
-                FlowJs::rec_flow_with_env(
-                    cx,
-                    env,
-                    trace,
-                    &t,
-                    &UseT::new(UseTInner::UseT(use_op, tout.dupe())),
-                )?;
+                tout.add(t);
                 Ok(())
             }
             // If we had default props and those defaults resolved then finish our
@@ -1238,13 +1231,7 @@ pub(super) fn run_with_env<'cx>(
                         union_rep::make(None, union_rep::UnionKind::UnknownKind, t0, t1, remaining),
                     ))
                 };
-                FlowJs::rec_flow_with_env(
-                    cx,
-                    env,
-                    trace,
-                    &t,
-                    &UseT::new(UseTInner::UseT(use_op, tout.dupe())),
-                )?;
+                tout.add(t);
                 Ok(())
             }
         }
@@ -1260,7 +1247,7 @@ pub(super) fn run_with_env<'cx>(
                       use_op: UseOp,
                       reason: &Reason,
                       x: Vec1<object::Slice>,
-                      tout: &Type|
+                      tout: &TypeCollector|
      -> Result<(), FlowJsException> {
         // Selected keys are bounded by `keyof` the mapped object, so they are already property keys.
         let selected_keys = selected_keys_opt
@@ -1317,7 +1304,7 @@ pub(super) fn run_with_env<'cx>(
             }
         };
         // Intentional UnknownUse here.
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, tout)?;
+        tout.add(t);
         Ok(())
     };
 
@@ -1384,9 +1371,11 @@ pub(super) fn run_with_env<'cx>(
         }
     };
 
-    let return_ = |cx: &mut Context<'cx>, use_op: UseOp, t: Type| -> Result<(), FlowJsException> {
-        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)
-    };
+    let return_ =
+        |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| -> Result<(), FlowJsException> {
+            tout.add_including_empty(t);
+            Ok(())
+        };
     let recurse = |cx: &mut Context<'cx>,
                    env: &FlowJsEnv,
                    use_op: UseOp,

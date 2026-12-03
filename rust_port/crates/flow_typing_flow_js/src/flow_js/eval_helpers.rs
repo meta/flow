@@ -1118,14 +1118,16 @@ pub(super) fn eval_destructor<'cx>(
                         union_t: None,
                         curr_resolve_idx: 0,
                     };
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
                         Box::new(tool),
                         Box::new(object::Tool::Spread(Box::new((options.clone(), state)))),
-                        Type::new(TypeInner::OpenT(tout.dupe())),
+                        collector.dupe(),
                     ));
-                    rec_flow(cx, &env.push_parts_marker(spread_id), trace, (t, &u))
+                    rec_flow(cx, &env.push_parts_marker(spread_id), trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::SpreadTupleType(
                     deref!(DestructorSpreadTupleTypeData {
@@ -1158,6 +1160,7 @@ pub(super) fn eval_destructor<'cx>(
                 Destructor::ReactCheckComponentConfig { props } => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
@@ -1165,25 +1168,29 @@ pub(super) fn eval_destructor<'cx>(
                         Box::new(object::Tool::ReactCheckComponentConfig {
                             props: props.clone(),
                         }),
-                        Type::new(TypeInner::OpenT(tout.dupe())),
+                        collector.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::RestType(options, t_prime) => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
                     let state = object::rest::State::One(t_prime.dupe());
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
                         Box::new(tool),
                         Box::new(object::Tool::Rest(Box::new((options.clone(), state)))),
-                        Type::new(TypeInner::OpenT(tout.dupe())),
+                        collector.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ExactType => {
                     use flow_typing_type::type_::object;
+                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1195,13 +1202,15 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::MakeExact),
-                                Type::new(TypeInner::OpenT(tout.dupe())),
+                                collector.dupe(),
                             )),
                         ),
-                    )
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ReadOnlyType => {
                     use flow_typing_type::type_::object;
+                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1213,10 +1222,11 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::ReadOnly),
-                                Type::new(TypeInner::OpenT(tout.dupe())),
+                                collector.dupe(),
                             )),
                         ),
-                    )
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ReactDRO(deref!(react_dro)) => {
                     let collector = TypeCollector::create();
@@ -1237,6 +1247,7 @@ pub(super) fn eval_destructor<'cx>(
                 }
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;
+                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1248,13 +1259,15 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::Partial),
-                                Type::new(TypeInner::OpenT(tout.dupe())),
+                                collector.dupe(),
                             )),
                         ),
-                    )
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::RequiredType => {
                     use flow_typing_type::type_::object;
+                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1266,10 +1279,11 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::Required),
-                                Type::new(TypeInner::OpenT(tout.dupe())),
+                                collector.dupe(),
                             )),
                         ),
-                    )
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ValuesType => {
                     let collector = TypeCollector::create();
@@ -1360,6 +1374,7 @@ pub(super) fn eval_destructor<'cx>(
                         _ => None,
                     };
                     use flow_typing_type::type_::object;
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
@@ -1371,9 +1386,10 @@ pub(super) fn eval_destructor<'cx>(
                             selected_keys_opt,
                             strictness_kind: *strictness_kind,
                         }))),
-                        Type::new(TypeInner::OpenT(tout.dupe())),
+                        collector.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::EnumType => {
                     let collector = TypeCollector::create();

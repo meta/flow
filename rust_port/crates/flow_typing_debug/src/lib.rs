@@ -1583,12 +1583,11 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             };
             p(cx, use_t, true, &extra)
         }
-        UseTInner::ObjKitT(use_op, _, resolve, tool, tout) => {
+        UseTInner::ObjKitT(use_op, _, resolve, tool, _) => {
             let extra = format!(
-                "{}, {}, {}",
+                "{}, {}",
                 string_of_use_op(use_op),
-                object_kit(tvars, resolve, tool),
-                kid(tvars, tout)
+                object_kit(tvars, resolve, tool)
             );
             p(cx, use_t, true, &extra)
         }

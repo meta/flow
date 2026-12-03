@@ -13,3 +13,4 @@ Foo as component( // error again due to bad ref
     bar: string,
     ref: ImNotARefSetter // ok: ref prop in component type can be arbitrary
 );
+const AnyComponent: component(...empty) = ({children}) => null; // ok
