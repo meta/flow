@@ -7202,15 +7202,26 @@ pub mod cjs_extract_named_exports_t_kit {
                     }),
                     statics.dupe(),
                 )?;
-                let bind = |t: &Type| {
-                    type_util::poly_type_of_tparam_list(
-                        poly::Id::generate_id(),
-                        poly.tparams_loc.dupe(),
-                        poly.tparams.dupe(),
-                        t.dupe(),
-                        poly.strictness_kind,
-                        poly.kind,
-                    )
+                // A static that mentions none of the class's type parameters, such as the class
+                // itself as a member of a namespace merged with it, is not polymorphic in them.
+                let bind = |cx: &mut Context<'cx>, t: &Type| {
+                    let free = crate::type_subst::free_var_finder(cx, None, t);
+                    if poly
+                        .tparams
+                        .iter()
+                        .any(|tparam| free.contains(&tparam.name))
+                    {
+                        type_util::poly_type_of_tparam_list(
+                            poly::Id::generate_id(),
+                            poly.tparams_loc.dupe(),
+                            poly.tparams.dupe(),
+                            t.dupe(),
+                            poly.strictness_kind,
+                            poly.kind,
+                        )
+                    } else {
+                        t.dupe()
+                    }
                 };
                 let named = cx
                     .find_exports(extracted.module_export_types.value_exports_tmap)
@@ -7221,8 +7232,8 @@ pub mod cjs_extract_named_exports_t_kit {
                             NamedSymbol::new(
                                 symbol.name_loc.dupe(),
                                 symbol.preferred_def_locs.clone(),
-                                bind(&symbol.type_),
-                                symbol.type_for_extends.as_ref().map(bind),
+                                bind(cx, &symbol.type_),
+                                symbol.type_for_extends.as_ref().map(|t| bind(cx, t)),
                             )
                             .with_optional(symbol.optional),
                         )

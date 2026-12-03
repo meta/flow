@@ -1,0 +1,17 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:9:16
+
+Cannot call `(new Local()).on` with `1` bound to `name` because `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:9:16
+   9| new Local().on(1); // ERROR
+                     ^ [1]
+
+References:
+   lib/modules.d.ts:5:39
+   5|         on<Name extends string>(name: EventNames<Events, Name>): this;
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 1 error
