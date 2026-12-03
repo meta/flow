@@ -235,7 +235,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                         }
                     }
                     // Ignore AnyTs for sketchy null checks; otherwise they'd always trigger the lint.
-                    TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => cur_checks,
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => cur_checks,
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
                         make_checks(cx, seen, cur_checks, loc, bound)
                     }
@@ -600,9 +600,7 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
         TypeInner::StringMappingT { .. } => TruthynessResult::ConstCondUnknown,
         TypeInner::NominalT { .. } => TruthynessResult::ConstCondUnknown,
         TypeInner::NamespaceT(_) => TruthynessResult::ConstCondUnknown,
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
-            TruthynessResult::ConstCondUnknown
-        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => TruthynessResult::ConstCondUnknown,
     }
 }
 
@@ -1083,8 +1081,8 @@ fn check_strict_comparison<'cx>(
                 info,
             };
             Ok(match (left_conc_t.deref(), right_conc_t.deref()) {
-                (TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_), _)
-                | (_, TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)) => None,
+                (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _)
+                | (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => None,
                 (TypeInner::DefT(_, d), _)
                     if matches!(d.deref(), DefTInner::VoidT | DefTInner::TsVoidT) =>
                 {
@@ -1356,7 +1354,7 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
                 rep.members_iter().all(|t| is_voidable(cx, seen_ids, t))
             }
             // trivially voidable
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => true,
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
             TypeInner::DefT(_, def_t) => matches!(
                 def_t.deref(),
                 DefTInner::VoidT

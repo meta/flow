@@ -1431,7 +1431,7 @@ mod type_converter {
         t: &Type,
     ) -> Result<ALocTy, Error> {
         match t.deref() {
-            TypeInner::OpenT(_) | TypeInner::ImplicitInstantiationTvar(_) => {
+            TypeInner::OpenT(_) | TypeInner::PlaceholderT(_) => {
                 type_ctor::<I>(env, state, id, type_with_alias_reason::<I>, t)
             }
             TypeInner::EvalT { .. } if should_eval_skip_aliases(env) => {
@@ -1511,9 +1511,7 @@ mod type_converter {
     ) -> Result<ALocTy, Error> {
         match t.deref() {
             TypeInner::OpenT(tvar) => constraint_node::<I>(env, state, id, tvar.id() as i32),
-            TypeInner::ImplicitInstantiationTvar(_) => {
-                Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Placeholder)))
-            }
+            TypeInner::PlaceholderT(_) => Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Placeholder))),
             TypeInner::GenericT(generic) => generic_t::<I>(env, state, generic, t),
             TypeInner::AnnotT(_, inner_t, _) => type__::<I>(env, state, id, inner_t),
             TypeInner::AnyT(reason, kind) => Ok(Arc::new(ty::Ty::Any(any_t(reason, kind)))),
@@ -3019,7 +3017,7 @@ mod type_converter {
                 );
             }
             match t.deref() {
-                TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+                TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                     type__::<I>(env, state, None, t)
                 }
                 TypeInner::DefT(_, def_t) => match def_t.deref() {

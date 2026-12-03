@@ -309,7 +309,7 @@ pub fn type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
 ) -> Acc {
     match &**t {
         TypeInner::OpenT(tvar) => visitor.tvar(cx, pole, acc, tvar.reason(), tvar.id()),
-        TypeInner::ImplicitInstantiationTvar(_) => acc,
+        TypeInner::PlaceholderT(_) => acc,
         TypeInner::DefT(_, def_t) => visitor.def_type(cx, pole, acc, def_t),
         TypeInner::FunProtoT(_) | TypeInner::ObjProtoT(_) | TypeInner::NullProtoT(_) => acc,
         TypeInner::EvalT {

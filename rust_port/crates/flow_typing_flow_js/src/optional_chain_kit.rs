@@ -187,7 +187,7 @@ fn run_on_concretized<'cx>(
     let useful = match l.deref() {
         TypeInner::AnyT(_, AnySource::AnyError(_)) => false,
         TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_)) => true,
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => true,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
         _ => false,
     };
     cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), useful);

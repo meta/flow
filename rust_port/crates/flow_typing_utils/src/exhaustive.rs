@@ -465,7 +465,7 @@ pub mod pattern_union_builder {
                 _ => {}
             },
             // Ignore any-typed patterns.
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => return None,
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => return None,
             _ => {}
         }
         if raise_errors {
@@ -1559,7 +1559,7 @@ fn is_object_subtype_of_inexhaustible(inexhaustible: &FlowVector<Type>) -> Optio
             DefTInner::MixedT(_) => Some(t.dupe()),
             _ => None,
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => Some(t.dupe()),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(t.dupe()),
         _ => None,
     })
 }

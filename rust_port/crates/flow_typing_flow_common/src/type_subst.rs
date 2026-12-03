@@ -108,7 +108,7 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
         t: &Type,
     ) -> FvAcc {
         match t.deref() {
-            TypeInner::ImplicitInstantiationTvar(_) => acc,
+            TypeInner::PlaceholderT(_) => acc,
             TypeInner::GenericT(deref!(GenericTData { name, .. })) if !acc.bound.contains(name) => {
                 acc.add_free(name);
                 // A synthetic generic also refers to the generics it was built from.
@@ -734,12 +734,11 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                     Some(Replacement::TypeSubst(param_t, _)) => {
                         self.change_id = true;
                         match (*placeholder_no_infer, *no_infer, &**param_t) {
-                            (true, true, TypeInner::ImplicitInstantiationTvar(data)) => cx
-                                .mk_placeholder(
-                                    reason_of_t(param_t).dupe(),
-                                    data.bound.dupe(),
-                                    false,
-                                ),
+                            (true, true, TypeInner::PlaceholderT(data)) => cx.mk_placeholder(
+                                reason_of_t(param_t).dupe(),
+                                data.bound.dupe(),
+                                false,
+                            ),
                             (true, true, _) => {
                                 let reason = reason_of_t(param_t);
                                 cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false)

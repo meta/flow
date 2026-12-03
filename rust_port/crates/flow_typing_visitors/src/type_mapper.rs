@@ -347,7 +347,7 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     t: Type,
 ) -> Type {
     match &*t {
-        TypeInner::ImplicitInstantiationTvar(_) => t,
+        TypeInner::PlaceholderT(_) => t,
         TypeInner::OpenT(tvar) => {
             let id_prime = mapper.tvar(cx, map_cx, tvar.reason(), tvar.id());
             if id_prime == tvar.id() {

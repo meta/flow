@@ -171,7 +171,7 @@ pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
         | TypeInner::UnionT(_, _)
         | TypeInner::KeysT(_, _)
         | TypeInner::AnyT(_, _)
-        | TypeInner::ImplicitInstantiationTvar(_) => None,
+        | TypeInner::PlaceholderT(_) => None,
     }
 }
 

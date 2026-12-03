@@ -1642,12 +1642,9 @@ fn unrelated_classes<'cx>(
 
 fn is_any<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) -> Result<bool, JobError> {
     let ts = concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
-    Ok(ts.iter().any(|t| {
-        matches!(
-            t.deref(),
-            TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_)
-        )
-    }))
+    Ok(ts
+        .iter()
+        .any(|t| matches!(t.deref(), TypeInner::AnyT(..) | TypeInner::PlaceholderT(_))))
 }
 
 /// Refines `t1` by the type guard `t2`. A member of `t1` that is an instance of a class unrelated
@@ -2183,10 +2180,7 @@ fn intersect_type_guard<'cx>(
 }
 
 fn is_any_t(t: &Type) -> bool {
-    matches!(
-        t.deref(),
-        TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_)
-    )
+    matches!(t.deref(), TypeInner::AnyT(..) | TypeInner::PlaceholderT(_))
 }
 
 fn is_bool_general_t(t: &Type) -> bool {
@@ -3179,7 +3173,7 @@ fn instanceof_test<'cx>(
         }
         (
             true,
-            TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_),
             InstanceofRhs::TypeOperand(right_t),
         ) if let TypeInner::DefT(class_reason, right_def) = right_t.deref()
             && let DefTInner::ClassT(a) = right_def.deref() =>

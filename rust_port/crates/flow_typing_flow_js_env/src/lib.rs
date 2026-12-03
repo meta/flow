@@ -31,7 +31,7 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
-use flow_typing_type::type_::ImplicitInstantiationTvarData;
+use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
@@ -161,7 +161,7 @@ pub struct FlowJsEnv {
     /// Whether placeholders are seen without their bounds, as TypeScript's
     /// restrictive instantiation sees type parameters when it decides that a
     /// conditional type definitely holds.
-    restrictive_frozen_tvars: bool,
+    restrictive_placeholders: bool,
     /// The bounds of the `infer` types of the conditional type being checked, by the id of the
     /// tvar that stands for each, as template literal types consult them (see
     /// `template_literal_type::flow_matched_placeholder`).
@@ -250,7 +250,7 @@ impl FlowJsEnv {
             instantiation_stack: self.instantiation_stack.dupe(),
             polymorphic_lower_stack: self.polymorphic_lower_stack.dupe(),
             implicit_instantiation: self.implicit_instantiation,
-            restrictive_frozen_tvars: self.restrictive_frozen_tvars,
+            restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
         }
     }
@@ -278,9 +278,9 @@ impl FlowJsEnv {
         }
     }
 
-    pub fn with_restrictive_frozen_tvars(&self) -> Self {
+    pub fn with_restrictive_placeholders(&self) -> Self {
         Self {
-            restrictive_frozen_tvars: true,
+            restrictive_placeholders: true,
             ..self.dupe()
         }
     }
@@ -288,15 +288,15 @@ impl FlowJsEnv {
     /// The same env, but seeing placeholders as `any`, as the check that a conditional type
     /// definitely fails does, even when that conditional type is evaluated inside a restrictive
     /// check.
-    pub fn without_restrictive_frozen_tvars(&self) -> Self {
+    pub fn without_restrictive_placeholders(&self) -> Self {
         Self {
-            restrictive_frozen_tvars: false,
+            restrictive_placeholders: false,
             ..self.dupe()
         }
     }
 
-    pub fn restrictive_frozen_tvars(&self) -> bool {
-        self.restrictive_frozen_tvars
+    pub fn restrictive_placeholders(&self) -> bool {
+        self.restrictive_placeholders
     }
 
     pub fn with_infer_type_bounds(&self, bounds: BTreeMap<u32, Type>) -> Self {
@@ -313,8 +313,8 @@ impl FlowJsEnv {
     }
 
     /// What a use sees a frozen tvar as.
-    pub fn frozen_tvar_bound(&self, tvar: &ImplicitInstantiationTvarData) -> Type {
-        if self.restrictive_frozen_tvars {
+    pub fn placeholder_bound(&self, tvar: &PlaceholderTData) -> Type {
+        if self.restrictive_placeholders {
             mixed_t::make(tvar.reason.dupe())
         } else {
             tvar.bound.dupe()
@@ -357,7 +357,7 @@ impl FlowJsEnv {
             })),
             polymorphic_lower_stack: self.polymorphic_lower_stack.dupe(),
             implicit_instantiation: self.implicit_instantiation,
-            restrictive_frozen_tvars: self.restrictive_frozen_tvars,
+            restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
         })
     }
@@ -465,7 +465,7 @@ impl FlowJsEnv {
             instantiation_stack: None,
             polymorphic_lower_stack: None,
             implicit_instantiation: self.implicit_instantiation,
-            restrictive_frozen_tvars: false,
+            restrictive_placeholders: false,
             infer_type_bounds: None,
         }
     }

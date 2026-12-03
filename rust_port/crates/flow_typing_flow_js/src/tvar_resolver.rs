@@ -102,7 +102,7 @@ where
 {
     fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, seen: Acc, t: &Type) -> Acc {
         match t.deref() {
-            TypeInner::ImplicitInstantiationTvar(_) => {
+            TypeInner::PlaceholderT(_) => {
                 let (seen_tvars, _) = seen;
                 (seen_tvars, true)
             }
@@ -256,7 +256,7 @@ impl TypeVisitor<Acc> for AbortableResolver {
             return seen;
         }
         match t.deref() {
-            TypeInner::ImplicitInstantiationTvar(_) => {
+            TypeInner::PlaceholderT(_) => {
                 let (seen_tvars, _) = seen;
                 (seen_tvars, true)
             }

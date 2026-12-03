@@ -684,7 +684,7 @@ fn pin_without_bounds<'cx>(
 /// A type parameter that a solve can't determine: a placeholder outside checking mode, and an
 /// `underconstrained-implicit-instantiation` error in checking mode. The placeholder is `reached`
 /// when a part of the operation reaches the type parameter (see
-/// `ImplicitInstantiationTvarData::reached`).
+/// `PlaceholderTData::reached`).
 fn underconstrained<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1180,7 +1180,7 @@ pub mod instantiation_solver {
         check_t: &Type,
         extends_t: &Type,
         true_t: &Type,
-        restrictive_frozen_tvars: bool,
+        restrictive_placeholders: bool,
     ) -> Result<Option<FlowOrdMap<SubstName, Type>>, FlowJsException> {
         let mut subst_map: FlowOrdMap<SubstName, Type> = match Vec1::try_from_vec(tparams.to_vec())
         {
@@ -1254,8 +1254,8 @@ pub mod instantiation_solver {
             &subst_map,
             extends_t.dupe(),
         );
-        let check_env = if restrictive_frozen_tvars {
-            env.with_restrictive_frozen_tvars()
+        let check_env = if restrictive_placeholders {
+            env.with_restrictive_placeholders()
         } else {
             env.dupe()
         };
@@ -2324,7 +2324,7 @@ pub mod kit {
 
                         match speculation_kit::try_singleton_throw_on_failure(
                             cx,
-                            &env.without_restrictive_frozen_tvars(),
+                            &env.without_restrictive_placeholders(),
                             trace,
                             any_check,
                             UseT::new(UseTInner::UseT(use_op.dupe(), any_extends)),

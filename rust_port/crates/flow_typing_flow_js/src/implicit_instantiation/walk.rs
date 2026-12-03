@@ -516,7 +516,7 @@ pub(super) fn is_value_literal(t: &Type) -> bool {
 }
 
 fn is_placeholder(t: &Type) -> bool {
-    matches!(t.deref(), TypeInner::ImplicitInstantiationTvar(_))
+    matches!(t.deref(), TypeInner::PlaceholderT(_))
 }
 
 /// Whether `l` and `u` are the same opaque type, which subtyping compares by its type arguments.
@@ -1436,7 +1436,7 @@ impl<'e> Walker<'e> {
         // TypeScript infers nothing from `NoInfer<T>` or from an outer type parameter without
         // inferences.
         let placeholders = [l, u].map(|t| match through_tvars(cx, t)?.deref() {
-            TypeInner::ImplicitInstantiationTvar(data) => Some(data.reached),
+            TypeInner::PlaceholderT(data) => Some(data.reached),
             _ => None,
         });
         if placeholders.iter().any(Option::is_some) {
@@ -8298,7 +8298,7 @@ fn solve_targs_in_snapshot<'cx>(
     let body = subst_markers_with_use_op(cx, Some(use_op.dupe()), &subst_map, poly_body);
     // The walk's speculative checks see a placeholder as any type, even within a check that sees
     // it as `mixed`, such as that of a conditional type whose extends type the walk evaluates.
-    let env = &env.without_restrictive_frozen_tvars();
+    let env = &env.without_restrictive_placeholders();
     let mut walker = Walker::new(
         env,
         preserve,

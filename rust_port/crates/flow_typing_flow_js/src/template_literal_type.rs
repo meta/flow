@@ -1364,7 +1364,7 @@ fn concrete_types_of_placeholder<'cx>(
             cx.find_constraints(tvar.id() as i32).1,
             Constraints::Unresolved(_)
         ),
-        TypeInner::ImplicitInstantiationTvar(_) => true,
+        TypeInner::PlaceholderT(_) => true,
         _ => false,
     };
     if unresolved {
@@ -1512,7 +1512,7 @@ fn placeholder_bound<'a, 'cx>(
     r: &'a Type,
 ) -> PlaceholderBound<'a> {
     let bound = match r.deref() {
-        TypeInner::ImplicitInstantiationTvar(tvar) => &tvar.bound,
+        TypeInner::PlaceholderT(tvar) => &tvar.bound,
         TypeInner::OpenT(tvar) => match env.infer_type_bound(tvar.id()) {
             Some(bound) => bound,
             None => {

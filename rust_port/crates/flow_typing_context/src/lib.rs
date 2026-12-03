@@ -2422,7 +2422,7 @@ impl<'a> Context<'a> {
     }
 
     /// A placeholder, for a type parameter that something reaches when `reached` (see
-    /// `ImplicitInstantiationTvarData::reached`).
+    /// `PlaceholderTData::reached`).
     pub fn mk_placeholder(&mut self, reason: Reason, bound: Type, reached: bool) -> Type {
         self.set_synthesis_produced_uncacheable_result();
         if reached {

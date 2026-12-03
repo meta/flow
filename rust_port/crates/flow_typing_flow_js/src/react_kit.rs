@@ -41,7 +41,6 @@ use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::HasOwnPropTData;
-use flow_typing_type::type_::ImplicitInstantiationTvarData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupKind;
@@ -53,6 +52,7 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
+use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ReactAbstractComponentTData;
@@ -524,9 +524,7 @@ fn props_to_tout<'cx>(
         }
         // Any and any specializations
         TypeInner::AnyT(reason, _)
-        | TypeInner::ImplicitInstantiationTvar(
-            deref!(ImplicitInstantiationTvarData { reason, .. }),
-        ) => {
+        | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
             FlowJs::rec_flow_t_with_env(
                 cx,
                 env,
@@ -924,9 +922,7 @@ pub(super) fn run_with_env<'cx>(
             },
             TypeInner::TemplateLiteralT { .. } => intrinsic_to_props(cx, &dropped),
             TypeInner::AnyT(reason, _)
-            | TypeInner::ImplicitInstantiationTvar(
-                deref!(ImplicitInstantiationTvarData { reason, .. }),
-            ) => {
+            | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
                 let any = flow_js_utils::any_result(&dropped, reason.dupe());
                 FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &any)?;
                 Ok(any)
@@ -1241,7 +1237,7 @@ pub(super) fn run_with_env<'cx>(
         )?;
         let synthesized_render = if !concrete_renders.is_empty()
             && concrete_renders.iter().all(|t| match t.deref() {
-                TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_) => true,
+                TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => true,
                 TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::RendersT(_)),
                 _ => false,
             }) {

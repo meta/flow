@@ -257,7 +257,7 @@ impl CoverageVisitor {
             | TypeInner::NominalT { .. }
             | TypeInner::ObjProtoT(_) => Kind::Checked,
             // Concrete uncovered constructors
-            TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_) => Kind::Any,
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => Kind::Any,
         }
     }
 

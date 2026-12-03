@@ -31,7 +31,6 @@ use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DictType;
-use flow_typing_type::type_::ImplicitInstantiationTvarData;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
@@ -39,6 +38,7 @@ use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
+use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ThisInstanceTData;
@@ -400,9 +400,9 @@ pub fn not_truthy<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             nominal_type,
         } => filter_opaque(&mut |t| not_truthy(cx, t), reason.dupe(), nominal_type),
         TypeInner::AnyT(r, _)
-        | TypeInner::ImplicitInstantiationTvar(
-            deref!(ImplicitInstantiationTvarData { reason: r, .. }),
-        ) => changed_result(empty_t::why(r.dupe())),
+        | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason: r, .. })) => {
+            changed_result(empty_t::why(r.dupe()))
+        }
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
             &not_truthy,
@@ -531,7 +531,7 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             DefTInner::VoidT | DefTInner::TsVoidT => unchanged_result(t),
             _ => changed_result(empty_t::why(r.dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -580,7 +580,7 @@ pub fn null_filter(t: Type) -> FilterResult {
             | DefTInner::MixedT(MixedFlavor::MixedNonVoid) => changed_result(null::why(r.dupe())),
             _ => changed_result(empty_t::why(r.dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => changed_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => changed_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -631,7 +631,7 @@ pub fn undefined(t: Type) -> FilterResult {
             | DefTInner::MixedT(MixedFlavor::MixedNonNull) => changed_result(void::why(r.dupe())),
             _ => changed_result(empty_t::why(r.dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -705,7 +705,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         TypeInner::TemplateLiteralT { quasis, types, .. } => {
             // `x === 'lit'` keeps the literal when it matches the template
             // shape, and empties only on certain mismatch. Placeholders that
@@ -787,7 +787,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -842,7 +842,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -884,7 +884,7 @@ pub fn true_(t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -932,7 +932,7 @@ pub fn false_(t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -1003,7 +1003,7 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RBoolean, loc),
                 DefT::new(DefTInner::BoolGeneralT),
@@ -1098,7 +1098,7 @@ pub fn string(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => {
             unchanged_result(t)
         }
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RString, loc),
                 DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -1160,7 +1160,7 @@ pub fn symbol(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::MixedT(_)) => {
             changed_result(symbol_t::why(mk_reason(VirtualReasonDesc::RSymbol, loc)))
         }
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(symbol_t::why(mk_reason(VirtualReasonDesc::RSymbol, loc)))
         }
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
@@ -1221,7 +1221,7 @@ pub fn number(loc: ALoc, t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RNumber, loc),
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
@@ -1315,7 +1315,7 @@ pub fn bigint(loc: ALoc, t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RBigInt, loc),
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
@@ -1423,7 +1423,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             | DefTInner::EnumObjectT { .. } => unchanged_result(t),
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -1433,7 +1433,7 @@ pub fn not_object(t: Type) -> FilterResult {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => {
             map_poly(&mut not_object, t)
         }
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(empty_t::why(reason_of_t(&t).dupe()))
         }
         TypeInner::DefT(_, d) => match d.deref() {
@@ -1468,7 +1468,7 @@ pub fn function_(t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -1478,7 +1478,7 @@ pub fn not_function(t: Type) -> FilterResult {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => {
             map_poly(&mut not_function, t)
         }
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(empty_t::why(reason_of_t(&t).dupe()))
         }
         TypeInner::DefT(_, d) => match d.deref() {
@@ -1518,14 +1518,14 @@ pub fn array(t: Type) -> FilterResult {
             DefTInner::ArrT(_) => unchanged_result(t),
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => unchanged_result(t),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
 
 pub fn not_array(t: Type) -> FilterResult {
     match t.deref() {
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(empty_t::why(reason_of_t(&t).dupe()))
         }
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::ArrT(_)) => {

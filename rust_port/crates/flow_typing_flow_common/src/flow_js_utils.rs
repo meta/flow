@@ -563,10 +563,7 @@ pub fn collect_prototype_t<'cx>(
                     // As in TypeScript, a `prototype` of type `any` says nothing
                     // about the instance.
                     if concretize(cx, &prototype)?.iter().all(|t| {
-                        matches!(
-                            t.deref(),
-                            TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_)
-                        )
+                        matches!(t.deref(), TypeInner::AnyT(..) | TypeInner::PlaceholderT(_))
                     }) {
                         return Ok(None);
                     }
@@ -762,12 +759,10 @@ fn intersection_members<'cx>(
     for alternatives in members {
         // As in TypeScript, `any`, or a union with `any` among its alternatives, makes the
         // whole intersection `any`.
-        if let Some(any) = alternatives.iter().find(|t| {
-            matches!(
-                t.deref(),
-                TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_)
-            )
-        }) {
+        if let Some(any) = alternatives
+            .iter()
+            .find(|t| matches!(t.deref(), TypeInner::AnyT(..) | TypeInner::PlaceholderT(_)))
+        {
             return Ok(IntersectionMembers::Any(any.dupe()));
         }
         match alternatives.as_slice() {
@@ -1614,7 +1609,7 @@ pub mod invalid_cyclic_type_validation {
                 | TypeInner::TemplateLiteralT { .. }
                 | TypeInner::StringMappingT { .. }
                 | TypeInner::OpenT(_)
-                | TypeInner::ImplicitInstantiationTvar(_)
+                | TypeInner::PlaceholderT(_)
                 | TypeInner::IntersectionT(_, _)
                 | TypeInner::UnionT(_, _)
                 | TypeInner::KeysT(_, _)
@@ -1879,7 +1874,7 @@ pub fn object_like(t: &Type) -> bool {
         TypeInner::ThisInstanceT(..) => true,
         TypeInner::ObjProtoT(_) => true,
         TypeInner::FunProtoT(_) => true,
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => true,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
         _ => function_like(t),
     }
 }
@@ -1902,7 +1897,7 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
         | UseTInner::GetElemT(..) => true,
         UseTInner::UseT(_, t) => matches!(
             t.deref(),
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
         ),
         _ => false,
     }
@@ -1914,7 +1909,7 @@ pub fn function_like_op(u: &UseT) -> bool {
         UseTInner::ConstructorT(..) => true,
         UseTInner::UseT(_, t) => matches!(
             t.deref(),
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
         ),
         _ => object_like_op(u),
     }
@@ -2014,12 +2009,10 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             let seen = acc?;
             match t.deref() {
-                TypeInner::ImplicitInstantiationTvar(data)
-                    if !self.reached_only || data.reached =>
-                {
+                TypeInner::PlaceholderT(data) if !self.reached_only || data.reached => {
                     Err(TvarVisitorResult::EncounteredPlaceholderType)
                 }
-                TypeInner::ImplicitInstantiationTvar(_) => Ok(seen),
+                TypeInner::PlaceholderT(_) => Ok(seen),
                 _ if let Some(node) = type_util::constraint_node_id(t) => {
                     self.constraint_node(cx, pole, Ok(seen), node.id())
                 }
@@ -2060,7 +2053,7 @@ pub mod tvar_visitors {
     }
 
     /// Whether `t` has a placeholder for a reached type parameter (see
-    /// `ImplicitInstantiationTvarData::reached`).
+    /// `PlaceholderTData::reached`).
     pub fn has_reached_placeholders(cx: &mut Context<'_>, t: &Type) -> bool {
         let mut visitor = HasPlaceholdersVisitor { reached_only: true };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
@@ -2181,9 +2174,7 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             let seen = acc?;
             match t.deref() {
-                TypeInner::ImplicitInstantiationTvar(_) => {
-                    Err(TvarVisitorResult::EncounteredPlaceholderType)
-                }
+                TypeInner::PlaceholderT(_) => Err(TvarVisitorResult::EncounteredPlaceholderType),
                 _ if let Some(node) = type_util::constraint_node_id(t) => {
                     self.constraint_node(cx, pole, Ok(seen), node.id())
                 }
@@ -3664,9 +3655,7 @@ pub fn quick_error_fun_as_obj<'cx>(
             DefTInner::MixedT(_) => Some(PropertiesMap::new()),
             _ => None,
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
-            Some(PropertiesMap::new())
-        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(PropertiesMap::new()),
         _ => None,
     };
 
@@ -5082,7 +5071,7 @@ pub mod value_to_type_reference_transform {
     use flow_typing_flow_js_env::FlowJsEnv;
     use flow_typing_type::type_::AnyErrorKind;
     use flow_typing_type::type_::DefTInner;
-    use flow_typing_type::type_::ImplicitInstantiationTvarData;
+    use flow_typing_type::type_::PlaceholderTData;
     use flow_typing_type::type_::PolyTData;
     use flow_typing_type::type_::ThisInstanceTData;
     use flow_typing_type::type_::Type;
@@ -5406,9 +5395,7 @@ pub mod value_to_type_reference_transform {
             // Short-circut as we already error on the unresolved name.
             TypeInner::AnyT(_, AnySource::AnyError(_)) => Ok(t),
             TypeInner::AnyT(r, _)
-            | TypeInner::ImplicitInstantiationTvar(
-                deref!(ImplicitInstantiationTvarData { reason: r, .. }),
-            ) => {
+            | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason: r, .. })) => {
                 add_annot_output(
                     cx,
                     env,
@@ -5676,7 +5663,7 @@ pub mod import_type_t_kit {
             },
 
             TypeInner::NamespaceT(_) => Some(t.dupe()),
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => Some(t.dupe()),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(t.dupe()),
             _ => None,
         }
     }
@@ -6893,7 +6880,7 @@ pub mod assert_export_is_type_t_kit {
                 _ => false,
             },
             TypeInner::NamespaceT { .. } => true,
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => true,
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
             _ => false,
         }
     }
@@ -7337,7 +7324,7 @@ pub mod cjs_extract_named_exports_t_kit {
                     })
             }
             // If the module is exporting any or Object, then we allow any named import.
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 let mut module_export_types = local_module.module_export_types.clone();
                 module_export_types.has_every_named_export = true;
                 Ok(ModuleType::new(ModuleTypeInner {
@@ -9135,7 +9122,7 @@ pub mod get_prop_t_kit {
                                 )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
-                    TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => F::return_(
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => F::return_(
                         cx,
                         env,
                         unknown_use(),
@@ -10010,7 +9997,7 @@ pub fn any_result(l: &Type, reason: Reason) -> Type {
     use flow_typing_type::type_::placeholder_t;
     match l.deref() {
         TypeInner::AnyT(_, src) => any_t::why(*src, reason),
-        TypeInner::ImplicitInstantiationTvar(data) => {
+        TypeInner::PlaceholderT(data) => {
             placeholder_t::like(data, reason.dupe(), mixed_t::why(reason))
         }
         _ => placeholder_t::why(reason.dupe(), mixed_t::why(reason)),
@@ -10023,7 +10010,7 @@ pub fn untyped_any_result(l: &Type, reason: Reason) -> Type {
     use flow_typing_type::type_::mixed_t;
     use flow_typing_type::type_::placeholder_t;
     match l.deref() {
-        TypeInner::ImplicitInstantiationTvar(data) => {
+        TypeInner::PlaceholderT(data) => {
             placeholder_t::like(data, reason.dupe(), mixed_t::why(reason))
         }
         _ => any_t::untyped(reason),
@@ -10184,7 +10171,7 @@ pub fn flow_unary_arith<'cx>(
         {
             Ok(bigint_module_t::why(reason))
         }
-        (_, TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)) => {
+        (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => {
             Ok(untyped_any_result(l, reason))
         }
         (_, _) => {
@@ -10213,12 +10200,8 @@ pub fn flow_arith<'cx>(
     let op = kind.1;
 
     match (l.deref(), r.deref()) {
-        (TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_), _) => {
-            Ok(any_result(l, reason))
-        }
-        (_, TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)) => {
-            Ok(any_result(r, reason))
-        }
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _) => Ok(any_result(l, reason)),
+        (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => Ok(any_result(r, reason)),
         // empty <> _ , _ <> empty
         (TypeInner::DefT(_, def_t), _) if matches!(def_t.deref(), DefTInner::EmptyT) => {
             Ok(empty_t::why(reason))

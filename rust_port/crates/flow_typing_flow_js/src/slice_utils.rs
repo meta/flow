@@ -3164,7 +3164,7 @@ fn resolve_with_env<'cx, A>(
             });
         }
         // Propagate any.
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             return return_(cx, use_op, flow_js_utils::any_result(&t, reason.dupe()));
         }
         _ => {}
@@ -3371,7 +3371,7 @@ pub fn super_<'cx, A>(
         TypeInner::AnyT(_, src) => {
             return_(cx, use_op, Type::new(TypeInner::AnyT(reason.dupe(), *src)))
         }
-        TypeInner::ImplicitInstantiationTvar(_) => {
+        TypeInner::PlaceholderT(_) => {
             return_(cx, use_op, flow_js_utils::any_result(t, reason.dupe()))
         }
         _ => finish(cx, use_op, acc, pending),

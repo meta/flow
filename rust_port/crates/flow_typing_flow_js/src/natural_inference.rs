@@ -724,7 +724,7 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
                 }
             }
             TypeInner::OpenT(_)
-            | TypeInner::ImplicitInstantiationTvar(_)
+            | TypeInner::PlaceholderT(_)
             | TypeInner::DefT(..)
             | TypeInner::ThisInstanceT(..)
             | TypeInner::ThisTypeAppT(..)

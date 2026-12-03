@@ -1113,7 +1113,7 @@ fn maybe_predicate_function<'cx>(
 
     fn on_ground(t: &Type, assertion: bool) -> bool {
         match t.deref() {
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => false,
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => false,
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::FunT(_, fun_t) => matches_position(fun_t, assertion),
                 DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => match t_out.deref() {

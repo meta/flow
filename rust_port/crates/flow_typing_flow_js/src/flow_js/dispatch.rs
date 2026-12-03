@@ -295,7 +295,7 @@ fn strict_computed_lookup_failed<'cx>(
                 ))),
             )?;
         }
-        AnyT(_, _) | ImplicitInstantiationTvar(_) => {
+        AnyT(_, _) | PlaceholderT(_) => {
             let p = PropertyType::OrdinaryField {
                 type_: flow_js_utils::untyped_any_result(elem_t, reason_op.dupe()),
                 polarity: Polarity::Neutral,
@@ -861,8 +861,8 @@ fn __flow_impl<'cx>(
             handle_bounded(cx, env, trace, reason, &bound, &bounded_id, u)?
         }
         // No solve infers a placeholder.
-        ImplicitInstantiationTvar(data @ deref!(ImplicitInstantiationTvarData { .. })) => {
-            handle_frozen_tvar(cx, env, trace, l, data, u)?
+        PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
+            handle_placeholder(cx, env, trace, l, data, u)?
         }
         _ => false,
     } {
@@ -873,9 +873,7 @@ fn __flow_impl<'cx>(
         UseT(use_op, any @ deref!(AnyT(_, _))) => {
             any_propagated_use(cx, env, trace, use_op, any, l)?
         }
-        UseT(use_op, any @ deref!(ImplicitInstantiationTvar(_)))
-            if !env.restrictive_frozen_tvars() =>
-        {
+        UseT(use_op, any @ deref!(PlaceholderT(_))) if !env.restrictive_placeholders() => {
             any_propagated_use(cx, env, trace, use_op, any, l)?
         }
         _ => false,
@@ -1106,16 +1104,11 @@ fn __flow_impl<'cx>(
         // into it.
         (
             _,
-            UseT(
-                use_op,
-                placeholder @ deref!(ImplicitInstantiationTvar(deref!(
-                    ImplicitInstantiationTvarData { id, .. }
-                ))),
-            ),
-        ) if env.restrictive_frozen_tvars() => {
+            UseT(use_op, placeholder @ deref!(PlaceholderT(deref!(PlaceholderTData { id, .. })))),
+        ) if env.restrictive_placeholders() => {
             if !matches!(
                 l.deref(),
-                ImplicitInstantiationTvar(deref!(ImplicitInstantiationTvarData {
+                PlaceholderT(deref!(PlaceholderTData {
                     id: lower_id,
                     ..
                 })) if lower_id == id
@@ -3183,7 +3176,7 @@ fn __flow_impl<'cx>(
         }
         // AnyT has every prop
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             HasOwnPropT(
                 deref!(HasOwnPropTData {
                     use_op: _,
@@ -3253,7 +3246,7 @@ fn __flow_impl<'cx>(
         }
         // keyof any -> any: any in any out.
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             GetKeysT {
                 reason: reason_op,
                 t_out: keys,
@@ -3297,7 +3290,7 @@ fn __flow_impl<'cx>(
             t_out.add(type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t));
         }
         // Any will always be ok
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetValuesT(reason, values)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetValuesT(reason, values)) => {
             values.add(flow_js_utils::any_result(l, reason.dupe()));
         }
 
@@ -3325,7 +3318,7 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&mixed, result))?;
         }
         // Any will always be ok
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetDictValuesT(reason, result)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetDictValuesT(reason, result)) => {
             let any = flow_js_utils::any_result(l, reason.dupe());
             rec_flow(cx, env, trace, (&any, result))?;
         }
@@ -4303,7 +4296,7 @@ fn __flow_impl<'cx>(
         // any Iterable can be spread, and `Object` is the any type that covers
         // iterable objects.
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             ResolveSpreadT(
                 deref!(ResolveSpreadTData {
                     use_op,
@@ -5091,7 +5084,7 @@ fn __flow_impl<'cx>(
             );
             collector.add(poly_t);
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), MixinT(r, collector)) => {
+        (AnyT(_, _) | PlaceholderT(_), MixinT(r, collector)) => {
             let any = flow_js_utils::any_result(l, r.dupe());
             collector.add(any);
         }
@@ -5359,7 +5352,7 @@ fn __flow_impl<'cx>(
             specialize_constructor(cx, env, trace, l, use_op, u, upper.as_deref())?;
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             SpecializeT(
                 deref!(SpecializeTData {
                     use_op: _,
@@ -5427,7 +5420,7 @@ fn __flow_impl<'cx>(
         (DefT(_, deref!(InstanceT(_))), ThisSpecializeT(r, this, k)) => {
             this_specialize_constructor(cx, env, trace, l, r, this, k)?;
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), ThisSpecializeT(r, _, k)) => {
+        (AnyT(_, _) | PlaceholderT(_), ThisSpecializeT(r, _, k)) => {
             continue_repos(cx, env, trace, r, false, l, k)?;
         }
         (
@@ -6299,7 +6292,7 @@ fn __flow_impl<'cx>(
             t2.add(repos_t1);
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             CallT(
                 deref!(CallTData {
                     call_action: deref!(CallAction::ConcretizeCallee(tout)),
@@ -6310,7 +6303,7 @@ fn __flow_impl<'cx>(
             tout.add(l.dupe());
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             CallT(
                 deref!(CallTData {
                     use_op,
@@ -6420,7 +6413,7 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), ObjTestProtoT(reason_op, u_inner)) => {
+        (AnyT(_, _) | PlaceholderT(_), ObjTestProtoT(reason_op, u_inner)) => {
             let any = flow_js_utils::any_result(l, reason_op.dupe());
             u_inner.add(any);
         }
@@ -6714,7 +6707,7 @@ fn __flow_impl<'cx>(
             for ret_t in
                 helpers::possible_concrete_types_for_constructor_return(cx, env, reason_op, &ret)?
             {
-                if let AnyT(_, _) | ImplicitInstantiationTvar(_) = ret_t.deref() {
+                if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
                     t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
                 } else {
                     let ret_or_this = if flow_js_utils::object_like(&ret_t) {
@@ -6733,7 +6726,7 @@ fn __flow_impl<'cx>(
                 }
             }
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), ConstructorT(deref!(ctor_data))) => {
+        (AnyT(_, _) | PlaceholderT(_), ConstructorT(deref!(ctor_data))) => {
             let any_op = flow_js_utils::untyped_any_result(l, ctor_data.reason.dupe());
             // An untyped receiver can't do anything with type args
             call_args_iter(
@@ -6843,7 +6836,7 @@ fn __flow_impl<'cx>(
         // Since we don't know the signature of a method on AnyT, assume every
         // parameter is an AnyT.
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             MethodT(
                 deref!(MethodTData {
                     use_op: _,
@@ -6859,7 +6852,7 @@ fn __flow_impl<'cx>(
             prop_t.add(any);
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             PrivateMethodT(
                 deref!(pm_data @ PrivateMethodTData {
                     method_action: deref!(MethodAction::NoMethodAction(prop_t)),
@@ -6871,7 +6864,7 @@ fn __flow_impl<'cx>(
             prop_t.add(any);
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             MethodT(
                 deref!(MethodTData {
                     use_op,
@@ -6908,7 +6901,7 @@ fn __flow_impl<'cx>(
             methodcalltype.meth_tout.add(any);
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             PrivateMethodT(
                 deref!(pm_data @ PrivateMethodTData {
                     method_action:
@@ -6943,7 +6936,7 @@ fn __flow_impl<'cx>(
             methodcalltype.meth_tout.add(any);
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             MethodT(
                 deref!(MethodTData {
                     use_op,
@@ -6967,7 +6960,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             PrivateMethodT(
                 deref!(pm_data @ PrivateMethodTData {
                     method_action: deref!(chain @ MethodAction::ChainM(..)),
@@ -7011,7 +7004,7 @@ fn __flow_impl<'cx>(
                 collector.add(static_);
             }
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetStaticsT(reason_op, collector)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetStaticsT(reason_op, collector)) => {
             collector.add(flow_js_utils::any_result(l, reason_op.dupe()));
         }
         (ObjProtoT(_), GetStaticsT(reason_op, collector)) => {
@@ -7073,7 +7066,7 @@ fn __flow_impl<'cx>(
             let proto = Type::new(ObjProtoT(reason.dupe().reposition(reason_op.loc().dupe())));
             t.add(proto);
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetProtoT(reason_op, t)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetProtoT(reason_op, t)) => {
             let proto = flow_js_utils::untyped_any_result(l, reason_op.dupe());
             t.add(proto);
         }
@@ -7701,7 +7694,7 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), ObjRestT(reason, _, t, _, _)) => {
+        (AnyT(_, _) | PlaceholderT(_), ObjRestT(reason, _, t, _, _)) => {
             t.add(flow_js_utils::any_result(l, reason.dupe()));
         }
         (ObjProtoT(_), ObjRestT(reason, _, t, _, literal)) => {
@@ -7821,7 +7814,7 @@ fn __flow_impl<'cx>(
             }
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             LookupT(
                 deref!(LookupTData {
                     reason: reason_op,
@@ -7912,10 +7905,7 @@ fn __flow_impl<'cx>(
         }
 
         // Since we don't know the type of the prop, use AnyT.
-        (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
-            SetPropT(use_op, reason_op, _, _, _, t, prop_t),
-        ) => {
+        (AnyT(_, _) | PlaceholderT(_), SetPropT(use_op, reason_op, _, _, _, t, prop_t)) => {
             let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
             if let Some(prop_t) = prop_t {
                 prop_t.add(any.dupe());
@@ -7955,14 +7945,14 @@ fn __flow_impl<'cx>(
                 access_strictness_kind,
             )?(cx, data.tout.dupe())?;
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetPropT(deref!(data))) => {
+        (AnyT(_, _) | PlaceholderT(_), GetPropT(deref!(data))) => {
             if let Some(id) = data.id {
                 cx.test_prop_hit(id);
             }
             data.tout
                 .add(flow_js_utils::untyped_any_result(l, data.reason.dupe()));
         }
-        (AnyT(_, _) | ImplicitInstantiationTvar(_), GetPrivatePropT(deref!(gpp_data))) => {
+        (AnyT(_, _) | PlaceholderT(_), GetPrivatePropT(deref!(gpp_data))) => {
             gpp_data
                 .tout
                 .add(flow_js_utils::untyped_any_result(l, gpp_data.reason.dupe()));
@@ -8096,7 +8086,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             SetElemT(
                 deref!(SetElemTData {
                     use_op,
@@ -8164,7 +8154,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             GetElemT(
                 deref!(GetElemTData {
                     use_op,
@@ -8229,7 +8219,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             CallElemT(
                 deref!(CallElemTData {
                     use_op,
@@ -8340,7 +8330,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
-                    obj: obj @ deref!(AnyT(_, _) | ImplicitInstantiationTvar(_)),
+                    obj: obj @ deref!(AnyT(_, _) | PlaceholderT(_)),
                     action,
                 }),
             ),
@@ -8362,7 +8352,7 @@ fn __flow_impl<'cx>(
         // a source of unsoundness, so that's ok. `tup[(0: any)] = 123` should not
         // error when `tup[0] = 123` does not.
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             ElemT(
                 deref!(ElemTData {
                     use_op,
@@ -8660,17 +8650,14 @@ fn __flow_impl<'cx>(
             ));
             tout.add(a);
         }
-        (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
-            ArrRestT(deref!(ArrRestTData { reason, tout, .. })),
-        ) => {
+        (AnyT(_, _) | PlaceholderT(_), ArrRestT(deref!(ArrRestTData { reason, tout, .. }))) => {
             tout.add(flow_js_utils::any_result(l, reason.dupe()));
         }
         // **************************************************
         // * function types can be mapped over a structure  *
         // **************************************************
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             MapTypeT(
                 deref!(MapTypeTData {
                     use_op: _,
@@ -10446,8 +10433,8 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&repos, u))?;
         }
         // A restrictive check sees a placeholder as `mixed`.
-        (ImplicitInstantiationTvar(data), _) if env.restrictive_frozen_tvars() => {
-            rec_flow(cx, env, trace, (&env.frozen_tvar_bound(data), u))?;
+        (PlaceholderT(data), _) if env.restrictive_placeholders() => {
+            rec_flow(cx, env, trace, (&env.placeholder_bound(data), u))?;
         }
         (
             _,
@@ -11047,7 +11034,7 @@ fn __flow_impl<'cx>(
             }
         }
         (
-            AnyT(_, _) | ImplicitInstantiationTvar(_),
+            AnyT(_, _) | PlaceholderT(_),
             ExtendsUseT(
                 deref!(ExtendsUseTData {
                     use_op,

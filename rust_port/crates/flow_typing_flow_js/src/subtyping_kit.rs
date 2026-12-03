@@ -4862,7 +4862,7 @@ pub fn rec_sub_t<'cx>(
                         match cx.find_constraints(node.id()).1 {
                             Constraints::Resolved(_) | Constraints::FullyResolved(_) => false,
                             Constraints::Unresolved(_) => {
-                                matches!(t.deref(), ImplicitInstantiationTvar(_))
+                                matches!(t.deref(), PlaceholderT(_))
                             }
                         }
                     } else {
@@ -7019,7 +7019,7 @@ pub fn rec_sub_t<'cx>(
         (
             DefT(reason, deref!(FunT(static_, _))),
             AnyT(_, _)
-            | ImplicitInstantiationTvar(_),
+            | PlaceholderT(_),
         ) => {
             FlowJs::rec_flow_with_env(
                 cx, env,
@@ -7040,7 +7040,7 @@ pub fn rec_sub_t<'cx>(
             DefT(reason, deref!(ClassT(instance))),
             DefT(_, deref!(ObjT(_)))
             | AnyT(_, _)
-            | ImplicitInstantiationTvar(_),
+            | PlaceholderT(_),
         ) => {
             let collector = TypeCollector::create();
             FlowJs::rec_flow_with_env(
@@ -7304,9 +7304,9 @@ pub fn rec_sub_t<'cx>(
             flow_as_bound(cx, env, trace, use_op, l, reason, bound, u)
         }
         // A restrictive check sees a placeholder as `mixed`.
-        (ImplicitInstantiationTvar(data), _) if env.restrictive_frozen_tvars() =>
+        (PlaceholderT(data), _) if env.restrictive_placeholders() =>
         {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &env.frozen_tvar_bound(data), u)
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &env.placeholder_bound(data), u)
         }
         (_, GenericT(deref!(GenericTData { reason, .. }))) => {
             let bot = Type::new(DefT(

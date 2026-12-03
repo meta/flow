@@ -61,7 +61,6 @@ use crate::type_::GetEnumTData;
 use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
 use crate::type_::HasOwnPropTData;
-use crate::type_::ImplicitInstantiationTvarData;
 use crate::type_::IndexedTypeAccessData;
 use crate::type_::IndexerKeyCompatibilityData;
 use crate::type_::InitFieldData;
@@ -73,6 +72,7 @@ use crate::type_::MethodTData;
 use crate::type_::MixedFlavor;
 use crate::type_::OpaqueTypeCustomErrorCompatibilityData;
 use crate::type_::OptionalIndexedAccessTData;
+use crate::type_::PlaceholderTData;
 use crate::type_::PolyTData;
 use crate::type_::PolyTKind;
 use crate::type_::PositiveTypeGuardConsistencyData;
@@ -124,7 +124,7 @@ pub fn reason_of_t(t: &Type) -> &Reason {
         TypeInner::DefT(reason, _) => reason,
         TypeInner::EvalT { defer_use_t, .. } => reason_of_defer_use_t(defer_use_t),
         TypeInner::GenericT(deref!(GenericTData { reason, .. })) => reason,
-        TypeInner::ImplicitInstantiationTvar(data) => &data.reason,
+        TypeInner::PlaceholderT(data) => &data.reason,
         TypeInner::FunProtoT(reason) => reason,
         TypeInner::KeysT(reason, _) => reason,
         TypeInner::TemplateLiteralT { reason, .. } => reason,
@@ -270,23 +270,19 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
             no_infer: *no_infer,
             id: id.clone(),
         }))),
-        TypeInner::ImplicitInstantiationTvar(
-            deref!(ImplicitInstantiationTvarData {
+        TypeInner::PlaceholderT(
+            deref!(PlaceholderTData {
                 reason,
-                name,
                 bound,
                 id,
                 reached,
             }),
-        ) => Type::new(TypeInner::ImplicitInstantiationTvar(Box::new(
-            ImplicitInstantiationTvarData {
-                reason: f(reason.dupe()),
-                name: name.dupe(),
-                bound: bound.dupe(),
-                id: *id,
-                reached: *reached,
-            },
-        ))),
+        ) => Type::new(TypeInner::PlaceholderT(Box::new(PlaceholderTData {
+            reason: f(reason.dupe()),
+            bound: bound.dupe(),
+            id: *id,
+            reached: *reached,
+        }))),
         TypeInner::FunProtoT(reason) => Type::new(TypeInner::FunProtoT(f(reason.dupe()))),
         TypeInner::KeysT(reason, inner_t) => {
             Type::new(TypeInner::KeysT(f(reason.dupe()), inner_t.dupe()))
@@ -2047,8 +2043,8 @@ where
     use crate::type_::Literal;
 
     match (l.deref(), u.deref()) {
-        (TypeInner::OpenT(_) | TypeInner::ImplicitInstantiationTvar(_), _)
-        | (_, TypeInner::OpenT(_) | TypeInner::ImplicitInstantiationTvar(_))
+        (TypeInner::OpenT(_) | TypeInner::PlaceholderT(_), _)
+        | (_, TypeInner::OpenT(_) | TypeInner::PlaceholderT(_))
         | (TypeInner::UnionT(_, _), _) => false,
 
         (TypeInner::DefT(_, l_def), TypeInner::DefT(_, u_def))

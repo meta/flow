@@ -210,9 +210,8 @@ pub struct GenericTData {
 /// evidence. Every other use sees it as its permissive instantiation, and what a use computes
 /// from it is a placeholder too.
 /// Type visitors and mappers intentionally treat this node as atomic and do not traverse `bound`.
-pub struct ImplicitInstantiationTvarData {
+pub struct PlaceholderTData {
     pub reason: Reason,
-    pub name: SubstName,
     pub bound: Type,
     pub id: i32,
     /// Whether it stands for a type parameter that a part of an operation reaches but that the
@@ -269,7 +268,7 @@ pub enum TypeInner {
     },
     /// bound type variable
     GenericT(Box<GenericTData>),
-    ImplicitInstantiationTvar(Box<ImplicitInstantiationTvarData>),
+    PlaceholderT(Box<PlaceholderTData>),
     /// this-abstracted instance. If `is_this` is true, then this literally comes from
     /// `this` as an annotation or expression, and should be fixed to an internal
     /// view of the class, which is a generic whose upper bound is the class.
@@ -12283,26 +12282,23 @@ pub mod placeholder_t {
     }
 
     /// A placeholder for a type parameter that a part of an operation reaches but that the solve
-    /// can't decide (see `ImplicitInstantiationTvarData::reached`).
+    /// can't decide (see `PlaceholderTData::reached`).
     pub fn reached(reason: Reason, bound: Type) -> Type {
         make(reason, bound, true)
     }
 
     /// A placeholder of the kind of `like`.
-    pub fn like(like: &ImplicitInstantiationTvarData, reason: Reason, bound: Type) -> Type {
+    pub fn like(like: &PlaceholderTData, reason: Reason, bound: Type) -> Type {
         make(reason, bound, like.reached)
     }
 
     fn make(reason: Reason, bound: Type, reached: bool) -> Type {
-        Type::new(TypeInner::ImplicitInstantiationTvar(Box::new(
-            ImplicitInstantiationTvarData {
-                reason: reason.replace_desc(None),
-                name: SubstName::name("placeholder".into()),
-                bound,
-                id: flow_common::reason::mk_id() as i32,
-                reached,
-            },
-        )))
+        Type::new(TypeInner::PlaceholderT(Box::new(PlaceholderTData {
+            reason: reason.replace_desc(None),
+            bound,
+            id: flow_common::reason::mk_id() as i32,
+            reached,
+        })))
     }
 }
 
@@ -12780,7 +12776,7 @@ pub fn string_of_ctor(t: &Type) -> &'static str {
         TypeInner::EvalT { .. } => "EvalT",
         TypeInner::FunProtoT(_) => "FunProtoT",
         TypeInner::GenericT(..) => "GenericT",
-        TypeInner::ImplicitInstantiationTvar(..) => "ImplicitInstantiationTvar",
+        TypeInner::PlaceholderT(..) => "PlaceholderT",
         TypeInner::KeysT(_, _) => "KeysT",
         TypeInner::TemplateLiteralT { .. } => "TemplateLiteralT",
         TypeInner::StringMappingT { .. } => "StringMappingT",
@@ -13223,7 +13219,7 @@ pub fn ro_of_arrtype(arrtype: &ArrType) -> flow_typing_generics::array_spread::R
 
 pub fn annot(in_implicit_instantiation: bool, use_desc: bool, t: &Type) -> Type {
     match &**t {
-        TypeInner::ImplicitInstantiationTvar(_) if in_implicit_instantiation => t.dupe(),
+        TypeInner::PlaceholderT(_) if in_implicit_instantiation => t.dupe(),
         TypeInner::OpenT(Tvar(reason, _)) => Type(Rc::new(TypeInner::AnnotT(
             reason.dupe(),
             t.dupe(),

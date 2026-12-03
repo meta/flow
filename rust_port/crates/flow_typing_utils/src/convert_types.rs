@@ -808,9 +808,7 @@ fn type_to_json_uncached<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type
                 ),
             ],
         ),
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => {
-            json_with_type("Any", vec![])
-        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => json_with_type("Any", vec![]),
         TypeInner::TemplateLiteralT {
             reason: _,
             from_annot: _,

@@ -527,7 +527,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
             let extra = tvar(tvars, tv.id() as i32);
             p(cx, t, true, &extra)
         }
-        TypeInner::ImplicitInstantiationTvar(_) => p(cx, t, true, "Placeholder"),
+        TypeInner::PlaceholderT(_) => p(cx, t, true, "Placeholder"),
         TypeInner::DefT(_, def) => match def.deref() {
             DefTInner::NumGeneralT(lit) => {
                 let extra = match lit {

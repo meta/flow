@@ -35,8 +35,8 @@ use flow_typing_type::type_::Flags;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::ImplicitInstantiationTvarData;
 use flow_typing_type::type_::ObjKind;
+use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
@@ -563,8 +563,8 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
             )),
         },
         (TypeInner::ObjProtoT(_), TypeInner::ObjProtoT(_)) => t2,
-        (TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_), _) => t2,
-        (_, TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)) => t1,
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _) => t2,
+        (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => t1,
         (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::EmptyT) => t2,
         (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::EmptyT) => t1,
         (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::MixedT(_)) => t2,
@@ -650,7 +650,7 @@ fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>
             DefTInner::TypeT(_, inner_t)
                 if matches!(
                     inner_t.deref(),
-                    TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
                 ) =>
             {
                 t
@@ -663,7 +663,7 @@ fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>
                 ),
             },
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => t,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => t,
         _ => match args {
             None => t,
             Some(_) => panic!(
@@ -732,7 +732,7 @@ fn instantiate_type(t: Type) -> Type {
             DefTInner::EmptyT => t,
             _ => panic!("cannot instantiate non-class type {}", string_of_ctor(&t)),
         },
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => t,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => t,
         _ => panic!("cannot instantiate non-class type {}", string_of_ctor(&t)),
     }
 }
@@ -825,7 +825,7 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
             let resolved = resolve_type(cx, this_t);
             extract_type(cx, resolved)
         }
-        TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => GenericT::FailureAnyType,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => GenericT::FailureAnyType,
         TypeInner::ThisInstanceT(
             deref!(ThisInstanceTData {
                 reason,
@@ -1186,9 +1186,7 @@ pub fn extract_members<'cx>(
                                 DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
                             ),
                             TypeInner::AnyT(_, _)
-                            | TypeInner::ImplicitInstantiationTvar(
-                                deref!(ImplicitInstantiationTvarData { .. }),
-                            ) => false,
+                            | TypeInner::PlaceholderT(deref!(PlaceholderTData { .. })) => false,
                             _ => true,
                         })
                         .map(|t| extract_members_as_map(exclude_proto_members, cx, t.dupe()))

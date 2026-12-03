@@ -1436,7 +1436,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             any_t::error(reason.dupe())
         }
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotUseTTypeT { reason, .. },
         ) => {
             let reason_use = reason.dupe();
@@ -1721,10 +1721,9 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             type_util::union_of_ts(reason_op.dupe(), keylist, None)
         }
         // keyof any -> any: any in any out.
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotGetKeysT(reason_op),
-        ) => flow_js_utils::any_result(&t, reason_op.dupe()),
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotGetKeysT(reason_op)) => {
+            flow_js_utils::any_result(&t, reason_op.dupe())
+        }
         // **********
         //  $Values
         // **********
@@ -1749,10 +1748,9 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             let elem_t = type_::elemt_of_arrtype(arr.as_ref());
             type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t)
         }
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotGetValuesT(reason),
-        ) => flow_js_utils::any_result(&t, reason.dupe()),
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotGetValuesT(reason)) => {
+            flow_js_utils::any_result(&t, reason.dupe())
+        }
         // ******************************
         //  Union and intersection types
         // ******************************
@@ -1878,7 +1876,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         (_, OpInner::AnnotNotT(reason)) => {
             match t.deref() {
                 // any propagation
-                TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_) => return t,
+                TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => return t,
                 TypeInner::DefT(_, def_t) => {
                     match def_t.deref() {
                         DefTInner::BoolGeneralT
@@ -1946,10 +1944,9 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         // ********
         //  Mixins
         // ********
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotMixinT(r),
-        ) => flow_js_utils::any_result(&t, r.dupe()),
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotMixinT(r)) => {
+            flow_js_utils::any_result(&t, r.dupe())
+        }
         (_, OpInner::AnnotMixinT(r)) => {
             let make_mixin_instance = |inst_r: &Reason,
                                        inst: &type_::InstanceT,
@@ -2084,10 +2081,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         {
             t
         }
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotSpecializeT(_),
-        ) => t,
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotSpecializeT(_)) => t,
         // A value with a construct signature or a `prototype`; see
         // [specialize_constructor].
         (TypeInner::DefT(_, def_t), OpInner::AnnotSpecializeT(data))
@@ -2186,7 +2180,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             this_specialize_constructor(cx, &seen, &t, reason, this)
         }
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotThisSpecializeT { reason, .. },
         ) => reposition(cx, reason.loc().dupe(), t),
 
@@ -2237,7 +2231,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         //  ObjTestProtoT
         // ***************
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotObjTestProtoT(reason_op),
         ) => flow_js_utils::any_result(&t, reason_op.dupe()),
         (TypeInner::DefT(_, def_t), OpInner::AnnotObjTestProtoT(reason_op))
@@ -2265,7 +2259,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             reposition(cx, reason_op.loc().dupe(), inst.static_.dupe())
         }
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotGetStaticsT(reason_op),
         ) => flow_js_utils::any_result(&t, reason_op.dupe()),
         (TypeInner::ObjProtoT(_), OpInner::AnnotGetStaticsT(reason_op)) => {
@@ -2277,10 +2271,9 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         // *************
         //  LookupT pt1
         // *************
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotLookupT(data),
-        ) => any_t::untyped(data.reason.dupe()),
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotLookupT(data)) => {
+            any_t::untyped(data.reason.dupe())
+        }
         (_, OpInner::AnnotLookupT(data)) => {
             let AnnotLookupTData {
                 reason: reason_op,
@@ -2562,7 +2555,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         //  ObjRestT
         // **********
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotObjRestT { reason, .. },
         ) => flow_js_utils::any_result(&t, reason.dupe()),
         (
@@ -2728,13 +2721,12 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         // **********
         //  GetPropT
         // **********
-        (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
-            OpInner::AnnotGetPropT(data),
-        ) => Type::new(TypeInner::AnyT(
-            data.reason.dupe(),
-            type_::AnySource::Untyped,
-        )),
+        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotGetPropT(data)) => {
+            Type::new(TypeInner::AnyT(
+                data.reason.dupe(),
+                type_::AnySource::Untyped,
+            ))
+        }
         (_, OpInner::AnnotGetPropT(data)) => {
             let AnnotGetPropTData {
                 reason: reason_op,
@@ -2929,7 +2921,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             type_::str_module_t::why(reason.dupe())
         }
         (
-            TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
             OpInner::AnnotGetElemT {
                 reason,
                 use_op,
@@ -3010,12 +3002,12 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         }))),
                     )
                 }
-                (_, TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_)) => {
+                (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => {
                     let value = type_::any_t::untyped(reason_op.dupe());
                     reposition(cx, reason_op.loc().dupe(), value)
                 }
                 (
-                    TypeInner::AnyT(_, _) | TypeInner::ImplicitInstantiationTvar(_),
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
                     TypeInner::DefT(_, source_def_t),
                 ) if let DefTInner::ArrT(arrtype) = source_def_t.deref() => {
                     let value = type_::elemt_of_arrtype(arrtype.as_ref());
@@ -4507,7 +4499,7 @@ fn is_mapped_type_key<'cx>(
                 | DefTInner::SingletonNumT { .. }
                 | DefTInner::SymbolT
         ),
-        TypeInner::AnyT(..) | TypeInner::ImplicitInstantiationTvar(_) => true,
+        TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => true,
         TypeInner::IntersectionT(_, rep) => {
             if let Some(is_key) = intersection_keys.get(key) {
                 return *is_key;

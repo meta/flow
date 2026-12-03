@@ -33,13 +33,13 @@ use flow_typing_type::type_::DerivedReference;
 use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::HasOwnPropTData;
-use flow_typing_type::type_::ImplicitInstantiationTvarData;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyCompatibilityData;
 use flow_typing_type::type_::ReadElemData;
@@ -591,7 +591,7 @@ pub(super) fn handle_bounded<'cx>(
     // A bound that is a type argument being inferred (the upper bound of an opaque type applied to
     // it) is not narrowed: that would flow the operation into the type argument and constrain it
     // by the operation instead of by the use. The type goes on as it is.
-    if let TypeInner::ImplicitInstantiationTvar(_) = bound.deref() {
+    if let TypeInner::PlaceholderT(_) = bound.deref() {
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
@@ -1308,15 +1308,15 @@ pub(super) fn handle_bounded<'cx>(
 /// A placeholder is frozen in every solve. What a type destructor or the object
 /// kit computes from it is a placeholder too, and every other use sees it as its
 /// permissive instantiation, as it would see `any`.
-pub(super) fn handle_frozen_tvar<'cx>(
+pub(super) fn handle_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    tvar: &ImplicitInstantiationTvarData,
+    tvar: &PlaceholderTData,
     u: &UseT<Cx>,
 ) -> Result<bool, FlowJsException> {
-    let ImplicitInstantiationTvarData { reason, bound, .. } = tvar;
+    let PlaceholderTData { reason, bound, .. } = tvar;
     let derive = |cx: &mut Context<'cx>,
                   use_reason: &Reason,
                   bound_of: &dyn Fn(&mut Context<'cx>, Type) -> Result<Type, FlowJsException>|
@@ -1396,7 +1396,7 @@ pub(super) fn handle_frozen_tvar<'cx>(
             tout.add(derived);
             Ok(true)
         }
-        _ if !env.restrictive_frozen_tvars() => any_propagated(cx, env, trace, l, u),
+        _ if !env.restrictive_placeholders() => any_propagated(cx, env, trace, l, u),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::HasOwnPropT(..)
@@ -1439,7 +1439,7 @@ pub(super) fn handle_frozen_tvar<'cx>(
             }))
             | UseTInner::TestPropT(..)
             | UseTInner::OptionalIndexedAccessT(..) => {
-            let bound = env.frozen_tvar_bound(tvar);
+            let bound = env.placeholder_bound(tvar);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
             Ok(true)
@@ -2323,9 +2323,7 @@ pub(super) fn reposition<'cx>(
                         }
                     },
                     Constraints::Unresolved(_) => match t_node.deref() {
-                        TypeInner::ImplicitInstantiationTvar(_)
-                            if env.in_implicit_instantiation() =>
-                        {
+                        TypeInner::PlaceholderT(_) if env.in_implicit_instantiation() => {
                             Ok(t_node.dupe())
                         }
                         _ => {
