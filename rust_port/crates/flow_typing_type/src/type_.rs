@@ -3510,8 +3510,8 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     GetEnumT(Box<GetEnumTData>),
     FilterOptionalT(UseOp, Type),
     FilterMaybeT(UseOp, Type),
-    DeepReadOnlyT(Box<Tvar>, ReactDro),
-    HooklikeT(Box<Tvar>),
+    DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
+    HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
     OptionalIndexedAccessT(Box<OptionalIndexedAccessTData>),
     ConvertEmptyPropsToMixedT(ALoc, type_collector::TypeCollector),
@@ -3620,8 +3620,10 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::GetEnumT(a) => UseTInner::GetEnumT(a.clone()),
             UseTInner::FilterOptionalT(a, b) => UseTInner::FilterOptionalT(a.clone(), b.clone()),
             UseTInner::FilterMaybeT(a, b) => UseTInner::FilterMaybeT(a.clone(), b.clone()),
-            UseTInner::DeepReadOnlyT(a, b) => UseTInner::DeepReadOnlyT(a.clone(), b.clone()),
-            UseTInner::HooklikeT(a) => UseTInner::HooklikeT(a.clone()),
+            UseTInner::DeepReadOnlyT(a, b, c) => {
+                UseTInner::DeepReadOnlyT(a.clone(), b.clone(), c.clone())
+            }
+            UseTInner::HooklikeT(a, b) => UseTInner::HooklikeT(a.clone(), b.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::OptionalIndexedAccessT(a) => UseTInner::OptionalIndexedAccessT(a.clone()),
             UseTInner::ConvertEmptyPropsToMixedT(a, b) => {
@@ -3756,10 +3758,10 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::FilterMaybeT(a1, b1), UseTInner::FilterMaybeT(a2, b2)) => {
                 a1 == a2 && b1 == b2
             }
-            (UseTInner::DeepReadOnlyT(a1, b1), UseTInner::DeepReadOnlyT(a2, b2)) => {
-                a1 == a2 && b1 == b2
+            (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
+                a1 == a2 && b1 == b2 && c1 == c2
             }
-            (UseTInner::HooklikeT(a1), UseTInner::HooklikeT(a2)) => a1 == a2,
+            (UseTInner::HooklikeT(a1, b1), UseTInner::HooklikeT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
                 a1 == a2
@@ -3928,11 +3930,15 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::DeepReadOnlyT(a, b) => {
+            UseTInner::DeepReadOnlyT(a, b, c) => {
+                a.hash(state);
+                b.hash(state);
+                c.hash(state);
+            }
+            UseTInner::HooklikeT(a, b) => {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::HooklikeT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::OptionalIndexedAccessT(a) => a.hash(state),
             UseTInner::ConvertEmptyPropsToMixedT(a, b) => {
@@ -4162,10 +4168,12 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::FilterMaybeT(a1, b1), UseTInner::FilterMaybeT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::DeepReadOnlyT(a1, b1), UseTInner::DeepReadOnlyT(a2, b2)) => {
+            (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
+                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
+            }
+            (UseTInner::HooklikeT(a1, b1), UseTInner::HooklikeT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::HooklikeT(a1), UseTInner::HooklikeT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
                 a1.cmp(a2)
@@ -4320,10 +4328,13 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::FilterMaybeT(a, b) => {
                 f.debug_tuple("FilterMaybeT").field(a).field(b).finish()
             }
-            UseTInner::DeepReadOnlyT(a, b) => {
-                f.debug_tuple("DeepReadOnlyT").field(a).field(b).finish()
-            }
-            UseTInner::HooklikeT(a) => f.debug_tuple("HooklikeT").field(a).finish(),
+            UseTInner::DeepReadOnlyT(a, b, c) => f
+                .debug_tuple("DeepReadOnlyT")
+                .field(a)
+                .field(b)
+                .field(c)
+                .finish(),
+            UseTInner::HooklikeT(a, b) => f.debug_tuple("HooklikeT").field(a).field(b).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::OptionalIndexedAccessT(a) => {
                 f.debug_tuple("OptionalIndexedAccessT").field(a).finish()

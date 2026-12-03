@@ -311,7 +311,10 @@ pub fn default_resolve_touts<C>(
             collector.add(any.dupe());
             Ok(())
         }
-        UseTInner::HooklikeT(tvar) | UseTInner::DeepReadOnlyT(tvar, _) => resolve_tvar(cx, tvar),
+        UseTInner::HooklikeT(_, collector) | UseTInner::DeepReadOnlyT(_, collector, _) => {
+            collector.add(any.dupe());
+            Ok(())
+        }
         UseTInner::FilterOptionalT(_, t) | UseTInner::FilterMaybeT(_, t) => resolve(cx, t.dupe()),
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
         UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout_tvar, .. })) => {

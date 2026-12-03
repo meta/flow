@@ -20,6 +20,7 @@ use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::constraint::forcing_state::ForcingState;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::properties;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_util;
 use flow_typing_visitors::type_visitor;
@@ -332,6 +333,30 @@ pub fn resolved_t_abortable<'cx>(
     };
     resolver.type_(cx, Polarity::Positive, (BTreeMap::new(), false), &t);
     if resolver.aborted { None } else { Some(t) }
+}
+
+/// A tvar born resolved to the types that `collector` collected, as
+/// `mk_tvar_and_fully_resolve_where` resolves a tvar to its lower bounds.
+pub fn mk_fully_resolved_of_collector<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    collector: &TypeCollector,
+) -> Type {
+    let t = collector
+        .union_opt(reason.dupe())
+        .unwrap_or_else(|| default_no_lowers(&reason));
+    let mut resolver = Resolver {
+        no_lowers: default_no_lowers,
+        filter_empty: true,
+        seen_props: BTreeMap::new(),
+        reached_unfinished_tvar: false,
+    };
+    let (_, placeholders) = resolver.type_(cx, Polarity::Positive, (BTreeMap::new(), false), &t);
+    if placeholders {
+        flow_typing_tvar::mk_resolved(cx, reason, t)
+    } else {
+        flow_typing_tvar::mk_fully_resolved(cx, reason, t)
+    }
 }
 
 pub fn mk_tvar_and_fully_resolve_where<'cx, E>(

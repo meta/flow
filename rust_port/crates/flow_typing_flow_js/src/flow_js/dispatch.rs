@@ -1563,146 +1563,130 @@ fn __flow_impl<'cx>(
         // * DRO and hooklike *
         // ********************
         // The values of an optional slot: only its type is made read-only (or hook-like).
-        (UnionT(..), DeepReadOnlyT(tout, dro))
+        (UnionT(..), DeepReadOnlyT(r, collector, dro))
             if let Some(t) = type_util::optional_slot_type(l) =>
         {
-            let r = tout.reason();
-            let ReactDro(dro_loc, dro_type) = dro;
-            let new_t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let narrowed = type_collector::TypeCollector::create();
+            rec_flow(
                 cx,
-                r.dupe(),
-                |cx, tvar_reason, tvar_id| {
-                    let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &t,
-                            &UseT::new(DeepReadOnlyT(
-                                Box::new(tvar),
-                                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                            )),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
+                env,
+                trace,
+                (
+                    &t,
+                    &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
+                ),
             )?;
-            let new_l = type_util::slot_value_t(&new_t, true);
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            let new_t = tvar_resolver::mk_fully_resolved_of_collector(cx, r.dupe(), &narrowed);
+            collector.add(type_util::slot_value_t(&new_t, true));
         }
-        (UnionT(..), HooklikeT(tout)) if let Some(t) = type_util::optional_slot_type(l) => {
-            let r = tout.reason();
-            let new_t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+        (UnionT(..), HooklikeT(r, collector)) if let Some(t) = type_util::optional_slot_type(l) => {
+            let narrowed = type_collector::TypeCollector::create();
+            rec_flow(
                 cx,
-                r.dupe(),
-                |cx, tvar_reason, tvar_id| {
-                    let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                    rec_flow(cx, env, trace, (&t, &UseT::new(HooklikeT(Box::new(tvar)))))?;
-                    Ok::<(), FlowJsException>(())
-                },
+                env,
+                trace,
+                (&t, &UseT::new(HooklikeT(r.dupe(), narrowed.dupe()))),
             )?;
-            let new_l = type_util::slot_value_t(&new_t, true);
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            let new_t = tvar_resolver::mk_fully_resolved_of_collector(cx, r.dupe(), &narrowed);
+            collector.add(type_util::slot_value_t(&new_t, true));
         }
-        (UnionT(reason, rep), DeepReadOnlyT(tout, dro)) => {
-            let ReactDro(dro_loc, dro_type) = dro;
+        (UnionT(reason, rep), DeepReadOnlyT(_, collector, dro)) => {
             if !rep.is_optimized_finally() {
                 rep.optimize_enum_only(cx, |cx, ts| {
                     flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
                 });
             }
             if rep.check_enum().is_some() {
-                let tout_t = Type::new(OpenT((**tout).dupe()));
-                rec_flow_t(cx, env, trace, unknown_use(), (l, &tout_t))?;
+                collector.add(l.dupe());
             } else {
-                let dro_loc = dro_loc.dupe();
-                let dro_type = dro_type.clone();
                 let dro_union = flow_js_utils::map_union(
-                    |cx, trace, t, tout| {
-                        let tout_tvar = open_tvar(&tout);
+                    |cx, trace, t| {
+                        let r = type_util::reason_of_t(t);
+                        let narrowed = type_collector::TypeCollector::create();
                         rec_flow(
                             cx,
                             env,
                             *trace,
                             (
                                 t,
-                                &UseT::new(DeepReadOnlyT(
-                                    Box::new(tout_tvar.dupe()),
-                                    ReactDro(dro_loc.dupe(), dro_type.clone()),
-                                )),
+                                &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
                             ),
-                        )
+                        )?;
+                        Ok(tvar_resolver::mk_fully_resolved_of_collector(
+                            cx,
+                            r.dupe(),
+                            &narrowed,
+                        ))
                     },
                     cx,
                     &trace,
                     rep,
                     reason.dupe(),
                 )?;
-                let tout_t = Type::new(OpenT((**tout).dupe()));
-                rec_flow_t(cx, env, trace, unknown_use(), (&dro_union, &tout_t))?;
+                collector.add(dro_union);
             }
         }
-        (UnionT(reason, rep), HooklikeT(tout)) => {
+        (UnionT(reason, rep), HooklikeT(_, collector)) => {
             if !rep.is_optimized_finally() {
                 rep.optimize_enum_only(cx, |cx, ts| {
                     flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
                 });
             }
             if rep.check_enum().is_some() {
-                let tout_t = Type::new(OpenT((**tout).dupe()));
-                rec_flow_t(cx, env, trace, unknown_use(), (l, &tout_t))?;
+                collector.add(l.dupe());
             } else {
                 let hook_union = flow_js_utils::map_union(
-                    |cx, trace, t, tout| {
-                        let tout_tvar = open_tvar(&tout);
+                    |cx, trace, t| {
+                        let r = type_util::reason_of_t(t);
+                        let narrowed = type_collector::TypeCollector::create();
                         rec_flow(
                             cx,
                             env,
                             *trace,
-                            (t, &UseT::new(HooklikeT(Box::new(tout_tvar.dupe())))),
-                        )
+                            (t, &UseT::new(HooklikeT(r.dupe(), narrowed.dupe()))),
+                        )?;
+                        Ok(tvar_resolver::mk_fully_resolved_of_collector(
+                            cx,
+                            r.dupe(),
+                            &narrowed,
+                        ))
                     },
                     cx,
                     &trace,
                     rep,
                     reason.dupe(),
                 )?;
-                let tout_t = Type::new(OpenT((**tout).dupe()));
-                rec_flow_t(cx, env, trace, unknown_use(), (&hook_union, &tout_t))?;
+                collector.add(hook_union);
             }
         }
-        (IntersectionT(reason, rep), DeepReadOnlyT(tout, dro)) => {
-            let ReactDro(dro_loc, dro_type) = dro;
-            let dro_loc = dro_loc.dupe();
-            let dro_type = dro_type.clone();
+        (IntersectionT(reason, rep), DeepReadOnlyT(_, collector, dro)) => {
             let dro_inter = flow_js_utils::map_inter(
-                |cx, trace, t, tout| {
-                    let tout_tvar = open_tvar(&tout);
+                |cx, trace, t| {
+                    let r = type_util::reason_of_t(t);
+                    let narrowed = type_collector::TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
                         *trace,
                         (
                             t,
-                            &UseT::new(DeepReadOnlyT(
-                                Box::new(tout_tvar.dupe()),
-                                ReactDro(dro_loc.dupe(), dro_type.clone()),
-                            )),
+                            &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
                         ),
-                    )
+                    )?;
+                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+                        cx,
+                        r.dupe(),
+                        &narrowed,
+                    ))
                 },
                 cx,
                 &trace,
                 rep,
                 reason.dupe(),
             )?;
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&dro_inter, &tout_t))?;
+            collector.add(dro_inter);
         }
-        (DefT(r, deref!(ObjT(o))), DeepReadOnlyT(tout, dro)) => {
+        (DefT(r, deref!(ObjT(o))), DeepReadOnlyT(_, collector, dro)) => {
             let ReactDro(dro_loc, dro_type) = dro;
             let new_flags = Flags {
                 react_dro: Some(ReactDro(dro_loc.dupe(), dro_type.clone())),
@@ -1713,8 +1697,7 @@ fn __flow_impl<'cx>(
                 ..(**o).clone()
             };
             let new_l = Type::new(DefT(r.dupe(), DefT::new(ObjT(Rc::new(new_obj)))));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
         #[rustfmt::skip]
         (
@@ -1729,7 +1712,7 @@ fn __flow_impl<'cx>(
                 fresh,
                 ..
             })))))),
-            DeepReadOnlyT(tout, dro),
+            DeepReadOnlyT(_, collector, dro),
         ) => {
             let ReactDro(dro_loc, dro_type) = dro;
             let new_l = Type::new(DefT(
@@ -1746,8 +1729,7 @@ fn __flow_impl<'cx>(
                     fresh: *fresh,
                 }))))),
             ));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
         #[rustfmt::skip]
         (
@@ -1759,7 +1741,7 @@ fn __flow_impl<'cx>(
                 fresh,
                 ..
             })))))),
-            DeepReadOnlyT(tout, dro),
+            DeepReadOnlyT(_, collector, dro),
         ) => {
             let ReactDro(dro_loc, dro_type) = dro;
             let new_l = Type::new(DefT(
@@ -1773,8 +1755,7 @@ fn __flow_impl<'cx>(
                     fresh: *fresh,
                 }))))),
             ));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
         (
             DefT(
@@ -1785,7 +1766,7 @@ fn __flow_impl<'cx>(
                     ..
                 }))))),
             ),
-            DeepReadOnlyT(tout, dro),
+            DeepReadOnlyT(_, collector, dro),
         ) => {
             let ReactDro(dro_loc, dro_type) = dro;
             let new_l = Type::new(DefT(
@@ -1796,10 +1777,9 @@ fn __flow_impl<'cx>(
                     literal: *literal,
                 }))))),
             ));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
-        (DefT(r, deref!(InstanceT(instance))), DeepReadOnlyT(tout, react_dro)) => {
+        (DefT(r, deref!(InstanceT(instance))), DeepReadOnlyT(_, collector, react_dro)) => {
             let new_inst = InstType::new(InstTypeInner {
                 inst_react_dro: Some(react_dro.clone()),
                 ..instance.inst.deref().clone()
@@ -1809,10 +1789,9 @@ fn __flow_impl<'cx>(
                 ..instance.deref().deref().clone()
             });
             let new_l = Type::new(DefT(r.dupe(), DefT::new(InstanceT(Rc::new(new_instance)))));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
-        (DefT(r, deref!(FunT(s, funtype))), HooklikeT(tout))
+        (DefT(r, deref!(FunT(s, funtype))), HooklikeT(_, collector))
             if funtype.effect_ == ReactEffectType::ArbitraryEffect =>
         {
             let new_funtype = FunType {
@@ -1823,8 +1802,7 @@ fn __flow_impl<'cx>(
                 r.dupe(),
                 DefT::new(FunT(s.dupe(), Rc::new(new_funtype))),
             ));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
         (
             DefT(
@@ -1838,7 +1816,7 @@ fn __flow_impl<'cx>(
                     strictness_kind,
                 }))),
             ),
-            HooklikeT(tout),
+            HooklikeT(_, collector),
         ) if funtype.effect_ == ReactEffectType::ArbitraryEffect => {
             let new_funtype = FunType {
                 effect_: ReactEffectType::AnyEffect,
@@ -1859,8 +1837,7 @@ fn __flow_impl<'cx>(
                     strictness_kind: *strictness_kind,
                 }))),
             ));
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&new_l, &tout_t))?;
+            collector.add(new_l);
         }
         (
             DefT(
@@ -1874,7 +1851,7 @@ fn __flow_impl<'cx>(
                     )
                 ),
             ),
-            HooklikeT(tout),
+            HooklikeT(_, collector),
         ) => {
             let call_t = cx.find_call(*id);
             let t = match call_t.deref() {
@@ -1941,16 +1918,19 @@ fn __flow_impl<'cx>(
                 }
                 _ => l.dupe(),
             };
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&t, &tout_t))?;
+            collector.add(t);
         }
-        (IntersectionT(_, _) | NominalT { .. }, DeepReadOnlyT(tout, _) | HooklikeT(tout)) => {
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (l, &tout_t))?;
+        (
+            IntersectionT(_, _) | NominalT { .. },
+            DeepReadOnlyT(_, collector, _) | HooklikeT(_, collector),
+        ) => {
+            collector.add(l.dupe());
         }
-        (DefT(_, deref!(PolyT(deref!(_)))), DeepReadOnlyT(tout, _) | HooklikeT(tout)) => {
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (l, &tout_t))?;
+        (
+            DefT(_, deref!(PolyT(deref!(_)))),
+            DeepReadOnlyT(_, collector, _) | HooklikeT(_, collector),
+        ) => {
+            collector.add(l.dupe());
         }
         // A polymorphic type becomes the bound of a generic or opaque type as it is, without
         // being instantiated.
@@ -3423,20 +3403,25 @@ fn __flow_impl<'cx>(
                 None => {
                     let use_op_clone = use_op.dupe();
                     let non_maybe_union = flow_js_utils::map_union(
-                        |cx_inner, trace_inner, t_inner, tout_inner| {
-                            rec_flow(
+                        |cx_inner, trace_inner, t_inner| {
+                            flow_typing_tvar::mk_where(
                                 cx_inner,
-                                env,
-                                *trace_inner,
-                                (
-                                    t_inner,
-                                    &UseT::new(FilterMaybeT(
-                                        use_op_clone.dupe(),
-                                        tout_inner.dupe(),
-                                    )),
-                                ),
-                            )?;
-                            Ok(())
+                                type_util::reason_of_t(t_inner).dupe(),
+                                |cx_inner, tout_inner| {
+                                    rec_flow(
+                                        cx_inner,
+                                        env,
+                                        *trace_inner,
+                                        (
+                                            t_inner,
+                                            &UseT::new(FilterMaybeT(
+                                                use_op_clone.dupe(),
+                                                tout_inner.dupe(),
+                                            )),
+                                        ),
+                                    )
+                                },
+                            )
                         },
                         cx,
                         &trace,
@@ -4138,22 +4123,24 @@ fn __flow_impl<'cx>(
             ),
         ) if has_array_member(cx, env, reason_op, rep)? => {
             let mapped = flow_js_utils::map_inter(
-                |cx, trace, t, tout| {
-                    rec_flow(
-                        cx,
-                        env,
-                        *trace,
-                        (
-                            t,
-                            &UseT::new(ObjKitT(
-                                use_op.dupe(),
-                                reason_op.dupe(),
-                                resolve_tool.clone(),
-                                tool.clone(),
-                                tout,
-                            )),
-                        ),
-                    )
+                |cx, trace, t| {
+                    flow_typing_tvar::mk_where(cx, type_util::reason_of_t(t).dupe(), |cx, tout| {
+                        rec_flow(
+                            cx,
+                            env,
+                            *trace,
+                            (
+                                t,
+                                &UseT::new(ObjKitT(
+                                    use_op.dupe(),
+                                    reason_op.dupe(),
+                                    resolve_tool.clone(),
+                                    tool.clone(),
+                                    tout.dupe(),
+                                )),
+                            ),
+                        )
+                    })
                 },
                 cx,
                 &trace,
@@ -11479,9 +11466,8 @@ fn __flow_impl<'cx>(
             }
         }
         // Unwrap deep readonly
-        (_, DeepReadOnlyT(tout, _)) | (_, HooklikeT(tout)) => {
-            let open_tout = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (l, &open_tout))?;
+        (_, DeepReadOnlyT(_, collector, _)) | (_, HooklikeT(_, collector)) => {
+            collector.add(l.dupe());
         }
         // Render Type Misc Uses
         #[rustfmt::skip]

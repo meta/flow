@@ -92,6 +92,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::any_t;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_util;
 use flow_typing_utils::abnormal::CheckExprError;
 use flow_typing_utils::exhaustive;
@@ -208,17 +209,17 @@ fn make_hooklike<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
                 let reason = type_util::reason_of_t(&t).dupe();
                 let reason_inner = reason.dupe();
                 flow_js_utils::map_on_resolved_type(cx, reason.dupe(), t, move |cx, t| {
-                    let reason_for_tvar = reason_inner.dupe();
-                    tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                    let collector = TypeCollector::create();
+                    let use_t = UseT::new(type_::UseTInner::HooklikeT(
+                        reason_inner.dupe(),
+                        collector.dupe(),
+                    ));
+                    flow_js::flow_non_speculating(cx, (&t, &use_t))?;
+                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
                         cx,
                         reason_inner,
-                        |cx, _tvar_reason, tvar_id| {
-                            let tvar = Tvar::new(reason_for_tvar.dupe(), tvar_id as u32);
-                            let use_t = UseT::new(type_::UseTInner::HooklikeT(Box::new(tvar)));
-                            flow_js::flow_non_speculating(cx, (&t, &use_t))?;
-                            Ok(())
-                        },
-                    )
+                        &collector,
+                    ))
                 })
             }
         }

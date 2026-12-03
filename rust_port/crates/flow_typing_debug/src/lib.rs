@@ -1684,14 +1684,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = kid(tvars, arg);
             p(cx, use_t, false, &extra)
         }
-        UseTInner::DeepReadOnlyT(tv, _) => {
-            let extra = tvar(tvars, tv.id() as i32);
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::HooklikeT(tv) => {
-            let extra = tvar(tvars, tv.id() as i32);
-            p(cx, use_t, true, &extra)
-        }
+        UseTInner::DeepReadOnlyT(..) | UseTInner::HooklikeT(..) => p(cx, use_t, true, ""),
         UseTInner::SealGenericT(
             deref!(SealGenericTData {
                 bounded_id,

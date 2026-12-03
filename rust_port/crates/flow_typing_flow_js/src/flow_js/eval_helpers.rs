@@ -1202,18 +1202,27 @@ pub(super) fn eval_destructor<'cx>(
                         ),
                     )
                 }
-                Destructor::ReactDRO(deref!(react_dro)) => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::DeepReadOnlyT(
-                            Box::new(tout.dupe()),
-                            react_dro.clone(),
-                        )),
-                    ),
-                ),
+                Destructor::ReactDRO(deref!(react_dro)) => {
+                    let collector = TypeCollector::create();
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            t,
+                            &UseT::new(UseTInner::DeepReadOnlyT(
+                                tout.reason().dupe(),
+                                collector.dupe(),
+                                react_dro.clone(),
+                            )),
+                        ),
+                    )?;
+                    let tout = Type::new(TypeInner::OpenT(tout.dupe()));
+                    for t in collector.collect_to_vec() {
+                        rec_flow_t(cx, env, trace, unknown_use(), (&t, &tout))?;
+                    }
+                    Ok(())
+                }
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;
                     rec_flow(

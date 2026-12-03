@@ -2432,8 +2432,8 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ResolveUnionT(data) => data.reason.loc().dupe(),
         UseTInner::GetEnumT(data) => data.loc.dupe(),
         UseTInner::FilterOptionalT(_, t) | UseTInner::FilterMaybeT(_, t) => loc_of_t(t).dupe(),
-        UseTInner::DeepReadOnlyT(tvar, _) | UseTInner::HooklikeT(tvar) => {
-            tvar.reason().loc().dupe()
+        UseTInner::DeepReadOnlyT(reason, _, _) | UseTInner::HooklikeT(reason, _) => {
+            reason.loc().dupe()
         }
         UseTInner::SealGenericT(data) => data.loc.dupe(),
         UseTInner::OptionalIndexedAccessT(data) => data.reason.loc().dupe(),
@@ -3417,20 +3417,11 @@ pub fn map_union<'cx, F>(
     reason: Reason,
 ) -> Result<Type, FlowJsException>
 where
-    F: Fn(&mut Context<'cx>, &DepthTrace, &Type, Type) -> Result<(), FlowJsException>,
+    F: Fn(&mut Context<'cx>, &DepthTrace, &Type) -> Result<Type, FlowJsException>,
 {
-    use flow_typing_tvar::mk_where;
-    use flow_typing_type::type_util::reason_of_t;
     use flow_typing_type::type_util::union_of_ts;
 
-    let ts: Result<Vec<_>, _> = rep
-        .members_iter()
-        .map(|t| {
-            mk_where(cx, reason_of_t(t).dupe(), |cx, tout| {
-                f(cx, trace, t, tout.dupe())
-            })
-        })
-        .collect();
+    let ts: Result<Vec<_>, _> = rep.members_iter().map(|t| f(cx, trace, t)).collect();
     Ok(union_of_ts(reason, ts?, None))
 }
 
@@ -3442,20 +3433,11 @@ pub fn map_inter<'cx, F>(
     reason: Reason,
 ) -> Result<Type, FlowJsException>
 where
-    F: Fn(&mut Context<'cx>, &DepthTrace, &Type, Type) -> Result<(), FlowJsException>,
+    F: Fn(&mut Context<'cx>, &DepthTrace, &Type) -> Result<Type, FlowJsException>,
 {
-    use flow_typing_tvar::mk_where;
     use flow_typing_type::type_::DefT;
-    use flow_typing_type::type_util::reason_of_t;
 
-    let ts: Result<Vec<_>, _> = rep
-        .members_iter()
-        .map(|t| {
-            mk_where(cx, reason_of_t(t).dupe(), |cx, tout| {
-                f(cx, trace, t, tout.dupe())
-            })
-        })
-        .collect();
+    let ts: Result<Vec<_>, _> = rep.members_iter().map(|t| f(cx, trace, t)).collect();
     let ts = ts?;
 
     Ok(match ts.len() {

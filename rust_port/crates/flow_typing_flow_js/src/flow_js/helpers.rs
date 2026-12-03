@@ -79,6 +79,13 @@ thread_local! {
     static CHECK_CANCELED_COUNT: Cell<i32> = const { Cell::new(0) };
 }
 
+thread_local! {
+    /// The collector that the uses in the keys of the narrowing cache write into. A key stands for
+    /// the use, not for where its result goes, so every key shares it and nothing reads it.
+    static NARROWING_KEY_COLLECTOR: type_collector::TypeCollector =
+        type_collector::TypeCollector::create();
+}
+
 pub(super) fn check_canceled<'cx>(
     cx: &mut Context<'cx>,
 ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
@@ -673,6 +680,50 @@ pub(super) fn handle_bounded<'cx>(
             )),
         )
     };
+    let narrow_generic_collector = |cx: &mut Context<'cx>,
+                                    mk_use_t: &dyn Fn(
+        type_collector::TypeCollector,
+    ) -> UseT<Cx>,
+                                    collector: &type_collector::TypeCollector|
+     -> Result<(), FlowJsException> {
+        // The loop guard and the cache of `narrow_generic_with_continuation`.
+        let cont = Cont::Collect(collector.dupe());
+        let Some(bound_env) =
+            instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, bounded_id)
+        else {
+            return continue_(cx, env, trace, &make_generic(bound.dupe()), &cont);
+        };
+        let cache_key =
+            (!env.speculating()).then(|| NARROWING_KEY_COLLECTOR.with(|key| mk_use_t(key.dupe())));
+        let t = match &cache_key {
+            Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
+            None => None,
+        };
+        let t = match t {
+            Some(t) if !continues_into(&cont, &t) => t,
+            _ => {
+                let narrowed = type_collector::TypeCollector::create();
+                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                rec_flow(
+                    cx,
+                    &bound_env,
+                    trace,
+                    (&repos_bound, &mk_use_t(narrowed.dupe())),
+                )?;
+                let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
+                if let Some(key) = cache_key {
+                    flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
+                }
+                t
+            }
+        };
+        let seal = UseT::new(UseTInner::SealGenericT(Box::new(SealGenericTData {
+            loc: reason.loc().dupe(),
+            bounded_id: bounded_id.clone(),
+            cont,
+        })));
+        rec_flow(cx, env, trace, (&t, &seal))
+    };
     let wait_for_concrete_bound =
         |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
             let upper = upper.unwrap_or(u);
@@ -973,26 +1024,25 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::DeepReadOnlyT(t_out, dro) => {
-            let dro = dro.clone();
-            narrow_generic_tvar(
+        UseTInner::DeepReadOnlyT(_, collector, dro) => {
+            narrow_generic_collector(
                 cx,
-                None,
-                &|t_out_prime: Tvar| -> UseT<Cx> {
-                    UseT::new(UseTInner::DeepReadOnlyT(Box::new(t_out_prime), dro.clone()))
+                &|narrowed| {
+                    UseT::new(UseTInner::DeepReadOnlyT(
+                        reason.dupe(),
+                        narrowed,
+                        dro.clone(),
+                    ))
                 },
-                t_out,
+                collector,
             )?;
             Ok(true)
         }
-        UseTInner::HooklikeT(t_out) => {
-            narrow_generic_tvar(
+        UseTInner::HooklikeT(_, collector) => {
+            narrow_generic_collector(
                 cx,
-                None,
-                &|t_out_prime: Tvar| -> UseT<Cx> {
-                    UseT::new(UseTInner::HooklikeT(Box::new(t_out_prime)))
-                },
-                t_out,
+                &|narrowed| UseT::new(UseTInner::HooklikeT(reason.dupe(), narrowed)),
+                collector,
             )?;
             Ok(true)
         }
