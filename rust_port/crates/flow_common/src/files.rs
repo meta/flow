@@ -356,6 +356,12 @@ pub fn js_to_dts(path: &str) -> Option<String> {
     }
 }
 
+/// The `.js` file that the TypeScript declaration file `X.d.ts` declares, `X.js`.
+pub fn dts_to_js(file: &FileKey) -> Option<FileKey> {
+    file.check_suffix(DTS_EXT)
+        .then(|| file.chop_suffix(DTS_EXT).with_suffix(".js"))
+}
+
 pub fn has_declaration_ext(file: &FileKey) -> bool {
     has_flow_ext(file)
 }
@@ -366,6 +372,16 @@ pub fn chop_declaration_ext(file: &FileKey) -> FileKey {
     } else {
         file.dupe()
     }
+}
+
+/// A Haste declaration file takes precedence over the `.js` file it declares, whose Haste module
+/// it provides: `X.js.flow` and the TypeScript declaration file `X.d.ts` both declare `X.js`.
+pub fn has_haste_declaration_ext(file: &FileKey) -> bool {
+    has_declaration_ext(file) || dts_to_js(file).is_some()
+}
+
+pub fn chop_haste_declaration_ext(file: &FileKey) -> FileKey {
+    dts_to_js(file).unwrap_or_else(|| chop_declaration_ext(file))
 }
 
 pub fn is_prefix(prefix: &str, path: &str) -> bool {

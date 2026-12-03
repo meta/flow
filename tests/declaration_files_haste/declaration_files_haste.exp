@@ -59,6 +59,21 @@ expression. [signature-verification-failure]
        -^
 
 
+Error ------------------------------------------------------------------------------- dts/DtsAndFlowShadowed.js.flow:1:1
+
+Duplicate module provider for `DtsAndFlowShadowed`. Change either the name of this file or the name of the current
+module provider [1]. [duplicate-module]
+
+   dts/DtsAndFlowShadowed.js.flow:1:1
+   1| // @flow
+      
+
+References:
+   dts/DtsAndFlowShadowed.d.ts:1:1
+   1| export declare function fun(): number;
+       [1]
+
+
 Error -------------------------------------------------------------------------------------- foo/bar/nested_test.js:5:31
 
 Cannot resolve module `SomeOtherModule`. [cannot-resolve-module]
@@ -262,5 +277,70 @@ References:
                             ^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:25:1
 
-Found 15 errors
+Cannot cast `dtsFun()` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:25:1
+   25| dtsFun() as empty; // error: should be number
+       ^^^^^^^^
+
+References:
+   dts/DtsShadowed.d.ts:1:32
+    1| export declare function fun(): number;
+                                      ^^^^^^ [1]
+   test.js:25:13
+   25| dtsFun() as empty; // error: should be number
+                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:26:1
+
+Cannot cast empty string to `DtsT` because `""` [1] is incompatible with `DtsT` [2]. [incompatible-type]
+
+   test.js:26:1
+   26| '' as DtsT; // error: should be number
+       ^^ [1]
+
+References:
+   test.js:26:7
+   26| '' as DtsT; // error: should be number
+             ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:30:1
+
+Cannot cast `dtsAndFlowFun()` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:30:1
+   30| dtsAndFlowFun() as empty; // error: should be number
+       ^^^^^^^^^^^^^^^
+
+References:
+   dts/DtsAndFlowShadowed.d.ts:1:32
+    1| export declare function fun(): number;
+                                      ^^^^^^ [1]
+   test.js:30:20
+   30| dtsAndFlowFun() as empty; // error: should be number
+                          ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:34:1
+
+Cannot cast `notIncludedFun()` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:34:1
+   34| notIncludedFun() as empty; // error: should be string
+       ^^^^^^^^^^^^^^^^
+
+References:
+   NotIncluded.js:3:24
+    3| export function fun(): string {
+                              ^^^^^^ [1]
+   test.js:34:21
+   34| notIncludedFun() as empty; // error: should be string
+                           ^^^^^ [2]
+
+
+
+Found 20 errors

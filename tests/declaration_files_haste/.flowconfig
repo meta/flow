@@ -12,3 +12,5 @@ module.system.haste.paths.excludes=<PROJECT_ROOT>/foo/.*
 module.system.haste.paths.excludes=<PROJECT_ROOT>/ws/.*
 module.system.haste.paths.excludes=<PROJECT_ROOT>/node_modules/qux/.*
 all=true
+experimental.typescript_library_definition_support=true
+experimental.typescript_library_definition_support.includes=dts/*.d.ts

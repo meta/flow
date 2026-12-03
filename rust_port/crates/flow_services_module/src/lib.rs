@@ -58,14 +58,15 @@ fn choose_provider_and_warn_about_duplicates(
         defn: &FileKey,
         impl_: &FileKey,
     ) -> bool {
-        files::has_declaration_ext(defn)
-            && !files::has_declaration_ext(impl_)
+        files::has_haste_declaration_ext(defn)
+            && !files::has_haste_declaration_ext(impl_)
             && is_common_code_path(options, defn)
             && !is_common_code_path(options, impl_)
     }
 
-    let (mut definitions, mut implementations): (Vec<_>, Vec<_>) =
-        providers.into_iter().partition(files::has_declaration_ext);
+    let (mut definitions, mut implementations): (Vec<_>, Vec<_>) = providers
+        .into_iter()
+        .partition(files::has_haste_declaration_ext);
 
     if implementations.is_empty() && definitions.is_empty() {
         fallback()
@@ -91,7 +92,7 @@ fn choose_provider_and_warn_about_duplicates(
             .into_iter()
             .partition(|impl_| common_interface_implementation_pair(options, &defn, impl_));
 
-        let def_with_flow_ext_chopped = files::chop_declaration_ext(&defn);
+        let def_with_flow_ext_chopped = files::chop_haste_declaration_ext(&defn);
         let file_options = &options.file_options;
         let impl_with_platform_suffix_chopped =
             files::chop_platform_suffix_for_file(file_options, &impl_);
@@ -1403,7 +1404,11 @@ mod haste {
                 if is_mock(file) {
                     Some(HasteModuleInfo::mk(short_module_name_of(file).into()))
                 } else {
-                    files::haste_name_opt(&options.file_options, file)
+                    let file = match files::dts_to_js(file) {
+                        Some(js_file) if options.typescript_library_definition_support => js_file,
+                        _ => file.dupe(),
+                    };
+                    files::haste_name_opt(&options.file_options, &file)
                         .map(|name| HasteModuleInfo::mk(name.into()))
                 }
             }
