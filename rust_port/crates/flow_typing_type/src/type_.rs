@@ -2223,7 +2223,7 @@ pub struct GetPropTData<CX: ContextFamily = ()> {
     pub from_annot: bool,
     pub skip_optional: bool,
     pub propref: Box<PropRef>,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
     pub hint: LazyHintT<CX>,
 }
 
@@ -2312,7 +2312,7 @@ pub struct GetPrivatePropTData {
     pub name: FlowSmolStr,
     pub class_bindings: Rc<[ClassBinding]>,
     pub static_: bool,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 pub struct ConstructorTData<CX: ContextFamily = ()> {
@@ -2434,7 +2434,7 @@ pub struct GetElemTData {
     pub skip_optional: bool,
     pub access_iterables: bool,
     pub key_t: Type,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2748,7 +2748,7 @@ pub struct OptionalIndexedAccessTData {
     pub use_op: UseOp,
     pub reason: Reason,
     pub index: OptionalIndexedAccessIndex,
-    pub tout_tvar: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2832,7 +2832,7 @@ pub struct TestPropTData<CX: ContextFamily = ()> {
     pub reason: Reason,
     pub id: i32,
     pub propref: Box<PropRef>,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
     pub hint: LazyHintT<CX>,
 }
 
@@ -5781,7 +5781,7 @@ pub struct FuncallType {
     pub call_this_t: Type,
     pub call_targs: Option<Rc<[Targ]>>,
     pub call_args_tlist: Rc<[CallArg]>,
-    pub call_tout: Tvar,
+    pub call_tout: type_collector::TypeCollector,
     pub call_strict_arity: bool,
     pub call_speculation_hint_state: Option<Rc<RefCell<SpeculationHintState>>>,
     pub call_specialized_callee: Option<SpecializedCallee>,
@@ -5839,7 +5839,7 @@ pub struct MethodCallType {
     pub meth_generic_this: Option<Type>,
     pub meth_targs: Option<Rc<[Targ]>>,
     pub meth_args_tlist: Rc<[CallArg]>,
-    pub meth_tout: Tvar,
+    pub meth_tout: type_collector::TypeCollector,
     pub meth_strict_arity: bool,
 }
 
@@ -6322,7 +6322,7 @@ pub struct NonstrictReturningData(
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LookupDefaultResult {
     Unify(Type),
-    Flow { use_op: UseOp, tout: Type },
+    Collect(type_collector::TypeCollector),
     Lookup(Box<LookupTData>),
 }
 
@@ -6356,7 +6356,7 @@ pub struct IndexerFallbackData {
 pub struct ReadPropData {
     pub use_op: UseOp,
     pub obj_t: Type,
-    pub tout: Tvar,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -6443,7 +6443,7 @@ pub struct ReadElemData {
     pub from_annot: bool,
     pub skip_optional: bool,
     pub access_iterables: bool,
-    pub tout: Tvar,
+    pub tout: type_collector::TypeCollector,
 }
 
 pub struct WriteElemData {
@@ -13332,7 +13332,7 @@ pub fn mk_methodcalltype(
     args: Rc<[CallArg]>,
     meth_generic_this: Option<Type>,
     meth_strict_arity: bool,
-    tout: Tvar,
+    tout: type_collector::TypeCollector,
 ) -> MethodCallType {
     MethodCallType {
         meth_generic_this,
@@ -13404,7 +13404,7 @@ pub fn mk_boundfunctioncalltype(
     targs: Option<Rc<[Targ]>>,
     args: Rc<[CallArg]>,
     call_strict_arity: bool,
-    tout: Tvar,
+    tout: type_collector::TypeCollector,
 ) -> FuncallType {
     FuncallType {
         call_this_t: this,
@@ -13422,7 +13422,7 @@ pub fn mk_functioncalltype(
     targs: Option<Rc<[Targ]>>,
     args: Rc<[CallArg]>,
     call_strict_arity: bool,
-    tout: Tvar,
+    tout: type_collector::TypeCollector,
 ) -> FuncallType {
     mk_boundfunctioncalltype(global_this(reason), targs, args, call_strict_arity, tout)
 }
@@ -13541,7 +13541,7 @@ pub fn apply_opt_funcalltype(
         bool,
         Option<SpecializedCallee>,
     ),
-    t_out: Tvar,
+    t_out: type_collector::TypeCollector,
 ) -> CallAction {
     let (this, targs, args, strict, t_callee) = opt;
     CallAction::Funcalltype(Box::new(FuncallType {
@@ -13555,7 +13555,10 @@ pub fn apply_opt_funcalltype(
     }))
 }
 
-pub fn apply_opt_methodcalltype(opt: OptMethodCallType, meth_tout: Tvar) -> MethodCallType {
+pub fn apply_opt_methodcalltype(
+    opt: OptMethodCallType,
+    meth_tout: type_collector::TypeCollector,
+) -> MethodCallType {
     MethodCallType {
         meth_generic_this: opt.opt_meth_generic_this,
         meth_targs: opt.opt_meth_targs,
@@ -13572,7 +13575,7 @@ pub fn create_intersection(rep: inter_rep::InterRep) -> Type {
 
 pub fn apply_opt_action<CX: ContextFamily>(
     action: OptMethodAction<CX>,
-    t_out: Tvar,
+    t_out: type_collector::TypeCollector,
 ) -> MethodAction<CX> {
     match action {
         OptMethodAction::OptCallM(
@@ -13609,7 +13612,10 @@ pub fn apply_opt_action<CX: ContextFamily>(
     }
 }
 
-pub fn apply_opt_use<CX: ContextFamily>(opt_use: OptUseT<CX>, t_out: Tvar) -> UseT<CX> {
+pub fn apply_opt_use<CX: ContextFamily>(
+    opt_use: OptUseT<CX>,
+    t_out: type_collector::TypeCollector,
+) -> UseT<CX> {
     match opt_use {
         OptUseT::OptMethodT(op, r1, r2, propref, action) => {
             UseT::new(UseTInner::MethodT(Box::new(MethodTData {
@@ -13664,7 +13670,7 @@ pub fn apply_opt_use<CX: ContextFamily>(opt_use: OptUseT<CX>, t_out: Tvar) -> Us
             from_annot: false,
             skip_optional: false,
             propref: Box::new(propref),
-            tout: Box::new(t_out),
+            tout: t_out,
             hint,
         }))),
         OptUseT::OptGetPrivatePropT(u, r, s, cbs, b) => {
@@ -13674,7 +13680,7 @@ pub fn apply_opt_use<CX: ContextFamily>(opt_use: OptUseT<CX>, t_out: Tvar) -> Us
                 name: s,
                 class_bindings: cbs,
                 static_: b,
-                tout: Box::new(t_out),
+                tout: t_out,
             })))
         }
         OptUseT::OptTestPropT(use_op, reason, id, propref, hint) => {
@@ -13683,7 +13689,7 @@ pub fn apply_opt_use<CX: ContextFamily>(opt_use: OptUseT<CX>, t_out: Tvar) -> Us
                 reason,
                 id,
                 propref: Box::new(propref),
-                tout: Box::new(t_out),
+                tout: t_out,
                 hint,
             })))
         }
@@ -13696,7 +13702,7 @@ pub fn apply_opt_use<CX: ContextFamily>(opt_use: OptUseT<CX>, t_out: Tvar) -> Us
                 skip_optional: false,
                 access_iterables: false,
                 key_t,
-                tout: Box::new(t_out),
+                tout: t_out,
             })))
         }
         OptUseT::OptCallElemT(u, r1, r2, elt, call) => {

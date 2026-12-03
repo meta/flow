@@ -110,7 +110,7 @@ pub fn default_resolve_touts<C>(
         );
     };
     let resolve_method_action =
-        |cx: &mut C, action: &MethodAction<Cx>| -> Result<(), FlowJsException> {
+        |_cx: &mut C, action: &MethodAction<Cx>| -> Result<(), FlowJsException> {
             match action {
                 MethodAction::ChainM(
                     deref!(ChainMData {
@@ -123,7 +123,7 @@ pub fn default_resolve_touts<C>(
                         specialized_callee,
                     }),
                 ) => {
-                    resolve_tvar(cx, &methodcalltype.meth_tout)?;
+                    methodcalltype.meth_tout.add(any.dupe());
                     resolve_specialized_callee(specialized_callee);
                     Ok(())
                 }
@@ -134,7 +134,7 @@ pub fn default_resolve_touts<C>(
                         specialized_callee,
                     }),
                 ) => {
-                    resolve_tvar(cx, &methodcalltype.meth_tout)?;
+                    methodcalltype.meth_tout.add(any.dupe());
                     resolve_specialized_callee(specialized_callee);
                     Ok(())
                 }
@@ -147,7 +147,10 @@ pub fn default_resolve_touts<C>(
     let resolve_lookup_action =
         |cx: &mut C, action: &LookupAction| -> Result<(), FlowJsException> {
             match action {
-                LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => resolve_tvar(cx, tout),
+                LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => {
+                    tout.add(any.dupe());
+                    Ok(())
+                }
                 LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => {
                     map_opt(cx, prop_tout)
                 }
@@ -160,7 +163,10 @@ pub fn default_resolve_touts<C>(
     let resolve_elem_action =
         |cx: &mut C, action: &ElemAction<Cx>| -> Result<(), FlowJsException> {
             match action {
-                ElemAction::ReadElem(deref!(ReadElemData { tout, .. })) => resolve_tvar(cx, tout),
+                ElemAction::ReadElem(deref!(ReadElemData { tout, .. })) => {
+                    tout.add(any.dupe());
+                    Ok(())
+                }
                 ElemAction::WriteElem(deref!(WriteElemData { tout, .. })) => map_opt(cx, tout),
                 ElemAction::CallElem(_, action) => resolve_method_action(cx, action),
             }
@@ -205,7 +211,7 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => {
-            resolve_tvar(cx, &funcalltype.call_tout)?;
+            funcalltype.call_tout.add(any.dupe());
             resolve_specialized_callee(&funcalltype.call_specialized_callee);
             Ok(())
         }
@@ -228,11 +234,23 @@ pub fn default_resolve_touts<C>(
         UseTInner::PrivateMethodT(data) => resolve_method_action(cx, &data.method_action),
         UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(cx, topt),
         UseTInner::SetPrivatePropT(data) => map_opt(cx, &data.tout),
-        UseTInner::TestPropT(deref!(TestPropTData { tout: tvar, .. })) => resolve_tvar(cx, tvar),
-        UseTInner::GetPrivatePropT(data) => resolve_tvar(cx, &data.tout),
-        UseTInner::GetPropT(data) => resolve_tvar(cx, &data.tout),
+        UseTInner::TestPropT(deref!(TestPropTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
+        UseTInner::GetPrivatePropT(data) => {
+            data.tout.add(any.dupe());
+            Ok(())
+        }
+        UseTInner::GetPropT(data) => {
+            data.tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::SetElemT(deref!(SetElemTData { tout: topt, .. })) => map_opt(cx, topt),
-        UseTInner::GetElemT(deref!(GetElemTData { tout, .. })) => resolve_tvar(cx, tout),
+        UseTInner::GetElemT(deref!(GetElemTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::CallElemT(
             deref!(CallElemTData {
                 method_action: action,
@@ -317,8 +335,9 @@ pub fn default_resolve_touts<C>(
         }
         UseTInner::FilterOptionalT(_, t) | UseTInner::FilterMaybeT(_, t) => resolve(cx, t.dupe()),
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
-        UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout_tvar, .. })) => {
-            resolve_tvar(cx, tout_tvar)
+        UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
         }
         UseTInner::ConvertEmptyPropsToMixedT(_, collector) => {
             collector.add(any.dupe());

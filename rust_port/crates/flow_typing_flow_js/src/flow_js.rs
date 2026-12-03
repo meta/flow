@@ -185,7 +185,6 @@ use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::null;
 use flow_typing_type::type_::num_module_t;
 use flow_typing_type::type_::object;
-use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::primitive_promoting_use_t;
 use flow_typing_type::type_::properties;
@@ -495,7 +494,7 @@ impl FlowJs {
         property_type: &PropertyType,
         reason: &Reason,
         dro: Option<(ALoc, DroType)>,
-        tvar: &Tvar,
+        tout: &type_collector::TypeCollector,
     ) -> Result<(), FlowJsException> {
         let react_dro = dro.map(|(loc, dro_type)| ReactDro(loc, dro_type));
         (flow_js_utils::get_prop_t_kit::perform_read_prop_action::<FlowJs>(
@@ -507,7 +506,7 @@ impl FlowJs {
             property_type.clone(),
             reason,
             &react_dro,
-        )?)(cx, tvar.dupe())
+        )?)(cx, tout.dupe())
     }
 
     // Subtyping methods

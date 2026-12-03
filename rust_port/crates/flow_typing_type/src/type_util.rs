@@ -657,14 +657,14 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         UseTInner::OptionalIndexedAccessT(data) => {
             let reason = data.reason.dupe();
             let index = data.index.clone();
-            let tout_tvar = data.tout_tvar.clone();
+            let tout = data.tout.dupe();
             call_util(&data.use_op, &move |use_op| {
                 UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
                     OptionalIndexedAccessTData {
                         use_op,
                         reason: reason.dupe(),
                         index: index.clone(),
-                        tout_tvar: tout_tvar.clone(),
+                        tout: tout.dupe(),
                     },
                 )))
             })

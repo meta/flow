@@ -300,6 +300,23 @@ fn in_sandbox_cx<'cx>(
     })
 }
 
+/// A tvar born resolved to what the flows of `f` write into a collector. Without anything
+/// collected, the decomposition fails, as it fails on a tvar without lower bounds.
+fn flow_decomposition<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    f: impl FnOnce(&mut Context<'cx>, &TypeCollector) -> Result<(), FlowJsException>,
+) -> Result<Type, SandboxError> {
+    let collector = TypeCollector::create();
+    f(cx, &collector)?;
+    if collector.collect_to_vec().is_empty() {
+        return Err(UnconstrainedTvarException.into());
+    }
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+        cx, reason, &collector,
+    ))
+}
+
 /// The overload of the intersection that the call selects with arguments synthesized without
 /// hints, or `None`, without errors, if no overload takes them.
 fn synthesis_speculation_call<'cx>(
@@ -313,16 +330,13 @@ fn synthesis_speculation_call<'cx>(
 ) -> Result<Option<Type>, SandboxError> {
     let intersection = Type::new(TypeInner::IntersectionT(reason.dupe(), rep.dupe()));
     let use_op = unknown_use();
-    let tout_id = flow_typing_tvar::mk_no_wrap(cx, call_reason);
-    let tout = Tvar::new(call_reason.dupe(), tout_id as u32);
-    let tout_t = Type::new(TypeInner::OpenT(tout.dupe()));
     let call_speculation_hint_state =
         Rc::new(RefCell::new(SpeculationHintState::SpeculationHintUnset));
     let call_action = Box::new(CallAction::Funcalltype(Box::new(FuncallType {
         call_this_t: unsoundness::bound_fn_this_any(reason.dupe()),
         call_targs: targs?.map(|v| v.into()),
         call_args_tlist: argts.into(),
-        call_tout: tout,
+        call_tout: TypeCollector::create(),
         call_strict_arity: true,
         call_speculation_hint_state: Some(call_speculation_hint_state.dupe()),
         call_specialized_callee: None,
@@ -335,7 +349,6 @@ fn synthesis_speculation_call<'cx>(
     })));
     let errors = cx.errors();
     flow_js::flow_with_env(cx, env, (&intersection, &use_t))?;
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tout_t);
     match &*call_speculation_hint_state.borrow() {
         SpeculationHintState::SpeculationHintUnset => {
             cx.reset_errors(errors);
@@ -1448,33 +1461,20 @@ fn type_of_hint_decomposition<'cx>(
                 let t = t.dupe();
                 let reason2 = reason.dupe();
                 let skip_optional = opts.skip_optional;
-                Ok(flow_typing_tvar::mk_no_wrap_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, r, id| {
-                        let tout = Tvar::new(r.dupe(), id as u32);
-                        let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                            use_op: unknown_use(),
-                            reason: reason2.dupe(),
-                            id: None,
-                            from_annot: true,
-                            skip_optional,
-                            access_iterables: true,
-                            key_t: Type::new(TypeInner::DefT(
-                                reason2.dupe(),
-                                DefT::new(num.clone()),
-                            )),
-                            tout: Box::new(tout),
-                        })));
-                        speculation_flow::resolved_lower_flow_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                flow_decomposition(cx, reason.dupe(), |cx, tout| {
+                    let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
+                        use_op: unknown_use(),
+                        reason: reason2.dupe(),
+                        id: None,
+                        from_annot: true,
+                        skip_optional,
+                        access_iterables: true,
+                        key_t: Type::new(TypeInner::DefT(reason2.dupe(), DefT::new(num.clone()))),
+                        tout: tout.dupe(),
+                    })));
+                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
+                    Ok::<(), FlowJsException>(())
+                })
             }
             ConcrHintDecompositionInner::DecompArrSpread(i) => {
                 let t = t.dupe();
@@ -1850,64 +1850,49 @@ fn type_of_hint_decomposition<'cx>(
                 let reason2 = reason.dupe();
                 let name = name.dupe();
                 let skip_optional = opts.skip_optional;
-                Ok(flow_typing_tvar::mk_no_wrap_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, r, id| {
-                        let tout = Tvar::new(r.dupe(), id as u32);
-                        let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                            use_op: unknown_use(),
-                            reason: reason2.dupe(),
-                            id: Some(flow_common::reason::mk_id() as i32),
-                            from_annot: false,
-                            skip_optional,
-                            propref: Box::new(type_util::mk_named_prop(
-                                reason2.dupe(),
-                                false,
-                                Name::new(name),
-                            )),
-                            tout: Box::new(tout),
-                            hint: hint_unavailable(),
-                        })));
-                        speculation_flow::resolved_lower_flow_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                flow_decomposition(cx, reason.dupe(), |cx, tout| {
+                    let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                        use_op: unknown_use(),
+                        reason: reason2.dupe(),
+                        id: Some(flow_common::reason::mk_id() as i32),
+                        from_annot: false,
+                        skip_optional,
+                        propref: Box::new(type_util::mk_named_prop(
+                            reason2.dupe(),
+                            false,
+                            Name::new(name),
+                        )),
+                        tout: tout.dupe(),
+                        hint: hint_unavailable(),
+                    })));
+                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
+                    Ok::<(), FlowJsException>(())
+                })
             }
             ConcrHintDecompositionInner::DecompObjComputed(comp_reason) => {
                 let key_t = type_env::find_write(cx, DefLocType::ExpressionLoc, comp_reason.dupe());
                 let t = t.dupe();
                 let comp_reason2 = comp_reason.dupe();
                 let skip_optional = opts.skip_optional;
-                Ok(flow_typing_tvar::mk_no_wrap_where(
-                    cx,
-                    comp_reason.dupe(),
-                    move |cx, r, id| {
-                        let tout = Tvar::new(r.dupe(), id as u32);
-                        let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                            use_op: unknown_use(),
-                            reason: comp_reason2.dupe(),
-                            id: None,
-                            from_annot: true,
-                            skip_optional,
-                            access_iterables: false,
-                            key_t,
-                            tout: Box::new(tout),
-                        })));
-                        speculation_flow::resolved_lower_flow_unsafe(
-                            cx,
-                            env,
-                            &comp_reason2,
-                            (&t, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                flow_decomposition(cx, comp_reason.dupe(), |cx, tout| {
+                    let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
+                        use_op: unknown_use(),
+                        reason: comp_reason2.dupe(),
+                        id: None,
+                        from_annot: true,
+                        skip_optional,
+                        access_iterables: false,
+                        key_t,
+                        tout: tout.dupe(),
+                    })));
+                    speculation_flow::resolved_lower_flow_unsafe(
+                        cx,
+                        env,
+                        &comp_reason2,
+                        (&t, &use_t),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                })
             }
             ConcrHintDecompositionInner::DecompObjSpread => {
                 let t = t.dupe();
@@ -1943,29 +1928,22 @@ fn type_of_hint_decomposition<'cx>(
                 let t2 = t.dupe();
                 let reason2 = reason.dupe();
                 let name2 = name.dupe();
-                let result =
-                    flow_typing_tvar::mk_no_wrap_where(cx, reason.dupe(), move |cx, r, id| {
-                        let prop_t = Tvar::new(r.dupe(), id as u32);
-                        let use_t =
-                            UseT::new(UseTInner::GetPrivatePropT(Box::new(GetPrivatePropTData {
-                                use_op: unknown_use(),
-                                reason: reason2.dupe(),
-                                name: name2,
-                                class_bindings: class_entries.into(),
-                                static_: false,
-                                tout: Box::new(prop_t),
-                            })));
-                        speculation_flow::resolved_lower_flow_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t2, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    });
+                let result = flow_decomposition(cx, reason.dupe(), |cx, prop_t| {
+                    let use_t =
+                        UseT::new(UseTInner::GetPrivatePropT(Box::new(GetPrivatePropTData {
+                            use_op: unknown_use(),
+                            reason: reason2.dupe(),
+                            name: name2,
+                            class_bindings: class_entries.into(),
+                            static_: false,
+                            tout: prop_t.dupe(),
+                        })));
+                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t2, &use_t))?;
+                    Ok::<(), FlowJsException>(())
+                });
                 let env = cx.environment_mut();
                 env.class_stack = old_stack;
-                Ok(result?)
+                result
             }
             ConcrHintDecompositionInner::DecompSentinelRefinement(checks) => {
                 let elements: Vec<_> = checks.iter().collect();

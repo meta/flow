@@ -665,21 +665,6 @@ pub(super) fn handle_bounded<'cx>(
             UseT::new(UseTInner::UseT(use_op, t_out.dupe())),
         )
     };
-    let narrow_generic_tvar = |cx: &mut Context<'cx>,
-                               use_op: Option<UseOp>,
-                               mk_use_t: &dyn Fn(Tvar) -> UseT<Cx>,
-                               t_out: &Tvar|
-     -> Result<(), FlowJsException> {
-        let use_op = use_op.unwrap_or_else(unknown_use);
-        narrow_generic_use(
-            cx,
-            mk_use_t,
-            UseT::new(UseTInner::UseT(
-                use_op,
-                Type::new(TypeInner::OpenT(t_out.dupe())),
-            )),
-        )
-    };
     let narrow_generic_collector = |cx: &mut Context<'cx>,
                                     mk_use_t: &dyn Fn(
         type_collector::TypeCollector,
@@ -1111,10 +1096,9 @@ pub(super) fn handle_bounded<'cx>(
                         let prop_reason = prop_reason.dupe();
                         let prop_name = prop_name.dupe();
                         let hint = data.hint.clone();
-                        narrow_generic_tvar(
+                        narrow_generic_collector(
                             cx,
-                            None,
-                            &|tout_prime: Tvar| -> UseT<Cx> {
+                            &|tout_prime| -> UseT<Cx> {
                                 UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
                                     use_op: get_use_op.dupe(),
                                     reason: reason_op.dupe(),
@@ -1126,7 +1110,7 @@ pub(super) fn handle_bounded<'cx>(
                                         false,
                                         prop_name.dupe(),
                                     )),
-                                    tout: Box::new(tout_prime),
+                                    tout: tout_prime,
                                     hint: hint.clone(),
                                 })))
                             },
@@ -1786,14 +1770,15 @@ pub(super) fn perform_elem_action<'cx>(
     match (action, restrict_deletes) {
         (ElemAction::ReadElem(deref!(ReadElemData { tout, .. })), _) => {
             let loc = reason_op.loc().dupe();
-            let value = reposition(cx, env, Some(trace), loc, None, None, value.dupe())?;
-            rec_flow_t(
+            tout.add(reposition(
                 cx,
                 env,
-                trace,
-                unknown_use(),
-                (&value, &Type::new(TypeInner::OpenT(tout.dupe()))),
-            )?;
+                Some(trace),
+                loc,
+                None,
+                None,
+                value.dupe(),
+            )?);
         }
         (
             ElemAction::WriteElem(

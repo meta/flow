@@ -200,13 +200,13 @@ pub fn subtype_class_component_render<'cx>(
     let name = FlowSmolStr::new_inline("render");
     let reason_prop = reason_op.dupe().replace_desc(None);
     let propref = mk_named_prop(reason_prop, false, Name::new(name));
-    let tvar = flow_typing_tvar::mk_no_wrap(cx, reason_op);
+    let collector = TypeCollector::create();
     let action = MethodAction::CallM(Box::new(CallMData {
         methodcalltype: MethodCallType {
             meth_generic_this: None,
             meth_targs: None,
             meth_args_tlist: vec![].into(),
-            meth_tout: Tvar::new(reason_op.dupe(), tvar as u32),
+            meth_tout: collector.dupe(),
             meth_strict_arity: true,
         },
         return_hint: hint_unavailable(),
@@ -226,8 +226,7 @@ pub fn subtype_class_component_render<'cx>(
             method_action: Box::new(action),
         }))),
     )?;
-    let render_t = Type::new(TypeInner::OpenT(Tvar::new(reason_op.dupe(), tvar as u32)));
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &render_t);
+    let render_t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_op.dupe(), &collector);
     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &render_t, upper_render)
 }
 

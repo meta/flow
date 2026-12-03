@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::mem;
 use std::ops::Deref;
 
@@ -342,9 +343,21 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     reason: Reason,
     collector: &TypeCollector,
 ) -> Type {
-    let t = collector
-        .union_opt(reason.dupe())
-        .unwrap_or_else(|| default_no_lowers(&reason));
+    let mut lowers = Vec::new();
+    flow_js_utils::collect_lowers(
+        true,
+        cx,
+        &mut BTreeSet::new(),
+        &mut lowers,
+        collector.collect_to_vec(),
+    );
+    let lowers: BTreeSet<Type> = lowers.into_iter().collect();
+    let t = type_util::union_of_ts_opt(
+        reason.dupe(),
+        lowers.into_iter().collect(),
+        Some(UnionKind::ResolvedKind),
+    )
+    .unwrap_or_else(|| default_no_lowers(&reason));
     let mut resolver = Resolver {
         no_lowers: default_no_lowers,
         filter_empty: true,
@@ -357,6 +370,18 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     } else {
         flow_typing_tvar::mk_fully_resolved(cx, reason, t)
     }
+}
+
+/// Runs `f` with a collector and makes a tvar born resolved to what it
+/// collected, as `mk_tvar_and_fully_resolve_where` does with a tvar.
+pub fn collect_and_fully_resolve_where<'cx, E>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    f: impl FnOnce(&mut Context<'cx>, &TypeCollector) -> Result<(), E>,
+) -> Result<Type, E> {
+    let collector = TypeCollector::create();
+    f(cx, &collector)?;
+    Ok(mk_fully_resolved_of_collector(cx, reason, &collector))
 }
 
 pub fn mk_tvar_and_fully_resolve_where<'cx, E>(

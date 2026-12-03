@@ -114,6 +114,7 @@ use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::unsoundness;
@@ -866,16 +867,17 @@ fn check_instantiation<'cx>(
         )
     };
 
+    let collects = matches!(op, Operation::Call(_) | Operation::Method { .. });
+    let collector = TypeCollector::create();
     let (lower_t, use_t, tout) = match op {
         Operation::Call(calltype) => {
-            let new_tout = flow_typing_tvar::mk_no_wrap(cx, reason_op);
             let targs = merge_targs(cx, calltype.call_targs.as_deref())?;
             let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
                 use_op: use_op.dupe(),
                 reason: reason_op.dupe(),
                 call_action: Box::new(CallAction::Funcalltype(Box::new(FuncallType {
                     call_targs: Some(explicit_targs(&targs)),
-                    call_tout: Tvar::new(reason_op.dupe(), new_tout as u32),
+                    call_tout: collector.dupe(),
                     call_this_t: calltype.call_this_t.dupe(),
                     call_args_tlist: calltype.call_args_tlist.dupe(),
                     call_strict_arity: calltype.call_strict_arity,
@@ -884,11 +886,7 @@ fn check_instantiation<'cx>(
                 }))),
                 return_hint: hint_unavailable(),
             })));
-            let tout = Type::new(TypeInner::OpenT(Tvar::new(
-                reason_op.dupe(),
-                new_tout as u32,
-            )));
-            (check.lhs.dupe(), call_t, Some(tout))
+            (check.lhs.dupe(), call_t, None)
         }
         Operation::SubtypeLowerPoly(u) => {
             let targs = merge_targs(cx, None)?;
@@ -903,9 +901,8 @@ fn check_instantiation<'cx>(
             optional_chain,
         } => {
             let targs = merge_targs(cx, None)?;
-            let new_tout = flow_typing_tvar::mk(cx, reason_op.dupe());
             let methodcalltype = MethodCallType {
-                meth_tout: open_tvar(&new_tout).dupe(),
+                meth_tout: collector.dupe(),
                 ..call.clone()
             };
             let method_action = match optional_chain {
@@ -932,7 +929,7 @@ fn check_instantiation<'cx>(
                 propref: Box::new(propref.clone()),
                 method_action: Box::new(method_action),
             })));
-            (lower_t, method_t, Some(new_tout))
+            (lower_t, method_t, None)
         }
         Operation::Constructor(explicit, call_args) => {
             let new_tout = flow_typing_tvar::mk(cx, reason_op.dupe());
@@ -975,6 +972,13 @@ fn check_instantiation<'cx>(
         }
     };
     FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;
+    if collects {
+        return Ok(Some(tvar_resolver::mk_fully_resolved_of_collector(
+            cx,
+            reason_op.dupe(),
+            &collector,
+        )));
+    }
     if let Some(tout) = &tout {
         tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tout);
     }

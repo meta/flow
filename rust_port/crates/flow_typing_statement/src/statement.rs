@@ -1199,15 +1199,10 @@ fn func_call<'a>(
         argts,
         t_callee,
     );
-    tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
-        cx,
-        reason,
-        |cx, t_reason, t_id| {
-            let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-            flow_js::flow_non_speculating(cx, (&func_t, &type_::apply_opt_use(opt_use, tvar)))?;
-            Ok(())
-        },
-    )
+    tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, reason, |cx, tout| {
+        flow_js::flow_non_speculating(cx, (&func_t, &type_::apply_opt_use(opt_use, tout.dupe())))?;
+        Ok(())
+    })
 }
 
 fn method_call_opt_use<'a>(
@@ -1308,17 +1303,14 @@ fn method_call<'a>(
             // generalizing this properly is a todo, and will deliver goodness.
             // meanwhile, here we must hijack the property selection normally
             // performed by the flow algorithm itself.
-            let out = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-                cx,
-                reason.dupe(),
-                |cx, t_reason, t_id| {
-                    let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
+            let out =
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
                     let app = type_::mk_boundfunctioncalltype(
                         obj_t.dupe(),
                         targts.clone().map(|v| v.into()),
                         argts.clone().into(),
                         call_strict_arity,
-                        tvar,
+                        tout.dupe(),
                     );
                     let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
                         use_op: use_op.dupe(),
@@ -1327,29 +1319,25 @@ fn method_call<'a>(
                         return_hint: return_hint.clone(),
                     })));
                     flow_js::flow_non_speculating(cx, (&f, &use_t))
-                },
-            )?;
+                })?;
             Ok((f, out))
         }
         None => {
             let name = Name::new(name.dupe());
             let reason_prop = mk_reason(VirtualReasonDesc::RProperty(Some(name.dupe())), prop_loc);
             let specialized_callee = cx.new_specialized_callee();
-            let out = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-                cx,
-                reason.dupe(),
-                |cx, t_reason, t_id| {
+            let out =
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
                     let reason_expr = mk_reason(
                         VirtualReasonDesc::RProperty(Some(name.dupe())),
                         expr_loc.dupe(),
                     );
-                    let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
                     let methodcalltype = type_::mk_methodcalltype(
                         targts.clone().map(|v| v.into()),
                         argts.clone().into(),
                         None,
                         call_strict_arity,
-                        tvar,
+                        tout.dupe(),
                     );
                     let propref = mk_named_prop(reason_prop.dupe(), false, name.dupe());
                     let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
@@ -1366,8 +1354,7 @@ fn method_call<'a>(
                         ))),
                     })));
                     flow_js::flow_non_speculating(cx, (&obj_t, &use_t))
-                },
-            )?;
+                })?;
             let prop_t =
                 flow_js_utils::callee_recorder::type_for_tast(reason_prop, &specialized_callee);
             Ok((prop_t, out))
@@ -7950,8 +7937,7 @@ fn expression_<'a>(
             let t = tag_ast.loc().1.dupe();
             let reason = mk_reason(None, loc.dupe());
             let reason_array = mk_reason(None, reason.loc().dupe());
-            let ret_id = flow_typing_tvar::mk_no_wrap(cx, &reason);
-            let ret_tvar = Tvar::new(reason.dupe(), ret_id as u32);
+            let ret = TypeCollector::create();
             let quasi_t = flow_js::get_builtin_type_non_speculating(
                 cx,
                 &reason_array,
@@ -7967,7 +7953,7 @@ fn expression_<'a>(
                 targts.map(|v| v.into()),
                 args.into(),
                 true,
-                ret_tvar.dupe(),
+                ret.dupe(),
             );
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
                 op: mk_expression_reason(e),
@@ -7988,8 +7974,7 @@ fn expression_<'a>(
                 return_hint: type_env::get_hint(cx, loc.dupe()),
             })));
             flow_js::flow_non_speculating(cx, (&t, &call_t))?;
-            let result_t = Type::new(TypeInner::OpenT(ret_tvar));
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &result_t);
+            let result_t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &ret);
             expression::Expression::new(ExpressionInner::TaggedTemplate {
                 loc: (loc.dupe(), result_t),
                 inner: expression::TaggedTemplate {
@@ -9075,17 +9060,16 @@ pub fn optional_chain<'a>(
                 let (targts, targs) = convert_call_targs_opt(cx, inner.targs.as_ref())?;
                 let (argts, arguments_ast) = arg_list(cx, &inner.arguments)?;
                 let specialized_callee = cx.new_specialized_callee();
-                let lhs_t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                let lhs_t = tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     reason.dupe(),
-                    |cx, t_reason, t_id| {
-                        let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
+                    |cx, tout| {
                         let methodcalltype = type_::mk_methodcalltype(
                             targts.map(|v| v.into()),
                             argts.into(),
                             Some(meth_generic_this.dupe()),
                             true,
-                            tvar,
+                            tout.dupe(),
                         );
                         let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(
                             Box::new(FunCallMethodData {
@@ -9165,17 +9149,16 @@ pub fn optional_chain<'a>(
                 let super_t = super_(cx, super_loc.dupe())?;
                 let (argts, arguments_ast) = arg_list(cx, &inner.arguments)?;
                 let super_reason = reason_of_t(&super_t).dupe();
-                let lhs_t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                let lhs_t = tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     reason.dupe(),
-                    |cx, t_reason, t_id| {
-                        let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
+                    |cx, tout| {
                         let methodcalltype = type_::mk_methodcalltype(
                             targts.map(|v| v.into()),
                             argts.into(),
                             None,
                             true,
-                            tvar,
+                            tout.dupe(),
                         );
                         let use_op =
                             UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
@@ -9491,8 +9474,7 @@ pub fn optional_chain<'a>(
         let (subexpression_types, subexpression_asts) = subexpressions(cx)?;
         let reason = get_reason(&chain_t);
         let chain_reason = mk_reason(None, loc.dupe());
-        let mem_tvar_id = flow_typing_tvar::mk_no_wrap(cx, &reason);
-        let mem_tvar = Tvar::new(reason.dupe(), mem_tvar_id as u32);
+        let mem_collector = TypeCollector::create();
         let voided_out_collector = TypeCollector::create();
         for v in &voided_t {
             voided_out_collector.add(v.dupe());
@@ -9503,7 +9485,7 @@ pub fn optional_chain<'a>(
         } else {
             Some(voided_out_collector.dupe())
         };
-        let upper = apply_opt_use(opt_use, mem_tvar.dupe());
+        let upper = apply_opt_use(opt_use, mem_collector.dupe());
         flow_js_utils::flow_js_result_to_job_error(optional_chain::run(
             cx,
             &chain_t,
@@ -9513,8 +9495,8 @@ pub fn optional_chain<'a>(
             &upper,
             &chain_voided_out_collector,
         ))?;
-        let mem_t = Type::new(TypeInner::OpenT(mem_tvar));
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &mem_t);
+        let mem_t =
+            tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &mem_collector);
         let voided_out_ts: Vec<Type> = voided_out_collector.collect_to_vec();
         let voided_out = {
             let t = union_of_ts(reason.dupe(), voided_out_ts, None);
@@ -9527,7 +9509,6 @@ pub fn optional_chain<'a>(
             ts
         };
         let lhs_t = join_optional_branches(&voided_out, &mem_t);
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &mem_t);
         Ok((
             mem_t,
             voided_out,
@@ -9912,12 +9893,11 @@ pub fn optional_chain<'a>(
                     move |cx: &mut Context<'a>, tind: &Type, reason: Reason, obj_t: &Type| {
                         let opt_use = get_opt_use(cx, tind, reason.dupe());
                         let obj_t = obj_t.dupe();
-                        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                        tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                             cx,
                             reason,
-                            |cx, t_reason, t_id| {
-                                let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                let use_t = apply_opt_use(opt_use.clone(), tvar);
+                            |cx, tout| {
+                                let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                 flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                 Ok(())
                             },
@@ -10008,12 +9988,11 @@ pub fn optional_chain<'a>(
                     move |cx: &mut Context<'a>, _: &(), _: Reason, obj_t: &Type| {
                         let opt_use = opt_use.clone();
                         let obj_t = obj_t.dupe();
-                        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                        tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                             cx,
                             expr_reason.dupe(),
-                            |cx, t_reason, t_id| {
-                                let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                let use_t = apply_opt_use(opt_use.clone(), tvar);
+                            |cx, tout| {
+                                let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                 flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                 Ok(())
                             },
@@ -10084,12 +10063,11 @@ pub fn optional_chain<'a>(
                     move |cx: &mut Context<'a>, _: &(), _: Reason, obj_t: &Type| {
                         let opt_use = opt_use.clone();
                         let obj_t = obj_t.dupe();
-                        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                        tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                             cx,
                             expr_reason.dupe(),
-                            |cx, t_reason, t_id| {
-                                let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                let use_t = apply_opt_use(opt_use.clone(), tvar);
+                            |cx, tout| {
+                                let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                 flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                 Ok(())
                             },
@@ -10246,18 +10224,17 @@ pub fn optional_chain<'a>(
                             let opt_state = opt_state.clone();
                             let obj_t = obj_t.dupe();
                             let argts = argts.clone();
-                            tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                            tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                                 cx,
                                 reason_call.dupe(),
-                                |cx, t_reason, t_id| {
-                                    let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
+                                |cx, tout| {
                                     let inner_voided_out_collector = TypeCollector::create();
                                     let app = mk_boundfunctioncalltype(
                                         obj_t.dupe(),
                                         targts.clone().map(|v: Vec<type_::Targ>| v.into()),
                                         argts.clone().into(),
                                         true,
-                                        tvar.dupe(),
+                                        tout.dupe(),
                                     );
                                     prop_collector.add(f.dupe());
                                     let call_use =
@@ -10298,8 +10275,7 @@ pub fn optional_chain<'a>(
                                         }
                                     }
                                     inner_voided_out_collector.iter(|void_t| {
-                                        let open_t = Type::new(TypeInner::OpenT(tvar.dupe()));
-                                        flow_js::flow_t_non_speculating(cx, (void_t, &open_t))?;
+                                        tout.add(void_t.dupe());
                                         Ok(())
                                     })?;
                                     Ok(())
@@ -10334,12 +10310,11 @@ pub fn optional_chain<'a>(
                                   obj_t: &Type| {
                                 let opt_use = get_opt_use(cx, argts, reason);
                                 let obj_t = obj_t.dupe();
-                                tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                                tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                                     cx,
                                     reason_call.dupe(),
-                                    |cx, t_reason, t_id| {
-                                        let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                        let use_t = apply_opt_use(opt_use.clone(), tvar);
+                                    |cx, tout| {
+                                        let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                         flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                         Ok(())
                                     },
@@ -10505,12 +10480,11 @@ pub fn optional_chain<'a>(
                                   obj_t: &Type| {
                                 let opt_use = get_opt_use(cx, arg_and_elem, reason);
                                 let obj_t = obj_t.dupe();
-                                tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                                tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                                     cx,
                                     reason_call.dupe(),
-                                    |cx, t_reason, t_id| {
-                                        let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                        let use_t = apply_opt_use(opt_use.clone(), tvar);
+                                    |cx, tout| {
+                                        let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                         flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                         Ok(())
                                     },
@@ -10670,12 +10644,11 @@ pub fn optional_chain<'a>(
                           obj_t: &Type| {
                         let opt_use = get_opt_use(cx, argts, reason.dupe());
                         let obj_t = obj_t.dupe();
-                        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<JobError>(
+                        tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                             cx,
                             reason,
-                            |cx, t_reason, t_id| {
-                                let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-                                let use_t = apply_opt_use(opt_use.clone(), tvar);
+                            |cx, tout| {
+                                let use_t = apply_opt_use(opt_use.clone(), tout.dupe());
                                 flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
                                 Ok(())
                             },
@@ -13387,68 +13360,66 @@ pub fn jsx_mk_props<'a>(
     // confusing errors about "Iterable" and "spread" when sx is not an array),
     // we first check that the sx value is an array, extracting the element type,
     // then call stylex.props(elem) with a regular Arg.
-    let desugar_shorthand_prop = |cx: &mut Context<'a>,
-                                  prop_name: &FlowSmolStr,
-                                  attr_loc: ALoc,
-                                  id_loc: ALoc,
-                                  acomments: Option<ast::Syntax<ALoc, ()>>,
-                                  value: &Option<ast::jsx::attribute::Value<ALoc, ALoc>>|
-     -> Result<
-        (Type, ast::jsx::OpeningAttribute<ALoc, (ALoc, Type)>),
-        CheckExprError,
-    > {
-        let (atype, value) = jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
-        // Look up stylex from the environment
-        let stylex_t = type_env::var_ref(
-            Some(type_env::LookupMode::ForValue),
-            cx,
-            None,
-            &FlowSmolStr::new_inline("stylex"),
-            id_loc.dupe(),
-        )?;
-        // Get stylex.props
-        let props_reason = mk_reason(
-            VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
-            id_loc.dupe(),
-        );
-        let stylex_props_t = get_prop(
-            EnclosingContext::NoContext,
-            cx,
-            props_reason.dupe(),
-            UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(props_reason.dupe()))),
-            type_::hint_unavailable(),
-            stylex_t,
-            props_reason,
-            &FlowSmolStr::new("props"),
-        )?;
-        // Check that the prop value is an array and extract element type.
-        // This produces errors like "Cannot create `div` element because ..."
-        // instead of confusing messages about spread and Iterable.
-        let shorthand_arr_reason = mk_reason(
-            VirtualReasonDesc::RProperty(Some(Name::new(prop_name.dupe()))),
-            attr_loc.dupe(),
-        );
-        let component = mk_reason(
-            VirtualReasonDesc::RIdentifier(FlowSmolStr::new(name)),
-            reason.loc().dupe(),
-        );
-        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::JSXCreateElement(Box::new(
-            JSXCreateElementData {
-                op: reason.dupe(),
-                component,
-                implicit_instantiation_reference: ImplicitInstantiationReferenceKind::ReactElement(
-                    Some(FlowSmolStr::new(name)),
-                ),
-            },
-        ))));
-        let elem_reason = mk_reason(None, attr_loc.dupe());
-        let atype_clone = atype.dupe();
-        let use_op_clone = use_op.dupe();
-        let shorthand_arr_reason_clone = shorthand_arr_reason;
-        let elem_t = flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(
-            cx,
-            elem_reason,
-            |cx, elem_t| {
+    let desugar_shorthand_prop =
+        |cx: &mut Context<'a>,
+         prop_name: &FlowSmolStr,
+         attr_loc: ALoc,
+         id_loc: ALoc,
+         acomments: Option<ast::Syntax<ALoc, ()>>,
+         value: &Option<ast::jsx::attribute::Value<ALoc, ALoc>>|
+         -> Result<(Type, ast::jsx::OpeningAttribute<ALoc, (ALoc, Type)>), CheckExprError> {
+            let (atype, value) = jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
+            // Look up stylex from the environment
+            let stylex_t = type_env::var_ref(
+                Some(type_env::LookupMode::ForValue),
+                cx,
+                None,
+                &FlowSmolStr::new_inline("stylex"),
+                id_loc.dupe(),
+            )?;
+            // Get stylex.props
+            let props_reason = mk_reason(
+                VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
+                id_loc.dupe(),
+            );
+            let stylex_props_t = get_prop(
+                EnclosingContext::NoContext,
+                cx,
+                props_reason.dupe(),
+                UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(props_reason.dupe()))),
+                type_::hint_unavailable(),
+                stylex_t,
+                props_reason,
+                &FlowSmolStr::new("props"),
+            )?;
+            // Check that the prop value is an array and extract element type.
+            // This produces errors like "Cannot create `div` element because ..."
+            // instead of confusing messages about spread and Iterable.
+            let shorthand_arr_reason = mk_reason(
+                VirtualReasonDesc::RProperty(Some(Name::new(prop_name.dupe()))),
+                attr_loc.dupe(),
+            );
+            let component = mk_reason(
+                VirtualReasonDesc::RIdentifier(FlowSmolStr::new(name)),
+                reason.loc().dupe(),
+            );
+            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::JSXCreateElement(Box::new(
+                JSXCreateElementData {
+                    op: reason.dupe(),
+                    component,
+                    implicit_instantiation_reference:
+                        ImplicitInstantiationReferenceKind::ReactElement(Some(FlowSmolStr::new(
+                            name,
+                        ))),
+                },
+            ))));
+            let elem_reason = mk_reason(None, attr_loc.dupe());
+            let atype_clone = atype.dupe();
+            let use_op_clone = use_op.dupe();
+            let shorthand_arr_reason_clone = shorthand_arr_reason;
+            let elem_t = flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where::<
+                JobError,
+            >(cx, elem_reason, |cx, elem_t| {
                 let arr_t = Type::new(TypeInner::DefT(
                     shorthand_arr_reason_clone,
                     DefT::new(DefTInner::ArrT(Rc::new(type_::ArrType::ROArrayAT(
@@ -13467,48 +13438,46 @@ pub fn jsx_mk_props<'a>(
                     ),
                 )?;
                 Ok(())
-            },
-        )?;
-        // Call stylex.props(elem) to check element types and get the return type
-        let call_reason = mk_reason(
-            VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
-            id_loc.dupe(),
-        );
-        let stylex_props_t_clone = stylex_props_t;
-        let use_op_clone2 = use_op;
-        let call_reason_clone = call_reason.dupe();
-        let elem_t_clone = elem_t;
-        let tout = flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where::<
-            JobError,
-        >(cx, call_reason.dupe(), |cx, tout_reason, tout_id| {
-            let tout_tvar = Tvar::new(tout_reason.dupe(), tout_id as u32);
-            let app = type_::mk_functioncalltype(
-                call_reason_clone.dupe(),
-                None,
-                vec![CallArg::arg(elem_t_clone.dupe())].into(),
-                true,
-                tout_tvar,
+            })?;
+            // Call stylex.props(elem) to check element types and get the return type
+            let call_reason = mk_reason(
+                VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
+                id_loc.dupe(),
             );
-            let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
-                use_op: use_op_clone2.dupe(),
-                reason: call_reason_clone.dupe(),
-                call_action: Box::new(type_::CallAction::Funcalltype(Box::new(app))),
-                return_hint: type_::hint_unavailable(),
-            })));
-            flow_js::flow_non_speculating(cx, (&stylex_props_t_clone, &use_t))?;
-            Ok(())
-        })?;
-        let att = ast::jsx::OpeningAttribute::Attribute(ast::jsx::Attribute {
-            loc: attr_loc,
-            name: ast::jsx::attribute::Name::Identifier(ast::jsx::Identifier {
-                loc: (id_loc, atype),
-                name: prop_name.dupe(),
-                comments: acomments,
-            }),
-            value,
-        });
-        Ok((tout, att))
-    };
+            let stylex_props_t_clone = stylex_props_t;
+            let use_op_clone2 = use_op;
+            let call_reason_clone = call_reason.dupe();
+            let elem_t_clone = elem_t;
+            let tout = flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where::<
+                JobError,
+            >(cx, call_reason.dupe(), |cx, tout| {
+                let app = type_::mk_functioncalltype(
+                    call_reason_clone.dupe(),
+                    None,
+                    vec![CallArg::arg(elem_t_clone.dupe())].into(),
+                    true,
+                    tout.dupe(),
+                );
+                let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+                    use_op: use_op_clone2.dupe(),
+                    reason: call_reason_clone.dupe(),
+                    call_action: Box::new(type_::CallAction::Funcalltype(Box::new(app))),
+                    return_hint: type_::hint_unavailable(),
+                })));
+                flow_js::flow_non_speculating(cx, (&stylex_props_t_clone, &use_t))?;
+                Ok(())
+            })?;
+            let att = ast::jsx::OpeningAttribute::Attribute(ast::jsx::Attribute {
+                loc: attr_loc,
+                name: ast::jsx::attribute::Name::Identifier(ast::jsx::Identifier {
+                    loc: (id_loc, atype),
+                    name: prop_name.dupe(),
+                    comments: acomments,
+                }),
+                value,
+            });
+            Ok((tout, att))
+        };
     let (acc, atts) = attributes.iter().try_fold(
         (ObjectExpressionAcc::empty(), vec![]),
         |(acc, mut atts), att| -> Result<_, CheckExprError> {
@@ -13719,9 +13688,7 @@ fn react_jsx_desugar<'a>(
         }),
     )));
     let (tout, instantiated_component, inferred_props, use_op) = if cx.react_custom_jsx_typing() {
-        let tout_id = flow_typing_tvar::mk_no_wrap(cx, &reason);
-        let tout_tvar = Tvar::new(reason.dupe(), tout_id as u32);
-        let tout = Type::new(TypeInner::OpenT(tout_tvar.dupe()));
+        let tout = TypeCollector::create();
         let mut argts: Vec<CallArg> =
             vec![CallArg::arg(component_t.dupe()), CallArg::arg(props.dupe())];
         for child in &children {
@@ -13741,7 +13708,7 @@ fn react_jsx_desugar<'a>(
             targs_opt.clone().map(|v| v.into()),
             argts.into(),
             true,
-            tout_tvar,
+            tout.dupe(),
         );
         let custom_jsx_factory_type = get_custom_jsx_factory_type(cx)?;
         flow_js::flow_non_speculating(
@@ -13756,7 +13723,7 @@ fn react_jsx_desugar<'a>(
                 }))),
             ),
         )?;
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tout);
+        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         (tout, None, None, use_op)
     } else {
         let tout_id = flow_typing_tvar::mk_no_wrap(cx, &reason);
@@ -14336,9 +14303,8 @@ pub fn get_prop<'a>(
     name: &FlowSmolStr,
 ) -> Result<Type, JobError> {
     let opt_use = get_prop_opt_use(encl_ctx, reason.dupe(), use_op, hint, prop_reason, name);
-    tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(cx, reason, |cx, t_reason, t_id| {
-        let tvar = Tvar::new(t_reason.dupe(), t_id as u32);
-        let get_prop_u = type_::apply_opt_use(opt_use.clone(), tvar);
+    tvar_resolver::collect_and_fully_resolve_where(cx, reason, |cx, tout| {
+        let get_prop_u = type_::apply_opt_use(opt_use.clone(), tout.dupe());
         flow_js::flow_non_speculating(cx, (&tobj, &get_prop_u))
     })
 }

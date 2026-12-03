@@ -16,47 +16,37 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::WriteElemData;
+use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::helpers::*;
 use super::*;
 
 impl flow_js_utils::GetPropHelper for FlowJs {
-    type R = Box<dyn for<'b> FnOnce(&mut Context<'b>, Tvar) -> Result<(), FlowJsException>>;
+    type R =
+        Box<dyn for<'b> FnOnce(&mut Context<'b>, TypeCollector) -> Result<(), FlowJsException>>;
 
     fn error_type<'cx>(
         _cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
+        _env: &FlowJsEnv,
+        _trace: DepthTrace,
         reason: Reason,
     ) -> Result<Self::R, FlowJsException> {
-        let env = env.dupe();
-        Ok(Box::new(move |cx, tout| {
-            rec_flow_t(
-                cx,
-                &env,
-                trace,
-                unknown_use(),
-                (&any_t::error(reason), &Type::new(TypeInner::OpenT(tout))),
-            )
+        Ok(Box::new(move |_cx, tout| {
+            tout.add(any_t::error(reason));
+            Ok(())
         }))
     }
 
     fn return_<'cx>(
         _cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        use_op: UseOp,
-        trace: DepthTrace,
+        _env: &FlowJsEnv,
+        _use_op: UseOp,
+        _trace: DepthTrace,
         t: Type,
     ) -> Result<Self::R, FlowJsException> {
-        let env = env.dupe();
-        Ok(Box::new(move |cx, tout| {
-            rec_flow_t(
-                cx,
-                &env,
-                trace,
-                use_op,
-                (&t, &Type::new(TypeInner::OpenT(tout))),
-            )
+        Ok(Box::new(move |_cx, tout| {
+            tout.add(t);
+            Ok(())
         }))
     }
 
@@ -162,7 +152,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
                             false,
                             name,
                         )),
-                        tout: Box::new(tout),
+                        tout,
                         hint: hint_unavailable(),
                     }))),
                 ),
@@ -240,7 +230,7 @@ pub(super) fn get_private_prop<'cx>(
     prop_name: &FlowSmolStr,
     scopes: &[ClassBinding],
     is_static: bool,
-    tout: &Tvar,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     match scopes {
         [] => flow_js_utils::add_output_with_env(
@@ -372,7 +362,7 @@ pub(super) fn elem_action_on_obj<'cx>(
                     skip_optional: *skip_optional,
                     id: id.dupe(),
                     propref: Box::new(propref),
-                    tout: Box::new(tout.dupe()),
+                    tout: tout.dupe(),
                     hint: hint_unavailable(),
                 }))),
             ),

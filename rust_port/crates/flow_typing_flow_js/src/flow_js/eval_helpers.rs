@@ -61,6 +61,7 @@ pub(super) fn eval_selector<'cx>(
     use flow_typing_type::type_::hint_unavailable;
     use flow_typing_type::type_util::mk_named_prop;
 
+    let collector = TypeCollector::create();
     let use_t = match selector {
         Selector::Prop(name_str, has_default) => {
             let name = Name::new(name_str.dupe());
@@ -69,12 +70,9 @@ pub(super) fn eval_selector<'cx>(
                 let action = LookupAction::ReadProp(Box::new(ReadPropData {
                     use_op: use_op.dupe(),
                     obj_t: curr_t.dupe(),
-                    tout: tvar.dupe(),
+                    tout: collector.dupe(),
                 }));
-                let default_tout = LookupDefaultResult::Flow {
-                    use_op: use_op.dupe(),
-                    tout: Type::new(TypeInner::OpenT(tvar.dupe())),
-                };
+                let default_tout = LookupDefaultResult::Collect(collector.dupe());
                 let void_reason = tvar.reason().dupe().replace_desc(VirtualReasonDesc::RVoid);
                 let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
                     Some((
@@ -104,7 +102,7 @@ pub(super) fn eval_selector<'cx>(
                     from_annot: annot,
                     skip_optional: false,
                     propref: Box::new(mk_named_prop(reason.dupe(), false, name.dupe())),
-                    tout: Box::new(tvar.dupe()),
+                    tout: collector.dupe(),
                     hint: hint_unavailable(),
                 })))
             };
@@ -140,7 +138,7 @@ pub(super) fn eval_selector<'cx>(
             skip_optional: false,
             access_iterables: false,
             key_t: key_t.dupe(),
-            tout: Box::new(tvar.dupe()),
+            tout: collector.dupe(),
         }))),
         Selector::ObjRest(xs) => UseT::new(UseTInner::ObjRestT(
             reason.dupe(),
@@ -161,10 +159,34 @@ pub(super) fn eval_selector<'cx>(
             Type::new(TypeInner::OpenT(tvar.dupe())),
         )),
     };
-    match trace {
-        None => helpers::flow(cx, env, (curr_t, &use_t)),
-        Some(_) => flow_opt(cx, env, trace, (curr_t, &use_t)),
-    }
+    let flow_selector = |cx: &mut Context<'cx>, l: &Type, u: &UseT<Cx>| match trace {
+        None => helpers::flow(cx, env, (l, u)),
+        Some(_) => flow_opt(cx, env, trace, (l, u)),
+    };
+    flow_selector(cx, curr_t, &use_t)?;
+    let tout = UseT::new(UseTInner::UseT(
+        unknown_use(),
+        Type::new(TypeInner::OpenT(tvar.dupe())),
+    ));
+    collector
+        .collect_to_vec()
+        .iter()
+        .try_for_each(|t| flow_selector(cx, t, &tout))
+}
+
+/// Flows what `collector` collected into the result of a destructor.
+fn flow_collected_to_tout<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    collector: &TypeCollector,
+    tout: &Tvar,
+) -> Result<(), FlowJsException> {
+    let tout = Type::new(TypeInner::OpenT(tout.dupe()));
+    collector
+        .collect_to_vec()
+        .iter()
+        .try_for_each(|t| rec_flow_t(cx, env, trace, unknown_use(), (t, &tout)))
 }
 
 pub(super) fn evaluate_type_destructor<'cx>(
@@ -1018,6 +1040,7 @@ pub(super) fn eval_destructor<'cx>(
                     )
                 }
                 Destructor::PropertyType { name } => {
+                    let collector = TypeCollector::create();
                     let reason_op = reason
                         .dupe()
                         .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
@@ -1032,12 +1055,14 @@ pub(super) fn eval_destructor<'cx>(
                             false,
                             name.dupe(),
                         )),
-                        tout: Box::new(tout.dupe()),
+                        tout: collector.dupe(),
                         hint: hint_unavailable(),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ElementType { index_type } => {
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
@@ -1046,26 +1071,31 @@ pub(super) fn eval_destructor<'cx>(
                         skip_optional: false,
                         access_iterables: false,
                         key_t: index_type.dupe(),
-                        tout: Box::new(tout.dupe()),
+                        tout: collector.dupe(),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
-                Destructor::OptionalIndexedAccessNonMaybeType { index } => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
-                            OptionalIndexedAccessTData {
-                                use_op: use_op.dupe(),
-                                reason: reason.dupe(),
-                                index: index.dupe(),
-                                tout_tvar: Box::new(tout.dupe()),
-                            },
-                        ))),
-                    ),
-                ),
+                Destructor::OptionalIndexedAccessNonMaybeType { index } => {
+                    let collector = TypeCollector::create();
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            t,
+                            &UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
+                                OptionalIndexedAccessTData {
+                                    use_op: use_op.dupe(),
+                                    reason: reason.dupe(),
+                                    index: index.dupe(),
+                                    tout: collector.dupe(),
+                                },
+                            ))),
+                        ),
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                }
                 Destructor::OptionalIndexedAccessResultType { void_reason } => {
                     let void = void::why(void_reason.dupe());
                     let id = flow_common::reason::mk_id() as i32;
@@ -1217,11 +1247,7 @@ pub(super) fn eval_destructor<'cx>(
                             )),
                         ),
                     )?;
-                    let tout = Type::new(TypeInner::OpenT(tout.dupe()));
-                    for t in collector.collect_to_vec() {
-                        rec_flow_t(cx, env, trace, unknown_use(), (&t, &tout))?;
-                    }
-                    Ok(())
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;

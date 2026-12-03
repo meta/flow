@@ -2057,6 +2057,20 @@ impl<'e> Walker<'e> {
             {
                 self.walk_renders(cx, &l, &u)
             }
+            // As in subtyping, a class commutes with a rigid type parameter: a parameter bounded
+            // by a class is the class of the parameter bounded by its instance.
+            (TypeInner::GenericT(g), _)
+                if let TypeInner::DefT(r, d) = g.bound.deref()
+                    && let DefTInner::ClassT(instance) = d.deref() =>
+            {
+                let generic = Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                    reason: type_util::reason_of_t(instance).dupe(),
+                    bound: instance.dupe(),
+                    ..(**g).clone()
+                })));
+                let class_t = Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::ClassT(generic))));
+                self.walk(cx, &class_t, &u)
+            }
             (TypeInner::GenericT(deref!(GenericTData { bound, .. })), _) => self.walk(cx, bound, &u),
             (TypeInner::TypeAppT(a), TypeInner::TypeAppT(b)) => {
                 // Applications of the same alias or class are compared argument by argument

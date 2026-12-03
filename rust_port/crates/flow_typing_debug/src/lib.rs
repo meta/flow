@@ -1001,13 +1001,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
 
     let lookup_action = |tvars: &mut BTreeSet<i32>, action: &type_::LookupAction| -> String {
         match action {
-            type_::LookupAction::ReadProp(deref!(type_::ReadPropData { tout, .. })) => {
-                format!(
-                    "Read ({}, {})",
-                    string_of_reason(cx, tout.reason()),
-                    tvar(tvars, tout.id() as i32)
-                )
-            }
+            type_::LookupAction::ReadProp(_) => "Read".to_string(),
             type_::LookupAction::WriteProp(deref!(type_::WritePropData { tin, .. })) => {
                 format!("Write {}", kid(tvars, tin))
             }
@@ -1303,14 +1297,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                     .iter()
                     .map(|arg| call_arg_kid(tvars, arg))
                     .collect();
-                let tout_str = tvar(tvars, methodcalltype.meth_tout.id() as i32);
-                format!(
-                    "<this: {}>({}) => ({}, {})",
-                    this_str,
-                    args.join("; "),
-                    string_of_reason(cx, methodcalltype.meth_tout.reason()),
-                    tout_str
-                )
+                format!("<this: {}>({})", this_str, args.join("; "))
             }
             type_::MethodAction::NoMethodAction(_) => "NoMethodAction".to_string(),
         }
@@ -1354,14 +1341,11 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                         }
                     })
                     .collect();
-                let tout_str = tvar(tvars, funcall.call_tout.id() as i32);
                 let extra = format!(
-                    "{}, <this: {}>({}) => ({}, {})",
+                    "{}, <this: {}>({})",
                     string_of_use_op(use_op),
                     this_str,
                     args.join("; "),
-                    string_of_reason(cx, funcall.call_tout.reason()),
-                    tout_str
                 );
                 p(cx, use_t, true, &extra)
             }
@@ -1408,15 +1392,12 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 from_annot,
                 access_iterables,
                 key_t,
-                tout,
                 ..
             }),
         ) => {
             let extra = format!(
-                "{}, ({}, {}), from_annot={}, access_iterables={}",
+                "{}, from_annot={}, access_iterables={}",
                 kid(tvars, key_t),
-                string_of_reason(cx, tout.reason()),
-                tvar(tvars, tout.id() as i32),
                 from_annot,
                 access_iterables
             );
@@ -1428,21 +1409,14 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         | UseTInner::GetDictValuesT(_, _) => p(cx, use_t, true, ""),
         UseTInner::GetPropT(data) => {
             let extra = format!(
-                "{}, ({}), ({}, {})",
+                "{}, ({})",
                 string_of_use_op(&data.use_op),
                 propref(tvars, &data.propref),
-                string_of_reason(cx, data.tout.reason()),
-                tvar(tvars, data.tout.id() as i32)
             );
             p(cx, use_t, true, &extra)
         }
         UseTInner::GetPrivatePropT(data) => {
-            let extra = format!(
-                "({}), ({}, {})",
-                data.name,
-                string_of_reason(cx, data.tout.reason()),
-                tvar(tvars, data.tout.id() as i32)
-            );
+            let extra = format!("({})", data.name);
             p(cx, use_t, true, &extra)
         }
         UseTInner::GetProtoT(..) => p(cx, use_t, true, ""),
@@ -1631,17 +1605,10 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             deref!(TestPropTData {
                 use_op,
                 propref: prop,
-                tout,
                 ..
             }),
         ) => {
-            let extra = format!(
-                "{}, ({}), ({}, {})",
-                string_of_use_op(use_op),
-                propref(tvars, prop),
-                string_of_reason(cx, tout.reason()),
-                tvar(tvars, tout.id() as i32)
-            );
+            let extra = format!("{}, ({})", string_of_use_op(use_op), propref(tvars, prop));
             p(cx, use_t, true, &extra)
         }
         UseTInner::ThisSpecializeT(_, this, _) => {

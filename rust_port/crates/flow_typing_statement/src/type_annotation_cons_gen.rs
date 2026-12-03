@@ -25,7 +25,6 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::SpecializeTData;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeTKind;
@@ -149,28 +148,23 @@ pub fn get_prop<'a>(
     let op_reason_inner = op_reason.dupe();
     let f = move |cx: &mut Context<'_>, l: Type| -> Result<Type, JobError> {
         let op_reason_for_flow = op_reason_inner.dupe();
-        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-            cx,
-            op_reason_inner,
-            move |cx, tout_reason, tout_id| {
-                let tout = Tvar::new(tout_reason.dupe(), tout_id as u32);
-                let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                    use_op,
-                    reason: op_reason_for_flow,
-                    id: None,
-                    from_annot: false,
-                    skip_optional: false,
-                    propref: Box::new(PropRef::Named {
-                        reason,
-                        name,
-                        from_indexed_access: false,
-                    }),
-                    tout: Box::new(tout),
-                    hint: hint_unavailable(),
-                })));
-                flow_js::flow_non_speculating(cx, (&l, &use_t))
-            },
-        )
+        tvar_resolver::collect_and_fully_resolve_where(cx, op_reason_inner, |cx, tout| {
+            let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                use_op,
+                reason: op_reason_for_flow,
+                id: None,
+                from_annot: false,
+                skip_optional: false,
+                propref: Box::new(PropRef::Named {
+                    reason,
+                    name,
+                    from_indexed_access: false,
+                }),
+                tout: tout.dupe(),
+                hint: hint_unavailable(),
+            })));
+            flow_js::flow_non_speculating(cx, (&l, &use_t))
+        })
     };
     map_on_resolved_type(cx, op_reason, l, f)
 }
@@ -187,79 +181,66 @@ pub fn qualify_type<'a>(
     let op_reason_inner = op_reason.dupe();
     let f = move |cx: &mut Context<'_>, l: Type| -> Result<Type, JobError> {
         let op_reason_for_flow = op_reason_inner.dupe();
-        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-            cx,
-            op_reason_inner,
-            move |cx, tout_reason, tout_id| {
-                let tout = Tvar::new(tout_reason.dupe(), tout_id as u32);
-                for t in flow_js_utils::flow_js_result_to_job_error(
-                    FlowJs::possible_concrete_types_for_imports_exports(
-                        cx,
-                        &op_reason_for_flow,
-                        &l,
-                    ),
-                )? {
-                    let obj_t = if let TypeInner::NamespaceT(ns) = t.deref() {
-                        let type_export = match (
-                            flow_js_utils::namespace_type_export(cx, ns, &prop_name, meaning),
-                            meaning,
-                        ) {
-                            (Some(prop), QualifiedMeaning::Type) => Some(prop),
-                            // `typeof` reads a type export only if it is a value.
-                            (Some(prop), QualifiedMeaning::Typeof) => {
-                                let is_type_only = flow_js_utils::flow_js_result_to_job_error(
-                                    FlowJs::possible_concrete_types_for_imports_exports(
-                                        cx,
-                                        &op_reason_for_flow,
-                                        &prop,
-                                    ),
-                                )?
-                                .iter()
-                                .any(|t| flow_js_utils::is_type_only_export(cx, t));
-                                (!is_type_only).then_some(prop)
-                            }
-                            (None, _) => None,
-                        };
-                        if let Some(prop) = type_export {
-                            let prop_t = flow_js::reposition_non_speculating(
-                                cx,
-                                op_reason_for_flow.loc().dupe(),
-                                prop,
-                            )?;
-                            let tout_t = Type::new(TypeInner::OpenT(tout.dupe()));
-                            flow_js::flow_non_speculating(
-                                cx,
-                                (&prop_t, &UseT::new(UseTInner::UseT(use_op.dupe(), tout_t))),
-                            )?;
-                            continue;
+        tvar_resolver::collect_and_fully_resolve_where(cx, op_reason_inner, |cx, tout| {
+            for t in flow_js_utils::flow_js_result_to_job_error(
+                FlowJs::possible_concrete_types_for_imports_exports(cx, &op_reason_for_flow, &l),
+            )? {
+                let obj_t = if let TypeInner::NamespaceT(ns) = t.deref() {
+                    let type_export = match (
+                        flow_js_utils::namespace_type_export(cx, ns, &prop_name, meaning),
+                        meaning,
+                    ) {
+                        (Some(prop), QualifiedMeaning::Type) => Some(prop),
+                        // `typeof` reads a type export only if it is a value.
+                        (Some(prop), QualifiedMeaning::Typeof) => {
+                            let is_type_only = flow_js_utils::flow_js_result_to_job_error(
+                                FlowJs::possible_concrete_types_for_imports_exports(
+                                    cx,
+                                    &op_reason_for_flow,
+                                    &prop,
+                                ),
+                            )?
+                            .iter()
+                            .any(|t| flow_js_utils::is_type_only_export(cx, t));
+                            (!is_type_only).then_some(prop)
                         }
-                        match meaning {
-                            QualifiedMeaning::Type => ns.values_type.dupe(),
-                            // The value export is read through the namespace, as an export.
-                            QualifiedMeaning::Typeof => t.dupe(),
-                        }
-                    } else {
-                        t
+                        (None, _) => None,
                     };
-                    let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: op_reason_for_flow.dupe(),
-                        id: None,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: Box::new(PropRef::Named {
-                            reason: reason.dupe(),
-                            name: prop_name.dupe(),
-                            from_indexed_access: false,
-                        }),
-                        tout: Box::new(tout.dupe()),
-                        hint: hint_unavailable(),
-                    })));
-                    flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
-                }
-                Ok(())
-            },
-        )
+                    if let Some(prop) = type_export {
+                        let prop_t = flow_js::reposition_non_speculating(
+                            cx,
+                            op_reason_for_flow.loc().dupe(),
+                            prop,
+                        )?;
+                        tout.add(prop_t);
+                        continue;
+                    }
+                    match meaning {
+                        QualifiedMeaning::Type => ns.values_type.dupe(),
+                        // The value export is read through the namespace, as an export.
+                        QualifiedMeaning::Typeof => t.dupe(),
+                    }
+                } else {
+                    t
+                };
+                let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                    use_op: use_op.dupe(),
+                    reason: op_reason_for_flow.dupe(),
+                    id: None,
+                    from_annot: false,
+                    skip_optional: false,
+                    propref: Box::new(PropRef::Named {
+                        reason: reason.dupe(),
+                        name: prop_name.dupe(),
+                        from_indexed_access: false,
+                    }),
+                    tout: tout.dupe(),
+                    hint: hint_unavailable(),
+                })));
+                flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
+            }
+            Ok(())
+        })
     };
     map_on_resolved_type(cx, op_reason, l, f)
 }

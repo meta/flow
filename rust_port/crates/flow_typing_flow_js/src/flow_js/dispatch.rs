@@ -1438,24 +1438,9 @@ fn __flow_impl<'cx>(
         // ***************************
         (
             DefT(r, deref!(EmptyT | VoidT | TsVoidT | NullT)),
-            OptionalIndexedAccessT(
-                deref!(OptionalIndexedAccessTData {
-                    use_op,
-                    tout_tvar,
-                    ..
-                }),
-            ),
+            OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })),
         ) => {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                (
-                    &empty_t::why(r.dupe()),
-                    &Type::new(OpenT((**tout_tvar).dupe())),
-                ),
-            )?;
+            tout.add(empty_t::why(r.dupe()));
         }
         (
             UnionT(_, rep),
@@ -1464,7 +1449,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason,
                     index,
-                    tout_tvar,
+                    tout,
                 }),
             ),
         ) => {
@@ -1473,30 +1458,28 @@ fn __flow_impl<'cx>(
             let t1 = members.next().unwrap();
             let ts: Vec<&Type> = members.collect();
             let mut f = |t: &Type| -> Result<Type, FlowJsException> {
-                tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                let member = type_collector::TypeCollector::create();
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        t,
+                        &UseT::new(OptionalIndexedAccessT(Box::new(
+                            OptionalIndexedAccessTData {
+                                use_op: use_op.dupe(),
+                                reason: reason.dupe(),
+                                index: index.dupe(),
+                                tout: member.dupe(),
+                            },
+                        ))),
+                    ),
+                )?;
+                Ok(tvar_resolver::mk_fully_resolved_of_collector(
                     cx,
                     reason.dupe(),
-                    |cx, tvar_reason, tvar_id| {
-                        let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                t,
-                                &UseT::new(OptionalIndexedAccessT(Box::new(
-                                    OptionalIndexedAccessTData {
-                                        use_op: use_op.dupe(),
-                                        reason: reason.dupe(),
-                                        index: index.dupe(),
-                                        tout_tvar: Box::new(tvar),
-                                    },
-                                ))),
-                            ),
-                        )?;
-                        Ok(())
-                    },
-                )
+                    &member,
+                ))
             };
             let ft0 = f(t0)?;
             let ft1 = f(t1)?;
@@ -1506,16 +1489,7 @@ fn __flow_impl<'cx>(
             }
             let fts: Rc<[Type]> = fts_vec.into();
             let rep = union_rep::make(None, union_rep::UnionKind::UnknownKind, ft0, ft1, fts);
-            rec_unify(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                UnifyCause::Uncategorized,
-                None,
-                &Type::new(UnionT(reason.dupe(), rep)),
-                &Type::new(OpenT((**tout_tvar).dupe())),
-            )?;
+            tout.add(Type::new(UnionT(reason.dupe(), rep)));
         }
         (
             _,
@@ -1524,7 +1498,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason,
                     index,
-                    tout_tvar,
+                    tout,
                 }),
             ),
         ) if !matches!(l.deref(), IntersectionT(_, _)) => {
@@ -1540,7 +1514,7 @@ fn __flow_impl<'cx>(
                         from_annot: true,
                         skip_optional: false,
                         propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
-                        tout: tout_tvar.clone(),
+                        tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })))
                 }
@@ -1553,7 +1527,7 @@ fn __flow_impl<'cx>(
                         skip_optional: false,
                         access_iterables: false,
                         key_t: key_t.dupe(),
-                        tout: tout_tvar.clone(),
+                        tout: tout.dupe(),
                     })))
                 }
             };
@@ -3553,8 +3527,7 @@ fn __flow_impl<'cx>(
                 }
                 None => value,
             };
-            let open_tout = Type::new(OpenT(tout.dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&value, &open_tout))?;
+            tout.add(value);
         }
         (
             UnionT(_, rep),
@@ -3582,34 +3555,33 @@ fn __flow_impl<'cx>(
                 let t1 = members.next().unwrap();
                 let ts: Vec<_> = members.duped().collect();
                 let mut f = |t: &Type| -> Result<Type, FlowJsException> {
-                    tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                    let member = type_collector::TypeCollector::create();
+                    let action = ElemAction::ReadElem(Box::new(ReadElemData {
+                        id: *id,
+                        from_annot: true,
+                        skip_optional: *skip_optional,
+                        access_iterables: *access_iterables,
+                        tout: member.dupe(),
+                    }));
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            t,
+                            &UseT::new(ElemT(Box::new(ElemTData {
+                                use_op: use_op.dupe(),
+                                reason: reason.dupe(),
+                                obj: obj.dupe(),
+                                action: Box::new(action),
+                            }))),
+                        ),
+                    )?;
+                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
                         cx,
                         reason.dupe(),
-                        |cx, tvar_reason, tvar_id| {
-                            let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                            let action = ElemAction::ReadElem(Box::new(ReadElemData {
-                                id: *id,
-                                from_annot: true,
-                                skip_optional: *skip_optional,
-                                access_iterables: *access_iterables,
-                                tout: tvar,
-                            }));
-                            rec_flow(
-                                cx,
-                                env,
-                                trace,
-                                (
-                                    t,
-                                    &UseT::new(ElemT(Box::new(ElemTData {
-                                        use_op: use_op.dupe(),
-                                        reason: reason.dupe(),
-                                        obj: obj.dupe(),
-                                        action: Box::new(action),
-                                    }))),
-                                ),
-                            )
-                        },
-                    )
+                        &member,
+                    ))
                 };
                 let ft0 = f(t0)?;
                 let ft1 = f(t1)?;
@@ -3621,8 +3593,7 @@ fn __flow_impl<'cx>(
                 let new_rep =
                     union_rep::make(None, union_rep::UnionKind::UnknownKind, ft0, ft1, fts);
                 let union_t = Type::new(UnionT(reason, new_rep));
-                let open_tout = Type::new(OpenT(tout.dupe()));
-                rec_flow_t(cx, env, trace, unknown_use(), (&union_t, &open_tout))?;
+                tout.add(union_t);
                 Ok(())
             };
             // Fast path for large Union-of-keys ~> ElemT on an ObjT without a dict.
@@ -3655,8 +3626,7 @@ fn __flow_impl<'cx>(
                         match value_types.as_slice() {
                             [] => {}
                             [t] => {
-                                let open_tout = Type::new(OpenT(tout.dupe()));
-                                rec_flow_t(cx, env, trace, unknown_use(), (t, &open_tout))?;
+                                tout.add(t.dupe());
                             }
                             [t0, t1, ts @ ..] => {
                                 let new_rep = union_rep::make(
@@ -3667,8 +3637,7 @@ fn __flow_impl<'cx>(
                                     ts.iter().duped().collect::<Vec<_>>().into(),
                                 );
                                 let union_t = Type::new(UnionT(reason, new_rep));
-                                let open_tout = Type::new(OpenT(tout.dupe()));
-                                rec_flow_t(cx, env, trace, unknown_use(), (&union_t, &open_tout))?;
+                                tout.add(union_t);
                             }
                         }
                     } else {
@@ -3888,7 +3857,7 @@ fn __flow_impl<'cx>(
                 from_annot: *from_annot,
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
-                tout: (**tout).dupe(),
+                tout: tout.dupe(),
             }));
             rec_flow(
                 cx,
@@ -5983,11 +5952,10 @@ fn __flow_impl<'cx>(
             } else {
                 static_.dupe()
             };
-            let method_type = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let method_type = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
-                |cx, tvar_reason, tvar_id| {
-                    let tout = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                |cx, tout| {
                     let use_t = UseT::new(GetPropT(Box::new(GetPropTData {
                         use_op: use_op.dupe(),
                         reason: reason_lookup.dupe(),
@@ -5995,7 +5963,7 @@ fn __flow_impl<'cx>(
                         from_annot: false,
                         skip_optional: false,
                         propref: propref.clone(),
-                        tout: Box::new(tout),
+                        tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })));
                     rec_flow(
@@ -6176,7 +6144,7 @@ fn __flow_impl<'cx>(
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
             CallT(
                 deref!(CallTData {
-                    use_op,
+                    use_op: _,
                     reason,
                     call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
                     ..
@@ -6191,8 +6159,7 @@ fn __flow_impl<'cx>(
                 },
             )?;
             let any_err = any_t::error(reason.dupe());
-            let open_tout = Type::new(OpenT(calltype.call_tout.dupe()));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&any_err, &open_tout))?;
+            calltype.call_tout.add(any_err);
         }
 
         // ***********************************************
@@ -6335,8 +6302,7 @@ fn __flow_impl<'cx>(
                 None,
                 t1.dupe(),
             )?;
-            let open_t2 = Type::new(OpenT(t2.dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&repos_t1, &open_t2))?;
+            t2.add(repos_t1);
         }
         (
             AnyT(_, _) | ImplicitInstantiationTvar(_),
@@ -6386,8 +6352,7 @@ fn __flow_impl<'cx>(
                 call_args_tlist,
             )?;
             let any_op = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            let open_tout = Type::new(OpenT(call_tout.dupe()));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&any_op, &open_tout))?;
+            call_tout.add(any_op);
         }
         (
             _,
@@ -6717,16 +6682,15 @@ fn __flow_impl<'cx>(
                 )?;
             }
             // call this.constructor(args)
-            let ret = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let ret = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_op.dupe(),
-                |cx, tvar_reason, tvar_id| {
-                    let tout = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                |cx, tout| {
                     let funtype = MethodCallType {
                         meth_generic_this: None,
                         meth_targs: None,
                         meth_args_tlist: args.dupe(),
-                        meth_tout: tout,
+                        meth_tout: tout.dupe(),
                         meth_strict_arity: true,
                     };
                     rec_flow(
@@ -6836,17 +6800,16 @@ fn __flow_impl<'cx>(
                         None,
                         construct_t,
                     )?;
-                    let ret = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                    let ret = tvar_resolver::collect_and_fully_resolve_where(
                         cx,
                         reason_op.dupe(),
-                        |cx, tvar_reason, tvar_id| {
-                            let tout = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                        |cx, tout| {
                             let calltype = flow_typing_type::type_::mk_functioncalltype(
                                 reason_op.dupe(),
                                 targs.clone(),
                                 args.dupe(),
                                 true,
-                                tout,
+                                tout.dupe(),
                             );
                             let calltype = flow_typing_type::type_::FuncallType {
                                 call_specialized_callee: specialized_ctor.clone(),
@@ -6965,8 +6928,7 @@ fn __flow_impl<'cx>(
                 l.dupe(),
                 specialized_callee.as_ref(),
             );
-            let open_tout = Type::new(OpenT(methodcalltype.meth_tout.dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&any, &open_tout))?;
+            methodcalltype.meth_tout.add(any);
         }
         (
             AnyT(_, _) | ImplicitInstantiationTvar(_),
@@ -7001,8 +6963,7 @@ fn __flow_impl<'cx>(
                 l.dupe(),
                 specialized_callee.as_ref(),
             );
-            let open_tout = Type::new(OpenT(methodcalltype.meth_tout.dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&any, &open_tout))?;
+            methodcalltype.meth_tout.add(any);
         }
         (
             AnyT(_, _) | ImplicitInstantiationTvar(_),
@@ -7444,13 +7405,7 @@ fn __flow_impl<'cx>(
                 Some(p) if let Some(t) = property::read_t(&p) => t,
                 _ => type_util::class_type(l.dupe(), r.annot_loc().map(|a| a.dupe())),
             };
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&t, &Type::new(OpenT((*data.tout).dupe()))),
-            )?;
+            data.tout.add(t);
         }
         (DefT(_, deref!(InstanceT(inst_t))), GetPropT(deref!(data))) => {
             let super_ = &inst_t.super_;
@@ -7461,7 +7416,7 @@ fn __flow_impl<'cx>(
             let lookup_action = LookupAction::ReadProp(Box::new(ReadPropData {
                 use_op: data.use_op.dupe(),
                 obj_t: l.dupe(),
-                tout: (*data.tout).dupe(),
+                tout: data.tout.dupe(),
             }));
             let lookup_kind = instance_lookup_kind(
                 cx,
@@ -7488,7 +7443,7 @@ fn __flow_impl<'cx>(
                 &data.propref,
                 &data.reason,
                 access_strictness_kind,
-            )?(cx, (*data.tout).dupe())?;
+            )?(cx, data.tout.dupe())?;
         }
         (DefT(reason_c, deref!(InstanceT(inst_t))), GetPrivatePropT(deref!(gpp_data))) => {
             let inst = &inst_t.inst;
@@ -7525,11 +7480,10 @@ fn __flow_impl<'cx>(
         ) => {
             let super_ = &inst_t.super_;
             let inst = &inst_t.inst;
-            let funt = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let funt = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
-                |cx, reason_tout, tout| {
-                    let tout_tvar = Tvar::new(reason_tout.dupe(), tout as u32);
+                |cx, tout_tvar| {
                     let lookup_action = LookupAction::ReadProp(Box::new(ReadPropData {
                         use_op: use_op.dupe(),
                         obj_t: l.dupe(),
@@ -7582,8 +7536,7 @@ fn __flow_impl<'cx>(
         }
         (DefT(reason_c, deref!(InstanceT(inst_t))), PrivateMethodT(deref!(pm_data))) => {
             let inst = &inst_t.inst;
-            let tvar = flow_typing_tvar::mk_no_wrap(cx, &pm_data.prop_reason);
-            let funt = Type::new(OpenT(Tvar::new(pm_data.prop_reason.dupe(), tvar as u32)));
+            let collector = type_collector::TypeCollector::create();
             let l_for_private = if pm_data.static_ {
                 type_util::class_type(l.dupe(), None)
             } else {
@@ -7602,9 +7555,13 @@ fn __flow_impl<'cx>(
                 &pm_data.name,
                 &pm_data.class_bindings,
                 pm_data.static_,
-                &Tvar::new(pm_data.prop_reason.dupe(), tvar as u32),
+                &collector,
             )?;
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &funt);
+            let funt = tvar_resolver::mk_fully_resolved_of_collector(
+                cx,
+                pm_data.prop_reason.dupe(),
+                &collector,
+            );
             apply_method_action(
                 cx,
                 env,
@@ -8009,27 +7966,15 @@ fn __flow_impl<'cx>(
             if name_of_propref(&data.propref)
                 .is_some_and(|name| name.matches_str("constructor")) =>
         {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &unsoundness::why(UnsoundnessKind::Constructor, data.reason.dupe()),
-                    &Type::new(OpenT((*data.tout).dupe())),
-                ),
-            )?;
+            data.tout.add(unsoundness::why(
+                UnsoundnessKind::Constructor,
+                data.reason.dupe(),
+            ));
         }
         (DefT(reason_obj, deref!(ObjT(o))), GetPropT(deref!(data))) => {
-            let lookup_info = data.id.map(|id| {
-                (
-                    id,
-                    LookupDefaultResult::Flow {
-                        use_op: data.use_op.dupe(),
-                        tout: Type::new(OpenT((*data.tout).dupe())),
-                    },
-                )
-            });
+            let lookup_info = data
+                .id
+                .map(|id| (id, LookupDefaultResult::Collect(data.tout.dupe())));
             let access_strictness_kind = cx.type_strictness_kind();
             flow_js_utils::get_prop_t_kit::read_obj_prop::<FlowJs>(
                 cx,
@@ -8044,34 +7989,19 @@ fn __flow_impl<'cx>(
                 data.reason.dupe(),
                 lookup_info,
                 access_strictness_kind,
-            )?(cx, (*data.tout).dupe())?;
+            )?(cx, data.tout.dupe())?;
         }
         (AnyT(_, _) | ImplicitInstantiationTvar(_), GetPropT(deref!(data))) => {
             if let Some(id) = data.id {
                 cx.test_prop_hit(id);
             }
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &flow_js_utils::untyped_any_result(l, data.reason.dupe()),
-                    &Type::new(OpenT((*data.tout).dupe())),
-                ),
-            )?;
+            data.tout
+                .add(flow_js_utils::untyped_any_result(l, data.reason.dupe()));
         }
         (AnyT(_, _) | ImplicitInstantiationTvar(_), GetPrivatePropT(deref!(gpp_data))) => {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &flow_js_utils::untyped_any_result(l, gpp_data.reason.dupe()),
-                    &Type::new(OpenT((*gpp_data.tout).dupe())),
-                ),
-            )?;
+            gpp_data
+                .tout
+                .add(flow_js_utils::untyped_any_result(l, gpp_data.reason.dupe()));
         }
         // ********************************
         // * ... and their methods called *
@@ -8102,10 +8032,10 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let t = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
-                |cx, reason_tout, tout| {
+                |cx, tout| {
                     let access_strictness_kind = cx.type_strictness_kind();
                     flow_js_utils::get_prop_t_kit::read_obj_prop::<FlowJs>(
                         cx,
@@ -8120,7 +8050,7 @@ fn __flow_impl<'cx>(
                         reason_lookup.dupe(),
                         None,
                         access_strictness_kind,
-                    )?(cx, Tvar::new(reason_tout.dupe(), tout as u32))?;
+                    )?(cx, tout.dupe())?;
                     Ok::<(), FlowJsException>(())
                 },
             )?;
@@ -8159,16 +8089,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(UseT(use_op.dupe(), num_module_t::why(reason_s.dupe()))),
                 ),
             )?;
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &str_module_t::why(reason_op.dupe()),
-                    &Type::new(OpenT((**tout).dupe())),
-                ),
-            )?;
+            tout.add(str_module_t::why(reason_op.dupe()));
         }
         // Expressions may be used as keys to access objects and arrays. In
         // general, we cannot evaluate such expressions at compile time. However,
@@ -8265,7 +8186,7 @@ fn __flow_impl<'cx>(
                 from_annot: *from_annot,
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
-                tout: (**tout).dupe(),
+                tout: tout.dupe(),
             }));
             rec_flow(
                 cx,
@@ -8302,7 +8223,7 @@ fn __flow_impl<'cx>(
                 from_annot: *from_annot,
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
-                tout: (**tout).dupe(),
+                tout: tout.dupe(),
             }));
             rec_flow(
                 cx,
@@ -8393,14 +8314,19 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if inst.inst.inst_dict.is_none() => {
-            let targs = vec![
-                Type::new(OpenT(tout.dupe())),
-                unsoundness::unresolved_any(reason.dupe()),
-                unsoundness::unresolved_any(reason.dupe()),
-            ];
             let iterable_reason = reason.dupe().replace_desc_new(None);
-            let iterable = get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
-            rec_flow_t(cx, env, trace, use_op.dupe(), (obj, &iterable))?;
+            let elem_t =
+                tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, elem_t| {
+                    let targs = vec![
+                        elem_t.dupe(),
+                        unsoundness::unresolved_any(reason.dupe()),
+                        unsoundness::unresolved_any(reason.dupe()),
+                    ];
+                    let iterable =
+                        get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (obj, &iterable))
+                })?;
+            tout.add(elem_t);
         }
         (
             _,
@@ -8444,7 +8370,7 @@ fn __flow_impl<'cx>(
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
                 key_t: l.dupe(),
-                tout: Box::new(tout.dupe()),
+                tout: tout.dupe(),
             })));
             speculation_kit::try_intersection(cx, env, trace, get_elem, obj.dupe(), rep)?;
         }
@@ -8629,16 +8555,10 @@ fn __flow_impl<'cx>(
             if name_of_propref(&data.propref)
                 .is_some_and(|name| name.matches_str("constructor")) =>
         {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &unsoundness::why(UnsoundnessKind::Constructor, data.reason.dupe()),
-                    &Type::new(OpenT((*data.tout).dupe())),
-                ),
-            )?;
+            data.tout.add(unsoundness::why(
+                UnsoundnessKind::Constructor,
+                data.reason.dupe(),
+            ));
         }
         (
             DefT(_, deref!(ArrT(_))),
@@ -9860,8 +9780,7 @@ fn __flow_impl<'cx>(
                 None,
                 instance.dupe(),
             )?;
-            let open_tout = Type::new(OpenT((*data.tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&instance, &open_tout))?;
+            data.tout.add(instance);
         }
 
         // *****************
@@ -9969,11 +9888,10 @@ fn __flow_impl<'cx>(
                     &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
                 ),
             )?;
-            let method_type = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let method_type = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
-                |cx, tout_reason, tout_id| {
-                    let tout = Tvar::new(tout_reason.dupe(), tout_id as u32);
+                |cx, tout| {
                     let get_prop_u = UseT::new(GetPropT(Box::new(GetPropTData {
                         use_op: use_op.dupe(),
                         reason: reason_lookup.dupe(),
@@ -9981,7 +9899,7 @@ fn __flow_impl<'cx>(
                         from_annot: false,
                         skip_optional: false,
                         propref: propref.clone(),
-                        tout: Box::new(tout),
+                        tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })));
                     let repos_use = UseT::new(ReposLowerT {
@@ -10096,7 +10014,7 @@ fn __flow_impl<'cx>(
                     (prop_reason.dupe(), member_name.dupe()),
                 ),
                 access_strictness_kind,
-            )?(cx, (*data.tout).dupe())?;
+            )?(cx, data.tout.dupe())?;
         }
         (
             DefT(_, deref!(EnumObjectT { .. })),
@@ -10149,11 +10067,10 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let t = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 lookup_reason.dupe(),
-                |cx, tout_reason, tout_id| {
-                    let tout = Tvar::new(tout_reason.dupe(), tout_id as u32);
+                |cx, tout| {
                     let representation_t = match EnumInfo::deref(enum_info) {
                         EnumInfoInner::ConcreteEnum(ce) => &ce.representation_t,
                         EnumInfoInner::AbstractEnum { representation_t } => representation_t,
@@ -10179,7 +10096,7 @@ fn __flow_impl<'cx>(
                                 from_annot: false,
                                 skip_optional: false,
                                 propref: propref.clone(),
-                                tout: Box::new(tout),
+                                tout: tout.dupe(),
                                 hint: hint_unavailable(),
                             }))),
                         ),
@@ -10220,8 +10137,7 @@ fn __flow_impl<'cx>(
                 ))),
             )?;
             let any = any_t::error(reason.dupe());
-            let open_tout = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, unknown_use(), (&any, &open_tout))?;
+            tout.add(any);
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
@@ -10336,11 +10252,10 @@ fn __flow_impl<'cx>(
                 "$EnumValueProto",
                 vec![l.dupe(), representation_t.dupe()],
             );
-            let t = tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+            let t = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 lookup_reason.dupe(),
-                |cx, tout_reason, tout_id| {
-                    let tout = Tvar::new(tout_reason.dupe(), tout_id as u32);
+                |cx, tout| {
                     rec_flow(
                         cx,
                         env,
@@ -10354,7 +10269,7 @@ fn __flow_impl<'cx>(
                                 from_annot: false,
                                 skip_optional: false,
                                 propref: propref.clone(),
-                                tout: Box::new(tout),
+                                tout: tout.dupe(),
                                 hint: hint_unavailable(),
                             }))),
                         ),
@@ -10431,14 +10346,7 @@ fn __flow_impl<'cx>(
                     MixedFlavor::MixedTruthy | MixedFlavor::MixedNonMaybe
                 )),
             ),
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    id,
-                    tout,
-                    ..
-                }),
-            ),
+            TestPropT(deref!(TestPropTData { id, tout, .. })),
         ) => {
             // Special-case property tests of definitely non-null/non-void values to
             // return mixed and treat them as a hit.
@@ -10447,8 +10355,7 @@ fn __flow_impl<'cx>(
                 r.dupe(),
                 DefT::new(MixedT(MixedFlavor::MixedEverything)),
             ));
-            let open_tout = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&mixed, &open_tout))?;
+            tout.add(mixed);
         }
         (
             _,
@@ -10495,10 +10402,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let lookup_default = LookupDefaultResult::Flow {
-                use_op: use_op.dupe(),
-                tout: Type::new(OpenT((**tout).dupe())),
-            };
+            let lookup_default = LookupDefaultResult::Collect(tout.dupe());
             let reason_prop = match &**propref {
                 PropRef::Named { reason, .. } | PropRef::Constructor(reason) => reason,
                 PropRef::Computed(_) => reason_op,
@@ -10547,7 +10451,7 @@ fn __flow_impl<'cx>(
                         lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
                             use_op: use_op.dupe(),
                             obj_t: l.dupe(),
-                            tout: (**tout).dupe(),
+                            tout: tout.dupe(),
                         }))),
                         method_accessible,
                         ids: Some(Default::default()),
@@ -10859,9 +10763,8 @@ fn __flow_impl<'cx>(
                     &UseT::new(GetProtoT(reason_op.dupe(), collector.dupe())),
                 ),
             )?;
-            let open_t = Type::new(OpenT(tout.dupe()));
             for proto in collector.collect_to_vec() {
-                rec_flow_t(cx, env, trace, unknown_use(), (&proto, &open_t))?;
+                tout.add(proto);
             }
         }
         (
@@ -11167,8 +11070,8 @@ fn __flow_impl<'cx>(
                             not_found,
                         )?;
                     }
-                    Some((not_found, LookupDefaultResult::Flow { use_op, tout })) => {
-                        rec_flow_t(cx, env, trace, use_op.dupe(), (not_found, tout))?;
+                    Some((not_found, LookupDefaultResult::Collect(tout))) => {
+                        tout.add(not_found.dupe());
                     }
                     Some((not_found, LookupDefaultResult::Lookup(lookup))) => {
                         rec_flow(
@@ -11881,7 +11784,7 @@ fn __flow_impl<'cx>(
                 *inexact || rest.is_some(),
                 *arity,
                 data.reason.loc().dupe(),
-            )?(cx, (*data.tout).dupe())?;
+            )?(cx, data.tout.dupe())?;
         }
         #[rustfmt::skip]
         (
