@@ -142,9 +142,9 @@ Error --------------------------------------------------------------------------
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:50:76
-     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                                                                    ^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.iterable.js:183:62
+    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                                                      ^^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1168:15
    1168| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -159,9 +159,9 @@ Error --------------------------------------------------------------------------
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:50:76
-     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                                                                    ^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.iterable.js:183:62
+    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                                                      ^^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1168:15
    1168| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -176,9 +176,9 @@ Cannot call `f` because `Map<string, string>` [1] is incompatible with `Readonly
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:50:76
-     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                                                                    ^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.iterable.js:183:62
+    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                                                      ^^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1168:15
    1168| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]
@@ -193,9 +193,9 @@ Cannot call `f` because `Map<string, string>` [1] is incompatible with `Readonly
               ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:50:76
-     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                                                                    ^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.iterable.js:183:62
+    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                                                      ^^^^^^^^^ [1]
    <BUILTINS>/lib.es5.js:1168:15
    1168| declare class ReadonlyArray<T> {
                        ^^^^^^^^^^^^^ [2]

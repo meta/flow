@@ -2643,36 +2643,46 @@ References:
                                                                ^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------------- local.js:658:20
+Error -------------------------------------------------------------------------------------------------- local.js:658:12
 
-Cannot call `Set` with array literal bound to `values` because: [incompatible-type]
- - array literal [1] is incompatible with `Iterable` [2]
-    - in property `[iterator]`: `ArrayIterator<"C">` [3] is incompatible with `Iterator<"A" | "B", any, any>` [4]
-       - in the return value > type argument `T` [5]: `"C"` [6] is incompatible with `"A" | "B"` [7]
+Cannot call `fn` with function bound to `fn` because in the return value > type argument `T` [1] > at least one member
+of `"A" | "B"` [2]: `"A"` [3] is incompatible with `"C"` [4]. [incompatible-type]
 
-   local.js:658:20
+   local.js:658:12
    658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
-                           ^^^^^ [1]
+                   ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:116:23
-   116|     new <T>(values?: ?Iterable<T>): Set<T>;
-                              ^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
-                                 ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:268:24
-   268| interface Iterator<out T, out TReturn, in TNext> {}
-                               ^ [5]
-   local.js:658:21
-   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
-                            ^^^ [6]
+   <BUILTINS>/misc.js:258:15
+   258| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
    local.js:653:77
    653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,
-                                                                                    ^^^^^^^^^ [7]
+                                                                                    ^^^^^^^^^ [2]
+   local.js:653:77
+   653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,
+                                                                                    ^^^ [3]
+   local.js:658:21
+   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
+                            ^^^ [4]
+
+
+Error -------------------------------------------------------------------------------------------------- local.js:658:21
+
+Cannot call `fn` with function bound to `fn` because in the return value > type argument `T` [1]: `"C"` [2] is
+incompatible with `"A" | "B"` [3]. [incompatible-type]
+
+   local.js:658:21
+   658|   fn(() => new Set(['C'])); // error 'C' ~> 'A' | 'B'
+                            ^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:258:15
+   258| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
+   local.js:653:77
+   653|     fn: (...args: Parameters<() => Set<'A' | 'B'>>) => ReturnType<() => Set<'A' | 'B'>>,
+                                                                                    ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- local.js:671:7
@@ -2863,4 +2873,4 @@ References:
 
 
 
-Found 169 errors
+Found 170 errors

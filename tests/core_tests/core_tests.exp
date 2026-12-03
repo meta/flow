@@ -21,23 +21,35 @@ Cannot assign `1` to `JSON.parse` because property `parse` is not writable. [can
            ^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- map.js:28:21
+Error ----------------------------------------------------------------------------------------------------- map.js:28:17
 
-Cannot call `Map` with array literal bound to `entries` because: [incompatible-type]
- - array literal [1] is incompatible with `Iterable` [2]
-    - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
-      `Iterator<Readonly<[key: any, value: any]>, any, any>` [4]
-       - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with
-         `Readonly<[key: any, value: any]>` [7]
+Cannot call `Map` because: [incompatible-type]
+ - Either 
+    - array literal [1] is incompatible with `Iterable` [2]
+       - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
+         `Iterator<Readonly<[any, any]>, any, any>` [4]
+          - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with `Readonly<[any, any]>` [7]
+ - Or 
+    - array literal [1] is incompatible with `Iterable` [8]
+       - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
+         `Iterator<Readonly<[key: any, value: any]>, any, any>` [4]
+          - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with
+            `Readonly<[key: any, value: any]>` [9]
 
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   map.js:28:17
+    28|     let x = new Map(['foo', 123]); // error
+                        ^^^
+
+References:
    map.js:28:21
     28|     let x = new Map(['foo', 123]); // error
                             ^^^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.collection.js:50:27
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/lib.es2015.iterable.js:183:27
+   183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/lib.es2015.iterable.js:79:26
     79|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [3]
@@ -50,109 +62,51 @@ References:
    map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
                              ^^^^^ [6]
-   <BUILTINS>/lib.es2015.collection.js:50:36
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [7]
-
-
-Error ----------------------------------------------------------------------------------------------------- map.js:28:21
-
-Cannot call `Map` with array literal bound to `entries` because: [incompatible-type]
- - array literal [1] is incompatible with `Iterable` [2]
-    - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
-      `Iterator<Readonly<[key: any, value: any]>, any, any>` [4]
-       - in the return value > type argument `T` [5]: `123` [6] is incompatible with
-         `Readonly<[key: any, value: any]>` [7]
-
-   map.js:28:21
-    28|     let x = new Map(['foo', 123]); // error
-                            ^^^^^^^^^^^^ [1]
-
-References:
+   <BUILTINS>/lib.es2015.iterable.js:183:45
+   183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
+                                                    ^^^^^^ [7]
    <BUILTINS>/lib.es2015.collection.js:50:27
     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
-                                 ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:268:24
-   268| interface Iterator<out T, out TReturn, in TNext> {}
-                               ^ [5]
-   map.js:28:29
-    28|     let x = new Map(['foo', 123]); // error
-                                    ^^^ [6]
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [8]
    <BUILTINS>/lib.es2015.collection.js:50:36
     50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [7]
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [9]
 
 
-Error ----------------------------------------------------------------------------------------------------- map.js:29:42
+Error ----------------------------------------------------------------------------------------------------- map.js:29:44
 
-Cannot call `Map` with array literal bound to `entries` because: [incompatible-type]
- - array literal [1] is incompatible with `Iterable` [2]
-    - in property `[iterator]`: `ArrayIterator<Array<"foo" | 123>>` [3] is incompatible with
-      `Iterator<Readonly<[key: number, value: string]>, any, any>` [4]
-       - in the return value > type argument `T` [5] > index `0`: `"foo"` [6] is incompatible with `number` [7]
+Cannot assign `new Map(...)` to `y` because in type argument `K` [1]: `"foo"` [2] is incompatible with `number` [3].
+[incompatible-type]
 
-   map.js:29:42
-    29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                                                 ^^^^^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.collection.js:50:27
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
-                                 ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:268:24
-   268| interface Iterator<out T, out TReturn, in TNext> {}
-                               ^ [5]
    map.js:29:44
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                                                   ^^^^^ [6]
-   map.js:29:16
-    29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                       ^^^^^^ [7]
-
-
-Error ----------------------------------------------------------------------------------------------------- map.js:29:42
-
-Cannot call `Map` with array literal bound to `entries` because: [incompatible-type]
- - array literal [1] is incompatible with `Iterable` [2]
-    - in property `[iterator]`: `ArrayIterator<Array<"foo" | 123>>` [3] is incompatible with
-      `Iterator<Readonly<[key: number, value: string]>, any, any>` [4]
-       - in the return value > type argument `T` [5] > index `1`: `123` [6] is incompatible with `string` [7]
-
-   map.js:29:42
-    29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                                                 ^^^^^^^^^^^^^^ [1]
+                                                   ^^^^^ [2]
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:50:27
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
-                                 ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:268:24
-   268| interface Iterator<out T, out TReturn, in TNext> {}
-                               ^ [5]
+   <BUILTINS>/misc.js:246:15
+   246| interface Map<K, V> extends ReadonlyMap<K, V> {
+                      ^ [1]
+   map.js:29:16
+    29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
+                       ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- map.js:29:51
+
+Cannot assign `new Map(...)` to `y` because in type argument `V` [1]: `123` [2] is incompatible with `string` [3].
+[incompatible-type]
+
    map.js:29:51
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                                                          ^^^ [6]
+                                                          ^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:246:18
+   246| interface Map<K, V> extends ReadonlyMap<K, V> {
+                         ^ [1]
    map.js:29:24
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
-                               ^^^^^^ [7]
+                               ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------------ map.js:34:5
@@ -658,58 +612,21 @@ References:
                      ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------- weakset.js:14:24
+Error ------------------------------------------------------------------------------------------------- weakset.js:14:15
 
-Cannot call `WeakSet` because in type argument `T`: [incompatible-type]
- - Either `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can wrap it in
-   `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or `number` [1] is incompatible with `symbol` [3].
+Cannot call `WeakSet` because: [incompatible-type]
+ - Either in type argument `T`: `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can
+   wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
+ - Or in type argument `T`: `number` [1] is incompatible with `symbol` [3].
 
+   weakset.js:14:15
+     14| let ws3 = new WeakSet([1, 2, 3]); // error, must be objects
+                       ^^^^^^^
+
+References:
    weakset.js:14:24
      14| let ws3 = new WeakSet([1, 2, 3]); // error, must be objects
                                 ^ [1]
-
-References:
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
-                     ^^^^^^ [2]
-   <BUILTINS>/lib.es2023.collection.js:21:13
-     21|     symbol: symbol;
-                     ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------- weakset.js:14:27
-
-Cannot call `WeakSet` because in type argument `T`: [incompatible-type]
- - Either `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can wrap it in
-   `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or `number` [1] is incompatible with `symbol` [3].
-
-   weakset.js:14:27
-     14| let ws3 = new WeakSet([1, 2, 3]); // error, must be objects
-                                   ^ [1]
-
-References:
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
-                     ^^^^^^ [2]
-   <BUILTINS>/lib.es2023.collection.js:21:13
-     21|     symbol: symbol;
-                     ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------------------- weakset.js:14:30
-
-Cannot call `WeakSet` because in type argument `T`: [incompatible-type]
- - Either `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can wrap it in
-   `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or `number` [1] is incompatible with `symbol` [3].
-
-   weakset.js:14:30
-     14| let ws3 = new WeakSet([1, 2, 3]); // error, must be objects
-                                      ^ [1]
-
-References:
    <BUILTINS>/lib.es5.js:1644:13
    1644|     object: object;
                      ^^^^^^ [2]
@@ -720,10 +637,10 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- weakset.js:31:15
 
-Cannot call `WeakSet` because in type argument `T`: [incompatible-type]
- - Either `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can wrap it in
-   `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or `number` [1] is incompatible with `symbol` [3].
+Cannot call `WeakSet` because: [incompatible-type]
+ - Either in type argument `T`: `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can
+   wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
+ - Or in type argument `T`: `number` [1] is incompatible with `symbol` [3].
 
    weakset.js:31:15
      31| let ws5 = new WeakSet(numbers()); // error, must be objects
@@ -742,4 +659,4 @@ References:
 
 
 
-Found 39 errors
+Found 36 errors

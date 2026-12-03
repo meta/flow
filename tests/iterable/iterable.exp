@@ -258,8 +258,8 @@ References:
    set.js:13:38
     13| function setTest4(set: Set<string>): Iterable<number> {
                                              ^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:196:26
-   196|     [Symbol.iterator](): SetIterator<T>;
+   <BUILTINS>/lib.es2015.iterable.js:198:26
+   198|     [Symbol.iterator](): SetIterator<T>;
                                  ^^^^^^^^^^^^^^ [3]
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
@@ -286,8 +286,8 @@ Cannot cast `new String(...)` to `Iterable<number>` because: [incompatible-type]
         ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:253:26
-   253|     [Symbol.iterator](): StringIterator<string>;
+   <BUILTINS>/lib.es2015.iterable.js:272:26
+   272|     [Symbol.iterator](): StringIterator<string>;
                                  ^^^^^^^^^^^^^^^^^^^^^^ [1]
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
@@ -295,8 +295,8 @@ References:
    <BUILTINS>/misc.js:268:24
    268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:253:41
-   253|     [Symbol.iterator](): StringIterator<string>;
+   <BUILTINS>/lib.es2015.iterable.js:272:41
+   272|     [Symbol.iterator](): StringIterator<string>;
                                                 ^^^^^^ [4]
    string.js:3:30
      3| new String("hi") as Iterable<number>; // Error - string is a Iterable<string>
