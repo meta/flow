@@ -59,7 +59,7 @@ function test8() {
 
   declare const foo: ?string;
   overload(foo || "", (s) => {}); // okay
-  overload(foo || 42, (s) => {}); // error because we can't resolve overload, and on 1st arg
+  overload(foo || 42, (s) => {}); // error on 1st arg, which no overload takes
 }
 
 function test9() {

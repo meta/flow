@@ -155,3 +155,18 @@ function test_array_of_nested_calls() {
 
   f([wrap(box(1)), wrap(box(0))]); // okay
 }
+
+// When the arguments of an overloaded function, typed without hints, fit no overload, the nested
+// generic calls among them get their hints from the first overload that takes as many arguments.
+function test_overloaded_callee() {
+  declare class Inv<T> {
+    get(): T;
+    set(x: T): void;
+  }
+  declare function inv<T>(x: T): Inv<T>;
+  declare function pairs(): Inv<empty>;
+  declare function pairs<V>(items: ReadonlyArray<V>): Inv<V>;
+
+  const p = pairs([inv('a')]); // okay
+  p as Inv<Inv<string>>; // okay
+}

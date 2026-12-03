@@ -303,6 +303,8 @@ fn in_sandbox_cx<'cx>(
     })
 }
 
+/// The overload of the intersection that the call selects with arguments synthesized without
+/// hints, or `None`, without errors, if no overload takes them.
 fn synthesis_speculation_call<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -311,7 +313,7 @@ fn synthesis_speculation_call<'cx>(
     rep: &inter_rep::InterRep,
     targs: Result<Option<Vec<Targ>>, JobError>,
     argts: Vec<CallArg>,
-) -> Result<Type, SandboxError> {
+) -> Result<Option<Type>, SandboxError> {
     let intersection = Type::new(TypeInner::IntersectionT(reason.dupe(), rep.dupe()));
     let use_op = unknown_use();
     let tout_id = flow_typing_tvar::mk_no_wrap(cx, call_reason);
@@ -334,11 +336,15 @@ fn synthesis_speculation_call<'cx>(
         call_action,
         return_hint: hint_unavailable(),
     })));
+    let errors = cx.errors();
     flow_js::flow_with_env(cx, env, (&intersection, &use_t))?;
     tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tout_t);
     match &*call_speculation_hint_state.borrow() {
-        SpeculationHintState::SpeculationHintUnset
-        | SpeculationHintState::SpeculationHintInvalid => {
+        SpeculationHintState::SpeculationHintUnset => {
+            cx.reset_errors(errors);
+            Ok(None)
+        }
+        SpeculationHintState::SpeculationHintInvalid => {
             flow_js::add_output_with_env(
                 cx,
                 env,
@@ -348,10 +354,10 @@ fn synthesis_speculation_call<'cx>(
                     branches: vec![],
                 })),
             )?;
-            Ok(any_t::error(reason.dupe()))
+            Ok(Some(any_t::error(reason.dupe())))
         }
         SpeculationHintState::SpeculationHintSet(deref!(SpeculationHintSetData(_, t))) => {
-            Ok(t.dupe())
+            Ok(Some(t.dupe()))
         }
     }
 }
@@ -839,7 +845,7 @@ fn instantiate_callee<'cx>(
 
     let mut resolve_overload_and_targs =
         |fn_t: &Type| -> Result<(Type, FlowOrdMap<SubstName, Type>), SandboxError> {
-            let t = match fn_t.deref() {
+            let speculated = match fn_t.deref() {
                 TypeInner::IntersectionT(r, rep)
                     if opts.instantiation == HintInstantiation::Implicit =>
                 {
@@ -850,9 +856,15 @@ fn instantiate_callee<'cx>(
                     let argts: Vec<CallArg> = args_val.iter().map(|(_, arg)| arg.clone()).collect();
                     synthesis_speculation_call(cx, env, reason, r, rep, targs_val.clone(), argts)?
                 }
+                _ => None,
+            };
+            let t = match (speculated, fn_t.deref()) {
+                (Some(t), _) => t,
                 // As in TypeScript, the arguments are contextually typed by the first overload that
-                // takes as many type arguments and arguments as the call.
-                TypeInner::IntersectionT(_, rep) => {
+                // takes as many type arguments and arguments as the call. So are those of an
+                // implicit instantiation that, typed without hints, fit no overload: some of them
+                // wait for the hint, such as a nested generic call.
+                (None, TypeInner::IntersectionT(_, rep)) => {
                     let targ_count = targs.get_forced(cx).clone()?.map(|targs| targs.len());
                     let mut overload = None;
                     for t in rep.members_iter() {
@@ -864,7 +876,7 @@ fn instantiate_callee<'cx>(
                     }
                     overload.unwrap_or_else(|| fn_t.dupe())
                 }
-                _ => fn_t.dupe(),
+                (None, _) => fn_t.dupe(),
             };
             let resolved = get_t(cx, t);
             handle_poly(

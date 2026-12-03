@@ -702,12 +702,21 @@ References:
                                   ^^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------- intersections.js:8:13
+Error -------------------------------------------------------------------------------------------- intersections.js:8:21
 
-An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
+Cannot cast `x` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
+   intersections.js:8:21
    8|   foo('a', (x) => { x as number; }); // error
-                  ^
+                          ^
+
+References:
+   intersections.js:2:48
+   2|   declare function foo(tag: 'boolean', cb: (x: boolean) => void): void;
+                                                     ^^^^^^^ [1]
+   intersections.js:8:26
+   8|   foo('a', (x) => { x as number; }); // error
+                               ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- intersections.js:20:23
@@ -785,12 +794,12 @@ Cannot call `overload` because: [incompatible-type]
  - Or `string` [3] is incompatible with `number` [4].
 
    intersections.js:62:3
-   62|   overload(foo || 42, (s) => {}); // error because we can't resolve overload, and on 1st arg
+   62|   overload(foo || 42, (s) => {}); // error on 1st arg, which no overload takes
          ^^^^^^^^
 
 References:
    intersections.js:62:19
-   62|   overload(foo || 42, (s) => {}); // error because we can't resolve overload, and on 1st arg
+   62|   overload(foo || 42, (s) => {}); // error on 1st arg, which no overload takes
                          ^^ [1]
    intersections.js:57:32
    57|   declare function overload(a: string, b: (x: string) => void): void;
@@ -801,14 +810,6 @@ References:
    intersections.js:58:32
    58|   declare function overload(a: number, b: (x: number) => void): void;
                                       ^^^^^^ [4]
-
-
-Error ------------------------------------------------------------------------------------------- intersections.js:62:24
-
-An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
-
-   62|   overload(foo || 42, (s) => {}); // error because we can't resolve overload, and on 1st arg
-                              ^
 
 
 Error ------------------------------------------------------------------------------------------------------ lits.js:3:5
@@ -1385,4 +1386,4 @@ References:
 
 
 
-Found 95 errors
+Found 94 errors
