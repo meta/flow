@@ -5741,12 +5741,17 @@ pub(crate) mod scope {
         scopes: &mut Scopes<'arena, 'ast>,
         scope: ScopeId,
         strictness_kind: TypeStrictnessKind,
+        has_export_declarations: bool,
     ) {
         enum Action<'arena, 'ast> {
             CommonJSModule {
                 export_types: Vec<(FlowSmolStr, ExportType<'arena, 'ast>)>,
             },
             UnknownModule {
+                export_values: Vec<(FlowSmolStr, LocalDefNode<'arena, 'ast>)>,
+                export_types: Vec<(FlowSmolStr, ExportType<'arena, 'ast>)>,
+            },
+            ESModule {
                 export_values: Vec<(FlowSmolStr, LocalDefNode<'arena, 'ast>)>,
                 export_types: Vec<(FlowSmolStr, ExportType<'arena, 'ast>)>,
             },
@@ -5760,7 +5765,11 @@ pub(crate) mod scope {
                 ..
             } => {
                 match &exports.borrow().kind {
-                    ModuleKind::ESModule { .. } => {
+                    // TypeScript exports each declaration of a body without an export declaration,
+                    // even when some of them are declared with `export`.
+                    ModuleKind::ESModule { .. }
+                        if !strictness_kind.is_typescript_loose() || has_export_declarations =>
+                    {
                         // has explicit exports so do nothing here
                         return;
                     }
@@ -5786,7 +5795,7 @@ pub(crate) mod scope {
                         }
                         Action::CommonJSModule { export_types }
                     }
-                    ModuleKind::UnknownModule => {
+                    kind @ (ModuleKind::UnknownModule | ModuleKind::ESModule { .. }) => {
                         let mut export_values = Vec::new();
                         let mut export_types = Vec::new();
                         for (name, binding) in values {
@@ -5847,9 +5856,15 @@ pub(crate) mod scope {
                                 BindingNode::RemoteBinding(_) => {}
                             }
                         }
-                        Action::UnknownModule {
-                            export_values,
-                            export_types,
+                        match kind {
+                            ModuleKind::ESModule { .. } => Action::ESModule {
+                                export_values,
+                                export_types,
+                            },
+                            _ => Action::UnknownModule {
+                                export_values,
+                                export_types,
+                            },
                         }
                     }
                     ModuleKind::CJSDeclareModule { .. } => panic!(
@@ -5875,6 +5890,19 @@ pub(crate) mod scope {
                 modify_exports(scopes, scope, |exports| {
                     for (name, node) in export_values {
                         exports.cjs_declare_module_set_prop(name, node, strictness_kind);
+                    }
+                    for (name, t) in export_types {
+                        exports.add_type(name, t);
+                    }
+                });
+            }
+            Action::ESModule {
+                export_values,
+                export_types,
+            } => {
+                modify_exports(scopes, scope, |exports| {
+                    for (name, node) in export_values {
+                        exports.add(name, Export::ExportBinding(node));
                     }
                     for (name, t) in export_types {
                         exports.add_type(name, t);
@@ -16589,7 +16617,22 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 }
             }
             scope::resolve_module_exports(opts, scopes, tbls, scope);
-            scope::finalize_declare_module_exports_exn(scopes, scope, tbls.strictness_kind);
+            // What TypeScript calls an export declaration or assignment.
+            let has_export_declarations = stmts.iter().any(|stmt| match stmt.deref() {
+                S::ExportNamedDeclaration { inner, .. } => inner.declaration.is_none(),
+                S::ExportDefaultDeclaration { inner, .. } => matches!(
+                    inner.declaration,
+                    ast::statement::export_default_declaration::Declaration::Expression(_)
+                ),
+                S::ExportAssignment { .. } => true,
+                _ => false,
+            });
+            scope::finalize_declare_module_exports_exn(
+                scopes,
+                scope,
+                tbls.strictness_kind,
+                has_export_declarations,
+            );
             scope::merge_declare_module(scopes, tbls, scope, loc, name);
         }
         S::DeclareNamespace {

@@ -1,0 +1,65 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:30:1
+
+Cannot cast `implicitValue` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:30:1
+   30| implicitValue as string; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:6:26
+    6|     const implicitValue: number;
+                                ^^^^^^ [1]
+   test.js:30:18
+   30| implicitValue as string; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:31:2
+
+Cannot cast object literal to `ImplicitInterface` because object literal [1] is incompatible with
+`ImplicitInterface` [2]. For example, `"s"` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   test.js:31:2
+   31| ({x: 's'}) as ImplicitInterface; // ERROR
+        ^^^^^^^^ [1]
+
+References:
+   test.js:31:15
+   31| ({x: 's'}) as ImplicitInterface; // ERROR
+                     ^^^^^^^^^^^^^^^^^ [2]
+   test.js:31:6
+   31| ({x: 's'}) as ImplicitInterface; // ERROR
+            ^^^ [3]
+   lib/modules.d.ts:8:12
+    8|         x: number;
+                  ^^^^^^ [4]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:33:9
+
+Cannot import `Hidden` because there is no `Hidden` export in `export-list`. [missing-export]
+
+   33| import {Hidden} from 'export-list'; // ERROR
+               ^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:34:9
+
+Cannot import `Hidden` because there is no `Hidden` export in `export-star`. [missing-export]
+
+   34| import {Hidden as Hidden2} from 'export-star'; // ERROR
+               ^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:35:9
+
+Cannot import `Hidden` because there is no `Hidden` export in `export-default`. Did you mean `import Hidden from "..."`?
+[missing-export]
+
+   35| import {Hidden as Hidden3} from 'export-default'; // ERROR
+               ^^^^^^
+
+
+
+Found 5 errors
