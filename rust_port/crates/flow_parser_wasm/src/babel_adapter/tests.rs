@@ -79,7 +79,7 @@ fn parse(source: &str) -> Program {
 
 fn print(program: &Program) -> String {
     let opts = js_layout_generator::default_opts();
-    let layout = js_layout_generator::program(&opts, false, None, program);
+    let layout = js_layout_generator::program(&opts, true, None, program);
     pretty_printer::print(false, &layout).contents()
 }
 

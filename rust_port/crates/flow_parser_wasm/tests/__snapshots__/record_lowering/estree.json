@@ -10,19 +10,19 @@
               "loc": {
                 "end": {
                   "column": 1,
-                  "line": 8
+                  "line": 15
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 0,
-                  "line": 1
+                  "line": 8
                 }
               },
               "name": "constructor",
               "optional": false,
               "range": [
-                0,
-                125
+                192,
+                317
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -31,17 +31,17 @@
             "loc": {
               "end": {
                 "column": 1,
-                "line": 8
+                "line": 15
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 0,
-                "line": 1
+                "line": 8
               }
             },
             "range": [
-              0,
-              125
+              192,
+              317
             ],
             "static": false,
             "tsAccessibility": null,
@@ -58,29 +58,29 @@
                         "loc": {
                           "end": {
                             "column": 18,
-                            "line": 2
+                            "line": 9
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 2
+                            "line": 9
                           }
                         },
                         "object": {
                           "loc": {
                             "end": {
                               "column": 18,
-                              "line": 2
+                              "line": 9
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 2
+                              "line": 9
                             }
                           },
                           "range": [
-                            13,
-                            29
+                            205,
+                            221
                           ],
                           "type": "ThisExpression"
                         },
@@ -89,62 +89,62 @@
                           "loc": {
                             "end": {
                               "column": 9,
-                              "line": 2
+                              "line": 9
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 2
+                              "line": 9
                             }
                           },
                           "name": "default",
                           "optional": false,
                           "range": [
-                            13,
-                            20
+                            205,
+                            212
                           ],
                           "type": "Identifier",
                           "typeAnnotation": null
                         },
                         "range": [
-                          13,
-                          29
+                          205,
+                          221
                         ],
                         "type": "MemberExpression"
                       },
                       "loc": {
                         "end": {
                           "column": 18,
-                          "line": 2
+                          "line": 9
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 2
+                          "line": 9
                         }
                       },
                       "operator": "=",
                       "range": [
-                        13,
-                        29
+                        205,
+                        221
                       ],
                       "right": {
                         "loc": {
                           "end": {
                             "column": 18,
-                            "line": 2
+                            "line": 9
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 2
+                            "line": 9
                           }
                         },
                         "name": "$$gen$r0",
                         "optional": false,
                         "range": [
-                          13,
-                          29
+                          205,
+                          221
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -154,17 +154,17 @@
                     "loc": {
                       "end": {
                         "column": 18,
-                        "line": 2
+                        "line": 9
                       },
                       "source": "lowering-test.js",
                       "start": {
                         "column": 2,
-                        "line": 2
+                        "line": 9
                       }
                     },
                     "range": [
-                      13,
-                      29
+                      205,
+                      221
                     ],
                     "type": "ExpressionStatement"
                   },
@@ -176,29 +176,29 @@
                         "loc": {
                           "end": {
                             "column": 16,
-                            "line": 3
+                            "line": 10
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 3
+                            "line": 10
                           }
                         },
                         "object": {
                           "loc": {
                             "end": {
                               "column": 16,
-                              "line": 3
+                              "line": 10
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 3
+                              "line": 10
                             }
                           },
                           "range": [
-                            32,
-                            46
+                            224,
+                            238
                           ],
                           "type": "ThisExpression"
                         },
@@ -207,61 +207,61 @@
                           "loc": {
                             "end": {
                               "column": 3,
-                              "line": 3
+                              "line": 10
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 3
+                              "line": 10
                             }
                           },
                           "range": [
-                            32,
-                            33
+                            224,
+                            225
                           ],
                           "raw": "1",
                           "type": "Literal",
                           "value": 1
                         },
                         "range": [
-                          32,
-                          46
+                          224,
+                          238
                         ],
                         "type": "MemberExpression"
                       },
                       "loc": {
                         "end": {
                           "column": 16,
-                          "line": 3
+                          "line": 10
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 3
+                          "line": 10
                         }
                       },
                       "operator": "=",
                       "range": [
-                        32,
-                        46
+                        224,
+                        238
                       ],
                       "right": {
                         "loc": {
                           "end": {
                             "column": 16,
-                            "line": 3
+                            "line": 10
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 3
+                            "line": 10
                           }
                         },
                         "name": "$$gen$r1",
                         "optional": false,
                         "range": [
-                          32,
-                          46
+                          224,
+                          238
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -271,17 +271,17 @@
                     "loc": {
                       "end": {
                         "column": 16,
-                        "line": 3
+                        "line": 10
                       },
                       "source": "lowering-test.js",
                       "start": {
                         "column": 2,
-                        "line": 3
+                        "line": 10
                       }
                     },
                     "range": [
-                      32,
-                      46
+                      224,
+                      238
                     ],
                     "type": "ExpressionStatement"
                   },
@@ -293,29 +293,29 @@
                         "loc": {
                           "end": {
                             "column": 16,
-                            "line": 4
+                            "line": 11
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 4
+                            "line": 11
                           }
                         },
                         "object": {
                           "loc": {
                             "end": {
                               "column": 16,
-                              "line": 4
+                              "line": 11
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 4
+                              "line": 11
                             }
                           },
                           "range": [
-                            49,
-                            63
+                            241,
+                            255
                           ],
                           "type": "ThisExpression"
                         },
@@ -324,62 +324,62 @@
                           "loc": {
                             "end": {
                               "column": 7,
-                              "line": 4
+                              "line": 11
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 4
+                              "line": 11
                             }
                           },
                           "name": "value",
                           "optional": false,
                           "range": [
-                            49,
-                            54
+                            241,
+                            246
                           ],
                           "type": "Identifier",
                           "typeAnnotation": null
                         },
                         "range": [
-                          49,
-                          63
+                          241,
+                          255
                         ],
                         "type": "MemberExpression"
                       },
                       "loc": {
                         "end": {
                           "column": 16,
-                          "line": 4
+                          "line": 11
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 4
+                          "line": 11
                         }
                       },
                       "operator": "=",
                       "range": [
-                        49,
-                        63
+                        241,
+                        255
                       ],
                       "right": {
                         "loc": {
                           "end": {
                             "column": 16,
-                            "line": 4
+                            "line": 11
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 4
+                            "line": 11
                           }
                         },
                         "name": "value",
                         "optional": false,
                         "range": [
-                          49,
-                          63
+                          241,
+                          255
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -389,17 +389,17 @@
                     "loc": {
                       "end": {
                         "column": 16,
-                        "line": 4
+                        "line": 11
                       },
                       "source": "lowering-test.js",
                       "start": {
                         "column": 2,
-                        "line": 4
+                        "line": 11
                       }
                     },
                     "range": [
-                      49,
-                      63
+                      241,
+                      255
                     ],
                     "type": "ExpressionStatement"
                   }
@@ -407,17 +407,17 @@
                 "loc": {
                   "end": {
                     "column": 1,
-                    "line": 8
+                    "line": 15
                   },
                   "source": "lowering-test.js",
                   "start": {
                     "column": 0,
-                    "line": 1
+                    "line": 8
                   }
                 },
                 "range": [
-                  0,
-                  125
+                  192,
+                  317
                 ],
                 "type": "BlockStatement"
               },
@@ -427,12 +427,12 @@
               "loc": {
                 "end": {
                   "column": 1,
-                  "line": 8
+                  "line": 15
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 0,
-                  "line": 1
+                  "line": 8
                 }
               },
               "params": [
@@ -440,12 +440,12 @@
                   "loc": {
                     "end": {
                       "column": 1,
-                      "line": 8
+                      "line": 15
                     },
                     "source": "lowering-test.js",
                     "start": {
                       "column": 0,
-                      "line": 1
+                      "line": 8
                     }
                   },
                   "optional": false,
@@ -456,19 +456,19 @@
                         "loc": {
                           "end": {
                             "column": 9,
-                            "line": 2
+                            "line": 9
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 2
+                            "line": 9
                           }
                         },
                         "name": "default",
                         "optional": false,
                         "range": [
-                          13,
-                          20
+                          205,
+                          212
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -477,18 +477,18 @@
                       "loc": {
                         "end": {
                           "column": 18,
-                          "line": 2
+                          "line": 9
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 2
+                          "line": 9
                         }
                       },
                       "method": false,
                       "range": [
-                        13,
-                        29
+                        205,
+                        221
                       ],
                       "shorthand": false,
                       "type": "Property",
@@ -496,19 +496,19 @@
                         "loc": {
                           "end": {
                             "column": 18,
-                            "line": 2
+                            "line": 9
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 2
+                            "line": 9
                           }
                         },
                         "name": "$$gen$r0",
                         "optional": false,
                         "range": [
-                          13,
-                          29
+                          205,
+                          221
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -520,17 +520,17 @@
                         "loc": {
                           "end": {
                             "column": 3,
-                            "line": 3
+                            "line": 10
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 3
+                            "line": 10
                           }
                         },
                         "range": [
-                          32,
-                          33
+                          224,
+                          225
                         ],
                         "raw": "1",
                         "type": "Literal",
@@ -540,18 +540,18 @@
                       "loc": {
                         "end": {
                           "column": 16,
-                          "line": 3
+                          "line": 10
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 3
+                          "line": 10
                         }
                       },
                       "method": false,
                       "range": [
-                        32,
-                        46
+                        224,
+                        238
                       ],
                       "shorthand": false,
                       "type": "Property",
@@ -560,19 +560,19 @@
                           "loc": {
                             "end": {
                               "column": 16,
-                              "line": 3
+                              "line": 10
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 2,
-                              "line": 3
+                              "line": 10
                             }
                           },
                           "name": "$$gen$r1",
                           "optional": false,
                           "range": [
-                            32,
-                            46
+                            224,
+                            238
                           ],
                           "type": "Identifier",
                           "typeAnnotation": null
@@ -580,33 +580,33 @@
                         "loc": {
                           "end": {
                             "column": 15,
-                            "line": 3
+                            "line": 10
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 3
+                            "line": 10
                           }
                         },
                         "range": [
-                          32,
-                          45
+                          224,
+                          237
                         ],
                         "right": {
                           "loc": {
                             "end": {
                               "column": 15,
-                              "line": 3
+                              "line": 10
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 14,
-                              "line": 3
+                              "line": 10
                             }
                           },
                           "range": [
-                            44,
-                            45
+                            236,
+                            237
                           ],
                           "raw": "1",
                           "type": "Literal",
@@ -621,19 +621,19 @@
                         "loc": {
                           "end": {
                             "column": 7,
-                            "line": 4
+                            "line": 11
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 4
+                            "line": 11
                           }
                         },
                         "name": "value",
                         "optional": false,
                         "range": [
-                          49,
-                          54
+                          241,
+                          246
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -642,18 +642,18 @@
                       "loc": {
                         "end": {
                           "column": 16,
-                          "line": 4
+                          "line": 11
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 2,
-                          "line": 4
+                          "line": 11
                         }
                       },
                       "method": false,
                       "range": [
-                        49,
-                        63
+                        241,
+                        255
                       ],
                       "shorthand": true,
                       "type": "Property",
@@ -661,19 +661,19 @@
                         "loc": {
                           "end": {
                             "column": 16,
-                            "line": 4
+                            "line": 11
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 2,
-                            "line": 4
+                            "line": 11
                           }
                         },
                         "name": "value",
                         "optional": false,
                         "range": [
-                          49,
-                          63
+                          241,
+                          255
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -681,8 +681,8 @@
                     }
                   ],
                   "range": [
-                    0,
-                    125
+                    192,
+                    317
                   ],
                   "type": "ObjectPattern",
                   "typeAnnotation": null
@@ -690,8 +690,8 @@
               ],
               "predicate": null,
               "range": [
-                0,
-                125
+                192,
+                317
               ],
               "returnType": null,
               "type": "FunctionExpression",
@@ -705,19 +705,19 @@
               "loc": {
                 "end": {
                   "column": 8,
-                  "line": 5
+                  "line": 12
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 2,
-                  "line": 5
+                  "line": 12
                 }
               },
               "name": "method",
               "optional": false,
               "range": [
-                66,
-                72
+                258,
+                264
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -726,17 +726,17 @@
             "loc": {
               "end": {
                 "column": 13,
-                "line": 5
+                "line": 12
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 2,
-                "line": 5
+                "line": 12
               }
             },
             "range": [
-              66,
-              77
+              258,
+              269
             ],
             "static": false,
             "tsAccessibility": null,
@@ -748,17 +748,17 @@
                 "loc": {
                   "end": {
                     "column": 13,
-                    "line": 5
+                    "line": 12
                   },
                   "source": "lowering-test.js",
                   "start": {
                     "column": 11,
-                    "line": 5
+                    "line": 12
                   }
                 },
                 "range": [
-                  75,
-                  77
+                  267,
+                  269
                 ],
                 "type": "BlockStatement"
               },
@@ -768,19 +768,19 @@
               "loc": {
                 "end": {
                   "column": 13,
-                  "line": 5
+                  "line": 12
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 8,
-                  "line": 5
+                  "line": 12
                 }
               },
               "params": [],
               "predicate": null,
               "range": [
-                72,
-                77
+                264,
+                269
               ],
               "returnType": null,
               "type": "FunctionExpression",
@@ -793,19 +793,19 @@
               "loc": {
                 "end": {
                   "column": 13,
-                  "line": 6
+                  "line": 13
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 9,
-                  "line": 6
+                  "line": 13
                 }
               },
               "name": "item",
               "optional": false,
               "range": [
-                87,
-                91
+                279,
+                283
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -813,18 +813,18 @@
             "loc": {
               "end": {
                 "column": 26,
-                "line": 6
+                "line": 13
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 2,
-                "line": 6
+                "line": 13
               }
             },
             "optional": false,
             "range": [
-              80,
-              104
+              272,
+              296
             ],
             "static": true,
             "tsAccessibility": null,
@@ -834,17 +834,17 @@
               "loc": {
                 "end": {
                   "column": 25,
-                  "line": 6
+                  "line": 13
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 24,
-                  "line": 6
+                  "line": 13
                 }
               },
               "range": [
-                102,
-                103
+                294,
+                295
               ],
               "raw": "2",
               "type": "Literal",
@@ -859,19 +859,19 @@
               "loc": {
                 "end": {
                   "column": 13,
-                  "line": 7
+                  "line": 14
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 9,
-                  "line": 7
+                  "line": 14
                 }
               },
               "name": "make",
               "optional": false,
               "range": [
-                114,
-                118
+                306,
+                310
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -880,17 +880,17 @@
             "loc": {
               "end": {
                 "column": 18,
-                "line": 7
+                "line": 14
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 2,
-                "line": 7
+                "line": 14
               }
             },
             "range": [
-              107,
-              123
+              299,
+              315
             ],
             "static": true,
             "tsAccessibility": null,
@@ -902,17 +902,17 @@
                 "loc": {
                   "end": {
                     "column": 18,
-                    "line": 7
+                    "line": 14
                   },
                   "source": "lowering-test.js",
                   "start": {
                     "column": 16,
-                    "line": 7
+                    "line": 14
                   }
                 },
                 "range": [
-                  121,
-                  123
+                  313,
+                  315
                 ],
                 "type": "BlockStatement"
               },
@@ -922,19 +922,19 @@
               "loc": {
                 "end": {
                   "column": 18,
-                  "line": 7
+                  "line": 14
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 13,
-                  "line": 7
+                  "line": 14
                 }
               },
               "params": [],
               "predicate": null,
               "range": [
-                118,
-                123
+                310,
+                315
               ],
               "returnType": null,
               "type": "FunctionExpression",
@@ -945,17 +945,17 @@
         "loc": {
           "end": {
             "column": 1,
-            "line": 8
+            "line": 15
           },
           "source": "lowering-test.js",
           "start": {
             "column": 0,
-            "line": 1
+            "line": 8
           }
         },
         "range": [
-          0,
-          125
+          192,
+          317
         ],
         "type": "ClassBody"
       },
@@ -964,19 +964,19 @@
         "loc": {
           "end": {
             "column": 8,
-            "line": 1
+            "line": 8
           },
           "source": "lowering-test.js",
           "start": {
             "column": 7,
-            "line": 1
+            "line": 8
           }
         },
         "name": "R",
         "optional": false,
         "range": [
-          7,
-          8
+          199,
+          200
         ],
         "type": "Identifier",
         "typeAnnotation": null
@@ -985,17 +985,17 @@
       "loc": {
         "end": {
           "column": 1,
-          "line": 8
+          "line": 15
         },
         "source": "lowering-test.js",
         "start": {
           "column": 0,
-          "line": 1
+          "line": 8
         }
       },
       "range": [
-        0,
-        125
+        192,
+        317
       ],
       "superClass": null,
       "superTypeArguments": null,
@@ -1009,19 +1009,19 @@
             "loc": {
               "end": {
                 "column": 12,
-                "line": 9
+                "line": 16
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 6,
-                "line": 9
+                "line": 16
               }
             },
             "name": "result",
             "optional": false,
             "range": [
-              132,
-              138
+              324,
+              330
             ],
             "type": "Identifier",
             "typeAnnotation": null
@@ -1032,12 +1032,12 @@
                 "loc": {
                   "end": {
                     "column": 47,
-                    "line": 9
+                    "line": 16
                   },
                   "source": "lowering-test.js",
                   "start": {
                     "column": 17,
-                    "line": 9
+                    "line": 16
                   }
                 },
                 "properties": [
@@ -1046,19 +1046,19 @@
                       "loc": {
                         "end": {
                           "column": 25,
-                          "line": 9
+                          "line": 16
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 21,
-                          "line": 9
+                          "line": 16
                         }
                       },
                       "name": "base",
                       "optional": false,
                       "range": [
-                        147,
-                        151
+                        339,
+                        343
                       ],
                       "type": "Identifier",
                       "typeAnnotation": null
@@ -1066,17 +1066,17 @@
                     "loc": {
                       "end": {
                         "column": 25,
-                        "line": 9
+                        "line": 16
                       },
                       "source": "lowering-test.js",
                       "start": {
                         "column": 18,
-                        "line": 9
+                        "line": 16
                       }
                     },
                     "range": [
-                      144,
-                      151
+                      336,
+                      343
                     ],
                     "type": "SpreadElement"
                   },
@@ -1086,19 +1086,19 @@
                       "loc": {
                         "end": {
                           "column": 32,
-                          "line": 9
+                          "line": 16
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 27,
-                          "line": 9
+                          "line": 16
                         }
                       },
                       "name": "child",
                       "optional": false,
                       "range": [
-                        153,
-                        158
+                        345,
+                        350
                       ],
                       "type": "Identifier",
                       "typeAnnotation": null
@@ -1107,18 +1107,18 @@
                     "loc": {
                       "end": {
                         "column": 46,
-                        "line": 9
+                        "line": 16
                       },
                       "source": "lowering-test.js",
                       "start": {
                         "column": 27,
-                        "line": 9
+                        "line": 16
                       }
                     },
                     "method": false,
                     "range": [
-                      153,
-                      172
+                      345,
+                      364
                     ],
                     "shorthand": false,
                     "type": "Property",
@@ -1128,12 +1128,12 @@
                           "loc": {
                             "end": {
                               "column": 46,
-                              "line": 9
+                              "line": 16
                             },
                             "source": "lowering-test.js",
                             "start": {
                               "column": 36,
-                              "line": 9
+                              "line": 16
                             }
                           },
                           "properties": [
@@ -1143,19 +1143,19 @@
                                 "loc": {
                                   "end": {
                                     "column": 42,
-                                    "line": 9
+                                    "line": 16
                                   },
                                   "source": "lowering-test.js",
                                   "start": {
                                     "column": 37,
-                                    "line": 9
+                                    "line": 16
                                   }
                                 },
                                 "name": "value",
                                 "optional": false,
                                 "range": [
-                                  163,
-                                  168
+                                  355,
+                                  360
                                 ],
                                 "type": "Identifier",
                                 "typeAnnotation": null
@@ -1164,18 +1164,18 @@
                               "loc": {
                                 "end": {
                                   "column": 45,
-                                  "line": 9
+                                  "line": 16
                                 },
                                 "source": "lowering-test.js",
                                 "start": {
                                   "column": 37,
-                                  "line": 9
+                                  "line": 16
                                 }
                               },
                               "method": false,
                               "range": [
-                                163,
-                                171
+                                355,
+                                363
                               ],
                               "shorthand": false,
                               "type": "Property",
@@ -1183,17 +1183,17 @@
                                 "loc": {
                                   "end": {
                                     "column": 45,
-                                    "line": 9
+                                    "line": 16
                                   },
                                   "source": "lowering-test.js",
                                   "start": {
                                     "column": 44,
-                                    "line": 9
+                                    "line": 16
                                   }
                                 },
                                 "range": [
-                                  170,
-                                  171
+                                  362,
+                                  363
                                 ],
                                 "raw": "1",
                                 "type": "Literal",
@@ -1202,8 +1202,8 @@
                             }
                           ],
                           "range": [
-                            162,
-                            172
+                            354,
+                            364
                           ],
                           "type": "ObjectExpression"
                         }
@@ -1212,19 +1212,19 @@
                         "loc": {
                           "end": {
                             "column": 35,
-                            "line": 9
+                            "line": 16
                           },
                           "source": "lowering-test.js",
                           "start": {
                             "column": 34,
-                            "line": 9
+                            "line": 16
                           }
                         },
                         "name": "S",
                         "optional": false,
                         "range": [
-                          160,
-                          161
+                          352,
+                          353
                         ],
                         "type": "Identifier",
                         "typeAnnotation": null
@@ -1232,17 +1232,17 @@
                       "loc": {
                         "end": {
                           "column": 46,
-                          "line": 9
+                          "line": 16
                         },
                         "source": "lowering-test.js",
                         "start": {
                           "column": 34,
-                          "line": 9
+                          "line": 16
                         }
                       },
                       "range": [
-                        160,
-                        172
+                        352,
+                        364
                       ],
                       "type": "NewExpression",
                       "typeArguments": null
@@ -1250,8 +1250,8 @@
                   }
                 ],
                 "range": [
-                  143,
-                  173
+                  335,
+                  365
                 ],
                 "type": "ObjectExpression"
               }
@@ -1260,19 +1260,19 @@
               "loc": {
                 "end": {
                   "column": 16,
-                  "line": 9
+                  "line": 16
                 },
                 "source": "lowering-test.js",
                 "start": {
                   "column": 15,
-                  "line": 9
+                  "line": 16
                 }
               },
               "name": "R",
               "optional": false,
               "range": [
-                141,
-                142
+                333,
+                334
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -1280,17 +1280,17 @@
             "loc": {
               "end": {
                 "column": 47,
-                "line": 9
+                "line": 16
               },
               "source": "lowering-test.js",
               "start": {
                 "column": 15,
-                "line": 9
+                "line": 16
               }
             },
             "range": [
-              141,
-              173
+              333,
+              365
             ],
             "type": "NewExpression",
             "typeArguments": null
@@ -1298,17 +1298,17 @@
           "loc": {
             "end": {
               "column": 47,
-              "line": 9
+              "line": 16
             },
             "source": "lowering-test.js",
             "start": {
               "column": 6,
-              "line": 9
+              "line": 16
             }
           },
           "range": [
-            132,
-            173
+            324,
+            365
           ],
           "type": "VariableDeclarator"
         }
@@ -1317,26 +1317,67 @@
       "loc": {
         "end": {
           "column": 48,
-          "line": 9
+          "line": 16
         },
         "source": "lowering-test.js",
         "start": {
           "column": 0,
-          "line": 9
+          "line": 16
         }
       },
       "range": [
-        126,
-        174
+        318,
+        366
       ],
       "type": "VariableDeclaration"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "loc": {
+        "end": {
+          "column": 3,
+          "line": 6
+        },
+        "source": "lowering-test.js",
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        190
+      ],
+      "type": "Block",
+      "value": "*\n * Copyright (c) Meta Platforms, Inc. and affiliates.\n *\n * This source code is licensed under the MIT license found in the\n * LICENSE file in the root directory of this source tree.\n "
+    }
+  ],
+  "leadingComments": [
+    {
+      "loc": {
+        "end": {
+          "column": 3,
+          "line": 6
+        },
+        "source": "lowering-test.js",
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        190
+      ],
+      "type": "Block",
+      "value": "*\n * Copyright (c) Meta Platforms, Inc. and affiliates.\n *\n * This source code is licensed under the MIT license found in the\n * LICENSE file in the root directory of this source tree.\n "
+    }
+  ],
   "loc": {
     "end": {
       "column": 0,
-      "line": 10
+      "line": 17
     },
     "source": "lowering-test.js",
     "start": {
@@ -1346,7 +1387,7 @@
   },
   "range": [
     0,
-    175
+    367
   ],
   "type": "Program"
 }
