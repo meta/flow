@@ -2507,6 +2507,28 @@ pub(crate) mod scope {
         }
     }
 
+    /// The member `member` of a namespace merged into the class that `name` reads as a value
+    /// from `id`.
+    pub(super) fn merged_namespace_member<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        id: ScopeId,
+        name: &FlowSmolStr,
+        member: &FlowSmolStr,
+    ) -> Option<Parsed<'arena, 'ast>> {
+        let (BindingNode::LocalBinding(node), _) = lookup_value(scopes, id, name)? else {
+            return None;
+        };
+        match node.0.data().deref() {
+            LocalBinding::ClassBinding {
+                namespace_values, ..
+            }
+            | LocalBinding::DeclareClassBinding {
+                namespace_values, ..
+            } => namespace_values.get(member).map(|(_, value)| value.clone()),
+            _ => None,
+        }
+    }
+
     fn lookup_type_in_scope<'arena, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         id: ScopeId,
@@ -8552,8 +8574,31 @@ fn typeof_<'arena, 'ast>(
                 target = &qualified.qualification;
             }
             ast::types::typeof_::Target::Unqualified(id) => {
-                let id_loc = tbls.push_loc(id.loc.dupe());
                 let name = id.name.dupe();
+                // Like TypeScript, which resolves a qualified name to the declaration of the
+                // member, a member of a namespace merged into a class is read from the namespace,
+                // and not from the type of the class, which can depend on it: an interface merged
+                // into the class can name the member in a computed key.
+                let member = chain.last().and_then(|(_, member)| {
+                    scope::merged_namespace_member(scopes, scope, &name, member)
+                });
+                if let Some(t) = member {
+                    let (_, member) = chain.pop().expect("should have the member it read");
+                    return finish(
+                        opts,
+                        scope,
+                        scopes,
+                        tbls,
+                        xs,
+                        typeof_loc,
+                        t,
+                        vec![name, member],
+                        targs,
+                        chain,
+                        false,
+                    );
+                }
+                let id_loc = tbls.push_loc(id.loc.dupe());
                 let t = typeof_ref(scope, id_loc.dupe(), name.clone());
                 // A parameter whose type mentions type parameters is polymorphic over them, so it
                 // is instantiated with the type parameters of the same names here, and a property

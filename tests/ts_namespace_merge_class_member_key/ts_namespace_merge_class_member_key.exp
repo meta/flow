@@ -1,0 +1,62 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:8:19
+
+Cannot call `(new Sub()).on(...).bar` because property `bar` is missing in `Sub` [1]. [prop-missing]
+
+   test.js:8:19
+   8| new Sub().on("x").bar(); // ERROR
+                        ^^^
+
+References:
+   test.js:4:7
+   4| class Sub extends Emitter {
+            ^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:10:30
+
+Cannot call `(new Sub())[Emitter.handler]` with empty string bound to `error` because `""` [1], a primitive, cannot be
+used as a subtype of `Error` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
+as a subtype of an interface. [incompatible-type]
+
+   test.js:10:30
+   10| new Sub()[Emitter.handler]?.(""); // ERROR
+                                    ^^ [1]
+
+References:
+   lib/modules.d.ts:6:31
+    6|     [Emitter.handler]?(error: Error): void;
+                                     ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:16:24
+
+Cannot call `(new LocalSub()).on(...).bar` because property `bar` is missing in `LocalSub` [1]. [prop-missing]
+
+   test.js:16:24
+   16| new LocalSub().on("x").bar(); // ERROR
+                              ^^^
+
+References:
+   test.js:12:7
+   12| class LocalSub extends LocalEmitter {
+             ^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:18:40
+
+Cannot call `(new LocalSub())[LocalEmitter.handler]` with empty string bound to `error` because `""` [1], a primitive,
+cannot be used as a subtype of `Error` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt
+to use it as a subtype of an interface. [incompatible-type]
+
+   test.js:18:40
+   18| new LocalSub()[LocalEmitter.handler]?.(""); // ERROR
+                                              ^^ [1]
+
+References:
+   exporter.ts:5:29
+    5|   [Emitter.handler]?(error: Error): void;
+                                   ^^^^^ [2]
+
+
+
+Found 4 errors
