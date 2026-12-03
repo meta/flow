@@ -272,7 +272,12 @@ pub fn parse_type_sig<'arena, 'ast>(
         file,
         semantic_role.is_global_libdef(),
     );
-    let strict = docblock.is_strict();
+    // Importers treat an included TypeScript declaration file without a `@flow` pragma as
+    // `@flow strict`.
+    let strict = docblock.is_strict()
+        || (docblock.flow.is_none()
+            && options.typescript_library_definition_support
+            && has_dts_ext(file.as_str()));
     let platform_availability_set = platform_set::available_platforms(
         &options.file_options,
         &options.projects_options,

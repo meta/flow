@@ -226,6 +226,22 @@ References:
                          ^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------- strict_test.js:6:9
+
+Dependencies of a `@flow strict` module must also be `@flow strict`! [nonstrict-import]
+
+   6| import {fun as dtsFlowPragmaFun} from 'DtsFlowPragma'; // error: nonstrict-import
+              ^^^
+
+
+Error ----------------------------------------------------------------------------------------------- strict_test.js:8:9
+
+Dependencies of a `@flow strict` module must also be `@flow strict`! [nonstrict-import]
+
+   8| import {fun as notIncludedFun} from 'NotIncluded'; // error: nonstrict-import
+              ^^^
+
+
 Error ------------------------------------------------------------------------------------------------------ test.js:4:1
 
 Cannot cast `Implicit.fun()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -343,4 +359,4 @@ References:
 
 
 
-Found 20 errors
+Found 22 errors
