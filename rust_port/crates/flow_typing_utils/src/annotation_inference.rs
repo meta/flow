@@ -4275,17 +4275,12 @@ fn object_kit_concrete<'cx>(
             ),
             object::Tool::Rest(deref!((options, state))) => {
                 let rest_return =
-                    |_cx: &mut Context<'cx>,
-                     _use_op: Box<dyn Fn(flow_common::polarity::Polarity) -> UseOp>,
-                     _options: object::rest::MergeMode,
-                     t: Type|
-                     -> Result<Type, FlowJsException> { Ok(t) };
+                    |_cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> { Ok(t) };
                 let subt_check = |_use_op: UseOp,
                                   _cx: &mut Context<'cx>,
                                   (_t1, _t2): (&Type, &Type)|
                  -> Result<(), FlowJsException> { Ok(()) };
                 slice_utils::object_rest(
-                    &add_output,
                     &rest_return,
                     &|cx, env, use_op, reason, resolve_tool, tool, x| {
                         recurse(cx, env, use_op, reason, resolve_tool, &tool, x)

@@ -10072,7 +10072,6 @@ pub mod object {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum MergeMode {
             SpreadReversal,
-            ReactConfigMerge(Polarity),
             Omit,
         }
     }

@@ -118,7 +118,7 @@ declare component WriteonlyRestComponent(...props: WriteonlyDict);
   writeonly.arbitrary = 0; // OK
 }
 
-// Default props run Rest(ReactConfigMerge) with a neutral override.
+// Class components with default props.
 class InvariantDefaultsComponent extends React.Component<InvariantDict> {
   static defaultProps: {foo: number} = {foo: 0};
 }

@@ -1225,7 +1225,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let merge_str = match merge_mode {
                 type_::object::rest::MergeMode::SpreadReversal => "SpreadReversal",
                 type_::object::rest::MergeMode::Omit => "Omit",
-                type_::object::rest::MergeMode::ReactConfigMerge(_) => "ReactConfigMerge",
             };
             let state_str = match state {
                 type_::object::rest::State::One(t) => format!("One ({})", kid(tvars, t)),

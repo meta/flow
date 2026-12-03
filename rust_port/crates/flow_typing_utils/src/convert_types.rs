@@ -1463,12 +1463,6 @@ fn json_of_destructor<'cx>(
         Destructor::RestType(merge_mode, t) => {
             let merge_mode_json = match merge_mode {
                 object::rest::MergeMode::SpreadReversal => json_with_type("SpreadReversal", vec![]),
-                object::rest::MergeMode::ReactConfigMerge(polarity) => {
-                    json!({
-                        "kind": "ReactConfigMerge",
-                        "polarity": polarity_to_string(polarity),
-                    })
-                }
                 object::rest::MergeMode::Omit => json_with_type("Omit", vec![]),
             };
             json!({

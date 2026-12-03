@@ -26,7 +26,6 @@ use flow_typing_errors::error_message::EDuplicateComponentPropData;
 use flow_typing_errors::error_message::EExponentialSpreadData;
 use flow_typing_errors::error_message::EInexactMayOverwriteIndexerData;
 use flow_typing_errors::error_message::EInvalidObjectKitData;
-use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
 use flow_typing_errors::error_message::EUnableToSpreadData;
 use flow_typing_errors::error_message::EUnsupportedExactData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -78,7 +77,6 @@ use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::eval;
@@ -371,13 +369,7 @@ fn object_tool_dict_polarity_override(tool: &object::Tool) -> Option<Polarity> {
         | object::Tool::ObjectRep
         | object::Tool::ObjectMap(_) => None,
         object::Tool::Spread(_)
-        | object::Tool::Rest(
-            deref!((
-                object::rest::MergeMode::SpreadReversal
-                    | object::rest::MergeMode::ReactConfigMerge(_),
-                _,
-            )),
-        )
+        | object::Tool::Rest(deref!((object::rest::MergeMode::SpreadReversal, _)))
         | object::Tool::ReactConfig(_)
         | object::Tool::ReactCheckComponentConfig { .. } => Some(Polarity::Neutral),
     }
@@ -455,9 +447,7 @@ fn record_banned_type_util_op(tool: &object::Tool) -> Option<RecordBannedTypeUti
         object::Tool::Rest(deref!((object::rest::MergeMode::SpreadReversal, _))) => {
             Some(RecordBannedTypeUtilOp::Rest)
         }
-        object::Tool::Rest(deref!((object::rest::MergeMode::ReactConfigMerge(_), _)))
-        | object::Tool::ReactConfig(_)
-        | object::Tool::ReactCheckComponentConfig { .. } => {
+        object::Tool::ReactConfig(_) | object::Tool::ReactCheckComponentConfig { .. } => {
             Some(RecordBannedTypeUtilOp::ReactConfig)
         }
         object::Tool::ObjectRep => Some(RecordBannedTypeUtilOp::Object),
@@ -1392,17 +1382,7 @@ pub fn check_component_config<'cx, A>(
 // Object Rest
 
 pub fn object_rest<'cx, A>(
-    add_output: &dyn Fn(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        ErrorMessage<ALoc>,
-    ) -> Result<(), FlowJsException>,
-    return_: &dyn Fn(
-        &mut Context<'cx>,
-        Box<dyn Fn(Polarity) -> UseOp>,
-        object::rest::MergeMode,
-        Type,
-    ) -> Result<A, FlowJsException>,
+    return_: &dyn Fn(&mut Context<'cx>, Type) -> Result<A, FlowJsException>,
     recurse: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
@@ -1421,7 +1401,6 @@ pub fn object_rest<'cx, A>(
     x: Vec1<object::Slice>,
 ) -> Result<A, FlowJsException> {
     object_rest_with_env::<A>(
-        add_output,
         return_,
         recurse,
         subt_check,
@@ -1436,17 +1415,7 @@ pub fn object_rest<'cx, A>(
 }
 
 pub fn object_rest_with_env<'cx, A>(
-    add_output: &dyn Fn(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        ErrorMessage<ALoc>,
-    ) -> Result<(), FlowJsException>,
-    return_: &dyn Fn(
-        &mut Context<'cx>,
-        Box<dyn Fn(Polarity) -> UseOp>,
-        object::rest::MergeMode,
-        Type,
-    ) -> Result<A, FlowJsException>,
+    return_: &dyn Fn(&mut Context<'cx>, Type) -> Result<A, FlowJsException>,
     recurse: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
@@ -1465,23 +1434,6 @@ pub fn object_rest_with_env<'cx, A>(
     reason: &Reason,
     x: Vec1<object::Slice>,
 ) -> Result<A, FlowJsException> {
-    // A property that the rest may not have.
-    let optional_prop = |p: &Property, polarity: Polarity| -> Property {
-        match p.deref() {
-            PropertyInner::Field(fd) => Property::new(PropertyInner::Field(Box::new(FieldData {
-                polarity,
-                optional: true,
-                ..(**fd).clone()
-            }))),
-            _ => mk_slice_prop(
-                property::first_loc(p),
-                property::type_(p).dupe(),
-                polarity,
-                property::is_method(p),
-                true,
-            ),
-        }
-    };
     // Subtract the second slice from the first slice and return the difference
     // slice. The runtime implementation of this type operation is:
     //
@@ -1502,7 +1454,7 @@ pub fn object_rest_with_env<'cx, A>(
     let rest = |cx: &mut Context<'cx>,
                 use_op: &UseOp,
                 merge_mode: &object::rest::MergeMode,
-                slice1 @ object::Slice {
+                object::Slice {
                     reason: r1,
                     strictness_kind,
                     props: props1,
@@ -1514,7 +1466,7 @@ pub fn object_rest_with_env<'cx, A>(
                     literal: literal1,
                     exact_object_type: _,
                 }: &object::Slice,
-                slice2 @ object::Slice {
+                object::Slice {
                     reason: r2,
                     strictness_kind: _,
                     props: props2,
@@ -1539,20 +1491,14 @@ pub fn object_rest_with_env<'cx, A>(
             let result: Option<Property> = match (merge_mode, gp1, gp2, exact2) {
                 // If neither object has the prop then we don't add a prop to our result here.
                 (
-                    object::rest::MergeMode::SpreadReversal
-                    | object::rest::MergeMode::Omit
-                    | object::rest::MergeMode::ReactConfigMerge(_),
+                    object::rest::MergeMode::SpreadReversal | object::rest::MergeMode::Omit,
                     None,
                     None,
                     _,
                 ) => None,
-                (
-                    object::rest::MergeMode::SpreadReversal
-                    | object::rest::MergeMode::ReactConfigMerge(_),
-                    Some(p1),
-                    None,
-                    _,
-                ) => Some(property::with_polarity(p1, Polarity::Positive)),
+                (object::rest::MergeMode::SpreadReversal, Some(p1), None, _) => {
+                    Some(property::with_polarity(p1, Polarity::Positive))
+                }
                 (object::rest::MergeMode::Omit, Some(p1), None, _) => Some(p1.dupe()),
                 (
                     object::rest::MergeMode::SpreadReversal | object::rest::MergeMode::Omit,
@@ -1560,85 +1506,12 @@ pub fn object_rest_with_env<'cx, A>(
                     Some(_),
                     _,
                 ) => None,
-                (object::rest::MergeMode::ReactConfigMerge(_), Some(p1), Some(p2), _) => {
-                    let (p1_t, p1_optional) = type_optionality(p1);
-                    let (p2_t, p2_optional) = type_optionality(p2);
-                    if p2_optional {
-                        // React config merging is special. We are trying to solve for C
-                        // in the equation (where ... represents spread instead of rest):
-                        //
-                        //     {...DP, ...C} = P
-                        //
-                        // Where DP and P are known. Consider this case:
-                        //
-                        //     {...{p?}, ...C} = {p}
-                        //
-                        // The solution for C here is {p} instead of {p?} since
-                        // {...{p?}, ...{p?}} is {p?} instead of {p}. This is inconsistent with
-                        // the behavior of other object rest merge modes implemented in this
-                        // pattern match.
-                        //
-                        // We only test the subtyping relation of t1 and t2 if both t1 and t2
-                        // are optional types. If t1 is required then t2 will always
-                        // be overwritten.;
-                        if p1_optional {
-                            subt_check(unknown_use(), cx, (&p2_t, &p1_t))?;
-                        }
-                        Some(property::with_polarity(p1, Polarity::Neutral))
-                    } else {
-                        // Using our same equation. Consider this case:
-                        //
-                        //     {...{p}, ...C} = {p}
-                        //
-                        // The solution for C here is {p?}. An empty object, {}, is not a valid
-                        // solution unless that empty object is exact. Even for exact objects,
-                        // {|p?|} is the best solution since it accepts more valid
-                        // programs then {||}.
-                        // The DP type for p must be a subtype of the P type for p.
-                        subt_check(
-                            unknown_use(),
-                            cx,
-                            (
-                                &type_util::slot_value_t(&p2_t, p2_optional),
-                                &type_util::slot_value_t(&p1_t, p1_optional),
-                            ),
-                        )?;
-                        Some(optional_prop(p1, Polarity::Positive))
-                    }
-                }
                 (
                     object::rest::MergeMode::SpreadReversal | object::rest::MergeMode::Omit,
                     None,
                     _,
                     _,
                 ) => None,
-                // Consider this case:
-                //
-                // `{...{p}, ...C} = {}`
-                //
-                // For C there will be no prop. However, if the props object is exact
-                // then we need to throw an error.
-                (object::rest::MergeMode::ReactConfigMerge(_), None, Some(_), _) => {
-                    if obj_type::is_exact(&flags1.obj_kind) {
-                        let err = ErrorMessage::EPropNotFoundInSubtyping(Box::new(
-                            EPropNotFoundInSubtypingData {
-                                prop_name: Some(k.dupe()),
-                                lower: flow_js_utils::type_reference_with_reason_for_error(
-                                    &object_type_of_slice(cx, slice1),
-                                    r1.dupe(),
-                                ),
-                                upper: flow_js_utils::type_reference_with_reason_for_error(
-                                    &object_type_of_slice(cx, slice2),
-                                    r2.dupe(),
-                                ),
-                                use_op: unknown_use(),
-                                suggestion: None,
-                            },
-                        ));
-                        add_output(cx, env, err)?;
-                    }
-                    None
-                }
             };
             if let Some(prop) = result {
                 props.insert(k.dupe(), prop);
@@ -1728,14 +1601,7 @@ pub fn object_rest_with_env<'cx, A>(
                 )),
                 [] => unreachable!(),
             };
-            let use_op_clone = use_op.dupe();
-            let use_op_fn = Box::new(move |p: Polarity| -> UseOp {
-                UseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::ReactGetConfig { polarity: p }),
-                    Arc::new(use_op_clone.dupe()),
-                )
-            });
-            return_(cx, use_op_fn, *options, t)
+            return_(cx, t)
         }
     }
 }

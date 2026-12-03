@@ -36,7 +36,6 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
-use flow_typing_type::type_::UnifyCause;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
@@ -677,49 +676,9 @@ pub(super) fn run_with_env<'cx>(
                        reason: &Reason,
                        x: Vec1<object::Slice>,
                        tout: &Type| {
-        let return_ = |cx: &mut Context<'cx>,
-                       use_op: Box<dyn Fn(Polarity) -> UseOp>,
-                       options: object::rest::MergeMode,
-                       t: Type| {
-            match options {
-                object::rest::MergeMode::ReactConfigMerge(Polarity::Neutral) => {
-                    FlowJs::rec_unify_with_env(
-                        cx,
-                        env,
-                        trace,
-                        use_op(Polarity::Neutral),
-                        UnifyCause::Uncategorized,
-                        None,
-                        &t,
-                        tout,
-                    )?;
-                }
-                object::rest::MergeMode::ReactConfigMerge(Polarity::Negative) => {
-                    FlowJs::rec_flow_t_with_env(
-                        cx,
-                        env,
-                        trace,
-                        use_op(Polarity::Negative),
-                        tout,
-                        &t,
-                    )?;
-                }
-                object::rest::MergeMode::ReactConfigMerge(Polarity::Positive) => {
-                    FlowJs::rec_flow_t_with_env(
-                        cx,
-                        env,
-                        trace,
-                        use_op(Polarity::Positive),
-                        &t,
-                        tout,
-                    )?;
-                }
-                _ => {
-                    // Intentional UnknownUse here.
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, tout)?;
-                }
-            }
-            Ok(())
+        let return_ = |cx: &mut Context<'cx>, t: Type| {
+            // Intentional UnknownUse here.
+            FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &t, tout)
         };
         let recurse = |cx: &mut Context<'cx>,
                        env: &FlowJsEnv,
@@ -751,7 +710,6 @@ pub(super) fn run_with_env<'cx>(
             Ok(())
         };
         slice_utils::object_rest_with_env(
-            &|cx, env: &FlowJsEnv, msg| flow_js_utils::add_output_with_env(cx, env, msg),
             &return_,
             &recurse,
             &subt_check,
@@ -1426,40 +1384,8 @@ pub(super) fn run_with_env<'cx>(
         }
     };
 
-    // Resolution returns directly (e.g. for an `any` input) without running the tool, so the
-    // result must reach `tout` in the same direction the tool's own return would use.
     let return_ = |cx: &mut Context<'cx>, use_op: UseOp, t: Type| -> Result<(), FlowJsException> {
-        match tool {
-            object::Tool::Rest(
-                deref!((
-                    object::rest::MergeMode::ReactConfigMerge(Polarity::Neutral),
-                    _,
-                )),
-            ) => {
-                FlowJs::rec_unify_with_env(
-                    cx,
-                    env,
-                    trace,
-                    use_op,
-                    UnifyCause::Uncategorized,
-                    None,
-                    &t,
-                    tout,
-                )?;
-            }
-            object::Tool::Rest(
-                deref!((
-                    object::rest::MergeMode::ReactConfigMerge(Polarity::Negative),
-                    _,
-                )),
-            ) => {
-                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, tout, &t)?;
-            }
-            _ => {
-                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)?;
-            }
-        }
-        Ok(())
+        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, tout)
     };
     let recurse = |cx: &mut Context<'cx>,
                    env: &FlowJsEnv,
