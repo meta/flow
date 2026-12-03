@@ -998,6 +998,24 @@ fn __flow_impl<'cx>(
             )));
         }
 
+        // A this-abstracted instance is concrete once fixed, but it stays abstract where a class
+        // extends it, as `this` is the derived class there.
+        (
+            ThisInstanceT(
+                deref!(ThisInstanceTData {
+                    reason: r,
+                    instance: i,
+                    is_this: this,
+                    subst_name,
+                }),
+            ),
+            ConcretizeT(deref!(ConcretizeTData { kind, .. })),
+        ) if !matches!(kind, ConcretizationKind::ConcretizeForClassExtends(_)) => {
+            let reason = upper_operation_reason_or(u, r);
+            let fixed =
+                flow_js_utils::fix_this_instance(cx, reason, r.dupe(), i, *this, subst_name.dupe());
+            rec_flow(cx, env, trace, (&fixed, u))?;
+        }
         (
             _,
             ConcretizeT(

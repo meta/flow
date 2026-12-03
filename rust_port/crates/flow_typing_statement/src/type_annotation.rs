@@ -2278,39 +2278,26 @@ fn convert_inner<'a>(
                             // promotes them to wrappers in .ts files; see
                             // subtyping_kit.rs).
                             let result_t = match result_t.deref() {
-                                type_::TypeInner::DefT(r, def) => match def.deref() {
-                                    type_::DefTInner::InstanceT(instance_t) => {
-                                        match &instance_t.inst.inst_kind {
-                                            type_::InstanceKind::InterfaceKind {
-                                                inline, ..
-                                            } => {
-                                                let inline = *inline;
-                                                let inst =
-                                                    type_::InstType::new(type_::InstTypeInner {
-                                                        inst_kind:
-                                                            type_::InstanceKind::InterfaceKind {
-                                                                inline,
-                                                                reject_primitives: true,
-                                                            },
-                                                        ..(*instance_t.inst).clone()
-                                                    });
-                                                let instance_t =
-                                                    type_::InstanceT::new(type_::InstanceTInner {
-                                                        inst,
-                                                        ..(***instance_t).clone()
-                                                    });
-                                                Type::new(type_::TypeInner::DefT(
-                                                    r.dupe(),
-                                                    type_::DefT::new(type_::DefTInner::InstanceT(
-                                                        Rc::new(instance_t),
-                                                    )),
-                                                ))
-                                            }
-                                            _ => result_t.dupe(),
-                                        }
-                                    }
-                                    _ => result_t.dupe(),
-                                },
+                                type_::TypeInner::ThisInstanceT(data) => {
+                                    let instance_t = &data.instance;
+                                    let inst = type_::InstType::new(type_::InstTypeInner {
+                                        inst_kind: type_::InstanceKind::InterfaceKind {
+                                            inline: true,
+                                            reject_primitives: true,
+                                        },
+                                        ..(*instance_t.inst).clone()
+                                    });
+                                    let instance = type_::InstanceT::new(type_::InstanceTInner {
+                                        inst,
+                                        ..(**instance_t).clone()
+                                    });
+                                    Type::new(type_::TypeInner::ThisInstanceT(Box::new(
+                                        type_::ThisInstanceTData {
+                                            instance,
+                                            ..(**data).clone()
+                                        },
+                                    )))
+                                }
                                 _ => result_t.dupe(),
                             };
                             Ok(reconstruct_ast(result_t, None, None))

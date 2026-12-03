@@ -1452,6 +1452,34 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             );
             any_t::error(reason_use)
         }
+        // A this-abstracted instance is fixed before any rule that takes any type looks at it,
+        // but where it is specialized as `this` of a derived class.
+        (
+            TypeInner::ThisInstanceT(
+                deref!(ThisInstanceTData {
+                    reason: r,
+                    instance: i,
+                    is_this,
+                    subst_name,
+                }),
+            ),
+            _,
+        ) if !matches!(
+            op.deref(),
+            OpInner::AnnotConcretizeForClassExtends { .. } | OpInner::AnnotThisSpecializeT { .. }
+        ) =>
+        {
+            let reason = op.reason();
+            let fixed = flow_js_utils::fix_this_instance(
+                cx,
+                reason,
+                r.dupe(),
+                i,
+                *is_this,
+                subst_name.dupe(),
+            );
+            elab_t(cx, Some(seen), fixed, op)
+        }
         (_, OpInner::AnnotUseTTypeT { reason, .. }) => {
             let reason_use = reason.dupe();
             flow_js_utils::add_output_non_speculating(
@@ -2187,28 +2215,6 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 t_out.dupe(),
             );
             elab_t(cx, Some(seen), t, op)
-        }
-        (
-            TypeInner::ThisInstanceT(
-                deref!(ThisInstanceTData {
-                    reason: r,
-                    instance: i,
-                    is_this,
-                    subst_name,
-                }),
-            ),
-            _,
-        ) => {
-            let reason = op.reason();
-            let fixed = flow_js_utils::fix_this_instance(
-                cx,
-                reason,
-                r.dupe(),
-                i,
-                *is_this,
-                subst_name.dupe(),
-            );
-            elab_t(cx, Some(seen), fixed, op)
         }
         // ***************************
         //  React Abstract Components

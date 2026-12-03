@@ -802,7 +802,12 @@ impl TypeVisitor<()> for MarkerVisitor<'_> {
                     self.type_(cx, pole, (), t);
                 }
             }
-            TypeInner::ThisInstanceT(d) => {
+            TypeInner::ThisInstanceT(d)
+                if !matches!(
+                    d.instance.inst.inst_kind,
+                    InstanceKind::InterfaceKind { inline: true, .. }
+                ) =>
+            {
                 for (_, _, t, _) in d.instance.inst.type_args.iter() {
                     self.type_(cx, pole, (), t);
                 }
@@ -1595,7 +1600,17 @@ impl<'e> Walker<'e> {
         u: &Type,
     ) -> Result<(), FlowJsException> {
         let l = self.resolve_lower(cx, l);
+        let l = self.normalize(cx, &l);
+        // A this-abstracted instance above is walked unfixed: `this` within it, a type parameter
+        // no marker stands for, gives no evidence where fixing would make it the instance again.
         let u = self.resolve(cx, u);
+        let u = match u.deref() {
+            TypeInner::ThisInstanceT(d) => Type::new(TypeInner::DefT(
+                d.reason.dupe(),
+                DefT::new(DefTInner::InstanceT(Rc::new(d.instance.dupe()))),
+            )),
+            _ => u,
+        };
         log(cx, || {
             format!(
                 "Implicit instantiation walk: {}{} ~> {}",
@@ -2112,24 +2127,6 @@ impl<'e> Walker<'e> {
                     Some(u) => self.walk(cx, &l, &u),
                     None => self.give_up(cx, "type application", &l, &u),
                 }
-            }
-            (TypeInner::ThisInstanceT(d), _) => {
-                let l = flow_js_utils::fix_this_instance(
-                    cx,
-                    d.reason.dupe(),
-                    d.reason.dupe(),
-                    &d.instance,
-                    d.is_this,
-                    d.subst_name.dupe(),
-                );
-                self.walk(cx, &l, &u)
-            }
-            (_, TypeInner::ThisInstanceT(d)) => {
-                let u = Type::new(TypeInner::DefT(
-                    d.reason.dupe(),
-                    DefT::new(DefTInner::InstanceT(Rc::new(d.instance.dupe()))),
-                ));
-                self.walk(cx, &l, &u)
             }
             (
                 TypeInner::NominalT {

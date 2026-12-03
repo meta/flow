@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 use std::ops::Deref;
+use std::rc::Rc;
 
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
@@ -39,6 +40,7 @@ use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedParam;
+use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
@@ -655,9 +657,19 @@ fn check_polarity_impl<'cx>(
                 panic!("UnexpectedType: TypeT in check_polarity");
             }
         },
-        // We only expect types which can appear in annotations.
-        TypeInner::ThisInstanceT(..) => {
-            panic!("UnexpectedType: ThisInstanceT in check_polarity");
+        // An inline interface is this-abstracted until it is used.
+        TypeInner::ThisInstanceT(
+            deref!(ThisInstanceTData {
+                reason,
+                instance,
+                ..
+            }),
+        ) => {
+            let instance_t = Type::new(TypeInner::DefT(
+                reason.dupe(),
+                type_::DefT::new(DefTInner::InstanceT(Rc::new(instance.dupe()))),
+            ));
+            check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t)?;
         }
     }
     Ok(())

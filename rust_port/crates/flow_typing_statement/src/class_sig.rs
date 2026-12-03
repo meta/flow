@@ -1493,24 +1493,12 @@ pub fn thistype<'a, C: crate::func_params_intf::Config>(
     let (reason, instance_t) = this_instance_type(cx, None, x);
     match &x.super_ {
         class_types::Super::Interface(iface) if iface.this_tparam.is_some() => {
-            let this_name = SubstName::name(FlowSmolStr::new_inline("this"));
-            if iface.inline {
-                flow_js_utils::fix_this_instance(
-                    cx,
-                    reason.dupe(),
-                    reason,
-                    &instance_t,
-                    false,
-                    this_name,
-                )
-            } else {
-                Type::new(TypeInner::ThisInstanceT(Box::new(ThisInstanceTData {
-                    reason,
-                    instance: instance_t,
-                    is_this: false,
-                    subst_name: this_name,
-                })))
-            }
+            Type::new(TypeInner::ThisInstanceT(Box::new(ThisInstanceTData {
+                reason,
+                instance: instance_t,
+                is_this: false,
+                subst_name: SubstName::name(FlowSmolStr::new_inline("this")),
+            })))
         }
         _ => Type::new(TypeInner::DefT(
             reason,

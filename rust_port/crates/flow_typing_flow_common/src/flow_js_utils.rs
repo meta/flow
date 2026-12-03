@@ -4504,13 +4504,25 @@ pub fn fix_this_instance<'cx>(
     use crate::flow_cache;
     use crate::type_subst;
 
+    // Keyed by the instance alone: every reference to it, wherever it is repositioned, is the
+    // same fixed instance, as `this` within it is, which stands where the instance is defined.
     let cache_key = Type::new(TypeInner::DefT(
-        reason_i.dupe(),
+        flow_common::reason::locationless_reason(VirtualReasonDesc::RThisType),
         DefT::new(DefTInner::InstanceT(std::rc::Rc::new(i.dupe()))),
     ));
+    let at_reason_i = |fixed: Type| match fixed.deref() {
+        TypeInner::DefT(_, def_t) => Type::new(TypeInner::DefT(reason_i.dupe(), def_t.dupe())),
+        _ => fixed,
+    };
     if let Some(cached) = flow_cache::fix::find(cx, is_this, &cache_key) {
-        return cached;
+        return at_reason_i(cached);
     }
+    let def_loc = if i.inst.class_id != ALocId::none() {
+        i.inst.class_id.0.dupe()
+    } else {
+        reason_i.def_loc().dupe()
+    };
+    let def_reason = Reason::new(reason_i.desc(false).cloned(), def_loc);
 
     // Knot-tying: result_cell will hold the computed result once available.
     // The `this` tvar's forcing closure reads from result_cell.
@@ -4520,13 +4532,13 @@ pub fn fix_this_instance<'cx>(
 
     let this = flow_typing_tvar::mk_fully_resolved_lazy(
         cx,
-        reason_i.dupe(),
+        def_reason.dupe(),
         true,
         move |_cx: &mut Context<'_>| Ok(result_cell_c.borrow().as_ref().unwrap().dupe()),
     );
     let this_generic = if is_this {
         Type::new(TypeInner::GenericT(Box::new(GenericTData {
-            id: cx.make_generic_id(this_name.dupe(), reason_i.def_loc(), false),
+            id: cx.make_generic_id(this_name.dupe(), def_reason.def_loc(), false),
             reason,
             name: this_name.dupe(),
             bound: this,
@@ -4547,12 +4559,12 @@ pub fn fix_this_instance<'cx>(
         i,
     );
     let result = Type::new(TypeInner::DefT(
-        reason_i,
+        def_reason,
         DefT::new(DefTInner::InstanceT(std::rc::Rc::new(subst_i))),
     ));
     flow_cache::fix::add(cx, is_this, cache_key, result.dupe());
     *result_cell.borrow_mut() = Some(result.dupe());
-    result
+    at_reason_i(result)
 }
 
 pub trait InstantiationHelper {

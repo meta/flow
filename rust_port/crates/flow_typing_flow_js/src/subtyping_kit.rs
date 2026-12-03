@@ -3403,6 +3403,47 @@ pub fn rec_sub_t<'cx>(
             let t = FlowJs::reposition_reason(cx, env, Some(trace), r, Some(*use_desc), t)?;
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
         }
+        // A this-abstracted instance is fixed before any rule looks at it.
+        (
+            _,
+            ThisInstanceT(deref!(ThisInstanceTData {
+                reason: r,
+                instance: i,
+                is_this: this,
+                subst_name: this_name,
+            })),
+        ) => {
+            let reason = type_util::reason_of_t(l);
+            let fixed = flow_js_utils::fix_this_instance(
+                cx,
+                reason.dupe(),
+                r.dupe(),
+                i,
+                *this,
+                this_name.dupe(),
+            );
+            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, fixed)))
+        }
+        (
+            ThisInstanceT(deref!(ThisInstanceTData {
+                reason: r,
+                instance: i,
+                is_this: this,
+                subst_name: this_name,
+            })),
+            _,
+        ) => {
+            let reason = type_util::reason_of_t(u);
+            let fixed = flow_js_utils::fix_this_instance(
+                cx,
+                reason.dupe(),
+                r.dupe(),
+                i,
+                *this,
+                this_name.dupe(),
+            );
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &fixed, u)
+        }
 
         // *******************************
         // * common implicit conversions *
@@ -5370,26 +5411,6 @@ pub fn rec_sub_t<'cx>(
             ));
             FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, class_t)))
         }
-        (
-            _,
-            ThisInstanceT(deref!(ThisInstanceTData {
-                reason: r,
-                instance: i,
-                is_this: this,
-                subst_name: this_name,
-            })),
-        ) => {
-            let reason = type_util::reason_of_t(l);
-            let fixed = flow_js_utils::fix_this_instance(
-                cx,
-                reason.dupe(),
-                r.dupe(),
-                i,
-                *this,
-                this_name.dupe(),
-            );
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, fixed)))
-        }
         // This rule is hit when a polymorphic type appears outside a
         // type application expression - i.e. not followed by a type argument list
         // delimited by angle brackets.
@@ -5475,26 +5496,6 @@ pub fn rec_sub_t<'cx>(
                 DefT::new(ClassT(fixed)),
             ));
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &class_t, u)
-        }
-        (
-            ThisInstanceT(deref!(ThisInstanceTData {
-                reason: r,
-                instance: i,
-                is_this: this,
-                subst_name: this_name,
-            })),
-            _,
-        ) => {
-            let reason = type_util::reason_of_t(u);
-            let fixed = flow_js_utils::fix_this_instance(
-                cx,
-                reason.dupe(),
-                r.dupe(),
-                i,
-                *this,
-                this_name.dupe(),
-            );
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &fixed, u)
         }
 
         // ****************************

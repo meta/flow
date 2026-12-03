@@ -8344,13 +8344,12 @@ fn annot_with_loc<'arena, 'ast>(
         }
         TypeInner::Interface { inner, .. } => {
             // Same reasoning as the [T.Object] case: an inline interface annotation
-            // introduces its own [this]-binding scope (controlled by its own
-            // [bind_this_in_body] flag, which defaults to false here), so the
-            // enclosing scope's [this] should NOT leak in.
+            // introduces its own [this]-binding scope, so the enclosing scope's
+            // [this] should NOT leak in.
             let this_name = FlowSmolStr::new("this");
             let removed = xs.remove_all(&this_name);
             let def = interface_def(
-                false,
+                true,
                 opts,
                 scope,
                 scopes,

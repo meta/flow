@@ -4783,8 +4783,6 @@ fn merge_interface<'cx>(
         )
     };
     // Inline interfaces use the same polymorphic receiver as named interfaces.
-    // Their outward representation is fixed below so they remain ordinary
-    // inline instance types.
     let build = |cx: &mut Context<'cx>,
                  env: &MergeEnv,
                  targs: Vec<(SubstName, Reason, Type, Option<Polarity>)>|
@@ -4999,18 +4997,14 @@ fn merge_interface<'cx>(
     });
     let result = Type::new(type_::TypeInner::ThisInstanceT(Box::new(
         ThisInstanceTData {
-            reason: reason.dupe(),
-            instance: instance.dupe(),
+            reason,
+            instance,
             is_this: false,
-            subst_name: this_name.dupe(),
+            subst_name: this_name,
         },
     )));
     *result_cell.borrow_mut() = Some(result.dupe());
-    if inline {
-        flow_js_utils::fix_this_instance(cx, reason.dupe(), reason, &instance, false, this_name)
-    } else {
-        result
-    }
+    result
 }
 
 fn merge_class_extends<'cx>(

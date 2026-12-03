@@ -2118,9 +2118,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------ mixed_inference.js:80:1
 
-Cannot call `unboundImportedInlineM` as a standalone function because its `this` parameter requires
-`interface {m(): void}` [1] as the receiver. Call it as a method, or bind it to its receiver before calling it.
-[incompatible-type]
+Cannot call `unboundImportedInlineM` as a standalone function because its `this` parameter requires `InlineI` [1] as the
+receiver. Call it as a method, or bind it to its receiver before calling it. [incompatible-type]
 
    mixed_inference.js:80:1
    80| unboundImportedInlineM(); // error: imported inline interfaces preserve their receiver too
