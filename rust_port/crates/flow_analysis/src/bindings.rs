@@ -41,8 +41,9 @@ pub enum Kind {
     FunctionTypeParameter,
     CatchParameter,
     Import {
-        /// Set for `import * as X`, which binds a namespace: `X.Y` can reach a
-        /// type, not only a value. A named or default import cannot.
+        /// Set for `import * as X`, which binds a namespace, and for `import X = A.B`, whose
+        /// entity can be one: `X.Y` can reach a type, not only a value. A named or default
+        /// import cannot.
         namespace: bool,
     },
     TsImport,

@@ -348,7 +348,6 @@ pub enum TsLibSyntaxKind {
     ExportAssignment,
     ExportTypeSpecifier,
     ImportEqualsDeclaration,
-    ImportEqualsQualifiedName,
     DeclareVariableMultipleDeclarators,
     DeclareVariableLiteralInit,
     TemplateLiteralType,

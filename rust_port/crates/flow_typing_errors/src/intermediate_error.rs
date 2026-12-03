@@ -10330,7 +10330,6 @@ where
                             DeclareExportNamespace => "`declare export namespace`",
                             ExportAssignment => "`export =` syntax",
                             ImportEqualsDeclaration => "`import ... = ...` syntax",
-                            ImportEqualsQualifiedName => "`import ... = <QualifiedName>` syntax",
                             DeclareVariableMultipleDeclarators => {
                                 "Multiple `declare` variable declarators"
                             }

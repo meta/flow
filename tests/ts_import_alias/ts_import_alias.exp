@@ -1,0 +1,129 @@
+Error ------------------------------------------------------------------------------------------------- aliases.ts:70:28
+
+Cannot assign `timeout` to `badTimeout` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   aliases.ts:70:28
+   70| const badTimeout: string = timeout; // ERROR
+                                  ^^^^^^^
+
+References:
+   aliases.ts:8:18
+    8|   const timeout: number;
+                        ^^^^^^ [1]
+   aliases.ts:70:19
+   70| const badTimeout: string = timeout; // ERROR
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- aliases.ts:71:17
+
+Cannot assign `'s'` to `badT` because `"s"` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   aliases.ts:71:17
+   71| const badT: T = 's'; // ERROR
+                       ^^^ [1]
+
+References:
+   aliases.ts:71:13
+   71| const badT: T = 's'; // ERROR
+                   ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- aliases.ts:72:30
+
+Cannot assign object literal to `badShape` because object literal [1] is incompatible with `Shape` [2]. For example,
+`"s"` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   aliases.ts:72:30
+   72| const badShape: ShapeAlias = {a: 's'}; // ERROR
+                                    ^^^^^^^^ [1]
+
+References:
+   aliases.ts:72:17
+   72| const badShape: ShapeAlias = {a: 's'}; // ERROR
+                       ^^^^^^^^^^ [2]
+   aliases.ts:72:34
+   72| const badShape: ShapeAlias = {a: 's'}; // ERROR
+                                        ^^^ [3]
+   aliases.ts:39:6
+   39|   a: number;
+            ^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------- aliases.ts:73:59
+
+Cannot use `value` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   73| declare const badValueType: typeof value extends string ? value : never; // ERROR
+                                                                 ^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+
+Cannot cast `exportedValue` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:18:1
+   18| exportedValue as number; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   aliases.ts:17:18
+   17|     const value: string;
+                        ^^^^^^ [1]
+   test.js:18:18
+   18| exportedValue as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:19:25
+
+Cannot assign `'s'` to `badT` because `"s"` [1] is incompatible with `ExportedT` [2]. [incompatible-type]
+
+   test.js:19:25
+   19| const badT: ExportedT = 's'; // ERROR
+                               ^^^ [1]
+
+References:
+   test.js:19:13
+   19| const badT: ExportedT = 's'; // ERROR
+                   ^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:20:33
+
+Cannot assign object literal to `badShape` because object literal [1] is incompatible with `ExportedShape` [2]. For
+example, `"s"` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   test.js:20:33
+   20| const badShape: ExportedShape = {a: 's'}; // ERROR
+                                       ^^^^^^^^ [1]
+
+References:
+   test.js:20:17
+   20| const badShape: ExportedShape = {a: 's'}; // ERROR
+                       ^^^^^^^^^^^^^ [2]
+   test.js:20:37
+   20| const badShape: ExportedShape = {a: 's'}; // ERROR
+                                           ^^^ [3]
+   aliases.ts:39:6
+   39|   a: number;
+            ^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:21:35
+
+Cannot assign `'s'` to `badInner` because `"s"` [1] is incompatible with `ExportedT` [2]. [incompatible-type]
+
+   test.js:21:35
+   21| const badInner: ExportedInner.T = 's'; // ERROR
+                                         ^^^ [1]
+
+References:
+   test.js:21:17
+   21| const badInner: ExportedInner.T = 's'; // ERROR
+                       ^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 8 errors

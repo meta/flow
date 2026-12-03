@@ -4545,22 +4545,11 @@ fn statement_<'a>(
                         })
                     }
                     statement::import_equals_declaration::ModuleReference::Identifier(_) => {
-                        flow_js::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                loc.dupe(),
-                                UnsupportedSyntax::TSLibSyntax(
-                                    TsLibSyntaxKind::ImportEqualsQualifiedName,
-                                ),
-                            ))),
-                        );
-                        {
-                            let Ok(v) = polymorphic_ast_mapper::statement(
-                                &mut typed_ast_utils::ErrorMapper,
-                                stmt,
-                            );
-                            v
-                        }
+                        let (_, decl_ast) = import_alias(cx, inner)?;
+                        statement::Statement::new(StatementInner::ImportEqualsDeclaration {
+                            loc,
+                            inner: decl_ast.into(),
+                        })
                     }
                 }
             }
@@ -4623,6 +4612,44 @@ pub fn for_of_elemt<'a>(
         )?;
         Ok::<(), JobError>(())
     })
+}
+
+/// `import X = A.B.C`, whose binding `X` is the entity `A.B.C` (`convert_import_alias`).
+pub fn import_alias<'a>(
+    cx: &mut Context<'a>,
+    decl: &statement::ImportEqualsDeclaration<ALoc, ALoc>,
+) -> Result<(Type, statement::ImportEqualsDeclaration<ALoc, (ALoc, Type)>), JobError> {
+    let statement::ImportEqualsDeclaration {
+        id,
+        module_reference,
+        import_kind,
+        is_export,
+        comments,
+    } = decl;
+    let (t, module_reference) = match module_reference {
+        statement::import_equals_declaration::ModuleReference::Identifier(entity) => {
+            let (t, entity_ast) = type_annotation::convert_import_alias(cx, entity)?;
+            (
+                t,
+                statement::import_equals_declaration::ModuleReference::Identifier(entity_ast),
+            )
+        }
+        statement::import_equals_declaration::ModuleReference::ExternalModuleReference(..) => {
+            panic!("import_alias: expected an entity name, not `require`")
+        }
+    };
+    let decl_ast = statement::ImportEqualsDeclaration {
+        id: ast::Identifier::new(ast::IdentifierInner {
+            loc: (id.loc.dupe(), t.dupe()),
+            name: id.name.dupe(),
+            comments: id.comments.dupe(),
+        }),
+        module_reference,
+        import_kind: *import_kind,
+        is_export: *is_export,
+        comments: comments.dupe(),
+    };
+    Ok((t, decl_ast))
 }
 
 pub fn type_alias<'a>(

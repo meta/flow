@@ -4273,6 +4273,75 @@ fn convert_qualification_with_lookup_mode<'a>(
     })
 }
 
+/// The entity `A.B.C` of `import X = A.B.C`, as the one type of the binding `X`, which aliases its
+/// every meaning: `A` is read as a value, else as a type, and each member in
+/// `QualifiedMeaning::Alias`.
+pub fn convert_import_alias<'a>(
+    cx: &mut Context<'a>,
+    id: &ast::types::generic::Identifier<ALoc, ALoc>,
+) -> Result<
+    (Type, ast::types::generic::Identifier<ALoc, (ALoc, Type)>),
+    flow_utils_concurrency::job_error::JobError,
+> {
+    use flow_parser::ast::types::generic::Identifier;
+    Ok(match id {
+        Identifier::Qualified(q) => {
+            let (m, qualification_ast) = convert_import_alias(cx, &q.qualification)?;
+            let id_loc = q.id.loc.dupe();
+            let name = &q.id.name;
+            let id_reason = reason::mk_reason(None, id_loc.dupe());
+            let use_op =
+                type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(reason::mk_reason(
+                    reason::VirtualReasonDesc::RType(FlowSmolStr::from(qualified_name(id))),
+                    q.loc.dupe(),
+                ))));
+            let t = crate::type_annotation_cons_gen::qualify_type(
+                cx,
+                use_op,
+                id_reason.dupe(),
+                id_reason,
+                Name::new(name.dupe()),
+                m,
+                QualifiedMeaning::Alias,
+            );
+            let result_ast = Identifier::Qualified(
+                ast::types::generic::Qualified {
+                    loc: q.loc.dupe(),
+                    qualification: qualification_ast,
+                    id: ast::Identifier::new(ast::IdentifierInner {
+                        loc: (id_loc, t.dupe()),
+                        name: name.dupe(),
+                        comments: q.id.comments.dupe(),
+                    }),
+                }
+                .into(),
+            );
+            (t, result_ast)
+        }
+        Identifier::Unqualified(ident) => {
+            // The name resolver read it as a value, else as a type, which has no value to read.
+            let lookup_mode = match type_env::local_export_binding_at_loc(cx, ident.loc.dupe()) {
+                Some(type_env::LocalExportBinding {
+                    val_kind: flow_env_builder::env_api::ValKind::Type { .. },
+                    ..
+                }) => type_env::LookupMode::ForType,
+                _ => type_env::LookupMode::ForTypeof,
+            };
+            let t =
+                type_env::lookup_type_identifier(lookup_mode, cx, &ident.name, ident.loc.dupe())?;
+            (
+                t.dupe(),
+                Identifier::Unqualified(ast::Identifier::new(ast::IdentifierInner {
+                    loc: (ident.loc.dupe(), t),
+                    name: ident.name.dupe(),
+                    comments: ident.comments.dupe(),
+                })),
+            )
+        }
+        Identifier::ImportTypeAnnot(_) => convert_qualification(cx, id)?,
+    })
+}
+
 /// Whether the `typeof` target `target` reads a property of a parameter whose type mentions type
 /// parameters.
 fn reads_param_type_view(

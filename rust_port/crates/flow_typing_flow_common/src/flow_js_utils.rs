@@ -4353,6 +4353,10 @@ pub fn namespace_type_export<'cx>(
             cx.find_props(obj.props_tmap.dupe()).contains_key(name)
         }
         (QualifiedMeaning::Typeof, _) => true,
+        (QualifiedMeaning::Alias, TypeInner::DefT(_, deref!(DefTInner::ObjT(obj)))) => {
+            cx.find_props(obj.props_tmap.dupe()).contains_key(name)
+        }
+        (QualifiedMeaning::Alias, _) => false,
     };
     if has_value_export {
         return None;

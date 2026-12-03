@@ -431,6 +431,8 @@ pub enum Def {
         body: ast::statement::enum_declaration::Body<ALoc>,
     },
     Import(Box<ImportData>),
+    /// `import X = A.B.C`, an entity name rather than a `require`.
+    ImportAlias(ALoc, ast::statement::ImportEqualsDeclaration<ALoc, ALoc>),
     GeneratorNext(Box<GeneratorNextDef>),
     DeclaredNamespace(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>),
     MissingThisAnnot,
@@ -663,6 +665,9 @@ pub mod print {
                     string_of_import(&data.import),
                     data.source
                 )
+            }
+            Def::ImportAlias(loc, _) => {
+                format!("import alias {}", loc.debug_to_string(false))
             }
             Def::MissingThisAnnot => "this (missing)".to_string(),
         }

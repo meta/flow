@@ -190,7 +190,9 @@ pub fn qualify_type<'a>(
                         flow_js_utils::namespace_type_export(cx, ns, &prop_name, meaning),
                         meaning,
                     ) {
-                        (Some(prop), QualifiedMeaning::Type) => Some(prop),
+                        (Some(prop), QualifiedMeaning::Type | QualifiedMeaning::Alias) => {
+                            Some(prop)
+                        }
                         // `typeof` reads a type export only if it is a value.
                         (Some(prop), QualifiedMeaning::Typeof) => {
                             let is_type_only = flow_js_utils::flow_js_result_to_job_error(
@@ -218,7 +220,7 @@ pub fn qualify_type<'a>(
                     match meaning {
                         QualifiedMeaning::Type => ns.values_type.dupe(),
                         // The value export is read through the namespace, as an export.
-                        QualifiedMeaning::Typeof => t.dupe(),
+                        QualifiedMeaning::Typeof | QualifiedMeaning::Alias => t.dupe(),
                     }
                 } else {
                     t

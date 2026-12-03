@@ -1714,6 +1714,7 @@ fn definition_reference_kind(def: &Def) -> DefinitionReferenceKind {
                 DefinitionReferenceKind::Name(local.dupe())
             }
         },
+        Def::ImportAlias(_, decl) => DefinitionReferenceKind::Name(decl.id.name.dupe()),
         Def::ExpressionDef(data) => match data.expr.deref() {
             ast::expression::ExpressionInner::ArrowFunction { inner, .. }
             | ast::expression::ExpressionInner::Function { inner, .. } => {
@@ -7004,7 +7005,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
     fn import_equals_declaration(
         &mut self,
-        _loc: &ALoc,
+        loc: &ALoc,
         decl: &ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let id_loc = decl.id.loc.dupe();
@@ -7035,9 +7036,13 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                     })),
                 );
             }
-            // Foo = A.B.C: qualified name access is not resolved through
-            // name_def/env_resolution. The binding is handled by the type_sig layer.
-            ast::statement::import_equals_declaration::ModuleReference::Identifier(_) => {}
+            ast::statement::import_equals_declaration::ModuleReference::Identifier(_) => {
+                self.add_ordinary_binding(
+                    id_loc.dupe(),
+                    mk_reason(VirtualReasonDesc::RIdentifier(local_name.dupe()), id_loc),
+                    Def::ImportAlias(loc.dupe(), decl.clone()),
+                );
+            }
         }
         Ok(())
     }

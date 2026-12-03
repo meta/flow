@@ -530,6 +530,22 @@ fn eval<'cx>(
                 strictness_kind,
             )
         }
+        Op::AliasMember(deref!(name)) => {
+            let name = Name::new(name);
+            let reason = reason::mk_reason(RProperty(Some(name.dupe())), loc);
+            // TODO: use_op
+            let use_op = type_::unknown_use();
+            annotation_inference::qualify_type(
+                cx,
+                use_op,
+                reason.dupe(),
+                reason,
+                name,
+                t,
+                QualifiedMeaning::Alias,
+                strictness_kind,
+            )
+        }
         Op::GetElem(deref!(index)) => {
             let reason = reason::mk_reason(RProperty(None), loc);
             // TODO: use_op

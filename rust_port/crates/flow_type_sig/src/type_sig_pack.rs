@@ -950,7 +950,8 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
         }
         parse::LocalBinding::LetConstBinding {
             id_loc, name, def, ..
-        } => {
+        }
+        | parse::LocalBinding::ImportAliasBinding { id_loc, name, def } => {
             let id_loc = pack_loc(id_loc);
             let def = {
                 let parsed = def.as_already_forced();

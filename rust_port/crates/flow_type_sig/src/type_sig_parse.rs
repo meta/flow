@@ -424,6 +424,13 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         name: FlowSmolStr,
         ref_: Ref<'arena, 'ast>,
     },
+    /// `import X = A.B.C`, which aliases every meaning of the entity `A.B.C`: like an import, it
+    /// names a type as well as a value.
+    ImportAliasBinding {
+        id_loc: LocNode<'arena>,
+        name: FlowSmolStr,
+        def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+    },
     ConstFunBinding {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
@@ -694,6 +701,7 @@ fn binding_locs<'arena>(binding: &BindingNode<'arena, '_>) -> Vec<LocNode<'arena
                 LocalBinding::VarBinding { id_loc, .. }
                 | LocalBinding::LetConstBinding { id_loc, .. }
                 | LocalBinding::ConstRefBinding { id_loc, .. }
+                | LocalBinding::ImportAliasBinding { id_loc, .. }
                 | LocalBinding::ParamBinding { id_loc, .. }
                 | LocalBinding::ConstFunBinding { id_loc, .. }
                 | LocalBinding::ClassBinding { id_loc, .. }
@@ -2002,6 +2010,7 @@ pub(crate) mod scope {
             LocalBinding::LetConstBinding { .. }
             | LocalBinding::ConstFunBinding { .. }
             | LocalBinding::ConstRefBinding { .. }
+            | LocalBinding::ImportAliasBinding { .. }
             | LocalBinding::ParamBinding { .. }
             | LocalBinding::FunBinding { .. }
             | LocalBinding::DeclareFunBinding { .. }
@@ -2402,7 +2411,8 @@ pub(crate) mod scope {
     }
 
     /// Whether a binding of the value namespace names a type as well under TypeScript's rules:
-    /// an import, a class, an enum, a record, a namespace, or a function merged with one.
+    /// an import or an import alias, a class, an enum, a record, a namespace, or a function
+    /// merged with one.
     fn binds_type_in_ts(binding: &BindingNode) -> bool {
         let BindingNode::LocalBinding(node) = binding else {
             return true;
@@ -2415,6 +2425,7 @@ pub(crate) mod scope {
                 namespace_merged, ..
             } => *namespace_merged,
             LocalBinding::TypeBinding { .. }
+            | LocalBinding::ImportAliasBinding { .. }
             | LocalBinding::ClassBinding { .. }
             | LocalBinding::DeclareClassBinding { .. }
             | LocalBinding::RecordBinding { .. }
@@ -2748,9 +2759,10 @@ pub(crate) mod scope {
                     | LocalBinding::DeclareClassBinding { .. }
                     | LocalBinding::RecordBinding { .. }
                     | LocalBinding::EnumBinding { .. } => true,
-                    LocalBinding::TypeBinding { .. } | LocalBinding::NamespaceBinding { .. } => {
-                        false
-                    }
+                    // Like a namespace, the entity of an import alias can reach a type.
+                    LocalBinding::TypeBinding { .. }
+                    | LocalBinding::NamespaceBinding { .. }
+                    | LocalBinding::ImportAliasBinding { .. } => false,
                 },
                 BindingNode::RemoteBinding(node) => match &*node.0.data() {
                     RemoteBinding::ImportBinding { .. } => true,
@@ -5076,6 +5088,27 @@ pub(crate) mod scope {
         );
     }
 
+    pub(super) fn bind_import_alias<'arena, 'ast>(
+        id: ScopeId,
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        id_loc: LocNode<'arena>,
+        name: FlowSmolStr,
+        def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        k: impl Fn(&mut Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
+    ) {
+        bind_local(
+            false,
+            id,
+            scopes,
+            tbls,
+            name.clone(),
+            id_loc.dupe(),
+            LocalBinding::ImportAliasBinding { id_loc, name, def },
+            k,
+        );
+    }
+
     pub(super) fn bind_const_ref<'arena, 'ast>(
         id: ScopeId,
         scopes: &mut Scopes<'arena, 'ast>,
@@ -5235,6 +5268,7 @@ pub(crate) mod scope {
                     LocalBinding::TypeBinding { .. }
                     | LocalBinding::VarBinding { .. }
                     | LocalBinding::LetConstBinding { .. }
+                    | LocalBinding::ImportAliasBinding { .. }
                     | LocalBinding::ParamBinding { .. }
                     | LocalBinding::ClassBinding { .. }
                     | LocalBinding::DeclareClassBinding { .. }
@@ -5764,6 +5798,7 @@ pub(crate) mod scope {
                                         | LocalBinding::LetConstBinding { .. }
                                         | LocalBinding::ParamBinding { .. }
                                         | LocalBinding::ConstRefBinding { .. }
+                                        | LocalBinding::ImportAliasBinding { .. }
                                         | LocalBinding::ConstFunBinding { .. }
                                         | LocalBinding::ClassBinding { .. }
                                         | LocalBinding::DeclareClassBinding { .. }
@@ -5790,6 +5825,7 @@ pub(crate) mod scope {
                                         | LocalBinding::LetConstBinding { .. }
                                         | LocalBinding::ParamBinding { .. }
                                         | LocalBinding::ConstRefBinding { .. }
+                                        | LocalBinding::ImportAliasBinding { .. }
                                         | LocalBinding::ConstFunBinding { .. }
                                         | LocalBinding::ClassBinding { .. }
                                         | LocalBinding::DeclareClassBinding { .. }
@@ -5866,6 +5902,7 @@ pub(crate) mod scope {
                         | LocalBinding::LetConstBinding { id_loc, .. }
                         | LocalBinding::ParamBinding { id_loc, .. }
                         | LocalBinding::ConstRefBinding { id_loc, .. }
+                        | LocalBinding::ImportAliasBinding { id_loc, .. }
                         | LocalBinding::ConstFunBinding { id_loc, .. }
                         | LocalBinding::ClassBinding { id_loc, .. }
                         | LocalBinding::DeclareClassBinding { id_loc, .. }
@@ -5915,6 +5952,7 @@ pub(crate) mod scope {
                         | LocalBinding::LetConstBinding { .. }
                         | LocalBinding::ParamBinding { .. }
                         | LocalBinding::ConstRefBinding { .. }
+                        | LocalBinding::ImportAliasBinding { .. }
                         | LocalBinding::ConstFunBinding { .. }
                         | LocalBinding::ClassBinding { .. }
                         | LocalBinding::DeclareClassBinding { .. }
@@ -8673,6 +8711,49 @@ fn typeof_<'arena, 'ast>(
                     chain,
                     false,
                 );
+            }
+        }
+    }
+}
+
+/// The entity `A.B.C` of `import X = A.B.C`, which `X` aliases in its every meaning: `A` is read as
+/// a value, else as a type, and each member by `Op::AliasMember`.
+fn import_alias_entity<'arena, 'ast>(
+    scope: ScopeId,
+    scopes: &scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    entity: &'ast ast::types::generic::Identifier<Loc, Loc>,
+) -> Parsed<'arena, 'ast> {
+    use ast::types::generic::Identifier;
+    match entity {
+        Identifier::Unqualified(id) => {
+            let id_loc = tbls.push_loc(id.loc.dupe());
+            let is_ts = tbls.strictness_kind.is_typescript_loose();
+            if scope::lookup_value(scopes, scope, &id.name).is_none()
+                && scope::lookup_type(scopes, scope, &id.name, is_ts).is_some()
+            {
+                val_ref(true, scope, id_loc, id.name.dupe())
+            } else {
+                typeof_ref(scope, id_loc, id.name.dupe())
+            }
+        }
+        Identifier::Qualified(q) => {
+            let t = import_alias_entity(scope, scopes, tbls, &q.qualification);
+            let id_loc = tbls.push_loc(q.id.loc.dupe());
+            Parsed::Eval(
+                id_loc,
+                Box::new(t),
+                Box::new(Op::AliasMember(Box::new(q.id.name.dupe()))),
+                tbls.strictness_kind,
+            )
+        }
+        Identifier::ImportTypeAnnot(it) => {
+            let loc = tbls.push_loc(it.loc.dupe());
+            let mref = tbls.push_module_ref(Userland::from_smol_str(it.source.1.value.dupe()));
+            Parsed::ImportTypeAnnot {
+                loc,
+                mref,
+                strictness_kind: tbls.strictness_kind,
             }
         }
     }
@@ -16445,32 +16526,42 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                                 scope::export_ref(scopes, scope, tbls, export_kind, id, None);
                             }
                         }
-                        ast::statement::import_equals_declaration::ModuleReference::Identifier(_) => {
-                            // import Foo = A.B.C: qualified name form is not supported;
-                            // bind as any so downstream code doesn't break.
-                            let id_loc_for_any = id_loc.dupe();
-                            let def = tbls.lazy(Box::new(move |_, _, _| {
-                                Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(id_loc_for_any))))
+                        ast::statement::import_equals_declaration::ModuleReference::Identifier(
+                            entity,
+                        ) => {
+                            let splice_loc = id_loc.dupe();
+                            let def = tbls.lazy(Box::new(move |_, scopes, tbls| {
+                                tbls.splice(splice_loc, |tbls| {
+                                    import_alias_entity(scope, scopes, tbls, entity)
+                                })
                             }));
-                            scope::bind_var(
+                            let export_kind = match import_kind {
+                                ast::statement::ImportKind::ImportType => {
+                                    ast::statement::ExportKind::ExportType
+                                }
+                                _ => ast::statement::ExportKind::ExportValue,
+                            };
+                            // The entity's locations are spliced after `id_loc`, so the export
+                            // takes the binding rather than a reference at a later location.
+                            scope::bind_import_alias(
                                 scope,
                                 scopes,
                                 tbls,
-                                ast::VariableKind::Const,
                                 id_loc,
                                 local,
                                 def,
-                                |_, _, _| {},
-                            );
-                            if *is_export {
-                                let export_kind = match import_kind {
-                                    ast::statement::ImportKind::ImportType => {
-                                        ast::statement::ExportKind::ExportType
+                                |scopes, name, binding| {
+                                    if *is_export {
+                                        scope::export_binding(
+                                            scopes,
+                                            scope,
+                                            export_kind,
+                                            name.clone(),
+                                            binding,
+                                        );
                                     }
-                                    _ => ast::statement::ExportKind::ExportValue,
-                                };
-                                scope::export_ref(scopes, scope, tbls, export_kind, id, None);
-                            }
+                                },
+                            );
                         }
                     }
                 }

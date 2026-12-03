@@ -572,26 +572,22 @@ impl<Loc: Dupe> AstVisitor<'_, Loc> for HoisterBase<Loc> {
         decl: &ast::statement::ImportEqualsDeclaration<Loc, Loc>,
     ) -> Result<(), !> {
         if !self.lexical_only {
-            // Only create bindings for ExternalModuleReference (require) form.
-            // The Identifier form (import X = A.B.C) is not supported and has no
-            // corresponding name_def entry, so creating a binding for it would
-            // cause a NameDefOrderingFailure.
-            match &decl.module_reference {
-                ast::statement::import_equals_declaration::ModuleReference::ExternalModuleReference(
-                    ..,
-                ) => match decl.import_kind {
-                    ast::statement::ImportKind::ImportValue => {
-                        self.add_const_binding(Some(Kind::Import { namespace: false }), &decl.id);
-                    }
-                    ast::statement::ImportKind::ImportType
-                    | ast::statement::ImportKind::ImportTypeof
-                        if self.with_types =>
-                    {
-                        self.add_type_binding(true, &decl.id);
-                    }
-                    _ => {}
-                },
-                ast::statement::import_equals_declaration::ModuleReference::Identifier(..) => {}
+            match decl.import_kind {
+                ast::statement::ImportKind::ImportValue => {
+                    // `import X = A.B` aliases the entity `A.B`, which can be a namespace.
+                    let namespace = matches!(
+                        decl.module_reference,
+                        ast::statement::import_equals_declaration::ModuleReference::Identifier(_)
+                    );
+                    self.add_const_binding(Some(Kind::Import { namespace }), &decl.id);
+                }
+                ast::statement::ImportKind::ImportType
+                | ast::statement::ImportKind::ImportTypeof
+                    if self.with_types =>
+                {
+                    self.add_type_binding(true, &decl.id);
+                }
+                _ => {}
             }
         }
         Ok(())

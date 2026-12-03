@@ -6196,6 +6196,10 @@ pub enum QualifiedMeaning {
     /// `typeof M.X`: the value export `X`, else the type export `X` when it is a value, as a
     /// TypeScript `export type {X}` of a class is.
     Typeof,
+    /// `import Y = M.X`, which aliases every meaning of `M.X` in one binding: the value export
+    /// `X`, else the type export, as a named import binds an export that is both. The statics of
+    /// a function or class merged with `M` are not listed, so there the type export comes first.
+    Alias,
 }
 
 pub enum Cont<CX: ContextFamily = ()> {

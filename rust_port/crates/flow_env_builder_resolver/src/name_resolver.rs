@@ -11838,30 +11838,27 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         scope_builder::import_named_specifier(self, true, import_kind, specifier)
     }
 
-    // The Identifier form of import_equals_declaration (import X = A.B.C) is
-    // not supported. The hoister does not create a binding for it, and name_def
-    // does not create a definition for it. We must skip calling
-    // pattern_identifier/binding_type_identifier here to avoid creating write
-    // entries for a location that has no corresponding name_def entry, which
-    // would cause NameDefOrderingFailure.
-    fn import_equals_declaration(
+    /// `import X = A.B.C` reads `A` as `typeof A.B.C` does: in the value namespace, else in the
+    /// type namespace, since `X` aliases every meaning of the entity.
+    fn import_equals_module_reference(
         &mut self,
-        loc: &ALoc,
-        decl: &flow_parser::ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
+        module_ref: &'ast flow_parser::ast::statement::import_equals_declaration::ModuleReference<
+            ALoc,
+            ALoc,
+        >,
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::statement::import_equals_declaration::ModuleReference;
-        let ast::statement::ImportEqualsDeclaration {
-            id: _,
-            module_reference,
-            import_kind: _,
-            is_export: _,
-            comments: _,
-        } = decl;
-        match module_reference {
-            ModuleReference::ExternalModuleReference(_, _) => {
-                flow_parser::ast_visitor::import_equals_declaration_default(self, loc, decl)
+        use flow_parser::ast::types::generic::Identifier;
+        let ModuleReference::Identifier(entity) = module_ref else {
+            return ast_visitor::import_equals_module_reference_default(self, module_ref);
+        };
+        let mut entity = entity;
+        loop {
+            match entity {
+                Identifier::Unqualified(id) => return self.typeof_identifier(id),
+                Identifier::Qualified(qual) => entity = &qual.qualification,
+                Identifier::ImportTypeAnnot(_) => return Ok(()),
             }
-            ModuleReference::Identifier(_) => Ok(()),
         }
     }
 
@@ -13455,22 +13452,6 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         specifier: &flow_parser::ast::statement::import_declaration::NamedSpecifier<ALoc, ALoc>,
     ) -> Result<(), !> {
         scope_builder::import_named_specifier(self, true, import_kind, specifier)
-    }
-
-    // Skip the Identifier form of import_equals_declaration (import X = A.B.C)
-    // to avoid creating write entries without corresponding name_def entries.
-    fn import_equals_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &flow_parser::ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
-    ) -> Result<(), !> {
-        use flow_parser::ast::statement::import_equals_declaration::ModuleReference;
-        match &decl.module_reference {
-            ModuleReference::ExternalModuleReference(..) => {
-                flow_parser::ast_visitor::import_equals_declaration_default(self, loc, decl)
-            }
-            ModuleReference::Identifier(..) => Ok(()),
-        }
     }
 
     fn export_named_declaration_specifier(

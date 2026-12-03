@@ -2674,7 +2674,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 flow_js_utils::namespace_type_export(cx, ns, prop_name, *meaning),
                 meaning,
             ) {
-                (Some(prop), QualifiedMeaning::Type) => prop,
+                (Some(prop), QualifiedMeaning::Type | QualifiedMeaning::Alias) => prop,
                 // `typeof` reads a type export only if it is a value.
                 (Some(prop), QualifiedMeaning::Typeof) => with_concretized_type(
                     cx,

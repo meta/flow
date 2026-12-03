@@ -168,6 +168,7 @@ fn mark_parsed<'arena, 'ast>(
                     &*node.0.data(),
                     parse::LocalBinding::LetConstBinding { is_const: true, .. }
                         | parse::LocalBinding::ConstRefBinding { .. }
+                        | parse::LocalBinding::ImportAliasBinding { .. }
                         | parse::LocalBinding::ConstFunBinding { .. }
                 )
             {
@@ -275,6 +276,11 @@ fn mark_local_binding<'arena, 'ast>(
         }
         | parse::LocalBinding::LetConstBinding {
             is_const: _,
+            id_loc,
+            name: _,
+            def,
+        }
+        | parse::LocalBinding::ImportAliasBinding {
             id_loc,
             name: _,
             def,

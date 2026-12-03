@@ -2460,6 +2460,26 @@ fn resolve_opaque_type<'cx>(
     Ok(t)
 }
 
+fn resolve_import_alias<'cx>(
+    cx: &mut Context<'cx>,
+    loc: ALoc,
+    decl: &ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
+) -> Result<Type, JobError> {
+    // The statement reports the syntax when it is not enabled.
+    if !cx.ts_syntax() {
+        return Ok(any_t::at(AnySource::AnyError(None), decl.id.loc.dupe()));
+    }
+    let (t, decl_ast) = statement::import_alias(cx, decl)?;
+    cx.node_cache_mut()
+        .set_statement(ast::statement::Statement::new(
+            ast::statement::StatementInner::ImportEqualsDeclaration {
+                loc,
+                inner: decl_ast.into(),
+            },
+        ));
+    Ok(t)
+}
+
 fn resolve_import<'cx>(
     cx: &mut Context<'cx>,
     id_loc: ALoc,
@@ -3204,6 +3224,7 @@ fn resolve<'cx>(
             source_loc.dupe(),
             import,
         )?,
+        Def::ImportAlias(loc, decl) => resolve_import_alias(cx, loc.dupe(), decl)?,
         Def::Interface(loc, inter) => resolve_interface(cx, loc.dupe(), inter)?,
         Def::DeclaredClass(
             deref!(DeclaredClassDefData {

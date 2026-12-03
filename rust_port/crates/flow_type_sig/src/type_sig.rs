@@ -3168,6 +3168,9 @@ pub enum Op<T> {
     GetProp(Box<FlowSmolStr>),
     /// The member `X` of a type query `typeof M.X`, read by its value meaning.
     TypeofMember(Box<FlowSmolStr>),
+    /// The member `X` of the entity `M.X` that `import Y = M.X` aliases, read by its every
+    /// meaning: its value, else its type.
+    AliasMember(Box<FlowSmolStr>),
     GetElem(Box<T>),
     Unary(ast::expression::UnaryOperator),
     Update,
@@ -3179,6 +3182,7 @@ impl<T> Op<T> {
             Op::Arith(deref!((_, t))) => f_t(t),
             Op::GetProp(_) => {}
             Op::TypeofMember(_) => {}
+            Op::AliasMember(_) => {}
             Op::GetElem(deref!(t)) => f_t(t),
             Op::Unary(_) => {}
             Op::Update => {}
@@ -3190,6 +3194,7 @@ impl<T> Op<T> {
             Op::Arith(deref!((op, t))) => Op::Arith(Box::new((*op, f_t(cx, t)))),
             Op::GetProp(s) => Op::GetProp(s.clone()),
             Op::TypeofMember(s) => Op::TypeofMember(s.clone()),
+            Op::AliasMember(s) => Op::AliasMember(s.clone()),
             Op::GetElem(deref!(t)) => Op::GetElem(Box::new(f_t(cx, t))),
             Op::Unary(op) => Op::Unary(*op),
             Op::Update => Op::Update,

@@ -1171,27 +1171,6 @@ where
         Ok(())
     }
 
-    // The Identifier form of [import_equals_declaration] (e.g. `import X =
-    // A.B.C` / `export import X = A.B.C`) is intentionally skipped by
-    // [name_resolver] (see name_resolver.ml:5095-5105), so no env entry is
-    // registered for the qualified-identifier reference on the RHS. The
-    // default visitor would walk into [A.B.C] and call [find_writes] on
-    // [A], producing a spurious [MissingEnvRead] InternalError. The LHS
-    // [id] also has no env entry. Skip the whole node.
-    fn import_equals_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
-    ) -> Result<(), !> {
-        use ast::statement::import_equals_declaration::ModuleReference;
-        match &decl.module_reference {
-            ModuleReference::ExternalModuleReference(..) => {
-                flow_parser::ast_visitor::import_equals_declaration_default(self, loc, decl)
-            }
-            ModuleReference::Identifier(..) => Ok(()),
-        }
-    }
-
     fn this_expression(
         &mut self,
         loc: &ALoc,
@@ -2396,6 +2375,32 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                     let Ok(()) = visitor.type_params(&TypeParamsContext::TypeAlias, tparams);
                 }
                 let Ok(()) = visitor.type_(&alias.right);
+            },
+        )
+    }
+
+    fn depends_of_import_alias<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
+        cx: &'cx mut Cx,
+        this_super_dep_loc_map: &'a EnvMap<ALoc, EnvKey<ALoc>>,
+        env_values: &'a Values<ALoc>,
+        env_entries: &'a EnvMap<ALoc, EnvEntry<ALoc>>,
+        providers: &'a provider_api::Info<ALoc>,
+        declare_namespace_read_paths: DeclareNamespaceReadPaths<'a>,
+        refinement_of_id: &'a dyn Fn(i32) -> Refinement<ALoc>,
+        decl: &ast::statement::ImportEqualsDeclaration<ALoc, ALoc>,
+    ) -> EnvMap<ALoc, Vec1<ALoc>> {
+        depends_of_node::<Cx, Fl>(
+            cx,
+            this_super_dep_loc_map,
+            env_values,
+            env_entries,
+            providers,
+            declare_namespace_read_paths,
+            refinement_of_id,
+            false,
+            EnvMap::empty(),
+            |visitor| {
+                let Ok(()) = visitor.import_equals_module_reference(&decl.module_reference);
             },
         )
     }
@@ -3724,6 +3729,16 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
             refinement_of_id,
             alias,
         ),
+        Def::ImportAlias(_, decl) => depends_of_import_alias::<Cx, Fl>(
+            cx,
+            this_super_dep_loc_map,
+            env_values,
+            env_entries,
+            providers,
+            declare_namespace_read_paths,
+            refinement_of_id,
+            decl,
+        ),
         Def::TypeParam(
             deref!(TypeParamData {
                 tparams_map,
@@ -3901,6 +3916,7 @@ fn recursively_resolvable(def: &Def) -> bool {
         | Def::OpaqueType(..)
         | Def::TypeParam(_)
         | Def::Interface(..)
+        | Def::ImportAlias(..)
         // Imports are academic here since they can't be in a cycle anyways, since they depend on nothing
         | Def::Import(deref!(ImportData {
             import_kind: ast::statement::ImportKind::ImportType,
@@ -4092,6 +4108,7 @@ fn annotation_locs(
         | Def::MatchCasePattern(_)
         | Def::ExpressionDef(_)
         | Def::DeclaredNamespace(..)
+        | Def::ImportAlias(..)
         | Def::MissingThisAnnot
         | Def::GeneratorNext(deref!(GeneratorNextDef::Annotated(_))) => vec![],
         // TODO
