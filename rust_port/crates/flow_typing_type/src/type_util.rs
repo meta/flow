@@ -621,7 +621,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let t1 = data.key_t.clone();
             let m = data.set_mode.clone();
             let t2 = data.tin.clone();
-            let t3 = data.tout.clone();
             call_util(&data.use_op, &move |op| {
                 UseT::new(UseTInner::SetElemT(Box::new(SetElemTData {
                     use_op: op,
@@ -629,7 +628,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     key_t: t1.clone(),
                     set_mode: m.clone(),
                     tin: t2.clone(),
-                    tout: t3.clone(),
                 })))
             })
         }
@@ -779,18 +777,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     from_value,
                     strictness_kind,
                 })))
-            })
-        }
-        UseTInner::FilterOptionalT(op, t) => {
-            let t = t.dupe();
-            call_util(op, &move |op| {
-                UseT::new(UseTInner::FilterOptionalT(op, t.dupe()))
-            })
-        }
-        UseTInner::FilterMaybeT(op, t) => {
-            let t = t.dupe();
-            call_util(op, &move |op| {
-                UseT::new(UseTInner::FilterMaybeT(op, t.dupe()))
             })
         }
         UseTInner::ConcretizeTypeAppsT(u_inner, deref!((ts1, b1, op, r1, s1)), x2, b2) => {
@@ -1017,6 +1003,8 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         | UseTInner::ConvertEmptyPropsToMixedT(_, _)
         | UseTInner::DeepReadOnlyT(_, _, _)
         | UseTInner::HooklikeT(_, _)
+        | UseTInner::FilterOptionalT(_, _)
+        | UseTInner::FilterMaybeT(_, _)
         | UseTInner::ThisSpecializeT(_, _, _)
         | UseTInner::LookupT(..)
         | UseTInner::ObjRestT(_, _, _, _, _)

@@ -46,7 +46,6 @@ use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
-use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::SpreadResolve;
@@ -57,11 +56,11 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
-use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::react;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 
 /// Resolves the outputs of `u` to `any`, flowing with `flow`, which runs with `cx`.
@@ -77,9 +76,9 @@ pub fn default_resolve_touts<C>(
     let resolve =
         |cx: &mut C, t: Type| flow(cx, &any, &UseT::new(UseTInner::UseT(unknown_use(), t)));
     let resolve_tvar = |cx: &mut C, t: &Tvar| resolve(cx, Type::new(TypeInner::OpenT(t.dupe())));
-    let map_opt = |cx: &mut C, t: &Option<Type>| -> Result<(), FlowJsException> {
-        if let Some(t) = t {
-            resolve(cx, t.dupe())?;
+    let map_opt = |tout: &Option<TypeCollector>| -> Result<(), FlowJsException> {
+        if let Some(tout) = tout {
+            tout.add(any.dupe());
         }
         Ok(())
     };
@@ -144,22 +143,21 @@ pub fn default_resolve_touts<C>(
                 }
             }
         };
-    let resolve_lookup_action =
-        |cx: &mut C, action: &LookupAction| -> Result<(), FlowJsException> {
-            match action {
-                LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => {
-                    tout.add(any.dupe());
-                    Ok(())
-                }
-                LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => {
-                    map_opt(cx, prop_tout)
-                }
-                LookupAction::LookupPropForTvarPopulation { .. }
-                | LookupAction::LookupPropsForSubtyping(..)
-                | LookupAction::SuperProp(..)
-                | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
+    let resolve_lookup_action = |_cx: &mut C,
+                                 action: &LookupAction|
+     -> Result<(), FlowJsException> {
+        match action {
+            LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => {
+                tout.add(any.dupe());
+                Ok(())
             }
-        };
+            LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => map_opt(prop_tout),
+            LookupAction::LookupPropForTvarPopulation { .. }
+            | LookupAction::LookupPropsForSubtyping(..)
+            | LookupAction::SuperProp(..)
+            | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
+        }
+    };
     let resolve_elem_action =
         |cx: &mut C, action: &ElemAction<Cx>| -> Result<(), FlowJsException> {
             match action {
@@ -167,14 +165,15 @@ pub fn default_resolve_touts<C>(
                     tout.add(any.dupe());
                     Ok(())
                 }
-                ElemAction::WriteElem(deref!(WriteElemData { tout, .. })) => map_opt(cx, tout),
+                ElemAction::WriteElem(_) => Ok(()),
                 ElemAction::CallElem(_, action) => resolve_method_action(cx, action),
             }
         };
     let resolve_react_tool = |cx: &mut C, tool: &react::Tool<Cx>| -> Result<(), FlowJsException> {
         match tool {
             react::Tool::CreateElement(deref!(react::CreateElementData { tout, .. })) => {
-                resolve_tvar(cx, tout)
+                tout.add(any.dupe());
+                Ok(())
             }
             react::Tool::ConfigCheck { props } => resolve(cx, props.dupe()),
             react::Tool::GetConfig { tout } => resolve(cx, tout.dupe()),
@@ -232,8 +231,8 @@ pub fn default_resolve_touts<C>(
             }),
         ) => resolve_method_action(cx, action),
         UseTInner::PrivateMethodT(data) => resolve_method_action(cx, &data.method_action),
-        UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(cx, topt),
-        UseTInner::SetPrivatePropT(data) => map_opt(cx, &data.tout),
+        UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),
+        UseTInner::SetPrivatePropT(data) => map_opt(&data.tout),
         UseTInner::TestPropT(deref!(TestPropTData { tout, .. })) => {
             tout.add(any.dupe());
             Ok(())
@@ -246,7 +245,7 @@ pub fn default_resolve_touts<C>(
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::SetElemT(deref!(SetElemTData { tout: topt, .. })) => map_opt(cx, topt),
+        UseTInner::SetElemT(_) => Ok(()),
         UseTInner::GetElemT(deref!(GetElemTData { tout, .. })) => {
             tout.add(any.dupe());
             Ok(())
@@ -266,7 +265,10 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ReposLowerT { .. } | UseTInner::ReposUseT(..) => Ok(()),
-        UseTInner::ConstructorT(data) => resolve(cx, data.tout.dupe()),
+        UseTInner::ConstructorT(data) => {
+            data.tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::SuperT(..) => Ok(()),
         UseTInner::ImplementsT(..) => Ok(()),
         UseTInner::MixinT(_, collector) => {
@@ -292,8 +294,11 @@ pub fn default_resolve_touts<C>(
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
             resolve_lookup_action(cx, lookup_action)
         }
-        UseTInner::ObjRestT(_, _, t, _, _) => resolve(cx, t.dupe()),
-        UseTInner::ArrRestT(deref!(ArrRestTData { tout: t, .. })) => resolve(cx, t.dupe()),
+        UseTInner::ObjRestT(_, _, tout, _, _)
+        | UseTInner::ArrRestT(deref!(ArrRestTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::ObjTestProtoT(_, collector) => {
             collector.add(any.dupe());
             Ok(())
@@ -305,7 +310,10 @@ pub fn default_resolve_touts<C>(
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
         UseTInner::HasOwnPropT(..) => Ok(()),
-        UseTInner::GetValuesT(_, t) => resolve(cx, t.dupe()),
+        UseTInner::GetValuesT(_, tout) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
         UseTInner::MapTypeT(deref!(MapTypeTData { tout: t, .. }))
         | UseTInner::ObjKitT(_, _, _, _, t) => resolve(cx, t.dupe()),
@@ -333,7 +341,10 @@ pub fn default_resolve_touts<C>(
             collector.add(any.dupe());
             Ok(())
         }
-        UseTInner::FilterOptionalT(_, t) | UseTInner::FilterMaybeT(_, t) => resolve(cx, t.dupe()),
+        UseTInner::FilterOptionalT(_, tout) | UseTInner::FilterMaybeT(_, tout) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
         UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })) => {
             tout.add(any.dupe());

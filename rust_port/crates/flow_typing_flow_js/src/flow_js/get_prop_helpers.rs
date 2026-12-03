@@ -367,29 +367,23 @@ pub(super) fn elem_action_on_obj<'cx>(
                 }))),
             ),
         ),
-        ElemAction::WriteElem(deref!(WriteElemData { tin, tout, mode })) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    obj,
-                    &UseT::new(UseTInner::SetPropT(
-                        use_op.dupe(),
-                        reason_op.dupe(),
-                        Box::new(propref),
-                        mode.clone(),
-                        WriteCtx::Normal,
-                        tin.dupe(),
-                        None,
-                    )),
-                ),
-            )?;
-            if let Some(t) = tout {
-                rec_flow_t(cx, env, trace, unknown_use(), (obj, t))?;
-            }
-            Ok(())
-        }
+        ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => rec_flow(
+            cx,
+            env,
+            trace,
+            (
+                obj,
+                &UseT::new(UseTInner::SetPropT(
+                    use_op.dupe(),
+                    reason_op.dupe(),
+                    Box::new(propref),
+                    mode.clone(),
+                    WriteCtx::Normal,
+                    tin.dupe(),
+                    None,
+                )),
+            ),
+        ),
         ElemAction::CallElem(reason_call, ft) => rec_flow(
             cx,
             env,
@@ -531,7 +525,7 @@ pub(super) fn write_obj_prop<'cx>(
     reason_obj: &Reason,
     reason_op: &Reason,
     tin: &Type,
-    prop_tout: &Option<Type>,
+    prop_tout: &Option<TypeCollector>,
 ) -> Result<(), FlowJsException> {
     let obj_t = Type::new(TypeInner::DefT(
         reason_obj.dupe(),
@@ -605,7 +599,7 @@ pub(super) fn write_obj_prop<'cx>(
                 ));
                 rec_flow_t(cx, env, trace, use_op.dupe(), (tin, &fn_t))?;
                 if let Some(t) = prop_tout {
-                    rec_flow_t(cx, env, trace, unknown_use(), (&fn_t, t))?;
+                    t.add(fn_t);
                 }
                 Ok(())
             }

@@ -24,6 +24,7 @@ use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::TupleViewKind;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
+use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::helpers::*;
 use super::*;
@@ -296,30 +297,21 @@ fn multiflow_args<'cx>(
                 let i = rev_elems.len() as i32;
                 let rest_param_t = rest_param_t.dupe();
                 let use_op = use_op.dupe();
-                flow_typing_tvar::mk_where(cx, rest_reason.dupe(), |cx, tout| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &rest_param_t,
-                            &UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
-                                literal: false,
-                                use_op: use_op.dupe(),
-                                reason: orig_rest_reason.dupe(),
-                                index: i,
-                                tout: tout.dupe(),
-                            }))),
-                        ),
-                    )?;
-                    if !flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(
-                        cx,
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
                         &rest_param_t,
-                    ) {
-                        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tout);
-                    }
-                    Ok::<(), FlowJsException>(())
-                })?;
+                        &UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
+                            literal: false,
+                            use_op: use_op.dupe(),
+                            reason: orig_rest_reason.dupe(),
+                            index: i,
+                            tout: TypeCollector::create(),
+                        }))),
+                    ),
+                )?;
             }
             let elems: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> =
                 match spread_arg {

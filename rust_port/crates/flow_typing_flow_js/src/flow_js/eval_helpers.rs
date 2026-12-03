@@ -47,7 +47,7 @@ pub(super) fn eval_selector<'cx>(
     reason: &Reason,
     curr_t: &Type,
     selector: &Selector,
-    tvar: &Tvar,
+    tout: &TypeCollector,
     id: i32,
 ) -> Result<(), FlowJsException> {
     use flow_common::reason::VirtualReasonDesc;
@@ -61,7 +61,6 @@ pub(super) fn eval_selector<'cx>(
     use flow_typing_type::type_::hint_unavailable;
     use flow_typing_type::type_util::mk_named_prop;
 
-    let collector = TypeCollector::create();
     let use_t = match selector {
         Selector::Prop(name_str, has_default) => {
             let name = Name::new(name_str.dupe());
@@ -70,10 +69,10 @@ pub(super) fn eval_selector<'cx>(
                 let action = LookupAction::ReadProp(Box::new(ReadPropData {
                     use_op: use_op.dupe(),
                     obj_t: curr_t.dupe(),
-                    tout: collector.dupe(),
+                    tout: tout.dupe(),
                 }));
-                let default_tout = LookupDefaultResult::Collect(collector.dupe());
-                let void_reason = tvar.reason().dupe().replace_desc(VirtualReasonDesc::RVoid);
+                let default_tout = LookupDefaultResult::Collect(tout.dupe());
+                let void_reason = reason.dupe().replace_desc(VirtualReasonDesc::RVoid);
                 let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
                     Some((
                         Type::new(TypeInner::DefT(void_reason, DefT::new(DefTInner::VoidT))),
@@ -102,7 +101,7 @@ pub(super) fn eval_selector<'cx>(
                     from_annot: annot,
                     skip_optional: false,
                     propref: Box::new(mk_named_prop(reason.dupe(), false, name.dupe())),
-                    tout: collector.dupe(),
+                    tout: tout.dupe(),
                     hint: hint_unavailable(),
                 })))
             };
@@ -138,12 +137,12 @@ pub(super) fn eval_selector<'cx>(
             skip_optional: false,
             access_iterables: false,
             key_t: key_t.dupe(),
-            tout: collector.dupe(),
+            tout: tout.dupe(),
         }))),
         Selector::ObjRest(xs) => UseT::new(UseTInner::ObjRestT(
             reason.dupe(),
             xs.iter().map(|x| x.to_string()).collect(),
-            Type::new(TypeInner::OpenT(tvar.dupe())),
+            tout.dupe(),
             id,
             true,
         )),
@@ -152,26 +151,14 @@ pub(super) fn eval_selector<'cx>(
             use_op: unknown_use(),
             reason: reason.dupe(),
             index: *i,
-            tout: Type::new(TypeInner::OpenT(tvar.dupe())),
+            tout: tout.dupe(),
         }))),
-        Selector::Default => UseT::new(UseTInner::FilterOptionalT(
-            unknown_use(),
-            Type::new(TypeInner::OpenT(tvar.dupe())),
-        )),
+        Selector::Default => UseT::new(UseTInner::FilterOptionalT(reason.dupe(), tout.dupe())),
     };
-    let flow_selector = |cx: &mut Context<'cx>, l: &Type, u: &UseT<Cx>| match trace {
-        None => helpers::flow(cx, env, (l, u)),
-        Some(_) => flow_opt(cx, env, trace, (l, u)),
-    };
-    flow_selector(cx, curr_t, &use_t)?;
-    let tout = UseT::new(UseTInner::UseT(
-        unknown_use(),
-        Type::new(TypeInner::OpenT(tvar.dupe())),
-    ));
-    collector
-        .collect_to_vec()
-        .iter()
-        .try_for_each(|t| flow_selector(cx, t, &tout))
+    match trace {
+        None => helpers::flow(cx, env, (curr_t, &use_t)),
+        Some(_) => flow_opt(cx, env, trace, (curr_t, &use_t)),
+    }
 }
 
 /// Flows what `collector` collected into the result of a destructor.
@@ -1023,9 +1010,7 @@ pub(super) fn eval_destructor<'cx>(
                     (t, &Type::new(TypeInner::OpenT(tout.dupe()))),
                 ),
                 Destructor::NonMaybeType => {
-                    // We intentionally use `unknown_use` here! When we flow to a tout we never
-                    // want to carry a `use_op`. We want whatever `use_op` the tout is used with
-                    // to win.
+                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1033,11 +1018,12 @@ pub(super) fn eval_destructor<'cx>(
                         (
                             t,
                             &UseT::new(UseTInner::FilterMaybeT(
-                                unknown_use(),
-                                Type::new(TypeInner::OpenT(tout.dupe())),
+                                tout.reason().dupe(),
+                                collector.dupe(),
                             )),
                         ),
-                    )
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::PropertyType { name } => {
                     let collector = TypeCollector::create();
@@ -1285,18 +1271,19 @@ pub(super) fn eval_destructor<'cx>(
                         ),
                     )
                 }
-                Destructor::ValuesType => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::GetValuesT(
-                            reason.dupe(),
-                            Type::new(TypeInner::OpenT(tout.dupe())),
-                        )),
-                    ),
-                ),
+                Destructor::ValuesType => {
+                    let collector = TypeCollector::create();
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            t,
+                            &UseT::new(UseTInner::GetValuesT(reason.dupe(), collector.dupe())),
+                        ),
+                    )?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                }
                 Destructor::ConditionalType(
                     deref!(DestructorConditionalTypeData {
                         distributive_tparam_name,

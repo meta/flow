@@ -59,7 +59,6 @@ use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactEffectType;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::SpecializedCallee;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
@@ -1024,7 +1023,7 @@ pub(super) fn run_with_env<'cx>(
         inferred_targs: &Option<Rc<[(Type, flow_common::subst_name::SubstName)]>>,
         specialized_component: &Option<SpecializedCallee>,
         specialized_props: &Option<SpecializedCallee>,
-        tout: &Tvar,
+        tout: &TypeCollector,
     ) -> Result<(), FlowJsException> {
         // Why do we try to remove the OpaqueTypeUpperBound frame here?
         // The frame will be added when we unwrap the opaque type bound of `React$CreateElement`.
@@ -1286,14 +1285,7 @@ pub(super) fn run_with_env<'cx>(
                 ))),
             )),
         };
-        FlowJs::rec_flow_t_with_env(
-            cx,
-            env,
-            trace,
-            unknown_use(),
-            &elem,
-            &Type::new(TypeInner::OpenT(tout.dupe())),
-        )?;
+        tout.add(elem);
         Ok(())
     }
 

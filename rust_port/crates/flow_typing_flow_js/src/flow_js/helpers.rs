@@ -334,7 +334,7 @@ pub(super) fn perform_lookup_action<'cx>(
                     // Always OK to delete a property we found via an indexer
                     let void = void::why(reason_of_t(&t).dupe());
                     if let Some(prop_tout) = prop_tout {
-                        rec_flow_t(cx, env, trace, unknown_use(), (&void, prop_tout))?;
+                        prop_tout.add(void);
                     }
                 }
                 (Some((t, optional)), _, _) => {
@@ -348,8 +348,7 @@ pub(super) fn perform_lookup_action<'cx>(
                         ),
                     )?;
                     if let Some(prop_tout) = prop_tout {
-                        let value_t = type_util::slot_value_t(&t, optional);
-                        rec_flow_t(cx, env, trace, unknown_use(), (&value_t, prop_tout))?;
+                        prop_tout.add(type_util::slot_value_t(&t, optional));
                     }
                 }
                 (None, _, _) => {
@@ -1031,27 +1030,19 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::FilterMaybeT(use_op, t_out) => {
-            let use_op = use_op.dupe();
-            narrow_generic(
+        UseTInner::FilterMaybeT(r, collector) => {
+            narrow_generic_collector(
                 cx,
-                None,
-                &|t_out_prime: Type| -> UseT<Cx> {
-                    UseT::new(UseTInner::FilterMaybeT(use_op.dupe(), t_out_prime))
-                },
-                t_out,
+                &|narrowed| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed)),
+                collector,
             )?;
             Ok(true)
         }
-        UseTInner::FilterOptionalT(use_op, t_out) => {
-            let use_op = use_op.dupe();
-            narrow_generic(
+        UseTInner::FilterOptionalT(r, collector) => {
+            narrow_generic_collector(
                 cx,
-                None,
-                &|t_out_prime: Type| -> UseT<Cx> {
-                    UseT::new(UseTInner::FilterOptionalT(use_op.dupe(), t_out_prime))
-                },
-                t_out,
+                &|narrowed| UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed)),
+                collector,
             )?;
             Ok(true)
         }
@@ -1060,10 +1051,9 @@ pub(super) fn handle_bounded<'cx>(
             let xs = xs.clone();
             let obj_rest_id = *obj_rest_id;
             let literal = *literal;
-            narrow_generic(
+            narrow_generic_collector(
                 cx,
-                None,
-                &|t_out_prime: Type| -> UseT<Cx> {
+                &|t_out_prime| -> UseT<Cx> {
                     UseT::new(UseTInner::ObjRestT(
                         r.dupe(),
                         xs.clone(),
@@ -1141,10 +1131,9 @@ pub(super) fn handle_bounded<'cx>(
                     let args = data.args.clone();
                     let return_hint = data.return_hint.clone();
                     let specialized_ctor = data.specialized_ctor.clone();
-                    narrow_generic(
+                    narrow_generic_collector(
                         cx,
-                        None,
-                        &|tout_prime: Type| -> UseT<Cx> {
+                        &|tout_prime| -> UseT<Cx> {
                             UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
                                 use_op: ctor_use_op.dupe(),
                                 reason: reason_op.dupe(),
@@ -1544,27 +1533,22 @@ pub(super) fn filter_optional<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     opt_t: &Type,
-) -> Result<u32, FlowJsException> {
-    let tvar = flow_typing_tvar::mk_no_wrap(cx, reason);
+) -> Result<Type, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
     flow_opt(
         cx,
         env,
         trace,
         (
             opt_t,
-            &UseT::new(UseTInner::FilterOptionalT(
-                unknown_use(),
-                Type::new(TypeInner::OpenT(Tvar::new(reason.dupe(), tvar as u32))),
-            )),
+            &UseT::new(UseTInner::FilterOptionalT(reason.dupe(), collector.dupe())),
         ),
     )?;
-    tvar_resolver::resolve(
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
         cx,
-        tvar_resolver::default_no_lowers,
-        true,
-        &Type::new(TypeInner::OpenT(Tvar::new(reason.dupe(), tvar as u32))),
-    );
-    Ok(tvar as u32)
+        reason.dupe(),
+        &collector,
+    ))
 }
 
 pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
@@ -1784,7 +1768,6 @@ pub(super) fn perform_elem_action<'cx>(
             ElemAction::WriteElem(
                 deref!(WriteElemData {
                     tin,
-                    tout,
                     mode: SetMode::Assign,
                 }),
             ),
@@ -1794,7 +1777,6 @@ pub(super) fn perform_elem_action<'cx>(
             ElemAction::WriteElem(
                 deref!(WriteElemData {
                     tin,
-                    tout,
                     mode: SetMode::Delete,
                 }),
             ),
@@ -1809,15 +1791,11 @@ pub(super) fn perform_elem_action<'cx>(
                     &UseT::new(UseTInner::UseT(use_op.dupe(), value.dupe())),
                 ),
             )?;
-            if let Some(t) = tout {
-                rec_flow_t(cx, env, trace, unknown_use(), (l, t))?;
-            }
         }
         (
             ElemAction::WriteElem(
                 deref!(WriteElemData {
                     tin,
-                    tout,
                     mode: SetMode::Delete,
                 }),
             ),
@@ -1836,9 +1814,6 @@ pub(super) fn perform_elem_action<'cx>(
                     )),
                 ),
             )?;
-            if let Some(t) = tout {
-                rec_flow_t(cx, env, trace, unknown_use(), (l, t))?;
-            }
         }
         (ElemAction::CallElem(reason_call, action), _) => {
             apply_method_action(

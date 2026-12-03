@@ -33,7 +33,6 @@ use flow_typing_type::type_::MappedTypeKeyCompatibilityData;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::Property;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
@@ -522,11 +521,7 @@ pub fn mapped_type_of_keys<'cx>(
         partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, keys)?;
     let slice = slice_of_keys(reason, strictness_kind, &keys_with_reasons, &indexers);
     let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
-        let filter_id = crate::flow_js::filter_optional_with_env(cx, env, reason, &t)?;
-        Ok(Type::new(TypeInner::OpenT(Tvar::new(
-            reason.dupe(),
-            filter_id,
-        ))))
+        crate::flow_js::filter_optional_with_env(cx, env, reason, &t)
     };
     let name_remap = match name_type {
         None => None,
@@ -1023,17 +1018,13 @@ pub(super) fn run_with_env<'cx>(
                                     property::is_method(p1_prop) || property::is_method(p2_prop);
                                 let l = property::first_loc(p1_prop);
                                 let collector = TypeCollector::create();
-                                let filter_id = FlowJs::filter_optional_with_env(
+                                let open_t = FlowJs::filter_optional_with_env(
                                     cx,
                                     env,
                                     Some(trace),
                                     reason,
                                     &t1,
                                 )?;
-                                let open_t = Type::new(TypeInner::OpenT(Tvar::new(
-                                    reason.dupe(),
-                                    filter_id,
-                                )));
                                 FlowJs::rec_flow_with_env(
                                     cx,
                                     env,
@@ -1319,11 +1310,7 @@ pub(super) fn run_with_env<'cx>(
             .map(|keys| partition_concrete_keys_and_indexer(cx, env, reason, keys))
             .transpose()?;
         let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
-            let filter_id = crate::flow_js::filter_optional_with_env(cx, env, reason, &t)?;
-            Ok(Type::new(TypeInner::OpenT(Tvar::new(
-                reason.dupe(),
-                filter_id,
-            ))))
+            crate::flow_js::filter_optional_with_env(cx, env, reason, &t)
         };
         let map_one =
             |cx: &mut Context<'cx>, slice: &object::Slice| -> Result<Type, FlowJsException> {

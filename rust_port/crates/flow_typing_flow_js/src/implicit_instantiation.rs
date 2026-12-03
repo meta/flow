@@ -110,7 +110,6 @@ use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::mk_functiontype;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::object;
-use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
@@ -867,9 +866,9 @@ fn check_instantiation<'cx>(
         )
     };
 
-    let collects = matches!(op, Operation::Call(_) | Operation::Method { .. });
+    let has_output = !matches!(op, Operation::SubtypeLowerPoly(_));
     let collector = TypeCollector::create();
-    let (lower_t, use_t, tout) = match op {
+    let (lower_t, use_t) = match op {
         Operation::Call(calltype) => {
             let targs = merge_targs(cx, calltype.call_targs.as_deref())?;
             let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
@@ -886,13 +885,13 @@ fn check_instantiation<'cx>(
                 }))),
                 return_hint: hint_unavailable(),
             })));
-            (check.lhs.dupe(), call_t, None)
+            (check.lhs.dupe(), call_t)
         }
         Operation::SubtypeLowerPoly(u) => {
             let targs = merge_targs(cx, None)?;
             let lower_t = instance(cx, &targs)?;
             let use_t = UseT::new(UseTInner::UseT(use_op.dupe(), u.dupe()));
-            (lower_t, use_t, None)
+            (lower_t, use_t)
         }
         Operation::Method {
             prop_reason,
@@ -929,27 +928,25 @@ fn check_instantiation<'cx>(
                 propref: Box::new(propref.clone()),
                 method_action: Box::new(method_action),
             })));
-            (lower_t, method_t, None)
+            (lower_t, method_t)
         }
         Operation::Constructor(explicit, call_args) => {
-            let new_tout = flow_typing_tvar::mk(cx, reason_op.dupe());
             let targs = merge_targs(cx, explicit.as_deref())?;
             let constructor_t = UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
                 use_op: use_op.dupe(),
                 reason: reason_op.dupe(),
                 targs: Some(explicit_targs(&targs)),
                 args: call_args.dupe(),
-                tout: new_tout.dupe(),
+                tout: collector.dupe(),
                 return_hint: hint_unavailable(),
                 specialized_ctor: None,
             })));
-            (check.lhs.dupe(), constructor_t, Some(new_tout))
+            (check.lhs.dupe(), constructor_t)
         }
         Operation::ReactJSX {
             jsx_props,
             targs: explicit,
         } => {
-            let new_tout = flow_typing_tvar::mk(cx, reason_op.dupe());
             let targs = merge_targs(cx, explicit.as_deref())?;
             let lower = instance(cx, &targs)?;
             let react_kit_t = UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
@@ -960,7 +957,7 @@ fn check_instantiation<'cx>(
                         component: lower.dupe(),
                         jsx_props: jsx_props.dupe(),
                         targs: None,
-                        tout: open_tvar(&new_tout).dupe(),
+                        tout: collector.dupe(),
                         return_hint: hint_unavailable(),
                         inferred_targs: None,
                         specialized_component: None,
@@ -968,21 +965,12 @@ fn check_instantiation<'cx>(
                     },
                 ))),
             })));
-            (lower, react_kit_t, Some(new_tout))
+            (lower, react_kit_t)
         }
     };
     FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;
-    if collects {
-        return Ok(Some(tvar_resolver::mk_fully_resolved_of_collector(
-            cx,
-            reason_op.dupe(),
-            &collector,
-        )));
-    }
-    if let Some(tout) = &tout {
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tout);
-    }
-    Ok(tout)
+    Ok(has_output
+        .then(|| tvar_resolver::mk_fully_resolved_of_collector(cx, reason_op.dupe(), &collector)))
 }
 
 fn type_param_pin_order<'cx>(cx: &mut Context<'cx>, tparams: &[TypeParam]) -> Vec<usize> {

@@ -1040,16 +1040,8 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let react_kit = |tvars: &mut BTreeSet<i32>, tool: &type_::react::Tool<Cx>| -> String {
         match tool {
             type_::react::Tool::CreateElement(
-                deref!(type_::react::CreateElementData {
-                    jsx_props,
-                    tout,
-                    ..
-                }),
-            ) => {
-                let jsx_str = kid(tvars, jsx_props);
-                let tout_str = tvar(tvars, tout.id() as i32);
-                format!("CreateElement ({}) => {}", jsx_str, tout_str)
-            }
+                deref!(type_::react::CreateElementData { jsx_props, .. }),
+            ) => format!("CreateElement ({})", kid(tvars, jsx_props)),
             type_::react::Tool::ConfigCheck { props } => {
                 format!("ConfigCheck ({})", kid(tvars, props))
             }
@@ -1470,8 +1462,8 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::MixinT(..) => p(cx, use_t, true, ""),
-        UseTInner::ObjRestT(_, xs, arg, _, _) => {
-            let extra = format!("[{}], {}", xs.join("; "), kid(tvars, arg));
+        UseTInner::ObjRestT(_, xs, _, _, _) => {
+            let extra = format!("[{}]", xs.join("; "));
             p(cx, use_t, true, &extra)
         }
         UseTInner::ObjTestProtoT(_, _) => p(cx, use_t, true, ""),
@@ -1643,14 +1635,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             };
             p(cx, use_t, true, extra)
         }
-        UseTInner::FilterOptionalT(_, arg) => {
-            let extra = kid(tvars, arg);
-            p(cx, use_t, false, &extra)
-        }
-        UseTInner::FilterMaybeT(_, arg) => {
-            let extra = kid(tvars, arg);
-            p(cx, use_t, false, &extra)
-        }
+        UseTInner::FilterOptionalT(..) | UseTInner::FilterMaybeT(..) => p(cx, use_t, false, ""),
         UseTInner::DeepReadOnlyT(..) | UseTInner::HooklikeT(..) => p(cx, use_t, true, ""),
         UseTInner::SealGenericT(
             deref!(SealGenericTData {

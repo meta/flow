@@ -1125,7 +1125,7 @@ fn new_call<'a>(
     args: Vec<CallArg>,
 ) -> Result<(Type, Type), JobError> {
     let specialized_ctor = cx.new_specialized_callee();
-    let t = tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
+    let t = tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
         flow_js::flow_non_speculating(
             cx,
             (
@@ -11837,7 +11837,7 @@ fn assign_member<'a>(
             let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), prop_loc.dupe());
             let super_t = super_(cx, super_loc.dupe())?;
             check_super_abstract(cx, &super_t, &prop_name, super_loc.dupe())?;
-            let prop_t = tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(
+            let prop_t = tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                 cx,
                 prop_reason.dupe(),
                 |cx, prop_t| {
@@ -11909,7 +11909,7 @@ fn assign_member<'a>(
                 // flow type to object property itself
                 let class_entries = type_env::get_class_entries(cx);
                 let prop_reason = mk_reason(RPrivateProperty(name.dupe()), prop_loc.dupe());
-                tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(
+                tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     prop_reason,
                     |cx, prop_t| {
@@ -11976,7 +11976,7 @@ fn assign_member<'a>(
                 let prop_name = Name::new(name.dupe());
                 let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), prop_loc.dupe());
                 // flow type to object property itself
-                tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(
+                tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     prop_reason.dupe(),
                     |cx, prop_t| {
@@ -12088,7 +12088,6 @@ fn assign_member<'a>(
                     key_t: i,
                     set_mode: mode,
                     tin: t.dupe(),
-                    tout: None,
                 }))),
             )?;
             // types involved in the assignment itself are computed
@@ -13726,9 +13725,7 @@ fn react_jsx_desugar<'a>(
         let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         (tout, None, None, use_op)
     } else {
-        let tout_id = flow_typing_tvar::mk_no_wrap(cx, &reason);
-        let tout_tvar = Tvar::new(reason.dupe(), tout_id as u32);
-        let tout = Type::new(TypeInner::OpenT(tout_tvar.dupe()));
+        let tout = TypeCollector::create();
         let specialized_component = cx.new_specialized_callee();
         let specialized_props = cx.new_specialized_callee();
         flow_js::flow_non_speculating(
@@ -13742,7 +13739,7 @@ fn react_jsx_desugar<'a>(
                         type_::react::CreateElementData {
                             component: component_t.dupe(),
                             jsx_props: props.dupe(),
-                            tout: tout_tvar,
+                            tout: tout.dupe(),
                             targs: targs_opt.clone().map(|v| v.into()),
                             return_hint: return_hint.clone(),
                             inferred_targs: None,
@@ -13753,7 +13750,7 @@ fn react_jsx_desugar<'a>(
                 }))),
             ),
         )?;
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tout);
+        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         let specialized_component_t =
             flow_js_utils::callee_recorder::type_for_tast_opt(reason_c, &specialized_component);
         let inferred_props = flow_js_utils::callee_recorder::type_for_tast_opt(

@@ -2213,7 +2213,7 @@ pub struct SetPrivatePropTData {
     pub static_: bool,
     pub write_ctx: WriteCtx,
     pub tin: Type,
-    pub tout: Option<Type>,
+    pub tout: Option<type_collector::TypeCollector>,
 }
 
 pub struct GetPropTData<CX: ContextFamily = ()> {
@@ -2320,7 +2320,7 @@ pub struct ConstructorTData<CX: ContextFamily = ()> {
     pub reason: Reason,
     pub targs: Option<Rc<[Targ]>>,
     pub args: Rc<[CallArg]>,
-    pub tout: Type,
+    pub tout: type_collector::TypeCollector,
     pub return_hint: LazyHintT<CX>,
     pub specialized_ctor: Option<SpecializedCallee>,
 }
@@ -2422,7 +2422,6 @@ pub struct SetElemTData {
     pub key_t: Type,
     pub set_mode: SetMode,
     pub tin: Type,
-    pub tout: Option<Type>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2682,7 +2681,7 @@ pub struct ArrRestTData {
     pub use_op: UseOp,
     pub reason: Reason,
     pub index: i32,
-    pub tout: Type,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -3422,7 +3421,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         SetMode,
         WriteCtx,
         Type,
-        Option<Type>,
+        Option<type_collector::TypeCollector>,
     ),
     SetPrivatePropT(Box<SetPrivatePropTData>),
     GetPropT(Box<GetPropTData<CX>>),
@@ -3469,7 +3468,13 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operations on objects
     // The bool is whether the rest object is a literal.
-    ObjRestT(Reason, Rc<[String]>, Type, i32, bool),
+    ObjRestT(
+        Reason,
+        Rc<[String]>,
+        type_collector::TypeCollector,
+        i32,
+        bool,
+    ),
     ObjTestProtoT(Reason, type_collector::TypeCollector),
     ArrRestT(Box<ArrRestTData>),
     GetKeysT {
@@ -3488,7 +3493,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         include_symbols: bool,
     },
     HasOwnPropT(Box<HasOwnPropTData>),
-    GetValuesT(Reason, Type),
+    GetValuesT(Reason, type_collector::TypeCollector),
     GetDictValuesT(Reason, Box<UseT<CX>>),
     ElemT(Box<ElemTData<CX>>),
     MapTypeT(Box<MapTypeTData>),
@@ -3508,8 +3513,8 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
     GetEnumT(Box<GetEnumTData>),
-    FilterOptionalT(UseOp, Type),
-    FilterMaybeT(UseOp, Type),
+    FilterOptionalT(Reason, type_collector::TypeCollector),
+    FilterMaybeT(Reason, type_collector::TypeCollector),
     DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
@@ -6363,7 +6368,7 @@ pub struct ReadPropData {
 pub struct WritePropData {
     pub use_op: UseOp,
     pub obj_t: Type,
-    pub prop_tout: Option<Type>,
+    pub prop_tout: Option<type_collector::TypeCollector>,
     pub tin: Type,
     pub write_ctx: WriteCtx,
     pub mode: SetMode,
@@ -6448,7 +6453,6 @@ pub struct ReadElemData {
 
 pub struct WriteElemData {
     pub tin: Type,
-    pub tout: Option<Type>,
     pub mode: SetMode,
 }
 
@@ -6476,10 +6480,9 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                 access_iterables: *access_iterables,
                 tout: tout.clone(),
             })),
-            ElemAction::WriteElem(deref!(WriteElemData { tin, tout, mode })) => {
+            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => {
                 ElemAction::WriteElem(Box::new(WriteElemData {
                     tin: tin.clone(),
-                    tout: tout.clone(),
                     mode: mode.clone(),
                 }))
             }
@@ -6512,21 +6515,9 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                 ),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
             (
-                ElemAction::WriteElem(
-                    deref!(WriteElemData {
-                        tin: a1,
-                        tout: b1,
-                        mode: c1,
-                    }),
-                ),
-                ElemAction::WriteElem(
-                    deref!(WriteElemData {
-                        tin: a2,
-                        tout: b2,
-                        mode: c2,
-                    }),
-                ),
-            ) => a1 == a2 && b1 == b2 && c1 == c2,
+                ElemAction::WriteElem(deref!(WriteElemData { tin: a1, mode: c1 })),
+                ElemAction::WriteElem(deref!(WriteElemData { tin: a2, mode: c2 })),
+            ) => a1 == a2 && c1 == c2,
             (ElemAction::CallElem(a1, b1), ElemAction::CallElem(a2, b2)) => a1 == a2 && b1 == b2,
             _ => false,
         }
@@ -6554,9 +6545,8 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                 access_iterables.hash(state);
                 tout.hash(state);
             }
-            ElemAction::WriteElem(deref!(WriteElemData { tin, tout, mode })) => {
+            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => {
                 tin.hash(state);
-                tout.hash(state);
                 mode.hash(state);
             }
             ElemAction::CallElem(a, b) => {
@@ -6613,21 +6603,9 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
             (
-                ElemAction::WriteElem(
-                    deref!(WriteElemData {
-                        tin: a1,
-                        tout: b1,
-                        mode: c1,
-                    }),
-                ),
-                ElemAction::WriteElem(
-                    deref!(WriteElemData {
-                        tin: a2,
-                        tout: b2,
-                        mode: c2,
-                    }),
-                ),
-            ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
+                ElemAction::WriteElem(deref!(WriteElemData { tin: a1, mode: c1 })),
+                ElemAction::WriteElem(deref!(WriteElemData { tin: a2, mode: c2 })),
+            ) => a1.cmp(a2).then_with(|| c1.cmp(c2)),
             (ElemAction::CallElem(a1, b1), ElemAction::CallElem(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
@@ -6655,10 +6633,9 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                 .field("access_iterables", access_iterables)
                 .field("tout", tout)
                 .finish(),
-            ElemAction::WriteElem(deref!(WriteElemData { tin, tout, mode })) => f
+            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => f
                 .debug_struct("WriteElem")
                 .field("tin", tin)
-                .field("tout", tout)
                 .field("mode", mode)
                 .finish(),
             ElemAction::CallElem(a, b) => f.debug_tuple("CallElem").field(a).field(b).finish(),
@@ -10160,7 +10137,7 @@ pub mod react {
     pub struct CreateElementData<CX: ContextFamily = ()> {
         pub component: Type,
         pub jsx_props: Type,
-        pub tout: Tvar,
+        pub tout: type_collector::TypeCollector,
         pub targs: Option<Rc<[Targ]>>,
         pub return_hint: LazyHintT<CX>,
         pub inferred_targs: Option<Rc<[(Type, SubstName)]>>,

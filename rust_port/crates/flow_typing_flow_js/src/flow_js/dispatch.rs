@@ -2146,19 +2146,17 @@ fn __flow_impl<'cx>(
         // ***************
 
         // `FilterMaybeT` drops `null` and `undefined`.
-        (DefT(r, deref!(NullT | VoidT | TsVoidT)), FilterMaybeT(use_op, tout)) => {
-            let empty = empty_t::why(r.dupe());
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&empty, tout))?;
+        (DefT(r, deref!(NullT | VoidT | TsVoidT)), FilterMaybeT(_, tout)) => {
+            tout.add(empty_t::why(r.dupe()));
         }
-        (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything))), FilterMaybeT(use_op, tout)) => {
-            let mixed = Type::new(DefT(
+        (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything))), FilterMaybeT(_, tout)) => {
+            tout.add(Type::new(DefT(
                 r.dupe(),
                 DefT::new(MixedT(MixedFlavor::MixedNonMaybe)),
-            ));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&mixed, tout))?;
+            )));
         }
-        (DefT(_, deref!(EmptyT)), FilterMaybeT(use_op, tout)) => {
-            rec_flow_t(cx, env, trace, use_op.dupe(), (l, tout))?;
+        (DefT(_, deref!(EmptyT)), FilterMaybeT(_, tout)) => {
+            tout.add(l.dupe());
         }
 
         // ******************
@@ -2166,9 +2164,8 @@ fn __flow_impl<'cx>(
         // ******************
 
         // `FilterOptionalT` drops `undefined`, and TypeScript's `void` as refinements do.
-        (DefT(r, deref!(VoidT | TsVoidT)), FilterOptionalT(use_op, tout)) => {
-            let empty = empty_t::why(r.dupe());
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&empty, tout))?;
+        (DefT(r, deref!(VoidT | TsVoidT)), FilterOptionalT(_, tout)) => {
+            tout.add(empty_t::why(r.dupe()));
         }
         // The values of an optional slot: dropping `undefined` leaves the slot's type.
         (UnionT(..), FilterMaybeT(..) | FilterOptionalT(..))
@@ -3280,28 +3277,28 @@ fn __flow_impl<'cx>(
         // * values *
         // **********
         (DefT(_, deref!(ObjT(o))), GetValuesT(reason, values)) => {
-            let values_l = flow_js_utils::get_values_type_of_obj_t(cx, o, reason.dupe());
-            rec_flow_t(cx, env, trace, unknown_use(), (&values_l, values))?;
+            values.add(flow_js_utils::get_values_type_of_obj_t(
+                cx,
+                o,
+                reason.dupe(),
+            ));
         }
         (DefT(_, deref!(InstanceT(instance_t))), GetValuesT(reason, values)) => {
             let inst = &instance_t.inst;
-            let values_l = flow_js_utils::get_values_type_of_instance_t(
+            values.add(flow_js_utils::get_values_type_of_instance_t(
                 cx,
                 inst.own_props.dupe(),
                 inst.inst_dict.as_ref(),
                 reason.dupe(),
-            );
-            rec_flow_t(cx, env, trace, unknown_use(), (&values_l, values))?;
+            ));
         }
         (DefT(_, deref!(ArrT(arr))), GetValuesT(reason, t_out)) => {
             let elem_t = elemt_of_arrtype(arr);
-            let mod_elem = type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t);
-            rec_flow_t(cx, env, trace, unknown_use(), (&mod_elem, t_out))?;
+            t_out.add(type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t));
         }
         // Any will always be ok
         (AnyT(_, _) | ImplicitInstantiationTvar(_), GetValuesT(reason, values)) => {
-            let any = flow_js_utils::any_result(l, reason.dupe());
-            rec_flow_t(cx, env, trace, unknown_use(), (&any, values))?;
+            values.add(flow_js_utils::any_result(l, reason.dupe()));
         }
 
         // ***********************************************
@@ -3357,7 +3354,7 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::Flow(tc_env, tc_l, tc_u, reason)));
             }
         }
-        (UnionT(reason, rep), FilterMaybeT(use_op, tout)) => {
+        (UnionT(reason, rep), FilterMaybeT(r, tout)) => {
             let void_t = void::why(reason.dupe());
             let null_t = null::why(reason.dupe());
             let filter_null_and_void = |t: &Type| -> bool {
@@ -3372,37 +3369,30 @@ fn __flow_impl<'cx>(
                         filter_null_and_void,
                         rep,
                     );
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (&filtered, tout))?;
+                    tout.add(filtered);
                 }
                 None => {
-                    let use_op_clone = use_op.dupe();
                     let non_maybe_union = flow_js_utils::map_union(
                         |cx_inner, trace_inner, t_inner| {
-                            flow_typing_tvar::mk_where(
+                            let member = type_collector::TypeCollector::create();
+                            rec_flow(
+                                cx_inner,
+                                env,
+                                *trace_inner,
+                                (t_inner, &UseT::new(FilterMaybeT(r.dupe(), member.dupe()))),
+                            )?;
+                            Ok(tvar_resolver::mk_fully_resolved_of_collector(
                                 cx_inner,
                                 type_util::reason_of_t(t_inner).dupe(),
-                                |cx_inner, tout_inner| {
-                                    rec_flow(
-                                        cx_inner,
-                                        env,
-                                        *trace_inner,
-                                        (
-                                            t_inner,
-                                            &UseT::new(FilterMaybeT(
-                                                use_op_clone.dupe(),
-                                                tout_inner.dupe(),
-                                            )),
-                                        ),
-                                    )
-                                },
-                            )
+                                &member,
+                            ))
                         },
                         cx,
                         &trace,
                         rep,
                         reason.dupe(),
                     )?;
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (&non_maybe_union, tout))?;
+                    tout.add(non_maybe_union);
                 }
             }
         }
@@ -3715,11 +3705,8 @@ fn __flow_impl<'cx>(
                 flow_all_in_union(cx, env, trace, rep, u)?;
             }
         }
-        (_, FilterOptionalT(use_op, u_inner)) => {
-            rec_flow_t(cx, env, trace, use_op.dupe(), (l, u_inner))?;
-        }
-        (_, FilterMaybeT(use_op, u_inner)) => {
-            rec_flow_t(cx, env, trace, use_op.dupe(), (l, u_inner))?;
+        (_, FilterOptionalT(_, tout) | FilterMaybeT(_, tout)) => {
+            tout.add(l.dupe());
         }
         // special treatment for some operations on intersections: these
         // rules fire for particular UBs whose constraints can (or must)
@@ -4028,7 +4015,7 @@ fn __flow_impl<'cx>(
                 let Some(t) = object_part_of_member(cx, env, &reason, t)? else {
                     continue;
                 };
-                member_values.push(tvar_resolver::mk_tvar_and_fully_resolve_where(
+                member_values.push(tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     reason.dupe(),
                     |cx, tout| {
@@ -4041,8 +4028,11 @@ fn __flow_impl<'cx>(
                     },
                 )?);
             }
-            let union_t = type_util::union_of_ts(reason_op.dupe(), member_values, None);
-            rec_flow_t(cx, env, trace, unknown_use(), (&union_t, values))?;
+            values.add(type_util::union_of_ts(
+                reason_op.dupe(),
+                member_values,
+                None,
+            ));
         }
         // predicates: prevent a predicate upper bound from prematurely decomposing
         // an intersection lower bound
@@ -6721,20 +6711,21 @@ fn __flow_impl<'cx>(
                 helpers::possible_concrete_types_for_constructor_return(cx, env, reason_op, &ret)?
             {
                 if let AnyT(_, _) | ImplicitInstantiationTvar(_) = ret_t.deref() {
-                    let any = flow_js_utils::any_result(&ret_t, annot_r.dupe());
-                    rec_flow_t(cx, env, trace, unknown_use(), (&any, t))?;
+                    t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
                 } else {
-                    let repos_use = UseT::new(ReposLowerT {
-                        reason: annot_r.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(UseT::new(UseT(unknown_use(), t.dupe()))),
-                    });
                     let ret_or_this = if flow_js_utils::object_like(&ret_t) {
                         &ret_t
                     } else {
                         this
                     };
-                    rec_flow(cx, env, trace, (ret_or_this, &repos_use))?;
+                    t.add(helpers::reposition_reason(
+                        cx,
+                        env,
+                        Some(trace),
+                        &annot_r,
+                        false,
+                        ret_or_this,
+                    )?);
                 }
             }
         }
@@ -6756,7 +6747,7 @@ fn __flow_impl<'cx>(
                 },
                 &ctor_data.args,
             )?;
-            rec_flow_t(cx, env, trace, unknown_use(), (&any_op, &ctor_data.tout))?;
+            ctor_data.tout.add(any_op);
         }
         // Interfaces with a construct signature can be constructed. The
         // sig is the [inst_construct_t] slot plus anything inherited via
@@ -6800,41 +6791,31 @@ fn __flow_impl<'cx>(
                         None,
                         construct_t,
                     )?;
-                    let ret = tvar_resolver::collect_and_fully_resolve_where(
-                        cx,
+                    let calltype = flow_typing_type::type_::mk_functioncalltype(
                         reason_op.dupe(),
-                        |cx, tout| {
-                            let calltype = flow_typing_type::type_::mk_functioncalltype(
-                                reason_op.dupe(),
-                                targs.clone(),
-                                args.dupe(),
-                                true,
-                                tout.dupe(),
-                            );
-                            let calltype = flow_typing_type::type_::FuncallType {
-                                call_specialized_callee: specialized_ctor.clone(),
-                                ..calltype
-                            };
-                            rec_flow(
-                                cx,
-                                env,
-                                trace,
-                                (
-                                    &construct_t,
-                                    &UseT::new(CallT(Box::new(CallTData {
-                                        use_op: use_op.dupe(),
-                                        reason: reason_op.dupe(),
-                                        call_action: Box::new(CallAction::Funcalltype(Box::new(
-                                            calltype,
-                                        ))),
-                                        return_hint: return_hint.clone(),
-                                    }))),
-                                ),
-                            )?;
-                            Ok::<(), FlowJsException>(())
-                        },
+                        targs.clone(),
+                        args.dupe(),
+                        true,
+                        t.dupe(),
+                    );
+                    let calltype = flow_typing_type::type_::FuncallType {
+                        call_specialized_callee: specialized_ctor.clone(),
+                        ..calltype
+                    };
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            &construct_t,
+                            &UseT::new(CallT(Box::new(CallTData {
+                                use_op: use_op.dupe(),
+                                reason: reason_op.dupe(),
+                                call_action: Box::new(CallAction::Funcalltype(Box::new(calltype))),
+                                return_hint: return_hint.clone(),
+                            }))),
+                        ),
                     )?;
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (&ret, t))?;
                 }
                 None => {
                     flow_js_utils::add_output_with_env(
@@ -6842,8 +6823,7 @@ fn __flow_impl<'cx>(
                         env,
                         flow_js_utils::invalid_constructor_error(l),
                     )?;
-                    let any_err = any_t::error(reason_op.dupe());
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (&any_err, t))?;
+                    t.add(any_t::error(reason_op.dupe()));
                 }
             }
         }
@@ -6854,14 +6834,7 @@ fn __flow_impl<'cx>(
                 env,
                 flow_js_utils::invalid_constructor_error(l),
             )?;
-            let any_err = any_t::error(ctor_data.reason.dupe());
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                ctor_data.use_op.dupe(),
-                (&any_err, &ctor_data.tout),
-            )?;
+            ctor_data.tout.add(any_t::error(ctor_data.reason.dupe()));
         }
         // Since we don't know the signature of a method on AnyT, assume every
         // parameter is an AnyT.
@@ -7632,7 +7605,7 @@ fn __flow_impl<'cx>(
                             *literal,
                             strictness_kind,
                         )?;
-                        rec_flow_t(cx, env, trace, unknown_use(), (&rest_obj, t))?;
+                        t.add(rest_obj);
                     }
                     _ => {}
                 }
@@ -7643,7 +7616,7 @@ fn __flow_impl<'cx>(
             let super_ = &inst_t.super_;
             let inst = &inst_t.inst;
             // Spread fields from super into an object
-            let obj_super = tvar_resolver::mk_tvar_and_fully_resolve_where(
+            let obj_super = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_op.dupe(),
                 |cx, tvar| {
@@ -7729,16 +7702,10 @@ fn __flow_impl<'cx>(
                     )
                 },
             )?;
-            rec_flow_t(cx, env, trace, use_op, (&o2, t))?;
+            t.add(o2);
         }
         (AnyT(_, _) | ImplicitInstantiationTvar(_), ObjRestT(reason, _, t, _, _)) => {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&flow_js_utils::any_result(l, reason.dupe()), t),
-            )?;
+            t.add(flow_js_utils::any_result(l, reason.dupe()));
         }
         (ObjProtoT(_), ObjRestT(reason, _, t, _, literal)) => {
             let obj = obj_type::mk_with_proto(
@@ -7752,7 +7719,7 @@ fn __flow_impl<'cx>(
                 l.dupe(),
                 ObjLiteral::of_literal(*literal),
             );
-            rec_flow_t(cx, env, trace, unknown_use(), (&obj, t))?;
+            t.add(obj);
         }
         (DefT(_, deref!(NullT | VoidT | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
             let o = obj_type::mk(
@@ -7761,7 +7728,7 @@ fn __flow_impl<'cx>(
                 reason.dupe(),
                 ObjLiteral::of_literal(*literal),
             );
-            rec_flow_t(cx, env, trace, unknown_use(), (&o, t))?;
+            t.add(o);
         }
         // *******************************************
         // * objects may have their fields looked up *
@@ -7954,7 +7921,7 @@ fn __flow_impl<'cx>(
         ) => {
             let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
             if let Some(prop_t) = prop_t {
-                rec_flow_t(cx, env, trace, unknown_use(), (&any, prop_t))?;
+                prop_t.add(any.dupe());
             }
             rec_flow(cx, env, trace, (t, &UseT::new(UseT(use_op.dupe(), any))))?;
         }
@@ -8109,13 +8076,11 @@ fn __flow_impl<'cx>(
                     key_t: key,
                     set_mode: mode,
                     tin,
-                    tout,
                 }),
             ),
         ) => {
             let action = ElemAction::WriteElem(Box::new(WriteElemData {
                 tin: tin.dupe(),
-                tout: tout.as_ref().map(|t| t.dupe()),
                 mode: mode.clone(),
             }));
             rec_flow(
@@ -8142,13 +8107,11 @@ fn __flow_impl<'cx>(
                     key_t: key,
                     set_mode: mode,
                     tin,
-                    tout,
                 }),
             ),
         ) => {
             let action = ElemAction::WriteElem(Box::new(WriteElemData {
                 tin: tin.dupe(),
-                tout: tout.as_ref().map(|t| t.dupe()),
                 mode: mode.clone(),
             }));
             rec_flow(
@@ -8698,27 +8661,13 @@ fn __flow_impl<'cx>(
                     arrtype.with_literal(ArrLiteral::of_literal(*literal), false),
                 ))),
             ));
-            rec_flow_t(cx, env, trace, unknown_use(), (&a, tout))?;
+            tout.add(a);
         }
         (
             AnyT(_, _) | ImplicitInstantiationTvar(_),
-            ArrRestT(
-                deref!(ArrRestTData {
-                    use_op: _,
-                    reason,
-                    index: _,
-                    tout,
-                    ..
-                }),
-            ),
+            ArrRestT(deref!(ArrRestTData { reason, tout, .. })),
         ) => {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&flow_js_utils::any_result(l, reason.dupe()), tout),
-            )?;
+            tout.add(flow_js_utils::any_result(l, reason.dupe()));
         }
         // **************************************************
         // * function types can be mapped over a structure  *
@@ -8945,12 +8894,10 @@ fn __flow_impl<'cx>(
         ) => {
             let mapped_type_variance = &mapped_type_flags.variance;
             let mapped_type_optionality = &mapped_type_flags.optional;
-            let filter_optional_t = |cx: &mut Context<'cx>,
-                                     t: Type|
-             -> Result<Type, FlowJsException> {
-                let filter_id = crate::flow_js::filter_optional_with_env(cx, env, reason_op, &t)?;
-                Ok(Type::new(OpenT(Tvar::new(reason_op.dupe(), filter_id))))
-            };
+            let filter_optional_t =
+                |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
+                    crate::flow_js::filter_optional_with_env(cx, env, reason_op, &t)
+                };
             let mapped = |cx: &mut Context<'cx>,
                           value_t: &Type,
                           index: Option<usize>,
@@ -10157,20 +10104,15 @@ fn __flow_impl<'cx>(
                 ))),
             )?;
             if let Some(tout) = tout {
-                let any = any_t::error(op_reason.dupe());
-                rec_flow_t(cx, env, trace, unknown_use(), (&any, tout))?;
+                tout.add(any_t::error(op_reason.dupe()));
             }
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
             SetElemT(
                 deref!(SetElemTData {
-                    use_op: _,
                     reason: op_reason,
-                    key_t: _,
-                    set_mode: _,
-                    tin: _,
-                    tout,
+                    ..
                 }),
             ),
         ) => {
@@ -10187,10 +10129,6 @@ fn __flow_impl<'cx>(
                     },
                 ))),
             )?;
-            if let Some(tout) = tout {
-                let any = any_t::error(op_reason.dupe());
-                rec_flow_t(cx, env, trace, unknown_use(), (&any, tout))?;
-            }
         }
         (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetValuesT(op_reason, tout)) => {
             flow_js_utils::add_output_with_env(
@@ -10207,8 +10145,7 @@ fn __flow_impl<'cx>(
                     },
                 ))),
             )?;
-            let any = any_t::error(op_reason.dupe());
-            rec_flow_t(cx, env, trace, unknown_use(), (&any, tout))?;
+            tout.add(any_t::error(op_reason.dupe()));
         }
         (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetDictValuesT(reason, result)) => {
             flow_js_utils::add_output_with_env(

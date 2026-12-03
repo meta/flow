@@ -86,7 +86,6 @@ use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::ObjLiteral;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
@@ -1999,12 +1998,12 @@ fn resolve_binding<'cx>(
             let t = match lazy_hint(cx, false, true, None, ctx_reason.dupe())? {
                 type_::HintEvalResult::HintAvailable(t, _) => {
                     let t = if default_expression.is_some() {
-                        flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where(
+                        flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where(
                             cx,
                             ctx_reason.dupe(),
                             |cx, tout| -> Result<(), JobError> {
                                 let use_t = UseT::new(type_::UseTInner::FilterOptionalT(
-                                    type_::unknown_use(),
+                                    ctx_reason.dupe(),
                                     tout.dupe(),
                                 ));
                                 flow_js::flow_non_speculating(cx, (&t, &use_t))?;
@@ -2161,12 +2160,10 @@ fn resolve_binding<'cx>(
                                     move |cx, t| {
                                         let reason_c2 = reason_c.dupe();
                                         let selector_c2 = selector_c.clone();
-                                        tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                                        tvar_resolver::collect_and_fully_resolve_where(
                                             cx,
                                             reason_c.dupe(),
-                                            |cx, tout_reason, tout_id| {
-                                                let tout =
-                                                    Tvar::new(tout_reason.dupe(), tout_id as u32);
+                                            |cx, tout| {
                                                 let id = reason::mk_id() as i32;
                                                 match &selector_c2 {
                                                     type_::Selector::Prop(_, true) => {
@@ -2186,7 +2183,7 @@ fn resolve_binding<'cx>(
                                                                     &reason_c2,
                                                                     &ct,
                                                                     &selector_c2,
-                                                                    &tout,
+                                                                    tout,
                                                                     id,
                                                                 ),
                                                             )?;
@@ -2204,7 +2201,7 @@ fn resolve_binding<'cx>(
                                                                 &reason_c2,
                                                                 &t,
                                                                 &selector_c2,
-                                                                &tout,
+                                                                tout,
                                                                 id,
                                                             ),
                                                         )?;

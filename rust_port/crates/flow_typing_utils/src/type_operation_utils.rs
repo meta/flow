@@ -1404,12 +1404,12 @@ pub mod special_cased_functions {
                                     false,
                                     name.dupe(),
                                 );
-                                let prop_t = tvar_resolver::mk_tvar_and_fully_resolve_where(
+                                let prop_t = tvar_resolver::collect_and_fully_resolve_where(
                                     cx,
                                     reason_prop.dupe(),
                                     |cx, tout| -> Result<(), FlowJsException> {
                                         let use_t = UseT::new(UseTInner::FilterOptionalT(
-                                            type_::unknown_use(),
+                                            reason_prop.dupe(),
                                             tout.dupe(),
                                         ));
                                         flow_js::flow_with_env(cx, env, (&prop_t, &use_t))?;

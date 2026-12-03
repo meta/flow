@@ -382,7 +382,7 @@ impl FlowJs {
         trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
-    ) -> Result<u32, FlowJsException> {
+    ) -> Result<Type, FlowJsException> {
         helpers::filter_optional(cx, env, trace, reason, t)
     }
 
@@ -826,10 +826,10 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
         selector: &Selector,
-        tvar: &Tvar,
+        tout: &type_collector::TypeCollector,
         index: i32,
     ) -> Result<(), FlowJsException> {
-        eval_helpers::eval_selector(cx, env, trace, annot, reason, t, selector, tvar, index)
+        eval_helpers::eval_selector(cx, env, trace, annot, reason, t, selector, tout, index)
     }
 
     pub(crate) fn mk_type_destructor_with_env<'cx>(
@@ -1443,7 +1443,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
         selector: &Selector,
-        tvar: &Tvar,
+        tout: &type_collector::TypeCollector,
         index: i32,
     ) -> Result<(), FlowJsException> {
         Self::eval_selector_with_env(
@@ -1454,7 +1454,7 @@ impl FlowJs {
             reason,
             t,
             selector,
-            tvar,
+            tout,
             index,
         )
     }
@@ -1644,24 +1644,19 @@ fn mk_default<'cx>(
               sel: Selector|
          -> Result<Type, FlowJsException> {
             let t = t?;
-            tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
-                cx,
-                r.dupe(),
-                |cx, _reason, tvar_id| {
-                    let tvar = Tvar::new(r.dupe(), tvar_id as u32);
-                    FlowJs::eval_selector_with_env(
-                        cx,
-                        env,
-                        None,
-                        false,
-                        &r,
-                        &t,
-                        &sel,
-                        &tvar,
-                        flow_common::reason::mk_id() as i32,
-                    )
-                },
-            )
+            tvar_resolver::collect_and_fully_resolve_where(cx, r.dupe(), |cx, tout| {
+                FlowJs::eval_selector_with_env(
+                    cx,
+                    env,
+                    None,
+                    false,
+                    &r,
+                    &t,
+                    &sel,
+                    tout,
+                    flow_common::reason::mk_id() as i32,
+                )
+            })
         },
     )
 }
@@ -1693,7 +1688,7 @@ pub(super) fn filter_optional_with_env<'cx>(
     env: &FlowJsEnv,
     reason: &Reason,
     opt_t: &Type,
-) -> Result<u32, FlowJsException> {
+) -> Result<Type, FlowJsException> {
     FlowJs::filter_optional_with_env(cx, env, None, reason, opt_t)
 }
 
