@@ -1,0 +1,50 @@
+Error -------------------------------------------------------------------------------------------- lib/modules.d.ts:10:9
+
+Cannot implement `Emitter` [1] with `Bad` because property `emit` is missing in `Bad` [2] but exists in `Emitter` [1].
+[incompatible-type]
+
+   lib/modules.d.ts:10:9
+   10|   class Bad implements Emitter { // ERROR
+               ^^^ [2]
+
+References:
+   lib/modules.d.ts:10:24
+   10|   class Bad implements Emitter { // ERROR
+                              ^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- lib/modules.d.ts:20:9
+
+Cannot implement `Derived` [1] with `ImplementsDerived` because property `base` is missing in `ImplementsDerived` [2]
+but exists in `Base` [3]. [incompatible-type]
+
+   lib/modules.d.ts:20:9
+   20|   class ImplementsDerived implements Derived { // ERROR
+               ^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   lib/modules.d.ts:20:38
+   20|   class ImplementsDerived implements Derived { // ERROR
+                                            ^^^^^^^ [1]
+   lib/modules.d.ts:16:25
+   16|   class Derived extends Base {
+                               ^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:5:7
+
+Cannot implement `Emitter` [1] with `FlowImplementation` because property `emit` is missing in `FlowImplementation` [2]
+but exists in `Emitter` [1]. [incompatible-type]
+
+   test.js:5:7
+   5| class FlowImplementation implements Emitter { // ERROR
+            ^^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   test.js:5:37
+   5| class FlowImplementation implements Emitter { // ERROR
+                                          ^^^^^^^ [1]
+
+
+
+Found 3 errors

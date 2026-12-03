@@ -9147,8 +9147,11 @@ fn __flow_impl<'cx>(
         // ***************************************************************
         (ObjProtoT(_), ImplementsT(_, _)) | (FunProtoT(_), ImplementsT(_, _)) => {}
         (DefT(_, deref!(NullT)), ImplementsT(_, _)) => {}
+        // Like TypeScript, a class declared in TypeScript can be implemented as an interface.
         (DefT(reason_inst, deref!(InstanceT(inst_t))), ImplementsT(use_op, t))
-            if matches!(&inst_t.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
+            if matches!(&inst_t.inst.inst_kind, InstanceKind::InterfaceKind { .. })
+                || (matches!(&inst_t.inst.inst_kind, InstanceKind::ClassKind)
+                    && inst_t.inst.strictness_kind.is_typescript_loose()) =>
         {
             let inst = &inst_t.inst;
             let upper_inst_abstract = inst.inst_abstract;
