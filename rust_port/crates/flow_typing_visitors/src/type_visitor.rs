@@ -299,6 +299,7 @@ pub trait TypeVisitor<Acc> {
 // Default implementations
 // =============================================================================
 
+#[inline]
 pub fn type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -405,6 +406,7 @@ pub fn type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn def_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -514,6 +516,7 @@ pub fn def_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn targ_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -527,6 +530,7 @@ pub fn targ_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn defer_use_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -537,6 +541,7 @@ pub fn defer_use_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.destructor(cx, acc, destructor)
 }
 
+#[inline]
 pub fn selector_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -552,6 +557,7 @@ pub fn selector_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn predicate_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -607,6 +613,7 @@ pub fn predicate_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn call_arg_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -619,6 +626,7 @@ pub fn call_arg_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -739,6 +747,7 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn tvar_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     _visitor: &mut V,
     _cx: &mut Context<'cx>,
@@ -752,6 +761,7 @@ pub fn tvar_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     acc
 }
 
+#[inline]
 pub fn dict_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -768,6 +778,7 @@ pub fn dict_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     )
 }
 
+#[inline]
 pub fn props_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -781,6 +792,7 @@ pub fn props_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
         .fold(acc, |acc, prop| visitor.prop(cx, pole, acc, prop))
 }
 
+#[inline]
 pub fn prop_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -803,6 +815,7 @@ pub fn prop_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn call_prop_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -814,6 +827,7 @@ pub fn call_prop_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.type_(cx, pole, acc, &t)
 }
 
+#[inline]
 pub fn exports_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -831,6 +845,7 @@ pub fn exports_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     })
 }
 
+#[inline]
 pub fn eval_id_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -845,6 +860,7 @@ pub fn eval_id_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn type_param_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -861,6 +877,7 @@ pub fn type_param_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn fun_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -885,6 +902,7 @@ pub fn fun_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn fun_type_guard_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -905,6 +923,7 @@ pub fn fun_type_guard_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn obj_flags_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -918,6 +937,7 @@ pub fn obj_flags_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn obj_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -947,6 +967,7 @@ pub fn obj_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn namespace_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -958,6 +979,7 @@ pub fn namespace_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.props(cx, pole, acc, ns.types_tmap.dupe())
 }
 
+#[inline]
 pub fn arr_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1007,6 +1029,7 @@ pub fn arr_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn tuple_element_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1024,6 +1047,7 @@ pub fn tuple_element_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.type_(cx, Polarity::mult(pole, element.polarity), acc, t)
 }
 
+#[inline]
 pub fn inst_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1071,6 +1095,7 @@ pub fn inst_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     )
 }
 
+#[inline]
 pub fn instance_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1087,6 +1112,7 @@ pub fn instance_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.inst_type(cx, pole, acc, &instance.inst)
 }
 
+#[inline]
 pub fn export_types_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1103,6 +1129,7 @@ pub fn export_types_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     }
 }
 
+#[inline]
 pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
@@ -1137,6 +1164,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?
     }
 }
 
+#[inline]
 pub fn object_kit_spread_operand_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
     cx: &mut Context<'cx>,
