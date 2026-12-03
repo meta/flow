@@ -15909,6 +15909,8 @@ pub fn mk_class_sig<'a>(
                     let super_ = class_types::Super::Class(class_types::ClassSuper {
                         extends: extends_val,
                         mixins: vec![],
+                        interface_extends: vec![],
+                        interface_extends_binding_kinds: vec![],
                         implements: implements_val,
                         implements_binding_kinds,
                         this_t: this_t.dupe(),
@@ -18781,6 +18783,8 @@ pub fn mk_record_sig<'a>(
                     let super_ = class_types::Super::Class(class_types::ClassSuper {
                         extends: class_types::Extends::Implicit { null: false },
                         mixins: vec![],
+                        interface_extends: vec![],
+                        interface_extends_binding_kinds: vec![],
                         implements,
                         implements_binding_kinds,
                         this_t: this_t.dupe(),

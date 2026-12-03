@@ -1,0 +1,66 @@
+Error ------------------------------------------------------------------------------------------------- streams.ts:24:14
+
+Cannot call `duplex.write` with `1` bound to `chunk` because `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   streams.ts:24:14
+   24| duplex.write(1); // ERROR
+                    ^ [1]
+
+References:
+   streams.ts:5:16
+    5|   write(chunk: string): boolean;
+                      ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- streams.ts:33:1
+
+Cannot cast `box.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   streams.ts:33:1
+   33| box.value as string; // ERROR
+       ^^^^^^^^^
+
+References:
+   streams.ts:31:31
+   31| declare const box: LabeledBox<number>;
+                                     ^^^^^^ [1]
+   streams.ts:33:14
+   33| box.value as string; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:7:14
+
+Cannot call `duplex.write` with `1` bound to `chunk` because `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:7:14
+   7| duplex.write(1); // ERROR
+                   ^ [1]
+
+References:
+   streams.ts:5:16
+   5|   write(chunk: string): boolean;
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:12:1
+
+Cannot cast `box.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:12:1
+   12| box.value as string; // ERROR
+       ^^^^^^^^^
+
+References:
+   test.js:9:31
+    9| declare const box: LabeledBox<number>;
+                                     ^^^^^^ [1]
+   test.js:12:14
+   12| box.value as string; // ERROR
+                    ^^^^^^ [2]
+
+
+
+Found 4 errors

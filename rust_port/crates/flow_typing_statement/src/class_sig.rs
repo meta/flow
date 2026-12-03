@@ -1217,7 +1217,100 @@ pub fn mk_this<'a>(self_: Type, cx: &mut Context<'a>, reason: Reason) -> (TypePa
     (this_tp, generic)
 }
 
+/// The type of a clause in the `extends` of an interface, whose `this` is `this_t`.
+fn interface_extends_type<'a>(
+    cx: &mut Context<'a>,
+    this_t: Option<&Type>,
+    (annot_loc, c, targs_opt): &class_types::TypeApp,
+    binding_kind: &class_types::ClassLikeBindingKind,
+) -> Type {
+    match (this_t, binding_kind, targs_opt) {
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeMono, _) => {
+            type_util::this_typeapp(
+                c.dupe(),
+                this_t.dupe(),
+                targs_opt.clone(),
+                Some(annot_loc.dupe()),
+            )
+        }
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, Some(_)) => {
+            type_util::this_typeapp(
+                c.dupe(),
+                this_t.dupe(),
+                targs_opt.clone(),
+                Some(annot_loc.dupe()),
+            )
+        }
+        // Like a class's `extends`, a clause without type arguments takes the defaults before
+        // `this` is bound.
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
+            let c = specialize(cx, unknown_use(), None, c.dupe());
+            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
+        }
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c), _) => {
+            type_util::this_typeapp(
+                raw_c.dupe(),
+                this_t.dupe(),
+                targs_opt.clone(),
+                Some(annot_loc.dupe()),
+            )
+        }
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), Some(_)) => {
+            type_util::this_typeapp(
+                raw_c.dupe(),
+                this_t.dupe(),
+                targs_opt.clone(),
+                Some(annot_loc.dupe()),
+            )
+        }
+        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
+            let c = specialize(cx, unknown_use(), None, raw_c.dupe());
+            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
+        }
+        (_, _, None) => {
+            let reason = type_util::reason_of_t(c)
+                .dupe()
+                .reposition(annot_loc.dupe())
+                .annotate(annot_loc.dupe());
+            type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
+        }
+        (_, _, Some(targs)) => type_util::typeapp_annot(
+            false,
+            false,
+            annot_loc.dupe(),
+            c.dupe(),
+            targs.clone(),
+            cx.type_strictness_kind(),
+        ),
+    }
+}
+
+/// The types of the `extends` of the interfaces merged into a declared class.
+fn merged_interface_supertypes<'a>(
+    cx: &mut Context<'a>,
+    class_super: &class_types::ClassSuper,
+) -> Vec<Type> {
+    class_super
+        .interface_extends
+        .iter()
+        .zip(class_super.interface_extends_binding_kinds.iter())
+        .map(|(typeapp, binding_kind)| {
+            interface_extends_type(cx, Some(&class_super.this_t), typeapp, binding_kind)
+        })
+        .collect()
+}
+
 fn supertype<'a, C: ConfigTypes>(cx: &mut Context<'a>, x: &class_types::Class<C>) -> (Type, Type) {
+    supertype_with(cx, x, true)
+}
+
+/// Like [supertype], with the `extends` of the interfaces merged into a declared class when
+/// `merged_interfaces` is set.
+fn supertype_with<'a, C: ConfigTypes>(
+    cx: &mut Context<'a>,
+    x: &class_types::Class<C>,
+    merged_interfaces: bool,
+) -> (Type, Type) {
     let super_reason = x.instance.reason.dupe().replace_desc(None);
     let static_reason = x.static_.reason.dupe();
     match &x.super_ {
@@ -1226,76 +1319,8 @@ fn supertype<'a, C: ConfigTypes>(cx: &mut Context<'a>, x: &class_types::Class<C>
                 .extends
                 .iter()
                 .zip(iface.extends_binding_kinds.iter())
-                .map(|((annot_loc, c, targs_opt), binding_kind)| {
-                    match (&iface.this_t, binding_kind, targs_opt) {
-                        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeMono, _) => {
-                            type_util::this_typeapp(
-                                c.dupe(),
-                                this_t.dupe(),
-                                targs_opt.clone(),
-                                Some(annot_loc.dupe()),
-                            )
-                        }
-                        (
-                            Some(this_t),
-                            class_types::ClassLikeBindingKind::ClassLikePoly,
-                            Some(_),
-                        ) => type_util::this_typeapp(
-                            c.dupe(),
-                            this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                        ),
-                        // Like a class's `extends`, a clause without type arguments takes the
-                        // defaults before `this` is bound.
-                        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
-                            let c = specialize(cx, unknown_use(), None, c.dupe());
-                            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
-                        }
-                        (
-                            Some(this_t),
-                            class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c),
-                            _,
-                        ) => type_util::this_typeapp(
-                            raw_c.dupe(),
-                            this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                        ),
-                        (
-                            Some(this_t),
-                            class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c),
-                            Some(_),
-                        ) => type_util::this_typeapp(
-                            raw_c.dupe(),
-                            this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                        ),
-                        (
-                            Some(this_t),
-                            class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c),
-                            None,
-                        ) => {
-                            let c = specialize(cx, unknown_use(), None, raw_c.dupe());
-                            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
-                        }
-                        (_, _, None) => {
-                            let reason = type_util::reason_of_t(c)
-                                .dupe()
-                                .reposition(annot_loc.dupe())
-                                .annotate(annot_loc.dupe());
-                            type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
-                        }
-                        (_, _, Some(targs)) => type_util::typeapp_annot(
-                            false,
-                            false,
-                            annot_loc.dupe(),
-                            c.dupe(),
-                            targs.clone(),
-                            cx.type_strictness_kind(),
-                        ),
-                    }
+                .map(|(typeapp, binding_kind)| {
+                    interface_extends_type(cx, iface.this_t.as_ref(), typeapp, binding_kind)
                 })
                 .collect();
             let extends = if iface.function_like {
@@ -1390,6 +1415,9 @@ fn supertype<'a, C: ConfigTypes>(cx: &mut Context<'a>, x: &class_types::Class<C>
                 .collect();
             let mut all: Vec<Type> = mixins;
             all.push(extends_t);
+            if merged_interfaces {
+                all.extend(merged_interface_supertypes(cx, class_super));
+            }
             let super_ = match all.len() {
                 0 => panic!("impossible"),
                 1 => all.into_iter().next().unwrap(),
@@ -1770,7 +1798,11 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
             .expect("flow_p should not fail outside speculation");
         }
     }
-    let (super_, _) = supertype(cx, x);
+    let (super_, _) = supertype_with(cx, x, false);
+    let merged_interface_supers = match &x.super_ {
+        class_types::Super::Class(class_super) => merged_interface_supertypes(cx, class_super),
+        class_types::Super::Interface(_) => Vec::new(),
+    };
     // `supertype` intersects the types of several `extends` and `mixins` clauses.
     match super_.deref() {
         TypeInner::IntersectionT(_, rep) => {
@@ -1847,6 +1879,40 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
     for (k, v) in &static_ {
         static_name_map.insert(k.dupe(), v.dupe());
     }
+    // Overrides in library definitions, including the modules that augment the global library,
+    // are checked by TypeScript's rules: an inherited property may be redeclared with a subtype.
+    let strictness_kind = if cx.is_global_lib_context() || cx.is_ts_global_augmentation() {
+        TypeStrictnessKind::TypeScriptLoose
+    } else {
+        cx.type_strictness_kind()
+    };
+    // Like the `extends` of an interface, those of the interfaces merged into a declared class
+    // have no statics to check.
+    for merged_super in merged_interface_supers {
+        let use_op = UseOp::Op(Arc::new(RootUseOp::ClassExtendsCheck(Box::new(
+            ClassExtendsCheckData {
+                def_loc: def_reason.loc().dupe(),
+                def: TypeOrTypeDescT::Type(derived_t.dupe()),
+                extends_loc: type_util::loc_of_t(&merged_super).dupe(),
+                extends: TypeOrTypeDescT::Type(merged_super.dupe()),
+            },
+        ))));
+        cx.add_post_inference_validation_flow(
+            merged_super,
+            UseT::new(UseTInner::SuperT(Box::new(SuperTData {
+                use_op,
+                reason: reason.dupe(),
+                derived_type: DerivedType {
+                    own: own_name_map.dupe(),
+                    proto: proto_name_map.dupe(),
+                    static_: FlowOrdMap::new(),
+                    strictness_kind,
+                    reference: reference.dupe(),
+                    instance: derived_t.dupe(),
+                },
+            }))),
+        );
+    }
     cx.add_post_inference_validation_flow(
         super_,
         UseT::new(UseTInner::SuperT(Box::new(SuperTData {
@@ -1856,14 +1922,7 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
                 own: own_name_map,
                 proto: proto_name_map,
                 static_: static_name_map,
-                // Overrides in library definitions, including the modules that augment the
-                // global library, are checked by TypeScript's rules: an inherited property may
-                // be redeclared with a subtype.
-                strictness_kind: if cx.is_global_lib_context() || cx.is_ts_global_augmentation() {
-                    TypeStrictnessKind::TypeScriptLoose
-                } else {
-                    cx.type_strictness_kind()
-                },
+                strictness_kind,
                 reference,
                 instance: derived_t,
             },
@@ -2044,7 +2103,8 @@ fn check_abstract_obligations<'cx, C: crate::func_params_intf::Config>(
         let s = acc;
         s.difference(&own_abstract).cloned().collect()
     };
-    let (super_, _) = supertype(cx, x);
+    // Like TypeScript, only the base class has abstract members to implement.
+    let (super_, _) = supertype_with(cx, x, false);
     let class_name = x.class_name.clone();
     let class_loc = x.class_loc.dupe();
     let def_loc = def_reason.loc().dupe();

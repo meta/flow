@@ -271,6 +271,11 @@ pub mod class {
         pub extends: Extends,
         // declare class only
         pub mixins: Vec<TypeApp>,
+        /// declare class only: the `extends` of the interfaces merged into the class, which
+        /// supply instance members only, like the `extends` of an interface.
+        pub interface_extends: Vec<TypeApp>,
+        /// Parallel to [interface_extends]: see comment on [ClassLikeBindingKind].
+        pub interface_extends_binding_kinds: Vec<ClassLikeBindingKind>,
         pub implements: Vec<TypeApp>,
         /// Parallel to [implements]: see comment on [ClassLikeBindingKind].
         pub implements_binding_kinds: Vec<ClassLikeBindingKind>,

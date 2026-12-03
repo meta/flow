@@ -4108,7 +4108,7 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
     def: &Def,
     acc: &mut EnvMap<ALoc, EnvMap<ALoc, Vec1<ALoc>>>,
 ) -> std::result::Result<(), Box<ErrorMessage<ALoc>>> {
-    let depends_result = depends::<Cx, F>(
+    let mut depends_result = depends::<Cx, F>(
         cx,
         autocomplete_hooks,
         this_super_dep_loc_map,
@@ -4121,6 +4121,21 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
         key.loc.dupe(),
         def,
     );
+    // An interface or a declared class reads the `extends` of the interfaces merged into it.
+    if key.def_loc_type == DefLocType::OrdinaryNameLoc {
+        for merged_loc in env
+            .interface_merge_conflicts
+            .get(&key.loc)
+            .into_iter()
+            .chain(env.declare_class_interface_merge_conflicts.get(&key.loc))
+            .flatten()
+        {
+            let merged_key = EnvKey::new(DefLocType::OrdinaryNameLoc, merged_loc.dupe());
+            if depends_result.get(&merged_key).is_none() {
+                depends_result.insert(merged_key, Vec1::new(merged_loc.dupe()));
+            }
+        }
+    }
     if acc.contains_key(&key) {
         return Err(Box::new(ErrorMessage::EInternal(Box::new((
             key.loc.dupe(),

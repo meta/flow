@@ -27,6 +27,8 @@ use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_env_builder::env_api::EnvKey;
+use flow_env_builder::name_def_types::Def;
 use flow_env_builder::name_def_types::Import as NameDefImport;
 use flow_parser::ast;
 use flow_parser::polymorphic_ast_mapper;
@@ -9301,6 +9303,27 @@ fn mk_super_inner<'a>(
     })
 }
 
+/// The supers that the interfaces at `merged_locs`, merged into another declaration, extend. Like
+/// TypeScript, a merged declaration has the heritage of each of its declarations, which share
+/// their type parameters.
+fn merged_declaration_supers<'a>(
+    cx: &mut Context<'a>,
+    env: &mut ConvertEnv,
+    merged_locs: Option<&Vec<ALoc>>,
+) -> Result<Vec<((ALoc, Type, Option<Vec<Type>>), ClassLikeBindingKind)>, JobError> {
+    let name_defs = cx.environment().name_defs.dupe();
+    let mut supers = Vec::new();
+    for loc in merged_locs.into_iter().flatten() {
+        if let Some((Def::Interface(_, decl), ..)) = name_defs.get(&EnvKey::ordinary(loc.dupe())) {
+            for ext in decl.extends.iter() {
+                let (super_, _) = mk_interface_super(cx, env, ext)?;
+                supers.push(super_);
+            }
+        }
+    }
+    Ok(supers)
+}
+
 pub fn mk_interface_sig<'a>(
     cx: &mut Context<'a>,
     intf_loc: ALoc,
@@ -9333,6 +9356,13 @@ pub fn mk_interface_sig<'a>(
         extends.push(typeapp);
         extends_binding_kinds.push(binding_kind);
         extends_ast.push(ext_ast);
+    }
+    let merge_conflicts = cx.environment().var_info.interface_merge_conflicts.dupe();
+    for (typeapp, binding_kind) in
+        merged_declaration_supers(cx, &mut env, merge_conflicts.get(id_loc))?
+    {
+        extends.push(typeapp);
+        extends_binding_kinds.push(binding_kind);
     }
     let (this_tparam, this_t) =
         class_sig::mk_this(type_::mixed_t::make(reason.dupe()), cx, reason.dupe());
@@ -9949,6 +9979,15 @@ pub fn mk_declare_class_sig<'a>(
         };
         let (mixins_list, mixins_ast_list): (Vec<_>, Vec<_>) =
             try_map_pair_vecs(&decl.mixins, |m| mk_mixins(cx, &mut env, m))?;
+        let merge_conflicts = cx
+            .environment()
+            .var_info
+            .declare_class_interface_merge_conflicts
+            .dupe();
+        let (interface_extends, interface_extends_binding_kinds): (Vec<_>, Vec<_>) =
+            merged_declaration_supers(cx, &mut env, merge_conflicts.get(id_loc))?
+                .into_iter()
+                .unzip();
         let (implements_list, implements_binding_kinds, implements_ast) = match &decl.implements {
             None => (Vec::new(), Vec::new(), None),
             Some(impls) => {
@@ -10025,6 +10064,8 @@ pub fn mk_declare_class_sig<'a>(
             func_class_sig_types::class::Super::Class(func_class_sig_types::class::ClassSuper {
                 extends: extends_kind,
                 mixins: mixins_list,
+                interface_extends,
+                interface_extends_binding_kinds,
                 implements: implements_list,
                 implements_binding_kinds,
                 this_t: this_t.dupe(),
