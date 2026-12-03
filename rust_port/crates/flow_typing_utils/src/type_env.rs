@@ -896,6 +896,16 @@ pub fn provider_type_for_def_loc<'cx>(
     cx: &mut Context<'cx>,
     def_loc: ALoc,
 ) -> Type {
+    // Each overload of a declared function that a namespace or statics merge into holds the whole
+    // merged definition, so it is read once rather than intersected with itself.
+    if intersect
+        && let Some((NameDef::DeclaredFunction(_), ..)) = cx
+            .environment()
+            .name_defs
+            .get(&EnvKey::new(DefLocType::OrdinaryNameLoc, def_loc.dupe()))
+    {
+        return checked_find_loc_env_write(cx, DefLocType::OrdinaryNameLoc, def_loc);
+    }
     let var_info = cx.environment().var_info.dupe();
     let providers: Vec<Type> = find_providers(&var_info, &def_loc)
         .into_iter()

@@ -1,0 +1,64 @@
+Error ---------------------------------------------------------------------------------------------------- test.ts:18:28
+
+Cannot assign `1` to `badFn` because `Number` [1] is incompatible with `TestFn` [2]. For example, a call signature
+declaring the expected parameter / return type is missing in `Number` [1] but exists in `TestFn` [2].
+[incompatible-type]
+
+   test.ts:18:28
+   18| const badFn: test.TestFn = 1; // ERROR
+                                  ^
+
+References:
+   <BUILTINS>/lib.es2020.number.js:22:11
+   22| interface Number {
+                 ^^^^^^ [1]
+   test.ts:18:14
+   18| const badFn: test.TestFn = 1; // ERROR
+                    ^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:19:28
+
+Cannot assign `test.timeout` to `badTimeout` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.ts:19:28
+   19| const badTimeout: string = test.timeout; // ERROR
+                                  ^^^^^^^^^^^^
+
+References:
+   test.ts:10:18
+   10|   const timeout: number;
+                        ^^^^^^ [1]
+   test.ts:19:19
+   19| const badTimeout: string = test.timeout; // ERROR
+                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:20:1
+
+Cannot call `test` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `string` [2].
+ - Or a call signature declaring the expected parameter / return type is missing in `Boolean` [3] but exists in
+   `TestFn` [4].
+
+   test.ts:20:1
+    20| test(true); // ERROR
+        ^^^^
+
+References:
+   test.ts:20:6
+    20| test(true); // ERROR
+             ^^^^ [1]
+   test.ts:4:29
+     4| declare function test(name: string, fn?: test.TestFn): void;
+                                    ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:531:15
+   531| declare class Boolean {
+                      ^^^^^^^ [3]
+   test.ts:5:27
+     5| declare function test(fn: test.TestFn): void;
+                                  ^^^^^^^^^^^ [4]
+
+
+
+Found 3 errors
