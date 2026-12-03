@@ -3652,7 +3652,7 @@ fn statement_<'a>(
             })
         }
         StatementInner::DeclareNamespace { inner, .. } => {
-            let (_, decl_ast) = declare_namespace(cx, loc.dupe(), inner)?;
+            let (_, decl_ast) = declare_namespace(cx, loc.dupe(), inner, &[])?;
             statement::Statement::new(StatementInner::DeclareNamespace {
                 loc,
                 inner: decl_ast.into(),
@@ -3801,7 +3801,7 @@ fn statement_<'a>(
                                     ))),
                                 );
                             }
-                            let (_, ns_ast) = declare_namespace(cx, d_loc.dupe(), ns)?;
+                            let (_, ns_ast) = declare_namespace(cx, d_loc.dupe(), ns, &[])?;
                             D::Namespace {
                                 loc: d_loc.dupe(),
                                 declaration: Box::new(ns_ast),
@@ -5217,10 +5217,13 @@ fn declare_module<'a>(
     Ok(ast)
 }
 
+/// Checks a `declare namespace`, whose type also has the members that `merged`, the bodies of the
+/// namespaces merged into it, declare.
 pub fn declare_namespace<'a>(
     cx: &mut Context<'a>,
     loc: ALoc,
     decl: &statement::DeclareNamespace<ALoc, ALoc>,
+    merged: &[statement::Statement<ALoc, (ALoc, Type)>],
 ) -> Result<(Type, statement::DeclareNamespace<ALoc, (ALoc, Type)>), JobError> {
     let statement::DeclareNamespace {
         id,
@@ -5318,11 +5321,12 @@ pub fn declare_namespace<'a>(
             let reason = mk_reason(None, name_loc.dupe());
             let namespace_symbol =
                 flow_common::flow_symbol::Symbol::mk_namespace_symbol(name.dupe(), name_loc.dupe());
+            let statements: Vec<_> = body_statements.iter().chain(merged).cloned().collect();
             let t = crate::module_info_analyzer::analyze_declare_namespace(
                 cx,
                 namespace_symbol,
                 reason,
-                &body_statements,
+                &statements,
                 flow_parser::ast_utils::DeclarationContext::DeclareNamespace,
             );
             (

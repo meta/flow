@@ -627,6 +627,9 @@ where
     pub pred_func_map: FlowRedBlackTreeMap<L, PredFuncInfo<L>>,
     pub interface_merge_conflicts: FlowOrdMap<L, Vec<L>>,
     pub declare_class_interface_merge_conflicts: FlowOrdMap<L, Vec<L>>,
+    /// The namespaces of a TypeScript file that merge into an earlier namespace of the same
+    /// name, keyed by the name of that namespace.
+    pub namespace_merge_conflicts: FlowOrdMap<L, Vec<L>>,
     pub invalid_type_param_default_locs: Rc<FlowOrdSet<L>>,
     pub cyclic_type_param_locs: Rc<FlowOrdSet<L>>,
     /// Type parameters whose bounds refer to themselves through deferred positions, e.g. `T` in
@@ -702,6 +705,7 @@ where
             pred_func_map: FlowRedBlackTreeMap::new(),
             interface_merge_conflicts: FlowOrdMap::new(),
             declare_class_interface_merge_conflicts: FlowOrdMap::new(),
+            namespace_merge_conflicts: FlowOrdMap::new(),
             invalid_type_param_default_locs: Rc::new(FlowOrdSet::new()),
             cyclic_type_param_locs: Rc::new(FlowOrdSet::new()),
             recursive_type_param_locs: Rc::new(FlowOrdSet::new()),

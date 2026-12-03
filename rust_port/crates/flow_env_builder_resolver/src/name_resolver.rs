@@ -1384,6 +1384,7 @@ struct NameResolverState {
     in_conditional_type_extends: bool,
     interface_merge_conflicts: BTreeMap<ALoc, Vec<ALoc>>,
     declare_class_interface_merge_conflicts: BTreeMap<ALoc, Vec<ALoc>>,
+    namespace_merge_conflicts: BTreeMap<ALoc, Vec<ALoc>>,
     declare_namespace_read_recorder: DeclareNamespaceReadRecorder,
     /// The module of the `declare module` block being visited.
     current_declare_module: Option<FlowSmolStr>,
@@ -1466,6 +1467,7 @@ impl NameResolverState {
             in_conditional_type_extends: false,
             interface_merge_conflicts: BTreeMap::new(),
             declare_class_interface_merge_conflicts: BTreeMap::new(),
+            namespace_merge_conflicts: BTreeMap::new(),
             declare_namespace_read_recorder: DeclareNamespaceReadRecorder::new(),
             current_declare_module: None,
             declare_module_reads: FlowOrdMap::new(),
@@ -2319,6 +2321,14 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     fn declare_class_interface_merge_conflicts(&self) -> FlowOrdMap<ALoc, Vec<ALoc>> {
         self.env_state
             .declare_class_interface_merge_conflicts
+            .iter()
+            .map(|(k, v)| (k.dupe(), v.clone()))
+            .collect()
+    }
+
+    fn namespace_merge_conflicts(&self) -> FlowOrdMap<ALoc, Vec<ALoc>> {
+        self.env_state
+            .namespace_merge_conflicts
             .iter()
             .map(|(k, v)| (k.dupe(), v.clone()))
             .collect()
@@ -13031,7 +13041,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         m: &flow_parser::ast::statement::DeclareNamespace<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        use env_api::DefLocType;
+        use env_api::EnvKey;
         use flow_analysis::hoister::Hoister;
+        use flow_common::reason::VirtualReason;
+        use flow_common::reason::VirtualReasonDesc;
         use flow_parser::ast::statement::Statement;
         use flow_parser::ast::statement::declare_namespace::Id;
 
@@ -13063,10 +13077,42 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                         loc: loc.dupe(),
                         inner: Arc::new(m.clone()),
                     });
-                    if flow_parser::ast_utils::is_type_only_declaration_statement(&stmt) {
-                        self.binding_type_identifier(id)?;
+                    let type_only =
+                        flow_parser::ast_utils::is_type_only_declaration_statement(&stmt);
+                    // Like TypeScript, a namespace with values merges into an earlier namespace of
+                    // the same name. Its declaration still resolves, for the earlier one to read.
+                    let merged_namespace_loc = if self.is_ts && !type_only {
+                        self.env_read_opt(&id.name)
+                            .and_then(|env_val| match env_val.kind {
+                                BindingsKind::DeclaredNamespace => env_val
+                                    .def_loc
+                                    .as_ref()
+                                    .filter(|def_loc| *def_loc < &id.loc)
+                                    .map(|def_loc| def_loc.dupe()),
+                                _ => None,
+                            })
                     } else {
-                        self.pattern_identifier(Some(flow_parser::ast::VariableKind::Const), id)?;
+                        None
+                    };
+                    match merged_namespace_loc {
+                        Some(def_loc) => {
+                            self.env_state
+                                .namespace_merge_conflicts
+                                .entry(def_loc)
+                                .or_default()
+                                .push(id.loc.dupe());
+                            let reason = VirtualReason::new(
+                                VirtualReasonDesc::RIdentifier(id.name.dupe()),
+                                id.loc.dupe(),
+                            );
+                            self.env_state.write_entries.insert(
+                                EnvKey::new(DefLocType::OrdinaryNameLoc, id.loc.dupe()),
+                                EnvEntry::AssigningWrite(reason),
+                            );
+                        }
+                        None if type_only => self.binding_type_identifier(id)?,
+                        None => self
+                            .pattern_identifier(Some(flow_parser::ast::VariableKind::Const), id)?,
                     }
                 }
             }
@@ -14022,6 +14068,7 @@ pub struct NameResolverResult {
     pub pred_func_map: FlowRedBlackTreeMap<ALoc, env_api::PredFuncInfo<ALoc>>,
     pub interface_merge_conflicts: FlowOrdMap<ALoc, Vec<ALoc>>,
     pub declare_class_interface_merge_conflicts: FlowOrdMap<ALoc, Vec<ALoc>>,
+    pub namespace_merge_conflicts: FlowOrdMap<ALoc, Vec<ALoc>>,
     pub invalid_type_param_default_locs: FlowOrdSet<ALoc>,
     pub cyclic_type_param_locs: FlowOrdSet<ALoc>,
     pub recursive_type_param_locs: FlowOrdSet<ALoc>,
@@ -14048,6 +14095,7 @@ impl NameResolverResult {
             pred_func_map: self.pred_func_map,
             interface_merge_conflicts: self.interface_merge_conflicts,
             declare_class_interface_merge_conflicts: self.declare_class_interface_merge_conflicts,
+            namespace_merge_conflicts: self.namespace_merge_conflicts,
             invalid_type_param_default_locs: Rc::new(self.invalid_type_param_default_locs),
             cyclic_type_param_locs: Rc::new(self.cyclic_type_param_locs),
             recursive_type_param_locs: Rc::new(self.recursive_type_param_locs),
@@ -14182,6 +14230,7 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
     let interface_merge_conflicts = env_walk.interface_merge_conflicts();
     let declare_class_interface_merge_conflicts =
         env_walk.declare_class_interface_merge_conflicts();
+    let namespace_merge_conflicts = env_walk.namespace_merge_conflicts();
     let invalid_type_param_default_locs = env_walk.env_state.invalid_type_param_default_locs.dupe();
     let cyclic_type_param_locs = env_walk.env_state.cyclic_type_param_locs.dupe();
     let recursive_type_param_locs = env_walk.env_state.recursive_type_param_locs.dupe();
@@ -14207,6 +14256,7 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
             pred_func_map,
             interface_merge_conflicts,
             declare_class_interface_merge_conflicts,
+            namespace_merge_conflicts,
             invalid_type_param_default_locs,
             cyclic_type_param_locs,
             recursive_type_param_locs,

@@ -1,0 +1,51 @@
+Error ------------------------------------------------------------------------------------------ flow_namespaces.js:5:19
+
+Cannot declare `N` [1] because the name is already bound. [name-already-bound]
+
+   flow_namespaces.js:5:19
+   5| declare namespace N { // ERROR
+                        ^
+
+References:
+   flow_namespaces.js:2:19
+   2| declare namespace N {
+                        ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:7:1
+
+Cannot cast `path.sep` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:7:1
+    7| path.sep as number; // ERROR
+       ^^^^^^^^
+
+References:
+   lib/modules.d.ts:15:20
+   15|         const sep: string;
+                          ^^^^^^ [1]
+   test.js:7:13
+    7| path.sep as number; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:8:1
+
+Cannot cast `path.posix.parse(...)` to `number` because `path.ParsedPath` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:8:1
+   8| path.posix.parse('') as number; // ERROR
+      ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:7:39
+   7|         function parse(path: string): ParsedPath;
+                                            ^^^^^^^^^^ [1]
+   test.js:8:25
+   8| path.posix.parse('') as number; // ERROR
+                              ^^^^^^ [2]
+
+
+
+Found 3 errors

@@ -4138,13 +4138,15 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
         key.loc.dupe(),
         def,
     );
-    // An interface or a declared class reads the `extends` of the interfaces merged into it.
+    // An interface or a declared class reads the `extends` of the interfaces merged into it, and a
+    // namespace reads the namespaces merged into it.
     if key.def_loc_type == DefLocType::OrdinaryNameLoc {
         for merged_loc in env
             .interface_merge_conflicts
             .get(&key.loc)
             .into_iter()
             .chain(env.declare_class_interface_merge_conflicts.get(&key.loc))
+            .chain(env.namespace_merge_conflicts.get(&key.loc))
             .flatten()
         {
             let merged_key = EnvKey::new(DefLocType::OrdinaryNameLoc, merged_loc.dupe());

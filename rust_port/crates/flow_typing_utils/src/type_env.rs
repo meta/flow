@@ -690,11 +690,33 @@ pub fn local_namespace_member_classlike_binding_kind_at_loc<'cx>(
         return None;
     };
     let (member, namespaces) = path.split_last()?;
-    let members_of = |key: &EnvKey<ALoc>| match env.name_defs.get(key) {
-        Some((NameDef::DeclaredNamespace(_, namespace), ..)) => Some(
-            collect_declared_namespace_members(&namespace.body.1.body, &env.var_info),
-        ),
+    let namespace_of = |key: &EnvKey<ALoc>| match env.name_defs.get(key) {
+        Some((NameDef::DeclaredNamespace(_, namespace), ..)) => Some(namespace),
         _ => None,
+    };
+    // A namespace also has the members of the namespaces merged into it.
+    let members_of = |key: &EnvKey<ALoc>| {
+        let namespace = namespace_of(key)?;
+        let merged = (env
+            .var_info
+            .namespace_merge_conflicts
+            .get(&key.loc)
+            .into_iter()
+            .flatten())
+        .filter_map(|loc| namespace_of(&EnvKey::new(DefLocType::OrdinaryNameLoc, loc.dupe())));
+        let (mut values, mut types) =
+            collect_declared_namespace_members(&namespace.body.1.body, &env.var_info);
+        for namespace in merged {
+            let (merged_values, merged_types) =
+                collect_declared_namespace_members(&namespace.body.1.body, &env.var_info);
+            for (name, key) in merged_values {
+                values.entry(name).or_insert(key);
+            }
+            for (name, key) in merged_types {
+                types.entry(name).or_insert(key);
+            }
+        }
+        Some((values, types))
     };
     let mut namespace_key = EnvKey::new(DefLocType::OrdinaryNameLoc, def_loc.dupe());
     for name in namespaces {
