@@ -2623,6 +2623,21 @@ fn resolve_with_env<'cx, A>(
                     statics_t,
                 );
             }
+            // Like TypeScript, the properties of a function declared in TypeScript are its
+            // statics, such as the members of a namespace merged with it.
+            DefTInner::FunT(statics_t, funtype)
+                if funtype.strictness_kind.is_typescript_loose() =>
+            {
+                return recurse(
+                    cx,
+                    env,
+                    use_op,
+                    reason,
+                    object::ResolveTool::Resolve(resolve_tool.clone()),
+                    tool,
+                    statics_t.dupe(),
+                );
+            }
             // `null` and `void` should pass through Partial, Required, $Exact,
             // since we would like e.g. Partial<?Foo> to be equivalent to ?Partial<Foo>
             DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT

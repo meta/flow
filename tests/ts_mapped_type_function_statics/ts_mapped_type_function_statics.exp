@@ -1,0 +1,52 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:11:8
+
+Cannot get `picked.strict` because property `strict` is missing in `Assert` [1]. [prop-missing]
+
+   test.js:11:8
+   11| picked.strict; // ERROR
+              ^^^^^^
+
+References:
+   test.js:3:23
+    3| declare const picked: Assert;
+                             ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:12:1
+
+Cannot cast `readonlyAssert.strict` to `string` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:12:1
+   12| readonlyAssert.strict as string; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:8:23
+    8|         const strict: boolean;
+                             ^^^^^^^ [1]
+   test.js:12:26
+   12| readonlyAssert.strict as string; // ERROR
+                                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast `partialAssert.strict` to `boolean` because `undefined` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   test.js:13:1
+   13| partialAssert.strict as boolean; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:8:15
+    8|         const strict: boolean;
+                     ^^^^^^ [1]
+   test.js:13:25
+   13| partialAssert.strict as boolean; // ERROR
+                               ^^^^^^^ [2]
+
+
+
+Found 3 errors
