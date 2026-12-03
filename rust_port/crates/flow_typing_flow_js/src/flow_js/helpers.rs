@@ -397,7 +397,7 @@ pub(super) fn perform_lookup_action<'cx>(
     Ok(())
 }
 
-pub(super) fn mk_react_dro<'cx>(
+pub(crate) fn mk_react_dro<'cx>(
     _cx: &mut Context<'cx>,
     use_op: UseOp,
     dro: ReactDro,

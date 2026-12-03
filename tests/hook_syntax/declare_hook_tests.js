@@ -86,3 +86,11 @@ hook useC() {
   declare hook useReturn(): NonTransitive<''>;
   useReturn as hook () => NonTransitive<string>; // ok: ReactDRO is applied at calling time, so it won't force unwrap the TypeAppT
 }
+
+declare hook useCustoms(): Array<{a: number}>;
+declare function first<T>(xs: Iterable<T>): T;
+
+hook useFirst() {
+  const ws = useCustoms();
+  first(ws).a = 100; // Error, the element is not writable
+}

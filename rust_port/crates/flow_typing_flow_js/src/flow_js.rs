@@ -226,6 +226,7 @@ mod eval_helpers;
 mod get_prop_helpers;
 pub(crate) use get_prop_helpers::prop_typo_suggestion_for_name;
 mod helpers;
+pub(crate) use helpers::mk_react_dro;
 mod inheritance_helpers;
 mod instantiation_helpers;
 mod multi_arg_helpers;

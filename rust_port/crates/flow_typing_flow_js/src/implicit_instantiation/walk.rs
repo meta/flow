@@ -2448,8 +2448,9 @@ impl<'e> Walker<'e> {
             }
             (DefTInner::ArrT(la), DefTInner::ArrT(ua)) => self.walk_arr(cx, la, ua),
             // An array flows to an instance through its builtin class, as in subtyping.
-            (DefTInner::ArrT(la), DefTInner::InstanceT(_)) => {
-                let instance = self.array_instance(cx, l, la);
+            (DefTInner::ArrT(la), DefTInner::InstanceT(ui)) => {
+                let structural = matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. });
+                let instance = self.array_instance(cx, l, la, structural);
                 self.walk(cx, &instance, u)
             }
             // An instance flows to an array type if its class extends the builtin one, and never
@@ -2457,7 +2458,7 @@ impl<'e> Walker<'e> {
             (DefTInner::InstanceT(_), DefTInner::ArrT(ua)) => match ua.deref() {
                 ArrType::TupleAT(_) => Ok(()),
                 _ => {
-                    let instance = self.array_instance(cx, u, ua);
+                    let instance = self.array_instance(cx, u, ua, false);
                     self.walk(cx, l, &instance)
                 }
             },
@@ -2571,7 +2572,7 @@ impl<'e> Walker<'e> {
             }
             // An array flows to an object type through its builtin class.
             (DefTInner::ArrT(la), DefTInner::ObjT(_)) => {
-                let instance = self.array_instance(cx, l, la);
+                let instance = self.array_instance(cx, l, la, true);
                 self.walk(cx, &instance, u)
             }
             (DefTInner::RendersT(_), _) | (_, DefTInner::RendersT(_)) => {
@@ -3643,12 +3644,27 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// The builtin class an array type stands for in structural and nominal checks.
-    fn array_instance<'cx>(&self, cx: &mut Context<'cx>, t: &Type, a: &ArrType) -> Type {
-        let (name, elem) = match a {
-            ArrType::ArrayAT(a) => ("Array", a.elem_t.dupe()),
-            ArrType::TupleAT(a) => ("ReadonlyArray", a.elem_t.dupe()),
-            ArrType::ROArrayAT(a) => ("ReadonlyArray", a.elem_t.dupe()),
+    /// The builtin class an array type stands for in structural and nominal checks. A structural
+    /// check reads the members of a deeply read-only array from `ReadonlyArray` with deeply
+    /// read-only elements, as a lookup on the array does.
+    fn array_instance<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        a: &ArrType,
+        structural: bool,
+    ) -> Type {
+        let (name, elem, react_dro) = match a {
+            ArrType::ArrayAT(a) => ("Array", a.elem_t.dupe(), &a.react_dro),
+            ArrType::TupleAT(a) => ("ReadonlyArray", a.elem_t.dupe(), &a.react_dro),
+            ArrType::ROArrayAT(a) => ("ReadonlyArray", a.elem_t.dupe(), &a.react_dro),
+        };
+        let (name, elem) = match react_dro {
+            Some(dro) if structural => (
+                "ReadonlyArray",
+                crate::flow_js::mk_react_dro(cx, unknown_use(), dro.clone(), elem),
+            ),
+            _ => (name, elem),
         };
         let reason = type_util::reason_of_t(t).dupe();
         FlowJs::get_builtin_typeapp_with_env(cx, self.env, &reason, None, name, vec![elem])

@@ -294,6 +294,24 @@ References:
                                 ^ [1]
 
 
+Error -------------------------------------------------------------------------------------- declare_hook_tests.js:95:13
+
+Cannot assign `100` to `first(...).a` because property `a` is not writable. [react-rule-hook-mutation]
+
+The return value of a React hook [1] cannot be written to.
+(https://react.dev/reference/rules/components-and-hooks-must-be-pure#return-values-and-arguments-to-hooks-are-immutable)
+.
+
+   declare_hook_tests.js:95:13
+   95|   first(ws).a = 100; // Error, the element is not writable
+                   ^
+
+References:
+   declare_hook_tests.js:90:24
+   90| declare hook useCustoms(): Array<{a: number}>;
+                              ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------------------- exp.js:5:1
 
 Cannot cast `useFoo()` to `empty` because `[number]` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -2857,4 +2875,4 @@ References:
 
 
 
-Found 185 errors
+Found 186 errors
