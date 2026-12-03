@@ -4978,10 +4978,23 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         let namespace_names: BTreeSet<FlowSmolStr> = stmts
             .iter()
             .filter_map(|stmt| {
-                if let StatementInner::DeclareNamespace { inner, .. } = stmt.deref() {
-                    if let ast::statement::declare_namespace::Id::Local(id) = &inner.id {
-                        return Some(id.name.dupe());
-                    }
+                let namespace = match stmt.deref() {
+                    StatementInner::DeclareNamespace { inner, .. } => inner.as_ref(),
+                    StatementInner::DeclareExportDeclaration { inner, .. } => match &inner
+                        .declaration
+                    {
+                        Some(
+                            ast::statement::declare_export_declaration::Declaration::Namespace {
+                                declaration,
+                                ..
+                            },
+                        ) => declaration.as_ref(),
+                        _ => return None,
+                    },
+                    _ => return None,
+                };
+                if let ast::statement::declare_namespace::Id::Local(id) = &namespace.id {
+                    return Some(id.name.dupe());
                 }
                 None
             })
@@ -5023,6 +5036,23 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         None
                     }
                 }
+                StatementInner::DeclareExportDeclaration { inner, .. }
+                    if inner.default.is_none() =>
+                {
+                    match &inner.declaration {
+                        Some(ast::statement::declare_export_declaration::Declaration::Class {
+                            declaration,
+                            ..
+                        }) => Some(declaration.id.name.dupe()),
+                        Some(
+                            ast::statement::declare_export_declaration::Declaration::Function {
+                                declaration,
+                                ..
+                            },
+                        ) => declaration.id.as_ref().map(|id| id.name.dupe()),
+                        _ => None,
+                    }
+                }
                 _ => None,
             }
         }
@@ -5030,6 +5060,57 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             .iter()
             .filter_map(|stmt| name_of_decl(stmt.deref()))
             .collect();
+
+        // In a declaration, `export function f(): T;`, `export class C {}` and
+        // `export namespace N {}` merge like `declare function`, `declare class` and
+        // `declare namespace`.
+        fn merged_declare_export(
+            stmt: &StatementInner<ALoc, ALoc>,
+            namespace_names: &BTreeSet<FlowSmolStr>,
+            function_or_class_names: &BTreeSet<FlowSmolStr>,
+        ) -> Option<Statement<ALoc, ALoc>> {
+            use ast::statement::declare_export_declaration::Declaration;
+            let StatementInner::DeclareExportDeclaration { inner, .. } = stmt else {
+                return None;
+            };
+            if inner.default.is_some() {
+                return None;
+            }
+            match inner.declaration.as_ref()? {
+                Declaration::Function { loc, declaration }
+                    if declaration
+                        .id
+                        .as_ref()
+                        .is_some_and(|id| namespace_names.contains(&id.name)) =>
+                {
+                    Some(Statement::new(StatementInner::DeclareFunction {
+                        loc: loc.dupe(),
+                        inner: declaration.dupe(),
+                    }))
+                }
+                Declaration::Class { loc, declaration }
+                    if namespace_names.contains(&declaration.id.name) =>
+                {
+                    Some(Statement::new(StatementInner::DeclareClass {
+                        loc: loc.dupe(),
+                        inner: declaration.dupe(),
+                    }))
+                }
+                Declaration::Namespace { loc, declaration }
+                    if matches!(
+                        &declaration.id,
+                        ast::statement::declare_namespace::Id::Local(id)
+                            if function_or_class_names.contains(&id.name)
+                    ) =>
+                {
+                    Some(Statement::new(StatementInner::DeclareNamespace {
+                        loc: loc.dupe(),
+                        inner: Arc::new(declaration.as_ref().clone()),
+                    }))
+                }
+                _ => None,
+            }
+        }
 
         enum DeferredVisit {
             FunctionDecl {
@@ -5137,6 +5218,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         }
 
         for stmt in stmts.iter() {
+            let merged = merged_declare_export(stmt, &namespace_names, &function_or_class_names);
+            let stmt = merged.as_ref().unwrap_or(stmt);
             // f.a = <e>;
             if let Some((assign_loc, member_loc, left, obj_id, prop_id, init)) =
                 extract_func_static_assign(stmt)

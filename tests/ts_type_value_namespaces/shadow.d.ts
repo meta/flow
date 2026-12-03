@@ -27,8 +27,7 @@ type Base = number;
 declare const Base: typeof BaseImpl;
 export declare class Derived extends Base {}
 
-// A function merged with a namespace names its types. Flow does not read the nested namespace
-// `inner` here yet (prop-missing), as before this change; importers agree with this file.
+// A function merged with a namespace names its types.
 export declare function fm(): void;
 export declare namespace fm {
   namespace inner {

@@ -1,0 +1,65 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:11:1
+
+Cannot cast `f[format.custom]()` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:11:1
+   11| f[format.custom]() as number; // ERROR
+       ^^^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:7:24
+    7|     [format.custom](): string;
+                              ^^^^^^ [1]
+   test.js:11:23
+   11| f[format.custom]() as number; // ERROR
+                             ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast empty string to `Size` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:13:1
+   13| '' as Size; // ERROR
+       ^^ [1]
+
+References:
+   test.js:13:7
+   13| '' as Size; // ERROR
+             ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:17:1
+
+Cannot cast `l[localFormat.custom]()` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:17:1
+   17| l[localFormat.custom]() as number; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   exporter.ts:6:22
+    6|   [format.custom](): string;
+                            ^^^^^^ [1]
+   test.js:17:28
+   17| l[localFormat.custom]() as number; // ERROR
+                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:19:1
+
+Cannot cast empty string to `LocalSize` because `""` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:19:1
+   19| '' as LocalSize; // ERROR
+       ^^ [1]
+
+References:
+   test.js:19:7
+   19| '' as LocalSize; // ERROR
+             ^^^^^^^^^ [2]
+
+
+
+Found 4 errors

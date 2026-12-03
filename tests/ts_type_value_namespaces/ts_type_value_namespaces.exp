@@ -74,29 +74,6 @@ References:
                                    ^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ shadow.d.ts:39:22
-
-Cannot get `fm.inner` because property `inner` is missing in `{...}` [1]. [prop-missing]
-
-   shadow.d.ts:39:22
-   39| export type FmT = fm.inner.T;
-                            ^^^^^
-
-References:
-   shadow.d.ts:32:27
-   32| export declare function fm(): void;
-                                 ^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------ shadow.d.ts:39:19
-
-Cannot use `T` as a type because it is an `any`-typed value. Type `T` properly, so it is no longer `any`-typed, to use
-it as an annotation. [value-as-type]
-
-   39| export type FmT = fm.inner.T;
-                         ^^^^^^^^^^
-
-
 Error ------------------------------------------------------------------------------------------------------ test.js:7:1
 
 Cannot cast `1` to `T` because `1` [1] is incompatible with `Foo` [2]. [incompatible-type]
@@ -234,4 +211,4 @@ References:
 
 
 
-Found 17 errors
+Found 15 errors
