@@ -2970,7 +2970,9 @@ pub(super) fn type_app_variance_check<'cx>(
                         None if strictness_kind.is_typescript_loose() => {
                             // TS treats unannotated tparam slots as covariant in instantiation,
                             // not invariant. Match that by doing a covariant subtype check in .ts
-                            // instead of unification. An explicit `in out` stays invariant.
+                            // instead of unification. An explicit `in out` stays invariant. The
+                            // slots of a TypeScript alias only get here when they occur
+                            // covariantly in it (`check_polarity::ts_alias_noncovariant_type_params`).
                             rec_flow(
                                 cx,
                                 env,

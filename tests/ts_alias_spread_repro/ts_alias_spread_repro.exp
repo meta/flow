@@ -1,16 +1,18 @@
-Error ----------------------------------------------------------------------------------------------------- test.js:5:34
+Error ----------------------------------------------------------------------------------------------------- test.js:6:37
 
-Cannot assign `emoji` to `text` because in type argument `T1` [1]: property `text` is missing in
-`{className: string}` [2] but exists in `{text: string}` [3]. [incompatible-type]
+Cannot assign `text` to `emoji2` because: [incompatible-type]
+ - Either property `className` is missing in `{type: {type: string}["type"]}` [1] but exists in
+   `{className: string}` [2].
+ - Or property `className` is missing in `{text: string}` [3] but exists in `{className: string}` [2].
 
-   test.js:5:34
-   5| const text: SerializedTextNode = emoji; // tsc: ok
-                                       ^^^^^
+   test.js:6:37
+   6| const emoji2: SerializedEmojiNode = text; // tsc: error
+                                          ^^^^
 
 References:
-   lib.d.ts:1:20
+   lib.d.ts:1:30
    1| export type Spread<T1, T2> = Omit<T2, keyof T1> & T1;
-                         ^^ [1]
+                                   ^^^^^^^^^^^^^^^^^^ [1]
    lib.d.ts:4:42
    4| export type SerializedEmojiNode = Spread<{className: string}, SerializedTextNode>;
                                                ^^^^^^^^^^^^^^^^^^^ [2]
@@ -19,5 +21,228 @@ References:
                                               ^^^^^^^^^^^^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:6:37
 
-Found 1 error
+Cannot assign `text` to `emoji2` because: [incompatible-type]
+ - Either property `text` is missing in `{type: {type: string}["type"]}` [1] but exists in
+   `{text: (Omit<{type: string}, keyof {text: string}> & {text: string})["text"], type: (Omit<{type: str...` [1].
+ - Or property `type` is missing in `{text: string}` [2] but exists in
+   `{text: (Omit<{type: string}, keyof {text: string}> & {text: string})["text"], type: (Omit<{type: str...` [1].
+
+   test.js:6:37
+   6| const emoji2: SerializedEmojiNode = text; // tsc: error
+                                          ^^^^
+
+References:
+   lib.d.ts:1:30
+   1| export type Spread<T1, T2> = Omit<T2, keyof T1> & T1;
+                                   ^^^^^^^^^^^^^^^^^^ [1]
+   lib.d.ts:3:41
+   3| export type SerializedTextNode = Spread<{text: string}, {type: string}>;
+                                              ^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:12:40
+
+Cannot assign `cb` to `cb2` because: [incompatible-type]
+ - Either in the first parameter: `string` [1] is incompatible with `number` [2].
+ - Or `(x: string) => void` [3] is incompatible with `null` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:12:40
+   12| const cb2: Callback<string | number> = cb; // tsc: error
+                                              ^^
+
+References:
+   test.js:11:28
+   11| declare const cb: Callback<string>;
+                                  ^^^^^^ [1]
+   test.js:12:30
+   12| const cb2: Callback<string | number> = cb; // tsc: error
+                                    ^^^^^^ [2]
+   test.js:11:19
+   11| declare const cb: Callback<string>;
+                         ^^^^^^^^^^^^^^^^ [3]
+   lib.d.ts:6:46
+    6| export type Callback<T> = ((x: T) => void) | null;
+                                                    ^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:15:34
+
+Cannot assign `fn` to `fn2` because in the first parameter: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:15:34
+   15| const fn2: Fn<string | number> = fn; // tsc: error
+                                        ^^
+
+References:
+   test.js:14:22
+   14| declare const fn: Fn<string>;
+                            ^^^^^^ [1]
+   test.js:15:24
+   15| const fn2: Fn<string | number> = fn; // tsc: error
+                              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:19:27
+
+Cannot assign `box` to `box3` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+[incompatible-type]
+
+   test.js:19:27
+   19| const box3: Box<number> = box; // tsc: error
+                                 ^^^
+
+References:
+   lib.d.ts:8:17
+    8| export type Box<T> = {v: T};
+                       ^ [1]
+   test.js:17:24
+   17| declare const box: Box<string>;
+                              ^^^^^^ [2]
+   test.js:19:17
+   19| const box3: Box<number> = box; // tsc: error
+                       ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:22:27
+
+Cannot assign `m` to `m3` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+[incompatible-type]
+
+   test.js:22:27
+   22| const m3: Maybe<number> = m; // tsc: error
+                                 ^
+
+References:
+   lib.d.ts:9:19
+    9| export type Maybe<T> = T | null | undefined;
+                         ^ [1]
+   test.js:20:24
+   20| declare const m: Maybe<string>;
+                              ^^^^^^ [2]
+   test.js:22:17
+   22| const m3: Maybe<number> = m; // tsc: error
+                       ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:25:42
+
+Cannot assign `w` to `w3` because in type argument `T` [1] > property `a`: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   test.js:25:42
+   25| const w3: WithId<{readonly a: number}> = w; // tsc: error
+                                                ^
+
+References:
+   lib.d.ts:10:20
+   10| export type WithId<T> = T & {id: string};
+                          ^ [1]
+   test.js:23:38
+   23| declare const w: WithId<{readonly a: string}>;
+                                            ^^^^^^ [2]
+   test.js:25:31
+   25| const w3: WithId<{readonly a: number}> = w; // tsc: error
+                                     ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:27:47
+
+Cannot assign `k` to `k2` because in type argument `T` [1]: property `b` is missing in `{a: string}` [2] but exists in
+`{a: string, b: string}` [3]. [incompatible-type]
+
+   test.js:27:47
+   27| const k2: KeyOrNull<{a: string, b: string}> = k; // tsc: ok; known gap: the polarity checker takes `keyof T` to be covariant in `T`
+                                                     ^
+
+References:
+   lib.d.ts:11:23
+   11| export type KeyOrNull<T> = keyof T | null;
+                             ^ [1]
+   test.js:26:28
+   26| declare const k: KeyOrNull<{a: string}>;
+                                  ^^^^^^^^^^^ [2]
+   test.js:27:21
+   27| const k2: KeyOrNull<{a: string, b: string}> = k; // tsc: ok; known gap: the polarity checker takes `keyof T` to be covariant in `T`
+                           ^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:34:31
+
+Cannot assign `chain` to `chain2` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+[incompatible-type]
+
+   test.js:34:31
+   34| const chain2: Chain<number> = chain; // tsc: error
+                                     ^^^^^
+
+References:
+   lib.d.ts:13:19
+   13| export type Chain<T> = {value: T} & {next: Chain<{value: T}>};
+                         ^ [1]
+   test.js:33:28
+   33| declare const chain: Chain<string>;
+                                  ^^^^^^ [2]
+   test.js:34:21
+   34| const chain2: Chain<number> = chain; // tsc: error
+                           ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:47:38
+
+Cannot assign `ping` to `ping2` because in property `f` > the first parameter: `string` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   test.js:47:38
+   47| const ping2: Ping<string | number> = ping; // tsc: error
+                                            ^^^^
+
+References:
+   test.js:46:26
+   46| declare const ping: Ping<string>;
+                                ^^^^^^ [1]
+   test.js:47:28
+   47| const ping2: Ping<string | number> = ping; // tsc: error
+                                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:56:39
+
+Cannot assign `model(...)` to `model1` because in property `get` > the return value: `0` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   test.js:56:39
+   56| const model1: Model<string, string> = model(0, ''); // tsc: error
+                                             ^^^^^^^^^^^^
+
+References:
+   test.js:56:45
+   56| const model1: Model<string, string> = model(0, ''); // tsc: error
+                                                   ^ [1]
+   test.js:56:21
+   56| const model1: Model<string, string> = model(0, ''); // tsc: error
+                           ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:63:7
+
+Cannot call `WithX` with object literal bound to `p` because property `b` is missing in object literal [1] but exists in
+`{b: {a: string, b: number}["b"]}` [2]. [incompatible-type]
+
+   test.js:63:7
+   63| WithX({}); // tsc: error
+             ^^ [1]
+
+References:
+   lib.d.ts:34:8
+   34| ): (p: HOCProps<TProps, TKeys>) => void;
+              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 12 errors

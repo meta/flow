@@ -26,6 +26,7 @@ use flow_typing_errors::error_message::EnumMemberAccess;
 use flow_typing_errors::error_message::EnumModificationData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
+use flow_typing_flow_common::concrete_type_eq;
 use flow_typing_flow_common::flow_js_utils::get_prop_t_kit::IndexerFallbackMode;
 use flow_typing_flow_common::flow_js_utils::instantiation_kit::TypeArgCheck;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -107,6 +108,7 @@ use super::inheritance_helpers::*;
 use super::instantiation_helpers::*;
 use super::multi_arg_helpers::*;
 use super::*;
+use crate::check_polarity;
 use crate::default_resolve;
 use crate::implicit_instantiation;
 use crate::object_kit;
@@ -2375,11 +2377,13 @@ fn __flow_impl<'cx>(
         }
         // When we have concretized the c for our lower bound TypeAppT then we can
         // finally run our TypeAppT ~> TypeAppT logic. If we have referentially the
-        // same PolyT for each TypeAppT (checked in the match guard) then we want to
-        // check the type arguments only, by the variance of the type parameters under
-        // the strictness that the applications produce. If we do not have the same
-        // PolyT for each TypeAppT then we want to expand our TypeAppTs and compare
-        // the expanded results.
+        // same PolyT for each TypeAppT then we want to check the type arguments only,
+        // by the variance of the type parameters under the strictness that the
+        // applications produce, as long as those are the variances of the PolyT: a
+        // TypeScript alias is only covariant in a type parameter that declares no
+        // variance if the parameter occurs covariantly in it. Applications with the
+        // same type arguments are the same type whatever the variances. Otherwise we
+        // want to expand our TypeAppTs and compare the expanded results.
         //
         // If the lower bound's c is not a PolyT then we will fall down to an
         // incompatible use error.
@@ -2389,74 +2393,18 @@ fn __flow_impl<'cx>(
         (
             DefT(
                 _,
-                deref!(PolyT(deref!(PolyTData {
-                    tparams_loc,
-                    tparams,
-                    id: id1,
-                    t_out,
-                    strictness_kind: lower_strictness_kind,
-                    ..
-                }))),
-            ),
-            ConcretizeTypeAppsT(
-                use_op,
-                deref!((ts1, fv1, _, r1, s1)),
-                deref!((
-                    deref!(DefT(
-                        _,
-                        deref!(PolyT(deref!(PolyTData {
-                            id: id2,
-                            strictness_kind: upper_strictness_kind,
+                deref!(
+                    PolyT(
+                        poly1 @ deref!(PolyTData {
+                            tparams_loc: tparams_loc1,
+                            tparams: xs1,
+                            t_out: t1,
+                            id: id1,
+                            strictness_kind: lower_strictness_kind,
                             ..
-                        })))
-                    )),
-                    ts2,
-                    fv2,
-                    _,
-                    r2,
-                    s2,
-                )),
-                false,
-            ),
-        ) if id1 == id2
-            && ts1.len() == ts2.len()
-            && !flow_js_utils::wraps_utility_type(cx, t_out)
-            && fv1 == fv2 =>
-        {
-            let targs: Vec<_> = ts1
-                .iter()
-                .zip(ts2.iter())
-                .map(|(t1, t2)| (t1.dupe(), t2.dupe()))
-                .collect();
-            let lower_strictness_kind =
-                type_subst::type_app_join(t_out, *s1).join(*lower_strictness_kind);
-            let upper_strictness_kind =
-                type_subst::type_app_join(t_out, *s2).join(*upper_strictness_kind);
-            type_app_variance_check(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                r1,
-                r2,
-                targs,
-                tparams_loc.dupe(),
-                &Vec1::try_from_vec(tparams.to_vec()).unwrap(),
-                lower_strictness_kind.join(upper_strictness_kind),
-            )?;
-        }
-        // This is the case which implements the expansion for our
-        // TypeAppT ~> TypeAppT when the two PolyTs are unequal.
-        (
-            DefT(
-                _,
-                deref!(PolyT(deref!(PolyTData {
-                    tparams_loc: tparams_loc1,
-                    tparams: xs1,
-                    t_out: t1,
-                    id: id1,
-                    ..
-                }))),
+                        }),
+                    )
+                ),
             ),
             ConcretizeTypeAppsT(
                 use_op,
@@ -2469,6 +2417,7 @@ fn __flow_impl<'cx>(
                             tparams: xs2,
                             t_out: t2,
                             id: id2,
+                            strictness_kind: upper_strictness_kind,
                             ..
                         })))
                     )),
@@ -2481,46 +2430,79 @@ fn __flow_impl<'cx>(
                 false,
             ),
         ) => {
-            let (op1_eff, op2_eff) = match root_of_use_op(use_op) {
-                RootUseOp::UnknownUse => (op1.dupe(), op2.dupe()),
-                _ => (use_op.dupe(), use_op.dupe()),
-            };
-            let t1_inst = mk_typeapp_instance_of_poly(
-                cx,
-                env,
-                trace,
-                op2_eff,
-                r2,
-                r1,
-                *fv1,
-                id1.dupe(),
-                tparams_loc1.dupe(),
-                Vec1::try_from_vec(xs1.to_vec()).unwrap(),
-                t1,
-                ts1.dupe(),
-                *s1,
-            )?;
-            let t2_inst = mk_typeapp_instance_of_poly(
-                cx,
-                env,
-                trace,
-                op1_eff,
-                r1,
-                r2,
-                *fv2,
-                id2.dupe(),
-                tparams_loc2.dupe(),
-                Vec1::try_from_vec(xs2.to_vec()).unwrap(),
-                t2,
-                ts2.dupe(),
-                *s2,
-            )?;
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (&t1_inst, &UseT::new(UseT(use_op.dupe(), t2_inst))),
-            )?;
+            if id1 == id2
+                && ts1.len() == ts2.len()
+                && !flow_js_utils::wraps_utility_type(cx, t1)
+                && fv1 == fv2
+                && (check_polarity::ts_alias_noncovariant_type_params(cx, poly1)?.is_empty()
+                    || ts1
+                        .iter()
+                        .zip(ts2.iter())
+                        .all(|(a, b)| concrete_type_eq::eq_with_env(cx, env, a, b)))
+            {
+                let targs: Vec<_> = ts1
+                    .iter()
+                    .zip(ts2.iter())
+                    .map(|(t1, t2)| (t1.dupe(), t2.dupe()))
+                    .collect();
+                let lower_strictness_kind =
+                    type_subst::type_app_join(t1, *s1).join(*lower_strictness_kind);
+                let upper_strictness_kind =
+                    type_subst::type_app_join(t1, *s2).join(*upper_strictness_kind);
+                type_app_variance_check(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    r1,
+                    r2,
+                    targs,
+                    tparams_loc1.dupe(),
+                    &Vec1::try_from_vec(xs1.to_vec()).unwrap(),
+                    lower_strictness_kind.join(upper_strictness_kind),
+                )?;
+            } else {
+                let (op1_eff, op2_eff) = match root_of_use_op(use_op) {
+                    RootUseOp::UnknownUse => (op1.dupe(), op2.dupe()),
+                    _ => (use_op.dupe(), use_op.dupe()),
+                };
+                let t1_inst = mk_typeapp_instance_of_poly(
+                    cx,
+                    env,
+                    trace,
+                    op2_eff,
+                    r2,
+                    r1,
+                    *fv1,
+                    id1.dupe(),
+                    tparams_loc1.dupe(),
+                    Vec1::try_from_vec(xs1.to_vec()).unwrap(),
+                    t1,
+                    ts1.dupe(),
+                    *s1,
+                )?;
+                let t2_inst = mk_typeapp_instance_of_poly(
+                    cx,
+                    env,
+                    trace,
+                    op1_eff,
+                    r1,
+                    r2,
+                    *fv2,
+                    id2.dupe(),
+                    tparams_loc2.dupe(),
+                    Vec1::try_from_vec(xs2.to_vec()).unwrap(),
+                    t2,
+                    ts2.dupe(),
+                    *s2,
+                )?;
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (&t1_inst, &UseT::new(UseT(use_op.dupe(), t2_inst))),
+                )?;
+            }
         }
         (
             TypeAppT(

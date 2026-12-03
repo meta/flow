@@ -82,6 +82,7 @@ use flow_typing_type::type_::property;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::*;
+use crate::check_polarity;
 
 const MAX_DEPTH: u32 = 32;
 
@@ -2089,10 +2090,13 @@ impl<'e> Walker<'e> {
                 // Applications of the same alias or class are compared argument by argument
                 // when they write as many arguments, as subtyping does (`ConcretizeTypeAppsT`);
                 // otherwise by their expansions, where a default stands in for an argument left
-                // out.
+                // out. TypeScript infers from the arguments of two applications of the same alias
+                // at the variance it measures, even when subtyping relates them by their
+                // expansions.
                 if a.targs.len() == b.targs.len()
                     && let Some(polarities) = self.same_typeapp(cx, &a.type_, &b.type_)
                 {
+                    let polarities = self.measured_polarities(cx, &a.type_, polarities)?;
                     let ltargs = self.full_targs(cx, &a.type_, &a.targs);
                     let utargs = self.full_targs(cx, &b.type_, &b.targs);
                     let pairs: Vec<(Type, Type, Polarity)> = ltargs
@@ -5542,6 +5546,37 @@ impl<'e> Walker<'e> {
             },
             _ => None,
         }
+    }
+
+    /// `polarities`, the variances of the type parameters of `c`, except that a type parameter of
+    /// a TypeScript alias that declares no variance and occurs other than covariantly in it is
+    /// invariant.
+    fn measured_polarities<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        c: &Type,
+        polarities: Vec<Polarity>,
+    ) -> Result<Vec<Polarity>, FlowJsException> {
+        let c = self.resolve(cx, c);
+        let TypeInner::DefT(_, d) = c.deref() else {
+            return Ok(polarities);
+        };
+        let DefTInner::PolyT(poly) = d.deref() else {
+            return Ok(polarities);
+        };
+        let noncovariant = check_polarity::ts_alias_noncovariant_type_params(cx, poly)?;
+        Ok(poly
+            .tparams
+            .iter()
+            .zip(polarities)
+            .map(|(tp, p)| {
+                if noncovariant.contains(&tp.name) {
+                    Polarity::Neutral
+                } else {
+                    p
+                }
+            })
+            .collect())
     }
 
     /// The properties of an intersection of objects and instances, each from the first member that

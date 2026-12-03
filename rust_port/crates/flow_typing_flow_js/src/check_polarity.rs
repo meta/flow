@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
@@ -49,6 +50,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::TypeParamInner;
 use flow_typing_type::type_::TypeStrictnessKind;
+use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::eval;
@@ -56,6 +58,7 @@ use flow_typing_type::type_util::reason_of_t;
 
 use crate::distribute_union_intersection;
 use crate::flow_js::FlowJs;
+use crate::speculation_kit;
 
 pub fn check_polarity<'cx>(
     cx: &mut Context<'cx>,
@@ -63,7 +66,83 @@ pub fn check_polarity<'cx>(
     polarity: Polarity,
     t: &Type,
 ) -> Result<(), FlowJsException> {
+    if flow_common::files::has_ts_ext(cx.file()) {
+        return Ok(());
+    }
     check_polarity_with_env(cx, &FlowJsEnv::entry(), tparams, polarity, t)
+}
+
+/// The type parameters of a TypeScript type alias that declare no variance and occur other than
+/// covariantly in it. `type_app_variance_check` takes such a parameter to be covariant when it
+/// compares two applications of the alias by their type arguments, while TypeScript measures its
+/// variance from where it occurs in the alias. Other polymorphic types applied in the alias are
+/// taken at their declared variance. An alias reached again while it is measured is taken to be
+/// covariant.
+pub fn ts_alias_noncovariant_type_params<'cx>(
+    cx: &mut Context<'cx>,
+    poly: &PolyTData,
+) -> Result<Rc<BTreeSet<SubstName>>, FlowJsException> {
+    let PolyTData {
+        id,
+        tparams,
+        t_out,
+        strictness_kind,
+        ..
+    } = poly;
+    if !strictness_kind.is_typescript_loose() {
+        return Ok(Rc::new(BTreeSet::new()));
+    }
+    let TypeInner::DefT(_, d) = t_out.deref() else {
+        return Ok(Rc::new(BTreeSet::new()));
+    };
+    let DefTInner::TypeT(TypeTKind::TypeAliasKind, body) = d.deref() else {
+        return Ok(Rc::new(BTreeSet::new()));
+    };
+    if let Some(names) = cx.ts_alias_noncovariant_type_params_mut().get(id) {
+        return Ok(names.dupe());
+    }
+    cx.ts_alias_noncovariant_type_params_mut()
+        .insert(id.dupe(), Rc::new(BTreeSet::new()));
+    let names = tparams.iter().filter(|tp| tp.polarity.is_none()).try_fold(
+        BTreeSet::new(),
+        |mut names, tp| {
+            if !occurs_only_covariantly(cx, tp, body)? {
+                names.insert(tp.name.dupe());
+            }
+            Ok::<_, FlowJsException>(names)
+        },
+    );
+    let names = match names {
+        Ok(names) => Rc::new(names),
+        Err(e) => {
+            cx.ts_alias_noncovariant_type_params_mut().remove(id);
+            return Err(e);
+        }
+    };
+    cx.ts_alias_noncovariant_type_params_mut()
+        .insert(id.dupe(), names.dupe());
+    Ok(names)
+}
+
+fn occurs_only_covariantly<'cx>(
+    cx: &mut Context<'cx>,
+    tp: &TypeParam,
+    body: &Type,
+) -> Result<bool, FlowJsException> {
+    let covariant = TypeParam::new(TypeParamInner {
+        polarity: Some(Polarity::Positive),
+        ..tp.deref().clone()
+    });
+    let tparams = BTreeMap::from([(tp.name.dupe(), covariant)]);
+    let body = body.dupe();
+    let error = speculation_kit::try_singleton_custom_with_error(
+        cx,
+        &FlowJsEnv::entry(),
+        Box::new(move |cx, env| {
+            check_polarity_with_env(cx, env, &tparams, Polarity::Positive, &body)
+        }),
+    )?;
+    Ok(error.is_none())
 }
 
 fn check_polarity_with_env<'cx>(
@@ -108,9 +187,7 @@ fn check_polarity_impl<'cx>(
             None => check_polarity_impl(cx, env, trace, seen, tparams, polarity, bound)?,
             Some(tp) => {
                 let tp_polarity = tp.polarity.unwrap_or(Polarity::Neutral);
-                if !Polarity::compat(tp_polarity, polarity)
-                    && !flow_common::files::has_ts_ext(cx.file())
-                {
+                if !Polarity::compat(tp_polarity, polarity) {
                     flow_js_utils::add_output_with_env(
                         cx,
                         env,
@@ -155,6 +232,7 @@ fn check_polarity_impl<'cx>(
                 seen,
                 tparams,
                 polarity,
+                TypeStrictnessKind::Flow,
                 types_tmap.dupe(),
             )?;
         }
@@ -407,7 +485,7 @@ fn check_polarity_impl<'cx>(
                     class_private_static_methods: _,
                     inst_abstract: _,
                     inst_abstract_props: _,
-                    strictness_kind: _,
+                    strictness_kind,
                 } = instance_t.inst.deref();
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.static_)?;
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.super_)?;
@@ -422,6 +500,7 @@ fn check_polarity_impl<'cx>(
                     seen,
                     tparams,
                     polarity,
+                    *strictness_kind,
                     own_props.dupe(),
                 )?;
                 check_polarity_propmap(
@@ -432,6 +511,7 @@ fn check_polarity_impl<'cx>(
                     seen,
                     tparams,
                     polarity,
+                    *strictness_kind,
                     proto_props.dupe(),
                 )?;
                 check_polarity_propmap(
@@ -442,6 +522,7 @@ fn check_polarity_impl<'cx>(
                     seen,
                     tparams,
                     polarity,
+                    *strictness_kind,
                     class_private_fields.dupe(),
                 )?;
                 check_polarity_propmap(
@@ -452,6 +533,7 @@ fn check_polarity_impl<'cx>(
                     seen,
                     tparams,
                     polarity,
+                    *strictness_kind,
                     class_private_methods.dupe(),
                 )?;
                 if let Some(call_t) = call_t {
@@ -461,7 +543,16 @@ fn check_polarity_impl<'cx>(
                     check_polarity_call(cx, env, trace, seen, tparams, polarity, *construct_t)?;
                 }
                 if let Some(inst_dict) = inst_dict {
-                    check_polarity_dict(cx, env, trace, seen, tparams, polarity, inst_dict)?;
+                    check_polarity_dict(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tparams,
+                        polarity,
+                        *strictness_kind,
+                        inst_dict,
+                    )?;
                 }
             }
             // We can ignore the statics of function annotations, since
@@ -521,6 +612,7 @@ fn check_polarity_impl<'cx>(
                         deref!(ArrayATData {
                             elem_t,
                             tuple_view: None,
+                            strictness_kind,
                             ..
                         }),
                     ) => {
@@ -530,11 +622,21 @@ fn check_polarity_impl<'cx>(
                             trace,
                             seen,
                             tparams,
-                            Polarity::Neutral,
+                            Polarity::mult(
+                                polarity,
+                                slot_polarity(Polarity::Neutral, *strictness_kind),
+                            ),
                             elem_t,
                         )?;
                     }
-                    ArrType::TupleAT(deref!(TupleATData { elements, rest, .. })) => {
+                    ArrType::TupleAT(
+                        deref!(TupleATData {
+                            elements,
+                            rest,
+                            strictness_kind,
+                            ..
+                        }),
+                    ) => {
                         for elem in elements.iter().chain(rest) {
                             check_polarity_impl(
                                 cx,
@@ -542,7 +644,10 @@ fn check_polarity_impl<'cx>(
                                 trace,
                                 seen,
                                 tparams,
-                                Polarity::mult(polarity, elem.polarity),
+                                Polarity::mult(
+                                    polarity,
+                                    slot_polarity(elem.polarity, *strictness_kind),
+                                ),
                                 &elem.t,
                             )?;
                         }
@@ -564,7 +669,7 @@ fn check_polarity_impl<'cx>(
                     proto_t,
                     call_t,
                     reachable_targs: _,
-                    strictness_kind: _,
+                    strictness_kind,
                     literal: _,
                 } = obj.deref();
                 check_polarity_propmap(
@@ -575,10 +680,20 @@ fn check_polarity_impl<'cx>(
                     seen,
                     tparams,
                     polarity,
+                    *strictness_kind,
                     props_tmap.dupe(),
                 )?;
                 if let ObjKind::Indexed(ref dict) = flags.obj_kind {
-                    check_polarity_dict(cx, env, trace, seen, tparams, polarity, dict)?;
+                    check_polarity_dict(
+                        cx,
+                        env,
+                        trace,
+                        seen,
+                        tparams,
+                        polarity,
+                        *strictness_kind,
+                        dict,
+                    )?;
                 }
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, proto_t)?;
                 if let Some(call_t) = call_t {
@@ -683,16 +798,26 @@ fn check_polarity_propmap<'cx>(
     seen: &mut HashSet<(eval::Id, Polarity)>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
+    strictness_kind: TypeStrictnessKind,
     id: type_::properties::Id,
 ) -> Result<(), FlowJsException> {
     let pmap = cx.find_props(id);
     for (x, p) in pmap.iter() {
         if skip_ctor && *x == Name::new("constructor") {
         } else {
-            check_polarity_prop(cx, env, trace, seen, tparams, polarity, p)?;
+            check_polarity_prop(cx, env, trace, seen, tparams, polarity, strictness_kind, p)?;
         }
     }
     Ok(())
+}
+
+// As in subtyping, the read-write fields, index values and array elements of a TypeScript type
+// are covariant.
+fn slot_polarity(polarity: Polarity, strictness_kind: TypeStrictnessKind) -> Polarity {
+    match polarity {
+        Polarity::Neutral if strictness_kind.is_typescript_loose() => Polarity::Positive,
+        polarity => polarity,
+    }
 }
 
 fn check_polarity_prop<'cx>(
@@ -702,6 +827,7 @@ fn check_polarity_prop<'cx>(
     seen: &mut HashSet<(eval::Id, Polarity)>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
+    strictness_kind: TypeStrictnessKind,
     prop: &Property,
 ) -> Result<(), FlowJsException> {
     match prop.deref() {
@@ -711,7 +837,7 @@ fn check_polarity_prop<'cx>(
             trace,
             seen,
             tparams,
-            Polarity::mult(polarity, fd.polarity),
+            Polarity::mult(polarity, slot_polarity(fd.polarity, strictness_kind)),
             &fd.type_,
         ),
         PropertyInner::Get { type_, .. } => {
@@ -751,6 +877,7 @@ fn check_polarity_dict<'cx>(
     seen: &mut HashSet<(eval::Id, Polarity)>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
+    strictness_kind: TypeStrictnessKind,
     d: &DictType,
 ) -> Result<(), FlowJsException> {
     let DictType {
@@ -766,7 +893,7 @@ fn check_polarity_dict<'cx>(
         trace,
         seen,
         tparams,
-        Polarity::mult(polarity, *dict_polarity),
+        Polarity::mult(polarity, slot_polarity(*dict_polarity, strictness_kind)),
         value,
     )?;
     Ok(())

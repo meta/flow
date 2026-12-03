@@ -599,6 +599,7 @@ struct ContextInner {
     literal_cache: LiteralCache,
     type_app_expansions: TypeAppExpansions,
     type_app_joined_bodies: TypeAppJoinedBodies,
+    ts_alias_noncovariant_type_params: TsAliasNoncovariantTypeParams,
     environment: LocEnv<Cx>,
     typing_mode: TypingMode,
     //  A subset of all transitive dependencies of the current file as determined by import/require.
@@ -638,6 +639,10 @@ pub struct TypeAppExpansions {
 /// The bodies of applied type aliases with a strictness joined into the types they build, by the
 /// polymorphic type and the strictness: the body and the joined body.
 pub type TypeAppJoinedBodies = HashMap<(type_::poly::Id, TypeStrictnessKind), (Type, Type)>;
+
+/// The type parameters of each TypeScript type alias that declare no variance and occur other
+/// than covariantly in it, by the polymorphic type.
+pub type TsAliasNoncovariantTypeParams = HashMap<type_::poly::Id, Rc<BTreeSet<SubstName>>>;
 
 pub type ResolveRequire =
     Rc<dyn for<'a> Fn(&mut Context<'a>, &FlowImportSpecifier) -> ResolvedRequire>;
@@ -791,6 +796,7 @@ impl ContextArena {
             literal_cache: LiteralCache::default(),
             type_app_expansions: TypeAppExpansions::default(),
             type_app_joined_bodies: TypeAppJoinedBodies::default(),
+            ts_alias_noncovariant_type_params: TsAliasNoncovariantTypeParams::default(),
             environment: LocEnv::empty(ScopeKind::Global),
             typing_mode: TypingMode::CheckingMode,
             reachable_deps: BTreeSet::new(),
@@ -3191,6 +3197,10 @@ impl<'a> Context<'a> {
 
     pub fn type_app_joined_bodies_mut(&mut self) -> &mut TypeAppJoinedBodies {
         &mut self.inner_mut().type_app_joined_bodies
+    }
+
+    pub fn ts_alias_noncovariant_type_params_mut(&mut self) -> &mut TsAliasNoncovariantTypeParams {
+        &mut self.inner_mut().ts_alias_noncovariant_type_params
     }
 
     // utils
