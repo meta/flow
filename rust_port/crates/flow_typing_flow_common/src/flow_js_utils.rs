@@ -10348,11 +10348,21 @@ pub fn flow_arith<'cx>(
     }
 }
 
+/// Whether two instance types are instances of the same class or interface, which subtyping then
+/// relates by their type arguments. An inline interface is structural: it is the same class as no
+/// other instance, not even another instance of it whose members were substituted, but it is the
+/// same type as itself.
 pub fn is_same_instance_type(
     i1: &flow_typing_type::type_::InstanceT,
     i2: &flow_typing_type::type_::InstanceT,
 ) -> bool {
-    i1.inst.class_id == i2.inst.class_id && i1.inst.class_id != flow_aloc::ALocId::none()
+    i1.ptr_eq(i2)
+        || i1.inst.class_id == i2.inst.class_id
+            && i1.inst.class_id != flow_aloc::ALocId::none()
+            && !matches!(
+                i1.inst.inst_kind,
+                InstanceKind::InterfaceKind { inline: true, .. }
+            )
 }
 
 /// Whether two annotations resolve to the same instance type without type arguments. Each
