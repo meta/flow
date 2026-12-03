@@ -31,3 +31,9 @@ process.platform = 'win32';
 process.arch = 'x64'
 delete require.cache[require.resolve('./')];
 fs.statSync(require('./'));
+
+// windows arm64
+process.platform = 'win32';
+process.arch = 'arm64'
+delete require.cache[require.resolve('./')];
+fs.statSync(require('./'));

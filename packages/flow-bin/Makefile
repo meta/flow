@@ -4,7 +4,8 @@ FLOW_BINS = \
 	flow-linux64-v$(FLOW_VERSION)/flow \
 	flow-linux-arm64-v$(FLOW_VERSION)/flow \
 	flow-osx-arm64-v$(FLOW_VERSION)/flow \
-	flow-win64-v$(FLOW_VERSION)/flow.exe
+	flow-win64-v$(FLOW_VERSION)/flow.exe \
+	flow-win-arm64-v$(FLOW_VERSION)/flow.exe
 
 .PHONY: all
 all: clean build test
@@ -60,6 +61,9 @@ flow-osx-arm64-v%/flow:
 	$(get-flow)
 
 flow-win64-v%/flow.exe:
+	$(get-flow)
+
+flow-win-arm64-v%/flow.exe:
 	$(get-flow)
 
 

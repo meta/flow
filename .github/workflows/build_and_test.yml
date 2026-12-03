@@ -181,6 +181,48 @@ jobs:
       with:
         name: build_rust_port_win_dist
         path: dist/flow-win64.zip
+  build_win_arm64:
+    runs-on: windows-11-arm
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+      RUSTC_BOOTSTRAP: 1
+      RUST_MIN_STACK: 5242880
+    steps:
+    - uses: actions/checkout@v3.6.0
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@nightly
+      with:
+        toolchain: ${{ env.RUST_TOOLCHAIN }}
+    - name: set up rust cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        prefix-key: flow-rust-port-win-arm64
+        workspaces: rust_port -> target
+    - name: Build Rust port binary
+      working-directory: rust_port
+      env:
+        CARGO_PROFILE_RELEASE_STRIP: 'true'
+        CARGO_PROFILE_RELEASE_LTO: fat
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+      run: cargo build --release --bin flow_cli
+    - name: Create artifacts
+      run: |-
+        New-Item -ItemType Directory -Force bin\rust-port-win-arm64
+        New-Item -ItemType Directory -Force dist\flow
+        Copy-Item rust_port\target\release\flow_cli.exe bin\rust-port-win-arm64\flow.exe
+        Copy-Item bin\rust-port-win-arm64\flow.exe dist\flow\flow.exe
+        Push-Location dist
+        Compress-Archive -Path flow -DestinationPath flow-win-arm64.zip -Force
+        Pop-Location
+    - uses: actions/upload-artifact@v4.4.0
+      with:
+        name: rust-port-win-arm64
+        path: bin/rust-port-win-arm64/flow.exe
+    - uses: actions/upload-artifact@v4.4.0
+      with:
+        name: build_rust_port_win_arm64_dist
+        path: dist/flow-win-arm64.zip
   build_js:
     runs-on: ubuntu-22.04
     env:
@@ -383,6 +425,35 @@ jobs:
         echo "TEMP=$env:USERPROFILE\AppData\Local\Temp" >> $env:GITHUB_ENV
     - name: Run Rust port newtests
       run: node packages/flow-dev-tools/bin/tool test --check check --bin bin/rust-port-win64/flow.exe --parallelism 1
+  tool_test_win_arm64:
+    runs-on: windows-11-arm
+    needs:
+    - build_win_arm64
+    env:
+      NODE_VERSION: 24.14.1
+      YARN_VERSION: 1.22.21
+    steps:
+    - uses: actions/checkout@v3.6.0
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Install Yarn
+      run: npm install --global yarn@$env:YARN_VERSION
+    - uses: actions/download-artifact@v4.1.7
+      with:
+        name: rust-port-win-arm64
+        path: bin/rust-port-win-arm64
+    - name: Install tool deps from yarn
+      run: |-
+        cd packages/flow-dev-tools
+        yarn install --ignore-scripts --pure-lockfile
+    - name: Set TMP env var for consistency
+      run: |-
+        echo "TMP=$env:USERPROFILE\AppData\Local\Temp" >> $env:GITHUB_ENV
+        echo "TEMP=$env:USERPROFILE\AppData\Local\Temp" >> $env:GITHUB_ENV
+    - name: Run Rust port newtests
+      run: node packages/flow-dev-tools/bin/tool test --check check --bin bin/rust-port-win-arm64/flow.exe --parallelism 1
   npm_pack:
     runs-on: ubuntu-22.04
     needs:
@@ -528,6 +599,7 @@ jobs:
     - build_linux_arm64
     - build_macos_arm64
     - build_win
+    - build_win_arm64
     steps:
     - uses: actions/checkout@v3.6.0
     - uses: actions/download-artifact@v4.1.7
@@ -554,6 +626,12 @@ jobs:
         path: dist
     - name: Upload Windows binary
       run: .circleci/github_upload.sh dist/flow-win64.zip "flow-win64-${{ github.ref_name }}.zip"
+    - uses: actions/download-artifact@v4.1.7
+      with:
+        name: build_rust_port_win_arm64_dist
+        path: dist
+    - name: Upload Windows binary (arm64)
+      run: .circleci/github_upload.sh dist/flow-win-arm64.zip "flow-win-arm64-${{ github.ref_name }}.zip"
   flow_bin_deploy:
     if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
     permissions:

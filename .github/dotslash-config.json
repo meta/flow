@@ -18,6 +18,11 @@
             "format": "zip",
             "path": "flow/flow.exe"
           },
+          "windows-aarch64": {
+            "regex": "^flow-win-arm64-v.*.zip$",
+            "format": "zip",
+            "path": "flow/flow.exe"
+          },
           "linux-x86_64": {
             "regex": "^flow-linux64-v.*.zip$",
             "format": "zip",
