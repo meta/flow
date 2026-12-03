@@ -1068,6 +1068,18 @@ fn funt_to_funt_check_params_contravariant<'cx>(
     FlowJs::multiflow_subtype_with_env(cx, env, trace, use_op.dupe(), ureason, &args, ft1)
 }
 
+// Whether a rest param of these concrete types is an array or `any`, unlike
+// what TypeScript's `getNonArrayRestType` returns.
+fn is_array_rest(ts: &[Type]) -> bool {
+    matches!(
+        ts,
+        [t] if matches!(
+            t.deref(),
+            DefT(_, deref!(ArrT(deref!(ArrayAT(_) | ROArrayAT(_))))) | AnyT(_, _)
+        )
+    )
+}
+
 // The type of the argument at `index` that a rest param of type `rest_t`
 // receives, as a destructor of `rest_t`.
 pub(crate) fn rest_element_at(rest_t: &Type, index: usize) -> Destructor {
@@ -1117,7 +1129,11 @@ pub(crate) fn rest_type_at_position<'cx>(
 // signature cannot smuggle the wrong type into the lower's rest -- this
 // mirrors what `multiflow_subtype` does in the standard path. As in
 // TypeScript's `getTypeAtPosition`, a fixed param is compared with the rest
-// param's type at its position.
+// param's type at its position. As in TypeScript's `compareSignaturesRelated`,
+// a rest param that is not an array, such as `[] | [T]`, is instead compared
+// with the remaining params as a tuple (`getRestTypeAtPosition`). Like
+// TypeScript's tuples, that tuple's elements compare covariantly, even when a
+// libdef method with Flow strictness reaches this walk.
 fn funt_to_funt_check_params_bivariant<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1152,6 +1168,32 @@ fn funt_to_funt_check_params_bivariant<'cx>(
             (None, None) => break,
             (None, Some((p2, rest2))) => {
                 match &rest_param1 {
+                    Some(FunRestParam(_, _, t1_rest))
+                        if !is_array_rest(&concretize(cx, t1_rest)?) =>
+                    {
+                        let use_op = VirtualUseOp::Frame(
+                            Arc::new(VirtualFrameUseOp::FunRestParam {
+                                lower: lreason.dupe(),
+                                upper: ureason.dupe(),
+                            }),
+                            Arc::new(use_op.dupe()),
+                        );
+                        let t2 = implicit_instantiation::reverse_resolve_spread_multiflow_subtype_full_no_resolution(
+                            cx,
+                            type_util::reason_of_t(&p2.t),
+                            params2,
+                            &rest_param2,
+                            TypeStrictnessKind::TypeScriptLoose,
+                        )?;
+                        return bivariant_param_flow(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            (t1_rest, false),
+                            (&t2, false),
+                        );
+                    }
                     Some(FunRestParam(_, _, t1_rest)) => {
                         let inner_use_op = VirtualUseOp::Frame(
                             Arc::new(VirtualFrameUseOp::FunRestParam {
@@ -1188,6 +1230,32 @@ fn funt_to_funt_check_params_bivariant<'cx>(
             (Some((p1, rest1)), None) => {
                 let name1 = &p1.name;
                 match &rest_param2 {
+                    Some(FunRestParam(_, _, rest_t))
+                        if !is_array_rest(&concretize(cx, rest_t)?) =>
+                    {
+                        let use_op = VirtualUseOp::Frame(
+                            Arc::new(VirtualFrameUseOp::FunRestParam {
+                                lower: lreason.dupe(),
+                                upper: ureason.dupe(),
+                            }),
+                            Arc::new(use_op.dupe()),
+                        );
+                        let t1 = implicit_instantiation::reverse_resolve_spread_multiflow_subtype_full_no_resolution(
+                            cx,
+                            type_util::reason_of_t(&p1.t),
+                            params1,
+                            &rest_param1,
+                            TypeStrictnessKind::TypeScriptLoose,
+                        )?;
+                        return bivariant_param_flow(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            (&t1, false),
+                            (rest_t, false),
+                        );
+                    }
                     Some(FunRestParam(_, _, rest_t)) => {
                         let inner_use_op = VirtualUseOp::Frame(
                             Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {

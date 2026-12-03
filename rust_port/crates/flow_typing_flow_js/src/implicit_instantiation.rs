@@ -1212,7 +1212,7 @@ fn reverse_obj_kit_rest<'cx>(
 }
 
 // The params as a tuple type: `[...params, ...rest]`.
-fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
+pub(crate) fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
     cx: &mut Context<'cx>,
     reason: &Reason,
     params: &[FunParam],

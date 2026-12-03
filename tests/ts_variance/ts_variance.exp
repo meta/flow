@@ -278,6 +278,54 @@ References:
                      ^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------------- method_rest_union.ts:29:1
+
+Cannot cast `wrong` to `Upper` because `{m(value?: number): void}` [1] is incompatible with `Upper` [2]. For example,
+`[value?: undefined | number]` [3] has 0-1 elements but `[string]` [4] has 1 element. [incompatible-type]
+
+   method_rest_union.ts:29:1
+   29| wrong as Upper; // ERROR
+       ^^^^^
+
+References:
+   method_rest_union.ts:28:22
+   28| declare const wrong: {m(value?: number): void};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   method_rest_union.ts:29:10
+   29| wrong as Upper; // ERROR
+                ^^^^^ [2]
+   method_rest_union.ts:28:33
+   28| declare const wrong: {m(value?: number): void};
+                                       ^^^^^^ [3]
+   method_rest_union.ts:22:19
+   22|   m(...args: [] | [string]): void;
+                         ^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------- method_rest_union.ts:37:1
+
+Cannot cast `wrongRestUnion` to `OptionalUpper` because `{m(...args: Readonly<[]> | [number]): void}` [1] is
+incompatible with `OptionalUpper` [2]. For example, `string` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   method_rest_union.ts:37:1
+   37| wrongRestUnion as OptionalUpper; // ERROR
+       ^^^^^^^^^^^^^^
+
+References:
+   method_rest_union.ts:36:31
+   36| declare const wrongRestUnion: {m(...args: [] | [number]): void};
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   method_rest_union.ts:37:19
+   37| wrongRestUnion as OptionalUpper; // ERROR
+                         ^^^^^^^^^^^^^ [2]
+   method_rest_union.ts:32:13
+   32|   m(value?: string): void;
+                   ^^^^^^ [3]
+   method_rest_union.ts:36:49
+   36| declare const wrongRestUnion: {m(...args: [] | [number]): void};
+                                                       ^^^^^^ [4]
+
+
 Error ---------------------------------------------------------------------------------------- optional_methods.ts:48:46
 
 Cannot assign `narrow` to `functionField` because `{cb(value: Dog): void}` [1] is incompatible with
@@ -630,4 +678,4 @@ References:
 
 
 
-Found 31 errors
+Found 33 errors

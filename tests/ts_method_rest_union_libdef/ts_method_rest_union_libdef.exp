@@ -1,0 +1,30 @@
+Error ------------------------------------------------------------------------------------------------- lib/iter.js:9:16
+
+Cannot extend `Base<TNext>` [1] with `Wrong<TNext>` [2] because in property `next`: [incompatible-type]
+ - Either `[value?: undefined | number]` [3] has 0-1 elements but `Readonly<[]>` [4] has 0 elements.
+ - Or `[value?: undefined | number]` [3] has 0-1 elements but `[TNext]` [5] has 1 element.
+
+   lib/iter.js:9:16
+    9|   next(value?: number): void; // ERROR
+                      ^^^^^^ [3]
+
+References:
+   lib/iter.js:8:36
+    8| declare class Wrong<TNext> extends Base<TNext> {
+                                          ^^^^^^^^^^^ [1]
+   lib/iter.js:8:1
+       v-----------------------------------------------
+    8| declare class Wrong<TNext> extends Base<TNext> {
+    9|   next(value?: number): void; // ERROR
+   10| }
+       ^ [2]
+   lib/iter.js:3:20
+    3|   next(...[value]: [] | [TNext]): void;
+                          ^^ [4]
+   lib/iter.js:3:25
+    3|   next(...[value]: [] | [TNext]): void;
+                               ^^^^^^^ [5]
+
+
+
+Found 1 error

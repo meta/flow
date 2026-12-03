@@ -1,0 +1,7 @@
+[libs]
+lib/
+
+[options]
+all=true
+builtin_lib=core-only
+experimental.tslib_syntax=true
