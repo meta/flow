@@ -966,15 +966,20 @@ fn intersection_construct_base<'cx>(
     }))
 }
 
+// The signatures of a construct type: each overload of an overloaded one.
+fn overloads(construct_t: &Type) -> Vec<Type> {
+    match construct_t.deref() {
+        TypeInner::IntersectionT(_, rep) => rep.members_iter().duped().collect(),
+        _ => vec![construct_t.dupe()],
+    }
+}
+
 // What each construct signature returns, overloads flattened out, in the source
 // order [collect_construct_ts] preserves.
 fn construct_return_ts(construct_ts: &[Type]) -> Vec<Type> {
     construct_ts
         .iter()
-        .flat_map(|construct_t| match construct_t.deref() {
-            TypeInner::IntersectionT(_, rep) => rep.members_iter().duped().collect::<Vec<_>>(),
-            _ => vec![construct_t.dupe()],
-        })
+        .flat_map(overloads)
         .filter_map(|construct_t| match construct_t.deref() {
             TypeInner::DefT(_, def_t) if let DefTInner::FunT(_, funtype) = def_t.deref() => {
                 Some(funtype.return_t.dupe())
@@ -986,11 +991,11 @@ fn construct_return_ts(construct_ts: &[Type]) -> Vec<Type> {
 
 /// Returns the instance types produced by all construct signatures reachable from `t`.
 ///
-/// `concretize_sig` runs over each signature before its return is read. A
-/// polymorphic signature is stored as a [PolyT] wrapping the [FunT], which
-/// [construct_return_ts] does not match; concretizing it the way an `instanceof`
-/// RHS is concretized instantiates the parameters first, so `new <T>(v: T):
-/// Box<T>` contributes `Box<any>` instead of being dropped.
+/// `concretize_sig` runs over each signature, each overload on its own, before
+/// its return is read. A polymorphic signature is stored as a [PolyT] wrapping
+/// the [FunT], which [construct_return_ts] does not match; concretizing it the
+/// way an `instanceof` RHS is concretized instantiates the parameters first, so
+/// `new <T>(v: T): Box<T>` contributes `Box<any>` instead of being dropped.
 pub fn collect_construct_return_ts<'cx>(
     concretize: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
     concretize_sig: &dyn Fn(&mut Context<'_>, &Type) -> Result<Vec<Type>, FlowJsException>,
@@ -999,7 +1004,8 @@ pub fn collect_construct_return_ts<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     let construct_ts = collect_construct_ts(concretize, cx, t)?
         .iter()
-        .map(|t| concretize_sig(cx, t))
+        .flat_map(overloads)
+        .map(|t| concretize_sig(cx, &t))
         .collect::<Result<Vec<_>, _>>()?
         .concat();
     Ok(construct_return_ts(&construct_ts))

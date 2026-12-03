@@ -85,3 +85,10 @@ export interface PrototypeOnlyHTMLElementLikeConstructor {
 }
 
 export declare var PrototypeOnlyHTMLElementLike: PrototypeOnlyHTMLElementLikeConstructor;
+
+export declare var OverloadedBoxLikeConstructor: {
+  new <T>(value: T): BoxLike<T>;
+  new <T>(values: ReadonlyArray<T>, index: number): BoxLike<T>;
+};
+
+export declare var boxOrOther: BoxLike<number> | OtherLike;

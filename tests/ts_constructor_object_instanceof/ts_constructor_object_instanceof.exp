@@ -236,5 +236,33 @@ References:
                                     ^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------- overloaded.js:7:14
 
-Found 15 errors
+Cannot get `boxOrOther.other` because property `other` is missing in `BoxLike<number>` [1]. [prop-missing]
+
+   overloaded.js:7:14
+    7|   boxOrOther.other; // ERROR: the unrelated union member is pruned
+                    ^^^^^
+
+References:
+   typescript.ts:94:32
+   94| export declare var boxOrOther: BoxLike<number> | OtherLike;
+                                      ^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- overloaded.js:12:14
+
+Cannot get `boxOrOther.value` because property `value` is missing in `OtherLike` [1]. [prop-missing]
+
+   overloaded.js:12:14
+   12|   boxOrOther.value; // ERROR: only the unrelated member survives
+                    ^^^^^
+
+References:
+   typescript.ts:94:50
+   94| export declare var boxOrOther: BoxLike<number> | OtherLike;
+                                                        ^^^^^^^^^ [1]
+
+
+
+Found 17 errors
