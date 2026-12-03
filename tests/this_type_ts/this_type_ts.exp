@@ -56,6 +56,38 @@ References:
                      ^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------- heritage_without_targs.ts:25:10
+
+Cannot implement `Chain<number>` [1] with `WrongImpl` because in property `value`: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   heritage_without_targs.ts:25:10
+   25|   value: string; // ERROR
+                ^^^^^^ [2]
+
+References:
+   heritage_without_targs.ts:23:36
+   23| declare class WrongImpl implements Chain {
+                                          ^^^^^ [1]
+   heritage_without_targs.ts:15:21
+   15| interface Chain<T = number> {
+                           ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------- heritage_without_targs.ts:31:34
+
+Cannot use `NoDefault` [1] with fewer than 1 type argument. [missing-type-arg]
+
+   heritage_without_targs.ts:31:34
+   31| interface MissingTypeArg extends NoDefault {} // ERROR
+                                        ^^^^^^^^^
+
+References:
+   heritage_without_targs.ts:28:24
+   28| declare class NoDefault<T> {
+                              ^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------ import_type_ts.ts:10:12
 
 Cannot implement `I` [1] with `BadCMT` because in property `clone` > the return value: `I` [2] is incompatible with
@@ -126,4 +158,4 @@ References:
 
 
 
-Found 8 errors
+Found 10 errors

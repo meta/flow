@@ -71,7 +71,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.ts:77:27
 
-Cannot use interface `IBase2` [1] without 1 type argument. [missing-type-arg]
+Cannot use `IBase2` [1] with fewer than 1 type argument. [missing-type-arg]
 
    test.ts:77:27
    77| interface IChild2 extends IBase2 {} // ERROR: missing type args
