@@ -227,14 +227,14 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
          ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1563:15
-   1563|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1584:15
+   1584|     [P in K]: T[P];
                        ^^^^ [1]
    test.js:68:20
      68| flowOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant
                             ^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1563:5
-   1563|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1584:5
+   1584|     [P in K]: T[P];
              ^^^^^^^^^^^^^^ [3]
    test.js:68:16
      68| flowOmitted as {a: PartialNode | Node, b: Node}; // ERROR: invariant

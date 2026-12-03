@@ -30,8 +30,8 @@ References:
    test.js:7:62
       7| ({onFocus: (e: string) => {}, onBlur: (e: string) => {}}) as DerivedProps; // tsc: ok
                                                                       ^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1563:15
-   1563|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1584:15
+   1584|     [P in K]: T[P];
                        ^^^^ [3]
    lib.d.ts:6:9
       6|   [key: `data-${string}`]: string;

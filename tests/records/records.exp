@@ -279,8 +279,8 @@ Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the rec
                              ^ [2]
 
 References:
-   <BUILTINS>/lib.es5.js:1563:5
-   1563|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1584:5
+   1584|     [P in K]: T[P];
              ^^^^^^^^^^^^^^ [1]
 
 
@@ -294,8 +294,8 @@ Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the rec
                              ^ [2]
 
 References:
-   <BUILTINS>/lib.es5.js:1563:5
-   1563|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1584:5
+   1584|     [P in K]: T[P];
              ^^^^^^^^^^^^^^ [1]
 
 
