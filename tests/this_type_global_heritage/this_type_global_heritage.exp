@@ -1,0 +1,26 @@
+Error ---------------------------------------------------------------------------------------------------- test.ts:18:10
+
+Cannot extend `Runtime.RefCounted` [1] with `WrongTimer` [2] because in property `ref` > the return value: `number` [3]
+is incompatible with `empty` [4]. [incompatible-type]
+
+   test.ts:18:10
+   18|   ref(): number; // ERROR
+                ^^^^^^ [3]
+
+References:
+   test.ts:17:30
+   17| interface WrongTimer extends Runtime.RefCounted {
+                                    ^^^^^^^^^^^^^^^^^^ [1]
+   test.ts:17:1
+       v------------------------------------------------
+   17| interface WrongTimer extends Runtime.RefCounted {
+   18|   ref(): number; // ERROR
+   19| }
+       ^ [2]
+   lib/globals.d.ts:3:12
+    3|     ref(): this;
+                  ^^^^ [4]
+
+
+
+Found 1 error

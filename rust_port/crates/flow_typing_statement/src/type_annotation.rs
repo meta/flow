@@ -7136,7 +7136,21 @@ pub fn binding_kind_of_generic_id_post_convert(
                         }
                     }
                 }
-                None => Ok(ClassLikeBindingKind::BindingUnknown),
+                // A name that is neither local nor imported, such as a global or a member of a
+                // global namespace, is a class-like by its type, as in the type-sig merge.
+                None => Ok(
+                    match flow_js_utils::polymorphic_class_kind(cx, converted_t) {
+                        flow_js_utils::PolymorphicClassKind::Mono => {
+                            ClassLikeBindingKind::ClassLikeRawMono(converted_t.dupe())
+                        }
+                        flow_js_utils::PolymorphicClassKind::Poly => {
+                            ClassLikeBindingKind::ClassLikeRawPoly(converted_t.dupe())
+                        }
+                        flow_js_utils::PolymorphicClassKind::Other => {
+                            ClassLikeBindingKind::BindingUnknown
+                        }
+                    },
+                ),
             }
         }
         ClassLikeBindingKind::BindingOther => {
