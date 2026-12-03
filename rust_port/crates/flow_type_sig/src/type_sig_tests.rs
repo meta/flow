@@ -24059,7 +24059,7 @@ fn declare_namespace_declaration_merging() {
 
         declare const non_ns_value: string;
         type non_ns_type = string;
-        // The following namespaces won't have any effect
+        // Of the following namespaces, only the one with only types has an effect, on `non_ns_value`
         declare namespace non_ns_value {
           declare const b: string;
         }
@@ -24099,7 +24099,10 @@ Locs:
 21. [25:28-34]
 22. [26:5-16]
 23. [26:19-25]
-24. [0:0]
+24. [31:18-30]
+25. [32:7-9]
+26. [32:12-18]
+27. [0:0]
 Local defs:
 0. Variable(
     DefVariable {
@@ -24356,18 +24359,53 @@ Local defs:
         strictness_kind: Flow,
     },
 )
-14. NamespaceBinding(
+14. TypeAlias(
+    DefTypeAlias {
+        id_loc: 25,
+        custom_error_loc_opt: None,
+        name: "T1",
+        tparams: Mono,
+        body: Annot(
+            String(
+                26,
+            ),
+        ),
+        strictness_kind: Flow,
+    },
+)
+15. NamespaceBinding(
     DefNamespaceBinding {
         id_loc: 24,
-        name: "globalThis",
-        values: {
-            "globalThis": (
-                24,
+        name: "non_ns_value",
+        values: {},
+        types: {
+            "T1": (
+                25,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 24,
+                            ref_loc: 25,
                             index: 14,
+                        },
+                    ),
+                ),
+            ),
+        },
+        strictness_kind: Flow,
+    },
+)
+16. NamespaceBinding(
+    DefNamespaceBinding {
+        id_loc: 27,
+        name: "globalThis",
+        values: {
+            "globalThis": (
+                27,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 27,
+                            index: 16,
                         },
                     ),
                 ),
@@ -24429,6 +24467,17 @@ Local defs:
                     ),
                 ),
             ),
+            "non_ns_value": (
+                24,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 24,
+                            index: 15,
+                        },
+                    ),
+                ),
+            ),
             "ns_t": (
                 5,
                 Ref(
@@ -24450,6 +24499,7 @@ Builtin global value ns_t_and_then_v
 Builtin global value ns_v
 Builtin global value ns_v_and_then_t
 Builtin global type non_ns_type
+Builtin global type non_ns_value
 Builtin global type ns_t
 "#;
     assert_eq!(

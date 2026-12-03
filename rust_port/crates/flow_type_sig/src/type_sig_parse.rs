@@ -6890,7 +6890,25 @@ pub(crate) mod scope {
                     ns_values.clone(),
                     ns_types.clone(),
                 ) {
-                    // Has an existing non-namespace binding, do nothing.
+                    // A namespace with only types declares no value to merge with the existing
+                    // one, so it is only the type of the name.
+                    let strictness_kind = tbls.strictness_kind;
+                    bind_local(
+                        true,
+                        parent,
+                        scopes,
+                        tbls,
+                        name.clone(),
+                        id_loc.dupe(),
+                        LocalBinding::NamespaceBinding {
+                            id_loc,
+                            name,
+                            values: ns_values,
+                            types: ns_types,
+                            strictness_kind,
+                        },
+                        |_, _, _| {},
+                    );
                 }
             }
             (false, Some(BindingNode::RemoteBinding(_)), None)
