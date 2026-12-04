@@ -575,10 +575,10 @@ function logical19b(x: {y: string, z: boolean}): boolean {
 /**
  * Intersection on the LHS
  */
-function logical20(x: {y: string} & {}): void {
+function logical20(x: {y: string, ...} & {...}): void {
   (x && x.y) as string; // ok
 }
-function logical21(x: {y: string} & {}): void {
+function logical21(x: {y: string, ...} & {...}): void {
   (x && x.y) as number; // error, x.y is a string (no error about x)
 }
 

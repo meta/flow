@@ -43,7 +43,7 @@ Cannot get `x.nope` because property `nope` is missing in `null` [1]. [incompati
 
 References:
    proper_blaming.js:5:14
-   5| type O = {p: null} & E;
+   5| type O = {p: null, ...} & E;
                    ^^^^ [1]
 
 

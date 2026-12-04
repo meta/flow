@@ -3,8 +3,8 @@
  * @flow
  */
 
-type A = {a: number};
-type B = {b: string};
+type A = {a: number, ...};
+type B = {b: string, ...};
 
 declare const k: keyof (A & B);
 k as 'a' | 'b'; // ok

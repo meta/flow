@@ -1,14 +1,14 @@
-type C<T> = T extends {c: number} ? 1 : 0;
+type C<T> = T extends {c: number, ...} ? 1 : 0;
 
 // The whole intersection is checked against the extends type, whichever member has `c`.
-const a1: C<{a: string} & {c: number}> = 1; // ok
-const a2: C<{a: string} & {c: number}> = 0; // error
-const a3: C<{c: number} & {a: string}> = 1; // ok
-const a4: C<{c: number} & {a: string}> = 0; // error
+const a1: C<{a: string, ...} & {c: number, ...}> = 1; // ok
+const a2: C<{a: string, ...} & {c: number, ...}> = 0; // error
+const a3: C<{c: number, ...} & {a: string, ...}> = 1; // ok
+const a4: C<{c: number, ...} & {a: string, ...}> = 0; // error
 
 // Neither member has `c`.
-const b1: C<{a: string} & {b: string}> = 0; // ok
-const b2: C<{a: string} & {b: string}> = 1; // error
+const b1: C<{a: string, ...} & {b: string, ...}> = 0; // ok
+const b2: C<{a: string, ...} & {b: string, ...}> = 1; // error
 
 // A check type that is generic in an alias.
 type E<T> = C<T & {c: number}>;

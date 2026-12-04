@@ -318,22 +318,22 @@ References:
                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- nonstrict-access.js:83:7
+Error ----------------------------------------------------------------------------------------- nonstrict-access.js:80:7
 
 Cannot get `Foo[k]` because property `xxx` is missing in `{bar: 2, foo: 1, ...}` [1]. [prop-missing]
 
-   nonstrict-access.js:83:7
-   83|   Foo[k]; // ERROR: prop-missing
+   nonstrict-access.js:80:7
+   80|   Foo[k]; // ERROR: prop-missing
              ^
 
 References:
-   nonstrict-access.js:75:21
+   nonstrict-access.js:72:21
                            v
-   75|   declare const Foo:{
-   76|     foo: 1,
-   77|     bar: 2,
-   78|     ...
-   79|   };
+   72|   declare const Foo:{
+   73|     foo: 1,
+   74|     bar: 2,
+   75|     ...
+   76|   };
          ^ [1]
 
 

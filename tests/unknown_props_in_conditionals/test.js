@@ -7,7 +7,7 @@ declare const inexactObject: { x: string };
 declare const exactObject: { x: string };
 
 declare const unionOfObjects: { x: string } | { y: string };
-declare const intersectionOfObjects: { x: string } & { y: string };
+declare const intersectionOfObjects: { x: string, ... } & { y: string, ... };
 
 class myClass {}
 declare const instance: myClass;

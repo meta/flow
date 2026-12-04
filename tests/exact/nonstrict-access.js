@@ -56,10 +56,7 @@ type T = {
 
 // Intersection
 {
-  // It should not be possible to create such an object (intersection of
-  // different exact objects), but unfortunately we have many instances
-  // of this (e.g. React props) that exist due to other unsoundness issues.
-  declare const o: {a: number} & {b: string};
+  declare const o: {a: number, ...} & {b: string, ...};
 
   // Prop access
   o.a as number; // OK

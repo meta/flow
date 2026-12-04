@@ -25,6 +25,6 @@ type MediaColor = 'default' | NonSemanticColor;
 function typeParamBoundedByIntersection<T extends IconColor & {...}>(x: T): IconColor {
   return x; // OK: T <: (IconColor & {...}) <: IconColor
 }
-function typeParamBoundedByIntersectionInUnion<T extends {a: 1} & {b: 2}>(x: T): T | null {
+function typeParamBoundedByIntersectionInUnion<T extends {a: 1, ...} & {b: 2, ...}>(x: T): T | null {
   return x; // OK
 }

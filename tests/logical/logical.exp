@@ -702,7 +702,7 @@ Cannot cast `x && x.y` to `number` because `string` [1] is incompatible with `nu
 
 References:
    logical.js:581:27
-   581| function logical21(x: {y: string} & {}): void {
+   581| function logical21(x: {y: string, ...} & {...}): void {
                                   ^^^^^^ [1]
    logical.js:582:17
    582|   (x && x.y) as number; // error, x.y is a string (no error about x)

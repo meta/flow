@@ -622,26 +622,24 @@ References:
 
 Error --------------------------------------------------------------------------------------------- intersection.js:13:3
 
-Cannot cast `x` to `X & {readonly c: number}` because: [incompatible-type]
- - Either property `a` is extra in `{readonly a: number}` [1] but missing in `{readonly c: number}` [2]. Exact objects
-   do not accept extra props.
- - Or property `b` is extra in `{readonly b: string}` [3] but missing in `{readonly c: number}` [2]. Exact objects do
-   not accept extra props.
+Cannot cast `x` to `X & {readonly c: number, ...}` because: [incompatible-type]
+ - Either property `c` is missing in `{readonly a: number, ...}` [1] but exists in `{readonly c: number, ...}` [2].
+ - Or property `c` is missing in `{readonly b: string, ...}` [3] but exists in `{readonly c: number, ...}` [2].
 
    intersection.js:13:3
-   13|   x as X & {readonly c: number}; // nope
+   13|   x as X & {readonly c: number, ...}; // nope
          ^
 
 References:
    intersection.js:11:23
-   11| function f2<X extends {readonly a: number} & {readonly b: string}>(x: X) {
-                             ^^^^^^^^^^^^^^^^^^^^ [1]
+   11| function f2<X extends {readonly a: number, ...} & {readonly b: string, ...}>(x: X) {
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    intersection.js:13:12
-   13|   x as X & {readonly c: number}; // nope
-                  ^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection.js:11:46
-   11| function f2<X extends {readonly a: number} & {readonly b: string}>(x: X) {
-                                                    ^^^^^^^^^^^^^^^^^^^^ [3]
+   13|   x as X & {readonly c: number, ...}; // nope
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   intersection.js:11:51
+   11| function f2<X extends {readonly a: number, ...} & {readonly b: string, ...}>(x: X) {
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:15:3

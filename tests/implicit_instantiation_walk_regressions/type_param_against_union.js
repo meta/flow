@@ -8,8 +8,8 @@ function boundedByIntersectionWithUnion<T extends U & {...}>(t: T): T {
   return id(t); // ok
 }
 
-declare function orNull<X extends {a: 1} & {b: 2}>(x: X): X | null;
+declare function orNull<X extends {a: 1, ...} & {b: 2, ...}>(x: X): X | null;
 
-function boundedByIntersection<T extends {a: 1} & {b: 2}>(t: T): T | null {
+function boundedByIntersection<T extends {a: 1, ...} & {b: 2, ...}>(t: T): T | null {
   return orNull(t); // ok
 }

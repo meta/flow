@@ -981,7 +981,7 @@ mod tests {
     fn obj_prop_intersection() {
         mk_eval_hint_test(
             "number",
-            "{bar: string} & {foo: number} & {[string]: string}",
+            "{bar: string, ...} & {foo: number, ...} & {[string]: unknown}",
             vec![DecompObjProp(FlowSmolStr::from("foo"))],
         );
     }

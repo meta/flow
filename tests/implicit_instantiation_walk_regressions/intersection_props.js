@@ -1,8 +1,8 @@
 type Model = {lineCount(): number, lineLength(n: number): number, edit(): void};
 type PairModel = {left: Model, right: Model};
-type Base = {model(): Model | PairModel | null, focus(): void};
-type Single = {model(): Model | null, hasFocus(): boolean} & Base;
-type Full = {addCommand(): void} & Single & {update(): void};
+type Base = {model(): Model | PairModel | null, focus(): void, ...};
+type Single = {model(): Model | null, hasFocus(): boolean, ...} & Base;
+type Full = {addCommand(): void, ...} & Single & {update(): void, ...};
 interface Lines {
   lineCount(): number;
   lineLength(n: number): number;

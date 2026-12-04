@@ -34,7 +34,7 @@ declare const Generic: typeof G & {extra: number};
 class FromGeneric extends Generic {}
 new FromGeneric().g as empty; // error: string ~> empty
 
-declare const NotCtor: {a: number} & {b: string};
+declare const NotCtor: {a: number, ...} & {b: string, ...};
 class FromNotCtor extends NotCtor {} // error: no construct signature
 
 // A union is a constructor when all of its alternatives are.

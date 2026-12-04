@@ -1,6 +1,6 @@
-type A = {a: number};
-type B = {b: number};
-type C = {c: number};
+type A = {a: number, ...};
+type B = {b: number, ...};
+type C = {c: number, ...};
 
 type T1 = (A | B) & C;
 function f1(x: T1): T1 { return x; }

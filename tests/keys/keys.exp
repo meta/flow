@@ -271,7 +271,7 @@ Cannot cast `ab[k]` to `number` because `string` [1] is incompatible with `numbe
 
 References:
    intersection.js:7:14
-    7| type B = {b: string};
+    7| type B = {b: string, ...};
                     ^^^^^^ [1]
    intersection.js:41:10
    41| ab[k] as number; // error: `b` is a string
@@ -288,7 +288,7 @@ Cannot cast `values` to `number` because `string` [1] is incompatible with `numb
 
 References:
    intersection.js:7:14
-    7| type B = {b: string};
+    7| type B = {b: string, ...};
                     ^^^^^^ [1]
    intersection.js:49:11
    49| values as number; // error: `b` is a string
