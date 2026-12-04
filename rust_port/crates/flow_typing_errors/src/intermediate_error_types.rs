@@ -2098,7 +2098,6 @@ pub enum Message<L: Dupe> {
     },
     MessageBadLibdefModuleOverride(NamedReferenceData<L>),
     MessageBadLibdefNameOverride(NamedReferenceData<L>),
-    MessageInterfaceMergePropertyConflict(NamedReferenceData<L>),
     MessageInterfaceMergeTparamMismatch(NamedReferenceData<L>),
 
     MessageCannotAccessEnumMember(Box<MessageCannotAccessEnumMemberData<L>>),

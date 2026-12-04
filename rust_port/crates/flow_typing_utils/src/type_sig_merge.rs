@@ -3165,8 +3165,8 @@ fn merge_annot<'cx>(
             let obj_kind = match obj_kind {
                 type_sig::ObjKind::ExactObj => type_::ObjKind::Exact,
                 type_sig::ObjKind::InexactObj => type_::ObjKind::Inexact,
-                type_sig::ObjKind::IndexedObj(dict) => {
-                    type_::ObjKind::Indexed(merge_dict(env, cx, file, dict, false))
+                type_sig::ObjKind::IndexedObj(dicts) => {
+                    type_::ObjKind::Indexed(merge_dict(env, cx, file, dicts.first(), false))
                 }
             };
             let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
@@ -3266,7 +3266,7 @@ fn merge_annot<'cx>(
                 strictness_kind: *strictness_kind,
             };
             let merge_slice = |cx: &mut Context<'cx>,
-                               dict: &Option<ObjAnnotDict<Pack::Packed<ALoc>>>,
+                               dicts: &[ObjAnnotDict<Pack::Packed<ALoc>>],
                                props: &BTreeMap<
                 FlowSmolStr,
                 ObjAnnotProp<ALoc, Pack::Packed<ALoc>>,
@@ -3275,7 +3275,7 @@ fn merge_annot<'cx>(
                 Pack::Packed<ALoc>,
                 ObjAnnotProp<ALoc, Pack::Packed<ALoc>>,
             )]| {
-                let dict = dict.as_ref().map(|d| merge_dict(env, cx, file, d, false));
+                let dict = dicts.first().map(|d| merge_dict(env, cx, file, d, false));
                 let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
                 let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
                 for (key, prop) in props {
@@ -3307,13 +3307,13 @@ fn merge_annot<'cx>(
                 }
                 ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
                     deref!(ObjSpreadAnnotSliceData {
-                        dict,
+                        dicts,
                         props,
                         computed_props,
                     }),
                 ) => type_::object::spread::Operand::Slice(merge_slice(
                     cx,
-                    dict,
+                    dicts,
                     props,
                     computed_props,
                 )),
@@ -3375,7 +3375,7 @@ fn merge_annot<'cx>(
                 computed_props: vec![],
                 calls: vec![],
                 constructs: vec![],
-                dict: None,
+                dicts: vec![],
                 abstract_: false,
                 strictness_kind: *strictness_kind,
             };
@@ -4774,7 +4774,7 @@ fn merge_interface<'cx>(
         computed_props,
         calls,
         constructs,
-        dict,
+        dicts,
         abstract_,
         strictness_kind,
     } = def;
@@ -4946,7 +4946,7 @@ fn merge_interface<'cx>(
                 }
             }
         };
-        let inst_dict = dict.as_ref().map(|d| merge_dict(env, cx, file, d, false));
+        let inst_dict = dicts.first().map(|d| merge_dict(env, cx, file, d, false));
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id,
             inst_react_dro: None,
@@ -5205,7 +5205,7 @@ fn merge_this_class_t<'cx>(
         computed_own_props,
         computed_proto_props,
         computed_static_props,
-        dict,
+        dicts,
         tparams: _,
         abstract_,
         abstract_props,
@@ -5352,7 +5352,7 @@ fn merge_this_class_t<'cx>(
             initialized_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             initialized_static_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             inst_kind,
-            inst_dict: dict.as_ref().map(|d| merge_dict(&env, cx, file, d, false)),
+            inst_dict: dicts.first().map(|d| merge_dict(&env, cx, file, d, false)),
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
                 .generate_property_map(type_::properties::PropertiesMap::new()),
@@ -5943,9 +5943,9 @@ fn merge_declare_class<'cx>(
         static_calls,
         calls,
         constructs,
-        dict,
+        dicts,
         // We don't actually support static indexers yet.
-        static_dict: _,
+        static_dicts: _,
         abstract_,
         abstract_props,
         strictness_kind,
@@ -6149,7 +6149,7 @@ fn merge_declare_class<'cx>(
                 }
             }
         };
-        let inst_dict = dict.as_ref().map(|d| merge_dict(&env, cx, file, d, false));
+        let inst_dict = dicts.first().map(|d| merge_dict(&env, cx, file, d, false));
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id_owned.dupe(),
             inst_react_dro: None,

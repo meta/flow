@@ -9673,10 +9673,6 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
                     invalid_binding_loc,
                     ..
                 } => Some(invalid_binding_loc.dupe()),
-                BindingValidation::InterfaceMergePropertyConflict {
-                    existing_binding_loc,
-                    ..
-                } => Some(existing_binding_loc.dupe()),
                 BindingValidation::InterfaceMergeTparamMismatch {
                     existing_binding_loc,
                     ..
@@ -12620,14 +12616,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             name,
                         },
                     ),
-                    BV::InterfaceMergePropertyConflict {
-                        name,
-                        current_binding_loc,
-                        ..
-                    } => Message::MessageInterfaceMergePropertyConflict(NamedReferenceData {
-                        loc: current_binding_loc,
-                        name,
-                    }),
                     BV::InterfaceMergeTparamMismatch {
                         name,
                         current_binding_loc,
@@ -13963,11 +13951,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 flow_type_sig::signature_error::BindingValidation::NameOverride { .. },
             ) => Some(LibdefOverride),
             ErrorMessage::ESignatureBindingValidation(
-                flow_type_sig::signature_error::BindingValidation::InterfaceMergePropertyConflict {
-                    ..
-                },
-            )
-            | ErrorMessage::ESignatureBindingValidation(
                 flow_type_sig::signature_error::BindingValidation::InterfaceMergeTparamMismatch {
                     ..
                 },
@@ -14312,15 +14295,6 @@ where
         } => NamespacedNameAlreadyBound {
             name,
             invalid_binding_loc: f(invalid_binding_loc),
-            existing_binding_loc: f(existing_binding_loc),
-        },
-        InterfaceMergePropertyConflict {
-            name,
-            current_binding_loc,
-            existing_binding_loc,
-        } => InterfaceMergePropertyConflict {
-            name,
-            current_binding_loc: f(current_binding_loc),
             existing_binding_loc: f(existing_binding_loc),
         },
         InterfaceMergeTparamMismatch {

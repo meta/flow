@@ -749,7 +749,7 @@ pub enum ObjSpreadAnnotElem<Loc, T> {
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ObjSpreadAnnotSliceData<Loc, T> {
-    pub dict: Option<ObjAnnotDict<T>>,
+    pub dicts: Vec<ObjAnnotDict<T>>,
     pub props: BTreeMap<FlowSmolStr, ObjAnnotProp<Loc, T>>,
     pub computed_props: Vec<(T, ObjAnnotProp<Loc, T>)>,
 }
@@ -767,12 +767,12 @@ impl<Loc, T> ObjSpreadAnnotElem<Loc, T> {
             }
             ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
                 deref!(ObjSpreadAnnotSliceData {
-                    dict,
+                    dicts,
                     props,
                     computed_props,
                 }),
             ) => ObjSpreadAnnotElem::ObjSpreadAnnotSlice(Box::new(ObjSpreadAnnotSliceData {
-                dict: dict.as_ref().map(|d| d.map(cx, &f_t)),
+                dicts: dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
                 props: props
                     .iter()
                     .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
@@ -945,7 +945,7 @@ pub struct ClassSig<Loc, T> {
     pub computed_own_props: Vec<(T, ObjValueProp<Loc, T>)>,
     pub computed_proto_props: Vec<(T, ObjValueProp<Loc, T>)>,
     pub computed_static_props: Vec<(T, ObjValueProp<Loc, T>)>,
-    pub dict: Option<ObjAnnotDict<T>>,
+    pub dicts: Vec<ObjAnnotDict<T>>,
     pub abstract_: bool,
     pub abstract_props: std::collections::BTreeSet<FlowSmolStr>,
     pub strictness_kind: TypeStrictnessKind,
@@ -984,7 +984,7 @@ impl<Loc, T> ClassSig<Loc, T> {
             f_t(cx, t);
             prop.iter(cx, f_loc, f_t);
         }
-        if let Some(ref d) = self.dict {
+        for d in &self.dicts {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
         }
@@ -1030,7 +1030,7 @@ impl<Loc, T> ClassSig<Loc, T> {
                 .iter()
                 .map(|(t, prop)| (f_t(cx, t), prop.map(cx, &f_loc, &f_t)))
                 .collect(),
-            dict: self.dict.as_ref().map(|d| d.map(cx, &f_t)),
+            dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
             abstract_props: self.abstract_props.clone(),
             strictness_kind: self.strictness_kind,
@@ -1056,8 +1056,8 @@ pub struct DeclareClassSig<Loc, T> {
     pub static_calls: Vec<T>,
     pub calls: Vec<T>,
     pub constructs: Vec<T>,
-    pub dict: Option<ObjAnnotDict<T>>,
-    pub static_dict: Option<ObjAnnotDict<T>>,
+    pub dicts: Vec<ObjAnnotDict<T>>,
+    pub static_dicts: Vec<ObjAnnotDict<T>>,
     pub abstract_: bool,
     pub abstract_props: std::collections::BTreeSet<FlowSmolStr>,
     pub strictness_kind: TypeStrictnessKind,
@@ -1111,11 +1111,11 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
         for t in &self.constructs {
             f_t(cx, t);
         }
-        if let Some(d) = &self.dict {
+        for d in &self.dicts {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
         }
-        if let Some(d) = &self.static_dict {
+        for d in &self.static_dicts {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
         }
@@ -1170,8 +1170,8 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             static_calls: self.static_calls.iter().map(|t| f_t(cx, t)).collect(),
             calls: self.calls.iter().map(|t| f_t(cx, t)).collect(),
             constructs: self.constructs.iter().map(|t| f_t(cx, t)).collect(),
-            dict: self.dict.as_ref().map(|d| d.map(cx, &f_t)),
-            static_dict: self.static_dict.as_ref().map(|d| d.map(cx, &f_t)),
+            dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
+            static_dicts: self.static_dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
             abstract_props: self.abstract_props.clone(),
             strictness_kind: self.strictness_kind,
@@ -1186,7 +1186,7 @@ pub struct InterfaceSig<Loc, T> {
     pub computed_props: Vec<(T, InterfaceProp<Loc, T>)>,
     pub calls: Vec<T>,
     pub constructs: Vec<T>,
-    pub dict: Option<ObjAnnotDict<T>>,
+    pub dicts: Vec<ObjAnnotDict<T>>,
     /// True only for the inline interface lowered from
     /// `abstract new (...) => T`. Regular `interface`, inline object types,
     /// and declare classes desugared to interfaces all set this to false.
@@ -1219,7 +1219,7 @@ impl<Loc, T> InterfaceSig<Loc, T> {
         for t in &self.constructs {
             f_t(cx, t);
         }
-        if let Some(d) = &self.dict {
+        for d in &self.dicts {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
         }
@@ -1245,7 +1245,7 @@ impl<Loc, T> InterfaceSig<Loc, T> {
                 .collect(),
             calls: self.calls.iter().map(|t| f_t(cx, t)).collect(),
             constructs: self.constructs.iter().map(|t| f_t(cx, t)).collect(),
-            dict: self.dict.as_ref().map(|d| d.map(cx, &f_t)),
+            dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
             strictness_kind: self.strictness_kind,
         }
@@ -2152,7 +2152,7 @@ impl<Loc, T> Value<Loc, T> {
 pub enum ObjKind<T> {
     ExactObj,
     InexactObj,
-    IndexedObj(Box<ObjAnnotDict<T>>),
+    IndexedObj(Box<Vec1<ObjAnnotDict<T>>>),
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -2772,9 +2772,11 @@ impl<Loc, T> Annot<Loc, T> {
                 f_loc(cx, &inner.loc);
                 match &inner.obj_kind {
                     ObjKind::ExactObj | ObjKind::InexactObj => {}
-                    ObjKind::IndexedObj(deref!(dict)) => {
-                        f_t(cx, &dict.key);
-                        f_t(cx, &dict.value);
+                    ObjKind::IndexedObj(deref!(dicts)) => {
+                        for dict in dicts.iter() {
+                            f_t(cx, &dict.key);
+                            f_t(cx, &dict.value);
+                        }
                     }
                 }
                 for v in inner.props.values() {
@@ -2842,12 +2844,12 @@ impl<Loc, T> Annot<Loc, T> {
                         ObjSpreadAnnotElem::ObjSpreadAnnotElem(deref!(t)) => f_t(cx, t),
                         ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
                             deref!(ObjSpreadAnnotSliceData {
-                                dict,
+                                dicts,
                                 props,
                                 computed_props,
                             }),
                         ) => {
-                            if let Some(d) = dict {
+                            for d in dicts {
                                 f_t(cx, &d.key);
                                 f_t(cx, &d.value);
                             }
@@ -3128,8 +3130,8 @@ impl<Loc, T> Annot<Loc, T> {
                 obj_kind: match &inner.obj_kind {
                     ObjKind::ExactObj => ObjKind::ExactObj,
                     ObjKind::InexactObj => ObjKind::InexactObj,
-                    ObjKind::IndexedObj(deref!(dict)) => {
-                        ObjKind::IndexedObj(Box::new(dict.map(cx, &f_t)))
+                    ObjKind::IndexedObj(deref!(dicts)) => {
+                        ObjKind::IndexedObj(Box::new(dicts.mapped_ref(|dict| dict.map(cx, &f_t))))
                     }
                 },
                 props: inner

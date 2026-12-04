@@ -6453,11 +6453,6 @@ where
                 render_named_reference(x),
                 text(" is already bound."),
             ]),
-            MessageInterfaceMergePropertyConflict(x) => friendly::Message(vec![
-                text("Duplicate property "),
-                render_named_reference(x),
-                text(" in a merged interface declaration."),
-            ]),
             MessageInterfaceMergeTparamMismatch(x) => friendly::Message(vec![
                 text("Cannot merge interface "),
                 render_named_reference(x),

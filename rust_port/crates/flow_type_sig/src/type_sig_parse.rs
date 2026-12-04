@@ -3702,8 +3702,8 @@ pub(crate) mod scope {
             match obj_kind {
                 ObjKind::ExactObj => ObjKind::ExactObj,
                 ObjKind::InexactObj => ObjKind::InexactObj,
-                ObjKind::IndexedObj(dict) => ObjKind::IndexedObj(Box::new(
-                    rename_tparams_in_obj_annot_dict(rename_map, dict),
+                ObjKind::IndexedObj(dicts) => ObjKind::IndexedObj(Box::new(
+                    dicts.mapped_ref(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict)),
                 )),
             }
         }
@@ -3763,10 +3763,11 @@ pub(crate) mod scope {
                 }
                 ObjSpreadAnnotElem::ObjSpreadAnnotSlice(inner) => {
                     ObjSpreadAnnotElem::ObjSpreadAnnotSlice(Box::new(ObjSpreadAnnotSliceData {
-                        dict: inner
-                            .dict
-                            .as_ref()
-                            .map(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict)),
+                        dicts: inner
+                            .dicts
+                            .iter()
+                            .map(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict))
+                            .collect(),
                         props: inner
                             .props
                             .iter()
@@ -3957,10 +3958,11 @@ pub(crate) mod scope {
                         )
                     })
                     .collect(),
-                dict: sig
-                    .dict
-                    .as_ref()
-                    .map(|dict| rename_tparams_in_obj_annot_dict(&body_rename_map, dict)),
+                dicts: sig
+                    .dicts
+                    .iter()
+                    .map(|dict| rename_tparams_in_obj_annot_dict(&body_rename_map, dict))
+                    .collect(),
                 abstract_: sig.abstract_,
                 abstract_props: sig.abstract_props.clone(),
                 strictness_kind: sig.strictness_kind,
@@ -4007,10 +4009,11 @@ pub(crate) mod scope {
                     .iter()
                     .map(|t| rename_tparams_in_parsed(rename_map, t))
                     .collect(),
-                dict: sig
-                    .dict
-                    .as_ref()
-                    .map(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict)),
+                dicts: sig
+                    .dicts
+                    .iter()
+                    .map(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict))
+                    .collect(),
                 abstract_: sig.abstract_,
                 strictness_kind: sig.strictness_kind,
             }
@@ -4178,8 +4181,6 @@ pub(crate) mod scope {
     // mismatches between merged-in fields and class fields are caught later by
     // post-inference unification (see Context.interface_merge_unify_tasks).
     fn merge_interface_into_declare_class_sig<'arena, 'ast>(
-        existing_id_loc: LocNode<'arena>,
-        current_id_loc: LocNode<'arena>,
         tbls: &mut Tables<'arena, 'ast>,
         dc_sig: &DeclareClassSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         iface_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
@@ -4211,20 +4212,8 @@ pub(crate) mod scope {
         constructs.extend(iface_sig.constructs.iter().cloned());
         let mut interface_extends = dc_sig.interface_extends.clone();
         interface_extends.extend(iface_sig.extends.iter().cloned());
-        let dict = match (&dc_sig.dict, &iface_sig.dict) {
-            (Some(existing_dict), Some(_)) => {
-                tbls.additional_errors.push(
-                    signature_error::BindingValidation::InterfaceMergePropertyConflict {
-                        name: FlowSmolStr::new_inline("[indexer]"),
-                        current_binding_loc: current_id_loc,
-                        existing_binding_loc: existing_id_loc,
-                    },
-                );
-                Some(existing_dict.clone())
-            }
-            (Some(_), None) => dc_sig.dict.clone(),
-            (None, _) => iface_sig.dict.clone(),
-        };
+        let mut dicts = dc_sig.dicts.clone();
+        dicts.extend(iface_sig.dicts.iter().cloned());
         DeclareClassSig {
             tparams: dc_sig.tparams.clone(),
             extends: dc_sig.extends.clone(),
@@ -4240,8 +4229,8 @@ pub(crate) mod scope {
             static_calls: dc_sig.static_calls.clone(),
             calls,
             constructs,
-            dict,
-            static_dict: dc_sig.static_dict.clone(),
+            dicts,
+            static_dicts: dc_sig.static_dicts.clone(),
             abstract_: dc_sig.abstract_,
             abstract_props: dc_sig.abstract_props.clone(),
             strictness_kind: dc_sig.strictness_kind.join(iface_sig.strictness_kind),
@@ -4249,8 +4238,6 @@ pub(crate) mod scope {
     }
 
     fn merge_interface_sigs<'arena, 'ast>(
-        existing_id_loc: LocNode<'arena>,
-        current_id_loc: LocNode<'arena>,
         tbls: &mut Tables<'arena, 'ast>,
         old_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
         new_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
@@ -4298,21 +4285,9 @@ pub(crate) mod scope {
         let mut constructs = old_sig.constructs.clone();
         constructs.extend(new_sig.constructs.iter().cloned());
 
-        // dict: first wins if both exist, error
-        let dict = match (&old_sig.dict, &new_sig.dict) {
-            (Some(_), Some(_)) => {
-                tbls.additional_errors.push(
-                    signature_error::BindingValidation::InterfaceMergePropertyConflict {
-                        name: FlowSmolStr::new_inline("[indexer]"),
-                        current_binding_loc: current_id_loc,
-                        existing_binding_loc: existing_id_loc,
-                    },
-                );
-                old_sig.dict.clone()
-            }
-            (Some(_), None) => old_sig.dict.clone(),
-            (None, _) => new_sig.dict.clone(),
-        };
+        // dicts: concatenate
+        let mut dicts = old_sig.dicts.clone();
+        dicts.extend(new_sig.dicts.iter().cloned());
 
         // Merge target abstractness: declarations + interfaces only set
         // [abstract=false]; the only [abstract=true] producer (inline
@@ -4326,7 +4301,7 @@ pub(crate) mod scope {
             computed_props,
             calls,
             constructs,
-            dict,
+            dicts,
             abstract_,
             strictness_kind: old_sig.strictness_kind.join(new_sig.strictness_kind),
         }
@@ -4417,11 +4392,8 @@ pub(crate) mod scope {
                                 &mut forced_dc.tparams,
                                 &iface.tparams,
                             ) {
-                                let iface_id_loc_local = iface.id_loc.dupe();
                                 let iface_def_local = iface.def.clone();
                                 merge_interface_into_declare_class_sig(
-                                    merge_dc_id_loc.dupe(),
-                                    iface_id_loc_local,
                                     tbls,
                                     &forced_dc,
                                     &iface.tparams,
@@ -4505,8 +4477,6 @@ pub(crate) mod scope {
                                             &new_iface.tparams,
                                         ) {
                                             let merged_sig = merge_interface_sigs(
-                                                old_iface.id_loc.dupe(),
-                                                new_iface.id_loc.dupe(),
                                                 tbls,
                                                 &old_iface.tparams,
                                                 &new_iface.tparams,
@@ -4718,12 +4688,7 @@ pub(crate) mod scope {
                                         &iface_tp,
                                     ) {
                                         merge_interface_into_declare_class_sig(
-                                            merge_id_loc.dupe(),
-                                            iface_id_loc.dupe(),
-                                            tbls,
-                                            &forced_dc,
-                                            &iface_tp,
-                                            &iface_sig,
+                                            tbls, &forced_dc, &iface_tp, &iface_sig,
                                         )
                                     } else {
                                         tbls.additional_errors.push(
@@ -6121,8 +6086,6 @@ pub(crate) mod scope {
                             &new_iface.tparams,
                         ) {
                             let merged_sig = merge_interface_sigs(
-                                old_iface.id_loc.dupe(),
-                                new_iface.id_loc.dupe(),
                                 tbls,
                                 &old_iface.tparams,
                                 &new_iface.tparams,
@@ -6263,11 +6226,8 @@ pub(crate) mod scope {
                             &mut forced_dc.tparams,
                             &iface.tparams,
                         ) {
-                            let iface_id_loc_local = iface.id_loc.dupe();
                             let iface_def_local = iface.def.clone();
                             merge_interface_into_declare_class_sig(
-                                merge_dc_id_loc.dupe(),
-                                iface_id_loc_local,
                                 tbls,
                                 &forced_dc,
                                 &iface.tparams,
@@ -7099,7 +7059,7 @@ mod obj_annot_acc {
     use super::*;
 
     pub(super) struct ObjAnnotAcc<'arena, 'ast> {
-        pub(super) dict: Option<ObjAnnotDict<Parsed<'arena, 'ast>>>,
+        pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) props:
             BTreeMap<FlowSmolStr, ObjAnnotProp<LocNode<'arena>, Parsed<'arena, 'ast>>>,
         pub(super) computed_props: Vec<(
@@ -7114,7 +7074,7 @@ mod obj_annot_acc {
     impl<'arena, 'ast> ObjAnnotAcc<'arena, 'ast> {
         pub(super) fn empty() -> Self {
             ObjAnnotAcc {
-                dict: None,
+                dicts: Vec::new(),
                 props: BTreeMap::new(),
                 computed_props: Vec::new(),
                 tail: Vec::new(),
@@ -7125,7 +7085,7 @@ mod obj_annot_acc {
 
         fn empty_slice() -> ObjSpreadAnnotElem<LocNode<'arena>, Parsed<'arena, 'ast>> {
             ObjSpreadAnnotElem::ObjSpreadAnnotSlice(Box::new(ObjSpreadAnnotSliceData {
-                dict: None,
+                dicts: Vec::new(),
                 props: BTreeMap::new(),
                 computed_props: Vec::new(),
             }))
@@ -7134,12 +7094,12 @@ mod obj_annot_acc {
         fn head_slice(
             &mut self,
         ) -> Option<ObjSpreadAnnotElem<LocNode<'arena>, Parsed<'arena, 'ast>>> {
-            if self.dict.is_none() && self.props.is_empty() && self.computed_props.is_empty() {
+            if self.dicts.is_empty() && self.props.is_empty() && self.computed_props.is_empty() {
                 None
             } else {
                 Some(ObjSpreadAnnotElem::ObjSpreadAnnotSlice(Box::new(
                     ObjSpreadAnnotSliceData {
-                        dict: self.dict.take(),
+                        dicts: std::mem::take(&mut self.dicts),
                         props: std::mem::take(&mut self.props),
                         computed_props: std::mem::take(&mut self.computed_props),
                     },
@@ -7224,10 +7184,7 @@ mod obj_annot_acc {
         }
 
         pub(super) fn add_dict(&mut self, d: ObjAnnotDict<Parsed<'arena, 'ast>>) {
-            if self.dict.is_none() {
-                self.dict = Some(d);
-            }
-            // invalid: multiple indexers, just ignore
+            self.dicts.push(d);
         }
 
         pub(super) fn add_call(&mut self, t: Parsed<'arena, 'ast>) {
@@ -7252,7 +7209,7 @@ mod obj_annot_acc {
             }
             self.tail
                 .push(ObjSpreadAnnotElem::ObjSpreadAnnotElem(Box::new(t)));
-            self.dict = None;
+            self.dicts = Vec::new();
             self.props = BTreeMap::new();
             self.computed_props = Vec::new();
         }
@@ -7274,7 +7231,7 @@ mod obj_annot_acc {
             if tail.is_empty()
                 && let ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
                     deref!(ObjSpreadAnnotSliceData {
-                        dict,
+                        dicts,
                         props,
                         computed_props,
                     }),
@@ -7287,9 +7244,9 @@ mod obj_annot_acc {
                 } else {
                     ObjAnnotProto::ObjAnnotImplicitProto
                 };
-                let obj_kind = match dict {
-                    Some(d) => ObjKind::IndexedObj(Box::new(d)),
-                    None => {
+                let obj_kind = match Vec1::try_from_vec(dicts) {
+                    Ok(ds) => ObjKind::IndexedObj(Box::new(ds)),
+                    Err(_) => {
                         if exact {
                             ObjKind::ExactObj
                         } else {
@@ -7349,7 +7306,7 @@ mod class_acc {
             Parsed<'arena, 'ast>,
             ObjValueProp<LocNode<'arena>, Parsed<'arena, 'ast>>,
         )>,
-        pub(super) dict: Option<ObjAnnotDict<Parsed<'arena, 'ast>>>,
+        pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) abstract_props: BTreeSet<FlowSmolStr>,
     }
 
@@ -7362,7 +7319,7 @@ mod class_acc {
                 computed_own: Vec::new(),
                 computed_proto: Vec::new(),
                 computed_static: Vec::new(),
-                dict: None,
+                dicts: Vec::new(),
                 abstract_props: BTreeSet::new(),
             }
         }
@@ -7468,9 +7425,7 @@ mod class_acc {
                 // static indexers not yet supported
                 return;
             }
-            if self.dict.is_none() {
-                self.dict = Some(dict);
-            }
+            self.dicts.push(dict);
         }
 
         pub(super) fn add_computed_field(
@@ -7547,7 +7502,7 @@ mod class_acc {
                 computed_own_props: self.computed_own,
                 computed_proto_props: self.computed_proto,
                 computed_static_props: self.computed_static,
-                dict: self.dict,
+                dicts: self.dicts,
                 abstract_,
                 abstract_props: self.abstract_props,
                 strictness_kind,
@@ -7587,8 +7542,8 @@ mod declare_class_acc {
         pub(super) scalls: Vec<Parsed<'arena, 'ast>>,
         pub(super) calls: Vec<Parsed<'arena, 'ast>>,
         pub(super) constructs: Vec<Parsed<'arena, 'ast>>,
-        pub(super) dict: Option<ObjAnnotDict<Parsed<'arena, 'ast>>>,
-        pub(super) static_dict: Option<ObjAnnotDict<Parsed<'arena, 'ast>>>,
+        pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
+        pub(super) static_dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) abstract_props: BTreeSet<FlowSmolStr>,
     }
 
@@ -7604,8 +7559,8 @@ mod declare_class_acc {
                 scalls: Vec::new(),
                 calls: Vec::new(),
                 constructs: Vec::new(),
-                dict: None,
-                static_dict: None,
+                dicts: Vec::new(),
+                static_dicts: Vec::new(),
                 abstract_props: BTreeSet::new(),
             }
         }
@@ -7636,13 +7591,10 @@ mod declare_class_acc {
             dict: ObjAnnotDict<Parsed<'arena, 'ast>>,
         ) {
             if static_ {
-                if self.static_dict.is_none() {
-                    self.static_dict = Some(dict);
-                }
-                // invalid: multiple indexers, just ignore
-            } else if self.dict.is_none() {
-                self.dict = Some(dict);
-            } // invalid: multiple indexers, just ignore
+                self.static_dicts.push(dict);
+            } else {
+                self.dicts.push(dict);
+            }
         }
 
         pub(super) fn add_proto_field(
@@ -7805,8 +7757,8 @@ mod declare_class_acc {
                 static_calls: self.scalls,
                 calls: self.calls,
                 constructs: self.constructs,
-                dict: self.dict,
-                static_dict: self.static_dict,
+                dicts: self.dicts,
+                static_dicts: self.static_dicts,
                 abstract_,
                 abstract_props: self.abstract_props,
                 strictness_kind,
@@ -7833,7 +7785,7 @@ mod interface_acc {
         )>,
         pub(super) calls: Vec<Parsed<'arena, 'ast>>,
         pub(super) constructs: Vec<Parsed<'arena, 'ast>>,
-        pub(super) dict: Option<ObjAnnotDict<Parsed<'arena, 'ast>>>,
+        pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
     }
 
     impl<'arena, 'ast> InterfaceAcc<'arena, 'ast> {
@@ -7843,7 +7795,7 @@ mod interface_acc {
                 computed_props: Vec::new(),
                 calls: Vec::new(),
                 constructs: Vec::new(),
-                dict: None,
+                dicts: Vec::new(),
             }
         }
 
@@ -7861,10 +7813,7 @@ mod interface_acc {
         }
 
         pub(super) fn add_indexer(&mut self, dict: ObjAnnotDict<Parsed<'arena, 'ast>>) {
-            if self.dict.is_none() {
-                self.dict = Some(dict);
-            }
-            // invalid: multiple indexers, just ignore
+            self.dicts.push(dict);
         }
 
         pub(super) fn append_method(
@@ -7960,7 +7909,7 @@ mod interface_acc {
                 computed_props,
                 calls: self.calls,
                 constructs: self.constructs,
-                dict: self.dict,
+                dicts: self.dicts,
                 abstract_,
                 strictness_kind,
             }
