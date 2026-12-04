@@ -5,82 +5,110 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::Parser;
+use clap::Subcommand;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 use flow_server_env::server_prot;
 
-#[derive(Clone)]
-enum AgentHelperSubcommand {
-    InspectTypes,
-    UnpackDocs,
-}
-
 const INSPECT_TYPES_DOC: &str = "Shows the hover type at each `// ^?` comment in a file";
 const UNPACK_DOCS_DOC: &str = "Writes the Flow docs bundled into this binary to a directory";
 
-fn subcommand_flag() -> arg_spec::FlagType<Option<(AgentHelperSubcommand, Vec<String>)>> {
-    arg_spec::command_flag(vec![
-        ("inspect-types", AgentHelperSubcommand::InspectTypes),
-        ("unpack-docs", AgentHelperSubcommand::UnpackDocs),
-    ])
+#[derive(Parser, Debug)]
+#[command(
+    name = "agent-helper",
+    about = "Commands for coding agents working with Flow"
+)]
+struct CliArgs {
+    #[command(subcommand)]
+    subcommand: AgentHelperSubcommand,
 }
 
-fn add_reason_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--reason",
-        &arg_spec::required(None, arg_spec::string()),
-        "Why you are running this command (required, used by logging)",
-        None,
-    )
+#[derive(Subcommand, Debug)]
+enum AgentHelperSubcommand {
+    #[command(
+        name = "inspect-types",
+        about = INSPECT_TYPES_DOC,
+        after_help = "\
+Each `// ^?` comment queries the column its `^` points at on the line above.
+
+e.g. flow agent-helper inspect-types --reason \"why is x any\" foo.js
+or   flow agent-helper inspect-types --reason \"why is x any\" < foo.js"
+    )]
+    InspectTypes(InspectTypesArgs),
+
+    #[command(
+        name = "unpack-docs",
+        about = UNPACK_DOCS_DOC,
+        after_help = "Creates DIR if needed and overwrites any docs already in it."
+    )]
+    UnpackDocs(UnpackDocsArgs),
 }
 
-fn set_reason_from_flag(args: &arg_spec::Values) {
-    let reason = flow_command_spec::get(
-        args,
-        "--reason",
-        &arg_spec::required(None, arg_spec::string()),
-    )
-    .unwrap_or_else(|err| {
-        flow_command_utils::die_bad_args(&flow_command_spec::error_message(&err))
-    });
+#[derive(Args, Debug)]
+struct InspectTypesArgs {
+    /// Why you are running this command (required, used by logging)
+    #[arg(long)]
+    reason: String,
+
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Also show where each queried value was refined
+    #[arg(long = "show-refinements")]
+    show_refinements: bool,
+
+    /// Also show what invalidated each queried value's refinements
+    #[arg(long = "show-invalidations")]
+    show_invalidations: bool,
+
+    #[arg(value_name = "FILE")]
+    file: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct UnpackDocsArgs {
+    /// Why you are running this command (required, used by logging)
+    #[arg(long)]
+    reason: String,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    #[arg(value_name = "DIR")]
+    dir: String,
+}
+
+fn set_reason(reason: String) {
     if reason.trim().is_empty() {
         flow_command_utils::die_bad_args("--reason must not be empty");
     }
     flow_event_logger::set_reason(Some(reason));
-}
-
-fn inspect_types_spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "inspect-types",
-        INSPECT_TYPES_DOC,
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} agent-helper inspect-types --reason REASON [OPTION]... [FILE]\n\nEach `// ^?` comment queries the column its `^` points at on the line above.\n\ne.g. {exe_name} agent-helper inspect-types --reason \"why is x any\" foo.js\nor   {exe_name} agent-helper inspect-types --reason \"why is x any\" < foo.js\n"
-        ),
-    );
-    let spec = add_reason_flag(spec);
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--show-refinements",
-        &arg_spec::truthy(),
-        "Also show where each queried value was refined",
-        None,
-    )
-    .flag(
-        "--show-invalidations",
-        &arg_spec::truthy(),
-        "Also show what invalidated each queried value's refinements",
-        None,
-    )
-    .anon("file", &arg_spec::optional(arg_spec::string()))
 }
 
 // A query that matched nothing has no type loc, so report where the `^` pointed.
@@ -194,27 +222,17 @@ fn json_of_inspect_types_item(
     serde_json::Value::Object(props)
 }
 
-fn run_inspect_types(args: &arg_spec::Values) {
-    set_reason_from_flag(args);
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let (connect_flags, json, pretty) = flow_command_utils::get_connect_and_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let show_refinements =
-        flow_command_spec::get(args, "--show-refinements", &arg_spec::truthy()).unwrap();
-    let show_invalidations =
-        flow_command_spec::get(args, "--show-invalidations", &arg_spec::truthy()).unwrap();
-    let filename =
-        flow_command_spec::get(args, "file", &arg_spec::optional(arg_spec::string())).unwrap();
+fn run_inspect_types(args: InspectTypesArgs) {
+    set_reason(args.reason);
+    let base_flags = args.base.into_base_flags();
+    let (connect_flags, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let show_refinements = args.show_refinements;
+    let show_invalidations = args.show_invalidations;
+    let filename = args.file;
 
     let file = flow_command_utils::get_file_from_filename_or_stdin(
         "agent-helper inspect-types",
@@ -281,29 +299,9 @@ fn run_inspect_types(args: &arg_spec::Values) {
     }
 }
 
-fn unpack_docs_spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "unpack-docs",
-        UNPACK_DOCS_DOC,
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} agent-helper unpack-docs --reason REASON [OPTION]... DIR\n\nCreates DIR if needed and overwrites any docs already in it.\n",
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = add_reason_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    spec.anon("DIR", &arg_spec::string())
-}
-
-fn run_unpack_docs(args: &arg_spec::Values) {
-    set_reason_from_flag(args);
-    let Some(dir) = flow_command_spec::get(args, "DIR", &arg_spec::string()).unwrap() else {
-        flow_command_spec::usage(&unpack_docs_spec());
-        flow_common_exit_status::exit(
-            flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-        );
-    };
+fn run_unpack_docs(args: UnpackDocsArgs) {
+    set_reason(args.reason);
+    let dir = args.dir;
     if let Err(err) = std::fs::create_dir_all(&dir).and_then(|()| flow_docs::DOCS.extract(&dir)) {
         flow_common_exit_status::exit_with_msg(
             flow_common_exit_status::FlowExitStatus::UnknownError,
@@ -312,51 +310,13 @@ fn run_unpack_docs(args: &arg_spec::Values) {
     }
 }
 
-fn root_spec() -> flow_command_spec::Spec {
-    flow_command_spec::Spec::new(
-        "agent-helper",
-        "Commands for coding agents working with Flow",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} agent-helper SUBCOMMAND [OPTION]...\n\nValid values for SUBCOMMAND:\n{}",
-            flow_command_utils::exe_name(),
-            flow_command_spec::format_two_columns(
-                None,
-                None,
-                1,
-                &[
-                    ("inspect-types".to_string(), INSPECT_TYPES_DOC.to_string()),
-                    ("unpack-docs".to_string(), UNPACK_DOCS_DOC.to_string()),
-                ],
-            ),
-        ),
-    )
-    .anon("subcommand", &subcommand_flag())
+fn main(args: CliArgs) {
+    match args.subcommand {
+        AgentHelperSubcommand::InspectTypes(sub_args) => run_inspect_types(sub_args),
+        AgentHelperSubcommand::UnpackDocs(sub_args) => run_unpack_docs(sub_args),
+    }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(root_spec(), |args| {
-        let (subcommand, argv) =
-            match flow_command_spec::get(args, "subcommand", &subcommand_flag()) {
-                Ok(Some(subcommand)) => subcommand,
-                Ok(None) => {
-                    flow_command_spec::usage(&root_spec());
-                    flow_common_exit_status::exit(
-                        flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-                    );
-                }
-                Err(err) => {
-                    flow_command_utils::die_bad_args(&flow_command_spec::error_message(&err))
-                }
-            };
-        let command = match subcommand {
-            AgentHelperSubcommand::InspectTypes => {
-                flow_command_spec::command(inspect_types_spec(), run_inspect_types)
-            }
-            AgentHelperSubcommand::UnpackDocs => {
-                flow_command_spec::command(unpack_docs_spec(), run_unpack_docs)
-            }
-        };
-        flow_command_utils::run_command(&command, &argv);
-    })
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

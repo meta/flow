@@ -5,46 +5,56 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_server_env::server_prot;
 
-pub(crate) fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "cycle",
-        "Output .dot file for cycle containing the given file",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} cycle [OPTION]...\n\ne.g. {} cycle path/to/file.js \n",
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    spec.flag(
-        "--types",
-        &arg_spec::truthy(),
-        "Only consider type dependencies",
-        None,
-    )
-    .anon("FILE...", &arg_spec::required(None, arg_spec::string()))
+#[derive(Args, Debug)]
+pub(crate) struct CycleArgs {
+    #[command(flatten)]
+    pub(crate) base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    pub(crate) connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    pub(crate) root: RootFlagArgs,
+
+    #[command(flatten)]
+    pub(crate) strip_root: StripRootFlagArgs,
+
+    /// Only consider type dependencies
+    #[arg(long)]
+    pub(crate) types: bool,
+
+    #[arg(value_name = "FILE")]
+    pub(crate) file: String,
 }
 
-pub(crate) fn run(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let types_only = flow_command_spec::get(args, "--types", &arg_spec::truthy()).unwrap();
-    let file = flow_command_spec::get(
-        args,
-        "FILE...",
-        &arg_spec::required(None, arg_spec::string()),
-    )
-    .unwrap();
+#[derive(Parser, Debug)]
+#[command(
+    name = "cycle",
+    about = "Output .dot file for cycle containing the given file",
+    after_help = "e.g. flow cycle path/to/file.js"
+)]
+struct CliArgs {
+    #[command(flatten)]
+    args: CycleArgs,
+}
+
+pub(crate) fn run(args: CycleArgs) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let types_only = args.types;
+    let file = args.file;
 
     let file = flow_command_utils::expand_path(&file);
     let root = flow_command_utils::guess_root(&base_flags.flowconfig_name, root_arg.as_deref());
@@ -87,6 +97,6 @@ pub(crate) fn run(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), run)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, |cli: CliArgs| run(cli.args))
 }

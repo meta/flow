@@ -21,11 +21,13 @@ use flow_config::LazyMode;
 use crate::BaseFlags;
 use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
+use crate::FlowconfigFlags;
 use crate::JsonFlags;
 use crate::OnMismatchBehavior;
 use crate::apply_from_value;
 use crate::die_bad_args;
 use crate::exe_name;
+use crate::list_of_string_arg;
 use crate::maybe_run_in_cgroup_bool;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -606,6 +608,46 @@ impl VerboseFlagsArgs {
                 enabled_during_flowlib: self.verbose_flowlib,
                 focused_files: None,
             })
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct FlowconfigFlagsArgs {
+    /// Specify one or more ignore patterns, comma separated
+    #[arg(long)]
+    pub ignore: Option<String>,
+
+    /// Specify one or more patterns, comma separated, for files to treat as untyped
+    #[arg(long)]
+    pub untyped: Option<String>,
+
+    /// Specify one or more patterns, comma separated, for files to treat as declarations
+    #[arg(long)]
+    pub declaration: Option<String>,
+
+    /// Specify one or more include patterns, comma separated
+    #[arg(long)]
+    pub include: Option<String>,
+
+    /// Specify one or more lib files/directories, comma separated
+    #[arg(long)]
+    pub lib: Option<String>,
+
+    /// Specify one or more lint rules, comma separated
+    #[arg(long)]
+    pub lints: Option<String>,
+}
+
+impl FlowconfigFlagsArgs {
+    pub fn into_flowconfig_flags(self) -> FlowconfigFlags {
+        FlowconfigFlags {
+            ignores: list_of_string_arg(self.ignore),
+            includes: list_of_string_arg(self.include),
+            libs: list_of_string_arg(self.lib),
+            raw_lint_severities: list_of_string_arg(self.lints),
+            untyped: list_of_string_arg(self.untyped),
+            declarations: list_of_string_arg(self.declaration),
         }
     }
 }

@@ -5,59 +5,81 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::Parser;
+use clap::Subcommand;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_server_env::server_prot;
 
 use crate::cycle_command;
 
-#[derive(Clone)]
+#[derive(Parser, Debug)]
+#[command(
+    name = "graph",
+    about = "Outputs dependency graphs of flow repositories"
+)]
+struct CliArgs {
+    #[command(subcommand)]
+    subcommand: GraphSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
 enum GraphSubcommand {
-    Cycle,
-    DepGraph,
+    /// Produces a graph of the dependency cycle containing the input file
+    #[command(name = "cycle", after_help = "e.g. flow graph cycle path/to/file.js")]
+    Cycle(cycle_command::CycleArgs),
+
+    /// Output .dot file for the dependency graph of a repository
+    #[command(
+        name = "dep-graph",
+        after_help = "\
+e.g. flow graph dep-graph --out path/to/output --root path/to/root
+e.g. flow graph dep-graph --out path/to/output
+or   flow graph dep-graph --strip-root --out path/to/output --root path/to/root
+Flow will search upward for a .flowconfig file, beginning at ROOT.
+ROOT is assumed to be the current directory if unspecified.
+If --strip-root is specified, the file paths in the output graph
+will be relative to ROOT.
+The graph will be output in FILE."
+    )]
+    DepGraph(DepGraphArgs),
 }
 
-fn dep_graph_spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "dep-graph",
-        "Output .dot file for the dependency graph of a repository",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} graph dep-graph [OPTION]...\n\ne.g. {} graph dep-graph --out path/to/output --root path/to/root\ne.g. {} graph dep-graph --out path/to/output \nor   {} graph dep-graph --strip-root --out path/to/output --root path/to/root\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be the current directory if unspecified.\nIf --strip-root is specified, the file paths in the output graph\nwill be relative to ROOT.\nThe graph will be output in FILE.\n\n",
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = spec
-        .flag(
-            "--out",
-            &arg_spec::required(None, arg_spec::string()),
-            "Location to print the output file",
-            None,
-        )
-        .flag(
-            "--types",
-            &arg_spec::truthy(),
-            "Only consider type dependencies",
-            None,
-        );
-    flow_command_utils::add_root_flag(spec)
+#[derive(Args, Debug)]
+struct DepGraphArgs {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    /// Location to print the output file
+    #[arg(long)]
+    out: String,
+
+    /// Only consider type dependencies
+    #[arg(long)]
+    types: bool,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
 }
 
-fn dep_graph_main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let outfile =
-        flow_command_spec::get(args, "--out", &arg_spec::required(None, arg_spec::string()))
-            .unwrap();
-    let types_only = flow_command_spec::get(args, "--types", &arg_spec::truthy()).unwrap();
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
+fn dep_graph_main(args: DepGraphArgs) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let strip_root = args.strip_root.strip_root;
+    let outfile = args.out;
+    let types_only = args.types;
+    let root_arg = args.root.root;
 
     let root = flow_command_utils::guess_root(&base_flags.flowconfig_name, root_arg.as_deref());
     // Create the outfile if it doesn't already exist
@@ -87,61 +109,13 @@ fn dep_graph_main(args: &arg_spec::Values) {
     }
 }
 
-fn dep_graph_command() -> flow_command_spec::Command {
-    flow_command_spec::command(dep_graph_spec(), dep_graph_main)
-}
-
-fn cycle_subcommand() -> flow_command_spec::Command {
-    let mut spec = cycle_command::spec();
-    spec.usage = format!(
-        "Usage: {} graph cycle [OPTION]...\n\ne.g. {} graph cycle path/to/file.js \n",
-        flow_command_utils::exe_name(),
-        flow_command_utils::exe_name()
-    );
-    flow_command_spec::command(spec, cycle_command::run)
-}
-
-fn spec() -> flow_command_spec::Spec {
-    flow_command_spec::Spec::new(
-        "graph",
-        "Outputs dependency graphs of flow repositories",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} graph SUBCOMMAND [OPTIONS]...\nOutputs dependency graphs of flow repositories\n\nSUBCOMMANDS:\ncycle: Produces a graph of the dependency cycle containing the input file\ndep-graph: Produces the dependency graph of a repository\n",
-            flow_command_utils::exe_name()
-        ),
-    )
-    .anon(
-        "subcommand",
-        &arg_spec::required(
-            None,
-            arg_spec::command_flag(vec![
-                ("cycle", GraphSubcommand::Cycle),
-                ("dep-graph", GraphSubcommand::DepGraph),
-            ]),
-        ),
-    )
-}
-
-fn main(args: &arg_spec::Values) {
-    let (subcommand, argv) = flow_command_spec::get(
-        args,
-        "subcommand",
-        &arg_spec::required(
-            None,
-            arg_spec::command_flag(vec![
-                ("cycle", GraphSubcommand::Cycle),
-                ("dep-graph", GraphSubcommand::DepGraph),
-            ]),
-        ),
-    )
-    .unwrap();
-    match subcommand {
-        GraphSubcommand::Cycle => flow_command_utils::run_command(&cycle_subcommand(), &argv),
-        GraphSubcommand::DepGraph => flow_command_utils::run_command(&dep_graph_command(), &argv),
+fn main(args: CliArgs) {
+    match args.subcommand {
+        GraphSubcommand::Cycle(sub_args) => cycle_command::run(sub_args),
+        GraphSubcommand::DepGraph(sub_args) => dep_graph_main(sub_args),
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

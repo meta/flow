@@ -7,43 +7,47 @@
 
 use std::path::PathBuf;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FlowconfigFlagsArgs;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::Visibility;
 
 // ***********************************************************************
 // flow init command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "init",
-        "Initializes a directory to be used as a flow root directory",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} init [ROOT]\nInitializes a directory to be used as a flow root directory\n\ne.g. {} init /path/to/root\nor {} init\nor {} init --options \"optionA=123;optionB=456\"\nor {} init --lints \"lintA=on,lintB=off\"\n\nIf the root is not specified it is assumed to be the current working directory\n\nThis command will create and initialize /path/to/root/.flowconfig\n",
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name(),
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_flowconfig_flags(spec);
-    spec.flag(
-        "--options",
-        &arg_spec::delimited(
-            ";",
-            arg_spec::key_value(
-                "=",
-                arg_spec::string(),
-                arg_spec::optional(arg_spec::string()),
-            ),
-        ),
-        "Semicolon-delimited list of key=value pairs",
-        None,
-    )
-    .anon("root", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "init",
+    about = "Initializes a directory to be used as a flow root directory",
+    after_help = "\
+e.g. flow init /path/to/root
+or   flow init
+or   flow init --options \"optionA=123;optionB=456\"
+or   flow init --lints \"lintA=on,lintB=off\"
+
+If the root is not specified it is assumed to be the current working directory
+
+This command will create and initialize /path/to/root/.flowconfig"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    #[command(flatten)]
+    flowconfig: FlowconfigFlagsArgs,
+
+    /// Semicolon-delimited list of key=value pairs
+    #[arg(long)]
+    options: Option<String>,
+
+    #[arg(value_name = "ROOT")]
+    root: Option<String>,
 }
 
 fn error(errs: Vec<(u32, String)>) -> ! {
@@ -56,63 +60,28 @@ fn error(errs: Vec<(u32, String)>) -> ! {
     flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::InvalidFlowconfig);
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let flowconfig_name = base_flags.flowconfig_name;
-    let options = flow_command_spec::get(
-        args,
-        "--options",
-        &arg_spec::delimited(
-            ";",
-            arg_spec::key_value(
-                "=",
-                arg_spec::string(),
-                arg_spec::optional(arg_spec::string()),
-            ),
-        ),
-    )
-    .unwrap();
-    let root =
-        flow_command_spec::get(args, "root", &arg_spec::optional(arg_spec::string())).unwrap();
+fn parse_options(options: Option<String>) -> Vec<String> {
+    match options {
+        None => vec![],
+        Some(options) => options
+            .split(';')
+            .filter(|part| !part.is_empty())
+            .map(str::to_string)
+            .collect(),
+    }
+}
 
-    let root = match root {
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let flowconfig_name = base_flags.flowconfig_name;
+    let options = parse_options(args.options);
+    let flowconfig_flags = args.flowconfig.into_flowconfig_flags();
+
+    let root = match args.root {
         None => std::env::current_dir().unwrap(),
         Some(root) => PathBuf::from(root),
     };
     flow_event_logger::set_root(Some(root.to_string_lossy().to_string()));
-    let options = match options {
-        None => vec![],
-        Some(options) => options
-            .into_iter()
-            .map(|(key, value)| match value {
-                Some(value) => format!("{key}={value}"),
-                None => key,
-            })
-            .collect(),
-    };
-    let ignores = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(args, "--ignore", &arg_spec::optional(arg_spec::string())).unwrap(),
-    );
-    let untyped = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(args, "--untyped", &arg_spec::optional(arg_spec::string())).unwrap(),
-    );
-    let declarations = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(
-            args,
-            "--declaration",
-            &arg_spec::optional(arg_spec::string()),
-        )
-        .unwrap(),
-    );
-    let includes = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(args, "--include", &arg_spec::optional(arg_spec::string())).unwrap(),
-    );
-    let libs = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(args, "--lib", &arg_spec::optional(arg_spec::string())).unwrap(),
-    );
-    let lints = flow_command_utils::list_of_string_arg(
-        flow_command_spec::get(args, "--lints", &arg_spec::optional(arg_spec::string())).unwrap(),
-    );
     let file = root.join(&flowconfig_name);
     if file.exists() {
         eprintln!("Error: \"{}\" already exists!", file.display());
@@ -120,13 +89,13 @@ fn main(args: &arg_spec::Values) {
     }
 
     let config = flow_config::init(
-        ignores,
-        untyped,
-        declarations,
-        includes,
-        libs,
+        flowconfig_flags.ignores,
+        flowconfig_flags.untyped,
+        flowconfig_flags.declarations,
+        flowconfig_flags.includes,
+        flowconfig_flags.libs,
         options,
-        lints,
+        flowconfig_flags.raw_lint_severities,
     );
     let config = match config {
         Ok((config, warnings)) if warnings.is_empty() => config,
@@ -144,6 +113,6 @@ fn main(args: &arg_spec::Values) {
         .unwrap_or_else(|err| panic!("failed to write {}: {}", file.display(), err));
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }
