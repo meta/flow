@@ -7,7 +7,17 @@
 
 use std::io::Write;
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::Parser;
+use clap::Subcommand;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_lsp::lsp_fmt;
 use flow_parser_utils_output::replacement_printer;
 use flow_parser_utils_output::replacement_printer::Patch;
@@ -23,44 +33,61 @@ fn handle_error(code: Option<flow_common_exit_status::FlowExitStatus>, msg: &str
     )
 }
 
-#[derive(Clone)]
+#[derive(Parser, Debug)]
+#[command(
+    name = "apply-code-action",
+    about = "Apply code actions (quickfixes, imports)"
+)]
+struct CliArgs {
+    #[command(subcommand)]
+    subcommand: ApplyCodeActionSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
 enum ApplyCodeActionSubcommand {
-    Quickfix,
-    SourceAddMissingImports,
-    SuggestImports,
+    /// Runs all safe quickfixes. If requested, run one additional best effort quickfix
+    #[command(name = "experimental.quickfix")]
+    Quickfix(quickfix::QuickfixArgs),
+
+    /// Runs the 'source.addMissingImports' code action
+    #[command(name = "source.addMissingImports")]
+    SourceAddMissingImports(source_add_missing_imports::AddMissingImportsArgs),
+
+    /// Shows import suggestions for all unbound names in the file ranked by usage
+    #[command(name = "suggestImports")]
+    SuggestImports(suggest_imports::SuggestImportsArgs),
 }
 
 mod quickfix {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "Apply available quickfixes",
-            "Runs all safe quickfixes. If requested, run one additional best effort quickfix",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {exe_name} apply-code-action 'experimental.quickfix'  [OPTION]... FILE"
-            ),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file",
-            None,
-        )
-        .flag(
-            "--include-best-effort-fix",
-            &arg_spec::truthy(),
-            "Whether to include one best effort quickfix",
-            None,
-        )
-        .anon("file", &arg_spec::required(None, arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct QuickfixArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect: ConnectFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Overwrite the input file
+        #[arg(long = "in-place")]
+        pub(super) in_place: bool,
+
+        /// Whether to include one best effort quickfix
+        #[arg(long = "include-best-effort-fix")]
+        pub(super) include_best_effort_fix: bool,
+
+        #[arg(value_name = "FILE")]
+        pub(super) file: String,
     }
 
     fn handle_ok(in_place: bool, patch: &Patch, source_path: &str, input: &FileInput) {
@@ -83,31 +110,19 @@ mod quickfix {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let connect_params = flow_command_utils::get_connect_flags(args);
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let include_best_effort_fix =
-            flow_command_spec::get(args, "--include-best-effort-fix", &arg_spec::truthy()).unwrap();
-        let file =
-            flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-                .unwrap();
+    pub(super) fn main(args: QuickfixArgs) {
+        let base_flags = args.base.into_base_flags();
+        let connect_params = args.connect.into_connect_params();
+        let root_arg = args.root.root;
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let in_place = args.in_place;
+        let include_best_effort_fix = args.include_best_effort_fix;
+        let file = args.file;
 
         let source_path = flow_command_utils::expand_path(&file);
-        let spec = spec();
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec.name,
+            "Apply available quickfixes",
             Some(source_path.as_str()),
             path.as_deref(),
         );
@@ -137,37 +152,34 @@ mod quickfix {
             _ => handle_error(None, "Flow: invalid server response"),
         }
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod source_add_missing_imports {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "Add mising imports",
-            "Runs the 'source.addMissingImports' code action",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {exe_name} apply-code-action 'source.addMissingImports'  [OPTION]... FILE"
-            ),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file",
-            None,
-        )
-        .anon("file", &arg_spec::required(None, arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct AddMissingImportsArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect: ConnectFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Overwrite the input file
+        #[arg(long = "in-place")]
+        pub(super) in_place: bool,
+
+        #[arg(value_name = "FILE")]
+        pub(super) file: String,
     }
 
     fn handle_ok(in_place: bool, patch: &Patch, source_path: &str, input: &FileInput) {
@@ -190,29 +202,18 @@ mod source_add_missing_imports {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let connect_params = flow_command_utils::get_connect_flags(args);
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let file =
-            flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-                .unwrap();
+    pub(super) fn main(args: AddMissingImportsArgs) {
+        let base_flags = args.base.into_base_flags();
+        let connect_params = args.connect.into_connect_params();
+        let root_arg = args.root.root;
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let in_place = args.in_place;
+        let file = args.file;
 
         let source_path = flow_command_utils::expand_path(&file);
-        let spec = spec();
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec.name,
+            "Add mising imports",
             Some(source_path.as_str()),
             path.as_deref(),
         );
@@ -240,35 +241,34 @@ mod source_add_missing_imports {
             _ => handle_error(None, "Flow: invalid server response"),
         }
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod suggest_imports {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "Show import suggestions",
-            "Shows import suggestions for all unbound names in the file ranked by usage",
-            flow_command_spec::Visibility::Public,
-            format!("Usage: {exe_name} apply-code-action 'suggestImports'  [OPTION]... FILE"),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_and_json_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file",
-            None,
-        )
-        .anon("file", &arg_spec::required(None, arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct SuggestImportsArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect_and_json: ConnectAndJsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Overwrite the input file
+        #[arg(long = "in-place")]
+        pub(super) _in_place: bool,
+
+        #[arg(value_name = "FILE")]
+        pub(super) file: String,
     }
 
     fn handle_ok(
@@ -287,31 +287,20 @@ mod suggest_imports {
         flow_hh_json::print_json_endline(pretty, &result_json);
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let connect_params = flow_command_utils::get_connect_flags(args);
-        let _json = flow_command_spec::get(args, "--json", &arg_spec::truthy()).unwrap();
-        let pretty = flow_command_spec::get(args, "--pretty", &arg_spec::truthy()).unwrap();
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let _in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let file =
-            flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-                .unwrap();
+    pub(super) fn main(args: SuggestImportsArgs) {
+        let base_flags = args.base.into_base_flags();
+        let json = args.connect_and_json.json.json;
+        let pretty = args.connect_and_json.json.pretty;
+        let mut connect_params = args.connect_and_json.connect.into_connect_params();
+        connect_params.quiet = connect_params.quiet || json || pretty;
+        let root_arg = args.root.root;
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let file = args.file;
 
         let source_path = flow_command_utils::expand_path(&file);
-        let spec = spec();
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec.name,
+            "Show import suggestions",
             Some(source_path.as_str()),
             path.as_deref(),
         );
@@ -321,10 +310,6 @@ mod suggest_imports {
             Some(&input),
         );
         let flowconfig_name = base_flags.flowconfig_name;
-        let connect_params = flow_command_utils::ConnectParams {
-            quiet: connect_params.quiet || _json || pretty,
-            ..connect_params
-        };
         let request = server_prot::request::Command::APPLY_CODE_ACTION {
             input,
             action: server_prot::code_action::T::SuggestImports,
@@ -348,65 +333,18 @@ mod suggest_imports {
             _ => handle_error(None, "Flow: invalid server response"),
         }
     }
+}
 
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
+fn main(args: CliArgs) {
+    match args.subcommand {
+        ApplyCodeActionSubcommand::Quickfix(sub_args) => quickfix::main(sub_args),
+        ApplyCodeActionSubcommand::SourceAddMissingImports(sub_args) => {
+            source_add_missing_imports::main(sub_args)
+        }
+        ApplyCodeActionSubcommand::SuggestImports(sub_args) => suggest_imports::main(sub_args),
     }
 }
 
-fn spec() -> flow_command_spec::Spec {
-    let quickfix_command = quickfix::command();
-    let source_add_missing_imports_command = source_add_missing_imports::command();
-    let suggest_imports_command = suggest_imports::command();
-    flow_command_utils::subcommand_spec(
-        "apply-code-action",
-        "Apply code actions (quickfixes, imports)",
-        flow_command_spec::Visibility::Internal,
-        vec![
-            (
-                "experimental.quickfix",
-                ApplyCodeActionSubcommand::Quickfix,
-                quickfix_command.doc().to_owned(),
-            ),
-            (
-                "source.addMissingImports",
-                ApplyCodeActionSubcommand::SourceAddMissingImports,
-                source_add_missing_imports_command.doc().to_owned(),
-            ),
-            (
-                "suggestImports",
-                ApplyCodeActionSubcommand::SuggestImports,
-                suggest_imports_command.doc().to_owned(),
-            ),
-        ],
-    )
-}
-
-fn main(args: &arg_spec::Values) {
-    let (cmd, argv) = flow_command_spec::get(
-        args,
-        "subcommand",
-        &arg_spec::required(
-            None,
-            arg_spec::command_flag(vec![
-                ("experimental.quickfix", ApplyCodeActionSubcommand::Quickfix),
-                (
-                    "source.addMissingImports",
-                    ApplyCodeActionSubcommand::SourceAddMissingImports,
-                ),
-                ("suggestImports", ApplyCodeActionSubcommand::SuggestImports),
-            ]),
-        ),
-    )
-    .unwrap();
-    let cmd = match cmd {
-        ApplyCodeActionSubcommand::Quickfix => quickfix::command(),
-        ApplyCodeActionSubcommand::SourceAddMissingImports => source_add_missing_imports::command(),
-        ApplyCodeActionSubcommand::SuggestImports => suggest_imports::command(),
-    };
-    flow_command_utils::run_command(&cmd, &argv);
-}
-
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Internal, main)
 }

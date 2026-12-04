@@ -246,10 +246,8 @@ pub(crate) fn check_entry_point() {
 fn explicit_commands() -> Vec<flow_command_spec::Command> {
     vec![
         agent_helper_command::command(),
-        apply_code_action_command::command(),
         ast_command::command(),
         autocomplete_command::command(),
-        autofix_command::command(),
         foreground_check_commands::full_check_command(),
         foreground_check_commands::focus_check_command(),
         check_contents_command::command(),
@@ -298,6 +296,8 @@ fn all_commands() -> Vec<flow_command_spec::Command> {
 
 fn clap_commands() -> Vec<ClapCommand> {
     vec![
+        apply_code_action_command::command(),
+        autofix_command::command(),
         env_builder_debug_command::command(),
         inlay_hint_command::command(),
         query_command::command(),

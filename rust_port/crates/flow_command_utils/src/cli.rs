@@ -21,6 +21,7 @@ use flow_config::LazyMode;
 use crate::BaseFlags;
 use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
+use crate::JsonFlags;
 use crate::OnMismatchBehavior;
 use crate::apply_from_value;
 use crate::die_bad_args;
@@ -507,6 +508,53 @@ impl ConnectFlagsArgs {
     pub fn into_connect_params(self) -> ConnectParams {
         let lazy_mode = self.lazy.into_lazy_mode();
         self.connect.into_connect_params(lazy_mode)
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct JsonFlagsArgs {
+    /// Output results in JSON format
+    #[arg(long)]
+    pub json: bool,
+
+    /// Pretty-print JSON output
+    #[arg(long)]
+    pub pretty: bool,
+}
+
+impl JsonFlagsArgs {
+    pub fn into_json_flags(self) -> JsonFlags {
+        if self.json || self.pretty {
+            flow_common_exit::set_json_mode(self.pretty);
+        }
+        JsonFlags {
+            json: self.json,
+            pretty: self.pretty,
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct ConnectAndJsonFlagsArgs {
+    #[command(flatten)]
+    pub connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    pub json: JsonFlagsArgs,
+}
+
+impl ConnectAndJsonFlagsArgs {
+    pub fn into_connect_and_json(self) -> (ConnectParams, bool, bool) {
+        let connect_flags = self.connect.into_connect_params();
+        let JsonFlags { json, pretty } = self.json.into_json_flags();
+        (
+            ConnectParams {
+                quiet: connect_flags.quiet || json || pretty,
+                ..connect_flags
+            },
+            json,
+            pretty,
+        )
     }
 }
 

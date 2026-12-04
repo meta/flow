@@ -7,7 +7,18 @@
 
 use std::io::Write;
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::Parser;
+use clap::Subcommand;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::VerboseFlagsArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_parser::file_key;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
@@ -16,48 +27,73 @@ use flow_parser_utils_output::replacement_printer;
 use flow_server_env::server_prot;
 use flow_server_utils::file_input::FileInput;
 
+#[derive(Parser, Debug)]
+#[command(name = "autofix", about = "Automatically insert type annotations")]
+struct CliArgs {
+    #[command(subcommand)]
+    subcommand: AutofixSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum AutofixSubcommand {
+    /// [EXPERIMENTAL] Insert type information at file and position
+    #[command(
+        name = "insert-type",
+        after_help = "e.g. flow autofix insert-type foo.js 12 3\nor   flow autofix insert-type 12 3 < foo.js"
+    )]
+    InsertType(insert_type::InsertTypeArgs),
+
+    /// [EXPERIMENTAL] automatically fix missing-local-annot errors
+    #[command(name = "missing-local-annot")]
+    MissingLocalAnnot(missing_local_annot::MissingLocalAnnotArgs),
+
+    /// [EXPERIMENTAL] automatically fix signature verification errors
+    #[command(name = "exports")]
+    Exports(exports::ExportsArgs),
+}
+
 // This module implements the flow command `autofix insert-type` which inserts
 // a type annotation in a file at a position.
 mod insert_type {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "insert type",
-            "[EXPERIMENTAL] Insert type information at file and position",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {exe_name} autofix insert-type [OPTION]... [FILE] LINE COLUMN [END_LINE] [END_COLUMN]\n\ne.g. {exe_name} autofix insert-type foo.js 12 3\nor   {exe_name} autofix insert-type 12 3 < foo.js\n"
-            ),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_and_json_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_strip_root_flag(spec);
-        let spec = flow_command_utils::add_verbose_flags(spec);
-        let spec = flow_command_utils::add_from_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--strict-location",
-            &arg_spec::truthy(),
-            "Restrict the number of valid positions for each annotation",
-            None,
-        )
-        .flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file or file specified by the path flag",
-            None,
-        )
-        .flag(
-            "--omit-typearg-defaults",
-            &arg_spec::truthy(),
-            "Omit type arguments when defaults exist and match the provided type argument",
-            None,
-        )
-        .anon("args", &arg_spec::list_of(arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct InsertTypeArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect_and_json: ConnectAndJsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) strip_root: StripRootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) verbose: VerboseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Restrict the number of valid positions for each annotation
+        #[arg(long = "strict-location")]
+        pub(super) strict_location: bool,
+
+        /// Overwrite the input file or file specified by the path flag
+        #[arg(long = "in-place")]
+        pub(super) in_place: bool,
+
+        /// Omit type arguments when defaults exist and match the provided type argument
+        #[arg(long = "omit-typearg-defaults")]
+        pub(super) omit_typearg_defaults: bool,
+
+        #[arg(value_name = "ARGS")]
+        pub(super) args: Vec<String>,
     }
 
     fn handle_error(code: flow_common_exit_status::FlowExitStatus, msg: &str) -> ! {
@@ -163,35 +199,22 @@ mod insert_type {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let (connect_flags, json, _pretty) = flow_command_utils::get_connect_and_json_flags(args);
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let strip_root_arg =
-            flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-        let verbose = flow_command_utils::verbose_flags(args);
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let location_is_strict =
-            flow_command_spec::get(args, "--strict-location", &arg_spec::truthy()).unwrap();
-        let in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let omit_targ_defaults =
-            flow_command_spec::get(args, "--omit-typearg-defaults", &arg_spec::truthy()).unwrap();
-        let raw_args = flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string()))
-            .unwrap()
-            .unwrap_or_default();
+    pub(super) fn main(args: InsertTypeArgs) {
+        let base_flags = args.base.into_base_flags();
+        let (connect_flags, json, _pretty) = args.connect_and_json.into_connect_and_json();
+        let root_arg = args.root.root;
+        let strip_root_arg = args.strip_root.strip_root;
+        let verbose = args.verbose.into_verbose();
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let location_is_strict = args.strict_location;
+        let in_place = args.in_place;
+        let omit_targ_defaults = args.omit_typearg_defaults;
+        let raw_args = args.args;
 
         let (target, source_path) = parse_args(&raw_args);
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec().name,
+            "insert type",
             source_path.as_deref(),
             path.as_deref(),
         );
@@ -204,11 +227,8 @@ mod insert_type {
         // matching the server's File_key values.
         file_key::set_project_root(&root.to_string_lossy());
         let mut target = target;
-        match source_path.as_ref() {
-            Some(abs) => {
-                target.source = Some(FileKey::source_file_of_absolute(abs));
-            }
-            None => {}
+        if let Some(abs) = source_path.as_ref() {
+            target.source = Some(FileKey::source_file_of_absolute(abs));
         }
         // TODO Figure out how to implement root striping
         let _strip_root = if strip_root_arg {
@@ -252,38 +272,40 @@ mod insert_type {
             ),
         }
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod missing_local_annot {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "missing-local-annot",
-            "[EXPERIMENTAL] automatically fix missing-local-annot errors",
-            flow_command_spec::Visibility::Public,
-            format!("Usage: {exe_name} autofix missing-local-annot [OPTION]... [FILE]\n"),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_and_json_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_strip_root_flag(spec);
-        let spec = flow_command_utils::add_verbose_flags(spec);
-        let spec = flow_command_utils::add_from_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file or file specified by the path flag",
-            None,
-        )
-        .anon("file", &arg_spec::required(None, arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct MissingLocalAnnotArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect_and_json: ConnectAndJsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) _strip_root: StripRootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) verbose: VerboseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Overwrite the input file or file specified by the path flag
+        #[arg(long = "in-place")]
+        pub(super) in_place: bool,
+
+        #[arg(value_name = "FILE")]
+        pub(super) file: String,
     }
 
     fn handle_error(code: flow_common_exit_status::FlowExitStatus, msg: &str) -> ! {
@@ -313,9 +335,6 @@ mod missing_local_annot {
         }
     }
 
-    #[allow(dead_code)]
-    const AVG_ERROR_SIZE: usize = 100;
-
     fn handle_ok(
         patch: &replacement_printer::Patch,
         input: &FileInput,
@@ -335,31 +354,19 @@ mod missing_local_annot {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let (connect_flags, json, _pretty) = flow_command_utils::get_connect_and_json_flags(args);
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let _strip_root_arg =
-            flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-        let verbose = flow_command_utils::verbose_flags(args);
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let file =
-            flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-                .unwrap();
+    pub(super) fn main(args: MissingLocalAnnotArgs) {
+        let base_flags = args.base.into_base_flags();
+        let (connect_flags, json, _pretty) = args.connect_and_json.into_connect_and_json();
+        let root_arg = args.root.root;
+        let verbose = args.verbose.into_verbose();
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let in_place = args.in_place;
+        let file = args.file;
 
         let source_path = flow_command_utils::expand_path(&file);
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec().name,
+            "missing-local-annot",
             Some(source_path.as_str()),
             path.as_deref(),
         );
@@ -396,44 +403,44 @@ mod missing_local_annot {
             ),
         }
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod exports {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "exports",
-            "[EXPERIMENTAL] automatically fix signature verification errors",
-            flow_command_spec::Visibility::Public,
-            format!("Usage: {exe_name} autofix exports [OPTION]... [FILE]\n"),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_connect_and_json_flags(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_strip_root_flag(spec);
-        let spec = flow_command_utils::add_verbose_flags(spec);
-        let spec = flow_command_utils::add_from_flag(spec);
-        let spec = flow_command_utils::add_path_flag(spec);
-        let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-        spec.flag(
-            "--in-place",
-            &arg_spec::truthy(),
-            "Overwrite the input file or file specified by the path flag",
-            None,
-        )
-        .flag(
-            "--force",
-            &arg_spec::truthy(),
-            "Write the results even if errors are encountered",
-            None,
-        )
-        .anon("file", &arg_spec::required(None, arg_spec::string()))
+    #[derive(Args, Debug)]
+    pub(super) struct ExportsArgs {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) connect_and_json: ConnectAndJsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) _strip_root: StripRootFlagArgs,
+
+        #[command(flatten)]
+        pub(super) verbose: VerboseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) path: PathFlagArgs,
+
+        #[command(flatten)]
+        pub(super) wait_for_recheck: WaitForRecheckFlagArgs,
+
+        /// Overwrite the input file or file specified by the path flag
+        #[arg(long = "in-place")]
+        pub(super) in_place: bool,
+
+        /// Write the results even if errors are encountered
+        #[arg(long)]
+        pub(super) force: bool,
+
+        #[arg(value_name = "FILE")]
+        pub(super) file: String,
     }
 
     fn handle_error(code: flow_common_exit_status::FlowExitStatus, msg: &str) -> ! {
@@ -463,7 +470,6 @@ mod exports {
         }
     }
 
-    #[allow(dead_code)]
     const AVG_ERROR_SIZE: usize = 100;
 
     fn append_errors(errors: &[String]) -> String {
@@ -504,32 +510,20 @@ mod exports {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let base_flags = flow_command_utils::get_base_flags(args);
-        let (connect_flags, json, _pretty) = flow_command_utils::get_connect_and_json_flags(args);
-        let root_arg =
-            flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                .unwrap();
-        let _strip_root_arg =
-            flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-        let verbose = flow_command_utils::verbose_flags(args);
-        let path = flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-        let wait_for_recheck = flow_command_spec::get(
-            args,
-            "--wait-for-recheck",
-            &arg_spec::optional(arg_spec::bool_flag()),
-        )
-        .unwrap();
-        let in_place = flow_command_spec::get(args, "--in-place", &arg_spec::truthy()).unwrap();
-        let forced = flow_command_spec::get(args, "--force", &arg_spec::truthy()).unwrap();
-        let file =
-            flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-                .unwrap();
+    pub(super) fn main(args: ExportsArgs) {
+        let base_flags = args.base.into_base_flags();
+        let (connect_flags, json, _pretty) = args.connect_and_json.into_connect_and_json();
+        let root_arg = args.root.root;
+        let verbose = args.verbose.into_verbose();
+        let path = args.path.path;
+        let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+        let in_place = args.in_place;
+        let forced = args.force;
+        let file = args.file;
 
         let source_path = flow_command_utils::expand_path(&file);
         let input = flow_command_utils::get_file_from_filename_or_stdin(
-            &spec().name,
+            "exports",
             Some(source_path.as_str()),
             path.as_deref(),
         );
@@ -572,52 +566,16 @@ mod exports {
             ),
         }
     }
+}
 
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
+fn main(args: CliArgs) {
+    match args.subcommand {
+        AutofixSubcommand::InsertType(sub_args) => insert_type::main(sub_args),
+        AutofixSubcommand::MissingLocalAnnot(sub_args) => missing_local_annot::main(sub_args),
+        AutofixSubcommand::Exports(sub_args) => exports::main(sub_args),
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    let main = |args: &arg_spec::Values| {
-        let (cmd, argv) = flow_command_spec::get(
-            args,
-            "subcommand",
-            &arg_spec::required(
-                None,
-                arg_spec::command_flag(vec![
-                    ("insert-type", "insert-type"),
-                    ("missing-local-annot", "missing-local-annot"),
-                    ("exports", "exports"),
-                ]),
-            ),
-        )
-        .unwrap();
-        let cmd = match cmd {
-            "insert-type" => insert_type::command(),
-            "missing-local-annot" => missing_local_annot::command(),
-            "exports" => exports::command(),
-            _ => unreachable!(),
-        };
-        flow_command_utils::run_command(&cmd, &argv);
-    };
-    let spec = flow_command_utils::subcommand_spec(
-        "autofix",
-        "Automatically insert type annotations",
-        flow_command_spec::Visibility::Internal,
-        vec![
-            (
-                "insert-type",
-                "insert-type",
-                insert_type::command().doc().to_owned(),
-            ),
-            (
-                "missing-local-annot",
-                "missing-local-annot",
-                missing_local_annot::command().doc().to_owned(),
-            ),
-            ("exports", "exports", exports::command().doc().to_owned()),
-        ],
-    );
-    flow_command_spec::command(spec, main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Internal, main)
 }
