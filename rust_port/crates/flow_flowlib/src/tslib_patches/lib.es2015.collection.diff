@@ -14,8 +14,7 @@
  
  interface MapConstructor {
 -    new (): Map<any, any>;
--    new <K, V>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
-+    new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
+     new <K, V>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
      readonly prototype: Map<any, any>;
  }
  declare var Map: MapConstructor;
@@ -31,7 +30,7 @@
  
  interface WeakMapConstructor {
 -    new <K extends WeakKey = WeakKey, V = any>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
-+    new <K extends WeakKey, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): WeakMap<K, V>;
++    new <K extends WeakKey, V>(entries?: readonly (readonly [K, V])[] | null): WeakMap<K, V>;
      readonly prototype: WeakMap<WeakKey, any>;
  }
  declare var WeakMap: WeakMapConstructor;
@@ -49,7 +48,7 @@
  
  interface SetConstructor {
 -    new <T = any>(values?: readonly T[] | null): Set<T>;
-+    new <T>(values?: ?Iterable<T>): Set<T>;
++    new <T>(values?: readonly T[] | null): Set<T>;
      readonly prototype: Set<any>;
  }
  declare var Set: SetConstructor;
@@ -60,12 +59,3 @@
      has(value: T): boolean;
      readonly size: number;
  }
-@@ -142,7 +141,7 @@
- }
- 
- interface WeakSetConstructor {
--    new <T extends WeakKey = WeakKey>(values?: readonly T[] | null): WeakSet<T>;
-+    new <T extends WeakKey = WeakKey>(values?: ?Iterable<T>): WeakSet<T>;
-     readonly prototype: WeakSet<WeakKey>;
- }
- declare var WeakSet: WeakSetConstructor;

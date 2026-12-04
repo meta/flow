@@ -29,12 +29,7 @@ Cannot call `Map` because: [incompatible-type]
        - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
          `Iterator<Readonly<[any, any]>, any, any>` [4]
           - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with `Readonly<[any, any]>` [7]
- - Or 
-    - array literal [1] is incompatible with `Iterable` [8]
-       - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
-         `Iterator<Readonly<[key: any, value: any]>, any, any>` [4]
-          - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with
-            `Readonly<[key: any, value: any]>` [9]
+ - Or in array element: `"foo"` [6] is incompatible with `Readonly<[any, any]>` [8].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -65,12 +60,9 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:183:45
    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
                                                     ^^^^^^ [7]
-   <BUILTINS>/lib.es2015.collection.js:50:27
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [8]
-   <BUILTINS>/lib.es2015.collection.js:50:36
-    50|     new <K, V>(entries?: ?Iterable<[readonly key: K, readonly value: V]>): Map<K, V>;
-                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [9]
+   <BUILTINS>/lib.es2015.collection.js:50:45
+    50|     new <K, V>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
+                                                    ^^^^^^ [8]
 
 
 Error ----------------------------------------------------------------------------------------------------- map.js:29:44
@@ -638,24 +630,30 @@ References:
 Error ------------------------------------------------------------------------------------------------- weakset.js:31:15
 
 Cannot call `WeakSet` because: [incompatible-type]
- - Either in type argument `T`: `number` [1], a primitive, cannot be used as a subtype of `interface {}` [2]. You can
-   wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or in type argument `T`: `number` [1] is incompatible with `symbol` [3].
+ - Either `Iterable<number, any, any>` [1] is incompatible with `ReadonlyArray<WeakKey>` [2].
+ - Or in type argument `T`: `number` [3], a primitive, cannot be used as a subtype of `interface {}` [4]. You can wrap
+   it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
 
    weakset.js:31:15
      31| let ws5 = new WeakSet(numbers()); // error, must be objects
                        ^^^^^^^
 
 References:
+   weakset.js:24:22
+     24| function* numbers(): Iterable<number> {
+                              ^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.collection.js:144:48
+    144|     new <T extends WeakKey = WeakKey>(values?: readonly T[] | null): WeakSet<T>;
+                                                        ^^^^^^^^^^^^ [2]
    weakset.js:24:31
      24| function* numbers(): Iterable<number> {
-                                       ^^^^^^ [1]
+                                       ^^^^^^ [3]
    <BUILTINS>/lib.es5.js:1651:13
    1651|     object: object;
-                     ^^^^^^ [2]
-   <BUILTINS>/lib.es2023.collection.js:21:13
-     21|     symbol: symbol;
-                     ^^^^^^ [3]
+                     ^^^^^^ [4]
 
 
 
