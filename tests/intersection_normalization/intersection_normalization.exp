@@ -513,5 +513,14 @@ References:
                                               ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------- uninitialized_prop.js:16:3
 
-Found 33 errors
+Class property not definitely initialized in the constructor. Can you add an assignment to the property declaration?
+[uninitialized-instance-property]
+
+   16|   p: void & number; // ERROR: empty is not voidable
+         ^
+
+
+
+Found 34 errors

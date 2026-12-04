@@ -89,6 +89,7 @@ use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::BigIntLiteral;
 use flow_typing_type::type_::ConformToCommonInterfaceData;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::EnumInfo;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
@@ -1352,6 +1353,15 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
             // an intersection is voidable if all of its members are voidable
             TypeInner::IntersectionT(_, rep) => {
                 rep.members_iter().all(|t| is_voidable(cx, seen_ids, t))
+            }
+            TypeInner::EvalT {
+                type_, defer_use_t, ..
+            } if matches!(
+                defer_use_t.2.deref(),
+                Destructor::NormalizeIntersection { .. }
+            ) =>
+            {
+                is_voidable(cx, seen_ids, type_)
             }
             // trivially voidable
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
