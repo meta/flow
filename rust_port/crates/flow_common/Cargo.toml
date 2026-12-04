@@ -25,7 +25,7 @@ serde_json = { version = "1.0.154", features = ["alloc", "float_roundtrip", "raw
 vec1 = { version = "1.12.1", features = ["serde"] }
 
 [target.'cfg(all(unix, not(target_arch = "wasm32")))'.dependencies]
-nix = { version = "0.31.3", features = ["dir", "event", "hostname", "inotify", "ioctl", "mman", "mount", "net", "poll", "ptrace", "reboot", "resource", "sched", "signal", "term", "time", "user", "zerocopy"] }
+nix = { version = "0.32.0", features = ["dir", "event", "hostname", "inotify", "ioctl", "mman", "mount", "net", "poll", "pthread", "ptrace", "reboot", "resource", "sched", "signal", "term", "time", "user", "zerocopy"] }
 rustix = { version = "1.1.6", features = ["event", "fs", "mm", "mount", "net", "pipe", "process", "thread", "time", "use-libc"] }
 
 [lints.rust]

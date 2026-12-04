@@ -11,5 +11,5 @@ flow_common_utils = { path = "../flow_common_utils" }
 flow_heap = { path = "../flow_heap" }
 flow_hh_json = { path = "../flow_hh_json" }
 flow_hh_logger = { path = "../flow_hh_logger" }
-nix = { version = "0.31.3", features = ["dir", "event", "hostname", "inotify", "ioctl", "mman", "mount", "net", "poll", "ptrace", "reboot", "resource", "sched", "signal", "term", "time", "user", "zerocopy"] }
+nix = { version = "0.32.0", features = ["dir", "event", "hostname", "inotify", "ioctl", "mman", "mount", "net", "poll", "pthread", "ptrace", "reboot", "resource", "sched", "signal", "term", "time", "user", "zerocopy"] }
 serde_json = { version = "1.0.154", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
