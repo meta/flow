@@ -276,8 +276,17 @@ const TSLIB_PATCHED_FLOWLIB_FILES_344: ReadonlyArray<string> = [
 ];
 
 const TSLIB_PATCHED_FLOWLIB_FILES_345: ReadonlyArray<string> = [
-  ...TSLIB_PATCHED_FLOWLIB_FILES_344,
+  'lib.es2015.collection.js',
+  'lib.es2015.core.js',
+  'lib.es2015.iterable.js',
+  'lib.es2015.promise.js',
+  'lib.es2016.array.include.js',
+  'lib.es2017.object.js',
+  'lib.es2019.array.js',
+  'lib.es2019.object.js',
+  'lib.es2020.promise.js',
   'lib.es5.js',
+  'lib.esnext.collection.js',
 ];
 
 function sourceUrlOf(
