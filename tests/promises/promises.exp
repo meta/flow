@@ -7,9 +7,9 @@ Cannot cast `a` to `number` because `string` [1] is incompatible with `number` [
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:11:8
    11|   a as number;  // Error: string ~> number
               ^^^^^^ [2]
@@ -24,9 +24,9 @@ Cannot cast `b` to `boolean` because `number` [1] is incompatible with `boolean`
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:12:8
    12|   b as boolean; // Error: number ~> boolean
               ^^^^^^^ [2]
@@ -41,9 +41,9 @@ Cannot cast `c` to `string` because `boolean` [1] is incompatible with `string` 
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:13:8
    13|   c as string;  // Error: boolean ~> string
               ^^^^^^ [2]
@@ -58,9 +58,9 @@ Cannot cast `x` to `void` because `boolean` [1] is incompatible with `void` [2].
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
                 ^^^^ [2]
@@ -75,9 +75,9 @@ Cannot cast `x` to `void` because `number` [1] is incompatible with `void` [2]. 
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
                 ^^^^ [2]
@@ -92,9 +92,9 @@ Cannot cast `x` to `void` because `string` [1] is incompatible with `void` [2]. 
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:117
-   40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-                                                                                                                           ^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:40:92
+   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+                                                                                                  ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
                 ^^^^ [2]
@@ -103,7 +103,7 @@ References:
 Error ------------------------------------------------------------------------------------------------------ all.js:22:9
 
 Cannot call `Promise.all` because: [incompatible-type]
- - Either `(values: Array<unknown>) => Promise<Array<unknown> extends ReadonlyArray<unknown> ? {-readonly [P in...` [1]
+ - Either `(values: Array<unknown>) => Promise<{-readonly [P in keyof Array<unknown>]: Awaited<Array<unknown>[P...` [1]
    requires another argument from call of method `all` [2].
  - Or `(values: Iterable<Array<unknown> | PromiseLike<Array<unknown>>>) => Promise<Array<Awaited<Array<unkn...` [3]
    requires another argument from call of method `all` [2].
@@ -114,8 +114,8 @@ Cannot call `Promise.all` because: [incompatible-type]
 
 References:
    <BUILTINS>/lib.es2015.promise.js:40:5
-    40|     all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+    40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    all.js:22:1
     22| Promise.all<Array<unknown>>(); // Error: expected array instead of undefined (too few arguments)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -872,8 +872,8 @@ References:
    <BUILTINS>/misc.js:195:23
    195| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2015.promise.js:61:24
-    61|     resolve(): Promise<void>;
+   <BUILTINS>/lib.es2015.promise.js:64:24
+    64|     resolve(): Promise<void>;
                                ^^^^ [2]
    resolve_void.js:1:30
      1| Promise.resolve() as Promise<number>; // error

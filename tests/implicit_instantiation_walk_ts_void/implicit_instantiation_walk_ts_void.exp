@@ -11,8 +11,8 @@ References:
    <BUILTINS>/misc.js:195:23
    195| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2015.promise.js:61:24
-    61|     resolve(): Promise<void>;
+   <BUILTINS>/lib.es2015.promise.js:64:24
+    64|     resolve(): Promise<void>;
                                ^^^^ [2]
    promise_resolve.js:6:30
      6| Promise.resolve() as Promise<number>; // ERROR

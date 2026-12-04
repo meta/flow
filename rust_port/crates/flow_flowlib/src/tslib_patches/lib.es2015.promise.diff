@@ -9,19 +9,7 @@
  
      /**
       * Creates a Promise that is resolved with an array of results when all of the provided Promises
-@@ -37,10 +37,7 @@
-      * @param values An array of Promises.
-      * @returns A new Promise.
-      */
--    all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
--
--    // see: lib.es2015.iterable.d.ts
--    // all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
-+    all<T extends Iterable<unknown>>(values: T): Promise<T extends readonly unknown[] ? { -readonly [P in keyof T]: Awaited<T[P]>; } : T extends Iterable<infer V> ? Awaited<V>[] : never>;
- 
-     /**
-      * Creates a Promise that is resolved or rejected when any of the provided Promises are resolved
-@@ -48,35 +45,26 @@
+@@ -48,17 +48,14 @@
       * @param values An array of Promises.
       * @returns A new Promise.
       */
@@ -41,20 +29,16 @@
  
      /**
       * Creates a new resolved promise.
-      * @returns A resolved promise.
+@@ -70,13 +67,7 @@
+      * @param value A promise.
+      * @returns A promise whose internal state matches the provided promise.
       */
-     resolve(): Promise<void>;
-     /**
+-    resolve<T>(value: T): Promise<Awaited<T>>;
+-    /**
 -     * Creates a new resolved promise for the provided value.
 -     * @param value A promise.
 -     * @returns A promise whose internal state matches the provided promise.
 -     */
--    resolve<T>(value: T): Promise<Awaited<T>>;
--    /**
-      * Creates a new resolved promise for the provided value.
-      * @param value A promise.
-      * @returns A promise whose internal state matches the provided promise.
-      */
 -    resolve<T>(value: T | PromiseLike<T>): Promise<Awaited<T>>;
 +    resolve<T = unknown>(value: Promise<T> | T): Promise<T>;
  }
