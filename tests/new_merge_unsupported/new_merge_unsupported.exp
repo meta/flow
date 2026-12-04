@@ -346,8 +346,8 @@ Cannot use `$KeyMirror` on `S` [1] in an export position. Please provide an (alt
 
 References:
    ops_on_intersection.js:5:10
-    5| type S = { f: any } & { g: any };
-                ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+    5| type S = { (): void, f: any, ... } & { g: any, ... };
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:48:20

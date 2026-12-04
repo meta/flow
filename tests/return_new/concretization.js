@@ -14,8 +14,11 @@ declare class AnyReturn {
 new AnyReturn() as number;
 
 // The first intersection member decides
+declare class ExtraZ {
+  z: string;
+}
 declare class Intersection {
-  constructor(): {x: number} & {z: string};
+  constructor(): {x: number} & ExtraZ;
 }
 new Intersection() as {x: number};
 new Intersection() as {x: number, z: string, ...}; // error

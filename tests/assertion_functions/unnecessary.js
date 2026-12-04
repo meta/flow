@@ -9,7 +9,7 @@ declare const ns: {assert(condition: unknown): asserts condition};
 declare const t: true;
 declare const one: 1;
 declare const obj: {};
-declare const both: false & true;
+declare const both: true & {};
 declare const b: boolean;
 declare const n: number;
 declare const a: any;

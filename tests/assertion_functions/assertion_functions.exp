@@ -1915,88 +1915,88 @@ References:
                      ^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ optional_calls.js:138:3
+Error ------------------------------------------------------------------------------------------ optional_calls.js:141:3
 
 Cannot cast `x` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   optional_calls.js:138:3
-   138|   x as string; // ERROR
+   optional_calls.js:141:3
+   141|   x as string; // ERROR
           ^
 
 References:
-   optional_calls.js:136:34
-   136| function unrecognizedOptional(x: unknown, y: unknown) {
+   optional_calls.js:139:34
+   139| function unrecognizedOptional(x: unknown, y: unknown) {
                                          ^^^^^^^ [1]
-   optional_calls.js:138:8
-   138|   x as string; // ERROR
+   optional_calls.js:141:8
+   141|   x as string; // ERROR
                ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ optional_calls.js:140:3
+Error ------------------------------------------------------------------------------------------ optional_calls.js:143:3
 
 Cannot cast `y` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   optional_calls.js:140:3
-   140|   y as string; // ERROR
+   optional_calls.js:143:3
+   143|   y as string; // ERROR
           ^
 
 References:
-   optional_calls.js:136:46
-   136| function unrecognizedOptional(x: unknown, y: unknown) {
+   optional_calls.js:139:46
+   139| function unrecognizedOptional(x: unknown, y: unknown) {
                                                      ^^^^^^^ [1]
-   optional_calls.js:140:8
-   140|   y as string; // ERROR
-               ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------ optional_calls.js:150:3
-
-Cannot cast `x` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   optional_calls.js:150:3
-   150|   x as string; // ERROR: optionalMapped.str can be missing
-          ^
-
-References:
-   optional_calls.js:148:38
-   148| function optionalMappedProperties(x: unknown, y: unknown, z: unknown) {
-                                             ^^^^^^^ [1]
-   optional_calls.js:150:8
-   150|   x as string; // ERROR: optionalMapped.str can be missing
+   optional_calls.js:143:8
+   143|   y as string; // ERROR
                ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ optional_calls.js:153:3
 
-Cannot cast `y` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast `x` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
 
    optional_calls.js:153:3
-   153|   y as number; // ERROR
+   153|   x as string; // ERROR: optionalMapped.str can be missing
           ^
 
 References:
-   optional_calls.js:143:26
-   143| type MappedShape = {str: string};
-                                 ^^^^^^ [1]
+   optional_calls.js:151:38
+   151| function optionalMappedProperties(x: unknown, y: unknown, z: unknown) {
+                                             ^^^^^^^ [1]
    optional_calls.js:153:8
-   153|   y as number; // ERROR
+   153|   x as string; // ERROR: optionalMapped.str can be missing
                ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ optional_calls.js:155:3
+Error ------------------------------------------------------------------------------------------ optional_calls.js:156:3
 
-Cannot cast `z` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `y` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   optional_calls.js:155:3
-   155|   z as string; // ERROR: optionalMappedReceiver.inner can be missing
+   optional_calls.js:156:3
+   156|   y as number; // ERROR
           ^
 
 References:
-   optional_calls.js:148:62
-   148| function optionalMappedProperties(x: unknown, y: unknown, z: unknown) {
+   optional_calls.js:146:26
+   146| type MappedShape = {str: string};
+                                 ^^^^^^ [1]
+   optional_calls.js:156:8
+   156|   y as number; // ERROR
+               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ optional_calls.js:158:3
+
+Cannot cast `z` to `string` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   optional_calls.js:158:3
+   158|   z as string; // ERROR: optionalMappedReceiver.inner can be missing
+          ^
+
+References:
+   optional_calls.js:151:62
+   151| function optionalMappedProperties(x: unknown, y: unknown, z: unknown) {
                                                                      ^^^^^^^ [1]
-   optional_calls.js:155:8
-   155|   z as string; // ERROR: optionalMappedReceiver.inner can be missing
+   optional_calls.js:158:8
+   158|   z as string; // ERROR: optionalMappedReceiver.inner can be missing
                ^^^^^^ [2]
 
 
@@ -3828,13 +3828,13 @@ This use of `assert` is unnecessary because intersection type [1] is always trut
 
 References:
    unnecessary.js:12:21
-   12| declare const both: false & true;
-                           ^^^^^^^^^^^^ [1]
+   12| declare const both: true & {};
+                           ^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- unnecessary.js:21:8
 
-This condition is likely falsy.
+This condition is likely truthy.
 [WARNING]: Flow's type inference may be incorrect that it could be null at runtime (due to `any` annotations,
 out-of-bounds array accesses, etc.). If the check is valid, you might want to make [1] nullable (`T` -> `?T`).
 [constant-condition]
@@ -3845,8 +3845,8 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 
 References:
    unnecessary.js:12:21
-   12| declare const both: false & true;
-                           ^^^^^ [1]
+   12| declare const both: true & {};
+                           ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- unnecessary.js:22:1

@@ -12,8 +12,12 @@ declare function delayStart<P, C extends Component<P>, Cfg extends AnimateConfig
   c: Array<Cfg> | Cfg,
   d: number,
 ): Array<Cfg>;
-declare var config: {
-  animate: (p: {target: {setState: () => void}, newProps: {value: number}}) => unknown,
-  name: string,
-} & AnimateConfig<{value: number}, Component<{value: number}>>;
+type Inter<A, B> = A & B;
+declare var config: Inter<
+  {
+    animate: (p: {target: {setState: () => void}, newProps: {value: number}}) => unknown,
+    name: string,
+  },
+  AnimateConfig<{value: number}, Component<{value: number}>>,
+>;
 delayStart(config, 200); // ok

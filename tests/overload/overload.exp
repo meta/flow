@@ -138,7 +138,7 @@ References:
                        ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------- overload.js:32:3
+Error ------------------------------------------------------------------------------------------------- overload.js:33:3
 
 Cannot call `a.bar` because: [incompatible-type]
  - Either in property `a`: `boolean` [1] is incompatible with `number` [2].
@@ -147,13 +147,13 @@ Cannot call `a.bar` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   overload.js:32:3
-   32| a.bar(x); // error with nested intersection info (outer for bar, inner for x)
+   overload.js:33:3
+   33| a.bar(x); // error with nested intersection info (outer for bar, inner for x)
          ^^^
 
 References:
-   overload.js:30:23
-   30| declare const x: { a: boolean; } & { b: string };
+   overload.js:31:23
+   31| declare const x: { a: boolean; } & B;
                              ^^^^^^^ [1]
    overload.js:16:17
    16|     bar(x: { a: number }): number;

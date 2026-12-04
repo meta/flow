@@ -9,5 +9,7 @@ x(); // not-a-function
 declare const f: null & ((x: number) => void);
 f(true); // incompatible-type
 
-declare const y : number & string;
+declare opaque type Num: number;
+declare opaque type Str: string;
+declare const y: Num & Str;
 y as boolean // incompatible-type

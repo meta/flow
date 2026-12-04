@@ -2,7 +2,7 @@ class C { static f: any; g: any }
 class D { static f: any; g: any }
 
 type T = typeof C & typeof D;
-type S = { f: any } & { g: any };
+type S = { (): void, f: any, ... } & { g: any, ... };
 
 declare const t: T;
 declare const n: number & unknown;

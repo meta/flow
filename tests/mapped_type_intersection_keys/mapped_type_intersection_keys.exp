@@ -161,7 +161,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- export_values.js:43:39
 
-Cannot use computed property on `string & "a"` [1] in an export position. Please provide an (alternative) annotation for
+Cannot use computed property on `"a" & {}` [1] in an export position. Please provide an (alternative) annotation for
 computed property [2]. [invalid-exported-annotation]
 
    export_values.js:43:39
@@ -170,8 +170,8 @@ computed property [2]. [invalid-exported-annotation]
 
 References:
    export_values.js:42:35
-   42| type IndexedByIntersection = {[k: string & 'a']: number};
-                                         ^^^^^^^^^^^^ [1]
+   42| type IndexedByIntersection = {[k: 'a' & {}]: number};
+                                         ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- export_values.js:54:48

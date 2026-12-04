@@ -1,18 +1,18 @@
 
 Focus-check user2.js alone reports the error in dep_a.js:
-Error ---------------------------------------------------------------------------------------------------- dep_a.js:2:26
+Error ---------------------------------------------------------------------------------------------------- dep_a.js:4:26
 
-Cannot use property `p` on `{p: number} & {q: string}` [1] in an export position. Please provide an (alternative)
-annotation for property `p` [2]. [invalid-exported-annotation]
+Cannot use property `p` on `A & B` [1] in an export position. Please provide an (alternative) annotation for property
+`p` [2]. [invalid-exported-annotation]
 
-   dep_a.js:2:26
-   2| export type P = typeof o.p; // ERROR
+   dep_a.js:4:26
+   4| export type P = typeof o.p; // ERROR
                                ^ [2]
 
 References:
-   dep_a.js:1:25
-   1| declare export const o: {p: number} & {q: string};
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   dep_a.js:3:25
+   3| declare export const o: A & B;
+                              ^^^^^ [1]
 
 
 
@@ -21,19 +21,19 @@ Found 1 error
 Checked 2/5 files.
 
 Focus-check user1.js and user2.js in one batch reports the same error:
-Error ---------------------------------------------------------------------------------------------------- dep_a.js:2:26
+Error ---------------------------------------------------------------------------------------------------- dep_a.js:4:26
 
-Cannot use property `p` on `{p: number} & {q: string}` [1] in an export position. Please provide an (alternative)
-annotation for property `p` [2]. [invalid-exported-annotation]
+Cannot use property `p` on `A & B` [1] in an export position. Please provide an (alternative) annotation for property
+`p` [2]. [invalid-exported-annotation]
 
-   dep_a.js:2:26
-   2| export type P = typeof o.p; // ERROR
+   dep_a.js:4:26
+   4| export type P = typeof o.p; // ERROR
                                ^ [2]
 
 References:
-   dep_a.js:1:25
-   1| declare export const o: {p: number} & {q: string};
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   dep_a.js:3:25
+   3| declare export const o: A & B;
+                              ^^^^^ [1]
 
 
 

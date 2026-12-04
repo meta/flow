@@ -64,26 +64,26 @@ References:
                         ^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+Error ----------------------------------------------------------------------------------------------------- test.js:15:1
 
 Cannot cast `y` to `boolean` because: [incompatible-type]
  - Either `number` [1] is incompatible with `boolean` [2].
  - Or `string` [3] is incompatible with `boolean` [2].
 
-   test.js:13:1
-   13| y as boolean // incompatible-type
+   test.js:15:1
+   15| y as boolean // incompatible-type
        ^
 
 References:
-   test.js:12:19
-   12| declare const y : number & string;
-                         ^^^^^^ [1]
-   test.js:13:6
-   13| y as boolean // incompatible-type
+   test.js:14:18
+   14| declare const y: Num & Str;
+                        ^^^ [1]
+   test.js:15:6
+   15| y as boolean // incompatible-type
             ^^^^^^^ [2]
-   test.js:12:28
-   12| declare const y : number & string;
-                                  ^^^^^^ [3]
+   test.js:14:24
+   14| declare const y: Num & Str;
+                              ^^^ [3]
 
 
 

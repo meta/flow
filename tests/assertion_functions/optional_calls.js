@@ -126,7 +126,10 @@ function nullableAssertionReceiver(message: Message | void) {
   message as TextMessage; // ERROR: assertion can be skipped
 }
 
-declare const intersectedChecks: Checks & {extra: number};
+declare class Extra {
+  extra: number;
+}
+declare const intersectedChecks: Checks & Extra;
 declare const overloadedAssert: {
   (x: unknown): asserts x is string,
   (x: unknown, y: unknown): asserts x is string,

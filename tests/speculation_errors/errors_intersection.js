@@ -8,6 +8,10 @@ declare opaque type A;
 declare opaque type B;
 declare opaque type C;
 declare opaque type D;
+declare opaque type Num: number;
+declare opaque type Str: string;
+declare opaque type Bool: boolean;
+declare opaque type False: false;
 
 // Error: Group should list three errors in the order: `b`, `a`, `c`
 any as {readonly b: boolean, readonly a: boolean, readonly c: boolean} as {
@@ -18,15 +22,15 @@ any as {readonly b: boolean, readonly a: boolean, readonly c: boolean} as {
 
 // Error: Group should list three errors in the order: `a`, `b`, `c`
 any as {
-  readonly b: boolean & string,
-  readonly a: boolean & string,
-  readonly c: boolean & string,
+  readonly b: Bool & Str,
+  readonly a: Bool & Str,
+  readonly c: Bool & Str,
 } as {readonly b: 2, readonly a: 1, readonly c: 3};
 
 // Error: Group should list three errors in the order: `a`, `b`, `c`
 any as {
   readonly b: boolean,
-  readonly a: boolean & string,
+  readonly a: Bool & Str,
   readonly c: boolean,
 } as {
   readonly b: 2,
@@ -36,7 +40,7 @@ any as {
 
 // Error: Group should list three errors in the order: `b`, `a`, `c`
 any as {
-  readonly b: boolean & string,
+  readonly b: Bool & Str,
   readonly a: boolean,
   readonly c: boolean,
 } as {
@@ -49,7 +53,7 @@ any as {
 any as {
   readonly b: boolean,
   readonly a: boolean,
-  readonly c: boolean & string,
+  readonly c: Bool & Str,
 } as {
   readonly b: 2,
   readonly a: 1,
@@ -69,18 +73,18 @@ any as boolean as 42; // Error: number ~> boolean
 any as {} & {} & {} & boolean as 42; // Error: number ~> boolean
 any as {} & ({} & ({} & boolean)) as 42; // Error: number ~> boolean
 
-any as number & string as true; // Error
-any as number & string & {} as true; // Error: should not show the {} branch
-any as {} & number & string as true; // Error: should not show the {} branch
-any as number & {} & string as true; // Error: should not show the {} branch
+any as Num & Str as true; // Error
+any as Num & Str & {} as true; // Error: should not show the {} branch
+any as {} & Num & Str as true; // Error: should not show the {} branch
+any as Num & {} & Str as true; // Error: should not show the {} branch
 
-any as {readonly a: number & string} as {readonly a: true}; // Error
+any as {readonly a: Num & Str} as {readonly a: true}; // Error
 
 any as {
-  readonly a: number & string,
-  readonly b: {} & number & string,
-  readonly c: number & {} & string,
-  readonly d: number & string & {},
+  readonly a: Num & Str,
+  readonly b: {} & Num & Str,
+  readonly c: Num & {} & Str,
+  readonly d: Num & Str & {},
 } as {
   readonly a: true, // Error: should be grouped
   readonly b: true, // Error: should be grouped, should not show the {} branch
@@ -101,24 +105,24 @@ any as {
   readonly d: [true], // Error: should be grouped, should not show the [{}] branch
 };
 
-any as number & (string & false) as true; // Error: should be flattened
-any as (string & false) & number as true; // Error: should be flattened
-any as {} & number & (string & false) as true; // Error: should be flattened
-any as number & (string & false) & {} as true; // Error: should be flattened
-any as number & (string & {} & false) as true; // Error: should be flattened
+any as Num & (Str & False) as true; // Error: should be flattened
+any as (Str & False) & Num as true; // Error: should be flattened
+any as {} & Num & (Str & False) as true; // Error: should be flattened
+any as Num & (Str & False) & {} as true; // Error: should be flattened
+any as Num & (Str & {} & False) as true; // Error: should be flattened
 
-any as number & number & number & string as true; // Error: should be flattened
-any as number & number & (number & string) as true; // Error: should be flattened
-any as number & (number & (number & string)) as true; // Error: should be flattened
-any as (string & number) & number & number as true; // Error: should be flattened
-any as ((string & number) & number) & number as true; // Error: should be flattened
+any as Num & Num & Num & Str as true; // Error: should be flattened
+any as Num & Num & (Num & Str) as true; // Error: should be flattened
+any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
+any as (Str & Num) & Num & Num as true; // Error: should be flattened
+any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
 
 any as number & {} as true; // Error
 any as {readonly a: number & {}, readonly b: number & {}} as {
   readonly a: true,
   readonly b: true,
 }; // Error
-any as {readonly a: number & string & {}, readonly b: number & {}} as {
+any as {readonly a: Num & Str & {}, readonly b: number & {}} as {
   readonly a: true,
   readonly b: true,
 }; // Error

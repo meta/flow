@@ -24,9 +24,10 @@ declare const unionInIntersection: (P | null | void) & Q;
 type Id<T> = T;
 declare const unionInUnion: Q | Id<P | null>;
 ({...unionInUnion}) as {p?: number}; // error: `q` is extra
-declare const intersectionInUnion: Q | (P & {r: boolean});
+type Inter<A, B> = A & B;
+declare const intersectionInUnion: Q | Inter<P, {r?: boolean, ...}>;
 ({...intersectionInUnion}) as {p?: number, r?: boolean}; // error: `q` is extra
-declare const maybeOfIntersection: ?(P & Q);
+declare const maybeOfIntersection: ?Inter<P, {q?: string, ...}>;
 ({...maybeOfIntersection}).p as number; // error: no `p` when it is null
 declare const intersectionOfMaybe: ?P & Q;
 ({...intersectionOfMaybe}).q as string; // ok

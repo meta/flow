@@ -201,8 +201,8 @@ This use of `invariant` is unnecessary because intersection type [1] is always t
 
 References:
    index.js:22:18
-   22| declare const g: false & true;
-                        ^^^^^^^^^^^^ [1]
+   22| declare const g: false & {};
+                        ^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- index.js:23:11
@@ -218,7 +218,7 @@ out-of-bounds array accesses, etc.). If the check is valid, you might want to ma
 
 References:
    index.js:22:18
-   22| declare const g: false & true;
+   22| declare const g: false & {};
                         ^^^^^ [1]
 
 

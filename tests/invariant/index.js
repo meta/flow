@@ -19,7 +19,7 @@ invariant(e);
 declare const f: number;
 invariant(f);
 
-declare const g: false & true;
+declare const g: false & {};
 invariant(g); // constant-condition error
 
 declare const h: false | true;
