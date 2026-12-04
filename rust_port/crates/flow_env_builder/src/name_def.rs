@@ -3113,31 +3113,33 @@ impl<'a> DefFinder<'a> {
             abstract_: _,
             comments,
         } = decl;
-        self.class_identifier(id)?;
-        if let Some(tparams) = tparams {
-            self.type_params(&ast_visitor::TypeParamsContext::DeclareClass, tparams)?;
-        }
-        for prop in body.properties.iter() {
-            if is_static_member(prop) {
-                self.object_type_property(prop)?;
-            } else {
-                self.in_new_tparams_env(true, |this| {
-                    this.add_tparam(id.loc.dupe(), FlowSmolStr::new_inline("this"));
-                    this.object_type_property(prop)
-                })?;
+        self.in_new_tparams_env(false, |this| {
+            this.class_identifier(id)?;
+            if let Some(tparams) = tparams {
+                this.type_params(&ast_visitor::TypeParamsContext::DeclareClass, tparams)?;
             }
-        }
-        self.syntax_opt(body.comments.as_ref())?;
-        if let Some((_, ext)) = extends {
-            ast_visitor::visit_declare_class_extends(self, ext)?;
-        }
-        for (_, generic) in mixins.iter() {
-            self.generic_type(generic)?;
-        }
-        if let Some(implements) = implements {
-            self.class_implements(implements)?;
-        }
-        self.syntax_opt(comments.as_ref())
+            for prop in body.properties.iter() {
+                if is_static_member(prop) {
+                    this.object_type_property(prop)?;
+                } else {
+                    this.in_new_tparams_env(true, |this| {
+                        this.add_tparam(id.loc.dupe(), FlowSmolStr::new_inline("this"));
+                        this.object_type_property(prop)
+                    })?;
+                }
+            }
+            this.syntax_opt(body.comments.as_ref())?;
+            if let Some((_, ext)) = extends {
+                ast_visitor::visit_declare_class_extends(this, ext)?;
+            }
+            for (_, generic) in mixins.iter() {
+                this.generic_type(generic)?;
+            }
+            if let Some(implements) = implements {
+                this.class_implements(implements)?;
+            }
+            this.syntax_opt(comments.as_ref())
+        })
     }
 
     fn visit_class_property_value(
