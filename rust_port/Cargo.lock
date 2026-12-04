@@ -1542,7 +1542,6 @@ dependencies = [
  "flow_server_env",
  "flow_server_files",
  "flow_services_inference",
- "flow_services_module",
  "flow_services_references",
  "flow_tokio_runtime",
  "flow_utils_concurrency",

@@ -152,128 +152,6 @@ fn module_name_candidates(options: &Options, name: &str) -> Vec1<String> {
     Vec1::from_vec_push(mapped_names, name.to_owned())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PackageIncompatibleReason {
-    New,
-    BecameInvalid,
-    BecameValid,
-    NameChanged(Option<FlowSmolStr>, Option<FlowSmolStr>),
-    MainChanged(Option<FlowSmolStr>, Option<FlowSmolStr>),
-    /// The `types`/`typings` property changed from the former to the latter
-    TypesChanged(Option<FlowSmolStr>, Option<FlowSmolStr>),
-    /// The `haste_commonjs` property changed to this value
-    HasteCommonjsChanged(bool),
-    ExportsChanged,
-    Unknown,
-}
-
-impl std::fmt::Display for PackageIncompatibleReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        fn string_of_option(opt: &Option<FlowSmolStr>) -> &str {
-            match opt {
-                None => "<None>",
-                Some(x) => x.as_str(),
-            }
-        }
-
-        match self {
-            Self::New => write!(f, "new"),
-            Self::BecameInvalid => write!(f, "became invalid"),
-            Self::BecameValid => write!(f, "became valid"),
-            Self::NameChanged(old, new_) => write!(
-                f,
-                "name changed from `{}` to `{}`",
-                string_of_option(old),
-                string_of_option(new_)
-            ),
-            Self::MainChanged(old, new_) => write!(
-                f,
-                "main changed from `{}` to `{}`",
-                string_of_option(old),
-                string_of_option(new_)
-            ),
-            Self::TypesChanged(old, new_) => write!(
-                f,
-                "types changed from `{}` to `{}`",
-                string_of_option(old),
-                string_of_option(new_)
-            ),
-            Self::HasteCommonjsChanged(new_) => {
-                write!(f, "haste_commonjs changed from `{}` to `{}`", !new_, new_)
-            }
-            Self::ExportsChanged => write!(f, "exports changed"),
-            Self::Unknown => write!(f, "Unknown"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PackageIncompatibleReturn {
-    Compatible,
-    Incompatible(PackageIncompatibleReason),
-}
-
-pub fn package_incompatible(
-    _filename: &FileKey,
-    old_package: Option<Result<PackageJson, ()>>,
-    new_package: Result<PackageJson, ()>,
-) -> PackageIncompatibleReturn {
-    match (old_package, new_package) {
-        (None, Ok(_)) => PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::New),
-        (None, Err(_)) => PackageIncompatibleReturn::Compatible,
-        (Some(Err(())), Err(_)) => PackageIncompatibleReturn::Compatible,
-        (Some(Err(())), Ok(_)) => {
-            PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::BecameValid)
-        }
-        (Some(Ok(_)), Err(_)) => {
-            PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::BecameInvalid)
-        }
-        (Some(Ok(old_package)), Ok(new_package)) => {
-            let old_main = old_package.main();
-            let new_main = new_package.main();
-            let old_types = old_package.types();
-            let new_types = new_package.types();
-            let old_name = old_package.name();
-            let new_name = new_package.name();
-            let old_haste_commonjs = old_package.haste_commonjs();
-            let new_haste_commonjs = new_package.haste_commonjs();
-            let old_exports = old_package.exports();
-            let new_exports = new_package.exports();
-
-            if old_name == new_name
-                && old_main == new_main
-                && old_types == new_types
-                && old_haste_commonjs == new_haste_commonjs
-                && old_exports == new_exports
-            {
-                return PackageIncompatibleReturn::Compatible;
-            }
-
-            if old_name != new_name {
-                PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::NameChanged(
-                    old_name, new_name,
-                ))
-            } else if old_main != new_main {
-                PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::MainChanged(
-                    old_main, new_main,
-                ))
-            } else if old_types != new_types {
-                PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::TypesChanged(
-                    old_types, new_types,
-                ))
-            } else if old_haste_commonjs != new_haste_commonjs {
-                PackageIncompatibleReturn::Incompatible(
-                    PackageIncompatibleReason::HasteCommonjsChanged(new_haste_commonjs),
-                )
-            } else if old_exports != new_exports {
-                PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::ExportsChanged)
-            } else {
-                PackageIncompatibleReturn::Incompatible(PackageIncompatibleReason::Unknown)
-            }
-        }
-    }
-}
-
 pub struct PackageInfo(Option<PackageJson>);
 
 impl PackageInfo {
@@ -563,9 +441,7 @@ mod node {
     ) -> Arc<PackageJson> {
         let file_key = package_json_file_key(transaction, package_filename);
 
-        if transaction.options.incremental_package_json {
-            record_package_json_dependency(transaction, phantom_acc, package_filename, &file_key);
-        }
+        record_package_json_dependency(transaction, phantom_acc, package_filename, &file_key);
 
         transaction
             .get_package_info(&file_key)
@@ -985,8 +861,8 @@ mod node {
                 ) {
                     return Some(result);
                 }
-            } else if options.incremental_package_json
-                && Path::new(possible_node_module_container_dir).starts_with(options.root.as_path())
+            } else if Path::new(possible_node_module_container_dir)
+                .starts_with(options.root.as_path())
             {
                 // The crawl found no such directory here. A package installed into one later
                 // brings its package.json, which is what makes this resolution change.
@@ -1464,13 +1340,11 @@ mod haste {
                     subpath.as_slice(),
                 ) {
                     (Some(package_dir), []) => {
-                        if options.incremental_package_json {
-                            record_phantom_dependency(
-                                mname.clone(),
-                                dependency.clone(),
-                                phantom_acc.as_deref_mut(),
-                            );
-                        }
+                        record_phantom_dependency(
+                            mname.clone(),
+                            dependency.clone(),
+                            phantom_acc.as_deref_mut(),
+                        );
                         super::node::resolve_package(
                             options,
                             transaction,

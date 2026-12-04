@@ -75,7 +75,6 @@ use flow_server_files::server_files_js;
 use flow_services_export::export_index::ExportIndex;
 use flow_services_export::export_search::ExportSearch;
 use flow_services_get_def::get_def_types::DefInfo;
-use flow_services_module::PackageIncompatibleReturn;
 use flow_services_references::find_refs_types::FindRefsFound;
 use flow_typing_context::MasterContext;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -1527,9 +1526,7 @@ pub(crate) mod recheck {
         ));
 
         let modified_set = updates.dupe().all();
-        if options.incremental_package_json
-            && modified_set.iter().any(symlink_changes::is_package_json)
-        {
+        if modified_set.iter().any(symlink_changes::is_package_json) {
             // Packages are installed and removed with the symlinks that lead to them.
             files::clear_canonicalize_cache();
         }
@@ -1710,25 +1707,20 @@ pub(crate) mod recheck {
             dirty_modules,
         );
         check_recheck_canceled()?;
-        let changed_modules: flow_common_modulename::ModulenameSet =
-            if options.incremental_package_json {
-                let paths_through_links = symlink_changes::package_json_paths_through_links(
-                    pool,
-                    transaction,
-                    options,
-                    &modified_set,
-                );
-                changed_modules
+        let paths_through_links = symlink_changes::package_json_paths_through_links(
+            pool,
+            transaction,
+            options,
+            &modified_set,
+        );
+        let changed_modules: flow_common_modulename::ModulenameSet = changed_modules
+            .into_iter()
+            .chain(
+                paths_through_links
                     .into_iter()
-                    .chain(
-                        paths_through_links
-                            .into_iter()
-                            .map(Modulename::eponymous_module),
-                    )
-                    .collect()
-            } else {
-                changed_modules
-            };
+                    .map(Modulename::eponymous_module),
+            )
+            .collect();
 
         let unparsed_or_deleted: BTreeSet<FileKey> = {
             let mut set: BTreeSet<FileKey> = unparsed_set.iter().duped().collect();
@@ -1758,13 +1750,11 @@ pub(crate) mod recheck {
             handle_unexpected_file_changes(orchestrator, changed_files)
         })?;
         let parsed_set_for_resolve = parsed_set.dupe().union(dirty_direct_dependents.dupe());
-        if options.incremental_package_json {
-            files::add_node_modules_containers(
-                &options.file_options,
-                options.root.as_path(),
-                modified_set.iter().map(|file| file.to_absolute()),
-            );
-        }
+        files::add_node_modules_containers(
+            &options.file_options,
+            options.root.as_path(),
+            modified_set.iter().map(|file| file.to_absolute()),
+        );
         resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
         check_recheck_canceled()?;
 
@@ -2557,46 +2547,6 @@ fn assert_valid_hashes(updates: &CheckedSet, invalid_hashes: Vec<FileKey>) {
     }
 }
 
-fn is_incompatible_package_json(
-    options: &Options,
-    transaction: &Transaction,
-    want: &dyn Fn(&str) -> bool,
-    sroot: &str,
-    file_options: &FileOptions,
-    f: &str,
-) -> PackageIncompatibleReturn {
-    let is_incompatible = |filename_str: &str| -> PackageIncompatibleReturn {
-        let filename = FileKey::json_file_of_absolute(filename_str);
-        match std::fs::read_to_string(filename_str).ok() {
-            None => PackageIncompatibleReturn::Incompatible(
-                flow_services_module::PackageIncompatibleReason::Unknown,
-            ),
-            Some(content) => {
-                let result = parsing_service::parse_package_json_file(
-                    options,
-                    Ok(content.as_str()),
-                    &filename,
-                )
-                .map_err(|_| ());
-                let old_package = transaction
-                    .get_package_info(&filename)
-                    .map(|pkg| Ok((*pkg).clone()));
-                flow_services_module::package_incompatible(&filename, old_package, result)
-            }
-        }
-    };
-    if (f.starts_with(sroot) || files::is_included(file_options, f))
-        && Path::new(f)
-            .file_name()
-            .is_some_and(|name| name == "package.json")
-        && want(f)
-    {
-        is_incompatible(f)
-    } else {
-        PackageIncompatibleReturn::Compatible
-    }
-}
-
 fn get_updated_flowconfig(config_path: &str) -> Result<(FlowConfig, String), String> {
     flow_config::get(config_path)
         .map(|(config, _warnings, hash)| (config, hash))
@@ -2725,26 +2675,6 @@ fn process_saved_state_updates(
 
     let sroot = format!("{}{}", root.to_string_lossy(), std::path::MAIN_SEPARATOR);
     let want = |f: &str| -> bool { files::wanted(file_options, false, f) };
-    if !options.incremental_package_json {
-        for file in updates {
-            match is_incompatible_package_json(
-                options,
-                transaction,
-                &want,
-                &sroot,
-                file_options,
-                file,
-            ) {
-                PackageIncompatibleReturn::Compatible => {}
-                PackageIncompatibleReturn::Incompatible(reason) => {
-                    return Err(format!(
-                        "Modified package: {} ({})\nPackages changed in an incompatible way",
-                        file, reason
-                    ));
-                }
-            }
-        }
-    }
 
     let flow_typed_path = files::get_flowtyped_path(root)
         .to_string_lossy()

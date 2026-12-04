@@ -21,7 +21,6 @@ use flow_heap::parsing_heaps::Transaction;
 use flow_parser::file_key::FileKey;
 use flow_parsing::parsing_service;
 use flow_server_files::server_files_js;
-use flow_services_module::PackageIncompatibleReturn;
 
 pub enum Error {
     RecoverableShouldReinitNonLazily {
@@ -33,50 +32,6 @@ pub enum Error {
         msg: String,
         exit_status: FlowExitStatus,
     },
-}
-
-// WARNING! Be careful when adding new incompatibilities to this function. While dfind will
-// return any file which changes within the watched directories, watchman only watches for
-// specific extensions and files. Make sure to update the watchman_expression_terms in our
-// watchman file watcher!
-fn is_incompatible_package_json(
-    options: &Options,
-    transaction: &Transaction,
-    want: &dyn Fn(&str) -> bool,
-    sroot: &str,
-    file_options: &FileOptions,
-    f: &str,
-) -> PackageIncompatibleReturn {
-    let is_incompatible = |filename_str: &str| -> PackageIncompatibleReturn {
-        let filename = FileKey::json_file_of_absolute(filename_str);
-        match std::fs::read_to_string(filename_str).ok() {
-            None => PackageIncompatibleReturn::Incompatible(
-                flow_services_module::PackageIncompatibleReason::Unknown,
-            ),
-            Some(content) => {
-                let result = parsing_service::parse_package_json_file(
-                    options,
-                    Ok(content.as_str()),
-                    &filename,
-                )
-                .map_err(|_| ());
-                let old_package = transaction
-                    .get_package_info(&filename)
-                    .map(|pkg| Ok((*pkg).clone()));
-                flow_services_module::package_incompatible(&filename, old_package, result)
-            }
-        }
-    };
-    if (f.starts_with(sroot) || files::is_included(file_options, f))
-        && Path::new(f)
-            .file_name()
-            .is_some_and(|n| n == "package.json")
-        && want(f)
-    {
-        is_incompatible(f)
-    } else {
-        PackageIncompatibleReturn::Compatible
-    }
 }
 
 fn get_updated_flowconfig(config_path: &str) -> Result<(FlowConfig, String), Error> {
@@ -144,35 +99,6 @@ fn check_for_flowconfig_change(
         Ok(())
     } else {
         assert_compatible_flowconfig_change(options, config_path)
-    }
-}
-
-fn check_for_package_json_changes(
-    is_incompatible_package_json: &dyn Fn(&str) -> PackageIncompatibleReturn,
-    skip_incompatible: bool,
-    updates: &BTreeSet<String>,
-) -> Result<(), Error> {
-    let incompatible_packages: Vec<(&String, flow_services_module::PackageIncompatibleReason)> =
-        updates
-            .iter()
-            .filter_map(|file| match is_incompatible_package_json(file) {
-                PackageIncompatibleReturn::Compatible => None,
-                PackageIncompatibleReturn::Incompatible(reason) => Some((file, reason)),
-            })
-            .collect();
-    if !skip_incompatible && !incompatible_packages.is_empty() {
-        let messages: String = incompatible_packages
-            .iter()
-            .rev()
-            .map(|(file, reason)| format!("Modified package: {} ({})", file, reason))
-            .collect::<Vec<_>>()
-            .join("\n");
-        Err(Error::Unrecoverable {
-            msg: format!("{}\nPackages changed in an incompatible way", messages),
-            exit_status: FlowExitStatus::FlowconfigChanged,
-        })
-    } else {
-        Ok(())
     }
 }
 
@@ -263,13 +189,7 @@ pub fn process_updates(
     let do_filter = |updates: &BTreeSet<String>| -> FlowOrdSet<FileKey> {
         filter_wanted_updates(file_options, &sroot, &want, updates)
     };
-    let is_incompatible_pj = |f: &str| -> PackageIncompatibleReturn {
-        is_incompatible_package_json(options, transaction, &want, &sroot, file_options, f)
-    };
     check_for_flowconfig_change(options, skip_incompatible, &config_path, updates)?;
-    if !options.incremental_package_json {
-        check_for_package_json_changes(&is_incompatible_pj, skip_incompatible, updates)?;
-    }
     let filtered_updates = do_filter(updates);
     check_for_lib_changes(
         options,

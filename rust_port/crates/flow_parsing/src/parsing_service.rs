@@ -529,7 +529,6 @@ fn reducer(
     // longer at this one.
     let moved = !is_init
         && !skip_changed
-        && options.incremental_package_json
         && !file_key.is_lib_file()
         && !files::is_crawled_path(&options.root, Path::new(&filename_string));
     let bytes = match std::fs::read(&filename_string) {
