@@ -33,11 +33,6 @@ pack: build SHASUM256.txt.sign signing.pem
 
 .PHONY: publish
 publish: build test SHASUM256.txt.sign signing.pem
-ifneq ("$(NPM_TOKEN)", "")
-	@echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > .npmrc
-else
-	@echo "NPM_TOKEN not set. Either set a token or run 'npm adduser' to log in"
-endif
 	npm publish --tag $(if $(findstring -,$(FLOW_VERSION)),next,latest)
 
 SHASUM256.txt: $(FLOW_BINS)

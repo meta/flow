@@ -14,5 +14,5 @@ VERSION="${GITHUB_REF_NAME#v}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 pushd "$SCRIPT_DIR/../packages/flow-bin"
-make publish VERSION="$VERSION" NPM_TOKEN="$NPM_TOKEN"
+make publish VERSION="$VERSION"
 popd > /dev/null

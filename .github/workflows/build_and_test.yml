@@ -9,8 +9,8 @@ on:
     tags:
       - v*
 env:
-  FLOW_BIN_PRIVATE_KEY_BASE64: ${{ secrets.FLOW_BIN_PRIVATE_KEY_BASE64 }}
-  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+  NODE_VERSION: "24.14.1"
+  NPM_VERSION: "11.11.0"
   RUST_TOOLCHAIN: "1.100.0"
 jobs:
   build_and_test:
@@ -184,8 +184,6 @@ jobs:
   build_js:
     runs-on: ubuntu-22.04
     env:
-      NODE_VERSION: 24.14.1
-      NPM_VERSION: 11.11.0
       YARN_VERSION: 1.22.21
       EMSDK_VERSION: 3.1.44
       BINARYEN_VERSION: 121
@@ -457,9 +455,6 @@ jobs:
           dist/npm-flow-node.tgz
           dist/npm-flow-remove-types.tgz
           dist/npm-flow-upgrade.tgz
-    - name: Deploy to npm
-      if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
-      run: .circleci/deploy_npm.sh
   website_deploy:
     if: github.ref == 'refs/heads/main'
     permissions:
@@ -554,7 +549,7 @@ jobs:
         path: dist
     - name: Upload Windows binary
       run: .circleci/github_upload.sh dist/flow-win64.zip "flow-win64-${{ github.ref_name }}.zip"
-  flow_bin_deploy:
+  github_release_finalize:
     if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
     permissions:
       contents: write
@@ -563,8 +558,6 @@ jobs:
     - github_upload
     steps:
     - uses: actions/checkout@v3.6.0
-    - name: Deploy flow-bin
-      run: .circleci/deploy_flow_bin.sh
     - uses: meta/dotslash-publish-release@v1
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -575,13 +568,77 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ github.token }}
       run: bash .github/scripts/update_github_release_notes.sh
+  flow_bin_deploy:
+    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-22.04
+    needs:
+    - github_upload
+    env:
+      FLOW_BIN_PRIVATE_KEY_BASE64: ${{ secrets.FLOW_BIN_PRIVATE_KEY_BASE64 }}
+    steps:
+    - uses: actions/checkout@v3.6.0
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Verify npm version
+      run: |
+        npm --version
+        test "$(npm --version)" = "${NPM_VERSION}"
+    - name: Deploy flow-bin
+      env:
+        NPM_CONFIG_LOGLEVEL: verbose
+      run: .circleci/deploy_flow_bin.sh
+  npm_deploy:
+    if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-22.04
+    needs:
+    - npm_pack
+    steps:
+    - uses: actions/checkout@v3.6.0
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Verify npm version
+      run: |
+        npm --version
+        test "$(npm --version)" = "${NPM_VERSION}"
+    - uses: actions/download-artifact@v4.1.7
+      with:
+        name: npm_pack
+        path: dist
+    - name: Deploy to npm
+      env:
+        NPM_CONFIG_LOGLEVEL: verbose
+      run: .circleci/deploy_npm.sh
   try_flow_deploy:
     if: contains(github.event_name, 'push') && startsWith( github.ref, 'refs/tags/v' )
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-22.04
     needs:
     - build_flow_js
     steps:
     - uses: actions/checkout@v3.6.0
+    - name: Install Node
+      uses: actions/setup-node@v4.4.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+    - name: Verify npm version
+      run: |
+        npm --version
+        test "$(npm --version)" = "${NPM_VERSION}"
     - uses: actions/download-artifact@v4.1.7
       with:
         name: build_js_rust_port_bin
@@ -594,6 +651,6 @@ jobs:
         scripts/apply-tslib-patches.sh packages/try-flow-website-js/tslib_patches
         make dist/npm-try-flow-website-js.tgz
     - name: Deploy to NPM
-      run: |
-        echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
-        npm publish ./dist/npm-try-flow-website-js.tgz
+      env:
+        NPM_CONFIG_LOGLEVEL: verbose
+      run: npm publish ./dist/npm-try-flow-website-js.tgz

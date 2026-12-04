@@ -3,7 +3,10 @@
   "version": "0.344.0",
   "description": "An NPM package to hold compiled `flow.js` and libdefs for every Flow version.",
   "license": "MIT",
-  "repository": "meta/flow",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meta/flow.git"
+  },
   "files": [
     "flowlib",
     "tslib",
