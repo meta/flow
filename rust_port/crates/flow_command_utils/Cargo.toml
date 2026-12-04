@@ -7,6 +7,7 @@ edition = "2024"
 
 [dependencies]
 bincode = { version = "2", features = ["serde"] }
+clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 flow_command_spec = { path = "../flow_command_spec" }
 flow_commands_connect = { path = "../flow_commands_connect" }
 flow_common = { path = "../flow_common" }

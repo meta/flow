@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+use flow_command_utils::cli::ClapCommand;
 use flow_common::options::Options;
 use flow_config::LazyMode;
 use flow_server_monitor::StartArgs;
@@ -300,6 +301,16 @@ fn all_commands() -> Vec<flow_command_spec::Command> {
     commands
 }
 
+fn clap_commands() -> Vec<ClapCommand> {
+    vec![]
+}
+
+fn find_clap_command(subcmd: &str) -> Option<ClapCommand> {
+    clap_commands()
+        .into_iter()
+        .find(|command| command.name() == subcmd)
+}
+
 fn find_command(subcmd: &str) -> Option<flow_command_spec::Command> {
     all_commands()
         .into_iter()
@@ -342,6 +353,17 @@ fn flow_shell_main() {
         flow_utils_concurrency::thread_pool::init_thread_pool(
             flow_utils_concurrency::thread_pool::ThreadCount::NumThreads(count),
         );
+    }
+
+    if let Some((subcmd, rest)) = arguments.split_first() {
+        let subcmd = subcmd.to_ascii_lowercase();
+        if let Some(command) = find_clap_command(&subcmd) {
+            flow_event_logger::set_command(Some(command.name().to_string()));
+            let init_id = flow_common_utils::random_id::short_string();
+            flow_event_logger::init_flow_command(&init_id);
+            command.run(rest);
+            return;
+        }
     }
 
     let default_command = status_command::default_command(default_command_info());
@@ -412,7 +434,7 @@ fn default_command_info() -> Vec<status_command::CommandInfo> {
     commands.push(status_command::check_command());
     commands.push(status_command::status_command());
     commands.extend(registered_commands());
-    commands
+    let mut info: Vec<status_command::CommandInfo> = commands
         .into_iter()
         .filter_map(|command| {
             let name = command.name().to_string();
@@ -428,5 +450,18 @@ fn default_command_info() -> Vec<status_command::CommandInfo> {
                 })
             }
         })
-        .collect()
+        .collect();
+    info.extend(clap_commands().into_iter().filter_map(|command| {
+        let name = command.name().to_string();
+        if name.is_empty() {
+            None
+        } else {
+            Some(status_command::CommandInfo {
+                name,
+                doc: command.doc().to_string(),
+                visibility: command.visibility().into(),
+            })
+        }
+    }));
+    info
 }

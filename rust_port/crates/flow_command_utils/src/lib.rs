@@ -46,6 +46,8 @@ use flow_server_utils::file_input::FileInput;
 use flow_utils_concurrency::thread_pool::physical_parallelism;
 use regex::Regex;
 
+pub mod cli;
+
 #[derive(Clone, Debug)]
 pub enum UnicodeMode {
     Never,
@@ -510,6 +512,15 @@ pub fn add_from_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
     )
 }
 
+pub(crate) fn apply_from_value(from: Option<String>) {
+    let from = match from {
+        Some(from) => Some(from),
+        None => default_from_flag(),
+    };
+    flow_event_logger::set_from(from);
+    flow_event_logger::set_agent_id(flow_event_logger::agent_invocation_id());
+}
+
 fn apply_from_flag(command: &Command, args: &arg_spec::Values) {
     if !command.flags().contains_key("--from") {
         return;
@@ -517,12 +528,7 @@ fn apply_from_flag(command: &Command, args: &arg_spec::Values) {
     let from = args
         .get("--from")
         .and_then(|values| values.first().cloned());
-    let from = match from {
-        Some(from) => Some(from),
-        None => default_from_flag(),
-    };
-    flow_event_logger::set_from(from);
-    flow_event_logger::set_agent_id(flow_event_logger::agent_invocation_id());
+    apply_from_value(from);
 }
 
 fn default_from_flag() -> Option<String> {
@@ -2015,13 +2021,17 @@ pub fn add_no_cgroup_flag(spec: flow_command_spec::Spec) -> flow_command_spec::S
     )
 }
 
-pub fn maybe_run_in_cgroup(args: &arg_spec::Values) {
-    let no_cgroup = flow_command_spec::get(args, "--no-cgroup", &arg_spec::truthy()).unwrap();
+pub fn maybe_run_in_cgroup_bool(no_cgroup: bool) {
     if no_cgroup {
         return;
     }
     #[cfg(unix)]
     exec_in_cgroup_if_systemd_available();
+}
+
+pub fn maybe_run_in_cgroup(args: &arg_spec::Values) {
+    let no_cgroup = flow_command_spec::get(args, "--no-cgroup", &arg_spec::truthy()).unwrap();
+    maybe_run_in_cgroup_bool(no_cgroup);
 }
 
 #[cfg(unix)]
