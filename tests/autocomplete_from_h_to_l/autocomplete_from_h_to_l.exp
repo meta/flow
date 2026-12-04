@@ -2494,7 +2494,7 @@ Flags: --pretty
     },
     {
       "name":"?.fill",
-      "type":"undefined | ((this: this, value: T, start?: number, end?: number) => Array<T>)"
+      "type":"undefined | ((this: this, value: T, start?: number, end?: number) => this)"
     },
     {
       "name":"?.filter",
@@ -2624,7 +2624,7 @@ Flags: --pretty
     },
     {
       "name":"fill",
-      "type":"(this: this, value: T, start?: number, end?: number) => Array<T>"
+      "type":"(this: this, value: T, start?: number, end?: number) => this"
     },
     {
       "name":"filter",

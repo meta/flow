@@ -20,15 +20,6 @@
  
      /**
       * Changes all array elements from `start` to `end` index to a static `value` and returns the modified array
-@@ -49,7 +49,7 @@
-      * @param end index to stop filling the array at. If end is negative, it is treated as
-      * length+end.
-      */
--    fill(value: T, start?: number, end?: number): this;
-+    fill(value: T, start?: number, end?: number): Array<T>;
- 
-     /**
-      * Returns the this object after copying a section of the array identified by start and end
 @@ -223,29 +223,29 @@
       * Returns true if passed value is finite.
       * Unlike the global isFinite, Number.isFinite doesn't forcibly convert the parameter to a
