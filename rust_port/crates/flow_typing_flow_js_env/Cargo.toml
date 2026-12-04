@@ -8,6 +8,5 @@ edition = "2024"
 [dependencies]
 dupe = "0.9.1"
 flow_aloc = { path = "../flow_aloc" }
-flow_common = { path = "../flow_common" }
 flow_typing_errors = { path = "../flow_typing_errors" }
 flow_typing_type = { path = "../flow_typing_type" }

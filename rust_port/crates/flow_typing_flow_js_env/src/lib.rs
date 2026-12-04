@@ -79,10 +79,13 @@ pub mod type_app_expansion {
     #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
     pub enum Root {
         Type(Type),
-        Array(flow_common::reason::Reason),
-        ROArray(flow_common::reason::Reason),
-        Tuple(flow_common::reason::Reason, usize),
-        Written(flow_common::reason::Reason),
+        Array(ALoc, ALoc),
+        ROArray(ALoc, ALoc),
+        Tuple(ALoc, ALoc, usize),
+        Obj(ALoc, ALoc),
+        Intersection(ALoc, ALoc),
+        TemplateLiteral(ALoc, ALoc),
+        SpreadTuple(ALoc, ALoc),
     }
 
     pub type RootSet = BTreeSet<Root>;
