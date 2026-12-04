@@ -605,6 +605,7 @@ name = "flow_cli_support"
 version = "0.0.0"
 dependencies = [
  "bincode",
+ "clap",
  "dupe",
  "flow_aloc",
  "flow_analysis",

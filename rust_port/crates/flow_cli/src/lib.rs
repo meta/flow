@@ -259,8 +259,6 @@ fn explicit_commands() -> Vec<flow_command_spec::Command> {
         batch_coverage_command::command(),
         cycle_command::command(),
         dev_tools_command::command(),
-        query_command::command(),
-        env_builder_debug_command::command(),
         graph_command::command(),
         dump_types_command::command(),
         find_module_command::command(),
@@ -292,8 +290,7 @@ fn registered_commands() -> Vec<flow_command_spec::Command> {
 
 fn all_commands() -> Vec<flow_command_spec::Command> {
     let registered = registered_commands();
-    let mut commands = Vec::with_capacity(registered.len() + 4);
-    commands.push(shell_complete_command::command());
+    let mut commands = Vec::with_capacity(registered.len() + 3);
     commands.push(status_command::default_command(default_command_info()));
     commands.push(status_command::check_command());
     commands.push(status_command::status_command());
@@ -302,7 +299,11 @@ fn all_commands() -> Vec<flow_command_spec::Command> {
 }
 
 fn clap_commands() -> Vec<ClapCommand> {
-    vec![]
+    vec![
+        env_builder_debug_command::command(),
+        query_command::command(),
+        shell_complete_command::command(),
+    ]
 }
 
 fn find_clap_command(subcmd: &str) -> Option<ClapCommand> {

@@ -8,11 +8,19 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 
+use clap::ArgAction;
+use clap::Args;
 use clap::FromArgMatches;
 use clap::Parser;
+use clap::ValueEnum;
 use clap::error::ErrorKind;
 use flow_common_exit::FlowExitStatus;
+use flow_config::LazyMode;
 
+use crate::BaseFlags;
+use crate::ConnectParams;
+use crate::DEFAULT_CONNECT_RETRIES;
+use crate::OnMismatchBehavior;
 use crate::apply_from_value;
 use crate::die_bad_args;
 use crate::exe_name;
@@ -118,7 +126,8 @@ impl ClapCommand {
     }
 
     pub fn completion_flags(&self) -> BTreeMap<String, bool> {
-        let cmd = self.build_command();
+        let mut cmd = self.build_command();
+        cmd.build();
         let mut flags = BTreeMap::new();
         for arg in cmd.get_arguments() {
             let takes_values = arg.get_action().takes_values();
@@ -257,6 +266,16 @@ fn extract_no_cgroup_in_match_chain(
     None
 }
 
+fn detect_json_error_mode(argv: &[String]) -> Option<bool> {
+    let has_pretty = argv.iter().any(|s| s == "--pretty");
+    let has_json = argv.iter().any(|s| s == "--json");
+    if has_pretty || has_json {
+        Some(has_pretty)
+    } else {
+        None
+    }
+}
+
 pub fn handle_clap_error(err: clap::Error, argv: &[String]) -> ! {
     match err.kind() {
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
@@ -264,10 +283,7 @@ pub fn handle_clap_error(err: clap::Error, argv: &[String]) -> ! {
             flow_common_exit::exit(FlowExitStatus::NoError, None);
         }
         _ => {
-            let is_pretty_or_json_arg =
-                |s: &str| s.starts_with("--pretty") || s.starts_with("--json");
-            if let Some(json_arg) = argv.iter().find(|s| is_pretty_or_json_arg(s)) {
-                let pretty = json_arg.starts_with("--pretty");
+            if let Some(pretty) = detect_json_error_mode(argv) {
                 flow_common_exit::set_json_mode(pretty);
             }
             die_bad_args(err.to_string().trim_end());
@@ -275,11 +291,214 @@ pub fn handle_clap_error(err: clap::Error, argv: &[String]) -> ! {
     }
 }
 
+pub fn parse_env_truthy(s: &str) -> Result<bool, String> {
+    Ok(!s.is_empty() && !matches!(s.to_ascii_lowercase().as_str(), "0" | "false"))
+}
+
 pub fn parse_for_test<T: Parser>(argv: &[&str]) -> Result<T, clap::Error> {
     let cmd = prepare_clap_command(T::command()).no_binary_name(true);
     cmd.clone().debug_assert();
     let matches = cmd.try_get_matches_from(argv)?;
     T::from_arg_matches(&matches)
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct BaseFlagsArgs {
+    /// Set the name of the flow configuration file. (default: .flowconfig)
+    #[arg(
+        long = "flowconfig-name",
+        default_value = ".flowconfig",
+        env = "FLOW_CONFIG_NAME"
+    )]
+    pub flowconfig_name: String,
+}
+
+impl BaseFlagsArgs {
+    pub fn into_base_flags(self) -> BaseFlags {
+        BaseFlags {
+            flowconfig_name: self.flowconfig_name,
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct FromFlagArgs {
+    /// Specify who is calling this CLI command (used by logging)
+    #[arg(long)]
+    pub from: Option<String>,
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct TempDirFlagArgs {
+    /// Directory in which to store temp files (default: FLOW_TEMP_DIR, or /tmp/flow/)
+    #[arg(long = "temp-dir", env = "FLOW_TEMP_DIR")]
+    pub temp_dir: Option<String>,
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct RootFlagArgs {
+    /// Project root directory containing the .flowconfig
+    #[arg(long)]
+    pub root: Option<String>,
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct IgnoreVersionFlagArgs {
+    /// Ignore the version constraint in .flowconfig
+    #[arg(
+        long = "ignore-version",
+        env = "FLOW_IGNORE_VERSION",
+        action = ArgAction::SetTrue,
+        value_parser = parse_env_truthy
+    )]
+    pub ignore_version: bool,
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct PathFlagArgs {
+    /// Specify (fake) path to file when reading data from stdin
+    #[arg(long)]
+    pub path: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum LazyModeArg {
+    #[value(name = "true")]
+    True,
+    #[value(name = "false")]
+    False,
+    #[value(name = "fs")]
+    Fs,
+    #[value(name = "watchman")]
+    Watchman,
+    #[value(name = "none")]
+    None,
+}
+
+impl From<LazyModeArg> for LazyMode {
+    fn from(value: LazyModeArg) -> Self {
+        match value {
+            LazyModeArg::True | LazyModeArg::Fs => LazyMode::Lazy,
+            LazyModeArg::False | LazyModeArg::None => LazyMode::NonLazy,
+            LazyModeArg::Watchman => LazyMode::WatchmanDeprecated,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct LazyFlagsArgs {
+    /// Only check changed files. Shorthand for `--lazy-mode true`
+    #[arg(long)]
+    pub lazy: bool,
+
+    /// If true, only check changed files
+    #[arg(long = "lazy-mode", value_enum, env = "FLOW_LAZY_MODE")]
+    pub lazy_mode: Option<LazyModeArg>,
+}
+
+impl LazyFlagsArgs {
+    pub fn into_lazy_mode(self) -> Option<LazyMode> {
+        let lazy_mode = self.lazy_mode.map(Into::into);
+        if self.lazy && lazy_mode.is_none() {
+            Some(LazyMode::Lazy)
+        } else {
+            lazy_mode
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum OnMismatchBehaviorArg {
+    #[default]
+    #[value(name = "choose-newest")]
+    ChooseNewest,
+    #[value(name = "stop-server")]
+    StopServer,
+    #[value(name = "restart-client")]
+    RestartClient,
+    #[value(name = "error-client")]
+    ErrorClient,
+}
+
+impl From<OnMismatchBehaviorArg> for OnMismatchBehavior {
+    fn from(value: OnMismatchBehaviorArg) -> Self {
+        match value {
+            OnMismatchBehaviorArg::ChooseNewest => OnMismatchBehavior::ChooseNewest,
+            OnMismatchBehaviorArg::StopServer => OnMismatchBehavior::StopServer,
+            OnMismatchBehaviorArg::RestartClient => OnMismatchBehavior::RestartClient,
+            OnMismatchBehaviorArg::ErrorClient => OnMismatchBehavior::ErrorClient,
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct ConnectFlagsNoLazyArgs {
+    /// Maximum time to wait, in seconds
+    #[arg(long)]
+    pub timeout: Option<i32>,
+
+    /// Set the number of retries. (default: 10)
+    #[arg(long)]
+    pub retries: Option<i32>,
+
+    /// If the server is not running, do not start it; just exit
+    #[arg(long = "no-auto-start")]
+    pub no_auto_start: bool,
+
+    #[command(flatten)]
+    pub temp_dir: TempDirFlagArgs,
+
+    #[command(flatten)]
+    pub from: FromFlagArgs,
+
+    #[command(flatten)]
+    pub ignore_version: IgnoreVersionFlagArgs,
+
+    /// Suppress output about server startup
+    #[arg(long)]
+    pub quiet: bool,
+
+    /// What to do when the client and server are different versions (choose-newest, stop-server, restart-client, error-client) (default: choose-newest)
+    #[arg(long = "on-mismatch", value_enum, default_value_t = OnMismatchBehaviorArg::ChooseNewest)]
+    pub on_mismatch: OnMismatchBehaviorArg,
+}
+
+impl ConnectFlagsNoLazyArgs {
+    pub fn into_connect_params(self, lazy_mode: Option<LazyMode>) -> ConnectParams {
+        if let Some(n) = self.timeout
+            && n <= 0
+        {
+            let msg = format!("Timeout must be a positive integer. Got {n}");
+            flow_common_exit::exit(FlowExitStatus::CommandlineUsageError, Some(&msg));
+        }
+        ConnectParams {
+            retries: self.retries.unwrap_or(DEFAULT_CONNECT_RETRIES),
+            timeout: self.timeout,
+            no_auto_start: self.no_auto_start,
+            autostop: false,
+            lazy_mode,
+            temp_dir: self.temp_dir.temp_dir,
+            ignore_version: self.ignore_version.ignore_version,
+            quiet: self.quiet,
+            on_mismatch: self.on_mismatch.into(),
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct ConnectFlagsArgs {
+    #[command(flatten)]
+    pub lazy: LazyFlagsArgs,
+
+    #[command(flatten)]
+    pub connect: ConnectFlagsNoLazyArgs,
+}
+
+impl ConnectFlagsArgs {
+    pub fn into_connect_params(self) -> ConnectParams {
+        let lazy_mode = self.lazy.into_lazy_mode();
+        self.connect.into_connect_params(lazy_mode)
+    }
 }
 
 #[cfg(test)]
@@ -399,14 +618,49 @@ mod tests {
     }
 
     #[test]
-    fn completion_flags_reports_long_short_aliases_and_value_taking() {
+    fn completion_flags_reports_long_short_aliases_help_and_value_taking() {
         let cmd = ClapCommand::new::<SampleArgs>(Visibility::Internal, |_| {});
         let flags = cmd.completion_flags();
+        assert_eq!(flags.get("--help"), Some(&false));
+        assert_eq!(flags.get("-h"), Some(&false));
         assert_eq!(flags.get("--max-workers"), Some(&true));
         assert_eq!(flags.get("--profile"), Some(&false));
         assert_eq!(flags.get("-j"), Some(&false));
         assert_eq!(flags.get("--json-command"), Some(&false));
         assert_eq!(flags.get("--jsonCmd"), Some(&false));
+    }
+
+    #[test]
+    fn parse_env_truthy_accepts_numeric_and_boolean_values() {
+        assert_eq!(parse_env_truthy("1"), Ok(true));
+        assert_eq!(parse_env_truthy("true"), Ok(true));
+        assert_eq!(parse_env_truthy("yes"), Ok(true));
+        assert_eq!(parse_env_truthy("0"), Ok(false));
+        assert_eq!(parse_env_truthy("false"), Ok(false));
+        assert_eq!(parse_env_truthy("FALSE"), Ok(false));
+        assert_eq!(parse_env_truthy(""), Ok(false));
+    }
+
+    #[test]
+    fn detect_json_error_mode_ignores_json_version_flag() {
+        let args = |xs: &[&str]| xs.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            detect_json_error_mode(&args(&["--json", "--pants"])),
+            Some(false)
+        );
+        assert_eq!(
+            detect_json_error_mode(&args(&["--pretty", "--pants"])),
+            Some(true)
+        );
+        assert_eq!(
+            detect_json_error_mode(&args(&["--json", "--pretty", "--pants"])),
+            Some(true)
+        );
+        assert_eq!(
+            detect_json_error_mode(&args(&["--json-version", "3"])),
+            None
+        );
+        assert_eq!(detect_json_error_mode(&args(&["--json-version=3"])), None);
     }
 
     #[test]

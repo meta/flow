@@ -12,6 +12,7 @@ test = false
 
 [dependencies]
 bincode = { version = "2", features = ["serde"] }
+clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 dupe = "0.9.1"
 flow_aloc = { path = "../flow_aloc" }
 flow_analysis = { path = "../flow_analysis" }

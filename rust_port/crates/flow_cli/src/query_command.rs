@@ -7,37 +7,44 @@
 
 use std::io::Read;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_server_env::server_prot;
 
-pub(crate) fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "query",
-        "Queries per-file metadata as JSON",
-        flow_command_spec::Visibility::Internal,
-        format!(
-            "Usage: {} query [OPTION]... <json-query>\n\ne.g. {} query '{{\"fields\": [\"name\"]}}'\n",
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    spec.flag("-j", &arg_spec::truthy(), "Read the query from stdin", None)
-        .flag("--json-command", &arg_spec::truthy(), "Alias for -j", None)
-        .anon("query", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "query",
+    about = "Queries per-file metadata as JSON",
+    after_help = "e.g. flow query '{\"fields\": [\"name\"]}'"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    /// Read the query from stdin
+    #[arg(short = 'j', long = "json-command")]
+    json_command: bool,
+
+    #[arg(value_name = "QUERY")]
+    query: Option<String>,
 }
 
-pub(crate) fn run(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let from_stdin = flow_command_spec::get(args, "-j", &arg_spec::truthy()).unwrap()
-        || flow_command_spec::get(args, "--json-command", &arg_spec::truthy()).unwrap();
-    let positional =
-        flow_command_spec::get(args, "query", &arg_spec::optional(arg_spec::string())).unwrap();
+fn run(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let root_arg = args.root.root;
+    let from_stdin = args.json_command;
+    let positional = args.query;
 
     // The query body comes from exactly one source: -j (stdin) or the positional argument.
     let query_json = match (from_stdin, positional) {
@@ -92,6 +99,6 @@ pub(crate) fn run(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), run)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Internal, run)
 }
