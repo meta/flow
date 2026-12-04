@@ -5829,7 +5829,11 @@ impl<'e> Walker<'e> {
         if let Some((_, expanded)) = cx.type_app_expansions_mut().expansions.get(&addr(t)) {
             return Some(expanded.dupe());
         }
+        // `expanded_from` maps an expansion back to its application, so each application expands
+        // to an object of its own, also when other applications expand to the same type: the `any`
+        // of an application of `any`, or a body that substitution leaves as it is.
         let expanded = self.expand_typeapp_uncached(cx, t)?;
+        let expanded = Type::new(expanded.deref().clone());
         // An application without markers expands to the same type in each walk of the file.
         if !self.mentions(cx, t) {
             let expansions = cx.type_app_expansions_mut();
