@@ -27,6 +27,7 @@ use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
 use crate::FlowconfigFlags;
 use crate::JsonFlags;
+use crate::OffsetStyle;
 use crate::OnMismatchBehavior;
 use crate::OptionsFlags;
 use crate::SavedStateFlags;
@@ -354,6 +355,36 @@ pub struct FromFlagArgs {
     /// Specify who is calling this CLI command (used by logging)
     #[arg(long)]
     pub from: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum OffsetStyleArg {
+    #[value(name = "utf8-bytes")]
+    Utf8Bytes,
+    #[value(name = "js-indices")]
+    JsIndices,
+}
+
+impl From<OffsetStyleArg> for OffsetStyle {
+    fn from(value: OffsetStyleArg) -> Self {
+        match value {
+            OffsetStyleArg::Utf8Bytes => OffsetStyle::Utf8Bytes,
+            OffsetStyleArg::JsIndices => OffsetStyle::JsIndices,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct OffsetStyleFlagArgs {
+    /// How to compute offsets in JSON output (utf8-bytes, js-indices) (default: utf8-bytes)
+    #[arg(long = "offset-style", value_enum)]
+    pub offset_style: Option<OffsetStyleArg>,
+}
+
+impl OffsetStyleFlagArgs {
+    pub fn into_offset_style(self) -> Option<OffsetStyle> {
+        self.offset_style.map(Into::into)
+    }
 }
 
 #[derive(Args, Clone, Debug, Default)]

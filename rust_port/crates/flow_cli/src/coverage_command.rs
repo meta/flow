@@ -5,7 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_parser::offset_utils;
 use flow_server_env::server_prot;
 use flow_utils_tty::ColorMode;
@@ -17,42 +25,45 @@ use serde_json::json;
 // flow coverage command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "coverage",
-        "Shows coverage information for a given file",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} coverage [OPTION]... [FILE]\n\ne.g. {exe_name} coverage foo.js\nor   {exe_name} coverage < foo.js\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    let spec = spec.flag(
-        "--color",
-        &arg_spec::truthy(),
-        "Print the file with colors showing which parts have unknown types (blue for 'empty' and red for 'any'). Cannot be used with --json or --pretty",
-        None,
-    )
-    .flag(
-        "--debug",
-        &arg_spec::truthy(),
-        "Print debugging info about each range in the file to stderr. Cannot be used with --json or --pretty",
-        None,
-    );
-    let spec = flow_command_utils::add_path_flag(spec);
-    spec.flag(
-        "--all",
-        &arg_spec::truthy(),
-        "Ignore absence of @flow pragma",
-        None,
-    )
-    .anon("file", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "coverage",
+    about = "Shows coverage information for a given file",
+    after_help = "e.g. flow coverage foo.js\nor   flow coverage < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Print the file with colors showing which parts have unknown types (blue for 'empty' and red for 'any'). Cannot be used with --json or --pretty
+    #[arg(long)]
+    color: bool,
+
+    /// Print debugging info about each range in the file to stderr. Cannot be used with --json or --pretty
+    #[arg(long)]
+    debug: bool,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    /// Ignore absence of @flow pragma
+    #[arg(long)]
+    all: bool,
+
+    #[arg(value_name = "FILE")]
+    file: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -371,30 +382,21 @@ fn handle_response(
     }
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let color = flow_command_spec::get(args, "--color", &arg_spec::truthy()).unwrap();
-    let debug = flow_command_spec::get(args, "--debug", &arg_spec::truthy()).unwrap();
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let force = flow_command_spec::get(args, "--all", &arg_spec::truthy()).unwrap();
-    let filename =
-        flow_command_spec::get(args, "file", &arg_spec::optional(arg_spec::string())).unwrap();
+    let (connect_flags, json_flag, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let color = args.color;
+    let debug = args.debug;
+    let path = args.path.path;
+    let force = args.all;
+    let filename = args.file;
 
     // pretty implies json
-    let json = json_flags.json || json_flags.pretty;
+    let json = json_flag || pretty;
     if color && json {
         eprintln!("--color can't be used with --json or --pretty");
         flow_common_exit_status::exit(
@@ -438,7 +440,7 @@ fn main(args: &arg_spec::Values) {
     );
     match response {
         server_prot::response::Response::COVERAGE(Err(err)) => {
-            handle_error(err, json, json_flags.pretty);
+            handle_error(err, json, pretty);
         }
         server_prot::response::Response::COVERAGE(Ok(response)) => {
             let content = file.content_of_file_input_unsafe();
@@ -456,7 +458,7 @@ fn main(args: &arg_spec::Values) {
                 .collect();
             handle_response(
                 json,
-                json_flags.pretty,
+                pretty,
                 strip_root.as_deref(),
                 color,
                 debug,
@@ -470,6 +472,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

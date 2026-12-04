@@ -9,7 +9,15 @@ use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
 
-use flow_command_spec::arg_spec;
+use clap::ArgAction;
+use clap::Parser;
+use clap::ValueEnum;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::OffsetStyleFlagArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::parse_flow_bool;
 use flow_parser::PERMISSIVE_PARSE_OPTIONS;
 use flow_parser::ParseOptions;
 use flow_parser::estree_translator;
@@ -22,109 +30,92 @@ use serde_json::json;
 // flow ast command
 // ***********************************************************************
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum AstFileType {
-    FileJson,
+    #[value(name = "js")]
     FileJs,
+    #[value(name = "json")]
+    FileJson,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
 enum AstIncludeComments {
+    #[default]
+    #[value(name = "true")]
     CommentsTrue,
+    #[value(name = "false")]
     CommentsFalse,
+    #[value(name = "docblock-only")]
     CommentsDocblock,
 }
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "ast",
-        "Print the AST",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} ast [OPTION]... [FILE]\n\ne.g. {exe_name} ast foo.js\nor   {exe_name} ast < foo.js\n"
-        ),
-    )
-    .flag(
-        "--tokens",
-        &arg_spec::truthy(),
-        "Include a list of syntax tokens in the output",
-        None,
-    )
-    .flag(
-        "--pretty",
-        &arg_spec::truthy(),
-        "Pretty-print JSON output",
-        None,
-    )
-    .flag(
-        "--check",
-        &arg_spec::truthy(),
-        "Checks whether the file parses, returning any errors but not the AST",
-        None,
-    )
-    .flag(
-        "--debug",
-        &arg_spec::truthy(),
-        "", // undocumented
-        None,
-    )
-    .flag(
-        "--pattern",
-        &arg_spec::truthy(),
-        "Prints the AST structurally without locations to be used in pattern matching",
-        None,
-    )
-    .flag(
-        "--type",
-        &arg_spec::optional(arg_spec::enum_flag(vec![
-            ("js", AstFileType::FileJs),
-            ("json", AstFileType::FileJson),
-        ])),
-        "Type of input file (js or json)",
-        None,
-    )
-    .flag(
-        "--strict",
-        &arg_spec::truthy(),
-        "Parse in strict mode",
-        None,
-    )
-    .flag(
-        "--no-enums",
-        &arg_spec::truthy(),
-        "Disable enum support",
-        None,
-    )
-    .flag(
-        "--no-component-syntax",
-        &arg_spec::truthy(),
-        "Disable support for component syntax",
-        None,
-    )
-    .flag(
-        "--include-comments",
-        &arg_spec::required(
-            Some(AstIncludeComments::CommentsTrue),
-            arg_spec::enum_flag(vec![
-                ("true", AstIncludeComments::CommentsTrue),
-                ("false", AstIncludeComments::CommentsFalse),
-                ("docblock-only", AstIncludeComments::CommentsDocblock),
-            ]),
-        ),
-        "Include or drop comments in the output (true, false or docblock-only) (default: true)",
-        None,
-    )
-    .flag(
-        "--include-locs",
-        &arg_spec::required(Some(true), arg_spec::bool_flag()),
-        "Include or drop location information in the output (default: true)",
-        None,
-    );
-    let spec = flow_command_utils::add_offset_style_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    spec.anon("file", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "ast",
+    about = "Print the AST",
+    after_help = "e.g. flow ast foo.js\nor   flow ast < foo.js"
+)]
+struct Args {
+    /// Include a list of syntax tokens in the output
+    #[arg(long)]
+    tokens: bool,
+
+    /// Pretty-print JSON output
+    #[arg(long)]
+    pretty: bool,
+
+    /// Checks whether the file parses, returning any errors but not the AST
+    #[arg(long)]
+    check: bool,
+
+    // undocumented
+    #[arg(long, hide = true)]
+    debug: bool,
+
+    /// Prints the AST structurally without locations to be used in pattern matching
+    #[arg(long)]
+    pattern: bool,
+
+    /// Type of input file (js or json)
+    #[arg(long = "type", value_enum)]
+    file_type: Option<AstFileType>,
+
+    /// Parse in strict mode
+    #[arg(long)]
+    strict: bool,
+
+    /// Disable enum support
+    #[arg(long = "no-enums")]
+    no_enums: bool,
+
+    /// Disable support for component syntax
+    #[arg(long = "no-component-syntax")]
+    no_component_syntax: bool,
+
+    /// Include or drop comments in the output (true, false or docblock-only) (default: true)
+    #[arg(long = "include-comments", value_enum, default_value_t = AstIncludeComments::CommentsTrue)]
+    include_comments: AstIncludeComments,
+
+    /// Include or drop location information in the output (default: true)
+    #[arg(
+        long = "include-locs",
+        action = ArgAction::Set,
+        value_parser = parse_flow_bool,
+        default_value_t = true,
+    )]
+    include_locs: bool,
+
+    #[command(flatten)]
+    offset_style: OffsetStyleFlagArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[arg(value_name = "FILE")]
+    file: Option<String>,
 }
 
 enum AstResultType {
@@ -184,49 +175,21 @@ fn translate_token(
     })
 }
 
-fn main(args: &arg_spec::Values) {
-    let include_tokens = flow_command_spec::get(args, "--tokens", &arg_spec::truthy()).unwrap();
-    let pretty = flow_command_spec::get(args, "--pretty", &arg_spec::truthy()).unwrap();
-    let check = flow_command_spec::get(args, "--check", &arg_spec::truthy()).unwrap();
-    let debug = flow_command_spec::get(args, "--debug", &arg_spec::truthy()).unwrap();
-    let pattern = flow_command_spec::get(args, "--pattern", &arg_spec::truthy()).unwrap();
-    let file_type_opt = flow_command_spec::get(
-        args,
-        "--type",
-        &arg_spec::optional(arg_spec::enum_flag(vec![
-            ("js", AstFileType::FileJs),
-            ("json", AstFileType::FileJson),
-        ])),
-    )
-    .unwrap();
-    let use_strict = flow_command_spec::get(args, "--strict", &arg_spec::truthy()).unwrap();
-    let no_enums = flow_command_spec::get(args, "--no-enums", &arg_spec::truthy()).unwrap();
-    let no_component_syntax =
-        flow_command_spec::get(args, "--no-component-syntax", &arg_spec::truthy()).unwrap();
-    let include_comments = flow_command_spec::get(
-        args,
-        "--include-comments",
-        &arg_spec::required(
-            Some(AstIncludeComments::CommentsTrue),
-            arg_spec::enum_flag(vec![
-                ("true", AstIncludeComments::CommentsTrue),
-                ("false", AstIncludeComments::CommentsFalse),
-                ("docblock-only", AstIncludeComments::CommentsDocblock),
-            ]),
-        ),
-    )
-    .unwrap();
-    let include_locs = flow_command_spec::get(
-        args,
-        "--include-locs",
-        &arg_spec::required(Some(true), arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let offset_style = flow_command_utils::get_offset_style(args);
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let filename =
-        flow_command_spec::get(args, "file", &arg_spec::optional(arg_spec::string())).unwrap();
+fn main(args: Args) {
+    let include_tokens = args.tokens;
+    let pretty = args.pretty;
+    let check = args.check;
+    let debug = args.debug;
+    let pattern = args.pattern;
+    let file_type_opt = args.file_type;
+    let use_strict = args.strict;
+    let no_enums = args.no_enums;
+    let no_component_syntax = args.no_component_syntax;
+    let include_comments = args.include_comments;
+    let include_locs = args.include_locs;
+    let offset_style = args.offset_style.into_offset_style();
+    let path = args.path.path;
+    let filename = args.file;
 
     let use_relative_path = filename
         .as_ref()
@@ -404,6 +367,6 @@ fn main(args: &arg_spec::Values) {
     flow_hh_json::print_json_endline(pretty, &results);
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

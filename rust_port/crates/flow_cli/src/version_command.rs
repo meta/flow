@@ -5,40 +5,37 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-// ***********************************************************************
-// flow ast command
-// ***********************************************************************
-
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::JsonFlagsArgs;
+use flow_command_utils::cli::Visibility;
 use flow_common::flow_version;
 use flow_server_env::socket_handshake;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "version",
-        "Print version information",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} version [OPTION]... [ROOT]\n\ne.g. {} version\nor   {} version --json\nor   {} version /path/to/root\n",
-            exe_name, exe_name, exe_name, exe_name
-        ),
-    );
-    let spec = flow_command_utils::add_json_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    spec.flag(
-        "--binary",
-        &arg_spec::truthy(),
-        "Return only the binary",
-        None,
-    )
-    .flag(
-        "--semver",
-        &arg_spec::truthy(),
-        "Return only the version number",
-        None,
-    )
-    .anon("root", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "version",
+    about = "Print version information",
+    after_help = "e.g. flow version\nor   flow version --json\nor   flow version /path/to/root"
+)]
+struct Args {
+    #[command(flatten)]
+    json: JsonFlagsArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    /// Return only the binary
+    #[arg(long)]
+    binary: bool,
+
+    /// Return only the version number
+    #[arg(long)]
+    semver: bool,
+
+    #[arg(value_name = "ROOT")]
+    _root: Option<String>,
 }
 
 fn print_semver(json: bool, pretty: bool) {
@@ -66,12 +63,12 @@ fn print_binary(json: bool, pretty: bool) {
     }
 }
 
-fn main(args: &arg_spec::Values) {
-    let json_flags = flow_command_utils::get_json_flags(args);
+fn main(args: Args) {
+    let json_flags = args.json.into_json_flags();
     let json = json_flags.json;
     let pretty = json_flags.pretty;
-    let binary = flow_command_spec::get(args, "--binary", &arg_spec::truthy()).unwrap();
-    let semver = flow_command_spec::get(args, "--semver", &arg_spec::truthy()).unwrap();
+    let binary = args.binary;
+    let semver = args.semver;
 
     if semver {
         print_semver(json, pretty);
@@ -94,6 +91,6 @@ fn main(args: &arg_spec::Values) {
     flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError);
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

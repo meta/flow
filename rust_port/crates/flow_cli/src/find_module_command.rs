@@ -5,69 +5,63 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_server_env::server_prot;
 
 // ***********************************************************************
 // flow find-module (get filename of module) command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "find-module",
-        "Resolves a module reference to a file",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} find-module [OPTION]... [FILE]...\n\nResolves a module reference to a file\n\nExample usage:\n\t{} find-module moduleref filename\n",
-            flow_command_utils::exe_name(),
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--debug-show-considered-candidates",
-        &arg_spec::truthy(),
-        "Print all the candidates considered during module resolution to stderr.",
-        None,
-    )
-    .anon("module", &arg_spec::required(None, arg_spec::string()))
-    .anon("file", &arg_spec::required(None, arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "find-module",
+    about = "Resolves a module reference to a file",
+    after_help = "Example usage:\n\tflow find-module moduleref filename"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Print all the candidates considered during module resolution to stderr.
+    #[arg(long = "debug-show-considered-candidates")]
+    debug_show_considered_candidates: bool,
+
+    #[arg(value_name = "MODULE")]
+    module: String,
+
+    #[arg(value_name = "FILE")]
+    file: String,
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let show_considered_candidates = flow_command_spec::get(
-        args,
-        "--debug-show-considered-candidates",
-        &arg_spec::truthy(),
-    )
-    .unwrap();
-    let moduleref = flow_command_spec::get(
-        args,
-        "module",
-        &arg_spec::required(None, arg_spec::string()),
-    )
-    .unwrap();
-    let filename =
-        flow_command_spec::get(args, "file", &arg_spec::required(None, arg_spec::string()))
-            .unwrap();
+    let (connect_flags, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let show_considered_candidates = args.debug_show_considered_candidates;
+    let moduleref = args.module;
+    let filename = args.file;
 
     let root = flow_command_utils::guess_root(
         &flowconfig_name,
@@ -117,9 +111,9 @@ fn main(args: &arg_spec::Values) {
         }
     }
 
-    if json_flags.json || json_flags.pretty {
+    if json || pretty {
         flow_hh_json::print_json_endline(
-            json_flags.pretty,
+            pretty,
             &serde_json::json!({
                 "file": resolution_result,
             }),
@@ -129,6 +123,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

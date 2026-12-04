@@ -7,40 +7,56 @@
 
 use std::path::Path;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsNoLazyArgs;
+use flow_command_utils::cli::JsonFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_server_env::server_prot;
 use flow_services_coverage::FileCoverage;
 use serde_json::json;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "batch-coverage",
-        "Shows aggregate coverage information for a group of files or directories ",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} batch-coverage [OPTION]... [FILE...] \n\ne.g. {exe_name} batch-coverage foo.js bar.js baz.js dirname1 dirname2 --show-all \nor   {exe_name} batch-coverage --input-file filenames.txt\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags_no_lazy(spec);
-    let spec = flow_command_utils::add_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--input-file",
-        &arg_spec::optional(arg_spec::string()),
-        "File containing list of files or directories to compute coverage for, one per line. If -, the list is read from standard input.",
-        None,
-    )
-    .flag(
-        "--show-all",
-        &arg_spec::truthy(),
-        "Whether to output the coverage for all files. If not specified, this command will only print coverage for 50 files.",
-        None,
-    )
-    .anon("FILE...", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "batch-coverage",
+    about = "Shows aggregate coverage information for a group of files or directories",
+    after_help = "\
+e.g. flow batch-coverage foo.js bar.js baz.js dirname1 dirname2 --show-all
+or   flow batch-coverage --input-file filenames.txt"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect: ConnectFlagsNoLazyArgs,
+
+    #[command(flatten)]
+    json: JsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// File containing list of files or directories to compute coverage for, one per line. If -, the list is read from standard input.
+    #[arg(long = "input-file")]
+    input_file: Option<String>,
+
+    /// Whether to output the coverage for all files. If not specified, this command will only print coverage for 50 files.
+    #[arg(long = "show-all")]
+    show_all: bool,
+
+    #[arg(value_name = "FILE")]
+    files: Vec<String>,
 }
 
 fn output_results(
@@ -151,30 +167,17 @@ fn output_results(
     println!();
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let input_file = flow_command_spec::get(
-        args,
-        "--input-file",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let show_all = flow_command_spec::get(args, "--show-all", &arg_spec::truthy()).unwrap();
-    let files = flow_command_spec::get(args, "FILE...", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
+    let connect_flags = args.connect.into_connect_params(None);
+    let json_flags = args.json.into_json_flags();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let input_file = args.input_file;
+    let show_all = args.show_all;
+    let files = args.files;
 
     let batch =
         flow_command_utils::get_filenames_from_input(false, input_file.as_deref(), Some(&files))
@@ -219,6 +222,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }
