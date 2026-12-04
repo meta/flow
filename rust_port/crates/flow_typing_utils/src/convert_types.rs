@@ -806,6 +806,10 @@ fn type_to_json_uncached<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type
                     "types_tmap",
                     json_of_property_map(cx, depth, &namespace_t.types_tmap),
                 ),
+                (
+                    "type_only_values_tmap",
+                    json_of_property_map(cx, depth, &namespace_t.type_only_values_tmap),
+                ),
             ],
         ),
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => json_with_type("Any", vec![]),

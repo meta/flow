@@ -14,3 +14,7 @@ named as number; // ok
 import {inner} from './ns_reexport';
 inner.default as number; // ok, default is present on the namespace
 inner.named as number; // ok
+
+// `export type *` does not forward the default either.
+import type * as TypeBarrel from './type_barrel';
+declare const defaultThroughTypeStar: typeof TypeBarrel.default; // error

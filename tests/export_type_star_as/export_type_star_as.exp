@@ -22,8 +22,7 @@ Cannot import `nope` because there is no `nope` export in `./forward_only`. [mis
 
 Error ------------------------------------------------------------------------------------------------------ test.js:6:9
 
-Cannot import `aNum` because there is no `aNum` export in `./forward_only`. Did you mean `import aNum from "..."`?
-[missing-export]
+Cannot import the type `aNum` as a value. Use `import type` instead. [import-type-as-value]
 
    6| import {aNum} from "./forward_only"; // error
               ^^^^
@@ -31,7 +30,7 @@ Cannot import `aNum` because there is no `aNum` export in `./forward_only`. Did 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:15:9
 
-Cannot import `aNum` because there is no `aNum` export in `./forward_with_exports`. [missing-export]
+Cannot import the type `aNum` as a value. Use `import type` instead. [import-type-as-value]
 
    15| import {aNum as ignore} from "./forward_with_exports"; // error
                ^^^^
@@ -65,5 +64,19 @@ References:
                  ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:48:1
 
-Found 6 errors
+Cannot cast `"asdf"` to `42` because `"asdf"` [1] is incompatible with `42` [2]. [incompatible-type]
+
+   test.js:48:1
+   48| "asdf" as typeof aNum7; // error
+       ^^^^^^ [1]
+
+References:
+   test.js:48:11
+   48| "asdf" as typeof aNum7; // error
+                 ^^^^^^^^^^^^ [2]
+
+
+
+Found 7 errors

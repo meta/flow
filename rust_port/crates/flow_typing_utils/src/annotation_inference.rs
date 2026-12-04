@@ -2675,24 +2675,30 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 }
             };
             match (
-                flow_js_utils::namespace_type_export(cx, ns, prop_name, *meaning),
+                flow_js_utils::namespace_member(cx, ns, prop_name, *meaning),
                 meaning,
             ) {
-                (Some(prop), QualifiedMeaning::Type | QualifiedMeaning::Alias) => prop,
+                (
+                    flow_js_utils::NamespaceMember::TypeExport(prop),
+                    QualifiedMeaning::Type | QualifiedMeaning::Alias,
+                ) => prop,
                 // `typeof` reads a type export only if it is a value.
-                (Some(prop), QualifiedMeaning::Typeof) => with_concretized_type(
-                    cx,
-                    reason.dupe(),
-                    Rc::new(move |cx: &mut Context<'_>, t: Type| {
-                        if flow_js_utils::is_type_only_export(cx, &t) {
-                            get_value_export(cx)
-                        } else {
-                            t
-                        }
-                    }),
-                    prop,
-                ),
-                (None, _) => get_value_export(cx),
+                (flow_js_utils::NamespaceMember::TypeExport(prop), QualifiedMeaning::Typeof) => {
+                    with_concretized_type(
+                        cx,
+                        reason.dupe(),
+                        Rc::new(move |cx: &mut Context<'_>, t: Type| {
+                            if flow_js_utils::is_type_only_export(cx, &t) {
+                                get_value_export(cx)
+                            } else {
+                                t
+                            }
+                        }),
+                        prop,
+                    )
+                }
+                (flow_js_utils::NamespaceMember::TypeOnlyValue(t), _) => t,
+                (flow_js_utils::NamespaceMember::ValueExport, _) => get_value_export(cx),
             }
         }
         (TypeInner::NamespaceT(ns), _) => elab_t(cx, Some(seen), ns.values_type.dupe(), op),
@@ -3803,8 +3809,7 @@ pub(crate) fn lazy_cjs_extract_named_exports(
         };
         // The concretize closure has no `?` call sites in its body, so
         // on_type cannot return Err here. .expect documents the
-        // invariant — see annotation_inference::copy_type_exports for
-        // the same pattern. Annotation inference is on the type-sig
+        // invariant. Annotation inference is on the type-sig
         // pipeline, not the cancel-aware check pipeline.
         flow_js_utils::cjs_extract_named_exports_t_kit::on_type(
             cx,
@@ -4003,7 +4008,11 @@ pub fn import_ns<'cx>(
         let result = lz.get_forced(cx).clone();
         match result {
             Ok(m) => {
-                let (values_type, types_tmap) = flow_js_utils::import_module_ns_t_kit::on_module_t(
+                let flow_js_utils::import_module_ns_t_kit::ModuleNamespaceParts {
+                    values_type,
+                    types_tmap,
+                    type_only_values_tmap,
+                } = flow_js_utils::import_module_ns_t_kit::on_module_t(
                     cx,
                     false,
                     reason2.dupe(),
@@ -4012,15 +4021,17 @@ pub fn import_ns<'cx>(
                     &m,
                 )
                 .unwrap_or_else(|_| {
-                    (
-                        type_::any_t::error(reason2.dupe()),
-                        properties::Id::generate_id(),
-                    )
+                    flow_js_utils::import_module_ns_t_kit::ModuleNamespaceParts {
+                        values_type: type_::any_t::error(reason2.dupe()),
+                        types_tmap: properties::Id::generate_id(),
+                        type_only_values_tmap: properties::Id::generate_id(),
+                    }
                 });
                 Type::new(TypeInner::NamespaceT(Rc::new(type_::NamespaceType {
                     namespace_symbol: namespace_symbol2.clone(),
                     values_type,
                     types_tmap,
+                    type_only_values_tmap,
                 })))
             }
             Err(src) => type_::any_t::why(src, reason2.dupe()),
@@ -4045,45 +4056,11 @@ pub fn copy_named_exports<'cx>(
 pub fn copy_type_exports<'cx>(
     cx: &mut Context<'cx>,
     source_module: Result<type_::ModuleType, Type>,
-    reason: Reason,
     target_module_type: &type_::ModuleType,
 ) {
     match source_module {
         Ok(m) => {
-            let reason2 = reason.dupe();
-            let concretize_export_type =
-                |cx: &mut Context<'cx>,
-                 _r: Reason,
-                 t: Type|
-                 -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-                    let result = elab_t(
-                        cx,
-                        None,
-                        t,
-                        Op::new(
-                            OpInner::AnnotConcretizeForCJSExtractNamedExportsAndTypeExports(
-                                reason2.dupe(),
-                            ),
-                        ),
-                    );
-                    Ok(match result.deref() {
-                        TypeInner::OpenT(tvar) => get_fully_resolved_type(cx, tvar.id() as i32),
-                        _ => result,
-                    })
-                };
-            // The closure above never propagates a JobError (no `?`-failing
-            // call sites in its body), so mod_module_t cannot fail here.
-            // .expect documents the invariant; this site does not need a
-            // cancel/timeout boundary because annotation inference runs on
-            // the type-sig pipeline, not the cancel-aware check pipeline.
-            flow_js_utils::copy_type_exports_t_kit::mod_module_t(
-                cx,
-                concretize_export_type,
-                reason,
-                target_module_type,
-                &m,
-            )
-            .expect("annotation_inference::copy_type_exports concretize closure is infallible");
+            flow_js_utils::copy_type_exports_t_kit::mod_module_t(cx, target_module_type, &m);
         }
         Err(_) => (),
     }

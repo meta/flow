@@ -1,105 +1,237 @@
-Error ----------------------------------------------------------------------------------------------------- test.js:7:10
+Error ----------------------------------------------------------------------------------------------------- test.js:8:10
 
 Cannot import the type `Helper` as a value. Use `import type` instead. [import-type-as-value]
 
-   7| import { Helper as HelperValue } from './interface_a'; // ERROR
+   8| import { Helper as HelperValue } from './interface_a'; // ERROR
                ^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:8:15
+Error ----------------------------------------------------------------------------------------------------- test.js:9:10
 
-Cannot import `fn` because there is no `fn` export in `./interface_a`. [missing-export]
+Cannot import the type `fn` as a value. Use `import type` instead. [import-type-as-value]
 
-   8| import type { fn } from './interface_a'; // ERROR
-                    ^^
+   9| import { fn as fnValue } from './interface_a'; // ERROR
+               ^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+Error ----------------------------------------------------------------------------------------------------- test.js:15:1
 
 Cannot cast `alias` to `string` because `W` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:13:1
-   13| alias as string; // ERROR
+   test.js:15:1
+   15| alias as string; // ERROR
        ^^^^^
 
 References:
-   test.js:11:22
-   11| declare const alias: L;
+   test.js:13:22
+   13| declare const alias: L;
                             ^ [1]
-   test.js:13:10
-   13| alias as string; // ERROR
+   test.js:15:10
+   15| alias as string; // ERROR
                 ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:18:1
+Error ----------------------------------------------------------------------------------------------------- test.js:20:1
 
 Cannot cast `reexportedAlias` to `string` because `W` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:18:1
-   18| reexportedAlias as string; // ERROR
+   test.js:20:1
+   20| reexportedAlias as string; // ERROR
        ^^^^^^^^^^^^^^^
 
 References:
-   test.js:16:32
-   16| declare const reexportedAlias: ReexportedL;
+   test.js:18:32
+   18| declare const reexportedAlias: ReexportedL;
                                       ^^^^^^^^^^^ [1]
-   test.js:18:20
-   18| reexportedAlias as string; // ERROR
+   test.js:20:20
+   20| reexportedAlias as string; // ERROR
                           ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:23:1
+Error ----------------------------------------------------------------------------------------------------- test.js:25:1
 
 Cannot cast `options.weekStartsOn` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:23:1
-   23| options.weekStartsOn as string; // ERROR
+   test.js:25:1
+   25| options.weekStartsOn as string; // ERROR
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface_a.d.ts:3:17
     3|   weekStartsOn: number;
                        ^^^^^^ [1]
-   test.js:23:25
-   23| options.weekStartsOn as string; // ERROR
+   test.js:25:25
+   25| options.weekStartsOn as string; // ERROR
                                ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:28:1
+Error ----------------------------------------------------------------------------------------------------- test.js:30:1
 
 Cannot cast `reexportedOptions.weekStartsOn` to `string` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:28:1
-   28| reexportedOptions.weekStartsOn as string; // ERROR
+   test.js:30:1
+   30| reexportedOptions.weekStartsOn as string; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    interface_a.d.ts:3:17
     3|   weekStartsOn: number;
                        ^^^^^^ [1]
-   test.js:28:35
-   28| reexportedOptions.weekStartsOn as string; // ERROR
+   test.js:30:35
+   30| reexportedOptions.weekStartsOn as string; // ERROR
                                          ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:33:1
+Error ----------------------------------------------------------------------------------------------------- test.js:35:1
 
 Cannot cast `helper.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:33:1
-   33| helper.value as string; // ERROR
+   test.js:35:1
+   35| helper.value as string; // ERROR
        ^^^^^^^^^^^^
 
 References:
    interface_b.d.ts:4:10
     4|   value: number;
                 ^^^^^^ [1]
-   test.js:33:17
-   33| helper.value as string; // ERROR
+   test.js:35:17
+   35| helper.value as string; // ERROR
                        ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:40:1
 
-Found 7 errors
+Cannot cast `f()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:40:1
+   40| f() as string; // ERROR
+       ^^^
+
+References:
+   interface_b.d.ts:6:31
+    6| export declare function fn(): number;
+                                     ^^^^^^ [1]
+   test.js:40:8
+   40| f() as string; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:49:9
+
+Cannot import the type `fn` as a value. Use `import type` instead. [import-type-as-value]
+
+   49| import {fn as fnFromValue} from './reexport_from'; // ERROR
+               ^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:58:1
+
+Cannot cast `m1.A` to `"b"` because `"a"` [1] is incompatible with `"b"` [2]. [incompatible-type]
+
+   test.js:58:1
+   58| m1.A as 'b'; // ERROR
+       ^^^^
+
+References:
+   mode.d.ts:8:32
+    8| export declare const Mode: {A: 'a', B: 'b'};
+                                      ^^^ [1]
+   test.js:58:9
+   58| m1.A as 'b'; // ERROR
+               ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:64:1
+
+Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [incompatible-type]
+
+   test.js:64:1
+   64| 'c' as Mode; // ERROR
+       ^^^ [1]
+
+References:
+   test.js:64:8
+   64| 'c' as Mode; // ERROR
+              ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:65:1
+
+Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [incompatible-type]
+
+   test.js:65:1
+   65| 'c' as ModeNS.Mode; // ERROR
+       ^^^ [1]
+
+References:
+   test.js:65:8
+   65| 'c' as ModeNS.Mode; // ERROR
+              ^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:70:1
+
+Cannot cast `em1.A` to `"b"` because `"a"` [1] is incompatible with `"b"` [2]. [incompatible-type]
+
+   test.js:70:1
+   70| em1.A as 'b'; // ERROR
+       ^^^^^
+
+References:
+   mode.d.ts:8:32
+    8| export declare const Mode: {A: 'a', B: 'b'};
+                                      ^^^ [1]
+   test.js:70:10
+   70| em1.A as 'b'; // ERROR
+                ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:74:1
+
+Cannot cast `et` to `"a"` because `"b"` [1] is incompatible with `"a"` [2]. [incompatible-type]
+
+   test.js:74:1
+   74| et as 'a'; // ERROR
+       ^^
+
+References:
+   mode_exports.js:8:25
+    8| declare export const t: Mode;
+                               ^^^^ [1]
+   test.js:74:7
+   74| et as 'a'; // ERROR
+             ^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:79:1
+
+Cannot cast `'c'` to `Mode` because `"c"` [1] is incompatible with `Mode` [2]. [incompatible-type]
+
+   test.js:79:1
+   79| 'c' as ReexportedMode; // ERROR
+       ^^^ [1]
+
+References:
+   test.js:79:8
+   79| 'c' as ReexportedMode; // ERROR
+              ^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:84:27
+
+Cannot use type `OwnMode` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   test.js:84:27
+   84| declare const own: typeof OwnMode; // ERROR
+                                 ^^^^^^^
+
+References:
+   test.js:82:22
+   82| import type {Mode as OwnMode} from './mode_own_type';
+                            ^^^^^^^ [1]
+
+
+
+Found 16 errors

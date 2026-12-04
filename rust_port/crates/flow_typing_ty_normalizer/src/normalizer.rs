@@ -4677,8 +4677,7 @@ pub mod element_converter {
                         TypeInner::DefT(_, values_def_t) => match &**values_def_t {
                             DefTInner::ObjT(obj) => match ns.namespace_symbol.kind() {
                                 SymbolKind::SymbolModule if !env.keep_only_namespace_name => {
-                                    let (exports, default) =
-                                        namespace_t::<I>(env, state, obj, ns.types_tmap.dupe())?;
+                                    let (exports, default) = namespace_t::<I>(env, state, obj, ns)?;
                                     let name = ty_symbol_from_symbol(env, &ns.namespace_symbol)?;
                                     return Ok(ty::Elt::Decl(ty::Decl::ModuleDecl(Box::new(
                                         ty::DeclModuleDeclData {
@@ -4689,8 +4688,7 @@ pub mod element_converter {
                                     ))));
                                 }
                                 SymbolKind::SymbolNamespace if !env.keep_only_namespace_name => {
-                                    let (exports, _) =
-                                        namespace_t::<I>(env, state, obj, ns.types_tmap.dupe())?;
+                                    let (exports, _) = namespace_t::<I>(env, state, obj, ns)?;
                                     let name = ty_symbol_from_symbol(env, &ns.namespace_symbol)?;
                                     return Ok(ty::Elt::Decl(ty::Decl::NamespaceDecl(Box::new(
                                         ty::DeclNamespaceDeclData {
@@ -4992,7 +4990,14 @@ pub mod element_converter {
         let name = reason_utils::module_symbol_opt(env, reason)?;
         let value_exports = env.cx.find_exports(export_types.value_exports_tmap);
         let type_exports = env.cx.find_exports(export_types.type_exports_tmap);
-        let exports_tmap = value_exports.union(type_exports);
+        let mut exports_tmap = value_exports.union(type_exports);
+        for (x, named_symbol) in env
+            .cx
+            .find_exports(export_types.type_only_value_exports_tmap)
+            .iter()
+        {
+            exports_tmap.entry_or_insert(x.dupe(), named_symbol.clone());
+        }
         let exports = from_exports_tmap::<I>(env, state, &exports_tmap)?;
         let default = from_cjs_export::<I>(env, state, &export_types.cjs_export)?;
         Ok(ty::Decl::ModuleDecl(Box::new(ty::DeclModuleDeclData {
@@ -5046,7 +5051,7 @@ pub mod element_converter {
         env: &mut Env<'_, 'cx>,
         state: &mut State,
         values_type: &flow_typing_type::type_::ObjType,
-        types_tmap: flow_typing_type::type_::properties::Id,
+        ns: &flow_typing_type::type_::NamespaceType,
     ) -> Result<(Vec<ty::Decl<ALoc>>, Option<ALocTy>), Error> {
         use flow_typing_type::type_::PropertyInner;
 
@@ -5054,8 +5059,9 @@ pub mod element_converter {
         env.keep_only_namespace_name = true;
 
         let (mut exports, default) = module_of_object::<I>(env, state, values_type)?;
-        let type_props = env.cx.find_props(types_tmap);
-        for (x, prop) in type_props.iter() {
+        let type_props = env.cx.find_props(ns.types_tmap.dupe());
+        let type_only_value_props = env.cx.find_props(ns.type_only_values_tmap.dupe());
+        for (x, prop) in type_props.iter().chain(type_only_value_props.iter()) {
             match prop.deref() {
                 PropertyInner::Field(fd) => match toplevel::<I>(env, state, &fd.type_)? {
                     ty::Elt::Type(t) => {

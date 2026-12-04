@@ -89,6 +89,8 @@ pub type LazyCjsExport = Rc<flow_lazy::Lazy<Cx, (Option<ALoc>, Type)>>;
 pub enum TsPendingClassified {
     TsPendingType(NamedSymbol),
     TsPendingValue(NamedSymbol),
+    /// A value its module re-exports for type-only use.
+    TsPendingTypeOnlyValue(NamedSymbol),
 }
 
 pub type LazyTsPendingClassified = Rc<flow_lazy::Lazy<Cx, TsPendingClassified>>;
@@ -1545,6 +1547,7 @@ fn mk_commonjs_module_t<'cx>(
     let module_export_types = type_::ExportTypes {
         value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
         type_exports_tmap: cx.make_export_map(type_::exports::T::new()),
+        type_only_value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
         cjs_export: Some((def_loc, t.dupe())),
         has_every_named_export: false,
     };
@@ -1589,6 +1592,7 @@ pub fn merge_exports<'cx>(
         let module_export_types = type_::ExportTypes {
             value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
             type_exports_tmap: cx.make_export_map(type_::exports::T::new()),
+            type_only_value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
             cjs_export: None,
             has_every_named_export: false,
         };
@@ -1616,23 +1620,20 @@ pub fn merge_exports<'cx>(
 
     fn copy_type_exports_star<'cx>(
         cx: &mut Context<'cx>,
-        reason: &Reason,
         target_module_type: &ModuleType,
-        (loc, from_ns): &(ALoc, FromNs),
+        (_, from_ns): &(ALoc, FromNs),
     ) {
         match from_ns {
             None => (),
             Some(f) => {
-                let reason = reason.dupe().reposition(loc.dupe());
                 let source = f(cx);
-                annotation_inference::copy_type_exports(cx, source, reason, target_module_type);
+                annotation_inference::copy_type_exports(cx, source, target_module_type);
             }
         }
     }
 
     fn copy_star_exports<'cx>(
         cx: &mut Context<'cx>,
-        reason: &Reason,
         xs: &[(ALoc, FromNs)],
         ys: &[(ALoc, FromNs)],
         target_module_type: &ModuleType,
@@ -1650,7 +1651,7 @@ pub fn merge_exports<'cx>(
                 }
                 ([], ys) => {
                     for y in ys {
-                        copy_type_exports_star(cx, reason, target_module_type, y);
+                        copy_type_exports_star(cx, target_module_type, y);
                     }
                     break;
                 }
@@ -1659,7 +1660,7 @@ pub fn merge_exports<'cx>(
                         copy_named_exports_star(cx, target_module_type, x);
                         xs = xs_;
                     } else {
-                        copy_type_exports_star(cx, reason, target_module_type, y);
+                        copy_type_exports_star(cx, target_module_type, y);
                         ys = ys_;
                     }
                 }
@@ -1721,7 +1722,7 @@ pub fn merge_exports<'cx>(
                     type_::ExportKind::DirectExport,
                     &module_type,
                 );
-                copy_star_exports(cx, &reason2, &[], &type_stars, &module_type);
+                copy_star_exports(cx, &[], &type_stars, &module_type);
                 module_type
             }))
         }
@@ -1742,6 +1743,7 @@ pub fn merge_exports<'cx>(
                 .iter()
                 .map(|(key, lazy_val)| (Name::new(key.dupe()), lazy_val.get_forced(cx).clone()))
                 .collect();
+            let mut type_only_value_exports_map = type_::exports::T::new();
             for (name, lazy_entry) in &ts_pending {
                 match lazy_entry.get_forced(cx) {
                     TsPendingClassified::TsPendingType(sym) => {
@@ -1749,6 +1751,9 @@ pub fn merge_exports<'cx>(
                     }
                     TsPendingClassified::TsPendingValue(sym) => {
                         exports_map.insert(Name::new(name.dupe()), sym.clone());
+                    }
+                    TsPendingClassified::TsPendingTypeOnlyValue(sym) => {
+                        type_only_value_exports_map.insert(Name::new(name.dupe()), sym.clone());
                     }
                 }
             }
@@ -1767,7 +1772,13 @@ pub fn merge_exports<'cx>(
                     type_::ExportKind::DirectExport,
                     &module_type,
                 );
-                copy_star_exports(cx, &reason2, &stars, &type_stars, &module_type);
+                flow_js_utils::export_named_t_kit::add_exports(
+                    cx,
+                    type_::ExportKind::DirectExport,
+                    module_type.module_export_types.type_only_value_exports_tmap,
+                    type_only_value_exports_map,
+                );
+                copy_star_exports(cx, &stars, &type_stars, &module_type);
                 module_type
             }))
         }
@@ -6661,24 +6672,18 @@ pub fn classify_ts_pending_export<'cx>(
             _ => flow_js_utils::ExportClassification::ExportMissing,
         }
     };
-    let is_type_only = match pending {
+    let classification = match pending {
         Pack::TsPendingExport::TsExportRef {
             import_provenance: Some((mref_index, remote_name)),
             ..
-        } => matches!(
-            classify_from_dep(mref_index, remote_name),
-            flow_js_utils::ExportClassification::FoundTypeOnly(_)
-        ),
+        } => classify_from_dep(mref_index, remote_name),
         Pack::TsPendingExport::TsExportRef {
             import_provenance: None,
             ..
-        } => false,
+        } => flow_js_utils::ExportClassification::ExportMissing,
         Pack::TsPendingExport::TsExportFrom {
             mref, remote_name, ..
-        } => matches!(
-            classify_from_dep(mref, remote_name),
-            flow_js_utils::ExportClassification::FoundTypeOnly(_)
-        ),
+        } => classify_from_dep(mref, remote_name),
     };
     let sym = match pending {
         Pack::TsPendingExport::TsExportRef {
@@ -6714,10 +6719,18 @@ pub fn classify_ts_pending_export<'cx>(
             NamedSymbol::new(Some(export_loc.dupe()), None, type_, Some(type_for_extends))
         }
     };
-    if is_type_only {
-        TsPendingClassified::TsPendingType(sym)
-    } else {
-        TsPendingClassified::TsPendingValue(sym)
+    match classification {
+        flow_js_utils::ExportClassification::FoundTypeOnly(_) => {
+            TsPendingClassified::TsPendingType(sym)
+        }
+        flow_js_utils::ExportClassification::FoundTypeOnlyValue(_) => {
+            TsPendingClassified::TsPendingTypeOnlyValue(sym)
+        }
+        flow_js_utils::ExportClassification::FoundValue(_)
+        | flow_js_utils::ExportClassification::UnknownButAllowedByEveryNamedExport
+        | flow_js_utils::ExportClassification::ExportMissing => {
+            TsPendingClassified::TsPendingValue(sym)
+        }
     }
 }
 

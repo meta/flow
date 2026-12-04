@@ -2003,8 +2003,9 @@ fn export_specifiers<'a>(
                     Some(type_env::LocalExportBinding {
                         def_loc: Some(def_loc),
                         val_kind: flow_env_builder::env_api::ValKind::TsImport,
-                    }) if flow_js_utils::import_export_utils::is_ts_import_type_only(
-                        cx, &def_loc,
+                    }) if matches!(
+                        flow_js_utils::import_export_utils::classify_ts_import(cx, &def_loc),
+                        Some(flow_js_utils::ExportClassification::FoundTypeOnly(_))
                     ) =>
                     {
                         let t = type_env::var_ref(

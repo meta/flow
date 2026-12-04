@@ -187,14 +187,18 @@ pub fn qualify_type<'a>(
             )? {
                 let obj_t = if let TypeInner::NamespaceT(ns) = t.deref() {
                     let type_export = match (
-                        flow_js_utils::namespace_type_export(cx, ns, &prop_name, meaning),
+                        flow_js_utils::namespace_member(cx, ns, &prop_name, meaning),
                         meaning,
                     ) {
-                        (Some(prop), QualifiedMeaning::Type | QualifiedMeaning::Alias) => {
-                            Some(prop)
-                        }
+                        (
+                            flow_js_utils::NamespaceMember::TypeExport(prop),
+                            QualifiedMeaning::Type | QualifiedMeaning::Alias,
+                        ) => Some(prop),
                         // `typeof` reads a type export only if it is a value.
-                        (Some(prop), QualifiedMeaning::Typeof) => {
+                        (
+                            flow_js_utils::NamespaceMember::TypeExport(prop),
+                            QualifiedMeaning::Typeof,
+                        ) => {
                             let is_type_only = flow_js_utils::flow_js_result_to_job_error(
                                 FlowJs::possible_concrete_types_for_imports_exports(
                                     cx,
@@ -206,7 +210,8 @@ pub fn qualify_type<'a>(
                             .any(|t| flow_js_utils::is_type_only_export(cx, t));
                             (!is_type_only).then_some(prop)
                         }
-                        (None, _) => None,
+                        (flow_js_utils::NamespaceMember::TypeOnlyValue(prop), _) => Some(prop),
+                        (flow_js_utils::NamespaceMember::ValueExport, _) => None,
                     };
                     if let Some(prop) = type_export {
                         let prop_t = flow_js::reposition_non_speculating(

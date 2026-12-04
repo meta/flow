@@ -341,6 +341,12 @@ fn add_namespace_members<'a>(
             Some(cx.find_exports(module.module_export_types.type_exports_tmap.dupe()))
         }
     };
+    let type_only_value_exports = cx.find_exports(
+        module
+            .module_export_types
+            .type_only_value_exports_tmap
+            .dupe(),
+    );
     let value_mode = match import_mode {
         ImportMode::TypeofMode => ImportMode::TypeofMode,
         ImportMode::ValueMode | ImportMode::TypeMode => ImportMode::ValueMode,
@@ -353,6 +359,12 @@ fn add_namespace_members<'a>(
                 .iter()
                 .flat_map(|exports| exports.iter())
                 .map(|export| (export, ImportMode::TypeMode)),
+        )
+        .chain(
+            type_only_value_exports
+                .iter()
+                .filter(|(name, _)| !value_exports.contains_key(name))
+                .map(|export| (export, value_mode)),
         );
     let exports: Vec<_> = exports.collect();
     for ((name, named_symbol), mode) in exports {

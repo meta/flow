@@ -222,6 +222,7 @@ fn check_polarity_impl<'cx>(
                 namespace_symbol: _,
                 values_type,
                 types_tmap,
+                type_only_values_tmap,
             } = ns.deref();
             check_polarity_impl(cx, env, trace, seen, tparams, polarity, values_type)?;
             check_polarity_propmap(
@@ -234,6 +235,17 @@ fn check_polarity_impl<'cx>(
                 polarity,
                 TypeStrictnessKind::Flow,
                 types_tmap.dupe(),
+            )?;
+            check_polarity_propmap(
+                cx,
+                env,
+                trace,
+                false,
+                seen,
+                tparams,
+                polarity,
+                TypeStrictnessKind::Flow,
+                type_only_values_tmap.dupe(),
             )?;
         }
         TypeInner::UnionT(_, rep) => {

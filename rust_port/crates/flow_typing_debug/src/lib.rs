@@ -918,10 +918,11 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
         }
         TypeInner::NamespaceT(ns) => {
             let extra = format!(
-                "name={}, values={}, types={}",
+                "name={}, values={}, types={}, type_only_values={}",
                 dump_symbol(&ns.namespace_symbol),
                 kid(tvars, &ns.values_type),
-                ns.types_tmap.debug_string()
+                ns.types_tmap.debug_string(),
+                ns.type_only_values_tmap.debug_string()
             );
             p(cx, t, true, &extra)
         }

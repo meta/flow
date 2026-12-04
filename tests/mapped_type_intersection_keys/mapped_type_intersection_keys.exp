@@ -1,35 +1,3 @@
-Error ------------------------------------------------------------------------------------- conditional_member.d.ts:4:33
-
-Cannot use type inspection on `"x" extends string ? {} : empty` [1] in an export position. Please provide an
-(alternative) annotation for type inspection [2].. (FLOW BUG: This is a misplaced error. The original error was raised
-in file `reexport.js`) [invalid-exported-annotation]
-
-   conditional_member.d.ts:4:33
-   4| export type ConditionalFirst = {[K in C<'x'> & string]?: number};
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-References:
-   conditional_member.d.ts:3:13
-   3| type C<T> = T extends string ? {} : never;
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- conditional_member.d.ts:5:32
-
-Cannot use type inspection on `"x" extends string ? {} : empty` [1] in an export position. Please provide an
-(alternative) annotation for type inspection [2].. (FLOW BUG: This is a misplaced error. The original error was raised
-in file `reexport.js`) [invalid-exported-annotation]
-
-   conditional_member.d.ts:5:32
-   5| export type ConditionalLast = {[K in string & C<'x'>]?: number};
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-References:
-   conditional_member.d.ts:3:13
-   3| type C<T> = T extends string ? {} : never;
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------------- export_values.js:21:54
 
 Cannot get `recursiveInUnion.zz` because property `zz` is missing in
@@ -387,4 +355,4 @@ References:
 
 
 
-Found 24 errors
+Found 22 errors

@@ -160,13 +160,20 @@ fn declare_module_export_opt<'cx>(
             .get(&key)
             .map(|symbol| symbol.type_.dupe())
     };
+    let type_only_value_export = |cx: &Context<'cx>| {
+        cx.find_exports(exports.type_only_value_exports_tmap)
+            .get(&key)
+            .map(|symbol| symbol.type_.dupe())
+    };
     let t = match lookup_mode {
         LookupMode::ForType => cx
             .find_exports(exports.type_exports_tmap)
             .get(&key)
             .map(|symbol| symbol.type_.dupe())
-            .or_else(|| value_export(cx)),
-        LookupMode::ForValue | LookupMode::ForTypeof => value_export(cx),
+            .or_else(|| value_export(cx))
+            .or_else(|| type_only_value_export(cx)),
+        LookupMode::ForTypeof => value_export(cx).or_else(|| type_only_value_export(cx)),
+        LookupMode::ForValue => value_export(cx),
     }?;
     Some(type_util::mod_reason_of_t(
         &|r: Reason| r.reposition(loc.dupe()),
@@ -781,7 +788,6 @@ pub fn import_info_at_loc<'cx>(cx: &mut Context<'cx>, use_loc: ALoc) -> Option<I
 /// a type too and the binding holds that type.
 fn import_type_binding_value<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> Option<Type> {
     use flow_common::reason::Name;
-    use flow_typing_flow_common::flow_js_utils::ExportClassification;
 
     let (remote, source, scope_kind) = match cx
         .environment()
@@ -814,12 +820,8 @@ fn import_type_binding_value<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> Opti
     if !type_exports_tmap.contains_key(&Name::new(remote.dupe())) {
         return None;
     }
-    match flow_js_utils::import_export_utils::classify_named_export(cx, &module_, &remote) {
-        ExportClassification::FoundValue(sym) => Some(sym.value_t()),
-        ExportClassification::FoundTypeOnly(_)
-        | ExportClassification::UnknownButAllowedByEveryNamedExport
-        | ExportClassification::ExportMissing => None,
-    }
+    flow_js_utils::import_export_utils::named_export_value(cx, &module_, &remote)
+        .map(|sym| sym.value_t())
 }
 
 /// Like TypeScript, an import in a TypeScript file names every meaning of the export, so the TS
@@ -2040,9 +2042,13 @@ fn read_entry<'cx>(
                                     flow_typing_flow_common::flow_js_utils::import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), &resolved).is_some()
                                 }
                             },
-                            TypeInner::NamespaceT(_) => {
-                                flow_typing_flow_common::flow_js_utils::import_export_utils::is_ts_import_type_only(cx, def_loc)
-                            }
+                            TypeInner::NamespaceT(_) => matches!(
+                                flow_typing_flow_common::flow_js_utils::import_export_utils::classify_ts_import(cx, def_loc),
+                                Some(
+                                    flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnly(_)
+                                        | flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)
+                                )
+                            ),
                             _ => {
                                 flow_typing_flow_common::flow_js_utils::import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), &resolved).is_some()
                             }

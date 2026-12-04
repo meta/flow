@@ -6,5 +6,19 @@ Cannot import a default export because there is no default export in `./barrel`.
              ^^^^^^^^^^^^^^^^^^
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.js:20:57
 
-Found 1 error
+Cannot get `TypeBarrel.default` because property `default` is missing in `{readonly unrelated: number}` [1].
+[prop-missing]
+
+   consumer.js:20:57
+   20| declare const defaultThroughTypeStar: typeof TypeBarrel.default; // error
+                                                               ^^^^^^^
+
+References:
+   type_barrel.js
+   ^^^^^^^^^^^^^^ [1]
+
+
+
+Found 2 errors

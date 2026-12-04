@@ -1051,6 +1051,8 @@ pub fn export_types_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
 ) -> ExportTypes {
     let value_exports_tmap_prime = mapper.exports(cx, map_cx, t.value_exports_tmap);
     let type_exports_tmap_prime = mapper.exports(cx, map_cx, t.type_exports_tmap);
+    let type_only_value_exports_tmap_prime =
+        mapper.exports(cx, map_cx, t.type_only_value_exports_tmap);
     let cjs_export_prime = option_utils::ident_map(
         |export| {
             let (loc_opt, inner_t) = export;
@@ -1071,6 +1073,7 @@ pub fn export_types_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     };
     if value_exports_tmap_prime == t.value_exports_tmap
         && type_exports_tmap_prime == t.type_exports_tmap
+        && type_only_value_exports_tmap_prime == t.type_only_value_exports_tmap
         && cjs_export_unchanged
     {
         t
@@ -1078,6 +1081,7 @@ pub fn export_types_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         ExportTypes {
             value_exports_tmap: value_exports_tmap_prime,
             type_exports_tmap: type_exports_tmap_prime,
+            type_only_value_exports_tmap: type_only_value_exports_tmap_prime,
             cjs_export: cjs_export_prime,
             has_every_named_export: t.has_every_named_export,
         }
@@ -1762,13 +1766,18 @@ pub fn namespace_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
 ) -> Rc<NamespaceType> {
     let values_type_prime = mapper.type_(cx, map_cx, t.values_type.dupe());
     let types_tmap_prime = mapper.props(cx, map_cx, t.types_tmap.dupe());
-    if t.values_type.ptr_eq(&values_type_prime) && types_tmap_prime == t.types_tmap {
+    let type_only_values_tmap_prime = mapper.props(cx, map_cx, t.type_only_values_tmap.dupe());
+    if t.values_type.ptr_eq(&values_type_prime)
+        && types_tmap_prime == t.types_tmap
+        && type_only_values_tmap_prime == t.type_only_values_tmap
+    {
         t
     } else {
         Rc::new(NamespaceType {
             namespace_symbol: t.namespace_symbol.clone(),
             values_type: values_type_prime,
             types_tmap: types_tmap_prime,
+            type_only_values_tmap: type_only_values_tmap_prime,
         })
     }
 }

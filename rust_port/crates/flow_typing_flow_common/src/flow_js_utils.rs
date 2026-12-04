@@ -4319,10 +4319,12 @@ pub fn namespace_type_with_values_type<'cx>(
         .map(|(name, symbol)| (name.dupe(), mk_prop(symbol)))
         .collect();
     let types_tmap = cx.generate_property_map(types_props);
+    let type_only_values_tmap = cx.generate_property_map(PropertiesMap::new());
     Type::new(TypeInner::NamespaceT(std::rc::Rc::new(NamespaceType {
         namespace_symbol,
         values_type,
         types_tmap,
+        type_only_values_tmap,
     })))
 }
 
@@ -4373,14 +4375,23 @@ pub fn namespace_type<'cx>(
     namespace_type_with_values_type(cx, namespace_symbol, values_type, types)
 }
 
-/// The type export `name` of the namespace `ns` that a qualified name reads in `meaning`, or
-/// `None` if it reads the value export from `ns.values_type`.
-pub fn namespace_type_export<'cx>(
+/// What a qualified name `M.X` of an annotation reads from the namespace `M`.
+pub enum NamespaceMember {
+    /// The type export `X`.
+    TypeExport(Type),
+    /// The value `X` for type-only use, read like a value export.
+    TypeOnlyValue(Type),
+    /// The value export `X`, read from `ns.values_type`.
+    ValueExport,
+}
+
+/// The member `name` of the namespace `ns` that a qualified name reads in `meaning`.
+pub fn namespace_member<'cx>(
     cx: &mut Context<'cx>,
     ns: &flow_typing_type::type_::NamespaceType,
     name: &Name,
     meaning: QualifiedMeaning,
-) -> Option<Type> {
+) -> NamespaceMember {
     let has_value_export = match (meaning, ns.values_type.deref()) {
         (QualifiedMeaning::Type, _) => false,
         (QualifiedMeaning::Typeof, TypeInner::DefT(_, deref!(DefTInner::ObjT(obj)))) => {
@@ -4393,11 +4404,23 @@ pub fn namespace_type_export<'cx>(
         (QualifiedMeaning::Alias, _) => false,
     };
     if has_value_export {
-        return None;
+        return NamespaceMember::ValueExport;
     }
-    cx.find_props(ns.types_tmap.dupe())
-        .get(name)
-        .and_then(flow_typing_type::type_::property::read_t)
+    let read = |cx: &mut Context<'cx>, tmap: properties::Id| {
+        cx.find_props(tmap)
+            .get(name)
+            .and_then(flow_typing_type::type_::property::read_t)
+    };
+    let type_export = read(cx, ns.types_tmap.dupe()).map(NamespaceMember::TypeExport);
+    let type_only_value =
+        read(cx, ns.type_only_values_tmap.dupe()).map(NamespaceMember::TypeOnlyValue);
+    // A type and a value re-exported for type-only use can share a name: `typeof` reads the
+    // value, the other meanings the type.
+    let member = match meaning {
+        QualifiedMeaning::Typeof => type_only_value.or(type_export),
+        QualifiedMeaning::Type | QualifiedMeaning::Alias => type_export.or(type_only_value),
+    };
+    member.unwrap_or(NamespaceMember::ValueExport)
 }
 
 /// Whether a concrete type export is not known to be a value, so that `typeof` can't read it:
@@ -5934,6 +5957,8 @@ pub mod cjs_require_t_kit {
             None => {
                 let value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
                 let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
+                let type_only_value_exports_tmap =
+                    cx.find_exports(exports.type_only_value_exports_tmap);
 
                 // Convert ES module's named exports to an object
                 let mk_exports_namespace = |cx: &mut Context<'cx>| {
@@ -5958,6 +5983,11 @@ pub mod cjs_require_t_kit {
                         .iter()
                         .map(|(k, v)| (k.dupe(), Property::new(named_symbol_to_field(v))))
                         .collect();
+                    let type_only_value_props: PropertiesMap = type_only_value_exports_tmap
+                        .iter()
+                        .filter(|(k, _)| !value_exports_tmap.contains_key(k))
+                        .map(|(k, v)| (k.dupe(), Property::new(named_symbol_to_field(v))))
+                        .collect();
                     let values_type = crate::obj_type::mk_with_proto_and_strictness(
                         cx,
                         reason.dupe(),
@@ -5971,10 +6001,12 @@ pub mod cjs_require_t_kit {
                         ObjLiteral::NonLiteral,
                     );
                     let types_tmap = cx.generate_property_map(type_props);
+                    let type_only_values_tmap = cx.generate_property_map(type_only_value_props);
                     Type::new(TypeInner::NamespaceT(Rc::new(NamespaceType {
                         namespace_symbol: module_symbol.dupe(),
                         values_type,
                         types_tmap,
+                        type_only_values_tmap,
                     })))
                 };
 
@@ -6068,6 +6100,13 @@ pub mod import_module_ns_t_kit {
     use super::check_nonstrict_import;
     use crate::obj_type;
 
+    /// The parts of the namespace of a module, without its symbol.
+    pub struct ModuleNamespaceParts {
+        pub values_type: Type,
+        pub types_tmap: properties::Id,
+        pub type_only_values_tmap: properties::Id,
+    }
+
     pub fn on_module_t<'cx>(
         cx: &mut Context<'cx>,
         is_common_interface_module: bool,
@@ -6075,7 +6114,7 @@ pub mod import_module_ns_t_kit {
         is_strict: bool,
         strictness_kind: TypeStrictnessKind,
         module_: &ModuleType,
-    ) -> Result<(Type, properties::Id), FlowJsException> {
+    ) -> Result<ModuleNamespaceParts, FlowJsException> {
         let env = &FlowJsEnv::entry();
         let ModuleTypeInner {
             module_reason,
@@ -6095,6 +6134,7 @@ pub mod import_module_ns_t_kit {
 
         let value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
+        let type_only_value_exports_tmap = cx.find_exports(exports.type_only_value_exports_tmap);
 
         // Prefer [type_for_extends] (the raw, un-canonicalized exporter-side
         // type) when present, so polymorphic [this] survives the trip through
@@ -6146,6 +6186,11 @@ pub mod import_module_ns_t_kit {
             .iter()
             .map(|(name, ns)| (name.dupe(), named_symbol_to_field(ns)))
             .collect();
+        let type_only_value_props: properties::PropertiesMap = type_only_value_exports_tmap
+            .iter()
+            .filter(|(name, _)| !value_exports_tmap.contains_key(name))
+            .map(|(name, ns)| (name.dupe(), named_symbol_to_field(ns)))
+            .collect();
         let obj_kind = if exports.has_every_named_export {
             ObjKind::Indexed(DictType {
                 key: str_module_t::why(reason.dupe()),
@@ -6172,7 +6217,12 @@ pub mod import_module_ns_t_kit {
             ObjLiteral::NonLiteral,
         );
         let types_tmap = cx.generate_property_map(type_props);
-        Ok((values_type, types_tmap))
+        let type_only_values_tmap = cx.generate_property_map(type_only_value_props);
+        Ok(ModuleNamespaceParts {
+            values_type,
+            types_tmap,
+            type_only_values_tmap,
+        })
     }
 }
 
@@ -6429,6 +6479,36 @@ pub mod import_named_t_kit {
     use super::import_type_t_kit;
     use super::import_typeof_t_kit;
 
+    /// The value of the named export `name`, which `typeof` reads: the value export, else a value
+    /// re-exported for type-only use.
+    pub fn find_value_export<'a>(
+        value_exports: &'a exports::T,
+        type_only_value_exports: &'a exports::T,
+        name: &Name,
+    ) -> Option<&'a NamedSymbol> {
+        value_exports
+            .get(name)
+            .or_else(|| type_only_value_exports.get(name))
+    }
+
+    /// The named export `name` that an import of `import_kind` reads. A value import reads the
+    /// value export. `import type` reads the type export, else the value. `import typeof` reads
+    /// the value, else the type export, which it requires to be a class or an enum.
+    fn find_named_export<'a>(
+        value_exports: &'a exports::T,
+        type_exports: &'a exports::T,
+        type_only_value_exports: &'a exports::T,
+        import_kind: ImportKind,
+        name: &Name,
+    ) -> Option<&'a NamedSymbol> {
+        let value = || find_value_export(value_exports, type_only_value_exports, name);
+        match import_kind {
+            ImportKind::ImportValue => value_exports.get(name),
+            ImportKind::ImportType => type_exports.get(name).or_else(value),
+            ImportKind::ImportTypeof => value().or_else(|| type_exports.get(name)),
+        }
+    }
+
     pub fn on_module_t<'cx>(
         cx: &mut Context<'cx>,
         with_concretized_type: &dyn Fn(
@@ -6500,18 +6580,17 @@ pub mod import_named_t_kit {
             );
         }
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
+        let type_only_value_exports_tmap = cx.find_exports(exports.type_only_value_exports_tmap);
         let has_every_named_export = exports.has_every_named_export;
 
         let export_name_key = Name::new(export_name.dupe());
-        let exported_symbol_opt: Option<&NamedSymbol> = match import_kind {
-            ImportKind::ImportValue => value_exports_tmap.get(&export_name_key),
-            ImportKind::ImportType | ImportKind::ImportTypeof => {
-                match type_exports_tmap.get(&export_name_key) {
-                    Some(s) => Some(s),
-                    None => value_exports_tmap.get(&export_name_key),
-                }
-            }
-        };
+        let exported_symbol_opt = find_named_export(
+            &value_exports_tmap,
+            &type_exports_tmap,
+            &type_only_value_exports_tmap,
+            import_kind,
+            &export_name_key,
+        );
 
         match (&import_kind, exported_symbol_opt) {
             (ImportKind::ImportType, Some(ns))
@@ -6598,27 +6677,38 @@ pub mod import_named_t_kit {
                 let t = Type::new(TypeInner::AnyT(reason, AnySource::Untyped));
                 Ok((None, t))
             }
-            (ImportKind::ImportValue, None) if type_exports_tmap.contains_key(&export_name_key) => {
+            (ImportKind::ImportValue, None)
+                if type_exports_tmap.contains_key(&export_name_key)
+                    || type_only_value_exports_tmap.contains_key(&export_name_key) =>
+            {
                 if strictness_kind.is_typescript_loose() {
-                    let ns = type_exports_tmap
-                        .get(&export_name_key)
-                        .expect("checked above");
-                    let cx_id = cx.id();
-                    let export_name = export_name.dupe();
-                    let t = with_concretized_type(
-                        cx,
-                        reason.dupe(),
-                        Rc::new(move |cx: &mut Context<'_>, t: Type| {
-                            import_type_t_kit::on_concrete_type(
-                                &mut cx.switch_to(cx_id),
+                    match type_exports_tmap.get(&export_name_key) {
+                        Some(ns) => {
+                            let cx_id = cx.id();
+                            let export_name = export_name.dupe();
+                            let t = with_concretized_type(
+                                cx,
                                 reason.dupe(),
-                                export_name.as_str(),
-                                t,
-                            )
-                        }),
-                        ns.value_t(),
-                    );
-                    Ok((ns.name_loc.dupe(), t))
+                                Rc::new(move |cx: &mut Context<'_>, t: Type| {
+                                    import_type_t_kit::on_concrete_type(
+                                        &mut cx.switch_to(cx_id),
+                                        reason.dupe(),
+                                        export_name.as_str(),
+                                        t,
+                                    )
+                                }),
+                                ns.value_t(),
+                            );
+                            Ok((ns.name_loc.dupe(), t))
+                        }
+                        // The import names the value, as `import type` does.
+                        None => {
+                            let ns = type_only_value_exports_tmap
+                                .get(&export_name_key)
+                                .expect("checked above");
+                            Ok((ns.name_loc.dupe(), ns.value_t()))
+                        }
+                    }
                 } else {
                     add_output_with_env(
                         cx,
@@ -6639,7 +6729,10 @@ pub mod import_named_t_kit {
                     ImportKind::ImportValue => value_exports_tmap,
                     ImportKind::ImportType | ImportKind::ImportTypeof => {
                         let mut combined = value_exports_tmap;
-                        for (k, v) in type_exports_tmap.iter() {
+                        for (k, v) in type_exports_tmap
+                            .iter()
+                            .chain(type_only_value_exports_tmap.iter())
+                        {
                             combined.entry_or_insert(k.dupe(), v.clone());
                         }
                         combined
@@ -6713,17 +6806,16 @@ pub mod import_named_t_kit {
             );
         }
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
+        let type_only_value_exports_tmap = cx.find_exports(exports.type_only_value_exports_tmap);
 
         let export_name_key = Name::new(export_name.dupe());
-        let exported_symbol_opt: Option<&NamedSymbol> = match import_kind {
-            ImportKind::ImportValue => value_exports_tmap.get(&export_name_key),
-            ImportKind::ImportType | ImportKind::ImportTypeof => {
-                match type_exports_tmap.get(&export_name_key) {
-                    Some(s) => Some(s),
-                    None => value_exports_tmap.get(&export_name_key),
-                }
-            }
-        };
+        let exported_symbol_opt = find_named_export(
+            &value_exports_tmap,
+            &type_exports_tmap,
+            &type_only_value_exports_tmap,
+            import_kind,
+            &export_name_key,
+        );
 
         match exported_symbol_opt {
             Some(ns) => {
@@ -6735,22 +6827,23 @@ pub mod import_named_t_kit {
                 Ok((ns.name_loc.dupe(), t))
             }
             None => match import_kind {
-                ImportKind::ImportValue if type_exports_tmap.contains_key(&export_name_key) => {
-                    if strictness_kind.is_typescript_loose() {
-                        let ns = type_exports_tmap
-                            .get(&export_name_key)
-                            .expect("checked above");
-                        let t = ns
-                            .type_for_extends
-                            .as_ref()
-                            .map(|t| t.dupe())
-                            .unwrap_or_else(|| ns.value_t());
-                        Ok((ns.name_loc.dupe(), t))
-                    } else {
-                        Ok((
+                ImportKind::ImportValue if strictness_kind.is_typescript_loose() => {
+                    match type_exports_tmap
+                        .get(&export_name_key)
+                        .or_else(|| type_only_value_exports_tmap.get(&export_name_key))
+                    {
+                        Some(ns) => {
+                            let t = ns
+                                .type_for_extends
+                                .as_ref()
+                                .map(|t| t.dupe())
+                                .unwrap_or_else(|| ns.value_t());
+                            Ok((ns.name_loc.dupe(), t))
+                        }
+                        None => Ok((
                             None,
                             Type::new(TypeInner::AnyT(reason, AnySource::AnyError(None))),
-                        ))
+                        )),
                     }
                 }
                 _ => Ok((
@@ -6844,9 +6937,18 @@ pub mod export_named_t_kit {
         export_kind: ExportKind,
         module_: &ModuleType,
     ) {
-        let value_exports_tmap = module_.module_export_types.value_exports_tmap;
-        let type_exports_tmap = module_.module_export_types.type_exports_tmap;
+        let exports = &module_.module_export_types;
+        add_exports(cx, export_kind, exports.value_exports_tmap, value_tmap);
+        add_exports(cx, export_kind, exports.type_exports_tmap, type_tmap);
+    }
 
+    /// Adds `new_exports` to the export map `exports_tmap` of a module.
+    pub fn add_exports<'cx>(
+        cx: &mut Context<'cx>,
+        export_kind: ExportKind,
+        exports_tmap: exports::Id,
+        new_exports: exports::T,
+    ) {
         let add_export = |name: Name, export: NamedSymbol, mut acc: exports::T| -> exports::T {
             let export_prime = match &export_kind {
                 ExportKind::DirectExport => export,
@@ -6880,13 +6982,9 @@ pub mod export_named_t_kit {
             }
         };
 
-        let value_exports = cx.find_exports(value_exports_tmap);
-        let value_exports = merge_exports(value_exports, value_tmap);
-        cx.add_export_map(value_exports_tmap, value_exports);
-
-        let type_exports = cx.find_exports(type_exports_tmap);
-        let type_exports = merge_exports(type_exports, type_tmap);
-        cx.add_export_map(type_exports_tmap, type_exports);
+        let existing = cx.find_exports(exports_tmap);
+        let exports = merge_exports(existing, new_exports);
+        cx.add_export_map(exports_tmap, exports);
     }
 }
 
@@ -6946,6 +7044,23 @@ pub mod assert_export_is_type_t_kit {
     }
 }
 
+/// The values among `type_only_value_exports` that a star re-export into `target_module_type`
+/// passes on for type-only use: a type the target already exports, its own or from a star
+/// re-export copied before, hides a value of the same name from another module.
+fn type_only_values_not_hidden<'cx>(
+    cx: &mut Context<'cx>,
+    target_module_type: &flow_typing_type::type_::ModuleType,
+    type_only_value_exports: flow_typing_type::type_::exports::T,
+) -> flow_typing_type::type_::exports::T {
+    let target_type_exports =
+        cx.find_exports(target_module_type.module_export_types.type_exports_tmap);
+    type_only_value_exports
+        .iter()
+        .filter(|(name, _)| !target_type_exports.contains_key(name))
+        .map(|(name, symbol)| (name.dupe(), symbol.clone()))
+        .collect()
+}
+
 // Copy the named exports from a source module into a target module. Used
 // to implement `export * from 'SomeModule'`, with the current module as
 // the target and the imported module as the source.
@@ -6955,6 +7070,7 @@ pub mod copy_named_exports_t_kit {
     use flow_typing_type::type_::ModuleType;
 
     use super::export_named_t_kit;
+    use super::type_only_values_not_hidden;
 
     pub fn mod_module_t<'cx>(
         cx: &mut Context<'cx>,
@@ -6974,6 +7090,11 @@ pub mod copy_named_exports_t_kit {
         } else {
             value_exports
         };
+        let type_only_value_exports = type_only_values_not_hidden(
+            cx,
+            target_module_type,
+            cx.find_exports(source_exports.type_only_value_exports_tmap),
+        );
         export_named_t_kit::mod_module_t(
             cx,
             value_exports,
@@ -6981,120 +7102,53 @@ pub mod copy_named_exports_t_kit {
             ExportKind::ReExport,
             target_module_type,
         );
+        export_named_t_kit::add_exports(
+            cx,
+            ExportKind::ReExport,
+            target_module_type
+                .module_export_types
+                .type_only_value_exports_tmap,
+            type_only_value_exports,
+        );
     }
 }
 
-// Export a type from a given ModuleT, but only if the type is compatible
-// with `import type`/`export type`. When it is not compatible, it is simply
-// not added to the exports map.
-//
-// Note that this is very similar to `ExportNamedT` except that it only
-// exports one type at a time and it takes the type to be exported as a
-// lower (so that the type can be filtered post-resolution).
-pub mod export_type_t_kit {
-    use std::ops::Deref;
-
-    use dupe::Dupe;
-    use flow_common::reason::Name;
-    use flow_common::reason::Reason;
-    use flow_typing_context::Context;
-    use flow_typing_type::type_::DefTInner;
-    use flow_typing_type::type_::ExportKind;
-    use flow_typing_type::type_::ModuleType;
-    use flow_typing_type::type_::NamedSymbol;
-    use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::exports;
-
-    use super::export_named_t_kit;
-    use super::import_type_t_kit;
-
-    pub fn on_concrete_type<'cx>(
-        cx: &mut Context<'cx>,
-        reason: Reason,
-        named_symbol: &NamedSymbol,
-        export_name: Name,
-        target_module_type: &ModuleType,
-    ) {
-        let l = &named_symbol.value_t();
-
-        let is_type_export = match l.deref() {
-            TypeInner::DefT(_, def_t) => {
-                if matches!(def_t.deref(), DefTInner::ObjT(_)) && export_name.matches_str("default")
-                {
-                    true
-                } else {
-                    import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), l).is_some()
-                }
-            }
-            _ => import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), l).is_some(),
-        };
-
-        if is_type_export {
-            let mut named = exports::T::new();
-            named.insert(export_name, named_symbol.clone());
-            export_named_t_kit::mod_module_t(
-                cx,
-                exports::T::new(),
-                named,
-                ExportKind::ReExport,
-                target_module_type,
-            );
-        }
-    }
-}
-
-// Copy only the type exports from a source module into a target module.
-// Used to implement `export type * from ...`.
+// Copy the exports of a source module into a target module for type-only use. Used to implement
+// `export type * from ...`. Type exports stay type exports. Value exports are not evaluated: they
+// become values re-exported for type-only use, which importing sites read where they need the
+// value.
 pub mod copy_type_exports_t_kit {
     use dupe::Dupe;
-    use flow_common::reason::Reason;
     use flow_typing_context::Context;
     use flow_typing_type::type_::ExportKind;
     use flow_typing_type::type_::ModuleType;
-    use flow_typing_type::type_::NamedSymbol;
-    use flow_typing_type::type_::Type;
     use flow_typing_type::type_::exports;
-    use flow_utils_concurrency::job_error::JobError;
 
     use super::export_named_t_kit;
-    use super::export_type_t_kit;
+    use super::type_only_values_not_hidden;
 
-    pub fn mod_module_t<'cx, F>(
+    pub fn mod_module_t<'cx>(
         cx: &mut Context<'cx>,
-        concretize_export_type: F,
-        reason: Reason,
         target_module_type: &ModuleType,
         module_: &ModuleType,
-    ) -> Result<(), JobError>
-    where
-        F: Fn(&mut Context<'cx>, Reason, Type) -> Result<Type, JobError>,
-    {
+    ) {
         let source_exports = &module_.module_export_types;
-
-        let export_all = |cx: &mut Context<'cx>, exports_tmap_id| -> Result<(), JobError> {
-            let exports_tmap = cx.find_exports(exports_tmap_id);
-            for (export_name, ns) in exports_tmap.iter() {
-                let type_ = concretize_export_type(cx, reason.dupe(), ns.type_.dupe())?;
-                let concretized_ns = NamedSymbol::new(
-                    ns.name_loc.dupe(),
-                    ns.preferred_def_locs.clone(),
-                    type_,
-                    ns.type_for_extends.clone(),
-                )
-                .with_optional(ns.optional);
-                export_type_t_kit::on_concrete_type(
-                    cx,
-                    reason.dupe(),
-                    &concretized_ns,
-                    export_name.dupe(),
-                    target_module_type,
-                );
-            }
-            Ok(())
-        };
-
-        export_all(cx, source_exports.value_exports_tmap)?;
         let type_exports = cx.find_exports(source_exports.type_exports_tmap);
+        let value_exports = cx.find_exports(source_exports.value_exports_tmap);
+        // As `export *` does, leave out the default export under the flag.
+        let mut type_only_value_exports = if cx.export_star_excludes_default() {
+            value_exports.without_default()
+        } else {
+            value_exports
+        };
+        for (export_name, symbol) in cx
+            .find_exports(source_exports.type_only_value_exports_tmap)
+            .iter()
+        {
+            type_only_value_exports.entry_or_insert(export_name.dupe(), symbol.clone());
+        }
+        let type_only_value_exports =
+            type_only_values_not_hidden(cx, target_module_type, type_only_value_exports);
         export_named_t_kit::mod_module_t(
             cx,
             exports::T::new(),
@@ -7102,7 +7156,14 @@ pub mod copy_type_exports_t_kit {
             ExportKind::ReExport,
             target_module_type,
         );
-        Ok(())
+        export_named_t_kit::add_exports(
+            cx,
+            ExportKind::ReExport,
+            target_module_type
+                .module_export_types
+                .type_only_value_exports_tmap,
+            type_only_value_exports,
+        );
     }
 }
 
@@ -7211,6 +7272,17 @@ pub mod cjs_extract_named_exports_t_kit {
                     type_exports,
                     ExportKind::DirectExport,
                     &module_type,
+                );
+                let type_only_value_props = cx.find_props(ns.type_only_values_tmap.dupe());
+                let type_only_value_exports: exports::T = type_only_value_props
+                    .extract_named_exports()
+                    .into_iter()
+                    .collect();
+                export_named_t_kit::add_exports(
+                    cx,
+                    ExportKind::DirectExport,
+                    module_type.module_export_types.type_only_value_exports_tmap,
+                    type_only_value_exports,
                 );
                 Ok(module_type)
             }
@@ -7393,6 +7465,8 @@ pub mod cjs_extract_named_exports_t_kit {
 pub enum ExportClassification {
     FoundValue(NamedSymbol),
     FoundTypeOnly(NamedSymbol),
+    /// A value re-exported for type-only use.
+    FoundTypeOnlyValue(NamedSymbol),
     UnknownButAllowedByEveryNamedExport,
     ExportMissing,
 }
@@ -7402,6 +7476,7 @@ pub mod import_export_utils {
     use std::rc::Rc;
 
     use dupe::Dupe;
+    use dupe::OptionDupedExt;
     use flow_aloc::ALoc;
     use flow_common::flow_import_specifier::FlowImportSpecifier;
     use flow_common::flow_import_specifier::Userland;
@@ -7430,6 +7505,7 @@ pub mod import_export_utils {
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::aconstraint::AnnotConcretizeForImportsExportsFn;
     use flow_typing_type::type_::any_t;
+    use flow_typing_type::type_::exports;
     use flow_typing_type::type_util::def_loc_of_t;
     use flow_utils_concurrency::job_error::JobError;
 
@@ -7634,7 +7710,11 @@ pub mod import_export_utils {
         Ok(match source_module {
             Ok(m) => {
                 let strictness_kind = cx.type_strictness_kind();
-                let (values_type, types_tmap) = import_module_ns_t_kit::on_module_t(
+                let import_module_ns_t_kit::ModuleNamespaceParts {
+                    values_type,
+                    types_tmap,
+                    type_only_values_tmap,
+                } = import_module_ns_t_kit::on_module_t(
                     cx,
                     false,
                     reason,
@@ -7646,6 +7726,7 @@ pub mod import_export_utils {
                     namespace_symbol,
                     values_type,
                     types_tmap,
+                    type_only_values_tmap,
                 })))
             }
             Err(t) => t.dupe(),
@@ -7970,11 +8051,12 @@ pub mod import_export_utils {
         Ok(t)
     }
 
-    pub fn classify_named_export<'cx>(
+    /// The value exports of `module_`, with the `module.exports` of a CommonJS module as its
+    /// `default`.
+    fn value_exports_with_cjs_default<'cx>(
         cx: &mut Context<'cx>,
         module_: &ModuleType,
-        export_name: &FlowSmolStr,
-    ) -> ExportClassification {
+    ) -> exports::T {
         let exports = &module_.module_export_types;
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
         match &exports.cjs_export {
@@ -7990,21 +8072,48 @@ pub mod import_export_utils {
             }
             None => {}
         }
+        value_exports_tmap
+    }
+
+    pub fn classify_named_export<'cx>(
+        cx: &mut Context<'cx>,
+        module_: &ModuleType,
+        export_name: &FlowSmolStr,
+    ) -> ExportClassification {
+        let exports = &module_.module_export_types;
+        let value_exports_tmap = value_exports_with_cjs_default(cx, module_);
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
+        let type_only_value_exports_tmap = cx.find_exports(exports.type_only_value_exports_tmap);
         let key = Name::new(export_name.dupe());
-        match value_exports_tmap.get(&key) {
-            Some(sym) => ExportClassification::FoundValue(sym.dupe()),
-            None => match type_exports_tmap.get(&key) {
-                Some(sym) => ExportClassification::FoundTypeOnly(sym.dupe()),
-                None => {
-                    if exports.has_every_named_export {
-                        ExportClassification::UnknownButAllowedByEveryNamedExport
-                    } else {
-                        ExportClassification::ExportMissing
-                    }
-                }
-            },
+        if let Some(sym) = value_exports_tmap.get(&key) {
+            ExportClassification::FoundValue(sym.dupe())
+        } else if let Some(sym) = type_exports_tmap.get(&key) {
+            ExportClassification::FoundTypeOnly(sym.dupe())
+        } else if let Some(sym) = type_only_value_exports_tmap.get(&key) {
+            ExportClassification::FoundTypeOnlyValue(sym.dupe())
+        } else if exports.has_every_named_export {
+            ExportClassification::UnknownButAllowedByEveryNamedExport
+        } else {
+            ExportClassification::ExportMissing
         }
+    }
+
+    /// The value of the named export `export_name` of `module_`, which `typeof` reads: its value
+    /// export, else a value it re-exports for type-only use.
+    pub fn named_export_value<'cx>(
+        cx: &mut Context<'cx>,
+        module_: &ModuleType,
+        export_name: &FlowSmolStr,
+    ) -> Option<NamedSymbol> {
+        let value_exports_tmap = value_exports_with_cjs_default(cx, module_);
+        let type_only_value_exports_tmap =
+            cx.find_exports(module_.module_export_types.type_only_value_exports_tmap);
+        import_named_t_kit::find_value_export(
+            &value_exports_tmap,
+            &type_only_value_exports_tmap,
+            &Name::new(export_name.dupe()),
+        )
+        .duped()
     }
 
     /// The typed module `source` names, looked up without reporting errors. `in_declare_module`
@@ -8028,20 +8137,16 @@ pub mod import_export_utils {
         }
     }
 
-    pub fn is_ts_import_type_only<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> bool {
-        match cx.find_ts_import_provenance(def_loc) {
-            Some((source, remote_name)) => {
-                let in_declare_module = cx.in_declare_module();
-                match imported_module_opt(cx, in_declare_module, &source) {
-                    Some(m) => match classify_named_export(cx, &m, &remote_name) {
-                        ExportClassification::FoundTypeOnly(_) => true,
-                        _ => false,
-                    },
-                    None => false,
-                }
-            }
-            None => false,
-        }
+    /// How the module of the TypeScript import at `def_loc` exports the imported name, if the
+    /// module and the import are known.
+    pub fn classify_ts_import<'cx>(
+        cx: &mut Context<'cx>,
+        def_loc: &ALoc,
+    ) -> Option<ExportClassification> {
+        let (source, remote_name) = cx.find_ts_import_provenance(def_loc)?;
+        let in_declare_module = cx.in_declare_module();
+        let m = imported_module_opt(cx, in_declare_module, &source)?;
+        Some(classify_named_export(cx, &m, &remote_name))
     }
 }
 

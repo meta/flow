@@ -307,6 +307,7 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
             namespace_symbol: ns.namespace_symbol.dupe(),
             values_type: mod_reason_of_t(&f, &ns.values_type),
             types_tmap: ns.types_tmap.dupe(),
+            type_only_values_tmap: ns.type_only_values_tmap.dupe(),
         }))),
         TypeInner::NullProtoT(reason) => Type::new(TypeInner::NullProtoT(f(reason.dupe()))),
         TypeInner::ObjProtoT(reason) => Type::new(TypeInner::ObjProtoT(f(reason.dupe()))),

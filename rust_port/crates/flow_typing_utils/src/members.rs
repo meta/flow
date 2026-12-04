@@ -1013,11 +1013,11 @@ pub fn extract_members<'cx>(
         GenericT::SuccessNamespace(ref t) => match t.deref() {
             TypeInner::NamespaceT(ns) => {
                 let values_type = ns.values_type.dupe();
-                let types_tmap = ns.types_tmap.dupe();
-                let types_props = cx.find_props(types_tmap);
+                let types_props = cx.find_props(ns.types_tmap.dupe());
+                let type_only_values_props = cx.find_props(ns.type_only_values_tmap.dupe());
                 let values_members = extract_members_as_map(exclude_proto_members, cx, values_type);
                 let mut members = values_members;
-                for (name, p) in types_props.iter() {
+                for (name, p) in type_only_values_props.iter().chain(types_props.iter()) {
                     // A symbol-typed key has no identifier spelling to hover on; skip
                     // it rather than collapse distinct symbols onto a placeholder.
                     let Some(key) = name.as_smol_str_opt() else {

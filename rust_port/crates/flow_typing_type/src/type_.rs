@@ -6185,6 +6185,9 @@ pub struct NamespaceType {
     pub namespace_symbol: Symbol,
     pub values_type: Type,
     pub types_tmap: properties::Id,
+    /// Values of the namespace that are only for type-only use, as a module's
+    /// `type_only_value_exports_tmap`: `typeof M.X` and `M.X` read them like value exports.
+    pub type_only_values_tmap: properties::Id,
 }
 
 /// The meaning in which a qualified name `M.X` of an annotation reads the member `X` of a
@@ -7045,6 +7048,11 @@ pub struct ExportTypes {
     /// type is an object (that object's properties become named exports) or if
     /// it has any "type" exports via `export type ...`
     pub type_exports_tmap: exports::Id,
+    /// Values re-exported for type-only use by `export type * from ...`. `import type`,
+    /// `import typeof` and namespace types bind them like value exports. A value export of the
+    /// same name hides one. A type export of the same name keeps its own meaning: types read it,
+    /// and `typeof` reads the value. A value import of one is an error.
+    pub type_only_value_exports_tmap: exports::Id,
     /// This stores the CommonJS export type when applicable and is used as the
     /// exact return type for calls to require(). This slot doesn't apply to pure
     /// ES modules.
