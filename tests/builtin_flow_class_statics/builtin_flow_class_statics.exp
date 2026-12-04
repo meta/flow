@@ -44,8 +44,8 @@ References:
      6|   static keys(o: {a: number}): Array<string> { return []; } // ERROR: narrower parameter.
      7| }
         ^ [2]
-   <BUILTINS>/lib.es2015.core.js:299:13
-   299|     keys(o: {}): string[];
+   <BUILTINS>/lib.es2015.core.js:326:13
+   326|     keys(o: {}): string[];
                     ^^ [3]
    test.js:6:18
      6|   static keys(o: {a: number}): Array<string> { return []; } // ERROR: narrower parameter.
