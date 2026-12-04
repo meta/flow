@@ -12,6 +12,9 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::OnceLock;
 
+use clap::Args;
+use clap::Parser;
+use clap::Subcommand;
 use dupe::Dupe;
 use flow_codemods::annotate_exports::AnnotateExportsMapper;
 use flow_codemods::annotate_exports::signature_verification_error_stats::SignatureVerificationErrorStats;
@@ -27,7 +30,10 @@ use flow_codemods::utils::codemod_runner::SimpleTypedRunnerConfig;
 use flow_codemods::utils::codemod_runner::TypedRunnerWithPrepassConfig;
 use flow_codemods::utils::codemod_runner::UntypedRunnerConfig;
 use flow_codemods::utils::codemod_utils::MakeMain;
-use flow_command_spec::arg_spec;
+use flow_command_utils::CodemodParams;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::CodemodFlagsArgs;
+use flow_command_utils::cli::Visibility;
 use flow_common::options::Options;
 use flow_common_modulename::HasteModuleInfo;
 use flow_common_modulename::Modulename;
@@ -45,14 +51,41 @@ use flow_services_code_action::code_action_service;
 use flow_typing_context::Context;
 use flow_typing_type::type_::Type;
 
-#[derive(Clone)]
+#[derive(Parser, Debug)]
+#[command(name = "codemod", about = "Runs large-scale codebase refactors")]
+struct CliArgs {
+    #[command(subcommand)]
+    subcommand: CodemodSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
 enum CodemodSubcommand {
-    AnnotateExports,
-    AnnotateLiteralDeclaration,
-    AnnotateOptionalProperties,
-    FixErrors,
-    MigrateToTsVoid,
-    RemoveUnnecessaryReactImport,
+    /// Annotates parts of input that are visible from the exports as required by Flow types-first mode.
+    #[command(name = "annotate-exports")]
+    AnnotateExports(annotate_exports_command::AnnotateExportsArgs),
+
+    /// Annotates literal declaration to fix natural inference errors.
+    #[command(name = "annotate-literal-declaration")]
+    AnnotateLiteralDeclaration(annotate_literal_declaration_command::AnnotateLiteralArgs),
+
+    /// Inserts optional properties on object definitions where properties are missing.
+    #[command(name = "annotate-optional-properties")]
+    AnnotateOptionalProperties(annotate_optional_properties_command::AnnotateOptionalPropsArgs),
+
+    /// Automatically fixes transformable Flow errors.
+    #[command(name = "fix-errors")]
+    FixErrors(fix_errors_command::FixErrorsArgs),
+
+    /// Migrates legacy uses of `void` to `undefined`.
+    #[command(
+        name = "migrate-to-ts-void",
+        after_help = "Flow uses TypeScript's `void`, which flows into nothing but `void`, `any` and `unknown`. The codemod changes to `undefined` only the `void` annotations whose values the checker rejects, and annotates `: undefined` the functions returning no value whose inferred `void` it rejects. A function type's return type that rejects the `void` returned by a function passed as it is changed to admit `void` instead, unless it is in a library definition. A function without a `return` statement whose return type doesn't include `void` and isn't `any` or `undefined` returns `undefined` at its end. With --write, checks again until nothing more is rejected."
+    )]
+    MigrateToTsVoid(migrate_to_ts_void_command::MigrateToTsVoidArgs),
+
+    /// Remove unnecessary imports of React under react.runtime=automatic.
+    #[command(name = "remove-unnecessary-react-import")]
+    RemoveUnnecessaryReactImport(remove_react_import_command::RemoveReactImportArgs),
 }
 
 #[derive(Clone, Debug)]
@@ -107,18 +140,6 @@ fn initialize_environment() {
     });
 }
 
-pub(crate) fn parse_i32_flag(value: Option<String>, flag_name: &str, default: i32) -> i32 {
-    match value {
-        None => default,
-        Some(value) => value.parse().unwrap_or_else(|_| {
-            eprintln!("Invalid value for {}: {}", flag_name, value);
-            flow_common_exit_status::exit(
-                flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-            );
-        }),
-    }
-}
-
 fn split_csv_flag(value: Option<String>) -> Vec<String> {
     value
         .map(|value| {
@@ -129,17 +150,6 @@ fn split_csv_flag(value: Option<String>) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-pub(crate) fn codemod_common_spec(
-    name: &str,
-    doc: &str,
-    visibility: flow_command_spec::Visibility,
-    usage: String,
-) -> flow_command_spec::Spec {
-    flow_command_utils::add_codemod_flags(flow_command_spec::Spec::new(
-        name, doc, visibility, usage,
-    ))
 }
 
 fn prepare_root(flowconfig_name: &str, root_arg: Option<String>, filenames: &[String]) -> PathBuf {
@@ -163,14 +173,13 @@ fn prepare_root(flowconfig_name: &str, root_arg: Option<String>, filenames: &[St
 }
 
 fn prepare_codemod_impl(
-    args: &arg_spec::Values,
+    codemod_flags: CodemodParams,
     default_dot_when_empty: bool,
     defer_project_root_expansion: bool,
 ) -> PreparedCodemod {
     initialize_environment();
 
-    let codemod_flags = flow_command_utils::get_codemod_flags(args);
-    let flow_command_utils::CodemodParams {
+    let CodemodParams {
         options_flags,
         saved_state_options_flags,
         ignore_version,
@@ -239,14 +248,14 @@ fn prepare_codemod_impl(
 }
 
 pub(crate) fn prepare_codemod(
-    args: &arg_spec::Values,
+    codemod_flags: CodemodParams,
     default_dot_when_empty: bool,
 ) -> PreparedCodemod {
-    prepare_codemod_impl(args, default_dot_when_empty, false)
+    prepare_codemod_impl(codemod_flags, default_dot_when_empty, false)
 }
 
-pub(crate) fn prepare_codemod_for_glean(args: &arg_spec::Values) -> PreparedCodemod {
-    prepare_codemod_impl(args, false, true)
+pub(crate) fn prepare_codemod_for_glean(codemod_flags: CodemodParams) -> PreparedCodemod {
+    prepare_codemod_impl(codemod_flags, false, true)
 }
 
 fn string_reporter<A: Clone + Send + Sync + 'static>(
@@ -366,29 +375,18 @@ mod annotate_exports_command {
 
     static RUNTIME_CONFIG: OnceLock<AnnotateRuntimeConfig> = OnceLock::new();
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Annotates parts of input that are visible from the exports as required by Flow types-first mode.";
-        codemod_common_spec(
-            "annotate-exports",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod annotate-exports [OPTION]... [FILE]\n\nAnnotates parts of input that are visible from the exports as required by Flow types-first mode.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
-        .flag(
-            "--max-type-size",
-            &arg_spec::optional(arg_spec::string()),
-            "The maximum number of nodes allowed in a single type annotation (default: 100)",
-            None,
-        )
-        .flag(
-            "--default-any",
-            &arg_spec::truthy(),
-            "Adds 'any' to all locations where normalization or validation fails",
-            None,
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct AnnotateExportsArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
+
+        /// The maximum number of nodes allowed in a single type annotation (default: 100)
+        #[arg(long = "max-type-size", default_value_t = 100)]
+        pub(super) max_type_size: i32,
+
+        /// Adds 'any' to all locations where normalization or validation fails
+        #[arg(long = "default-any")]
+        pub(super) default_any: bool,
     }
 
     fn visit<'cx>(
@@ -435,26 +433,14 @@ mod annotate_exports_command {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let max_type_size = parse_i32_flag(
-            flow_command_spec::get(
-                args,
-                "--max-type-size",
-                &arg_spec::optional(arg_spec::string()),
-            )
-            .unwrap(),
-            "--max-type-size",
-            100,
-        );
-        let default_any =
-            flow_command_spec::get(args, "--default-any", &arg_spec::truthy()).unwrap();
+    pub(super) fn main(args: AnnotateExportsArgs) {
         RUNTIME_CONFIG
             .set(AnnotateRuntimeConfig {
-                max_type_size,
-                default_any,
+                max_type_size: args.max_type_size,
+                default_any: args.default_any,
             })
             .expect("annotate-exports config already initialized");
-        let prepared = prepare_codemod(args, false);
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
         MakeMain::<codemod_runner::MakeSimpleTypedRunner<RunnerConfig>>::main(
             &prepared.options,
             prepared.write,
@@ -462,10 +448,6 @@ mod annotate_exports_command {
             prepared.log_level,
             prepared.roots,
         );
-    }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
     }
 }
 
@@ -479,24 +461,15 @@ mod annotate_literal_declaration_command {
 
     static RUNTIME_CONFIG: OnceLock<RuntimeConfig> = OnceLock::new();
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Annotates literal declaration to fix natural inference errors.";
-        codemod_common_spec(
-            "annotate-literal-declaration",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod annotate-literal-declaration [OPTION]... [FILE]\n\nAnnotates literal declaration to fix natural inference errors.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct AnnotateLiteralArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
+
         // Use 1 to ensure that we only add type aliased object type without intersections.
-        .flag(
-            "--max-type-size",
-            &arg_spec::optional(arg_spec::string()),
-            "The maximum number of nodes allowed in a single type annotation (default: 1, should be increased to at least 2 to insert array annotations.)",
-            None,
-        )
+        /// The maximum number of nodes allowed in a single type annotation (default: 1, should be increased to at least 2 to insert array annotations.)
+        #[arg(long = "max-type-size", default_value_t = 1)]
+        pub(super) max_type_size: i32,
     }
 
     fn visit<'cx>(
@@ -548,21 +521,13 @@ mod annotate_literal_declaration_command {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let max_type_size = parse_i32_flag(
-            flow_command_spec::get(
-                args,
-                "--max-type-size",
-                &arg_spec::optional(arg_spec::string()),
-            )
-            .unwrap(),
-            "--max-type-size",
-            1,
-        );
+    pub(super) fn main(args: AnnotateLiteralArgs) {
         RUNTIME_CONFIG
-            .set(RuntimeConfig { max_type_size })
+            .set(RuntimeConfig {
+                max_type_size: args.max_type_size,
+            })
             .expect("annotate-literal-declaration config already initialized");
-        let prepared = prepare_codemod(args, false);
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
         MakeMain::<codemod_runner::MakeSimpleTypedRunner<RunnerConfig>>::main(
             &prepared.options,
             prepared.write,
@@ -571,26 +536,15 @@ mod annotate_literal_declaration_command {
             prepared.roots,
         );
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod remove_react_import_command {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Remove unnecessary imports of React under react.runtime=automatic.";
-        codemod_common_spec(
-            "remove-unnecessary-react-import",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod remove-unnecessary-react-import [OPTION]... [FILE]\n\nRemove unnecessary imports of React under react.runtime=automatic.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct RemoveReactImportArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
     }
 
     struct RunnerConfig;
@@ -614,8 +568,8 @@ mod remove_react_import_command {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let prepared = prepare_codemod(args, false);
+    pub(super) fn main(args: RemoveReactImportArgs) {
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
         MakeMain::<codemod_runner::MakeUntypedRunner<RunnerConfig>>::main(
             &prepared.options,
             prepared.write,
@@ -624,10 +578,6 @@ mod remove_react_import_command {
             prepared.roots,
         );
     }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
-    }
 }
 
 mod annotate_optional_properties_command {
@@ -635,29 +585,18 @@ mod annotate_optional_properties_command {
 
     static RUNTIME_CONFIG: OnceLock<AnnotateRuntimeConfig> = OnceLock::new();
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Inserts optional properties on object definitions where properties are missing.";
-        codemod_common_spec(
-            "annotate-optional-properties",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod annotate-optional-properties [OPTION]... [FILE]\n\nInserts optional properties on object definitions where properties are missing.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
-        .flag(
-            "--max-type-size",
-            &arg_spec::optional(arg_spec::string()),
-            "The maximum number of nodes allowed in a single type annotation (default: 100)",
-            None,
-        )
-        .flag(
-            "--default-any",
-            &arg_spec::truthy(),
-            "Adds 'any' to all locations where normalization or validation fails",
-            None,
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct AnnotateOptionalPropsArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
+
+        /// The maximum number of nodes allowed in a single type annotation (default: 100)
+        #[arg(long = "max-type-size", default_value_t = 100)]
+        pub(super) max_type_size: i32,
+
+        /// Adds 'any' to all locations where normalization or validation fails
+        #[arg(long = "default-any")]
+        pub(super) default_any: bool,
     }
 
     fn visit<'cx>(
@@ -705,26 +644,14 @@ mod annotate_optional_properties_command {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let max_type_size = parse_i32_flag(
-            flow_command_spec::get(
-                args,
-                "--max-type-size",
-                &arg_spec::optional(arg_spec::string()),
-            )
-            .unwrap(),
-            "--max-type-size",
-            100,
-        );
-        let default_any =
-            flow_command_spec::get(args, "--default-any", &arg_spec::truthy()).unwrap();
+    pub(super) fn main(args: AnnotateOptionalPropsArgs) {
         RUNTIME_CONFIG
             .set(AnnotateRuntimeConfig {
-                max_type_size,
-                default_any,
+                max_type_size: args.max_type_size,
+                default_any: args.default_any,
             })
             .expect("annotate-optional-properties config already initialized");
-        let prepared = prepare_codemod(args, false);
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
         MakeMain::<codemod_runner::MakeSimpleTypedRunner<RunnerConfig>>::main(
             &prepared.options,
             prepared.write,
@@ -732,10 +659,6 @@ mod annotate_optional_properties_command {
             prepared.log_level,
             prepared.roots,
         );
-    }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
     }
 }
 
@@ -982,36 +905,21 @@ mod fix_errors_command {
         }
     }
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Automatically fixes transformable Flow errors.";
-        codemod_common_spec(
-            "fix-errors",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod fix-errors [OPTION]... [FILE]\n\nAutomatically fixes transformable Flow errors.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
-        .flag(
-            "--error-codes",
-            &arg_spec::optional(arg_spec::string()),
-            "Only transform errors with the provided comma-separated error codes",
-            None,
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct FixErrorsArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
+
+        /// Only transform errors with the provided comma-separated error codes
+        #[arg(long = "error-codes")]
+        pub(super) error_codes: Option<String>,
     }
 
-    fn main(args: &arg_spec::Values) {
-        let error_codes = flow_command_spec::get(
-            args,
-            "--error-codes",
-            &arg_spec::optional(arg_spec::string()),
-        )
-        .unwrap();
+    pub(super) fn main(args: FixErrorsArgs) {
         RUNTIME_CONFIG
             .set(RuntimeConfig {
                 error_codes: {
-                    let codes = split_csv_flag(error_codes);
+                    let codes = split_csv_flag(args.error_codes);
                     if codes.is_empty() {
                         None
                     } else {
@@ -1020,7 +928,7 @@ mod fix_errors_command {
                 },
             })
             .expect("fix-errors config already initialized");
-        let prepared = prepare_codemod(args, true);
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), true);
         MakeMain::<codemod_runner::MakeTypedRunnerWithPrepass<RunnerConfig>>::main(
             &prepared.options,
             prepared.write,
@@ -1028,10 +936,6 @@ mod fix_errors_command {
             prepared.log_level,
             prepared.roots,
         );
-    }
-
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
     }
 }
 
@@ -1058,17 +962,10 @@ mod migrate_to_ts_void_command {
     /// What the latest change step changed, from its reporter.
     static CHANGED: Mutex<Option<Stats>> = Mutex::new(None);
 
-    fn spec() -> flow_command_spec::Spec {
-        let doc = "Migrates legacy uses of `void` to `undefined`.";
-        codemod_common_spec(
-            "migrate-to-ts-void",
-            doc,
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} codemod migrate-to-ts-void [OPTION]... [FILE]\n\nFlow uses TypeScript's `void`, which flows into nothing but `void`, `any` and `unknown`. The codemod changes to `undefined` only the `void` annotations whose values the checker rejects, and annotates `: undefined` the functions returning no value whose inferred `void` it rejects. A function type's return type that rejects the `void` returned by a function passed as it is changed to admit `void` instead, unless it is in a library definition. A function without a `return` statement whose return type doesn't include `void` and isn't `any` or `undefined` returns `undefined` at its end. With --write, checks again until nothing more is rejected.\n",
-                flow_command_utils::exe_name()
-            ),
-        )
+    #[derive(Args, Debug)]
+    pub(super) struct MigrateToTsVoidArgs {
+        #[command(flatten)]
+        pub(super) codemod: CodemodFlagsArgs,
     }
 
     struct CheckConfig;
@@ -1168,8 +1065,8 @@ mod migrate_to_ts_void_command {
         }
     }
 
-    fn main(args: &arg_spec::Values) {
-        let prepared = prepare_codemod(args, false);
+    pub(super) fn main(args: MigrateToTsVoidArgs) {
+        let prepared = prepare_codemod(args.codemod.into_codemod_params(), false);
         let in_scope = prepared.roots.clone();
         let mut roots = prepared.roots;
         let mut seen: BTreeSet<Loc> = BTreeSet::new();
@@ -1278,83 +1175,25 @@ mod migrate_to_ts_void_command {
             }
         }
     }
+}
 
-    pub(super) fn command() -> flow_command_spec::Command {
-        flow_command_spec::command(spec(), main)
+fn main(args: CliArgs) {
+    match args.subcommand {
+        CodemodSubcommand::AnnotateExports(sub_args) => annotate_exports_command::main(sub_args),
+        CodemodSubcommand::AnnotateLiteralDeclaration(sub_args) => {
+            annotate_literal_declaration_command::main(sub_args)
+        }
+        CodemodSubcommand::AnnotateOptionalProperties(sub_args) => {
+            annotate_optional_properties_command::main(sub_args)
+        }
+        CodemodSubcommand::FixErrors(sub_args) => fix_errors_command::main(sub_args),
+        CodemodSubcommand::MigrateToTsVoid(sub_args) => migrate_to_ts_void_command::main(sub_args),
+        CodemodSubcommand::RemoveUnnecessaryReactImport(sub_args) => {
+            remove_react_import_command::main(sub_args)
+        }
     }
 }
 
-fn root_spec() -> flow_command_spec::Spec {
-    flow_command_spec::Spec::new(
-        "codemod",
-        "Runs large-scale codebase refactors",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} codemod SUBCOMMAND [OPTION]...",
-            flow_command_utils::exe_name()
-        ),
-    )
-    .anon(
-        "subcommand",
-        &arg_spec::command_flag(vec![
-            ("annotate-exports", CodemodSubcommand::AnnotateExports),
-            (
-                "annotate-literal-declaration",
-                CodemodSubcommand::AnnotateLiteralDeclaration,
-            ),
-            (
-                "annotate-optional-properties",
-                CodemodSubcommand::AnnotateOptionalProperties,
-            ),
-            ("fix-errors", CodemodSubcommand::FixErrors),
-            ("migrate-to-ts-void", CodemodSubcommand::MigrateToTsVoid),
-            (
-                "remove-unnecessary-react-import",
-                CodemodSubcommand::RemoveUnnecessaryReactImport,
-            ),
-        ]),
-    )
-}
-
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(root_spec(), |args| {
-        let (subcommand, argv) = flow_command_spec::get(
-            args,
-            "subcommand",
-            &arg_spec::command_flag(vec![
-                ("annotate-exports", CodemodSubcommand::AnnotateExports),
-                (
-                    "annotate-literal-declaration",
-                    CodemodSubcommand::AnnotateLiteralDeclaration,
-                ),
-                (
-                    "annotate-optional-properties",
-                    CodemodSubcommand::AnnotateOptionalProperties,
-                ),
-                ("fix-errors", CodemodSubcommand::FixErrors),
-                ("migrate-to-ts-void", CodemodSubcommand::MigrateToTsVoid),
-                (
-                    "remove-unnecessary-react-import",
-                    CodemodSubcommand::RemoveUnnecessaryReactImport,
-                ),
-            ]),
-        )
-        .unwrap()
-        .unwrap();
-        let command = match subcommand {
-            CodemodSubcommand::AnnotateExports => annotate_exports_command::command(),
-            CodemodSubcommand::AnnotateLiteralDeclaration => {
-                annotate_literal_declaration_command::command()
-            }
-            CodemodSubcommand::AnnotateOptionalProperties => {
-                annotate_optional_properties_command::command()
-            }
-            CodemodSubcommand::FixErrors => fix_errors_command::command(),
-            CodemodSubcommand::MigrateToTsVoid => migrate_to_ts_void_command::command(),
-            CodemodSubcommand::RemoveUnnecessaryReactImport => {
-                remove_react_import_command::command()
-            }
-        };
-        flow_command_utils::run_command(&command, &argv);
-    })
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

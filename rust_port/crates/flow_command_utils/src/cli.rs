@@ -14,16 +14,22 @@ use clap::FromArgMatches;
 use clap::Parser;
 use clap::ValueEnum;
 use clap::error::ErrorKind;
+use flow_common::options::SavedStateFetcher;
+use flow_common::slow_to_check_logging::SlowToCheckLogging;
 use flow_common::verbose::Verbose;
 use flow_common_exit::FlowExitStatus;
 use flow_config::LazyMode;
+use flow_hh_logger::Level as LogLevel;
 
 use crate::BaseFlags;
+use crate::CodemodParams;
 use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
 use crate::FlowconfigFlags;
 use crate::JsonFlags;
 use crate::OnMismatchBehavior;
+use crate::OptionsFlags;
+use crate::SavedStateFlags;
 use crate::apply_from_value;
 use crate::die_bad_args;
 use crate::exe_name;
@@ -312,6 +318,16 @@ pub fn parse_flow_bool(s: &str) -> Result<bool, String> {
         "false" | "0" => Ok(false),
         _ => Err("expected one of: true, false, 0, 1".to_string()),
     }
+}
+
+pub fn parse_non_negative_i32(s: &str) -> Result<i32, String> {
+    let value = s
+        .parse::<i32>()
+        .map_err(|_| format!("expected a non-negative integer, got {s:?}"))?;
+    if value < 0 {
+        return Err(format!("expected a non-negative integer, got {s:?}"));
+    }
+    Ok(value)
 }
 
 #[derive(Args, Clone, Debug)]
@@ -648,6 +664,353 @@ impl FlowconfigFlagsArgs {
             raw_lint_severities: list_of_string_arg(self.lints),
             untyped: list_of_string_arg(self.untyped),
             declarations: list_of_string_arg(self.declaration),
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct WarningFlagsArgs {
+    /// Include warnings in the error output (warnings are excluded by default)
+    #[arg(long = "include-warnings")]
+    pub include_warnings: bool,
+
+    /// Warnings above this number will cause a nonzero exit code (implies --include-warnings)
+    #[arg(long = "max-warnings")]
+    pub max_warnings: Option<i32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum BuiltinLibArg {
+    #[value(name = "default")]
+    Default,
+    #[value(name = "core-only")]
+    CoreOnly,
+    #[value(name = "prelude")]
+    Prelude,
+    #[value(name = "experimental.tslib")]
+    ExperimentalTslib,
+}
+
+impl BuiltinLibArg {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BuiltinLibArg::Default => "default",
+            BuiltinLibArg::CoreOnly => "core-only",
+            BuiltinLibArg::Prelude => "prelude",
+            BuiltinLibArg::ExperimentalTslib => "experimental.tslib",
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct OptionsFlagsArgs {
+    /// Print debug info during typecheck
+    #[arg(
+        long,
+        env = "FLOW_DEBUG",
+        action = ArgAction::SetTrue,
+        value_parser = parse_env_truthy
+    )]
+    pub debug: bool,
+
+    /// Output profiling information
+    #[arg(
+        long,
+        env = "FLOW_PROFILE",
+        action = ArgAction::SetTrue,
+        value_parser = parse_env_truthy
+    )]
+    pub profile: bool,
+
+    /// Typecheck all files, not just @flow
+    #[arg(long)]
+    pub all: bool,
+
+    /// If true, always wait for rechecks to finish before serving commands (default: false)
+    #[arg(
+        long = "wait-for-recheck",
+        action = ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        value_parser = parse_flow_bool,
+    )]
+    pub wait_for_recheck: Option<bool>,
+
+    /// Select the embedded library definitions
+    #[arg(long = "builtin-lib", value_enum, env = "FLOW_BUILTIN_LIB")]
+    pub builtin_lib: Option<BuiltinLibArg>,
+
+    /// Treat any class member name with a leading underscore as private
+    #[arg(long = "munge-underscore-members")]
+    pub munge_underscore_members: bool,
+
+    /// Maximum number of workers to create (capped by number of cores)
+    #[arg(long = "max-workers", env = "FLOW_MAX_WORKERS")]
+    pub max_workers: Option<i32>,
+
+    #[command(flatten)]
+    pub warnings: WarningFlagsArgs,
+
+    #[command(flatten)]
+    pub flowconfig: FlowconfigFlagsArgs,
+
+    #[command(flatten)]
+    pub verbose: VerboseFlagsArgs,
+
+    /// Specify the interval in seconds to log slow to check files. (default: 5 seconds)
+    #[arg(long = "log-slow-files-interval")]
+    pub log_slow_files_interval: Option<i32>,
+
+    /// Specify the threshold in seconds to log slow to check component. (default to not logging anything)
+    #[arg(long = "log-slow-components-threshold")]
+    pub log_slow_components_threshold: Option<i32>,
+
+    /// Specify the threshold in seconds to log slow to check expressions. (default to not logging anything)
+    #[arg(long = "log-slow-expressions-threshold")]
+    pub log_slow_expressions_threshold: Option<i32>,
+
+    #[command(flatten)]
+    pub strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    pub temp_dir: TempDirFlagArgs,
+
+    /// True if enable the VPN-Less mode to query and download saved state
+    #[arg(
+        long = "vpn-less",
+        action = ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        value_parser = parse_flow_bool,
+    )]
+    pub vpn_less: Option<bool>,
+
+    /// Suppress output about server startup
+    #[arg(long)]
+    pub quiet: bool,
+
+    /// The maximum time in seconds to attempt to typecheck a file or cycle of files. 0 means no timeout (default: 100)
+    #[arg(
+        long = "merge-timeout",
+        env = "FLOW_MERGE_TIMEOUT",
+        value_parser = parse_non_negative_i32
+    )]
+    pub merge_timeout: Option<i32>,
+
+    /// Ignore any `suppress_comment` lines in .flowconfig
+    #[arg(long = "include-suppressed")]
+    pub include_suppressions: bool,
+
+    #[arg(
+        long = "estimate-recheck-time",
+        hide = true,
+        action = ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        value_parser = parse_flow_bool,
+        env = "FLOW_ESTIMATE_RECHECK_TIME",
+    )]
+    pub estimate_recheck_time: Option<bool>,
+
+    #[arg(long, hide = true)]
+    pub distributed: bool,
+
+    /// Disable auto-imports (always disabled for foreground commands like full-check/focus-check)
+    #[arg(long = "no-autoimports")]
+    pub no_autoimports: bool,
+}
+
+impl OptionsFlagsArgs {
+    pub fn into_options_flags(self) -> OptionsFlags {
+        OptionsFlags {
+            all: self.all,
+            debug: self.debug,
+            flowconfig_flags: self.flowconfig.into_flowconfig_flags(),
+            include_warnings: self.warnings.include_warnings,
+            max_warnings: self.warnings.max_warnings,
+            max_workers: self.max_workers,
+            merge_timeout: self.merge_timeout,
+            munge_underscore_members: self.munge_underscore_members,
+            builtin_lib: self.builtin_lib.map(|b| b.as_str().to_owned()),
+            profile: self.profile,
+            quiet: self.quiet,
+            slow_to_check_logging: SlowToCheckLogging {
+                slow_files_logging_internal: self.log_slow_files_interval.map(|x| x as f64),
+                slow_components_logging_threshold: self
+                    .log_slow_components_threshold
+                    .map(|x| x as f64),
+                slow_expressions_logging_threshold: self
+                    .log_slow_expressions_threshold
+                    .map(|x| x as f64),
+            },
+            strip_root: self.strip_root.strip_root,
+            temp_dir: self.temp_dir.temp_dir,
+            verbose: self.verbose.into_verbose(),
+            wait_for_recheck: self.wait_for_recheck,
+            vpn_less: self.vpn_less,
+            include_suppressions: self.include_suppressions,
+            estimate_recheck_time: self.estimate_recheck_time,
+            distributed: self.distributed,
+            no_autoimports: self.no_autoimports,
+            coverage: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SavedStateFetcherArg {
+    #[value(name = "none")]
+    None,
+    #[value(name = "local")]
+    Local,
+    #[value(name = "scm")]
+    Scm,
+    #[value(name = "fb")]
+    Fb,
+}
+
+impl From<SavedStateFetcherArg> for SavedStateFetcher {
+    fn from(value: SavedStateFetcherArg) -> Self {
+        match value {
+            SavedStateFetcherArg::None => SavedStateFetcher::DummyFetcher,
+            SavedStateFetcherArg::Local => SavedStateFetcher::LocalFetcher,
+            SavedStateFetcherArg::Scm => SavedStateFetcher::ScmFetcher,
+            SavedStateFetcherArg::Fb => SavedStateFetcher::FbFetcher,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct SavedStateFlagsArgs {
+    /// Which saved state fetcher Flow should use (none, local) (default: none)
+    #[arg(long = "saved-state-fetcher", value_enum)]
+    pub saved_state_fetcher: Option<SavedStateFetcherArg>,
+
+    /// Force a lazy server to recheck the changes since the saved state was generated
+    #[arg(long = "saved-state-force-recheck")]
+    pub saved_state_force_recheck: bool,
+
+    /// If saved state fails to load, exit (normally fallback is to initialize from scratch)
+    #[arg(long = "saved-state-no-fallback")]
+    pub saved_state_no_fallback: bool,
+
+    #[arg(
+        long = "saved-state-skip-version-check-DO_NOT_USE_OR_YOU_WILL_BE_FIRED",
+        hide = true,
+        env = "FLOW_SAVED_STATE_SKIP_VERSION_CHECK_DO_NOT_USE_OR_YOU_WILL_BE_FIRED",
+        action = ArgAction::SetTrue,
+        value_parser = parse_env_truthy
+    )]
+    pub saved_state_skip_version_check: bool,
+
+    /// Verifies that the saved state matches what is on disk (for debugging only)
+    #[arg(long = "saved-state-verify")]
+    pub saved_state_verify: bool,
+}
+
+impl SavedStateFlagsArgs {
+    pub fn into_saved_state_flags(self) -> SavedStateFlags {
+        SavedStateFlags {
+            saved_state_fetcher: self.saved_state_fetcher.map(Into::into),
+            saved_state_force_recheck: self.saved_state_force_recheck,
+            saved_state_no_fallback: self.saved_state_no_fallback,
+            saved_state_skip_version_check: self.saved_state_skip_version_check,
+            saved_state_verify: self.saved_state_verify,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum LogLevelArg {
+    #[value(name = "off")]
+    Off,
+    #[value(name = "fatal")]
+    Fatal,
+    #[value(name = "error")]
+    Error,
+    #[value(name = "warn")]
+    Warn,
+    #[value(name = "info")]
+    Info,
+    #[value(name = "debug")]
+    Debug,
+}
+
+impl From<LogLevelArg> for LogLevel {
+    fn from(value: LogLevelArg) -> Self {
+        match value {
+            LogLevelArg::Off => LogLevel::Off,
+            LogLevelArg::Fatal => LogLevel::Fatal,
+            LogLevelArg::Error => LogLevel::Error,
+            LogLevelArg::Warn => LogLevel::Warn,
+            LogLevelArg::Info => LogLevel::Info,
+            LogLevelArg::Debug => LogLevel::Debug,
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug)]
+pub struct CodemodFlagsArgs {
+    #[command(flatten)]
+    pub options: OptionsFlagsArgs,
+
+    #[command(flatten)]
+    pub saved_state: SavedStateFlagsArgs,
+
+    #[command(flatten)]
+    pub from: FromFlagArgs,
+
+    #[command(flatten)]
+    pub ignore_version: IgnoreVersionFlagArgs,
+
+    /// Edit files in place
+    #[arg(long)]
+    pub write: bool,
+
+    /// Run this codemod repeatedly until no more files change
+    #[arg(long)]
+    pub repeat: bool,
+
+    /// Verbosity of logging (off|fatal|error|warn|info|debug)
+    #[arg(long = "log-level", value_enum, env = "FLOW_LOG_LEVEL")]
+    pub log_level: Option<LogLevelArg>,
+
+    #[command(flatten)]
+    pub root: RootFlagArgs,
+
+    /// File containing a list of paths to transform. Incompatible with stdin and FILE...
+    #[arg(long = "input-file")]
+    pub input_file: Option<String>,
+
+    #[command(flatten)]
+    pub base: BaseFlagsArgs,
+
+    #[arg(value_name = "FILE")]
+    pub files: Vec<String>,
+}
+
+impl CodemodFlagsArgs {
+    pub fn into_codemod_params(self) -> CodemodParams {
+        if !self.write && self.repeat {
+            let msg = "Error: cannot run codemod with --repeat flag unless --write is also passed";
+            flow_common_exit::exit(FlowExitStatus::CommandlineUsageError, Some(msg));
+        }
+        let anon = if self.files.is_empty() {
+            None
+        } else {
+            Some(self.files)
+        };
+        CodemodParams {
+            options_flags: self.options.into_options_flags(),
+            saved_state_options_flags: self.saved_state.into_saved_state_flags(),
+            ignore_version: self.ignore_version.ignore_version,
+            write: self.write,
+            repeat: self.repeat,
+            log_level: self.log_level.map(Into::into),
+            root: self.root.root,
+            input_file: self.input_file,
+            base_flag: self.base.into_base_flags(),
+            anon,
         }
     }
 }

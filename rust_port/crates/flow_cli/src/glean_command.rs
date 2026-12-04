@@ -7,96 +7,57 @@
 
 use std::path::PathBuf;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::CodemodFlagsArgs;
+use flow_command_utils::cli::Visibility;
 
 use crate::codemod_command;
 use crate::glean_runner;
-fn spec() -> flow_command_spec::Spec {
-    codemod_command::codemod_common_spec(
-        "glean",
-        "Outputs Glean indexer facts as JSON",
-        flow_command_spec::Visibility::Internal,
-        format!(
-            "Usage: {} glean <path> --output-dir <dirname> --write-root <name>",
-            flow_command_utils::exe_name()
-        ),
-    )
-    .flag(
-        "--output-dir",
-        &arg_spec::optional(arg_spec::string()),
-        "Name of directory to output the JSON into",
-        None,
-    )
-    .flag(
-        "--write-root",
-        &arg_spec::optional(arg_spec::string()),
-        "Prefix to attach to file names (e.g. www)",
-        None,
-    )
-    .flag(
-        "--include-direct-deps",
-        &arg_spec::truthy(),
-        "Additionally index direct dependencies of input files",
-        None,
-    )
-    .flag(
-        "--include-reachable-deps",
-        &arg_spec::truthy(),
-        "Additionally index reachable dependencies of input files",
-        None,
-    )
-    .flag(
-        "--schema-version",
-        &arg_spec::truthy(),
-        "Show schema version used by the indexer",
-        None,
-    )
-    .flag(
-        "--glean-log",
-        &arg_spec::truthy(),
-        "Log extra information from Glean run",
-        None,
-    )
-    .flag(
-        "--glean-timeout",
-        &arg_spec::required(Some("600".to_string()), arg_spec::string()),
-        "Maximum time to wait per file, in seconds",
-        None,
-    )
+
+#[derive(Parser, Debug)]
+#[command(name = "glean", about = "Outputs Glean indexer facts as JSON")]
+struct Args {
+    #[command(flatten)]
+    codemod: CodemodFlagsArgs,
+
+    /// Name of directory to output the JSON into
+    #[arg(long = "output-dir", value_name = "DIRNAME")]
+    output_dir: Option<String>,
+
+    /// Prefix to attach to file names (e.g. www)
+    #[arg(long = "write-root", value_name = "NAME")]
+    write_root: Option<String>,
+
+    /// Additionally index direct dependencies of input files
+    #[arg(long = "include-direct-deps")]
+    include_direct_deps: bool,
+
+    /// Additionally index reachable dependencies of input files
+    #[arg(long = "include-reachable-deps")]
+    include_reachable_deps: bool,
+
+    /// Show schema version used by the indexer
+    #[arg(long = "schema-version")]
+    schema_version: bool,
+
+    /// Log extra information from Glean run
+    #[arg(long = "glean-log")]
+    glean_log: bool,
+
+    /// Maximum time to wait per file, in seconds
+    #[arg(long = "glean-timeout", default_value_t = 600)]
+    glean_timeout: i32,
 }
 
-fn main(args: &arg_spec::Values) {
-    let output_dir_opt = flow_command_spec::get(
-        args,
-        "--output-dir",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let write_root_opt = flow_command_spec::get(
-        args,
-        "--write-root",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let include_direct_deps =
-        flow_command_spec::get(args, "--include-direct-deps", &arg_spec::truthy()).unwrap();
-    let include_reachable_deps =
-        flow_command_spec::get(args, "--include-reachable-deps", &arg_spec::truthy()).unwrap();
-    let show_schema_version =
-        flow_command_spec::get(args, "--schema-version", &arg_spec::truthy()).unwrap();
-    let glean_log = flow_command_spec::get(args, "--glean-log", &arg_spec::truthy()).unwrap();
-    let glean_timeout = codemod_command::parse_i32_flag(
-        Some(
-            flow_command_spec::get(
-                args,
-                "--glean-timeout",
-                &arg_spec::required(Some("600".to_string()), arg_spec::string()),
-            )
-            .unwrap(),
-        ),
-        "--glean-timeout",
-        600,
-    );
+fn main(args: Args) {
+    let output_dir_opt = args.output_dir;
+    let write_root_opt = args.write_root;
+    let include_direct_deps = args.include_direct_deps;
+    let include_reachable_deps = args.include_reachable_deps;
+    let show_schema_version = args.schema_version;
+    let glean_log = args.glean_log;
+    let glean_timeout = args.glean_timeout;
 
     if show_schema_version {
         println!("{}", glean_runner::ALL_SCHEMA_VERSION);
@@ -113,7 +74,7 @@ fn main(args: &arg_spec::Values) {
         );
     }
 
-    let prepared = codemod_command::prepare_codemod_for_glean(args);
+    let prepared = codemod_command::prepare_codemod_for_glean(args.codemod.into_codemod_params());
 
     match (output_dir_opt, &write_root_opt) {
         (Some(output_dir), Some(write_root)) => {
@@ -162,6 +123,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Internal, main)
 }
