@@ -9,7 +9,15 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::IgnoreVersionFlagArgs;
+use flow_command_utils::cli::JsonFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_common::files;
 use flow_common::files::FileOptions;
 
@@ -17,46 +25,61 @@ use flow_common::files::FileOptions;
 // flow ls (list files) command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "ls",
-        "Lists files visible to Flow",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} ls [OPTION]... [FILE]...\n\nLists files visible to Flow\n",
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_ignore_version_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_ignore_flag(spec);
-    let spec = flow_command_utils::add_include_flag(spec);
-    let spec = flow_command_utils::add_untyped_flag(spec);
-    let spec = flow_command_utils::add_declaration_flag(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_json_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = spec.flag(
-        "--all",
-        &arg_spec::truthy(),
-        "Even list ignored files",
-        None,
-    );
-    let spec = spec.flag(
-        "--imaginary",
-        &arg_spec::truthy(),
-        "Even list non-existent specified files (normally they are silently dropped). Non-existent files are never considered to be libs.",
-        None,
-    );
-    let spec = spec.flag(
-        "--explain",
-        &arg_spec::truthy(),
-        "Output what kind of file each file is and why Flow cares about it",
-        None,
-    );
-    let spec = flow_command_utils::add_input_file_flag(spec, "ls");
-    spec.anon("files or dirs", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(name = "ls", about = "Lists files visible to Flow")]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    ignore_version: IgnoreVersionFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    /// Specify one or more ignore patterns, comma separated
+    #[arg(long)]
+    ignore: Option<String>,
+
+    /// Specify one or more include patterns, comma separated
+    #[arg(long)]
+    include: Option<String>,
+
+    /// Specify one or more patterns, comma separated, for files to treat as untyped
+    #[arg(long)]
+    untyped: Option<String>,
+
+    /// Specify one or more patterns, comma separated, for files to treat as declarations
+    #[arg(long)]
+    declaration: Option<String>,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    json: JsonFlagsArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    /// Even list ignored files
+    #[arg(long)]
+    all: bool,
+
+    /// Even list non-existent specified files (normally they are silently dropped). Non-existent files are never considered to be libs.
+    #[arg(long)]
+    imaginary: bool,
+
+    /// Output what kind of file each file is and why Flow cares about it
+    #[arg(long)]
+    explain: bool,
+
+    /// File containing list of files to ls, one per line. If -, list of files is read from the standard input.
+    #[arg(long = "input-file")]
+    input_file: Option<String>,
+
+    #[arg(value_name = "FILE")]
+    files_or_dirs: Vec<String>,
 }
 
 enum FileResult {
@@ -344,45 +367,24 @@ pub(crate) fn get_all_flow_files(flowconfig_name: &str, root: &Path) -> Vec<Stri
     files::get_all(&mut *next_files).into_iter().collect()
 }
 
-fn main_impl(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main_impl(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let ignore_version =
-        flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy()).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let ignore_flag =
-        flow_command_spec::get(args, "--ignore", &arg_spec::optional(arg_spec::string())).unwrap();
-    let include_flag =
-        flow_command_spec::get(args, "--include", &arg_spec::optional(arg_spec::string())).unwrap();
-    let untyped_flag =
-        flow_command_spec::get(args, "--untyped", &arg_spec::optional(arg_spec::string())).unwrap();
-    let declaration_flag = flow_command_spec::get(
-        args,
-        "--declaration",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let root_flag =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let json_flags = flow_command_utils::get_json_flags(args);
+    let ignore_version = args.ignore_version.ignore_version;
+    let strip_root = args.strip_root.strip_root;
+    let ignore_flag = args.ignore;
+    let include_flag = args.include;
+    let untyped_flag = args.untyped;
+    let declaration_flag = args.declaration;
+    let root_flag = args.root.root;
+    let json_flags = args.json.into_json_flags();
     let json = json_flags.json;
     let pretty = json_flags.pretty;
-    let all = flow_command_spec::get(args, "--all", &arg_spec::truthy()).unwrap();
-    let imaginary = flow_command_spec::get(args, "--imaginary", &arg_spec::truthy()).unwrap();
-    let reason = flow_command_spec::get(args, "--explain", &arg_spec::truthy()).unwrap();
-    let input_file = flow_command_spec::get(
-        args,
-        "--input-file",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let root_or_files = flow_command_spec::get(
-        args,
-        "files or dirs",
-        &arg_spec::list_of(arg_spec::string()),
-    )
-    .unwrap()
-    .unwrap_or_default();
+    let all = args.all;
+    let imaginary = args.imaginary;
+    let reason = args.explain;
+    let input_file = args.input_file;
+    let root_or_files = args.files_or_dirs;
 
     let files_or_dirs = flow_command_utils::get_filenames_from_input(
         true,
@@ -513,6 +515,6 @@ fn main_impl(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main_impl)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main_impl)
 }

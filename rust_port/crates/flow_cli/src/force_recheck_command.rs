@@ -9,49 +9,49 @@
 // flow force-recheck
 //***********************************************************************
 
-use flow_command_spec::arg_spec;
+use clap::CommandFactory;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_server_env::server_prot;
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "force-recheck",
-        "Forces the server to recheck a given list of files",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} force-recheck [OPTION]... [FILES]\nForces the Flow server to recheck a given list of files.\n\nFILES may be omitted if and only if --input-file is used.\n",
-            flow_command_utils::exe_name()
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    spec
-    .flag(
-        "--missed-changes",
-        &arg_spec::truthy(),
-        "Invalidate the server's view of the file system (e.g. unknown changes occurred)",
-        None,
-    )
-    .flag(
-        "--changed-mergebase",
-        &arg_spec::truthy(),
-        "Notify the server that the SCM mergebase has changed",
-        None,
-    )
-    .flag(
-        "--focus",
-        &arg_spec::truthy(),
-        "If the server is running in lazy mode, force it to focus on these files",
-        None,
-    )
-    .flag(
-        "--input-file",
-        &arg_spec::optional(arg_spec::string()),
-        "File containing list of files to recheck, one per line. If -, list of files is read from the standard input.",
-        None,
-    )
-    .anon("files", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "force-recheck",
+    about = "Forces the server to recheck a given list of files",
+    after_help = "FILES may be omitted if and only if --input-file is used."
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    /// Invalidate the server's view of the file system (e.g. unknown changes occurred)
+    #[arg(long = "missed-changes")]
+    missed_changes: bool,
+
+    /// Notify the server that the SCM mergebase has changed
+    #[arg(long = "changed-mergebase")]
+    changed_mergebase: bool,
+
+    /// If the server is running in lazy mode, force it to focus on these files
+    #[arg(long)]
+    focus: bool,
+
+    /// File containing list of files to recheck, one per line. If -, list of files is read from the standard input.
+    #[arg(long = "input-file")]
+    input_file: Option<String>,
+
+    #[arg(value_name = "FILES")]
+    files: Vec<String>,
 }
 
 fn find_parent_that_exists(path: &str) -> String {
@@ -70,28 +70,18 @@ fn find_parent_that_exists(path: &str) -> String {
     }
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let root =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let missed_changes =
-        flow_command_spec::get(args, "--missed-changes", &arg_spec::truthy()).unwrap();
-    let changed_mergebase =
-        flow_command_spec::get(args, "--changed-mergebase", &arg_spec::truthy()).unwrap();
-    let focus = flow_command_spec::get(args, "--focus", &arg_spec::truthy()).unwrap();
-    let input_file = flow_command_spec::get(
-        args,
-        "--input-file",
-        &arg_spec::optional(arg_spec::string()),
-    )
-    .unwrap();
-    let files = flow_command_spec::get(args, "files", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let root = args.root.root;
+    let missed_changes = args.missed_changes;
+    let changed_mergebase = args.changed_mergebase;
+    let focus = args.focus;
+    let input_file = args.input_file;
+    let files = args.files;
 
     if input_file.is_none() && files.is_empty() {
-        flow_command_spec::usage(&spec());
+        eprintln!("{}", Args::command().render_usage());
         let msg = "FILES may be omitted if and only if --input-file is used";
         eprintln!("{}", msg);
         flow_common_exit_status::exit(
@@ -135,6 +125,6 @@ fn main(args: &arg_spec::Values) {
     flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError)
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

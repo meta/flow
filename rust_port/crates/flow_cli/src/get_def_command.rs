@@ -5,80 +5,65 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::CommandFactory;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
+use flow_command_utils::cli::parse_location_with_optional_filename_for_cmd;
 use flow_common_errors::error_utils;
 use flow_server_env::server_prot;
 use serde_json::json;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_utils::add_base_flags(flow_command_spec::Spec::new(
-        "get-def",
-        "Gets the definition location of a variable or property",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} get-def [OPTION]... [FILE] LINE COLUMN\n\ne.g. {exe_name} get-def foo.js 12 3\nor   {exe_name} get-def 12 3 < foo.js\n"
-        ),
-    ));
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.anon("args", &arg_spec::list_of(arg_spec::string()))
-}
+#[derive(Parser, Debug)]
+#[command(
+    name = "get-def",
+    about = "Gets the definition location of a variable or property",
+    after_help = "e.g. flow get-def foo.js 12 3\nor   flow get-def 12 3 < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
 
-fn parse_args(
-    path: Option<&str>,
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    #[arg(value_name = "ARGS")]
     args: Vec<String>,
-) -> (flow_server_utils::file_input::FileInput, i32, i32) {
-    use flow_server_utils::file_input::FileInput;
-    let (file, line, column) = match args.as_slice() {
-        [file, line, column] => {
-            let file = flow_command_utils::expand_path(file);
-            (
-                FileInput::FileName(file),
-                line.parse::<i32>().unwrap(),
-                column.parse::<i32>().unwrap(),
-            )
-        }
-        [line, column] => (
-            flow_command_utils::get_file_from_filename_or_stdin("get-def", None, path),
-            line.parse::<i32>().unwrap(),
-            column.parse::<i32>().unwrap(),
-        ),
-        _ => {
-            let msg = flow_command_spec::command(spec(), |_| {}).string_of_usage();
-            flow_common_exit::exit(
-                flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-                Some(&msg),
-            );
-        }
-    };
-    let (line, column) = flow_command_utils::convert_input_pos(line, column);
-    (file, line, column)
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let raw_args = flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
-    let (input, line, column) = parse_args(path.as_deref(), raw_args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let (connect_flags, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let raw_args = args.args;
+    let usage = Args::command().render_usage().to_string();
+    let (input, line, column) = parse_location_with_optional_filename_for_cmd(
+        "get-def",
+        &usage,
+        path.as_deref(),
+        &raw_args,
+    );
     let root = flow_command_utils::guess_root(
         &base_flags.flowconfig_name,
         match root_arg.as_deref() {
@@ -105,7 +90,7 @@ fn main(args: &arg_spec::Values) {
     );
     match response {
         server_prot::response::Response::GET_DEF(Ok(locs)) => {
-            if json_flags.json || json_flags.pretty {
+            if json || pretty {
                 let json = match locs.as_slice() {
                     [loc] => serde_json::Value::Object(
                         error_utils::deprecated_json_props_of_loc(strip_root.as_deref(), loc)
@@ -127,7 +112,7 @@ fn main(args: &arg_spec::Values) {
                             .collect(),
                     ),
                 };
-                flow_hh_json::print_json_endline(json_flags.pretty, &json);
+                flow_hh_json::print_json_endline(pretty, &json);
             } else {
                 let from = flow_event_logger::get_from_i_am_a_clown();
                 if from.as_deref() == Some("vim") || from.as_deref() == Some("emacs") {
@@ -151,8 +136,8 @@ fn main(args: &arg_spec::Values) {
             }
         }
         server_prot::response::Response::GET_DEF(Err(error)) => {
-            if json_flags.json || json_flags.pretty {
-                flow_hh_json::print_json_endline(json_flags.pretty, &json!({ "error": error }));
+            if json || pretty {
+                flow_hh_json::print_json_endline(pretty, &json!({ "error": error }));
             } else {
                 let file_str = match input.filename_of_file_input() {
                     "-" => "-".to_string(),
@@ -173,6 +158,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

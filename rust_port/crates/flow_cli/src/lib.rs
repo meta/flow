@@ -246,18 +246,13 @@ pub(crate) fn check_entry_point() {
 
 fn explicit_commands() -> Vec<flow_command_spec::Command> {
     vec![
-        autocomplete_command::command(),
         foreground_check_commands::full_check_command(),
         foreground_check_commands::focus_check_command(),
         check_contents_command::command(),
-        force_recheck_command::command(),
-        get_def_command::command(),
         lsp_command::command(),
-        ls_command::command(),
         server_command::command(),
         start_command::command(),
         stop_command::command(),
-        type_at_pos_command::command(),
     ]
 }
 
@@ -285,6 +280,7 @@ fn clap_commands() -> Vec<ClapCommand> {
         agent_helper_command::command(),
         apply_code_action_command::command(),
         ast_command::command(),
+        autocomplete_command::command(),
         autofix_command::command(),
         batch_coverage_command::command(),
         codemod_command::command(),
@@ -295,13 +291,17 @@ fn clap_commands() -> Vec<ClapCommand> {
         dump_types_command::command(),
         env_builder_debug_command::command(),
         find_module_command::command(),
+        force_recheck_command::command(),
+        get_def_command::command(),
         glean_command::command(),
         graph_command::command(),
         init_command::command(),
         inlay_hint_command::command(),
+        ls_command::command(),
         query_command::command(),
         save_state_command::command(),
         shell_complete_command::command(),
+        type_at_pos_command::command(),
         type_of_name_command::command(),
         version_command::command(),
     ];

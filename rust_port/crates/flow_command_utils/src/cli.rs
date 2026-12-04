@@ -20,6 +20,7 @@ use flow_common::verbose::Verbose;
 use flow_common_exit::FlowExitStatus;
 use flow_config::LazyMode;
 use flow_hh_logger::Level as LogLevel;
+use flow_server_utils::file_input::FileInput;
 
 use crate::BaseFlags;
 use crate::CodemodParams;
@@ -32,8 +33,11 @@ use crate::OnMismatchBehavior;
 use crate::OptionsFlags;
 use crate::SavedStateFlags;
 use crate::apply_from_value;
+use crate::convert_input_pos;
 use crate::die_bad_args;
 use crate::exe_name;
+use crate::expand_path;
+use crate::get_file_from_filename_or_stdin;
 use crate::list_of_string_arg;
 use crate::maybe_run_in_cgroup_bool;
 
@@ -329,6 +333,32 @@ pub fn parse_non_negative_i32(s: &str) -> Result<i32, String> {
         return Err(format!("expected a non-negative integer, got {s:?}"));
     }
     Ok(value)
+}
+
+pub fn parse_location_with_optional_filename_for_cmd(
+    cmd_name: &str,
+    usage: &str,
+    path: Option<&str>,
+    args: &[String],
+) -> (FileInput, i32, i32) {
+    let exit = || -> ! {
+        flow_common_exit::exit(FlowExitStatus::CommandlineUsageError, Some(usage));
+    };
+    let (file, line, column) = match args {
+        [file, line, column] => (FileInput::FileName(expand_path(file)), line, column),
+        [line, column] => (
+            get_file_from_filename_or_stdin(cmd_name, None, path),
+            line,
+            column,
+        ),
+        _ => exit(),
+    };
+    let (line, column) = match (line.parse::<i32>(), column.parse::<i32>()) {
+        (Ok(line), Ok(column)) => (line, column),
+        _ => exit(),
+    };
+    let (line, column) = convert_input_pos(line, column);
+    (file, line, column)
 }
 
 #[derive(Args, Clone, Debug)]

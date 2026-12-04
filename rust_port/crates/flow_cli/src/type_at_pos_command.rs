@@ -11,67 +11,76 @@
 
 use std::path::Path;
 
-use flow_command_spec::arg_spec;
+use clap::CommandFactory;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::VerboseFlagsArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
+use flow_command_utils::cli::parse_location_with_optional_filename_for_cmd;
 use flow_common_errors::error_utils;
 use flow_parser::loc_sig::LocSig;
 use flow_server_env::server_prot;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "type-at-pos",
-        "Shows the type at a given file and position",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} type-at-pos [OPTION]... [FILE] LINE COLUMN\n\ne.g. {exe_name} type-at-pos foo.js 12 3\nor   {exe_name} type-at-pos 12 3 < foo.js\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_verbose_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-            "--expand-json-output",
-            &arg_spec::truthy(),
-            "Includes an expanded version of the returned JSON type (implies --json)",
-            None,
-        )
-        .flag(
-            "--omit-typearg-defaults",
-            &arg_spec::truthy(),
-            "Omit type arguments when defaults exist and match the provided type argument",
-            None,
-        )
-        .flag(
-            "--max-depth",
-            &arg_spec::required(Some(40), arg_spec::int()),
-            "Maximum depth of type (default 40)",
-            None,
-        )
-        .flag(
-            "--verbose-normalizer",
-            &arg_spec::truthy(),
-            "Print verbose info during normalization",
-            None,
-        )
-        .flag(
-            "--debug-print-internal-repr",
-            &arg_spec::truthy(),
-            "Print internal representation of the type for debugging purposes. You should not depend on the output.",
-            None,
-        )
-        // internal flag for regression purposes
-        .flag(
-            "--do_not_use_typed_AST_for_imports",
-            &arg_spec::truthy(),
-            "",
-            None,
-        )
-        .anon("args", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "type-at-pos",
+    about = "Shows the type at a given file and position",
+    after_help = "e.g. flow type-at-pos foo.js 12 3\nor   flow type-at-pos 12 3 < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    verbose: VerboseFlagsArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Includes an expanded version of the returned JSON type (implies --json)
+    #[arg(long = "expand-json-output")]
+    expand_json_output: bool,
+
+    /// Omit type arguments when defaults exist and match the provided type argument
+    #[arg(long = "omit-typearg-defaults")]
+    omit_typearg_defaults: bool,
+
+    /// Maximum depth of type (default 40)
+    #[arg(long = "max-depth", default_value_t = 40)]
+    max_depth: i32,
+
+    /// Print verbose info during normalization
+    #[arg(long = "verbose-normalizer")]
+    verbose_normalizer: bool,
+
+    /// Print internal representation of the type for debugging purposes. You should not depend on the output.
+    #[arg(long = "debug-print-internal-repr")]
+    debug_print_internal_repr: bool,
+
+    // internal flag for regression purposes
+    #[arg(long = "do_not_use_typed_AST_for_imports", hide = true)]
+    do_not_use_typed_ast_for_imports: bool,
+
+    #[arg(value_name = "ARGS")]
+    args: Vec<String>,
 }
 
 pub(crate) fn handle_friendly_result(
@@ -251,50 +260,30 @@ fn handle_error(err: String, json: bool, pretty: bool) {
     }
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let verbose = flow_command_utils::verbose_flags(args);
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let expanded =
-        flow_command_spec::get(args, "--expand-json-output", &arg_spec::truthy()).unwrap();
-    let json = json_flags.json || json_flags.pretty || expanded;
-    let omit_targ_defaults =
-        flow_command_spec::get(args, "--omit-typearg-defaults", &arg_spec::truthy()).unwrap();
-    let max_depth = flow_command_spec::get(
-        args,
-        "--max-depth",
-        &arg_spec::required(Some(40), arg_spec::int()),
-    )
-    .unwrap();
-    let verbose_normalizer =
-        flow_command_spec::get(args, "--verbose-normalizer", &arg_spec::truthy()).unwrap();
-    let debug_print_internal_repr =
-        flow_command_spec::get(args, "--debug-print-internal-repr", &arg_spec::truthy()).unwrap();
-    let no_typed_ast_for_imports = flow_command_spec::get(
-        args,
-        "--do_not_use_typed_AST_for_imports",
-        &arg_spec::truthy(),
-    )
-    .unwrap();
-    let raw_args = flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let (connect_flags, json_flag, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let verbose = args.verbose.into_verbose();
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let expanded = args.expand_json_output;
+    let json = json_flag || pretty || expanded;
+    let omit_targ_defaults = args.omit_typearg_defaults;
+    let max_depth = args.max_depth;
+    let verbose_normalizer = args.verbose_normalizer;
+    let debug_print_internal_repr = args.debug_print_internal_repr;
+    let no_typed_ast_for_imports = args.do_not_use_typed_ast_for_imports;
+    let raw_args = args.args;
 
-    let cmd = flow_command_spec::command(spec(), |_| {});
-    let (file, line, column) =
-        flow_command_utils::parse_location_with_optional_filename(&cmd, path.as_deref(), &raw_args);
+    let usage = Args::command().render_usage().to_string();
+    let (file, line, column) = parse_location_with_optional_filename_for_cmd(
+        "type-at-pos",
+        &usage,
+        path.as_deref(),
+        &raw_args,
+    );
     let root = flow_command_utils::find_a_root(
         &base_flags.flowconfig_name,
         root_arg.as_deref(),
@@ -326,9 +315,7 @@ fn main(args: &arg_spec::Values) {
         &request,
     );
     match response {
-        server_prot::response::Response::INFER_TYPE(Err(err)) => {
-            handle_error(err, json, json_flags.pretty)
-        }
+        server_prot::response::Response::INFER_TYPE(Err(err)) => handle_error(err, json, pretty),
         server_prot::response::Response::INFER_TYPE(Ok(response)) => {
             let file_contents = file.content_of_file_input().ok();
             let strip_root_string = strip_root
@@ -336,7 +323,7 @@ fn main(args: &arg_spec::Values) {
                 .map(|root| root.to_string_lossy().to_string());
             handle_response(
                 file_contents,
-                json_flags.pretty,
+                pretty,
                 strip_root_string.as_deref(),
                 response,
             );
@@ -347,6 +334,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

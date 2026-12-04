@@ -5,61 +5,71 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::CommandFactory;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_lsp::lsp_fmt;
 use flow_server_env::flow_lsp_conversions;
 use flow_server_env::server_prot;
 use flow_services_autocomplete::autocomplete_sigil;
 
-fn lsp_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--lsp",
-        &arg_spec::truthy(),
-        "Output results as LSP responses",
-        None,
-    )
-}
-
 // ***********************************************************************
 // flow autocomplete command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_utils::add_base_flags(flow_command_spec::Spec::new(
-        "autocomplete",
-        "Queries autocompletion information",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} autocomplete [OPTION] [FILE] [LINE COLUMN]...\n\nQueries autocompletion information.\n\nIf line and column is specified, then the magic autocomplete token is\nautomatically inserted at the specified position.\n\nExample usage:\n\t{exe_name} autocomplete < foo.js\n\t{exe_name} autocomplete path/to/foo.js < foo.js\n\t{exe_name} autocomplete 12 35 < foo.js\n"
-        ),
-    ));
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    let spec = lsp_flag(spec);
-    spec.flag(
-        "--imports",
-        &arg_spec::truthy(),
-        "Include suggestions that can be imported from other files",
-        None,
-    )
-    .flag(
-        "--imports-ranked-usage",
-        &arg_spec::truthy(),
-        // experimental: rank imports by usage
-        "",
-        None,
-    )
-    .flag(
-        "--show-ranking-info",
-        &arg_spec::truthy(),
-        "Show internal ranking info (for debugging)",
-        None,
-    )
-    .anon("args", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "autocomplete",
+    about = "Queries autocompletion information",
+    after_help = "\
+If line and column is specified, then the magic autocomplete token is
+automatically inserted at the specified position.
+
+Example usage:
+\tflow autocomplete < foo.js
+\tflow autocomplete path/to/foo.js < foo.js
+\tflow autocomplete 12 35 < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Output results as LSP responses
+    #[arg(long)]
+    lsp: bool,
+
+    /// Include suggestions that can be imported from other files
+    #[arg(long)]
+    imports: bool,
+
+    // experimental: rank imports by usage
+    #[arg(long = "imports-ranked-usage", hide = true)]
+    imports_ranked_usage: bool,
+
+    /// Show internal ranking info (for debugging)
+    #[arg(long = "show-ranking-info")]
+    show_ranking_info: bool,
+
+    #[arg(value_name = "ARGS")]
+    args: Vec<String>,
 }
 
 // legacy editor integrations inserted the "AUTO332" token themselves. modern ones give us the
@@ -81,22 +91,20 @@ fn extract_cursor(
 }
 
 fn file_input_from_stdin(filename: Option<&str>) -> flow_server_utils::file_input::FileInput {
-    flow_command_utils::get_file_from_filename_or_stdin(spec().name.as_str(), None, filename)
+    flow_command_utils::get_file_from_filename_or_stdin("autocomplete", None, filename)
 }
 
-fn parse_args(
-    args: Option<Vec<String>>,
-) -> (flow_server_utils::file_input::FileInput, Option<(i32, i32)>) {
-    match args.as_deref() {
-        None | Some([]) => {
+fn parse_args(args: &[String]) -> (flow_server_utils::file_input::FileInput, Option<(i32, i32)>) {
+    match args {
+        [] => {
             let input = file_input_from_stdin(None);
             extract_cursor(input)
         }
-        Some([filename]) => {
+        [filename] => {
             let input = file_input_from_stdin(Some(filename.as_str()));
             extract_cursor(input)
         }
-        Some([line, column]) => {
+        [line, column] => {
             let cursor = flow_command_utils::convert_input_pos(
                 line.parse().expect("invalid line"),
                 column.parse().expect("invalid column"),
@@ -104,7 +112,7 @@ fn parse_args(
             let input = file_input_from_stdin(None);
             (input, Some(cursor))
         }
-        Some([filename, line, column]) => {
+        [filename, line, column] => {
             let cursor = flow_command_utils::convert_input_pos(
                 line.parse().expect("invalid line"),
                 column.parse().expect("invalid column"),
@@ -113,10 +121,7 @@ fn parse_args(
             (input, Some(cursor))
         }
         _ => {
-            eprintln!(
-                "{}",
-                flow_command_spec::command(spec(), |_| {}).string_of_usage()
-            );
+            eprintln!("{}", Args::command().render_usage());
             flow_common_exit_status::exit(
                 flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
             );
@@ -157,29 +162,19 @@ fn autocomplete_response_to_json(
     }
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let lsp = flow_command_spec::get(args, "--lsp", &arg_spec::truthy()).unwrap();
-    let imports = flow_command_spec::get(args, "--imports", &arg_spec::truthy()).unwrap();
-    let imports_ranked_usage =
-        flow_command_spec::get(args, "--imports-ranked-usage", &arg_spec::truthy()).unwrap();
-    let show_ranking_info =
-        flow_command_spec::get(args, "--show-ranking-info", &arg_spec::truthy()).unwrap();
-    let raw_args =
-        flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string())).unwrap();
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let (connect_flags, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let lsp = args.lsp;
+    let imports = args.imports;
+    let imports_ranked_usage = args.imports_ranked_usage;
+    let show_ranking_info = args.show_ranking_info;
+    let raw_args = args.args;
 
-    let (input, cursor_opt) = parse_args(raw_args);
+    let (input, cursor_opt) = parse_args(&raw_args);
     let root = flow_command_utils::guess_root(
         &base_flags.flowconfig_name,
         match root_arg.as_deref() {
@@ -190,9 +185,9 @@ fn main(args: &arg_spec::Values) {
     let strip_root = if strip_root { Some(root.clone()) } else { None };
     match cursor_opt {
         None => {
-            if json_flags.json || json_flags.pretty {
+            if json || pretty {
                 let value = serde_json::json!({ "result": [] });
-                flow_hh_json::print_json_endline(json_flags.pretty, &value);
+                flow_hh_json::print_json_endline(pretty, &value);
             }
         }
         Some(cursor) => {
@@ -236,9 +231,9 @@ fn main(args: &arg_spec::Values) {
                                 flow_hh_json::print_json_endline(true, &json_value);
                             }
                         }
-                    } else if json_flags.json || json_flags.pretty {
+                    } else if json || pretty {
                         let value = autocomplete_response_to_json(&strip_root, &result);
-                        flow_hh_json::print_json_endline(json_flags.pretty, &value);
+                        flow_hh_json::print_json_endline(pretty, &value);
                     } else {
                         match result {
                             Err(error) => eprintln!("Error: {}", error),
@@ -262,6 +257,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }
