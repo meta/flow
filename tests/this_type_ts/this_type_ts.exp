@@ -14,6 +14,23 @@ Unexpected use of `this` type. [illegal-this]
                                    ^^^^
 
 
+Error ------------------------------------------------------------------------- declare_class_tparam_bound_flow.js:13:29
+
+Cannot assign `fx` to `fy` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   declare_class_tparam_bound_flow.js:13:29
+   13| const fy: FA<number>['m'] = fx; // ERROR
+                                   ^^
+
+References:
+   declare_class_tparam_bound_flow.js:13:14
+   13| const fy: FA<number>['m'] = fx; // ERROR
+                    ^^^^^^ [1]
+   declare_class_tparam_bound_flow.js:12:22
+   12| declare const fx: FA<string>['m'];
+                            ^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------- declare_class_tparam_bound_import.ts:13:12
 
 Cannot call `sub.config` because in type argument `C`: object literal [1] is incompatible with `Config<Sub>` [2]. For
@@ -33,6 +50,40 @@ References:
    declare_class_tparam_bound.d.ts:19:22
    19| export declare class Sub extends Node { sub: string; }
                             ^^^ [4]
+
+
+Error ----------------------------------------------------------------------- declare_class_tparam_bound_import.ts:31:10
+
+Cannot return `rigid<...>(...)` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   declare_class_tparam_bound_import.ts:31:10
+   31|   return rigid<number>(1); // ERROR
+                ^^^^^^^^^^^^^^^^
+
+References:
+   declare_class_tparam_bound_import.ts:30:37
+   30| function rigid<V>(v: V): <T extends V>(x: T) => T {
+                                           ^ [1]
+   declare_class_tparam_bound_import.ts:31:16
+   31|   return rigid<number>(1); // ERROR
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- declare_class_tparam_bound_import.ts:35:54
+
+Cannot assign `written` to `writtenNumber` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   declare_class_tparam_bound_import.ts:35:54
+   35| const writtenNumber: <U extends number>(u: U) => U = written; // ERROR
+                                                            ^^^^^^^
+
+References:
+   declare_class_tparam_bound_import.ts:35:33
+   35| const writtenNumber: <U extends number>(u: U) => U = written; // ERROR
+                                       ^^^^^^ [1]
+   declare_class_tparam_bound_import.ts:34:35
+   34| declare const written: <U extends string>(u: U) => U;
+                                         ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------- declare_class_tparam_bound_same_file.ts:20:12
@@ -158,4 +209,4 @@ References:
 
 
 
-Found 10 errors
+Found 13 errors

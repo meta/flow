@@ -3582,6 +3582,34 @@ pub fn mk_tparams<'cx>(
     )
 }
 
+/// Whether two polymorphic types are instantiations of one TypeScript declaration: they bind the
+/// same declared type parameters, and neither mentions a type parameter of an enclosing scope, as
+/// the declaration itself does inside that scope. TypeScript relates such instantiations with their
+/// type parameters erased, so their bounds are not compared.
+pub fn instantiations_of_one_ts_declaration<'cx>(
+    cx: &mut Context<'cx>,
+    t1: &Type,
+    t2: &Type,
+) -> bool {
+    let (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) = (t1.deref(), t2.deref()) else {
+        return false;
+    };
+    let (DefTInner::PolyT(poly1), DefTInner::PolyT(poly2)) = (d1.deref(), d2.deref()) else {
+        return false;
+    };
+    poly1
+        .strictness_kind
+        .join(poly2.strictness_kind)
+        .is_typescript_loose()
+        && poly1.tparams_loc == poly2.tparams_loc
+        && poly1.tparams.len() == poly2.tparams.len()
+        && (poly1.tparams.iter())
+            .zip(poly2.tparams.iter())
+            .all(|(tparam1, tparam2)| tparam1.reason.loc() == tparam2.reason.loc())
+        && crate::type_subst::free_var_finder(cx, None, t1).is_empty()
+        && crate::type_subst::free_var_finder(cx, None, t2).is_empty()
+}
+
 pub fn poly_minimum_arity(tparams: &Vec1<TypeParam>) -> usize {
     tparams
         .iter()

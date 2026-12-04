@@ -19,4 +19,7 @@ declare const sub: Sub;
 sub.config({ node: sub }); // OK
 sub.config({ node: node }); // ERROR
 
+declare const omitted: Omit<Sub, 'sub'>;
+const asNode: Node = omitted; // OK
+
 export {};

@@ -17,3 +17,6 @@ export declare class Node extends Base {
 }
 
 export declare class Sub extends Node { sub: string; }
+
+export declare class Box<T> { m<U extends T>(u: U): U; }
+export type Fn<T> = <U extends T>(u: U) => U;

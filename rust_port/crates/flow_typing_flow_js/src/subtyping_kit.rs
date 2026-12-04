@@ -5305,7 +5305,8 @@ pub fn rec_sub_t<'cx>(
             //
             // bi[ai, ..., a_(i-1)] <: bi'[ai'/ai, ..., a_(i-1)'/a_(i-1)]
             //
-            // where ai is a GenericT
+            // where ai is a GenericT. Instantiations of one TypeScript declaration skip this
+            // premise.
             let (map1, generics) = flow_js_utils::mk_tparams(cx, params1);
             let map2 = params2.iter().zip(generics).fold(
                 flow_data_structure_wrapper::ord_map::FlowOrdMap::new(),
@@ -5314,31 +5315,34 @@ pub fn rec_sub_t<'cx>(
                     map
                 },
             );
+            let relate_bounds = !flow_js_utils::instantiations_of_one_ts_declaration(cx, l, u);
             for (param1, param2) in params1.iter().zip(params2.iter()) {
-                let bound1 = flow_typing_flow_common::type_subst::subst(
-                    cx,
-                    Some(use_op.dupe()),
-                    true,
-                    false,
-                    flow_typing_flow_common::type_subst::Purpose::Normal,
-                    &map1,
-                    param1.bound.dupe(),
-                );
-                let bound2 = flow_typing_flow_common::type_subst::subst(
-                    cx,
-                    Some(use_op.dupe()),
-                    true,
-                    false,
-                    flow_typing_flow_common::type_subst::Purpose::Normal,
-                    &map2,
-                    param2.bound.dupe(),
-                );
-                FlowJs::rec_flow_with_env(
-                    cx, env,
-                    trace,
-                    &bound2,
-                    &UseT::new(UseT(use_op.dupe(), bound1.dupe())),
-                )?;
+                if relate_bounds {
+                    let bound1 = flow_typing_flow_common::type_subst::subst(
+                        cx,
+                        Some(use_op.dupe()),
+                        true,
+                        false,
+                        flow_typing_flow_common::type_subst::Purpose::Normal,
+                        &map1,
+                        param1.bound.dupe(),
+                    );
+                    let bound2 = flow_typing_flow_common::type_subst::subst(
+                        cx,
+                        Some(use_op.dupe()),
+                        true,
+                        false,
+                        flow_typing_flow_common::type_subst::Purpose::Normal,
+                        &map2,
+                        param2.bound.dupe(),
+                    );
+                    FlowJs::rec_flow_with_env(
+                        cx, env,
+                        trace,
+                        &bound2,
+                        &UseT::new(UseT(use_op.dupe(), bound1.dupe())),
+                    )?;
+                }
                 if param1.is_const != param2.is_const {
                     flow_js_utils::add_output_with_env(
                         cx,env,
