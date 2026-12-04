@@ -304,8 +304,8 @@ References:
    object_groupby.js:7:13
       7|   result as {single: Array<string>, other: Array<string>}; // ERROR
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1591:5
-   1591|     [P in K]: T;
+   <BUILTINS>/lib.es5.js:1598:5
+   1598|     [P in K]: T;
              ^^^^^^^^^^^ [3]
 
 
