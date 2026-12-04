@@ -21,12 +21,12 @@
 //!
 //! Any other intersection evaluates to itself.
 
-use std::collections::VecDeque;
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
-use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
@@ -34,10 +34,13 @@ use flow_typing_errors::error_message::EInvalidExactObjectIntersectionData;
 use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::tvar_visitors;
+use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::type_app_expansion::Bound;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
@@ -88,10 +91,10 @@ impl<'a> Normalizer<'a> {
         t: &Type,
         mut concretize: impl FnMut(&mut Context<'cx>, &Reason, &Type) -> Result<Vec<Type>, E>,
     ) -> Result<Normalization, E> {
-        let TypeInner::IntersectionT(_, rep) = t.deref() else {
+        let TypeInner::IntersectionT(reason, rep) = t.deref() else {
             return Ok(Normalization::Unchanged);
         };
-        let Some(members) = concretize_members(rep.members_iter().duped(), |member| {
+        let Some(members) = concretize_members(cx, self.env, reason, rep, |cx, member| {
             concretize(cx, self.reason, member)
         })?
         else {
@@ -104,25 +107,124 @@ impl<'a> Normalizer<'a> {
     }
 }
 
-fn concretize_members<E>(
-    members: impl IntoIterator<Item = Type>,
-    mut concretize: impl FnMut(&Type) -> Result<Vec<Type>, E>,
+#[derive(Clone, Dupe)]
+struct InterRepByPtr(inter_rep::InterRep);
+
+impl PartialEq for InterRepByPtr {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(&other.0)
+    }
+}
+
+impl Eq for InterRepByPtr {}
+
+impl std::hash::Hash for InterRepByPtr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.ptr_id().hash(state);
+    }
+}
+
+fn unwrap_annot(mut t: &Type) -> &Type {
+    while let TypeInner::AnnotT(_, inner, _) = t.deref() {
+        t = inner;
+    }
+    t
+}
+
+fn concretize_members<'cx, E>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    root_reason: &Reason,
+    root_rep: &inter_rep::InterRep,
+    mut concretize: impl FnMut(&mut Context<'cx>, &Type) -> Result<Vec<Type>, E>,
 ) -> Result<Option<Vec<Type>>, E> {
-    let mut todo: VecDeque<Type> = members.into_iter().collect();
+    enum Step {
+        Member(Type, FlowJsEnv),
+        Exit(InterRepByPtr, Option<ALoc>),
+    }
+
+    let limit = cx.type_expansion_recursion_limit();
+    let mut active_ptrs = HashSet::new();
+    let mut done_ptrs = HashSet::new();
+    let mut active_locs: HashMap<ALoc, i32> = HashMap::new();
+    let mut stack = Vec::new();
     let mut result = Vec::new();
-    while let Some(member) = todo.pop_front() {
-        let concrete = concretize(&member)?;
-        let [concrete] = concrete.as_slice() else {
-            return Ok(None);
-        };
-        match concrete.deref() {
-            TypeInner::IntersectionT(_, rep) => {
-                let nested: Vec<Type> = rep.members_iter().duped().collect();
-                for nested in nested.into_iter().rev() {
-                    todo.push_front(nested);
+
+    let root_key = InterRepByPtr(root_rep.dupe());
+    let root_loc = root_reason.def_loc().dupe();
+    active_ptrs.insert(root_key.dupe());
+    active_locs.insert(root_loc.dupe(), 1);
+    stack.push(Step::Exit(root_key, Some(root_loc)));
+    let root_members: Vec<Type> = root_rep.members_iter().map(Dupe::dupe).collect();
+    for member in root_members.into_iter().rev() {
+        stack.push(Step::Member(member, env.dupe()));
+    }
+
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Exit(key, loc) => {
+                active_ptrs.remove(&key);
+                done_ptrs.insert(key);
+                if let Some(loc) = loc
+                    && let Some(count) = active_locs.get_mut(&loc)
+                {
+                    *count -= 1;
+                    if *count == 0 {
+                        active_locs.remove(&loc);
+                    }
                 }
             }
-            _ => result.push(concrete.dupe()),
+            Step::Member(member, step_env) => {
+                let (next_env, guarded_type_app) = match unwrap_annot(&member).deref() {
+                    TypeInner::TypeAppT(deref!(TypeAppTData { type_, targs, .. })) => {
+                        let Some(next_env) = type_app_expansion::push_unless_loop(
+                            cx,
+                            &step_env,
+                            Bound::Lower,
+                            type_,
+                            targs,
+                        ) else {
+                            return Ok(None);
+                        };
+                        (next_env, true)
+                    }
+                    _ => (step_env, false),
+                };
+                let concrete = concretize(cx, &member)?;
+                let [concrete] = concrete.as_slice() else {
+                    return Ok(None);
+                };
+                match concrete.deref() {
+                    TypeInner::IntersectionT(nested_reason, nested_rep) => {
+                        let nested_key = InterRepByPtr(nested_rep.dupe());
+                        if done_ptrs.contains(&nested_key) {
+                            continue;
+                        }
+                        if active_ptrs.contains(&nested_key) {
+                            return Ok(None);
+                        }
+                        let exit_loc = if guarded_type_app {
+                            None
+                        } else {
+                            let nested_loc = nested_reason.def_loc().dupe();
+                            let count = active_locs.get(&nested_loc).copied().unwrap_or(0);
+                            if count >= limit {
+                                return Ok(None);
+                            }
+                            active_locs.insert(nested_loc.dupe(), count + 1);
+                            Some(nested_loc)
+                        };
+                        active_ptrs.insert(nested_key.dupe());
+                        stack.push(Step::Exit(nested_key, exit_loc));
+                        let nested_members: Vec<Type> =
+                            nested_rep.members_iter().map(Dupe::dupe).collect();
+                        for nested in nested_members.into_iter().rev() {
+                            stack.push(Step::Member(nested, next_env.dupe()));
+                        }
+                    }
+                    _ => result.push(concrete.dupe()),
+                }
+            }
         }
     }
     Ok(Some(result))

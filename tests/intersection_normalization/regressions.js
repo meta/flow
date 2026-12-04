@@ -89,3 +89,24 @@ interface Enableable {
 }
 declare const MergedCtor: Class<Enableable & interface {constructor(x: number): void}>;
 new MergedCtor(1);
+
+import {
+  selfKeyedProp,
+  mutualKeyedProp,
+  nestedSelfKeyedProp,
+  growingExport,
+} from './cyclic_keys';
+selfKeyedProp as string; // ERROR
+mutualKeyedProp as string; // ERROR
+nestedSelfKeyedProp as string; // ERROR
+growingExport as string;
+
+type Merge<A, B> = A & B;
+type M1 = Merge<{a: number, ...}, {b: string, ...}>;
+type M2 = Merge<M1, {c: boolean, ...}>;
+type M3 = Merge<M2, {d: number, ...}>;
+type M4 = Merge<M3, {e: string, ...}>;
+declare const m5: M4 & {f: boolean, ...};
+m5.a as number;
+m5.f as boolean;
+m5.a as string; // ERROR

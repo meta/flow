@@ -828,7 +828,7 @@ pub fn elab_t<'cx>(
             TypeInner::EvalT {
                 type_: inner_t,
                 defer_use_t,
-                ..
+                id,
             },
             _,
         ) => {
@@ -841,6 +841,9 @@ pub fn elab_t<'cx>(
                     let TypeInner::IntersectionT(_, _) = inner_t.deref() else {
                         return elab_t(cx, None, inner_t.dupe(), op);
                     };
+                    if !cx.enter_annot_normalize_intersection(id.dupe()) {
+                        return elab_t(cx, Some(seen), inner_t.dupe(), op);
+                    }
                     let result = Normalizer::new(&FlowJsEnv::entry(), &reason).normalize(
                         cx,
                         inner_t,
@@ -858,6 +861,7 @@ pub fn elab_t<'cx>(
                             Ok::<Vec<Type>, Infallible>(collector.collect_to_vec())
                         },
                     );
+                    cx.leave_annot_normalize_intersection(id);
                     let result = match result {
                         Ok(result) => result,
                         Err(never) => match never {},

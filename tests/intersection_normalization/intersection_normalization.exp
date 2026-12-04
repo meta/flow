@@ -1,3 +1,27 @@
+Error ---------------------------------------------------------------------------------------------- cyclic_keys.js:1:18
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   1| type SelfKeyed = {[K in keyof SelfKeyed & string]: number};
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cyclic_keys.js:6:16
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   6| type MutualB = {[K in keyof MutualA & string]: number};
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cyclic_keys.js:10:24
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   10| type NestedSelfKeyed = {[K in (keyof NestedSelfKeyed & string) & 'a']: number};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error ----------------------------------------------------------------------------------------------- regressions.js:5:6
 
 Cannot assign `'changed'` to `dict.key` because property `key` is not writable. [cannot-write]
@@ -166,6 +190,75 @@ References:
    regressions.js:83:27
    83| type ExactAndTypeScript = {shared: string} & ImportedTypeScriptMember;
                                  ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- regressions.js:99:1
+
+Cannot cast `selfKeyedProp` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   regressions.js:99:1
+   99| selfKeyedProp as string; // ERROR
+       ^^^^^^^^^^^^^
+
+References:
+   cyclic_keys.js:1:52
+    1| type SelfKeyed = {[K in keyof SelfKeyed & string]: number};
+                                                          ^^^^^^ [1]
+   regressions.js:99:18
+   99| selfKeyedProp as string; // ERROR
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- regressions.js:100:1
+
+Cannot cast `mutualKeyedProp` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   regressions.js:100:1
+   100| mutualKeyedProp as string; // ERROR
+        ^^^^^^^^^^^^^^^
+
+References:
+   cyclic_keys.js:5:48
+     5| type MutualA = {[K in keyof MutualB & string]: number};
+                                                       ^^^^^^ [1]
+   regressions.js:100:20
+   100| mutualKeyedProp as string; // ERROR
+                           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- regressions.js:101:1
+
+Cannot cast `nestedSelfKeyedProp` to `string` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   regressions.js:101:1
+   101| nestedSelfKeyedProp as string; // ERROR
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   cyclic_keys.js:10:72
+    10| type NestedSelfKeyed = {[K in (keyof NestedSelfKeyed & string) & 'a']: number};
+                                                                               ^^^^^^ [1]
+   regressions.js:101:24
+   101| nestedSelfKeyedProp as string; // ERROR
+                               ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- regressions.js:112:1
+
+Cannot cast `m5.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   regressions.js:112:1
+   112| m5.a as string; // ERROR
+        ^^^^
+
+References:
+   regressions.js:105:21
+   105| type M1 = Merge<{a: number, ...}, {b: string, ...}>;
+                            ^^^^^^ [1]
+   regressions.js:112:9
+   112| m5.a as string; // ERROR
+                ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:13:1
@@ -421,4 +514,4 @@ References:
 
 
 
-Found 26 errors
+Found 33 errors

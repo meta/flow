@@ -9864,6 +9864,10 @@ pub mod inter_rep {
             Rc::ptr_eq(&self.0, &other.0)
         }
 
+        pub fn ptr_id(&self) -> usize {
+            Rc::as_ptr(&self.0) as usize
+        }
+
         /// members in declaration order (as iterator)
         pub fn members_iter(&self) -> impl Iterator<Item = &Type> {
             std::iter::once(&self.0.t0)

@@ -447,6 +447,7 @@ pub struct ComponentT {
     delayed_forcing_tvars: FlowOrdSet<i32>,
     post_component_tvar_forcing_states: FlowVector<ForcingState<Cx>>,
     active_tvar_forcing_states: Vec<ForcingState<Cx>>,
+    active_annot_normalize_intersections: HashSet<type_::eval::Id>,
     /// Root ids of tvars whose every reachable tvar is resolved or already forced, so forcing
     /// them again is a no-op.
     fully_forced_tvars: IntHashSet<i32>,
@@ -1119,6 +1120,7 @@ fn make_ccx() -> ComponentT {
         delayed_forcing_tvars: CACHED_ORD_SET.with(|c| c.clone()),
         post_component_tvar_forcing_states: FlowVector::new(),
         active_tvar_forcing_states: Vec::new(),
+        active_annot_normalize_intersections: HashSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         post_inference_polarity_checks: Vec::new(),
         post_inference_validation_flows: VecDeque::new(),
@@ -3449,6 +3451,18 @@ impl<'a> Context<'a> {
         let t = s.force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
         self.ccx_mut().active_tvar_forcing_states.truncate(len);
         t
+    }
+
+    pub fn enter_annot_normalize_intersection(&mut self, id: type_::eval::Id) -> bool {
+        self.ccx_mut()
+            .active_annot_normalize_intersections
+            .insert(id)
+    }
+
+    pub fn leave_annot_normalize_intersection(&mut self, id: &type_::eval::Id) {
+        self.ccx_mut()
+            .active_annot_normalize_intersections
+            .remove(id);
     }
 
     pub fn try_force_fully_resolved_tvar(
