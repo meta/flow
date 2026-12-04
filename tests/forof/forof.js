@@ -79,3 +79,13 @@ for (var x5 of funky()) {
   x5 as boolean; // error
   x5 as string; //error
 }
+
+declare const notIterable: {p: number};
+for (const x6 of notIterable) { // error
+  if (x6 === 1) {} // ok, `x6` is `any` after the error
+}
+
+declare const maybeArrays: ?{arr: Array<number>};
+for (const x7 of maybeArrays.arr) { // error
+  x7 as string; // ok, the failed read makes `x7` `any`
+}

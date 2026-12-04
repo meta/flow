@@ -34,7 +34,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- forof.js:24:17
 
-`string` [1], a primitive, cannot be used as a subtype of `Iterable<empty, unknown, empty>` [2]. You can wrap it in
+`string` [1], a primitive, cannot be used as a subtype of `Iterable<string, unknown, empty>` [2]. You can wrap it in
 `new String(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
    forof.js:24:17
@@ -169,6 +169,52 @@ References:
                ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- forof.js:84:18
+
+Property `[iterator]` is missing in `{p: number}` [1] but exists in
+`{[iterator](this: Iterable<any, unknown, empty>): Iterator<any, unknown, empty>, ...}` [2]. [incompatible-type]
+
+   forof.js:84:18
+    84| for (const x6 of notIterable) { // error
+                         ^^^^^^^^^^^
+
+References:
+   forof.js:83:28
+    83| declare const notIterable: {p: number};
+                                   ^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- forof.js:89:30
+
+Cannot get `maybeArrays.arr` because property `arr` is missing in `null` [1]. [incompatible-use]
+
+   forof.js:89:30
+   89| for (const x7 of maybeArrays.arr) { // error
+                                    ^^^
+
+References:
+   forof.js:88:28
+   88| declare const maybeArrays: ?{arr: Array<number>};
+                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- forof.js:89:30
+
+Cannot get `maybeArrays.arr` because property `arr` is missing in `undefined` [1]. [incompatible-use]
+
+   forof.js:89:30
+   89| for (const x7 of maybeArrays.arr) { // error
+                                    ^^^
+
+References:
+   forof.js:88:28
+   88| declare const maybeArrays: ?{arr: Array<number>};
+                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------------------------- scope.js:2:17
 
 Cannot use variable `x` [1] because the declaration either comes later or was skipped. [reference-before-declaration]
@@ -184,4 +230,4 @@ References:
 
 
 
-Found 11 errors
+Found 14 errors

@@ -1097,6 +1097,34 @@ pub fn empty_array_element<'cx>(
     walk::solve_empty_array_element(cx, env, reason, t)
 }
 
+/// The bounds the walk records for a marker: the types it must be a supertype of or equal to, in
+/// the order the walk met them.
+pub struct MarkerBounds {
+    pub lower: Vec<Type>,
+    pub exact: Vec<Type>,
+}
+
+impl MarkerBounds {
+    /// The lower bounds a type variable in place of the marker would have: the exact bounds and
+    /// the lower ones.
+    pub fn into_lowers(self) -> impl Iterator<Item = Type> {
+        self.exact.into_iter().chain(self.lower)
+    }
+}
+
+/// The bounds the walk records for each of `n` markers for `l` to be a subtype of `u`, where `mk`
+/// builds `l` and `u` with the markers.
+pub fn bounds_of_subtyping<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    n: usize,
+    mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
+) -> Result<Vec<MarkerBounds>, FlowJsException> {
+    let env = &env.solving_implicit_instantiation();
+    walk::bounds_of_subtyping(cx, env, reason, n, mk)
+}
+
 /// The `TNext` of the iterable `t`, or of the async iterable when `async_`: what walking `t`
 /// against `Iterable<mixed, mixed, N>` says about `N`, or `None` if it says nothing.
 pub fn iterable_next<'cx>(

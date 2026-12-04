@@ -4585,33 +4585,27 @@ pub fn for_of_elemt<'a>(
     reason: Reason,
     await_: bool,
 ) -> Result<Type, JobError> {
-    tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), move |cx, elem_t| {
-        let loc = reason.loc().dupe();
-        // Second and third args here are never relevant to the loop, but they should be as
-        // general as possible to allow iterating over arbitrary generators
-        let targs = if await_ {
-            vec![
-                elem_t.dupe(),
-                placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
-                placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
-            ]
-        } else {
-            vec![
-                elem_t.dupe(),
-                mixed_t::why(reason.dupe()),
-                empty_t::why(reason.dupe()),
-            ]
-        };
-        type_operation_utils::type_assertions::assert_iterable(
-            cx,
-            loc,
-            await_,
-            &type_::unknown_use(),
-            &right_t,
-            &targs,
-        )?;
-        Ok::<(), JobError>(())
-    })
+    // The other type arguments are never relevant to the loop, but they should be as general as
+    // possible to allow iterating over arbitrary generators
+    let [return_t, next_t] = if await_ {
+        [
+            placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
+            placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
+        ]
+    } else {
+        [mixed_t::why(reason.dupe()), empty_t::why(reason.dupe())]
+    };
+    let [elem_t, _, _] = type_operation_utils::type_assertions::assert_iterable(
+        cx,
+        reason.loc().dupe(),
+        await_,
+        &type_::unknown_use(),
+        &right_t,
+        [None, Some(return_t), Some(next_t)],
+    )?;
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+        cx, reason, &elem_t,
+    ))
 }
 
 /// `import X = A.B.C`, whose binding `X` is the entity `A.B.C` (`convert_import_alias`).
@@ -8233,9 +8227,6 @@ fn expression_<'a>(
                 }
                 None => panic!("delegate yield without argument"),
             };
-            let ret_reason = mk_reason(None, reason.loc().dupe());
-            let ret = flow_typing_tvar::mk(cx, ret_reason);
-            let yield_t = flow_typing_tvar::mk(cx, reason.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GeneratorYield {
                 value: match &inner.argument {
                     Some(expr) => {
@@ -8245,17 +8236,21 @@ fn expression_<'a>(
                 },
             }));
             // widen yield with the element type of the delegated-to iterable
-            let targs = vec![yield_t.dupe(), ret.dupe(), next];
-            type_operation_utils::type_assertions::assert_iterable(
+            let [yield_t, ret, _] = type_operation_utils::type_assertions::assert_iterable(
                 cx,
                 loc.dupe(),
                 type_env::in_async_scope(cx),
                 &use_op,
                 &t,
-                &targs,
+                [None, None, Some(next)],
             )?;
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &ret);
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &yield_t);
+            let ret = tvar_resolver::mk_fully_resolved_of_collector(
+                cx,
+                mk_reason(None, reason.loc().dupe()),
+                &ret,
+            );
+            let yield_t =
+                tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &yield_t);
             expression::Expression::new(ExpressionInner::Yield {
                 loc: (loc.dupe(), ret),
                 inner: expression::Yield {

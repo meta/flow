@@ -8238,38 +8238,79 @@ pub(super) fn solve_marker<'cx>(
     reason: &Reason,
     mk: impl FnOnce(&mut Context<'cx>, Type) -> (Type, Type),
 ) -> Result<Option<Type>, FlowJsException> {
+    let mk = |cx: &mut Context<'cx>, markers: &[Type]| mk(cx, markers[0].dupe());
+    let pinned = walk_subtyping(cx, env, reason, 1, true, mk, |cx, bounds, tparam| {
+        let pinned = pin_bounds(cx, env, bounds, tparam, None, reason, &FlowOrdMap::new())?;
+        // A tvar that the marker unifies with stands for what it is resolved to, as in pinning.
+        Ok(pinned.map(|(t, _)| through_tvars(cx, &t).unwrap_or(t)))
+    })?;
+    Ok(pinned.into_iter().next().flatten())
+}
+
+/// The bounds that walking `l` against `u` records for each of `n` markers, where `mk` builds `l`
+/// and `u` with the markers.
+pub(super) fn bounds_of_subtyping<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    n: usize,
+    mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
+) -> Result<Vec<MarkerBounds>, FlowJsException> {
+    walk_subtyping(cx, env, reason, n, false, mk, |_, bounds, _| {
+        Ok(MarkerBounds {
+            lower: types(&bounds.lower).duped().collect(),
+            exact: bounds.exact.clone(),
+        })
+    })
+}
+
+/// Walks `l` against `u`, built by `mk` with `n` markers, each for a type parameter bounded by
+/// `mixed`, and reads the bounds recorded for each marker with `read`. As in `solve_targs`, the
+/// caches are restored after. A `speculative` walk stands for a speculative flow, as the one for the
+/// element of an empty array literal did: a `u` that `l` does not fit gives nothing at all.
+fn walk_subtyping<'cx, R>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    n: usize,
+    speculative: bool,
+    mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
+    mut read: impl FnMut(&mut Context<'cx>, &Bounds, &TypeParam) -> Result<R, FlowJsException>,
+) -> Result<Vec<R>, FlowJsException> {
+    let tparam = TypeParam::new(TypeParamInner {
+        reason: reason.dupe(),
+        name: SubstName::name("T".into()),
+        bound: mixed_t::make(reason.dupe()),
+        polarity: None,
+        default: None,
+        is_this: false,
+        is_const: false,
+        recursive: false,
+    });
+    let tparams = vec![tparam; n];
     let preserve_level = cx.constraint_cache().level_count();
     cx.constraint_cache_mut().push_level();
     let result = cx.run_and_rolled_back_cache(|cx| {
-        let tparam = TypeParam::new(TypeParamInner {
-            reason: reason.dupe(),
-            name: SubstName::name("T".into()),
-            bound: mixed_t::make(reason.dupe()),
-            polarity: None,
-            default: None,
-            is_this: false,
-            is_const: false,
-            recursive: false,
-        });
-        let (name, marker) = mk_marker(cx, &tparam);
-        let (l, u) = mk(cx, marker);
+        let (names, markers): (Vec<SubstName>, Vec<Type>) =
+            tparams.iter().map(|tparam| mk_marker(cx, tparam)).unzip();
+        let (l, u) = mk(cx, &markers);
         let mut walker = Walker::new(
             env,
             preserve_level,
             reason.loc().dupe(),
-            std::iter::once(name.dupe()),
+            names.iter().duped(),
         );
-        walker.tparams.insert(name.dupe(), tparam.dupe());
-        // A `u` that no `l` of this shape fits says nothing, as the flow-based solve failed there.
-        if !walker.fits_open(cx, &l, &u)? {
-            return Ok(None);
+        for (name, tparam) in names.iter().zip(&tparams) {
+            walker.tparams.insert(name.dupe(), tparam.dupe());
+        }
+        if speculative && !walker.fits_open(cx, &l, &u)? {
+            return Ok(Vec::new());
         }
         walker.walk(cx, &l, &u)?;
         walker.walk_deferred(cx)?;
-        let bounds = walker.vars[&name].clone();
-        let pinned = pin_bounds(cx, env, &bounds, &tparam, None, reason, &FlowOrdMap::new())?;
-        // A tvar that the marker unifies with stands for what it is resolved to, as in pinning.
-        Ok(pinned.map(|(t, _)| through_tvars(cx, &t).unwrap_or(t)))
+        (names.iter().zip(&tparams))
+            .map(|(name, tparam)| read(cx, &walker.vars[name], tparam))
+            .collect()
     });
     // Its entries join the enclosing level, as those of `solve_targs` do.
     let cache = cx.constraint_cache_mut();

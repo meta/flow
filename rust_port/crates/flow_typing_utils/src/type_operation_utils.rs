@@ -47,6 +47,7 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js::distribute_union_intersection;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_key::Key;
@@ -2035,6 +2036,8 @@ fn perform_type_cast_with_env<'cx>(
 }
 
 pub mod type_assertions {
+    use flow_typing_type::type_::type_collector::TypeCollector;
+
     use super::*;
 
     fn has_nontrivial_this_param<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
@@ -2423,14 +2426,18 @@ pub mod type_assertions {
         }
     }
 
+    /// Checks that `t` is iterable, or async iterable when `is_async`, with the type arguments
+    /// `targs` of `Iterable`, a `None` standing for one to infer. Returns what each one to infer
+    /// collects: for each member of `t`, the types the walk finds it must be equal to or a
+    /// supertype of for the member to be a subtype of `Iterable<…>`.
     pub fn assert_iterable<'cx>(
         cx: &mut Context<'cx>,
         loc: ALoc,
         is_async: bool,
         use_op: &UseOp,
         t: &Type,
-        targs_to_infer: &[Type],
-    ) -> Result<(), JobError> {
+        targs: [Option<Type>; 3],
+    ) -> Result<[TypeCollector; 3], JobError> {
         let env = &FlowJsEnv::entry();
         let ts = flow_js_utils::flow_js_result_to_job_error(
             FlowJs::possible_concrete_types_for_operators_checking_with_env(
@@ -2440,27 +2447,55 @@ pub mod type_assertions {
                 t,
             ),
         )?;
+        // An `any` member makes each type argument to infer `any` for every member, as unifying it
+        // with the type variables of the flows did.
+        let any_of = |ti: &Type| match ti.deref() {
+            TypeInner::AnyT(reason, _) => Some(type_::any_t::why(
+                type_::AnySource::AnyError(None),
+                reason.dupe(),
+            )),
+            TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
+                Some(flow_js_utils::any_result(ti, reason.dupe()))
+            }
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EnumObjectT { .. }) => {
+                Some(type_::any_t::at(
+                    type_::AnySource::AnyError(None),
+                    loc.dupe(),
+                ))
+            }
+            _ => None,
+        };
+        let any = ts.iter().find_map(any_of);
+        let collectors: [TypeCollector; 3] = std::array::from_fn(|_| TypeCollector::create());
+        let targs: [Option<Type>; 3] = std::array::from_fn(|i| match (&targs[i], &any) {
+            (None, Some(any)) => {
+                collectors[i].add(any.dupe());
+                Some(any.dupe())
+            }
+            (targ, _) => targ.clone(),
+        });
         for ti in &ts {
-            match ti.deref() {
-                TypeInner::DefT(enum_reason, def_t)
-                    if let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref() =>
-                {
-                    flow_js_utils::flow_js_result_to_job_error(
-                        flow_js_utils::add_output_with_env(
-                            cx,
-                            env,
-                            ErrorMessage::EEnumError(EnumErrorKind::EnumNotIterable(Box::new(
-                                EnumNotIterableData {
-                                    enum_: EnumReferenceData {
-                                        loc: enum_reason.loc().dupe(),
-                                        name: enum_info.enum_name().map(Dupe::dupe),
+            match any_of(ti) {
+                Some(any) => {
+                    if let TypeInner::DefT(enum_reason, def_t) = ti.deref()
+                        && let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref()
+                    {
+                        flow_js_utils::flow_js_result_to_job_error(
+                            flow_js_utils::add_output_with_env(
+                                cx,
+                                env,
+                                ErrorMessage::EEnumError(EnumErrorKind::EnumNotIterable(Box::new(
+                                    EnumNotIterableData {
+                                        enum_: EnumReferenceData {
+                                            loc: enum_reason.loc().dupe(),
+                                            name: enum_info.enum_name().map(Dupe::dupe),
+                                        },
                                     },
-                                },
-                            ))),
-                        ),
-                    )?;
-                    let any = type_::any_t::at(type_::AnySource::AnyError(None), loc.dupe());
-                    for targ in targs_to_infer {
+                                ))),
+                            ),
+                        )?;
+                    }
+                    for targ in targs.iter().flatten() {
                         flow_js_utils::flow_js_result_to_job_error(flow_js::unify_with_env(
                             cx,
                             env,
@@ -2470,25 +2505,7 @@ pub mod type_assertions {
                         ))?;
                     }
                 }
-                TypeInner::AnyT(reason, _)
-                | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
-                    for targ in targs_to_infer {
-                        let any = match ti.deref() {
-                            TypeInner::AnyT(..) => {
-                                type_::any_t::why(type_::AnySource::AnyError(None), reason.dupe())
-                            }
-                            _ => flow_js_utils::any_result(ti, reason.dupe()),
-                        };
-                        flow_js_utils::flow_js_result_to_job_error(flow_js::unify_with_env(
-                            cx,
-                            env,
-                            Some(use_op.clone()),
-                            &any,
-                            targ,
-                        ))?;
-                    }
-                }
-                _ => {
+                None => {
                     let (reason, name) = if is_async {
                         let reason = flow_common::reason::mk_reason(None, loc.dupe());
                         let any = type_::any_t::why(type_::AnySource::Untyped, reason.dupe());
@@ -2517,13 +2534,60 @@ pub mod type_assertions {
                         let reason = flow_common::reason::mk_reason(None, loc.dupe());
                         (reason, "Iterable")
                     };
+                    let bounds = flow_js_utils::flow_js_result_to_job_error(
+                        implicit_instantiation::bounds_of_subtyping(
+                            cx,
+                            env,
+                            &reason,
+                            targs.iter().filter(|targ| targ.is_none()).count(),
+                            |cx, markers| {
+                                let mut markers = markers.iter();
+                                let targs = (targs.iter())
+                                    .map(|targ| match targ {
+                                        Some(targ) => targ.dupe(),
+                                        None => markers.next().expect("a marker per None").dupe(),
+                                    })
+                                    .collect();
+                                let iterable = FlowJs::get_builtin_typeapp_with_env(
+                                    cx, env, &reason, None, name, targs,
+                                );
+                                (ti.dupe(), iterable)
+                            },
+                        ),
+                    )?;
+                    // The member is checked with what the walk finds for it.
+                    let mut bounds = bounds.into_iter();
+                    let checked_targs = (targs.iter().zip(&collectors))
+                        .map(|(targ, collector)| match targ {
+                            Some(targ) => targ.dupe(),
+                            None => {
+                                let mut ts: Vec<Type> = bounds
+                                    .next()
+                                    .expect("bounds per None")
+                                    .into_lowers()
+                                    .collect();
+                                // The walk finds nothing for a member that is not iterable, and the
+                                // type argument is `any` after the error.
+                                if ts.is_empty() {
+                                    ts.push(type_::any_t::at(
+                                        type_::AnySource::AnyError(None),
+                                        loc.dupe(),
+                                    ));
+                                }
+                                for t in &ts {
+                                    collector.add(t.dupe());
+                                }
+                                type_util::union_of_ts(reason.dupe(), ts, None)
+                            }
+                        })
+                        .collect();
                     let iterable = FlowJs::get_builtin_typeapp_with_env(
                         cx,
                         env,
                         &reason,
                         None,
                         name,
-                        targs_to_infer.to_vec(),
+                        checked_targs,
                     );
                     let use_t = type_::UseT::new(type_::UseTInner::UseT(use_op.clone(), iterable));
                     flow_js_utils::flow_js_result_to_job_error(flow_js::flow_with_env(
@@ -2534,7 +2598,7 @@ pub mod type_assertions {
                 }
             }
         }
-        Ok(())
+        Ok(collectors)
     }
 
     pub fn non_exhaustive<'cx>(cx: &mut Context<'cx>, ts: &[Type]) -> Result<bool, JobError> {

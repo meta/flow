@@ -88,7 +88,6 @@ use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::type_collector::TypeCollector;
@@ -2958,28 +2957,10 @@ fn resolve_inferred_generator_next<'cx>(
             nexts.push(t);
         }
     }
-    for (loc, delegate) in delegates {
+    for (_, delegate) in delegates {
         let delegate_typed = statement::expression(None, None, None, cx, delegate)?;
         let t = delegate_typed.loc().1.dupe();
         cx.node_cache_mut().set_expression(delegate_typed);
-        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GeneratorYield {
-            value: type_::ValueReference::Expression(Box::new(reason::mk_expression_reference(
-                delegate,
-            ))),
-        }));
-        let targs = [
-            flow_typing_tvar::mk(cx, reason.dupe()),
-            flow_typing_tvar::mk(cx, reason.dupe()),
-            flow_typing_tvar::mk(cx, reason.dupe()),
-        ];
-        type_operation_utils::type_assertions::assert_iterable(
-            cx,
-            loc.dupe(),
-            async_,
-            &use_op,
-            &t,
-            &targs,
-        )?;
         if let Some(t) = flow_js_utils::flow_js_result_to_job_error(
             implicit_instantiation::iterable_next(cx, &FlowJsEnv::entry(), &reason, async_, &t),
         )? {

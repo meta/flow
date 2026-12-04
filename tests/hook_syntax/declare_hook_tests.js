@@ -94,3 +94,10 @@ hook useFirst() {
   const ws = useCustoms();
   first(ws).a = 100; // Error, the element is not writable
 }
+
+hook useLoop() {
+  const ws = useCustoms();
+  for (const w of ws) {
+    w.a = 100; // Error, w is not writable
+  }
+}
