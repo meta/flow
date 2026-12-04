@@ -653,4 +653,4 @@ jobs:
     - name: Deploy to NPM
       env:
         NPM_CONFIG_LOGLEVEL: verbose
-      run: npm publish ./dist/npm-try-flow-website-js.tgz
+      run: .circleci/publish_npm_package.sh ./dist/npm-try-flow-website-js.tgz

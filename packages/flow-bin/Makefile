@@ -33,7 +33,7 @@ pack: build SHASUM256.txt.sign signing.pem
 
 .PHONY: publish
 publish: build test SHASUM256.txt.sign signing.pem
-	npm publish --tag $(if $(findstring -,$(FLOW_VERSION)),next,latest)
+	../../.circleci/publish_npm_package.sh . --tag $(if $(findstring -,$(FLOW_VERSION)),next,latest)
 
 SHASUM256.txt: $(FLOW_BINS)
 	shasum -a 256 $^ > $@
