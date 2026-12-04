@@ -26,6 +26,7 @@ mod tests {
     use crate::ty::FunParam;
     use crate::ty::FunT;
     use crate::ty::GenKind;
+    use crate::ty::InterfaceT;
     use crate::ty::NamedProp;
     use crate::ty::ObjKind;
     use crate::ty::ObjT;
@@ -144,12 +145,15 @@ mod tests {
             def_locs: vec![].into(),
         };
         let obj = Ty::<ALoc>::Obj(Box::new(ObjT {
-            obj_kind: ObjKind::IndexedObj(Dict {
-                dict_polarity: Polarity::Positive,
-                dict_name: Some(FlowSmolStr::new("key")),
-                dict_key: Arc::new(Ty::Str),
-                dict_value: Arc::new(Ty::Top),
-            }),
+            obj_kind: ObjKind::IndexedObj(
+                vec![Dict {
+                    dict_polarity: Polarity::Positive,
+                    dict_name: Some(FlowSmolStr::new("key")),
+                    dict_key: Arc::new(Ty::Str),
+                    dict_value: Arc::new(Ty::Top),
+                }]
+                .into(),
+            ),
             obj_def_loc: None,
             obj_props: vec![
                 mk_field("ro", Polarity::Positive, Ty::Str),
@@ -162,6 +166,59 @@ mod tests {
         assert_eq!(
             result,
             "{readonly [key: string]: unknown, readonly ro: string, writeonly wo: number}"
+        );
+    }
+
+    #[test]
+    fn test_multiple_indexers() {
+        let obj = Ty::<ALoc>::Obj(Box::new(ObjT {
+            obj_kind: ObjKind::IndexedObj(
+                vec![
+                    Dict {
+                        dict_polarity: Polarity::Neutral,
+                        dict_name: Some(FlowSmolStr::new("index")),
+                        dict_key: Arc::new(Ty::Num),
+                        dict_value: Arc::new(Ty::Str),
+                    },
+                    Dict {
+                        dict_polarity: Polarity::Positive,
+                        dict_name: Some(FlowSmolStr::new("name")),
+                        dict_key: Arc::new(Ty::Str),
+                        dict_value: Arc::new(Ty::Top),
+                    },
+                ]
+                .into(),
+            ),
+            obj_def_loc: None,
+            obj_props: vec![].into(),
+        }));
+        let iface = Ty::<ALoc>::InlineInterface(Box::new(InterfaceT {
+            if_extends: vec![].into(),
+            if_props: vec![].into(),
+            if_dicts: vec![
+                Dict {
+                    dict_polarity: Polarity::Neutral,
+                    dict_name: Some(FlowSmolStr::new("index")),
+                    dict_key: Arc::new(Ty::Num),
+                    dict_value: Arc::new(Ty::Str),
+                },
+                Dict {
+                    dict_polarity: Polarity::Neutral,
+                    dict_name: Some(FlowSmolStr::new("name")),
+                    dict_key: Arc::new(Ty::Str),
+                    dict_value: Arc::new(Ty::Top),
+                },
+            ]
+            .into(),
+        }));
+        let opts = test_options();
+        assert_eq!(
+            string_of_t(&obj, &opts),
+            "{[index: number]: string, readonly [name: string]: unknown}"
+        );
+        assert_eq!(
+            string_of_t(&iface, &opts),
+            "interface {[index: number]: string; [name: string]: unknown}"
         );
     }
 

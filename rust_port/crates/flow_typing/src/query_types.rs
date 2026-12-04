@@ -287,8 +287,8 @@ where
 fn index_head_name_of_ty(ty: &Ty<ALoc>) -> Option<FlowSmolStr> {
     match ty {
         Ty::Obj(obj) => {
-            if let ObjKind::IndexedObj(dict) = &obj.obj_kind
-                && matches!(&*dict.dict_key, Ty::Str)
+            if let ObjKind::IndexedObj(dicts) = &obj.obj_kind
+                && let Some(dict) = dicts.iter().find(|d| matches!(&*d.dict_key, Ty::Str))
             {
                 let head = match &dict.dict_name {
                     Some(name) => FlowSmolStr::new(format!("[{name}: string]")),

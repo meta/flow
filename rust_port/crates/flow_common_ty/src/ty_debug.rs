@@ -503,7 +503,10 @@ fn dump_obj<L: Debug + Clone + Dupe>(depth: i32, o: &ObjT<L>) -> String {
     match &o.obj_kind {
         ObjKind::ExactObj => format!("{{{}}}", props_str),
         ObjKind::InexactObj => format!("{{{}, ...}}", props_str),
-        ObjKind::IndexedObj(d) => format!("{{{}, {}}}", props_str, dump_dict(depth, d)),
+        ObjKind::IndexedObj(dicts) => {
+            let dicts_str: Vec<String> = dicts.iter().map(|d| dump_dict(depth, d)).collect();
+            format!("{{{}, {}}}", props_str, dicts_str.join(", "))
+        }
         ObjKind::MappedTypeObj => format!("{{{}}}", props_str),
     }
 }
@@ -630,12 +633,13 @@ fn dump_t<L: Debug + Clone + Dupe>(depth: i32, t: &Ty<L>) -> String {
             let InterfaceT {
                 if_extends,
                 if_props,
-                if_dict,
+                if_dicts,
             } = iface.as_ref();
-            let dict_str = match if_dict {
-                Some(d) => dump_dict(depth, d),
-                None => String::new(),
-            };
+            let dict_str = if_dicts
+                .iter()
+                .map(|d| dump_dict(depth, d))
+                .collect::<Vec<_>>()
+                .join(", ");
             let extends: Vec<String> = if_extends.iter().map(|g| dump_generic(depth, g)).collect();
             let props: Vec<String> = if_props.iter().map(|p| dump_prop(depth, p)).collect();
             format!(
@@ -695,7 +699,7 @@ fn dump_t<L: Debug + Clone + Dupe>(depth: i32, t: &Ty<L>) -> String {
                 ComponentProps::FlattenedComponentProps {
                     props,
                     inexact,
-                    dict,
+                    dicts,
                 } => {
                     let mut prop_strs: Vec<String> = props
                         .iter()
@@ -714,12 +718,18 @@ fn dump_t<L: Debug + Clone + Dupe>(depth: i32, t: &Ty<L>) -> String {
                     if *inexact {
                         prop_strs.push("...{...}".to_string());
                     }
-                    if let Some(dict) = dict {
-                        prop_strs.push(format!(
-                            "...{{[{}]: {}}}",
-                            dump_t(depth, &dict.dict_key),
-                            dump_t(depth, &dict.dict_value)
-                        ));
+                    if !dicts.is_empty() {
+                        let dicts_str: Vec<String> = dicts
+                            .iter()
+                            .map(|dict| {
+                                format!(
+                                    "[{}]: {}",
+                                    dump_t(depth, &dict.dict_key),
+                                    dump_t(depth, &dict.dict_value)
+                                )
+                            })
+                            .collect();
+                        prop_strs.push(format!("...{{{}}}", dicts_str.join(", ")));
                     }
                     prop_strs
                 }
@@ -1316,7 +1326,14 @@ fn json_of_obj_t<L: Debug + Clone + Dupe>(
     let obj_kind = match &o.obj_kind {
         ObjKind::ExactObj => Json::String("Exact".to_string()),
         ObjKind::InexactObj => Json::String("Inexact".to_string()),
-        ObjKind::IndexedObj(d) => json_of_dict(converter, d, strip_root),
+        ObjKind::IndexedObj(dicts) => match dicts.as_ref() {
+            [d] => json_of_dict(converter, d, strip_root),
+            ds => Json::Array(
+                ds.iter()
+                    .map(|d| json_of_dict(converter, d, strip_root))
+                    .collect(),
+            ),
+        },
         ObjKind::MappedTypeObj => Json::String("MappedType".to_string()),
     };
     let props: Vec<Json> = o
@@ -1368,7 +1385,7 @@ fn json_of_component<L: Debug + Clone + Dupe>(
         ComponentProps::FlattenedComponentProps {
             props,
             inexact,
-            dict,
+            dicts,
         } => {
             let props_arr: Vec<Json> = props
                 .iter()
@@ -1382,16 +1399,20 @@ fn json_of_component<L: Debug + Clone + Dupe>(
                     ])),
                 })
                 .collect();
+            let dict_json = match dicts.as_ref() {
+                [] => Json::Null,
+                [d] => json_of_dict(converter, d, strip_root),
+                ds => Json::Array(
+                    ds.iter()
+                        .map(|d| json_of_dict(converter, d, strip_root))
+                        .collect(),
+                ),
+            };
             Json::Object(serde_json::Map::from_iter(vec![
                 ("kind".to_string(), Json::String("flattened".to_string())),
                 ("types".to_string(), Json::Array(props_arr)),
                 ("inexact".to_string(), Json::Bool(*inexact)),
-                (
-                    "dict".to_string(),
-                    dict.as_ref()
-                        .map(|d| json_of_dict(converter, d, strip_root))
-                        .unwrap_or(Json::Null),
-                ),
+                ("dict".to_string(), dict_json),
             ]))
         }
     };
@@ -1527,7 +1548,7 @@ fn json_of_t_list<L: Debug + Clone + Dupe>(
             let InterfaceT {
                 if_extends,
                 if_props,
-                if_dict,
+                if_dicts,
             } = iface.as_ref();
             let extends: Vec<Json> = if_extends
                 .iter()
@@ -1541,16 +1562,19 @@ fn json_of_t_list<L: Debug + Clone + Dupe>(
                 .iter()
                 .map(|p| json_of_prop(converter, p, strip_root))
                 .collect();
+            let dict_json = match if_dicts.as_ref() {
+                [] => Json::Null,
+                [d] => json_of_dict(converter, d, strip_root),
+                ds => Json::Array(
+                    ds.iter()
+                        .map(|d| json_of_dict(converter, d, strip_root))
+                        .collect(),
+                ),
+            };
             vec![
                 ("extends".to_string(), Json::Array(extends)),
                 ("body".to_string(), Json::Array(props)),
-                (
-                    "dict".to_string(),
-                    if_dict
-                        .as_ref()
-                        .map(|d| json_of_dict(converter, d, strip_root))
-                        .unwrap_or(Json::Null),
-                ),
+                ("dict".to_string(), dict_json),
             ]
         }
         Ty::TypeOf(data) => {

@@ -2036,12 +2036,15 @@ mod type_converter {
                 let dict_polarity = type_polarity(d.dict_polarity);
                 let dict_key = type__::<I>(env, state, None, &d.key)?;
                 let dict_value = type__::<I>(env, state, None, &d.value)?;
-                ty::ObjKind::IndexedObj(ty::Dict {
-                    dict_polarity,
-                    dict_name: d.dict_name.clone(),
-                    dict_key,
-                    dict_value,
-                })
+                ty::ObjKind::IndexedObj(
+                    vec![ty::Dict {
+                        dict_polarity,
+                        dict_name: d.dict_name.clone(),
+                        dict_key,
+                        dict_value,
+                    }]
+                    .into(),
+                )
             }
         };
         Ok(ty::ObjT {
@@ -2498,25 +2501,26 @@ mod type_converter {
         let mut if_props = construct;
         if_props.extend(call_and_named);
         if_props.extend(proto);
-        let if_dict = match inst_dict {
+        let if_dicts = match inst_dict {
             Some(dict_type) => {
                 let dict_polarity = type_polarity(dict_type.dict_polarity);
                 let dict_key = type__::<I>(env, state, None, &dict_type.key)?;
                 let dict_value = type__::<I>(env, state, None, &dict_type.value)?;
-                Some(ty::Dict {
+                vec![ty::Dict {
                     dict_polarity,
                     dict_name: dict_type.dict_name.dupe(),
                     dict_key,
                     dict_value,
-                })
+                }]
+                .into()
             }
-            None => None,
+            None => Vec::new().into(),
         };
         Ok(Arc::new(ty::Ty::InlineInterface(Box::new(
             ty::InterfaceT {
                 if_extends: if_extends.into(),
                 if_props: if_props.into(),
-                if_dict,
+                if_dicts,
             },
         ))))
     }
@@ -2623,11 +2627,11 @@ mod type_converter {
                 // prints as `...{[string]: T}` instead of being silently
                 // dropped. Anything that is not a plain field prop still
                 // keeps the whole config written via the fallback below.
-                let dict = match &obj.obj_kind {
-                    ty::ObjKind::IndexedObj(dict) => Some(dict.clone()),
+                let dicts = match &obj.obj_kind {
+                    ty::ObjKind::IndexedObj(dicts) => dicts.clone(),
                     ty::ObjKind::ExactObj
                     | ty::ObjKind::InexactObj
-                    | ty::ObjKind::MappedTypeObj => None,
+                    | ty::ObjKind::MappedTypeObj => Vec::new().into(),
                 };
                 let props_result: Result<Vec<_>, _> = obj
                     .obj_props
@@ -2651,7 +2655,7 @@ mod type_converter {
                     Ok(props) => ty::ComponentProps::FlattenedComponentProps {
                         props: props.into(),
                         inexact: matches!(obj.obj_kind, ty::ObjKind::InexactObj),
-                        dict,
+                        dicts,
                     },
                     Err(_) => ty::ComponentProps::UnflattenedComponentProps(config_ty.dupe()),
                 }
@@ -3594,12 +3598,15 @@ mod type_converter {
                 Some(dict) => {
                     let dict_key = type__::<I>(env, state, None, &dict.key)?;
                     let dict_value = type__::<I>(env, state, None, &dict.value)?;
-                    ty::ObjKind::IndexedObj(ty::Dict {
-                        dict_polarity: type_polarity(dict.dict_polarity),
-                        dict_name: dict.dict_name.clone(),
-                        dict_key,
-                        dict_value,
-                    })
+                    ty::ObjKind::IndexedObj(
+                        vec![ty::Dict {
+                            dict_polarity: type_polarity(dict.dict_polarity),
+                            dict_name: dict.dict_name.clone(),
+                            dict_key,
+                            dict_value,
+                        }]
+                        .into(),
+                    )
                 }
                 None => ty::ObjKind::ExactObj,
             };

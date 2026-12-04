@@ -398,7 +398,7 @@ fn type_impl<L: Dupe>(
             depth,
             &iface.if_extends,
             &iface.if_props,
-            &iface.if_dict,
+            &iface.if_dicts,
             size,
         ),
 
@@ -797,8 +797,10 @@ fn type_object<L: Dupe>(
     }
 
     match &obj.obj_kind {
-        ObjKind::IndexedObj(d) => {
-            props.insert(0, type_dict(opts, depth, d, size));
+        ObjKind::IndexedObj(dicts) => {
+            for (i, d) in dicts.iter().enumerate() {
+                props.insert(i, type_dict(opts, depth, d, size));
+            }
         }
         ObjKind::InexactObj => {
             props.push(LayoutNode::atom("...".to_string()));
@@ -997,7 +999,7 @@ fn type_interface<L: Dupe>(
     depth: usize,
     extends: &[GenericT<L>],
     props: &[Prop<L>],
-    dict: &Option<Dict<L>>,
+    dicts: &[Dict<L>],
     size: &mut PrintState<L>,
 ) -> LayoutNode {
     let extends_node = if extends.is_empty() {
@@ -1044,7 +1046,7 @@ fn type_interface<L: Dupe>(
         properties.push(type_object_property(opts, depth, prop, size));
     }
 
-    if let Some(d) = dict {
+    for d in dicts {
         properties.push(type_dict(opts, depth, d, size));
     }
 
@@ -1099,7 +1101,7 @@ fn type_component_sig<L: Dupe>(
         ComponentProps::FlattenedComponentProps {
             props,
             inexact,
-            dict,
+            dicts,
         } => {
             let mut params_list = Vec::new();
             for (idx, prop) in props.iter().enumerate() {
@@ -1129,12 +1131,25 @@ fn type_component_sig<L: Dupe>(
             if *inexact {
                 params_list.push(LayoutNode::atom("...{...}".to_string()));
             }
-            if let Some(dict) = dict {
+            if !dicts.is_empty() {
+                let dict_nodes: Vec<LayoutNode> = dicts
+                    .iter()
+                    .map(|dict| type_dict(opts, depth, dict, size))
+                    .collect();
                 params_list.push(layout::fuse(vec![
                     LayoutNode::atom("...".to_string()),
-                    LayoutNode::atom("{".to_string()),
-                    type_dict(opts, depth, dict, size),
-                    LayoutNode::atom("}".to_string()),
+                    layout::list(
+                        None,
+                        Some((
+                            LayoutNode::atom("{".to_string()),
+                            LayoutNode::atom("}".to_string()),
+                        )),
+                        Some(LayoutNode::atom(",".to_string())),
+                        false,
+                        None,
+                        None,
+                        dict_nodes,
+                    ),
                 ]));
             }
             params_list

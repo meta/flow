@@ -638,9 +638,11 @@ impl Serializer {
         let (exact, inexact, properties) = match &o.obj_kind {
             ObjKind::ExactObj => (false, false, properties),
             ObjKind::InexactObj => (false, true, properties),
-            ObjKind::IndexedObj(d) => {
-                let indexer = self.obj_index_prop(d);
-                let mut props = vec![ast::types::object::Property::Indexer(indexer)];
+            ObjKind::IndexedObj(dicts) => {
+                let mut props: Vec<_> = dicts
+                    .iter()
+                    .map(|d| ast::types::object::Property::Indexer(self.obj_index_prop(d)))
+                    .collect();
                 props.extend(properties);
                 (false, false, props)
             }
@@ -1106,14 +1108,16 @@ impl Serializer {
             .collect();
         let properties: Vec<ast::types::object::Property<Loc, Loc>> =
             i.if_props.iter().filter_map(|p| self.obj_prop(p)).collect();
-        let properties = match &i.if_dict {
-            Some(d) => {
-                let indexer = self.obj_index_prop(d);
-                let mut props = vec![ast::types::object::Property::Indexer(indexer)];
-                props.extend(properties);
-                props
-            }
-            None => properties,
+        let properties = if !i.if_dicts.is_empty() {
+            let mut props: Vec<_> = i
+                .if_dicts
+                .iter()
+                .map(|d| ast::types::object::Property::Indexer(self.obj_index_prop(d)))
+                .collect();
+            props.extend(properties);
+            props
+        } else {
+            properties
         };
         let body = ast::types::Object {
             exact: false,
@@ -1173,7 +1177,7 @@ impl Serializer {
             ComponentProps::FlattenedComponentProps {
                 props,
                 inexact,
-                dict,
+                dicts,
             } => {
                 let params: Vec<ast::types::component_params::Param<Loc, Loc>> = props
                     .iter()
@@ -1181,7 +1185,7 @@ impl Serializer {
                     .collect();
                 // The AST has no indexer spelling, so a dict tail degrades to
                 // the same openness marker as inexactness.
-                let rest = if *inexact || dict.is_some() {
+                let rest = if *inexact || !dicts.is_empty() {
                     let empty_obj = ast::types::Type::new(TypeInner::Object {
                         loc: LOC_NONE,
                         inner: Arc::new(ast::types::Object {

@@ -293,7 +293,7 @@ pub enum ReturnT<L> {
 pub enum ObjKind<L> {
     ExactObj,
     InexactObj,
-    IndexedObj(Dict<L>),
+    IndexedObj(Arc<[Dict<L>]>),
     MappedTypeObj,
 }
 
@@ -368,7 +368,7 @@ pub enum TupleElement<L> {
 pub struct InterfaceT<L> {
     pub if_extends: Arc<[GenericT<L>]>,
     pub if_props: Arc<[Prop<L>]>,
-    pub if_dict: Option<Dict<L>>,
+    pub if_dicts: Arc<[Dict<L>]>,
 }
 
 #[derive(
@@ -616,7 +616,7 @@ pub enum ComponentProps<L> {
     FlattenedComponentProps {
         props: Arc<[FlattenedComponentProp<L>]>,
         inexact: bool,
-        dict: Option<Dict<L>>,
+        dicts: Arc<[Dict<L>]>,
     },
 }
 
@@ -1546,8 +1546,10 @@ where
     fn on_obj_kind(&mut self, env: &Env, ok: &ObjKind<L>) {
         match ok {
             ObjKind::ExactObj | ObjKind::InexactObj | ObjKind::MappedTypeObj => {}
-            ObjKind::IndexedObj(dict) => {
-                self.on_dict(env, dict);
+            ObjKind::IndexedObj(dicts) => {
+                for dict in dicts.iter() {
+                    self.on_dict(env, dict);
+                }
             }
         }
     }
@@ -1563,7 +1565,7 @@ where
         for prop in i.if_props.iter() {
             self.on_prop(env, prop);
         }
-        if let Some(dict) = &i.if_dict {
+        for dict in i.if_dicts.iter() {
             self.on_dict(env, dict);
         }
     }
@@ -1707,12 +1709,12 @@ where
             ComponentProps::FlattenedComponentProps {
                 props,
                 inexact: _,
-                dict,
+                dicts,
             } => {
                 for prop in props.iter() {
                     self.on_flattened_component_prop(env, prop);
                 }
-                if let Some(dict) = dict {
+                for dict in dicts.iter() {
                     self.on_dict(env, dict);
                 }
             }
@@ -2231,7 +2233,9 @@ where
             (ObjKind::ExactObj, ObjKind::ExactObj)
             | (ObjKind::InexactObj, ObjKind::InexactObj)
             | (ObjKind::MappedTypeObj, ObjKind::MappedTypeObj) => Ok(()),
-            (ObjKind::IndexedObj(d1), ObjKind::IndexedObj(d2)) => self.on_dict(env, d1, d2),
+            (ObjKind::IndexedObj(d1), ObjKind::IndexedObj(d2)) => {
+                self.on_list(|s, e, x, y| s.on_dict(e, x, y), env, d1, d2)
+            }
             _ => self.fail_obj_kind(env, ok1, ok2),
         }
     }
@@ -2264,11 +2268,11 @@ where
             &i1.if_props,
             &i2.if_props,
         )?;
-        self.on_option(
+        self.on_list(
             |s, e, d1, d2| s.on_dict(e, d1, d2),
             env,
-            &i1.if_dict,
-            &i2.if_dict,
+            &i1.if_dicts,
+            &i2.if_dicts,
         )
     }
 
@@ -2526,20 +2530,16 @@ where
                 ComponentProps::FlattenedComponentProps {
                     props: p1,
                     inexact: i1,
-                    dict: dict1,
+                    dicts: dicts1,
                 },
                 ComponentProps::FlattenedComponentProps {
                     props: p2,
                     inexact: i2,
-                    dict: dict2,
+                    dicts: dicts2,
                 },
             ) => {
                 self.on_bool(env, *i1, *i2)?;
-                match (dict1, dict2) {
-                    (Some(d1), Some(d2)) => self.on_dict(env, d1, d2)?,
-                    (None, None) => {}
-                    _ => return self.fail_component_props(cp1, cp2),
-                }
+                self.on_list(|s, e, d1, d2| s.on_dict(e, d1, d2), env, dicts1, dicts2)?;
                 self.on_list(
                     |s, e, fcp1, fcp2| s.on_flattened_component_prop(e, fcp1, fcp2),
                     env,
@@ -3168,7 +3168,13 @@ where
     fn on_obj_kind(&mut self, env: &Env, ok: &ObjKind<L>) -> Self::Acc {
         match ok {
             ObjKind::ExactObj | ObjKind::InexactObj | ObjKind::MappedTypeObj => Self::Acc::zero(),
-            ObjKind::IndexedObj(dict) => self.on_dict(env, dict),
+            ObjKind::IndexedObj(dicts) => {
+                let mut acc = Self::Acc::zero();
+                for dict in dicts.iter() {
+                    acc = Self::Acc::plus(acc, self.on_dict(env, dict));
+                }
+                acc
+            }
         }
     }
 
@@ -3184,7 +3190,7 @@ where
         for prop in i.if_props.iter() {
             acc = Self::Acc::plus(acc, self.on_prop(env, prop));
         }
-        if let Some(dict) = &i.if_dict {
+        for dict in i.if_dicts.iter() {
             acc = Self::Acc::plus(acc, self.on_dict(env, dict));
         }
         acc
@@ -3308,13 +3314,13 @@ where
             ComponentProps::FlattenedComponentProps {
                 props,
                 inexact: _,
-                dict,
+                dicts,
             } => {
                 let mut acc = Self::Acc::zero();
                 for prop in props.iter() {
                     acc = Self::Acc::plus(acc, self.on_flattened_component_prop(env, prop));
                 }
-                if let Some(dict) = dict {
+                for dict in dicts.iter() {
                     acc = Self::Acc::plus(acc, self.on_dict(env, dict));
                 }
                 acc
@@ -3816,9 +3822,10 @@ where
             ObjKind::ExactObj => ObjKind::ExactObj,
             ObjKind::InexactObj => ObjKind::InexactObj,
             ObjKind::MappedTypeObj => ObjKind::MappedTypeObj,
-            ObjKind::IndexedObj(dict) => {
-                let dict_new = self.on_dict(env, dict);
-                ObjKind::IndexedObj(dict_new)
+            ObjKind::IndexedObj(dicts) => {
+                let dicts_new: Arc<[_]> =
+                    self.on_list(|s, e, d| s.on_dict(e, d), env, &dicts).into();
+                ObjKind::IndexedObj(dicts_new)
             }
         }
     }
@@ -3838,11 +3845,13 @@ where
         let if_props_new: Arc<[_]> = self
             .on_list(|s, e, p| s.on_prop(e, p), env, &i.if_props)
             .into();
-        let if_dict_new = self.on_option(|s, e, d| s.on_dict(e, d), env, i.if_dict);
+        let if_dicts_new: Arc<[_]> = self
+            .on_list(|s, e, d| s.on_dict(e, d), env, &i.if_dicts)
+            .into();
         InterfaceT {
             if_extends: if_extends_new,
             if_props: if_props_new,
-            if_dict: if_dict_new,
+            if_dicts: if_dicts_new,
         }
     }
 
@@ -4124,15 +4133,17 @@ where
             ComponentProps::FlattenedComponentProps {
                 props,
                 inexact,
-                dict,
+                dicts,
             } => {
                 let props_new: Arc<[_]> = self
                     .on_list(|s, e, p| s.on_flattened_component_prop(e, p), env, &props)
                     .into();
+                let dicts_new: Arc<[_]> =
+                    self.on_list(|s, e, d| s.on_dict(e, d), env, &dicts).into();
                 ComponentProps::FlattenedComponentProps {
                     props: props_new,
                     inexact,
-                    dict: dict.map(|d| self.on_dict(env, d)),
+                    dicts: dicts_new,
                 }
             }
         }
@@ -4818,7 +4829,13 @@ impl<L: Dupe> ObjKind<L> {
         match self {
             ObjKind::ExactObj => ObjKind::ExactObj,
             ObjKind::InexactObj => ObjKind::InexactObj,
-            ObjKind::IndexedObj(dict) => ObjKind::IndexedObj(dict.map_locs(f)),
+            ObjKind::IndexedObj(dicts) => ObjKind::IndexedObj(
+                dicts
+                    .iter()
+                    .map(|d| d.map_locs(f))
+                    .collect::<Vec<_>>()
+                    .into(),
+            ),
             ObjKind::MappedTypeObj => ObjKind::MappedTypeObj,
         }
     }
@@ -4912,7 +4929,12 @@ impl<L: Dupe> InterfaceT<L> {
                 .map(|p| p.map_locs(f))
                 .collect::<Vec<_>>()
                 .into(),
-            if_dict: self.if_dict.as_ref().map(|d| d.map_locs(f)),
+            if_dicts: self
+                .if_dicts
+                .iter()
+                .map(|d| d.map_locs(f))
+                .collect::<Vec<_>>()
+                .into(),
         }
     }
 }
@@ -4996,7 +5018,7 @@ impl<L: Dupe> ComponentProps<L> {
             ComponentProps::FlattenedComponentProps {
                 props,
                 inexact,
-                dict,
+                dicts,
             } => ComponentProps::FlattenedComponentProps {
                 props: props
                     .iter()
@@ -5004,7 +5026,11 @@ impl<L: Dupe> ComponentProps<L> {
                     .collect::<Vec<_>>()
                     .into(),
                 inexact: *inexact,
-                dict: dict.as_ref().map(|d| d.map_locs(f)),
+                dicts: dicts
+                    .iter()
+                    .map(|d| d.map_locs(f))
+                    .collect::<Vec<_>>()
+                    .into(),
             },
         }
     }
