@@ -1,3 +1,8 @@
+### 0.346.0
+
+Library Definitions:
+* `Array#fill` now returns `this`, as in TypeScript.
+
 ### 0.345.0
 
 Notable bug fixes:
