@@ -1579,7 +1579,7 @@ Cannot call `readOnlyRef.push` because property `push` is missing in `ReadonlyAr
 
 References:
    <BUILTINS>/lib.es5.js:1232:76
-   1232|     forEach<This>(callbackfn: (this: This, value: T, index: number, array: readonly T[]) => unknown, thisArg: This): void;
+   1232|     forEach<This>(callbackfn: (this: This, value: T, index: number, array: readonly T[]) => void, thisArg: This): void;
                                                                                     ^^^^^^^^^^^^ [1]
 
 

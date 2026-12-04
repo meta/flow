@@ -2526,7 +2526,7 @@ Flags: --pretty
     },
     {
       "name":"?.forEach",
-      "type":"undefined | (<This>(this: this, callbackfn: (this: This, value: T, index: number, array: Array<T>) => unknown, thisArg: This) => void)"
+      "type":"undefined | (<This>(this: this, callbackfn: (this: This, value: T, index: number, array: Array<T>) => void, thisArg: This) => void)"
     },
     {
       "name":"?.includes",
@@ -2656,7 +2656,7 @@ Flags: --pretty
     },
     {
       "name":"forEach",
-      "type":"<This>(this: this, callbackfn: (this: This, value: T, index: number, array: Array<T>) => unknown, thisArg: This) => void"
+      "type":"<This>(this: this, callbackfn: (this: This, value: T, index: number, array: Array<T>) => void, thisArg: This) => void"
     },
     {
       "name":"includes",
