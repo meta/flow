@@ -4135,13 +4135,87 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
-                        | ConcretizationKind::ConcretizeForDestructuring,
+                        | ConcretizationKind::ConcretizeForDestructuring
+                        | ConcretizationKind::ConcretizeForMatchArg {
+                            intersections: MatchArgIntersections::Keep,
+                            ..
+                        },
                     seen: _,
                     collector,
                 }),
             ),
         ) => {
             collector.add(l.dupe());
+        }
+        (
+            IntersectionT(_, rep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    reason,
+                    kind: ConcretizationKind::ConcretizeForMatchArg {
+                        keep_unions,
+                        keep_bounded,
+                        intersections: MatchArgIntersections::RecordOtherMembers(other_members),
+                    },
+                    seen,
+                    collector,
+                }),
+            ),
+        ) => {
+            let members: Vec<Type> = rep.members_iter().duped().collect();
+            let mut matched = false;
+            for (idx, member) in members.iter().enumerate() {
+                let sub_collector = type_collector::TypeCollector::create();
+                let sub_other = type_collector::TypeCollector::create();
+                let sub_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForMatchArg {
+                        keep_unions: *keep_unions,
+                        keep_bounded: *keep_bounded,
+                        intersections: MatchArgIntersections::RecordOtherMembers(sub_other.dupe()),
+                    },
+                    seen: seen.clone(),
+                    collector: sub_collector.dupe(),
+                })));
+                match speculation_kit::try_singleton_throw_on_failure(
+                    cx,
+                    env,
+                    trace,
+                    member.dupe(),
+                    sub_u,
+                ) {
+                    Ok(()) => {
+                        for t in sub_collector.collect_to_vec() {
+                            collector.add(t);
+                        }
+                        for t in sub_other.collect_to_vec() {
+                            other_members.add(t);
+                        }
+                        for (j, other) in members.iter().enumerate() {
+                            if j != idx {
+                                other_members.add(other.dupe());
+                            }
+                        }
+                        matched = true;
+                        break;
+                    }
+                    Err(FlowJsException::SpeculationSingletonError) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            if !matched {
+                let fallback_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForMatchArg {
+                        keep_unions: *keep_unions,
+                        keep_bounded: *keep_bounded,
+                        intersections: MatchArgIntersections::Reduce,
+                    },
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })));
+                speculation_kit::try_intersection(cx, env, trace, fallback_u, l.dupe(), rep)?;
+            }
         }
         (
             IntersectionT(_, rep),

@@ -2502,6 +2502,153 @@ References:
                   ^ [3]
 
 
+Error ------------------------------------------------------------------------------------------------ refining.js:290:7
+
+Cannot cast `o` to `string` because: [incompatible-type]
+ - Either `{...}` [1] is incompatible with `string` [2].
+ - Or `Base` [3] is incompatible with `string` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   refining.js:290:7
+   290|       o as string; // ERROR
+              ^
+
+References:
+   refining.js:280:33
+   280|   declare opaque type O: Base & Elem;
+                                        ^^^^ [1]
+   refining.js:290:12
+   290|       o as string; // ERROR
+                   ^^^^^^ [2]
+   refining.js:280:26
+   280|   declare opaque type O: Base & Elem;
+                                 ^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:301:7
+
+Cannot cast `o` to `number` because: [incompatible-type]
+ - Either `{...}` [1] is incompatible with `number` [2].
+ - Or `Base` [3] is incompatible with `number` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   refining.js:301:7
+   301|       o as number; // ERROR
+              ^
+
+References:
+   refining.js:280:33
+   280|   declare opaque type O: Base & Elem;
+                                        ^^^^ [1]
+   refining.js:301:12
+   301|       o as number; // ERROR
+                   ^^^^^^ [2]
+   refining.js:280:26
+   280|   declare opaque type O: Base & Elem;
+                                 ^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:341:7
+
+Cannot cast `rest` to `{type: "a", x: number, ...}` because: [incompatible-type]
+ - Either in property `type`: `"b"` [1] is incompatible with `"a"` [2].
+ - Or property `type` is missing in `Common` [3] but exists in `{type: "a", ...}` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   refining.js:341:7
+   341|       rest as {type: 'a', x: number, ...}; // ERROR
+              ^^^^
+
+References:
+   refining.js:330:55
+   330|   type Action = ({type: 'a', x: number, ...} | {type: 'b', y: string, ...}) & Common;
+                                                              ^^^ [1]
+   refining.js:341:22
+   341|       rest as {type: 'a', x: number, ...}; // ERROR
+                             ^^^ [2]
+   refining.js:330:79
+   330|   type Action = ({type: 'a', x: number, ...} | {type: 'b', y: string, ...}) & Common;
+                                                                                      ^^^^^^ [3]
+   refining.js:341:15
+   341|       rest as {type: 'a', x: number, ...}; // ERROR
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:341:7
+
+Cannot cast `rest` to `{type: "a", x: number, ...}` because: [incompatible-type]
+ - Either property `x` is missing in `{type: "b", y: string, ...}` [1] but exists in `{x: number, ...}` [2].
+ - Or property `x` is missing in `Common` [3] but exists in `{x: number, ...}` [2].
+
+   refining.js:341:7
+   341|       rest as {type: 'a', x: number, ...}; // ERROR
+              ^^^^
+
+References:
+   refining.js:330:48
+   330|   type Action = ({type: 'a', x: number, ...} | {type: 'b', y: string, ...}) & Common;
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refining.js:341:15
+   341|       rest as {type: 'a', x: number, ...}; // ERROR
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   refining.js:330:79
+   330|   type Action = ({type: 'a', x: number, ...} | {type: 'b', y: string, ...}) & Common;
+                                                                                      ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ refining.js:363:7
+
+Cannot cast `y` to `"a"` because: [incompatible-type]
+ - Either `"b"` [1] is incompatible with `"a"` [2].
+ - Or `Brand` [3] is incompatible with `"a"` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   refining.js:363:7
+   363|       y as 'a'; // ERROR
+              ^
+
+References:
+   refining.js:357:36
+   357|   declare const brandedLit: ('a' | 'b') & Brand;
+                                           ^^^ [1]
+   refining.js:363:12
+   363|       y as 'a'; // ERROR
+                   ^^^ [2]
+   refining.js:357:43
+   357|   declare const brandedLit: ('a' | 'b') & Brand;
+                                                  ^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- refining.js:403:11
+
+Cannot compare `"b"` [1] to `"a"` [2], because `"b"` [3] is not a subtype of `"a"` [2] and `"a"` [2] is not a subtype of
+`"b"` [3]. In **rare** cases, these types may have overlapping values but lack a subtyping relationship. If that
+happens, you can cast one side to the union of both types to pass the flow check.  [invalid-compare]
+
+   refining.js:403:11
+   403|       if (rest.kind === 'a') { // ERROR: invalid-compare ("b" vs "a")
+                  ^^^^^^^^^^^^^^^^^
+
+References:
+   refining.js:403:11
+   403|       if (rest.kind === 'a') { // ERROR: invalid-compare ("b" vs "a")
+                  ^^^^^^^^^ [1]
+   refining.js:403:25
+   403|       if (rest.kind === 'a') { // ERROR: invalid-compare ("b" vs "a")
+                                ^^^ [2]
+   refining.js:397:19
+   397|   type B = {kind: 'b', onlyOnB: string};
+                          ^^^ [3]
+
+
 Error -------------------------------------------------------------------------------------------- render_types.js:16:34
 
 Cannot create `Inner` element because property `inner` is extra in `{a: number, b: string, inner?: void}` [1] but
@@ -2889,4 +3036,4 @@ References:
 
 
 
-Found 216 errors
+Found 222 errors

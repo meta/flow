@@ -270,3 +270,156 @@
     }
   }
 }
+
+// An opaque type with an intersection upper bound preserves all members of its bound
+{
+  declare class Base {
+    toString(): string;
+  }
+  declare opaque type Elem: {...};
+  declare opaque type O: Base & Elem;
+  declare opaque type SubO: O;
+
+  declare const x: 'a' | O;
+  match (x) {
+    'a' => {}
+    const o => {
+      o as O; // OK
+      o as Base; // OK
+      o as Elem; // OK
+      o as string; // ERROR
+    }
+  }
+
+  declare const y: SubO | null;
+  match (y) {
+    null => {}
+    const o => {
+      o as SubO; // OK
+      o as O; // OK
+      o as Elem; // OK
+      o as number; // ERROR
+    }
+  }
+
+  declare const z: {kind: 'a', v: SubO} | {kind: 'b', v: number};
+  match (z) {
+    {kind: 'a', const v} => {
+      v as SubO; // OK
+      v as Elem; // OK
+    }
+    {kind: 'b', const v} => {
+      v as number; // OK
+    }
+  }
+}
+
+// Direct intersections preserve all members in bindings and stay exhaustive across unions, tuples,
+// primitives, brands, and interfaces
+{
+  declare const obj: {foo: 0, ...} & {bar: 1, ...};
+  match (obj) {
+    const y => {
+      y as {foo: 0, ...}; // OK
+      y as {bar: 1, ...}; // OK
+      y as {foo: 0, ...} & {bar: 1, ...}; // OK
+    }
+  }
+
+  type Common = {id: string, ...};
+  type Action = ({type: 'a', x: number, ...} | {type: 'b', y: string, ...}) & Common;
+  declare const action: Action;
+  match (action) {
+    {type: 'a', ...} => {}
+    {type: 'b', ...} => {}
+  }
+  match (action) {
+    {type: 'a', ...} => {}
+    const rest => {
+      rest as {type: 'b', y: string, ...}; // OK
+      rest as Common; // OK
+      rest as {type: 'a', x: number, ...}; // ERROR
+    }
+  }
+
+  declare opaque type Brand;
+  declare const brandedObj: {a: 1, ...} & Brand;
+  match (brandedObj) {
+    {a: 1, ...} => {}
+  }
+  match (brandedObj) {
+    const y => {
+      y as {a: 1, ...}; // OK
+      y as Brand; // OK
+    }
+  }
+
+  declare const brandedLit: ('a' | 'b') & Brand;
+  match (brandedLit) {
+    'a' => {}
+    const y => {
+      y as 'b'; // OK
+      y as Brand; // OK
+      y as 'a'; // ERROR
+    }
+  }
+
+  interface I1 {
+    name: string;
+  }
+  interface I2 {
+    age: number;
+  }
+  declare const maybeI: ?(I1 & I2);
+  const name = match ([maybeI]) {
+    [{const name, ...}] => name as string, // OK
+    _ => '',
+  };
+
+  // Recursive intersection aliases terminate cleanly
+  type Growing<X> = Growing<Array<X>> & {b: 1};
+  declare const g: Growing<number>;
+  match (g) {}
+  type GrowingUnion<X> = (GrowingUnion<Array<X>> & {b: 1}) | null;
+  declare const gu: GrowingUnion<number>;
+  match (gu) {
+    null => {}
+  }
+  declare opaque type RecO<X>: RecO<Array<X>> & {b: 1};
+  declare const ro: RecO<number>;
+  match (ro) {
+    _ => {}
+  }
+
+  // Narrowing an intersection replaces only the narrowed member, never resurrecting
+  // eliminated union branches
+  type A = {kind: 'a', onlyOnA: number};
+  type B = {kind: 'b', onlyOnB: string};
+  type Extra = {id: string};
+  declare const unionInter: (A | B) & Extra;
+  match (unionInter) {
+    {kind: 'a', ...} => {}
+    const rest => {
+      if (rest.kind === 'a') { // ERROR: invalid-compare ("b" vs "a")
+        rest as empty; // OK
+      }
+      const copy = {...rest};
+      copy as {kind: 'b', onlyOnB: string, id: string}; // OK
+      declare const v: Values<typeof rest>;
+      v as string; // OK
+    }
+  }
+
+  type NestedAB = (A | B) & Extra;
+  declare const nestedInter: NestedAB & {tag: string};
+  match (nestedInter) {
+    {kind: 'a', ...} => {}
+    const rest => {
+      rest as B; // OK
+      rest as Extra; // OK
+      rest as {tag: string}; // OK
+      const copy = {...rest};
+      copy as {kind: 'b', onlyOnB: string, id: string, tag: string}; // OK
+    }
+  }
+}

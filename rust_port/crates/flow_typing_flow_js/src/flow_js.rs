@@ -108,6 +108,7 @@ use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupKind;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
+use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodCallType;
 use flow_typing_type::type_::MixedFlavor;
@@ -1033,11 +1034,12 @@ impl FlowJs {
         )
     }
 
-    fn possible_concrete_types_for_match_arg_with_env<'cx>(
+    pub fn possible_concrete_types_for_match_arg_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         keep_unions: bool,
         keep_bounded: bool,
+        intersections: MatchArgIntersections,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
@@ -1046,6 +1048,7 @@ impl FlowJs {
             env,
             keep_unions,
             keep_bounded,
+            intersections,
             reason,
             t,
         )
@@ -1574,6 +1577,7 @@ impl FlowJs {
             &FlowJsEnv::entry(),
             keep_unions,
             keep_bounded,
+            MatchArgIntersections::Reduce,
             reason,
             t,
         )

@@ -58,10 +58,12 @@ use flow_typing_loc_env::match_pattern_ir::value_object;
 use flow_typing_loc_env::match_pattern_ir::value_union;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::InstanceKind;
+use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::property;
+use flow_typing_type::type_::type_collector;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_visitors::type_mapper;
@@ -86,16 +88,22 @@ fn singleton_concrete_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<Type,
 
 fn possible_concrete_types<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     keep_unions: bool,
+    intersections: MatchArgIntersections,
     t: &Type,
 ) -> Result<Vec<Type>, JobError> {
-    flow_js_utils::flow_js_result_to_job_error(FlowJs::possible_concrete_types_for_match_arg(
-        cx,
-        keep_unions,
-        true,
-        reason_of_t(t),
-        t,
-    ))
+    flow_js_utils::flow_js_result_to_job_error(
+        FlowJs::possible_concrete_types_for_match_arg_with_env(
+            cx,
+            env,
+            keep_unions,
+            true,
+            intersections,
+            reason_of_t(t),
+            t,
+        ),
+    )
 }
 
 fn attempt_union_rep_optimization<'cx>(
@@ -985,6 +993,7 @@ mod value_union_builder {
     fn of_type_inner<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        intersections: MatchArgIntersections,
         value_union: value_union::ValueUnion<Cx>,
         t: &Type,
     ) -> Result<value_union::ValueUnion<Cx>, JobError> {
@@ -995,7 +1004,13 @@ mod value_union_builder {
         use flow_typing_type::type_::ObjKind as TypeObjKind;
         use flow_typing_type::type_::TupleATData;
 
-        let possible = possible_concrete_types(cx, true, t)?;
+        let union_intersections = match &intersections {
+            MatchArgIntersections::Keep => MatchArgIntersections::Keep,
+            MatchArgIntersections::Reduce | MatchArgIntersections::RecordOtherMembers(_) => {
+                MatchArgIntersections::Reduce
+            }
+        };
+        let possible = possible_concrete_types(cx, env, true, intersections, t)?;
         let mut ts: Vec<Type> = Vec::new();
         let mut all_sentinel_props: BTreeSet<flow_common::reason::Name> = BTreeSet::new();
         for pt in possible {
@@ -1005,7 +1020,8 @@ mod value_union_builder {
                     if let Some(props) = rep.disjoint_object_union_props() {
                         all_sentinel_props.extend(props);
                     }
-                    let union_ts = possible_concrete_types(cx, false, &pt)?;
+                    let union_ts =
+                        possible_concrete_types(cx, env, false, union_intersections.clone(), &pt)?;
                     ts.extend(union_ts);
                 }
                 _ => {
@@ -1269,6 +1285,28 @@ mod value_union_builder {
                         value_union.inexhaustible.push(t.dupe());
                     }
                 },
+                TypeInner::IntersectionT(reason, _) => {
+                    let other_collector = type_collector::TypeCollector::create();
+                    let values = of_type_with_intersections(
+                        cx,
+                        env,
+                        MatchArgIntersections::RecordOtherMembers(other_collector.dupe()),
+                        t,
+                    )?;
+                    if !values.is_empty() {
+                        let other_members: FlowVector<Type> =
+                            other_collector.collect_to_vec().into_iter().collect();
+                        value_union
+                            .intersections
+                            .push(value_union::ValueIntersection {
+                                reason: reason.dupe(),
+                                orig_t: t.dupe(),
+                                other_members,
+                                narrowed: false,
+                                values,
+                            });
+                    }
+                }
                 _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, t) => {
                     // An opaque type that is a member of its own upper bound, reached again
                     // inside its bound, stays as it is.
@@ -1516,21 +1554,31 @@ mod value_union_builder {
         }
     }
 
-    pub(super) fn of_type<'cx>(
+    fn of_type_with_intersections<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        intersections: MatchArgIntersections,
         t: &Type,
     ) -> Result<value_union::ValueUnion<Cx>, JobError> {
         // The list members of the `ValueUnion` are accumulated in reverse order,
         // put them back in their original order.
-        let mut vu = of_type_inner(cx, env, value_union::ValueUnion::empty(), t)?;
+        let mut vu = of_type_inner(cx, env, intersections, value_union::ValueUnion::empty(), t)?;
         vu.tuples = vu.tuples.into_iter().rev().collect();
         vu.arrays = vu.arrays.into_iter().rev().collect();
         vu.objects = vu.objects.into_iter().rev().collect();
         vu.enum_unknown_members = vu.enum_unknown_members.into_iter().rev().collect();
         vu.inexhaustible = vu.inexhaustible.into_iter().rev().collect();
         vu.bounded = vu.bounded.into_iter().rev().collect();
+        vu.intersections = vu.intersections.into_iter().rev().collect();
         Ok(vu)
+    }
+
+    pub(super) fn of_type<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+    ) -> Result<value_union::ValueUnion<Cx>, JobError> {
+        of_type_with_intersections(cx, env, MatchArgIntersections::Keep, t)
     }
 }
 
@@ -1601,6 +1649,7 @@ fn filter_values_by_patterns<'cx>(
         enum_unknown_members,
         inexhaustible,
         bounded,
+        intersections,
     } = value_union;
     let pattern_union::PatternUnion {
         leafs: pattern_leafs,
@@ -1756,6 +1805,38 @@ fn filter_values_by_patterns<'cx>(
             bounded_matched.push((reason.dupe(), bounded_id.clone(), value_matched));
         }
     }
+    // Intersections: filter the concretized representative's values while preserving the
+    // full intersection on what is left and what is matched.
+    let mut intersections_left = FlowVector::default();
+    let mut intersections_matched = FlowVector::default();
+    for vi in intersections.iter() {
+        let FilterUnionResult {
+            value_left,
+            value_matched,
+            used_pattern_locs: inter_used_pattern_locs,
+        } = filter_values_by_patterns(cx, raise_errors, &vi.values, pattern_union)?;
+        used_pattern_locs.extend(inter_used_pattern_locs);
+        let has_left = !value_left.is_empty();
+        let has_matched = !value_matched.is_empty();
+        if has_left {
+            intersections_left.push(value_union::ValueIntersection {
+                reason: vi.reason.dupe(),
+                orig_t: vi.orig_t.dupe(),
+                other_members: vi.other_members.dupe(),
+                narrowed: vi.narrowed || has_matched,
+                values: value_left,
+            });
+        }
+        if has_matched {
+            intersections_matched.push(value_union::ValueIntersection {
+                reason: vi.reason.dupe(),
+                orig_t: vi.orig_t.dupe(),
+                other_members: vi.other_members.dupe(),
+                narrowed: vi.narrowed || has_left,
+                values: value_matched,
+            });
+        }
+    }
     let value_left = value_union::ValueUnion {
         leafs: leafs_left,
         tuples: tuples_left.into_iter().collect(),
@@ -1764,6 +1845,7 @@ fn filter_values_by_patterns<'cx>(
         enum_unknown_members: enum_unknown_members.dupe(),
         inexhaustible: inexhaustible.dupe(),
         bounded: bounded_left,
+        intersections: intersections_left,
     };
     // Mixed/any
     let mixed_used_pattern_locs = match is_object_subtype_of_inexhaustible(inexhaustible) {
@@ -1793,6 +1875,7 @@ fn filter_values_by_patterns<'cx>(
                 enum_unknown_members: FlowVector::default(),
                 inexhaustible: FlowVector::default(),
                 bounded: bounded_matched,
+                intersections: intersections_matched,
             };
             Ok(FilterUnionResult {
                 value_left,
@@ -2519,6 +2602,7 @@ pub fn analyze<'cx>(
             enum_unknown_members,
             inexhaustible,
             bounded: _,
+            intersections: _,
         } = &value_left.flatten_bounded();
         let mut examples: Vec<(
             FlowSmolStr,

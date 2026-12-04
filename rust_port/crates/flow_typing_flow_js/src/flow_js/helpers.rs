@@ -37,6 +37,7 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::LookupTData;
+use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::PlaceholderTData;
@@ -3471,6 +3472,7 @@ pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
         ConcretizationKind::ConcretizeForMatchArg {
             keep_unions,
             keep_bounded,
+            intersections: MatchArgIntersections::Reduce,
         },
         cx,
         env,
@@ -3484,6 +3486,7 @@ pub(super) fn possible_concrete_types_for_match_arg<'cx>(
     env: &FlowJsEnv,
     keep_unions: bool,
     keep_bounded: bool,
+    intersections: MatchArgIntersections,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3491,6 +3494,7 @@ pub(super) fn possible_concrete_types_for_match_arg<'cx>(
         ConcretizationKind::ConcretizeForMatchArg {
             keep_unions,
             keep_bounded,
+            intersections,
         },
         cx,
         env,

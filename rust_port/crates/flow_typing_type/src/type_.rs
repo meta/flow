@@ -7253,6 +7253,17 @@ pub enum TypeMap {
 /// etc. The order of the constructors below denotes the order in which the
 /// respective catch-all cases appears in flow_js.rs.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MatchArgIntersections {
+    /// Reduce intersections through speculation.
+    Reduce,
+    /// Keep intersections as-is in the collector.
+    Keep,
+    /// Reduce intersections through speculation, recording the unselected sibling
+    /// members along the winning branch in the given collector.
+    RecordOtherMembers(type_collector::TypeCollector),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
     /// Capture results before unwrapping their constraint nodes.
     ConcretizeForLowerBounds,
@@ -7276,6 +7287,7 @@ pub enum ConcretizationKind {
         /// Keep a type known only through its bound, such as a type parameter, instead of
         /// concretizing its bound.
         keep_bounded: bool,
+        intersections: MatchArgIntersections,
     },
     ConcretizeForUnusedPromiseCheck,
     ConcretizeForConstructorReturn,
@@ -13009,10 +13021,16 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForMatchArg {
                 keep_unions,
                 keep_bounded,
+                intersections,
             } => {
+                let intersections = match intersections {
+                    MatchArgIntersections::Reduce => "reduce",
+                    MatchArgIntersections::Keep => "keep",
+                    MatchArgIntersections::RecordOtherMembers(_) => "record_other_members",
+                };
                 format!(
-                    "ConcretizeT ConcretizeForMatchArg {{keep_unions={}, keep_bounded={}}}",
-                    keep_unions, keep_bounded
+                    "ConcretizeT ConcretizeForMatchArg {{keep_unions={}, keep_bounded={}, intersections={}}}",
+                    keep_unions, keep_bounded, intersections
                 )
             }
         },
