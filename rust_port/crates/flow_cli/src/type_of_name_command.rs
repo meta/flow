@@ -7,56 +7,70 @@
 
 use std::path::Path;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::VerboseFlagsArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_parser::loc_sig::LocSig;
 use flow_server_env::server_prot;
 use flow_server_utils::file_input::FileInput;
 use flow_services_export::export_index;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "type-of-name-experimental",
-        "Shows the type of a variable or export by name",
-        flow_command_spec::Visibility::Experimental,
-        format!(
-            "Usage: {} type-of-name-experimental [OPTION]... FILE NAME [NAME...]\n\ne.g. {} type-of-name foo.js myVariable\ne.g. {} type-of-name foo.js UserCard DataDisplay ProductItem\ne.g. {} type-of-name foo.js UserCard.name UserCard.email\n",
-            exe_name, exe_name, exe_name, exe_name,
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_verbose_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--expand-component-props",
-        &arg_spec::truthy(),
-        "[DEPRECATED: now default] Expand rest props of components",
-        None,
-    )
-    .flag(
-        "--unexpand-component-props",
-        &arg_spec::truthy(),
-        "Show spread types without expanding (e.g., ...UserCardProps)",
-        None,
-    )
-    .flag(
-        "--hide-references",
-        &arg_spec::truthy(),
-        "Hide definition information of names within types",
-        None,
-    )
-    .flag(
-        "--exact-match-only",
-        &arg_spec::truthy(),
-        "Only show results that match the name exactly",
-        None,
-    )
-    .anon("args", &arg_spec::list_of(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "type-of-name-experimental",
+    about = "Shows the type of a variable or export by name",
+    after_help = "e.g. flow type-of-name foo.js myVariable\ne.g. flow type-of-name foo.js UserCard DataDisplay ProductItem\ne.g. flow type-of-name foo.js UserCard.name UserCard.email"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    verbose: VerboseFlagsArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// [DEPRECATED: now default] Expand rest props of components
+    #[arg(long = "expand-component-props")]
+    _expand_component_props_deprecated: bool,
+
+    /// Show spread types without expanding (e.g., ...UserCardProps)
+    #[arg(long = "unexpand-component-props")]
+    unexpand_component_props: bool,
+
+    /// Hide definition information of names within types
+    #[arg(long = "hide-references")]
+    hide_references: bool,
+
+    /// Only show results that match the name exactly
+    #[arg(long = "exact-match-only")]
+    exact_match_only: bool,
+
+    #[arg(value_name = "FILE")]
+    file: String,
+
+    #[arg(value_name = "NAME", required = true)]
+    names: Vec<String>,
 }
 
 fn handle_response(
@@ -159,46 +173,20 @@ fn handle_response(
     );
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let verbose = flow_command_utils::verbose_flags(args);
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let _expand_component_props_deprecated =
-        flow_command_spec::get(args, "--expand-component-props", &arg_spec::truthy()).unwrap();
-    let unexpanded =
-        flow_command_spec::get(args, "--unexpand-component-props", &arg_spec::truthy()).unwrap();
-    let hide_references =
-        flow_command_spec::get(args, "--hide-references", &arg_spec::truthy()).unwrap();
-    let exact_match_only =
-        flow_command_spec::get(args, "--exact-match-only", &arg_spec::truthy()).unwrap();
-    let raw_args = flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let verbose = args.verbose.into_verbose();
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let unexpanded = args.unexpand_component_props;
+    let hide_references = args.hide_references;
+    let exact_match_only = args.exact_match_only;
+    let file = args.file;
+    let names = args.names;
 
-    let (file, names) = match raw_args.as_slice() {
-        [file, names @ ..] if !names.is_empty() => (file.clone(), names.to_vec()),
-        _ => {
-            eprintln!(
-                "{}",
-                flow_command_spec::command(spec(), |_| {}).string_of_usage()
-            );
-            eprintln!("Expected FILE followed by one or more NAMEs");
-            flow_common_exit_status::exit(
-                flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-            );
-        }
-    };
     let file_input = if Path::new(&file).exists() {
         flow_command_utils::get_file_from_filename_or_stdin(
             "type-of-name-experimental",
@@ -280,6 +268,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Experimental, main)
 }

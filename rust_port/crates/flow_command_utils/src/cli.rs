@@ -14,6 +14,7 @@ use clap::FromArgMatches;
 use clap::Parser;
 use clap::ValueEnum;
 use clap::error::ErrorKind;
+use flow_common::verbose::Verbose;
 use flow_common_exit::FlowExitStatus;
 use flow_config::LazyMode;
 
@@ -302,6 +303,14 @@ pub fn parse_for_test<T: Parser>(argv: &[&str]) -> Result<T, clap::Error> {
     T::from_arg_matches(&matches)
 }
 
+pub fn parse_flow_bool(s: &str) -> Result<bool, String> {
+    match s {
+        "true" | "1" => Ok(true),
+        "false" | "0" => Ok(false),
+        _ => Err("expected one of: true, false, 0, 1".to_string()),
+    }
+}
+
 #[derive(Args, Clone, Debug)]
 pub struct BaseFlagsArgs {
     /// Set the name of the flow configuration file. (default: .flowconfig)
@@ -498,6 +507,58 @@ impl ConnectFlagsArgs {
     pub fn into_connect_params(self) -> ConnectParams {
         let lazy_mode = self.lazy.into_lazy_mode();
         self.connect.into_connect_params(lazy_mode)
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct StripRootFlagArgs {
+    /// Print paths without the root
+    #[arg(long = "strip-root")]
+    pub strip_root: bool,
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct WaitForRecheckFlagArgs {
+    /// If the server is rechecking, wait for it to complete rather than run sooner using outdated data
+    #[arg(long = "wait-for-recheck", action = ArgAction::Set, value_parser = parse_flow_bool)]
+    pub wait_for_recheck: Option<bool>,
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct VerboseFlagsArgs {
+    /// Print verbose info during typecheck
+    #[arg(long)]
+    pub verbose: bool,
+
+    /// Indent verbose info during typecheck (implies --verbose)
+    #[arg(long = "verbose-indent")]
+    pub verbose_indent: bool,
+
+    /// Recursively print types up to specified depth (default 1, implies --verbose)
+    #[arg(long = "verbose-depth")]
+    pub verbose_depth: Option<String>,
+
+    /// Print verbose info while initializing the flowlib
+    #[arg(long = "verbose-flowlib")]
+    pub verbose_flowlib: bool,
+}
+
+impl VerboseFlagsArgs {
+    pub fn into_verbose(self) -> Option<Verbose> {
+        if !self.verbose && !self.verbose_indent && self.verbose_depth.is_none() {
+            None
+        } else {
+            let depth = match self.verbose_depth {
+                Some(depth) => depth.parse::<i32>().unwrap_or(1),
+                None => 1,
+            };
+            Some(Verbose {
+                indent: if self.verbose_indent { 2 } else { 0 },
+                depth: if depth >= 0 { depth as u32 } else { 1 },
+                enabled_during_flowlib: self.verbose_flowlib,
+                focused_files: None,
+            })
+        }
     }
 }
 

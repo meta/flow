@@ -5,61 +5,68 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::VerboseFlagsArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_server_env::server_prot;
 
 use crate::type_at_pos_command;
 
 const CMD_NAME: &str = "inlay-hint_unstable_exposed_for_testing";
 
-// ***********************************************************************
-// flow type-at-pos command
-// ***********************************************************************
+#[derive(Parser, Debug)]
+#[command(
+    name = CMD_NAME,
+    about = "Compute all inlay hints available in a file (testing only, no stability guarantee)",
+    after_help = "e.g. flow inlay-hint_unstable_exposed_for_testing foo.js\nor   flow inlay-hint_unstable_exposed_for_testing < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        CMD_NAME,
-        "Compute all inlay hints available in a file (testing only, no stability guarantee)",
-        flow_command_spec::Visibility::Experimental,
-        format!(
-            "Usage: {exe_name} {CMD_NAME} [OPTION]... [FILE]\n\ne.g. {exe_name} {CMD_NAME} foo.js\nor   {exe_name} {CMD_NAME} < foo.js\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_verbose_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--omit-typearg-defaults",
-        &arg_spec::truthy(),
-        "Omit type arguments when defaults exist and match the provided type argument",
-        None,
-    )
-    .flag(
-        "--max-depth",
-        &arg_spec::required(Some(40), arg_spec::int()),
-        "Maximum depth of type (default 40)",
-        None,
-    )
-    .flag(
-        "--verbose-normalizer",
-        &arg_spec::truthy(),
-        "Print verbose info during normalization",
-        None,
-    )
-    .flag(
-        "--do_not_use_typed_AST_for_imports",
-        &arg_spec::truthy(),
-        // internal flag for regression purposes
-        "",
-        None,
-    )
-    .anon("args", &arg_spec::list_of(arg_spec::string()))
+    #[command(flatten)]
+    connect: ConnectFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    verbose: VerboseFlagsArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Omit type arguments when defaults exist and match the provided type argument
+    #[arg(long = "omit-typearg-defaults")]
+    omit_targ_defaults: bool,
+
+    /// Maximum depth of type (default 40)
+    #[arg(long = "max-depth", default_value_t = 40)]
+    max_depth: i32,
+
+    /// Print verbose info during normalization
+    #[arg(long = "verbose-normalizer")]
+    verbose_normalizer: bool,
+
+    // internal flag for regression purposes
+    #[arg(long = "do_not_use_typed_AST_for_imports", hide = true)]
+    no_typed_ast_for_imports: bool,
+
+    #[arg(value_name = "FILE")]
+    file: Option<String>,
 }
 
 fn handle_response(strip_root: Option<&str>, response: server_prot::response::inlay_hint::Item) {
@@ -89,52 +96,26 @@ fn handle_response(strip_root: Option<&str>, response: server_prot::response::in
     println!();
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let verbose = flow_command_utils::verbose_flags(args);
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let omit_targ_defaults =
-        flow_command_spec::get(args, "--omit-typearg-defaults", &arg_spec::truthy()).unwrap();
-    let max_depth = flow_command_spec::get(
-        args,
-        "--max-depth",
-        &arg_spec::required(Some(40), arg_spec::int()),
-    )
-    .unwrap();
-    let verbose_normalizer =
-        flow_command_spec::get(args, "--verbose-normalizer", &arg_spec::truthy()).unwrap();
-    let no_typed_ast_for_imports = flow_command_spec::get(
-        args,
-        "--do_not_use_typed_AST_for_imports",
-        &arg_spec::truthy(),
-    )
-    .unwrap();
-    let raw_args = flow_command_spec::get(args, "args", &arg_spec::list_of(arg_spec::string()))
-        .unwrap()
-        .unwrap_or_default();
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let connect_flags = args.connect.into_connect_params();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let verbose = args.verbose.into_verbose();
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let omit_targ_defaults = args.omit_targ_defaults;
+    let max_depth = args.max_depth;
+    let verbose_normalizer = args.verbose_normalizer;
+    let no_typed_ast_for_imports = args.no_typed_ast_for_imports;
 
-    let file = match raw_args.as_slice() {
-        [file] => {
-            let file = flow_command_utils::expand_path(file);
+    let file = match args.file {
+        Some(file) => {
+            let file = flow_command_utils::expand_path(&file);
             flow_server_utils::file_input::FileInput::FileName(file)
         }
-        [] => flow_command_utils::get_file_from_filename_or_stdin(CMD_NAME, None, path.as_deref()),
-        _ => {
-            flow_command_spec::usage(&spec());
-            flow_common_exit_status::exit(
-                flow_common_exit_status::FlowExitStatus::CommandlineUsageError,
-            );
+        None => {
+            flow_command_utils::get_file_from_filename_or_stdin(CMD_NAME, None, path.as_deref())
         }
     };
     let flowconfig_name = base_flags.flowconfig_name;
@@ -174,6 +155,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Experimental, main)
 }

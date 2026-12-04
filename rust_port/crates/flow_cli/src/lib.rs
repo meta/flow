@@ -266,7 +266,6 @@ fn explicit_commands() -> Vec<flow_command_spec::Command> {
         get_def_command::command(),
         glean_command::command(),
         init_command::command(),
-        inlay_hint_command::command(),
         lsp_command::command(),
         ls_command::command(),
         save_state_command::command(),
@@ -274,7 +273,6 @@ fn explicit_commands() -> Vec<flow_command_spec::Command> {
         start_command::command(),
         stop_command::command(),
         type_at_pos_command::command(),
-        type_of_name_command::command(),
         version_command::command(),
     ]
 }
@@ -301,8 +299,10 @@ fn all_commands() -> Vec<flow_command_spec::Command> {
 fn clap_commands() -> Vec<ClapCommand> {
     vec![
         env_builder_debug_command::command(),
+        inlay_hint_command::command(),
         query_command::command(),
         shell_complete_command::command(),
+        type_of_name_command::command(),
     ]
 }
 
