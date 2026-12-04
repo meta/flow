@@ -1262,8 +1262,9 @@ fn detect_import_export_errors<'cx>(
     program: &ast::Program<ALoc, ALoc>,
     metadata: &Metadata,
 ) {
-    strict_es6_import_export::detect_errors(cx, file_sig, program, metadata);
-    for msg in module_exports_checker::check_program(file_sig, program) {
+    let var_info = cx.environment().var_info.dupe();
+    strict_es6_import_export::detect_errors(cx, &var_info.scopes, program, metadata);
+    for msg in module_exports_checker::check_program(&var_info.scopes, program) {
         flow_js_utils::add_output_non_speculating(cx, msg);
     }
     #[cfg(fbcode_build)]

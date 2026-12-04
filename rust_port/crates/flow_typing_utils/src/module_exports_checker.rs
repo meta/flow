@@ -9,7 +9,7 @@ use std::ops::Deref;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
-use flow_analysis::scope_builder;
+use flow_analysis::scope_api::ScopeInfo;
 use flow_common::reason::Name;
 use flow_parser::ast;
 use flow_parser::ast::expression::ExpressionInner;
@@ -18,7 +18,6 @@ use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast_utils;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
-use flow_parser_utils::file_sig::FileSig;
 use flow_typing_errors::error_message::BindingError;
 use flow_typing_errors::error_message::ErrorMessage;
 
@@ -668,10 +667,9 @@ fn filter_irrelevant_errors(module_kind: ModuleKind, errors: &mut Vec<ErrorMessa
 }
 
 pub fn check_program(
-    file_sig: &FileSig,
+    scope_info: &ScopeInfo<ALoc>,
     ast: &ast::Program<ALoc, ALoc>,
 ) -> Vec<ErrorMessage<ALoc>> {
-    let scope_info = scope_builder::program(true, true, file_sig.requires().is_empty(), ast);
     let is_local_use = |loc: &ALoc| scope_info.is_local_use(loc);
     let mut walk = ExportsErrorChecker::new(&is_local_use);
     let Ok(()) = walk.program(ast);
