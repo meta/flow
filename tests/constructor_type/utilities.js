@@ -63,6 +63,10 @@ type GenericInstance = InstanceType<GenericCtor>;
 declare const gi: GenericInstance;
 gi.v as unknown; // OK — GenericInstance has a `v` property
 
+type BoundedCtor = new <T extends string>(x: T) => Box<T>;
+const bcp_ok: ConstructorParameters<BoundedCtor> = ["ok"]; // OK
+const bcp_bad: ConstructorParameters<BoundedCtor> = [123]; // ERROR: number incompatible with string
+
 // Interface with quoted "new" method — should be a regular property, not a construct sig
 interface QuotedNew {
     "new"(): number;

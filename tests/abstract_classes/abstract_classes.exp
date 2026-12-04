@@ -62,6 +62,38 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
        ^^^^^^^^
 
 
+Error ---------------------------------------------------------------------------------------- constructor_type.js:26:57
+
+Cannot assign array literal to `ap2` because in index `1`: `2` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   constructor_type.js:26:57
+   26| const ap2: ConstructorParameters<typeof WithArgs> = [1, 2]; // ERROR
+                                                               ^ [1]
+
+References:
+   constructor_type.js:22:29
+   22|   constructor(x: number, y: string) {}
+                                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- constructor_type.js:29:1
+
+Cannot cast `ai` to `C` because `WithArgs` [1] is incompatible with `C` [2]. [incompatible-type]
+
+   constructor_type.js:29:1
+   29| ai as C; // ERROR
+       ^^
+
+References:
+   constructor_type.js:27:19
+   27| declare const ai: InstanceType<typeof WithArgs>;
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   constructor_type.js:29:7
+   29| ai as C; // ERROR
+             ^ [2]
+
+
 Error ---------------------------------------------------------------------------------------- cross_module_basic.js:8:1
 
 Cannot instantiate an `abstract` class. [invalid-abstract]
@@ -351,4 +383,4 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 
 
-Found 33 errors
+Found 35 errors

@@ -386,8 +386,8 @@ it into an object and attempt to use it as a subtype of an interface. [incompati
 
 References:
    <BUILTINS>/lib.es5.js:1619:38
-   1619| type ConstructorParameters<T extends new (...args: readonly never[]) => unknown> =
-                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   1619| type ConstructorParameters<T extends abstract new (...args: readonly never[]) => unknown> =
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- utilities.js:29:26
@@ -402,8 +402,8 @@ return type is missing in `{...}` [1] but exists in `interface {new(...args: Rea
 
 References:
    <BUILTINS>/lib.es5.js:1632:29
-   1632| type InstanceType<T extends new (...args: readonly never[]) => unknown> =
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   1632| type InstanceType<T extends abstract new (...args: readonly never[]) => unknown> =
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ utilities.js:48:5
@@ -443,321 +443,336 @@ References:
                           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ utilities.js:72:5
+Error ----------------------------------------------------------------------------------------------- utilities.js:68:54
+
+Cannot assign array literal to `bcp_bad` because in index `0`: `123` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   utilities.js:68:54
+   68| const bcp_bad: ConstructorParameters<BoundedCtor> = [123]; // ERROR: number incompatible with string
+                                                            ^^^ [1]
+
+References:
+   utilities.js:66:35
+   66| type BoundedCtor = new <T extends string>(x: T) => Box<T>;
+                                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ utilities.js:76:5
 
 Cannot use `new` on `QuotedNew` [1]. Only classes and interfaces with a construct signature can be constructed.
 [invalid-constructor]
 
-   utilities.js:72:5
-   72| new q(); // ERROR: not a constructor
+   utilities.js:76:5
+   76| new q(); // ERROR: not a constructor
            ^
 
 References:
-   utilities.js:70:18
-   70| declare const q: QuotedNew;
+   utilities.js:74:18
+   74| declare const q: QuotedNew;
                         ^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ utilities.js:79:5
+Error ------------------------------------------------------------------------------------------------ utilities.js:83:5
 
 Cannot use `new` on `OptionalNew` [1]. Only classes and interfaces with a construct signature can be constructed.
 [invalid-constructor]
 
-   utilities.js:79:5
-   79| new o(); // ERROR: not a constructor (no inst_construct_t slot)
+   utilities.js:83:5
+   83| new o(); // ERROR: not a constructor (no inst_construct_t slot)
            ^
 
 References:
-   utilities.js:78:18
-   78| declare const o: OptionalNew;
+   utilities.js:82:18
+   82| declare const o: OptionalNew;
                         ^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:85:28
+Error ----------------------------------------------------------------------------------------------- utilities.js:89:28
 
 Cannot assign array literal to `bp_bad` because array literal [1] has 1 element but `Readonly<[]>` [2] has 0 elements.
 [invalid-tuple-arity]
 
-   utilities.js:85:28
-   85| const bp_bad: BareParams = [1]; // ERROR: default ctor takes no args
+   utilities.js:89:28
+   89| const bp_bad: BareParams = [1]; // ERROR: default ctor takes no args
                                   ^^^ [1]
 
 References:
-   utilities.js:85:15
-   85| const bp_bad: BareParams = [1]; // ERROR: default ctor takes no args
+   utilities.js:89:15
+   89| const bp_bad: BareParams = [1]; // ERROR: default ctor takes no args
                      ^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:98:32
+Error ---------------------------------------------------------------------------------------------- utilities.js:102:32
 
 Cannot assign array literal to `dp_bad` because in index `0`: `"s"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:98:32
-   98| const dp_bad: DerivedParams = ["s"]; // ERROR: inherited ctor wants number
-                                      ^^^ [1]
+   utilities.js:102:32
+   102| const dp_bad: DerivedParams = ["s"]; // ERROR: inherited ctor wants number
+                                       ^^^ [1]
 
 References:
-   utilities.js:93:20
-   93|     constructor(x: number) { this.x = x; }
-                          ^^^^^^ [2]
+   utilities.js:97:20
+    97|     constructor(x: number) { this.x = x; }
+                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:112:29
+Error ---------------------------------------------------------------------------------------------- utilities.js:116:29
 
 Cannot assign array literal to `mcp2` because in index `0`: `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:112:29
-   112| const mcp2: MyCtorParams = ["bad"]; // ERROR: string incompatible with number
+   utilities.js:116:29
+   116| const mcp2: MyCtorParams = ["bad"]; // ERROR: string incompatible with number
                                     ^^^^^ [1]
 
 References:
-   utilities.js:108:12
-   108|     new(x: number): {v: string};
+   utilities.js:112:12
+   112|     new(x: number): {v: string};
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:127:32
+Error ---------------------------------------------------------------------------------------------- utilities.js:131:32
 
 Cannot assign array literal to `ccp2` because in index `0`: `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:127:32
-   127| const ccp2: ChildCtorParams = ["bad"]; // ERROR: string incompatible with number
+   utilities.js:131:32
+   131| const ccp2: ChildCtorParams = ["bad"]; // ERROR: string incompatible with number
                                        ^^^^^ [1]
 
 References:
-   utilities.js:119:12
-   119|     new(x: number): {tag: "parent"};
+   utilities.js:123:12
+   123|     new(x: number): {tag: "parent"};
                    ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:145:5
+Error ----------------------------------------------------------------------------------------------- utilities.js:149:5
 
 Cannot call `cb2` because: [incompatible-type]
  - Either `true` [1] is incompatible with `string` [2].
  - Or `true` [1] is incompatible with `number` [3].
 
-   utilities.js:145:5
-   145| new cb2(true); // ERROR: neither overload accepts boolean
+   utilities.js:149:5
+   149| new cb2(true); // ERROR: neither overload accepts boolean
             ^^^
 
 References:
-   utilities.js:145:9
-   145| new cb2(true); // ERROR: neither overload accepts boolean
+   utilities.js:149:9
+   149| new cb2(true); // ERROR: neither overload accepts boolean
                 ^^^^ [1]
-   utilities.js:138:12
-   138|     new(x: string): {kind: "child"};
+   utilities.js:142:12
+   142|     new(x: string): {kind: "child"};
                    ^^^^^^ [2]
-   utilities.js:135:12
-   135|     new(x: number): {kind: "parent"};
+   utilities.js:139:12
+   139|     new(x: number): {kind: "parent"};
                    ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:151:32
+Error ---------------------------------------------------------------------------------------------- utilities.js:155:32
 
 Cannot assign array literal to `cbb2` because in index `0`: `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   utilities.js:151:32
-   151| const cbb2: ChildBothParams = [1];    // ERROR in Flow (first = Child wants string); TS would accept
+   utilities.js:155:32
+   155| const cbb2: ChildBothParams = [1];    // ERROR in Flow (first = Child wants string); TS would accept
                                        ^ [1]
 
 References:
-   utilities.js:138:12
-   138|     new(x: string): {kind: "child"};
+   utilities.js:142:12
+   142|     new(x: string): {kind: "child"};
                    ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:170:5
+Error ----------------------------------------------------------------------------------------------- utilities.js:174:5
 
 Cannot call `cto` because: [incompatible-type]
  - Either object literal [1] is incompatible with `string` [2].
  - Or object literal [1] is incompatible with `boolean` [3].
  - Or object literal [1] is incompatible with `number` [4].
 
-   utilities.js:170:5
-   170| new cto({}); // ERROR: no overload matches object
+   utilities.js:174:5
+   174| new cto({}); // ERROR: no overload matches object
             ^^^
 
 References:
-   utilities.js:170:9
-   170| new cto({}); // ERROR: no overload matches object
+   utilities.js:174:9
+   174| new cto({}); // ERROR: no overload matches object
                 ^^ [1]
-   utilities.js:160:12
-   160|     new(x: string): {kind: "child-s"};
+   utilities.js:164:12
+   164|     new(x: string): {kind: "child-s"};
                    ^^^^^^ [2]
-   utilities.js:161:12
-   161|     new(x: boolean): {kind: "child-b"};
+   utilities.js:165:12
+   165|     new(x: boolean): {kind: "child-b"};
                    ^^^^^^^ [3]
-   utilities.js:135:12
-   135|     new(x: number): {kind: "parent"};
+   utilities.js:139:12
+   139|     new(x: number): {kind: "parent"};
                    ^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:186:31
+Error ---------------------------------------------------------------------------------------------- utilities.js:190:31
 
 Cannot assign array literal to `cbp2` because in index `0`: `"s"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:186:31
-   186| const cbp2: CtorBothParams = ["s"]; // ERROR in Flow (first overload); TS would accept
+   utilities.js:190:31
+   190| const cbp2: CtorBothParams = ["s"]; // ERROR in Flow (first overload); TS would accept
                                       ^^^ [1]
 
 References:
-   utilities.js:176:28
-   176| interface CtorNum { new(x: number): {a: number} }
+   utilities.js:180:28
+   180| interface CtorNum { new(x: number): {a: number} }
                                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:209:30
+Error ---------------------------------------------------------------------------------------------- utilities.js:213:30
 
 Cannot assign array literal to `gip2` because in index `0`: `"s"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:209:30
-   209| const gip2: GenInstParams = ["s"]; // ERROR: string incompatible with number
+   utilities.js:213:30
+   213| const gip2: GenInstParams = ["s"]; // ERROR: string incompatible with number
                                      ^^^ [1]
 
 References:
-   utilities.js:207:58
-   207| type GenInstParams = ConstructorParameters<Class<GenBase<number>>>;
+   utilities.js:211:58
+   211| type GenInstParams = ConstructorParameters<Class<GenBase<number>>>;
                                                                  ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:213:1
+Error ----------------------------------------------------------------------------------------------- utilities.js:217:1
 
 Cannot cast `gii.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   utilities.js:213:1
-   213| gii.x as string; // ERROR: number incompatible with string
+   utilities.js:217:1
+   217| gii.x as string; // ERROR: number incompatible with string
         ^^^^^
 
 References:
-   utilities.js:210:51
-   210| type GenInstInstance = InstanceType<Class<GenBase<number>>>;
+   utilities.js:214:51
+   214| type GenInstInstance = InstanceType<Class<GenBase<number>>>;
                                                           ^^^^^^ [1]
-   utilities.js:213:10
-   213| gii.x as string; // ERROR: number incompatible with string
+   utilities.js:217:10
+   217| gii.x as string; // ERROR: number incompatible with string
                  ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:223:29
+Error ---------------------------------------------------------------------------------------------- utilities.js:227:29
 
 Cannot assign array literal to `bp2` because in index `0`: `"s"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:223:29
-   223|   const bp2: BoundParams = ["s"]; // ERROR: string incompatible with number
+   utilities.js:227:29
+   227|   const bp2: BoundParams = ["s"]; // ERROR: string incompatible with number
                                     ^^^ [1]
 
 References:
-   utilities.js:220:37
-   220| function genBound<X extends GenBase<number>>(): void {
+   utilities.js:224:37
+   224| function genBound<X extends GenBase<number>>(): void {
                                             ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:227:3
+Error ----------------------------------------------------------------------------------------------- utilities.js:231:3
 
 Cannot cast `bi.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   utilities.js:227:3
-   227|   bi.x as string; // ERROR: number incompatible with string
+   utilities.js:231:3
+   231|   bi.x as string; // ERROR: number incompatible with string
           ^^^^
 
 References:
-   utilities.js:220:37
-   220| function genBound<X extends GenBase<number>>(): void {
+   utilities.js:224:37
+   224| function genBound<X extends GenBase<number>>(): void {
                                             ^^^^^^ [1]
-   utilities.js:227:11
-   227|   bi.x as string; // ERROR: number incompatible with string
+   utilities.js:231:11
+   231|   bi.x as string; // ERROR: number incompatible with string
                   ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:232:2
+Error ----------------------------------------------------------------------------------------------- utilities.js:236:2
 
 Cannot cast object literal to `interface {new(): number; foo: number}` because a construct signature declaring the
 expected parameter / return type is missing in object literal [1] but exists in
 `interface {new(): number; foo: number}` [2]. [incompatible-type]
 
-   utilities.js:232:2
-   232| ({foo: 1}) as interface { new(): number; foo: number }; // ERROR: missing construct sig (no extra "Cannot use new on" noise)
+   utilities.js:236:2
+   236| ({foo: 1}) as interface { new(): number; foo: number }; // ERROR: missing construct sig (no extra "Cannot use new on" noise)
          ^^^^^^^^ [1]
 
 References:
-   utilities.js:232:15
-   232| ({foo: 1}) as interface { new(): number; foo: number }; // ERROR: missing construct sig (no extra "Cannot use new on" noise)
+   utilities.js:236:15
+   236| ({foo: 1}) as interface { new(): number; foo: number }; // ERROR: missing construct sig (no extra "Cannot use new on" noise)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:247:5
+Error ----------------------------------------------------------------------------------------------- utilities.js:251:5
 
 Cannot call `cfn` with `"bad"` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   utilities.js:247:5
-   247| cfn("bad"); // ERROR: call sig wants number
+   utilities.js:251:5
+   251| cfn("bad"); // ERROR: call sig wants number
             ^^^^^ [1]
 
 References:
-   utilities.js:239:9
-   239|     (x: number): {called: number};
+   utilities.js:243:9
+   243|     (x: number): {called: number};
                 ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- utilities.js:248:9
+Error ----------------------------------------------------------------------------------------------- utilities.js:252:9
 
 Cannot call `cfn` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   utilities.js:248:9
-   248| new cfn(1); // ERROR: construct sig wants string
+   utilities.js:252:9
+   252| new cfn(1); // ERROR: construct sig wants string
                 ^ [1]
 
 References:
-   utilities.js:240:12
-   240|     new(x: string): {constructed: string};
+   utilities.js:244:12
+   244|     new(x: string): {constructed: string};
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:260:18
+Error ---------------------------------------------------------------------------------------------- utilities.js:264:18
 
 Cannot call `HasStaticNew` because no arguments are expected by default constructor [1]. [extra-arg]
 
-   utilities.js:260:18
-   260| new HasStaticNew(1); // ERROR: default ctor takes no args (proves `static new` isn't the construct sig)
+   utilities.js:264:18
+   264| new HasStaticNew(1); // ERROR: default ctor takes no args (proves `static new` isn't the construct sig)
                          ^
 
 References:
-   utilities.js:254:15
-   254| declare class HasStaticNew {
+   utilities.js:258:15
+   258| declare class HasStaticNew {
                       ^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:273:68
+Error ---------------------------------------------------------------------------------------------- utilities.js:277:68
 
 Cannot assign `SubjAA` to `SubjAA_via_iface_bad` because in the first parameter: `number` [1] is incompatible with
 `string` [2]. [incompatible-type]
 
-   utilities.js:273:68
-   273| const SubjAA_via_iface_bad: interface { new(x: string): SubjAA } = SubjAA; // ERROR: ctor wants number, not string
+   utilities.js:277:68
+   277| const SubjAA_via_iface_bad: interface { new(x: string): SubjAA } = SubjAA; // ERROR: ctor wants number, not string
                                                                            ^^^^^^
 
 References:
-   utilities.js:269:20
-   269|     constructor(x: number) { this.x = x; }
+   utilities.js:273:20
+   273|     constructor(x: number) { this.x = x; }
                            ^^^^^^ [1]
-   utilities.js:273:48
-   273| const SubjAA_via_iface_bad: interface { new(x: string): SubjAA } = SubjAA; // ERROR: ctor wants number, not string
+   utilities.js:277:48
+   277| const SubjAA_via_iface_bad: interface { new(x: string): SubjAA } = SubjAA; // ERROR: ctor wants number, not string
                                                        ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:285:34
+Error ---------------------------------------------------------------------------------------------- utilities.js:289:34
 
 Cannot assign array literal to `fcp2` because in index `1`: `2` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   utilities.js:285:34
-   285| const fcp2: FooClassParams = [1, 2]; // ERROR: number incompatible with string
+   utilities.js:289:34
+   289| const fcp2: FooClassParams = [1, 2]; // ERROR: number incompatible with string
                                          ^ [1]
 
 References:
@@ -766,13 +781,13 @@ References:
                                       ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- utilities.js:295:31
+Error ---------------------------------------------------------------------------------------------- utilities.js:299:31
 
 Cannot assign array literal to `fap2` because in index `0`: `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   utilities.js:295:31
-   295| const fap2: FooAliasParams = ["bad", "s"]; // ERROR: string incompatible with number
+   utilities.js:299:31
+   299| const fap2: FooAliasParams = ["bad", "s"]; // ERROR: string incompatible with number
                                       ^^^^^ [1]
 
 References:
@@ -782,4 +797,4 @@ References:
 
 
 
-Found 48 errors
+Found 49 errors

@@ -17,3 +17,13 @@ a4.m(); // OK
 
 new c2() as A; // ERROR: c2 is abstract
 new c3() as A; // ERROR: c3 is abstract
+
+abstract class WithArgs {
+  constructor(x: number, y: string) {}
+  abstract m(): void;
+}
+const ap1: ConstructorParameters<typeof WithArgs> = [1, "s"]; // OK
+const ap2: ConstructorParameters<typeof WithArgs> = [1, 2]; // ERROR
+declare const ai: InstanceType<typeof WithArgs>;
+ai as WithArgs; // OK
+ai as C; // ERROR
