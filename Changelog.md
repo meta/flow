@@ -1,3 +1,12 @@
+### 0.345.0
+
+Notable bug fixes:
+* Type parameters of a `declare class` no longer replace same-named type parameters of a `declare function` declared before it.
+* Two instantiations of one generic signature declared in TypeScript are no longer compared by their type parameter bounds, as in TypeScript.
+
+Library Definitions:
+* `ConstructorParameters` and `InstanceType` now accept `abstract` constructors, as in TypeScript.
+
 ### 0.344.0
 
 Likely to cause new Flow errors:
