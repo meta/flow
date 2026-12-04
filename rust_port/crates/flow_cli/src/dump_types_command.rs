@@ -5,7 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::PathFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_common::dump_types_document::DocumentOptions;
 use flow_common::for_tool_options::ForToolLayout;
 use flow_common_errors::error_utils;
@@ -15,67 +23,61 @@ use flow_server_env::server_prot;
 // flow dump-types command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    // Outputs list of all types in the file
-    let spec = flow_command_spec::Spec::new(
-        "dump-types",
-        "Outputs types for every expression in the file",
-        flow_command_spec::Visibility::Internal,
-        format!(
-            "Usage: {exe_name} dump-types [OPTION]... [FILE]\n\ne.g. {exe_name} dump-types foo.js\nor   {exe_name} dump-types < foo.js\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_path_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--evaluate-type-destructors",
-        &arg_spec::truthy(),
-        "Use the result of type destructor evaluation if available",
-        None,
-    )
-    .flag(
-        "--for-tool",
-        &arg_spec::optional_value_with_default(10, arg_spec::int()),
-        "Print each type as JSON for programs to read: the type as Flow's checker represents it, cut off below DEPTH levels of nesting (default 10)",
-        None,
-    )
-    .flag(
-        "--dedup",
-        &arg_spec::optional_value_with_default(256, arg_spec::int()),
-        "Print each repeated type larger than N bytes (default 256) once, in a shared $defs table, and refer to it elsewhere. Types stay strings of JSON unless --json-direct is given. With --graph, N is ignored. Requires --for-tool and --json",
-        None,
-    )
-    .flag(
-        "--graph",
-        &arg_spec::truthy(),
-        "Print the same $defs/$ref format as --dedup, but with every type printed once and no depth limit, so refs can form cycles. The same source tree prints the same bytes: the dump waits for a running recheck to finish, and fails a file whose check runs out of time. Requires --for-tool and --json, and cannot be combined with a --for-tool DEPTH or --wait-for-recheck false",
-        None,
-    )
-    .flag(
-        "--graph-node-cap",
-        &arg_spec::optional(arg_spec::int()),
-        "With --graph, how many types a file may have (default 1000000); a file that has more fails. Requires --graph",
-        None,
-    )
-    .flag(
-        "--json-direct",
-        &arg_spec::truthy(),
-        "Print each type as a JSON value rather than as a string of JSON, in an object whose \"schema\" field says so. Requires --for-tool and --json",
-        None,
-    )
-    .flag(
-        "--force-schema",
-        &arg_spec::truthy(),
-        "Always print an object whose \"schema\" field lists every option that shapes the output, even where the output would otherwise be a plain array. Readers that expect the plain array cannot read it. Requires --for-tool and --json",
-        None,
-    )
-    .anon("file", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "dump-types",
+    about = "Outputs types for every expression in the file",
+    after_help = "e.g. flow dump-types foo.js\nor   flow dump-types < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    path: PathFlagArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Use the result of type destructor evaluation if available
+    #[arg(long = "evaluate-type-destructors")]
+    evaluate_type_destructors: bool,
+
+    /// Print each type as JSON for programs to read: the type as Flow's checker represents it, cut off below DEPTH levels of nesting (default 10)
+    #[arg(long = "for-tool", num_args = 0..=1, value_name = "DEPTH")]
+    for_tool: Option<Option<i32>>,
+
+    /// Print each repeated type larger than N bytes (default 256) once, in a shared $defs table, and refer to it elsewhere. Types stay strings of JSON unless --json-direct is given. With --graph, N is ignored. Requires --for-tool and --json
+    #[arg(long, num_args = 0..=1, default_missing_value = "256", value_name = "N")]
+    dedup: Option<i32>,
+
+    /// Print the same $defs/$ref format as --dedup, but with every type printed once and no depth limit, so refs can form cycles. The same source tree prints the same bytes: the dump waits for a running recheck to finish, and fails a file whose check runs out of time. Requires --for-tool and --json, and cannot be combined with a --for-tool DEPTH or --wait-for-recheck false
+    #[arg(long)]
+    graph: bool,
+
+    /// With --graph, how many types a file may have (default 1000000); a file that has more fails. Requires --graph
+    #[arg(long = "graph-node-cap")]
+    graph_node_cap: Option<i32>,
+
+    /// Print each type as a JSON value rather than as a string of JSON, in an object whose "schema" field says so. Requires --for-tool and --json
+    #[arg(long = "json-direct")]
+    json_direct: bool,
+
+    /// Always print an object whose "schema" field lists every option that shapes the output, even where the output would otherwise be a plain array. Readers that expect the plain array cannot read it. Requires --for-tool and --json
+    #[arg(long = "force-schema")]
+    force_schema: bool,
+
+    #[arg(value_name = "FILE")]
+    file: Option<String>,
 }
 
 fn types_to_json(
@@ -247,64 +249,30 @@ fn usage_error(msg: &str) -> ! {
     )
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let connect_flags = flow_command_utils::get_connect_flags(args);
-    let json_flags = flow_command_utils::get_json_flags(args);
-    let root_arg =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let path =
-        flow_command_spec::get(args, "--path", &arg_spec::optional(arg_spec::string())).unwrap();
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let evaluate_type_destructors =
-        flow_command_spec::get(args, "--evaluate-type-destructors", &arg_spec::truthy()).unwrap();
-    let for_tool = flow_command_spec::get(
-        args,
-        "--for-tool",
-        &arg_spec::optional_value_with_default(10, arg_spec::int()),
-    )
-    .unwrap();
-    // The same flag read with a default no DEPTH can take, to tell a bare `--for-tool` apart.
-    let for_tool_depth = flow_command_spec::get(
-        args,
-        "--for-tool",
-        &arg_spec::optional_value_with_default(-1, arg_spec::int()),
-    )
-    .unwrap()
-    .is_some_and(|depth| depth != -1);
-    let graph = flow_command_spec::get(args, "--graph", &arg_spec::truthy()).unwrap();
-    let graph_node_cap: Option<usize> = flow_command_spec::get(
-        args,
-        "--graph-node-cap",
-        &arg_spec::optional(arg_spec::int()),
-    )
-    .unwrap_or_else(|e| flow_command_utils::die_bad_args(&flow_command_spec::error_message(&e)))
-    .map(|n: i32| n.max(0) as usize);
+    let (connect_flags, json_flag, pretty) = args.connect_and_json.into_connect_and_json();
+    let root_arg = args.root.root;
+    let strip_root = args.strip_root.strip_root;
+    let path = args.path.path;
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let evaluate_type_destructors = args.evaluate_type_destructors;
+    let for_tool_depth = matches!(args.for_tool, Some(Some(_)));
+    let for_tool = args.for_tool.map(|depth| depth.unwrap_or(10));
+    let graph = args.graph;
+    let graph_node_cap: Option<usize> = args.graph_node_cap.map(|n| n.max(0) as usize);
     // Opt-in: without it the output shape is exactly what it has always been.
-    let dedup_threshold: Option<usize> = flow_command_spec::get(
-        args,
-        "--dedup",
-        &arg_spec::optional_value_with_default(256, arg_spec::int()),
-    )
-    .unwrap()
-    .map(|n: i32| n.max(0) as usize);
-    let filename =
-        flow_command_spec::get(args, "file", &arg_spec::optional(arg_spec::string())).unwrap();
+    let dedup_threshold: Option<usize> = args.dedup.map(|n| n.max(0) as usize);
+    let filename = args.file;
 
     let document = DocumentOptions {
-        json_direct: flow_command_spec::get(args, "--json-direct", &arg_spec::truthy()).unwrap(),
-        force_schema: flow_command_spec::get(args, "--force-schema", &arg_spec::truthy()).unwrap(),
+        json_direct: args.json_direct,
+        force_schema: args.force_schema,
         graph,
     };
 
-    let json = json_flags.json || json_flags.pretty;
+    let json = json_flag || pretty;
 
     reject_inapplicable_modifiers(&Modifiers {
         for_tool: for_tool.is_some(),
@@ -366,7 +334,7 @@ fn main(args: &arg_spec::Values) {
                 file_content.as_ref(),
                 json,
                 document,
-                json_flags.pretty,
+                pretty,
                 strip_root.as_deref(),
                 for_tool,
             );
@@ -378,7 +346,7 @@ fn main(args: &arg_spec::Values) {
                 json,
                 document,
                 file_content.as_ref(),
-                json_flags.pretty,
+                pretty,
                 strip_root.as_deref(),
             );
         }
@@ -388,6 +356,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Internal, main)
 }

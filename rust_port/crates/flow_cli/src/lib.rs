@@ -32,6 +32,7 @@ mod dump_types_command;
 mod env_builder_debug_command;
 mod extra_commands;
 pub use extra_commands::register_docs_url;
+pub use extra_commands::register_extra_clap_commands;
 pub use extra_commands::register_extra_commands;
 mod find_module_command;
 mod force_recheck_command;
@@ -258,7 +259,6 @@ fn explicit_commands() -> Vec<flow_command_spec::Command> {
         cycle_command::command(),
         dev_tools_command::command(),
         graph_command::command(),
-        dump_types_command::command(),
         find_module_command::command(),
         force_recheck_command::command(),
         get_def_command::command(),
@@ -295,15 +295,18 @@ fn all_commands() -> Vec<flow_command_spec::Command> {
 }
 
 fn clap_commands() -> Vec<ClapCommand> {
-    vec![
+    let mut commands = vec![
         apply_code_action_command::command(),
         autofix_command::command(),
+        dump_types_command::command(),
         env_builder_debug_command::command(),
         inlay_hint_command::command(),
         query_command::command(),
         shell_complete_command::command(),
         type_of_name_command::command(),
-    ]
+    ];
+    commands.extend(extra_commands::extra_clap_commands());
+    commands
 }
 
 fn find_clap_command(subcmd: &str) -> Option<ClapCommand> {
