@@ -81,11 +81,7 @@ fn negative_excludes_type_guard<'cx>(
         }
     };
     let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
-    Ok(FlowJs::speculative_subtyping_succeeds(
-        cx,
-        &type_guard_with_neg_pred,
-        &empty_t,
-    )?)
+    FlowJs::speculative_subtyping_succeeds(cx, &type_guard_with_neg_pred, &empty_t)
 }
 
 // This check to be performed after the function has been checked to ensure all
