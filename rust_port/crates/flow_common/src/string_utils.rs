@@ -76,18 +76,11 @@ pub fn split_into_lines(str: &str) -> Vec<String> {
             idx += 1;
         }
     }
-    let last_start = start;
-    // Reverses the list of start,len and turns them into strings
-    let mut entries: Vec<(usize, usize)> = Vec::with_capacity(lines.len() + 1);
-    entries.push((last_start, str.len() - last_start));
-    for entry in lines.iter().rev() {
-        entries.push(*entry);
-    }
-    let mut acc: Vec<String> = Vec::with_capacity(entries.len());
-    for (start, len) in entries {
-        acc.push(str[start..start + len].to_string());
-    }
-    acc
+    lines.push((start, str.len() - start));
+    lines
+        .into_iter()
+        .map(|(start, len)| str[start..start + len].to_string())
+        .collect()
 }
 
 /// Splits a string into lines, indents each non-empty line, and concats with newlines
@@ -134,5 +127,21 @@ mod tests {
         let len = 5;
         let truncated = truncate(len, s);
         assert_eq!("hello", truncated, "truncate cuts the string short");
+    }
+
+    #[test]
+    fn test_split_into_lines() {
+        assert_eq!(split_into_lines(""), vec![""]);
+        assert_eq!(split_into_lines("abc"), vec!["abc"]);
+        assert_eq!(split_into_lines("a\nb\nc"), vec!["a", "b", "c"]);
+        assert_eq!(split_into_lines("a\rb\rc"), vec!["a", "b", "c"]);
+        assert_eq!(split_into_lines("a\r\nb\r\nc"), vec!["a", "b", "c"]);
+        assert_eq!(split_into_lines("\na\n"), vec!["", "a", ""]);
+    }
+
+    #[test]
+    fn test_indent() {
+        assert_eq!(indent(2, "a\nb\nc"), "  a\n  b\n  c");
+        assert_eq!(indent(2, "a\n\nb"), "  a\n\n  b");
     }
 }
