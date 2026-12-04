@@ -380,8 +380,8 @@ Cannot cast `pickedO1.bar` to `string` because `undefined` [1] is incompatible w
          ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1584:15
-   1584|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1591:15
+   1591|     [P in K]: T[P];
                        ^^^^ [1]
    pick.js:9:17
       9| pickedO1.bar as string; // ERROR bar is optional

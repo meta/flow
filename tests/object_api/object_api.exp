@@ -558,8 +558,8 @@ Cannot call method `doesNotExist` because property `doesNotExist` is missing in 
                    ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:261:21
-   261| declare var Object: ObjectConstructor;
+   <BUILTINS>/lib.es5.js:265:21
+   265| declare var Object: ObjectConstructor;
                             ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -587,8 +587,8 @@ Cannot assign `x.toString` to `xToString` because `(this: Date) => string` [1] i
                                  ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:754:5
-   754|     toString(): string;
+   <BUILTINS>/lib.es5.js:758:5
+   758|     toString(): string;
             ^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:38:17
     38| var xToString : number = x.toString; // error
@@ -620,8 +620,8 @@ Cannot assign `x.toString` to `xToString2` because in the return value: `string`
                                         ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:754:17
-   754|     toString(): string;
+   <BUILTINS>/lib.es5.js:758:17
+   758|     toString(): string;
                         ^^^^^^ [1]
    object_prototype.js:39:24
     39| var xToString2 : () => number = x.toString; // error
@@ -638,8 +638,8 @@ Cannot assign `y.toString` to `yToString` because `(this: Object) => string` [1]
                                  ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:122:5
-   122|     toString(): string;
+   <BUILTINS>/lib.es5.js:126:5
+   126|     toString(): string;
             ^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:43:17
     43| var yToString : number = y.toString; // error
@@ -670,8 +670,8 @@ Cannot call `123.toString` with `'foo'` bound to `radix` because `"foo"` [1] is 
                        ^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:544:22
-   544|     toString(radix?: number): string;
+   <BUILTINS>/lib.es5.js:548:22
+   548|     toString(radix?: number): string;
                              ^^^^^^ [2]
 
 
@@ -685,8 +685,8 @@ Cannot call `123.toString` with `null` bound to `radix` because `null` [1] is in
                        ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:544:22
-   544|     toString(radix?: number): string;
+   <BUILTINS>/lib.es5.js:548:22
+   548|     toString(radix?: number): string;
                              ^^^^^^ [2]
 
 
@@ -715,8 +715,8 @@ incompatible with `number` [2]. [incompatible-type]
                                        ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:134:5
-   134|     hasOwnProperty(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:138:5
+   138|     hasOwnProperty(v: PropertyKey): boolean;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:71:23
     71| var xHasOwnProperty : number = x.hasOwnProperty; // error
@@ -733,8 +733,8 @@ with `unknown`. [incompatible-type]
                                                           ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:120:11
-   120| interface Object {
+   <BUILTINS>/lib.es5.js:124:11
+   124| interface Object {
                   ^^^^^^ [1]
 
 
@@ -748,8 +748,8 @@ Cannot assign `x.hasOwnProperty` to `xHasOwnProperty2` because in the return val
                                                           ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:134:37
-   134|     hasOwnProperty(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:138:37
+   138|     hasOwnProperty(v: PropertyKey): boolean;
                                             ^^^^^^^ [1]
    object_prototype.js:72:42
     72| var xHasOwnProperty2 : (prop: string) => number = x.hasOwnProperty; // error
@@ -766,8 +766,8 @@ incompatible with `number` [2]. [incompatible-type]
                                        ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:134:5
-   134|     hasOwnProperty(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:138:5
+   138|     hasOwnProperty(v: PropertyKey): boolean;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:76:23
     76| var yHasOwnProperty : number = y.hasOwnProperty; // error
@@ -799,8 +799,8 @@ Cannot assign `x.propertyIsEnumerable` to `xPropertyIsEnumerable` because
                                              ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:146:5
-   146|     propertyIsEnumerable(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:150:5
+   150|     propertyIsEnumerable(v: PropertyKey): boolean;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:96:29
     96| var xPropertyIsEnumerable : number = x.propertyIsEnumerable; // error
@@ -817,8 +817,8 @@ incompatible with `unknown`. [incompatible-type]
           ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:120:11
-   120| interface Object {
+   <BUILTINS>/lib.es5.js:124:11
+   124| interface Object {
                   ^^^^^^ [1]
 
 
@@ -832,8 +832,8 @@ incompatible with `number` [2]. [incompatible-type]
           ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:146:43
-   146|     propertyIsEnumerable(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:150:43
+   150|     propertyIsEnumerable(v: PropertyKey): boolean;
                                                   ^^^^^^^ [1]
    object_prototype.js:97:48
     97| var xPropertyIsEnumerable2 : (prop: string) => number =
@@ -850,8 +850,8 @@ Cannot assign `y.propertyIsEnumerable` to `yPropertyIsEnumerable` because
                                              ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:146:5
-   146|     propertyIsEnumerable(v: PropertyKey): boolean;
+   <BUILTINS>/lib.es5.js:150:5
+   150|     propertyIsEnumerable(v: PropertyKey): boolean;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:102:29
    102| var yPropertyIsEnumerable : number = y.propertyIsEnumerable; // error
@@ -882,8 +882,8 @@ Cannot assign `x.valueOf` to `xValueOf` because `(this: Date) => number` [1] is 
                                 ^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:766:5
-   766|     valueOf(): number;
+   <BUILTINS>/lib.es5.js:770:5
+   770|     valueOf(): number;
             ^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:122:16
    122| var xValueOf : number = x.valueOf; // error
@@ -900,8 +900,8 @@ Cannot assign `y.valueOf` to `yValueOf` because `(this: Object) => Object` [1] i
                                 ^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:128:5
-   128|     valueOf(): Object;
+   <BUILTINS>/lib.es5.js:132:5
+   132|     valueOf(): Object;
             ^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:126:16
    126| var yValueOf : number = y.valueOf; // error
@@ -943,11 +943,11 @@ References:
    object_prototype.js:150:23
     150| var xToLocaleString : number = x.toLocaleString; // error
                                ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:4536:5
-   4536|     toLocaleString(locales?: string | string[], options?: Intl.DateTimeFormatOptions): string;
+   <BUILTINS>/lib.es5.js:4547:5
+   4547|     toLocaleString(locales?: string | string[], options?: Intl.DateTimeFormatOptions): string;
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:760:5
-    760|     toLocaleString(): string;
+   <BUILTINS>/lib.es5.js:764:5
+    764|     toLocaleString(): string;
              ^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -978,8 +978,8 @@ Cannot assign `y.toLocaleString` to `yToLocaleString` because `(this: Object) =>
                                        ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:125:5
-   125|     toLocaleString(): string;
+   <BUILTINS>/lib.es5.js:129:5
+   129|     toLocaleString(): string;
             ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    object_prototype.js:155:23
    155| var yToLocaleString : number = y.toLocaleString; // error
@@ -1230,8 +1230,8 @@ Cannot cast `o1_proto.toString` to `empty` because `(this: Object) => string` [1
         ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:122:5
-   122|     toString(): string;
+   <BUILTINS>/lib.es5.js:126:5
+   126|     toString(): string;
             ^^^^^^^^^^^^^^^^^^ [1]
    proto.js:3:22
      3| o1_proto.toString as empty; // error: function ~> empty
@@ -1267,14 +1267,14 @@ Cannot cast `C1_proto.bind` to `empty` because: [incompatible-type]
         ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:342:5
-   342|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
+   <BUILTINS>/lib.es5.js:346:5
+   346|     bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    proto.js:13:18
     13| C1_proto.bind as empty; // error: function ~> empty
                          ^^^^^ [2]
-   <BUILTINS>/lib.es5.js:350:5
-   350|     bind<T, A extends ReadonlyArray<any>, B extends ReadonlyArray<any>, R>(this: (this: T, ...args: [...A, ...B]) => R, thisArg: T, ...args: A): (...args: B) => R;
+   <BUILTINS>/lib.es5.js:354:5
+   354|     bind<T, A extends ReadonlyArray<any>, B extends ReadonlyArray<any>, R>(this: (this: T, ...args: [...A, ...B]) => R, thisArg: T, ...args: A): (...args: B) => R;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 

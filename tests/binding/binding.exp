@@ -806,8 +806,8 @@ Cannot call `eval` with `1` bound to `x` because `1` [1] is incompatible with `s
             ^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:30:26
-   30| declare function eval(x: string): any;
+   <BUILTINS>/lib.es5.js:34:26
+   34| declare function eval(x: string): any;
                                 ^^^^^^ [2]
 
 
@@ -820,8 +820,8 @@ Cannot cast `eval` to `number` because `(x: string) => any` [1] is incompatible 
        ^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:30:22
-   30| declare function eval(x: string): any;
+   <BUILTINS>/lib.es5.js:34:22
+   34| declare function eval(x: string): any;
                             ^^^^^^^^^^^^^^^^ [1]
    module_scoped.js:4:9
     4| eval as number; // error: function ~> number

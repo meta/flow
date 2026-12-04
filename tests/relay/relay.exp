@@ -320,8 +320,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                          ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1584:15
-   1584|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1591:15
+   1591|     [P in K]: T[P];
                        ^^^^ [2]
    more.js:69:18
      69|   optionalUser?: RelayModernTypedFlowtest_user,
@@ -424,8 +424,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1584:15
-   1584|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1591:15
+   1591|     [P in K]: T[P];
                        ^^^^ [2]
    more.js:80:19
      80|   optionalUsers?: RelayModernTypedFlowtest_users,

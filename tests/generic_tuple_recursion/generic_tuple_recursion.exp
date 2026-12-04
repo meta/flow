@@ -1,10 +1,10 @@
-Error ------------------------------------------------------------------------------------ <BUILTINS>/lib.es5.js:1597:22
+Error ------------------------------------------------------------------------------------ <BUILTINS>/lib.es5.js:1604:22
 
 `{b: 1}` [1] is incompatible with `empty` [2]. (FLOW BUG: This is a misplaced error. The original error was raised in
 file `recursive_empty.js`). [incompatible-type]
 
-   <BUILTINS>/lib.es5.js:1597:22
-   1597| type Exclude<T, U> = T extends U ? never : T;
+   <BUILTINS>/lib.es5.js:1604:22
+   1604| type Exclude<T, U> = T extends U ? never : T;
                               ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:
@@ -13,13 +13,13 @@ References:
                                                         ^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------ <BUILTINS>/lib.es5.js:1597:22
+Error ------------------------------------------------------------------------------------ <BUILTINS>/lib.es5.js:1604:22
 
 `{b: 2}` [1] is incompatible with `empty` [2]. (FLOW BUG: This is a misplaced error. The original error was raised in
 file `recursive_empty.js`). [incompatible-type]
 
-   <BUILTINS>/lib.es5.js:1597:22
-   1597| type Exclude<T, U> = T extends U ? never : T;
+   <BUILTINS>/lib.es5.js:1604:22
+   1604| type Exclude<T, U> = T extends U ? never : T;
                               ^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:

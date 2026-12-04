@@ -14088,8 +14088,8 @@ References:
    tagged_union.js:120:24
    120|     if (z.toString === 0) {} // Error
                                ^ [2]
-   <BUILTINS>/lib.es5.js:544:5
-   544|     toString(radix?: number): string;
+   <BUILTINS>/lib.es5.js:548:5
+   548|     toString(radix?: number): string;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -14171,8 +14171,8 @@ References:
    tagged_union.js:125:23
    125|     if (q.valueOf === 0) {} // Error
                               ^ [2]
-   <BUILTINS>/lib.es5.js:533:5
-   533|     valueOf(): boolean;
+   <BUILTINS>/lib.es5.js:537:5
+   537|     valueOf(): boolean;
             ^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -14257,8 +14257,8 @@ References:
    tagged_union.js:137:20
    137|     if (t.call === 0) {} // Error
                            ^ [2]
-   <BUILTINS>/lib.es5.js:335:5
-   335|     call<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, ...args: A): R;
+   <BUILTINS>/lib.es5.js:339:5
+   339|     call<T, R, A extends ArrayLike<unknown> = []>(this: (this: T, ...args: A) => R, thisArg: T, ...args: A): R;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -17218,8 +17218,8 @@ Cannot get `x[0]` because property `0` is missing in `Boolean` [1]. [prop-missin
               ^
 
 References:
-   <BUILTINS>/lib.es5.js:531:15
-   531| declare class Boolean {
+   <BUILTINS>/lib.es5.js:535:15
+   535| declare class Boolean {
                       ^^^^^^^ [1]
 
 

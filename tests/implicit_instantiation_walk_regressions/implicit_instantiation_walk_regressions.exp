@@ -116,8 +116,8 @@ References:
    class_typeapp_statics.js:11:17
      11| parsed as Array<string>; // error
                          ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1423:102
-   1423|     map<U, This>(callbackfn: (this: This, value: T, index: number, array: T[]) => U, thisArg: This): U[];
+   <BUILTINS>/lib.es5.js:1430:102
+   1430|     map<U, This>(callbackfn: (this: This, value: T, index: number, array: T[]) => U, thisArg: This): U[];
                                                                                                               ^^^ [3]
    class_typeapp_statics.js:11:11
      11| parsed as Array<string>; // error
@@ -300,8 +300,8 @@ References:
    filter_optional_property.js:8:50
       8| [o.a, o.b].filter(v => v === undefined) as Array<string>; // error
                                                           ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1434:131
-   1434|     filter<This, S extends T>(predicate: (this: This, value: T, index: number, array: T[]) => implies value is S, thisArg: This): S[];
+   <BUILTINS>/lib.es5.js:1441:131
+   1441|     filter<This, S extends T>(predicate: (this: This, value: T, index: number, array: T[]) => implies value is S, thisArg: This): S[];
                                                                                                                                            ^^^ [3]
    filter_optional_property.js:8:44
       8| [o.a, o.b].filter(v => v === undefined) as Array<string>; // error

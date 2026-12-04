@@ -107,6 +107,7 @@ test('loads master builtins from the current Flow and TypeScript libraries', asy
   for (const name of [
     'lib.es2018.asyncgenerator',
     'lib.es2018.asynciterable',
+    'lib.esnext.iterator',
   ]) {
     const filename = `/flow/master/flowlib/${name}.js`;
     assert.equal(
@@ -115,7 +116,14 @@ test('loads master builtins from the current Flow and TypeScript libraries', asy
     ); // OK
     assert.equal(getBuiltins().includes(filename), true); // OK
   }
-  for (const name of ['lib.es2016.array.include', 'lib.es2019.array']) {
+  for (const name of [
+    'lib.es5',
+    'lib.es2016.array.include',
+    'lib.es2017.object',
+    'lib.es2019.array',
+    'lib.es2019.object',
+    'lib.es2024.object',
+  ]) {
     const filename = `/flow/master/flowlib/${name}.js`;
     assert.equal(
       registered.get(filename),
@@ -127,6 +135,24 @@ test('loads master builtins from the current Flow and TypeScript libraries', asy
     getBuiltins().every(name => registered.has(name)),
     true,
   ); // OK
+});
+
+// Released ES5 definitions stay in flowlib through 0.344; tslib_patches starts in 0.345.
+test('uses version-appropriate ES5 library definitions', async () => {
+  for (const [version, directory, extension] of [
+    ['0.344.0', 'flowlib', 'js'],
+    ['0.345.0', 'tslib_patches', 'd.ts'],
+  ]) {
+    const {load, requested, registered} = createLoader();
+    await load(version);
+    const baseUrl = `https://unpkg.com/try-flow-website-js@${version}`;
+    const sourceUrl = `${baseUrl}/${directory}/lib.es5.${extension}`;
+    assert.equal(requested.includes(sourceUrl), true); // OK
+    assert.equal(
+      registered.get(`/try-flow-website-js@${version}/flowlib/lib.es5.js`),
+      sourceUrl,
+    ); // OK
+  }
 });
 
 // Released async definitions stay in flowlib; their TypeScript migration starts in 0.338.

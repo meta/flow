@@ -8,8 +8,8 @@ Cannot use `new` on `JSON` [1]. Only classes and interfaces with a construct sig
              ^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1165:19
-   1165| declare var JSON: JSON;
+   <BUILTINS>/lib.es5.js:1169:19
+   1169| declare var JSON: JSON;
                            ^^^^ [1]
 
 
@@ -508,14 +508,14 @@ Cannot call `Reflect.deleteProperty` with `true` bound to `propertyKey` because:
                                        ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:105:28
-   105| declare type PropertyKey = string | number | symbol;
+   <BUILTINS>/lib.es5.js:109:28
+   109| declare type PropertyKey = string | number | symbol;
                                    ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:105:37
-   105| declare type PropertyKey = string | number | symbol;
+   <BUILTINS>/lib.es5.js:109:37
+   109| declare type PropertyKey = string | number | symbol;
                                             ^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:105:46
-   105| declare type PropertyKey = string | number | symbol;
+   <BUILTINS>/lib.es5.js:109:46
+   109| declare type PropertyKey = string | number | symbol;
                                                      ^^^^^^ [4]
 
 
@@ -529,8 +529,8 @@ Cannot call `Reflect.defineProperty` with object literal bound to `attributes` b
                                                            ^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:111:16
-   111|     writable?: boolean;
+   <BUILTINS>/lib.es5.js:115:16
+   115|     writable?: boolean;
                        ^^^^^^^ [2]
 
 
@@ -564,8 +564,8 @@ Cannot call `WeakRef` because in type argument `T`: [incompatible-type]
                                ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
+   <BUILTINS>/lib.es5.js:1651:13
+   1651|     object: object;
                      ^^^^^^ [2]
    <BUILTINS>/lib.es2023.collection.js:21:13
      21|     symbol: symbol;
@@ -584,8 +584,8 @@ Cannot call `WeakRef` because in type argument `T`: [incompatible-type]
                                ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
+   <BUILTINS>/lib.es5.js:1651:13
+   1651|     object: object;
                      ^^^^^^ [2]
    <BUILTINS>/lib.es2023.collection.js:21:13
      21|     symbol: symbol;
@@ -604,8 +604,8 @@ Cannot call `WeakRef` because in type argument `T`: [incompatible-type]
                                ^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
+   <BUILTINS>/lib.es5.js:1651:13
+   1651|     object: object;
                      ^^^^^^ [2]
    <BUILTINS>/lib.es2023.collection.js:21:13
      21|     symbol: symbol;
@@ -627,8 +627,8 @@ References:
    weakset.js:14:24
      14| let ws3 = new WeakSet([1, 2, 3]); // error, must be objects
                                 ^ [1]
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
+   <BUILTINS>/lib.es5.js:1651:13
+   1651|     object: object;
                      ^^^^^^ [2]
    <BUILTINS>/lib.es2023.collection.js:21:13
      21|     symbol: symbol;
@@ -650,8 +650,8 @@ References:
    weakset.js:24:31
      24| function* numbers(): Iterable<number> {
                                        ^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1644:13
-   1644|     object: object;
+   <BUILTINS>/lib.es5.js:1651:13
+   1651|     object: object;
                      ^^^^^^ [2]
    <BUILTINS>/lib.es2023.collection.js:21:13
      21|     symbol: symbol;

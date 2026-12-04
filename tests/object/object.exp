@@ -79,8 +79,8 @@ Cannot use function type [1] with more than 1 type argument. [extra-type-arg]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:200:19
-   200|     defineProperty<T>(o: T, p: PropertyKey, attributes: PropertyDescriptor & ThisType<any>): T;
+   <BUILTINS>/lib.es5.js:204:19
+   204|     defineProperty<T>(o: T, p: PropertyKey, attributes: PropertyDescriptor & ThisType<any>): T;
                           ^^^ [1]
 
 
@@ -163,8 +163,8 @@ References:
    obj.js:27:15
     27| Object.freeze<{readonly c: number, ...}>({a: 42, b: 42}); // c does not exist
                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:219:22
-   219|     freeze<T extends Function>(f: T): T;
+   <BUILTINS>/lib.es5.js:223:22
+   223|     freeze<T extends Function>(f: T): T;
                              ^^^^^^^^ [3]
 
 

@@ -1553,8 +1553,8 @@ Cannot cast `keysLength` to `string` because `number` [1] is incompatible with `
         ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:502:22
-   502|     readonly length: number;
+   <BUILTINS>/lib.es5.js:506:22
+   506|     readonly length: number;
                              ^^^^^^ [1]
    import_values.js:32:15
     32| keysLength as string; // ERROR
@@ -1621,8 +1621,8 @@ Cannot cast `pickedG` to `string` because `undefined` [1] is incompatible with `
          ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1584:15
-   1584|     [P in K]: T[P];
+   <BUILTINS>/lib.es5.js:1591:15
+   1591|     [P in K]: T[P];
                        ^^^^ [1]
    import_values.js:40:12
      40| pickedG as string; // ERROR 2x

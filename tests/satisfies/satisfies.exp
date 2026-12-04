@@ -98,8 +98,8 @@ Cannot cast function to `(text: string) => string` because in the return value: 
                      ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:502:22
-   502|     readonly length: number;
+   <BUILTINS>/lib.es5.js:506:22
+   506|     readonly length: number;
                              ^^^^^^ [1]
    contextual_typing.js:74:55
     74|   ((text) => text.length) satisfies (text: string) => string; // ERROR

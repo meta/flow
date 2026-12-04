@@ -8,8 +8,8 @@ Cannot cast `readonlyUnionLength` to `string` because `number` [1] is incompatib
         ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:502:22
-   502|     readonly length: number;
+   <BUILTINS>/lib.es5.js:506:22
+   506|     readonly length: number;
                              ^^^^^^ [1]
    import.js:5:24
      5| readonlyUnionLength as string; // ERROR

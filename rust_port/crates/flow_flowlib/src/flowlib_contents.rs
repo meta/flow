@@ -21,7 +21,6 @@ macro_rules! flowlib_file {
 }
 
 flowlib_file!(FALLBACKS_JS, "fallbacks.js");
-flowlib_file!(LIB_ES5_JS, "lib.es5.js");
 flowlib_file!(pub(super) MISC_JS, "misc.js");
 flowlib_file!(pub(super) REACT_JS, "react.js");
 flowlib_file!(DOM_EXTRA_TO_BE_REMOVED_JS, "dom_extra_to_be_removed.js");
@@ -57,6 +56,7 @@ tslib_patched_file!(LIB_ES2019_ARRAY_D_TS, "lib.es2019.array");
 tslib_patched_file!(LIB_ES2019_OBJECT_D_TS, "lib.es2019.object");
 tslib_patched_file!(LIB_ES2020_PROMISE_D_TS, "lib.es2020.promise");
 tslib_patched_file!(LIB_ES2024_OBJECT_D_TS, "lib.es2024.object");
+tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
 tslib_patched_file!(LIB_ESNEXT_COLLECTION_D_TS, "lib.esnext.collection");
 
 /// The embedded flowlib file contents as (filename, contents) pairs, in the order the libraries are
@@ -69,7 +69,7 @@ tslib_patched_file!(LIB_ESNEXT_COLLECTION_D_TS, "lib.esnext.collection");
 pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     vec![
         ("fallbacks.js", FALLBACKS_JS),
-        ("lib.es5.js", LIB_ES5_JS),
+        ("lib.es5.js", LIB_ES5_D_TS.as_str()),
         ("lib.es2015.core.js", LIB_ES2015_CORE_D_TS.as_str()),
         (
             "lib.es2015.collection.js",
@@ -368,6 +368,7 @@ mod tests {
                 &*LIB_ES2020_PROMISE_D_TS,
                 tslib_contents::LIB_ES2020_PROMISE_D_TS,
             ),
+            (&*LIB_ES5_D_TS, tslib_contents::LIB_ES5_D_TS),
             (
                 &*LIB_ESNEXT_COLLECTION_D_TS,
                 tslib_contents::LIB_ESNEXT_COLLECTION_D_TS,

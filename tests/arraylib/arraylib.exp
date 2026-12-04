@@ -53,8 +53,8 @@ References:
    array_lib.js:13:14
      13| var e: Array<string> = a.reverse();
                       ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1331:16
-   1331|     reverse(): T[];
+   <BUILTINS>/lib.es5.js:1338:16
+   1338|     reverse(): T[];
                         ^^^ [3]
    array_lib.js:13:8
      13| var e: Array<string> = a.reverse();
@@ -76,14 +76,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                 ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1321:65
-   1321|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1328:65
+   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                          ^^^^^ [1]
    array_lib.js:26:14
      26| var n: Array<number> = h.concat('a', 'b', 'c'); // Error
                       ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1321:59
-   1321|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1328:59
+   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                    ^^^^^^^^^^^^ [3]
    array_lib.js:26:8
      26| var n: Array<number> = h.concat('a', 'b', 'c'); // Error
@@ -102,8 +102,8 @@ References:
    array_lib.js:58:4
     58|   [''].reduce((acc, str) => acc * str.length); // error, string ~> number
            ^^ [1]
-   <BUILTINS>/lib.es5.js:502:22
-   502|     readonly length: number;
+   <BUILTINS>/lib.es5.js:506:22
+   506|     readonly length: number;
                              ^^^^^^ [2]
 
 
@@ -119,8 +119,8 @@ References:
    array_lib.js:59:4
     59|   [''].reduceRight((acc, str) => acc * str.length); // error, string ~> number
            ^^ [1]
-   <BUILTINS>/lib.es5.js:502:22
-   502|     readonly length: number;
+   <BUILTINS>/lib.es5.js:506:22
+   506|     readonly length: number;
                              ^^^^^^ [2]
 
 
@@ -139,14 +139,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
            ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1502:37
-   1502|     static from(str: string): Array<string>;
+   <BUILTINS>/lib.es5.js:1509:37
+   1509|     static from(str: string): Array<string>;
                                              ^^^^^^ [1]
    array_lib.js:71:31
      71|   Array.from('abcd') as Array<empty>; // ERROR
                                        ^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1502:31
-   1502|     static from(str: string): Array<string>;
+   <BUILTINS>/lib.es5.js:1509:31
+   1509|     static from(str: string): Array<string>;
                                        ^^^^^^^^^^^^^ [3]
    array_lib.js:71:25
      71|   Array.from('abcd') as Array<empty>; // ERROR
@@ -174,8 +174,8 @@ References:
    array_lib.js:79:34
      79|   Array.from(arrayLike) as Array<number>; // ERROR
                                           ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1483:59
-   1483|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+   <BUILTINS>/lib.es5.js:1490:59
+   1490|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
                                                                    ^^^^^^^^ [3]
    array_lib.js:79:28
      79|   Array.from(arrayLike) as Array<number>; // ERROR
@@ -412,8 +412,8 @@ References:
    filter_error_msg_quality_test.js:3:40
       3| str_arr.filter(s => s.length) as Array<boolean>;
                                                 ^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1440:107
-   1440|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
+   <BUILTINS>/lib.es5.js:1447:107
+   1447|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
                                                                                                                    ^^^ [3]
    filter_error_msg_quality_test.js:3:34
       3| str_arr.filter(s => s.length) as Array<boolean>;
@@ -441,8 +441,8 @@ References:
    filter_error_msg_quality_test.js:7:44
       7| nullable_str_arr.filter(s => !!s) as Array<string>;
                                                     ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1440:107
-   1440|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
+   <BUILTINS>/lib.es5.js:1447:107
+   1447|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
                                                                                                                    ^^^ [3]
    filter_error_msg_quality_test.js:7:38
       7| nullable_str_arr.filter(s => !!s) as Array<string>;

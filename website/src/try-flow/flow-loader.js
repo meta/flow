@@ -242,6 +242,11 @@ const TSLIB_SOURCED_FLOWLIB_FILES_338: ReadonlyArray<string> = [
   'lib.es2018.asynciterable.js',
 ];
 
+const TSLIB_SOURCED_FLOWLIB_FILES_344: ReadonlyArray<string> = [
+  ...TSLIB_SOURCED_FLOWLIB_FILES_338,
+  'lib.esnext.iterator.js',
+];
+
 // Flowlib files taken from `tslib/` with Flow-specific changes. Their contents are fetched from the
 // adapted `.d.ts` file in `tslib_patches/`.
 const TSLIB_PATCHED_FLOWLIB_FILES_338: ReadonlyArray<string> = [
@@ -254,6 +259,25 @@ const TSLIB_PATCHED_FLOWLIB_FILES_338: ReadonlyArray<string> = [
   'lib.es2020.promise.js',
   'lib.esnext.collection.js',
   'lib.esnext.iterator.js',
+];
+
+const TSLIB_PATCHED_FLOWLIB_FILES_344: ReadonlyArray<string> = [
+  'lib.es2015.collection.js',
+  'lib.es2015.core.js',
+  'lib.es2015.iterable.js',
+  'lib.es2015.promise.js',
+  'lib.es2016.array.include.js',
+  'lib.es2017.object.js',
+  'lib.es2019.array.js',
+  'lib.es2019.object.js',
+  'lib.es2020.promise.js',
+  'lib.es2024.object.js',
+  'lib.esnext.collection.js',
+];
+
+const TSLIB_PATCHED_FLOWLIB_FILES_345: ReadonlyArray<string> = [
+  ...TSLIB_PATCHED_FLOWLIB_FILES_344,
+  'lib.es5.js',
 ];
 
 function sourceUrlOf(
@@ -406,8 +430,8 @@ export function load(
     return Promise.resolve(cached);
   }
   const masterBasePath = masterVersionBasePath(version);
-  let tslibSourcedFiles = TSLIB_SOURCED_FLOWLIB_FILES_338;
-  let tslibPatchedFiles = TSLIB_PATCHED_FLOWLIB_FILES_338;
+  let tslibSourcedFiles = TSLIB_SOURCED_FLOWLIB_FILES_344;
+  let tslibPatchedFiles = TSLIB_PATCHED_FLOWLIB_FILES_345;
   let flowPath: string;
   let libs: Array<string>;
   if (masterBasePath != null) {
@@ -426,11 +450,19 @@ export function load(
     const versionedBaseUrl = versionedUnpkgComUrl(releaseVersion);
     const minorVersion = parseInt(releaseVersion.split('.')[1], 10);
     tslibSourcedFiles =
-      minorVersion >= 338
-        ? TSLIB_SOURCED_FLOWLIB_FILES_338
-        : TSLIB_SOURCED_FLOWLIB_FILES;
+      minorVersion >= 344
+        ? TSLIB_SOURCED_FLOWLIB_FILES_344
+        : minorVersion >= 338
+          ? TSLIB_SOURCED_FLOWLIB_FILES_338
+          : TSLIB_SOURCED_FLOWLIB_FILES;
     tslibPatchedFiles =
-      minorVersion >= 338 ? TSLIB_PATCHED_FLOWLIB_FILES_338 : [];
+      minorVersion >= 345
+        ? TSLIB_PATCHED_FLOWLIB_FILES_345
+        : minorVersion >= 344
+          ? TSLIB_PATCHED_FLOWLIB_FILES_344
+          : minorVersion >= 338
+            ? TSLIB_PATCHED_FLOWLIB_FILES_338
+            : [];
     flowPath = `${versionedBaseUrl}/flow.js`;
     const splitFlowlibFiles =
       minorVersion >= 343 ? SPLIT_FLOWLIB_FILES_343 : SPLIT_FLOWLIB_FILES;

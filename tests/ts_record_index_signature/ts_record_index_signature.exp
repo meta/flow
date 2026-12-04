@@ -34,14 +34,14 @@ References:
    test.js:23:32
      23| type SerializedMyNode = {type: string};
                                         ^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1591:15
-   1591|     [P in K]: T;
+   <BUILTINS>/lib.es5.js:1598:15
+   1598|     [P in K]: T;
                        ^ [2]
    test.js:23:25
      23| type SerializedMyNode = {type: string};
                                  ^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:1591:5
-   1591|     [P in K]: T;
+   <BUILTINS>/lib.es5.js:1598:5
+   1598|     [P in K]: T;
              ^^^^^^^^^^^ [4]
    test.js:44:37
      44| declare function takeInFlow(values: Record<string, unknown>): void;

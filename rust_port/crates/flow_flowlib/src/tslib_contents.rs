@@ -103,6 +103,7 @@ pub(super) const LIB_ES2024_SHAREDMEMORY_JS: &str = concat!(
     include_tslib!("lib.es2024.sharedmemory.d.ts"),
 );
 pub(super) const LIB_ES2024_STRING_D_TS: &str = include_tslib!("lib.es2024.string.d.ts");
+pub(super) const LIB_ES5_D_TS: &str = include_tslib!("lib.es5.d.ts");
 pub(super) const LIB_ESNEXT_ARRAY_D_TS: &str = include_tslib!("lib.esnext.array.d.ts");
 pub(super) const LIB_ESNEXT_COLLECTION_D_TS: &str = include_tslib!("lib.esnext.collection.d.ts");
 pub(super) const LIB_ESNEXT_DECORATORS_D_TS: &str = include_tslib!("lib.esnext.decorators.d.ts");
@@ -239,7 +240,7 @@ pub static CONTENTS: &[(&str, &str)] = &[
     ("lib.es2024.regexp.d.ts", LIB_ES2024_REGEXP_D_TS),
     ("lib.es2024.sharedmemory.d.ts", LIB_ES2024_SHAREDMEMORY_D_TS),
     ("lib.es2024.string.d.ts", LIB_ES2024_STRING_D_TS),
-    ("lib.es5.d.ts", include_tslib!("lib.es5.d.ts")),
+    ("lib.es5.d.ts", LIB_ES5_D_TS),
     ("lib.es6.d.ts", include_tslib!("lib.es6.d.ts")),
     ("lib.esnext.array.d.ts", LIB_ESNEXT_ARRAY_D_TS),
     ("lib.esnext.collection.d.ts", LIB_ESNEXT_COLLECTION_D_TS),

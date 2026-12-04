@@ -385,8 +385,8 @@ it into an object and attempt to use it as a subtype of an interface. [incompati
                                            ^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1619:38
-   1619| type ConstructorParameters<T extends abstract new (...args: readonly never[]) => unknown> =
+   <BUILTINS>/lib.es5.js:1626:38
+   1626| type ConstructorParameters<T extends abstract new (...args: readonly never[]) => unknown> =
                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -401,8 +401,8 @@ return type is missing in `{...}` [1] but exists in `interface {new(...args: Rea
                                   ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1632:29
-   1632| type InstanceType<T extends abstract new (...args: readonly never[]) => unknown> =
+   <BUILTINS>/lib.es5.js:1639:29
+   1639| type InstanceType<T extends abstract new (...args: readonly never[]) => unknown> =
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

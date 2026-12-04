@@ -982,8 +982,8 @@ Cannot call `i16.set(...).copyWithin` because property `copyWithin` is missing i
                             ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:2871:53
-   2871|     set(array: ArrayLike<number>, offset?: number): void;
+   <BUILTINS>/lib.es5.js:2878:53
+   2878|     set(array: ArrayLike<number>, offset?: number): void;
                                                              ^^^^ [1]
 
 

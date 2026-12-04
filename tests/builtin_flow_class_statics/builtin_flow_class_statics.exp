@@ -20,8 +20,8 @@ References:
    test.js:6:18
      6|   static keys(o: {a: number}): Array<string> { return []; } // ERROR: narrower parameter.
                          ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:255:13
-   255|     keys(o: object): string[];
+   <BUILTINS>/lib.es5.js:259:13
+   259|     keys(o: object): string[];
                     ^^^^^^ [4]
 
 

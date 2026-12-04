@@ -7,8 +7,8 @@ Cannot call `writer.end` because `undefined` [1] is not a function. [not-a-funct
                 ^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1563:22
-   1563|     [P in keyof T]?: T[P];
+   <BUILTINS>/lib.es5.js:1570:22
+   1570|     [P in keyof T]?: T[P];
                               ^^^^ [1]
 
 
