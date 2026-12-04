@@ -882,21 +882,21 @@ References:
 Error ------------------------------------------------------------------------ new_typeof_constructor_interface.js:30:11
 
 Cannot call `resolve` with `'s'` bound to `value` because: [incompatible-type]
- - Either `"s"` [1], a primitive, cannot be used as a subtype of `Promise<number>` [2]. You can wrap it in
+ - Either `"s"` [1] is incompatible with `number` [2].
+ - Or `"s"` [1], a primitive, cannot be used as a subtype of `PromiseLike<number>` [3]. You can wrap it in
    `new String(...))` to turn it into an object and attempt to use it as a subtype of an interface.
- - Or `"s"` [1] is incompatible with `number` [3].
 
    new_typeof_constructor_interface.js:30:11
    30|   resolve('s'); // error: string ~> number
                  ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:32:51
-   32|     new <T = unknown>(executor: (resolve: (value: Promise<T> | T) => void, reject: (reason: any) => void) => unknown): Promise<T>;
-                                                         ^^^^^^^^^^ [2]
    new_typeof_constructor_interface.js:29:7
    29| new P<number>(resolve => {
-             ^^^^^^ [3]
+             ^^^^^^ [2]
+   <BUILTINS>/lib.es2015.promise.js:32:55
+   32|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
+                                                             ^^^^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- param_default.js:2:19

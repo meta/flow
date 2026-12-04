@@ -213,7 +213,7 @@ References:
 Error -------------------------------------------------------------------------------------------------- globals.js:5:13
 
 Cannot call `Promise` because
-`(executor: (resolve: (value: Promise<string> | string) => void, reject: (reason: any) => void) => un...` [1] requires
+`(executor: (resolve: (value: string | PromiseLike<string>) => void, reject: (reason?: any) => void) ...` [1] requires
 another argument. [incompatible-type]
 
    globals.js:5:13
@@ -222,8 +222,8 @@ another argument. [incompatible-type]
 
 References:
    <BUILTINS>/lib.es2015.promise.js:32:5
-   32|     new <T = unknown>(executor: (resolve: (value: Promise<T> | T) => void, reject: (reason: any) => void) => unknown): Promise<T>;
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   32|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- globals.js:6:1
@@ -235,9 +235,9 @@ Cannot cast `y` to `empty` because `Promise<string>` [1] is incompatible with `e
        ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:32:120
-   32|     new <T = unknown>(executor: (resolve: (value: Promise<T> | T) => void, reject: (reason: any) => void) => unknown): Promise<T>;
-                                                                                                                              ^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es2015.promise.js:32:122
+   32|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
+                                                                                                                                ^^^^^^^^^^ [1]
    globals.js:6:6
     6| y as empty;
             ^^^^^ [2]

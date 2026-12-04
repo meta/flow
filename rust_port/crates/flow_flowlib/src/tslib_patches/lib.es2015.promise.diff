@@ -5,7 +5,7 @@
       * and a reject callback used to reject the promise with a provided reason or error.
       */
 -    new <T>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
-+    new <T = unknown>(executor: (resolve: (value: Promise<T> | T) => void, reject: (reason: any) => void) => unknown): Promise<T>;
++    new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
  
      /**
       * Creates a Promise that is resolved with an array of results when all of the provided Promises

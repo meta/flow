@@ -12,7 +12,7 @@ References:
    195| interface Promise<out T = unknown> {}
                               ^ [1]
    <BUILTINS>/lib.es2015.promise.js:32:14
-    32|     new <T = unknown>(executor: (resolve: (value: Promise<T> | T) => void, reject: (reason: any) => void) => unknown): Promise<T>;
+    32|     new <T = unknown>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>;
                      ^^^^^^^ [2]
    reason_of_inferred_targs.js:2:14
      2| p as Promise<string>; // error
