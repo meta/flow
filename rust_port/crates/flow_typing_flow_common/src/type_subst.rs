@@ -1665,6 +1665,68 @@ pub fn subst_destructor<'cx>(
     )
 }
 
+/// The distributive conditional type `c` with its `infer` type parameters renamed apart from the
+/// type parameters free in `t`, so that substituting `t`, a member that `c` distributes over, for
+/// the distributive type parameter in the extends type and the true branch does not capture them.
+/// An `infer` type parameter is renamed only if `t` refers to its name and the distributive type
+/// parameter occurs in its scope.
+pub fn rename_infer_tparams_apart<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    c: &DestructorConditionalTypeData,
+) -> DestructorConditionalTypeData {
+    let Some(distributive_tparam_name) = &c.distributive_tparam_name else {
+        return c.clone();
+    };
+    if c.infer_tparams.is_empty() {
+        return c.clone();
+    }
+    let fvs = free_var_finder(cx, None, t);
+    if !c.infer_tparams.iter().any(|tp| fvs.contains(&tp.name)) {
+        return c.clone();
+    }
+    let in_scope = (c.infer_tparams.iter().map(|tp| &tp.bound))
+        .chain([&c.extends_t, &c.true_t])
+        .any(|t| free_var_finder(cx, None, t).contains(distributive_tparam_name));
+    if !in_scope {
+        return c.clone();
+    }
+    let mut used_names = fvs.dupe();
+    used_names.insert(distributive_tparam_name.dupe());
+    used_names.extend(c.infer_tparams.iter().map(|tp| tp.name.dupe()));
+    let mut map = FlowOrdMap::new();
+    let mut substituter = Substituter::new();
+    let mut infer_tparams = Vec::with_capacity(c.infer_tparams.len());
+    for tp in c.infer_tparams.iter() {
+        let bound = substituter.type_(
+            cx,
+            &(map.dupe(), false, false, Purpose::Normal, None),
+            tp.bound.dupe(),
+        );
+        let name = if fvs.contains(&tp.name) {
+            let name = alpha_rename::subst_name(&tp.name, &used_names);
+            used_names.insert(name.dupe());
+            map.insert(tp.name.dupe(), Replacement::AlphaRename(name.dupe()));
+            name
+        } else {
+            tp.name.dupe()
+        };
+        infer_tparams.push(TypeParam::new(TypeParamInner {
+            name,
+            bound,
+            ..(**tp).clone()
+        }));
+    }
+    let map_cx = (map, false, false, Purpose::Normal, None);
+    DestructorConditionalTypeData {
+        distributive_tparam_name: c.distributive_tparam_name.dupe(),
+        infer_tparams: infer_tparams.into(),
+        extends_t: substituter.type_(cx, &map_cx, c.extends_t.dupe()),
+        true_t: substituter.type_(cx, &map_cx, c.true_t.dupe()),
+        false_t: c.false_t.dupe(),
+    }
+}
+
 pub fn subst_instance_type<'cx>(
     cx: &mut Context<'cx>,
     use_op: Option<UseOp>,

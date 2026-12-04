@@ -70,6 +70,49 @@ References:
                    ^ [1]
 
 
+Error --------------------------------------------------------------------------------------------- infer_capture.ts:9:5
+
+`Readonly<[]>` [1] is not an object. [not-an-object]
+
+   infer_capture.ts:9:5
+    9|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
+           ^^^^^^^^^^^^
+
+References:
+   infer_capture.ts:24:24
+   24|   ? PickRestTypeHelper<ArrayTail<Type>, Type>
+                              ^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- infer_capture.ts:18:5
+
+``Array<(((keyof D & `${number}`) extends empty ? Readonly<[]> : Writable<ReadonlyArrayTail<D>>) exten...`` [1] is not
+an object. [not-an-object]
+
+   infer_capture.ts:18:5
+   18|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
+           ^^^^^^^^^^^^
+
+References:
+   infer_capture.ts:18:11
+   18|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
+                 ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- infer_capture.ts:18:5
+
+`Readonly<[]>` [1] is not an object. [not-an-object]
+
+   infer_capture.ts:18:5
+   18|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
+           ^^^^^^^^^^^^
+
+References:
+   infer_capture.ts:24:24
+   24|   ? PickRestTypeHelper<ArrayTail<Type>, Type>
+                              ^^^^^^^^^^^^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------ recursive_empty.js:6:19
 
 Cannot instantiate `B6` because
@@ -195,4 +238,4 @@ References:
 
 
 
-Found 12 errors
+Found 15 errors

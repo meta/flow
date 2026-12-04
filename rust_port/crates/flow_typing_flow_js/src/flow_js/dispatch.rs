@@ -49,6 +49,7 @@ use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
+use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::EvalTypeDestructorTData;
@@ -4869,6 +4870,22 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
+            let DestructorConditionalTypeData {
+                infer_tparams,
+                extends_t,
+                true_t,
+                ..
+            } = &type_subst::rename_infer_tparams_apart(
+                cx,
+                l,
+                &DestructorConditionalTypeData {
+                    distributive_tparam_name: Some(name.dupe()),
+                    infer_tparams: infer_tparams.dupe(),
+                    extends_t: extends_t.dupe(),
+                    true_t: true_t.dupe(),
+                    false_t: false_t.dupe(),
+                },
+            );
             let subst = flow_js_utils::mk_distributive_tparam_subst_fn(
                 cx,
                 Some(use_op.dupe()),

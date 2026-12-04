@@ -188,6 +188,40 @@ References:
                  ^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------- distributive_infer_capture.js:10:5
+
+Cannot cast `r[1]` to `Tail` because `ReadonlyArray<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   distributive_infer_capture.js:10:5
+   10|     r[1] as Tail; // error: ReadonlyArray<unknown> ~> Tail
+           ^^^^
+
+References:
+   distributive_infer_capture.js:5:43
+    5|     A extends Readonly<[unknown, ...infer Tail]> ? [A, Tail] : [];
+                                                 ^^^^ [1]
+   distributive_infer_capture.js:10:13
+   10|     r[1] as Tail; // error: ReadonlyArray<unknown> ~> Tail
+                   ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- distributive_infer_capture.js:16:5
+
+Cannot cast `r[1]` to `T` because `ReadonlyArray<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   distributive_infer_capture.js:16:5
+   16|     r[1] as T; // error: ReadonlyArray<unknown> ~> T
+           ^^^^
+
+References:
+   distributive_infer_capture.js:5:43
+    5|     A extends Readonly<[unknown, ...infer Tail]> ? [A, Tail] : [];
+                                                 ^^^^ [1]
+   distributive_infer_capture.js:16:13
+   16|     r[1] as T; // error: ReadonlyArray<unknown> ~> T
+                   ^ [2]
+
+
 Error ------------------------------------------------------------------------------------------ duplicate_infer.js:1:89
 
 The infer type `Y` must have consistent bounds: `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2202,4 +2236,4 @@ References:
 
 
 
-Found 137 errors
+Found 139 errors

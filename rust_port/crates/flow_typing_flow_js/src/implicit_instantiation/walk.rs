@@ -6098,6 +6098,7 @@ impl<'e> Walker<'e> {
                 // of a union, so a branch that is a bare marker gets evidence only when the other
                 // one does not.
                 None => {
+                    let c = &type_subst::rename_infer_tparams_apart(cx, type_, c);
                     let (t, f) = branches(cx, type_, c);
                     self.walk_to_union(cx, l, vec![t, f])
                 }
@@ -7242,6 +7243,7 @@ impl<'e> Walker<'e> {
         {
             return Ok(None);
         }
+        let c = &type_subst::rename_infer_tparams_apart(cx, check, c);
         let snapshot = self.snapshot();
         let mut map = FlowOrdMap::new();
         let mut names = Vec::new();
