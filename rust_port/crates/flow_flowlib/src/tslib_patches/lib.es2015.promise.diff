@@ -9,7 +9,7 @@
  
      /**
       * Creates a Promise that is resolved with an array of results when all of the provided Promises
-@@ -48,17 +48,14 @@
+@@ -48,10 +48,7 @@
       * @param values An array of Promises.
       * @returns A new Promise.
       */
@@ -21,14 +21,6 @@
  
      /**
       * Creates a new rejected promise for the provided reason.
-      * @param reason The reason the promise was rejected.
-      * @returns A new rejected Promise.
-      */
--    reject<T = never>(reason?: any): Promise<T>;
-+    reject<T = unknown>(reason?: any): Promise<T>;
- 
-     /**
-      * Creates a new resolved promise.
 @@ -70,13 +67,7 @@
       * @param value A promise.
       * @returns A promise whose internal state matches the provided promise.
