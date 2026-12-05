@@ -151,8 +151,9 @@ fn declare_module_export_opt<'cx>(
     use flow_common::reason::Name;
     use flow_typing_type::type_util;
 
-    let (_, module_t) = cx.builtin_module_opt(&Userland::from_smol_str(module))?;
-    let module_t = module_t.get_forced(cx).dupe();
+    let (_, Ok(module_t)) = cx.exact_builtin_module_opt(module.as_str())? else {
+        return None;
+    };
     let exports = &module_t.module_export_types;
     let key = Name::new(name.dupe());
     let value_export = |cx: &Context<'cx>| {

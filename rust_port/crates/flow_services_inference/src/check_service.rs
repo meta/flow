@@ -120,24 +120,15 @@ fn typed_builtin_module_opt(
     cx: &mut Context<'_>,
     builtin_module_name: &Userland,
 ) -> Option<ModuleTypeThunk> {
-    match cx.builtin_module_opt(builtin_module_name) {
-        Some((reason, lazy_module)) => {
-            let s = type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                reason,
-                lazy_module,
-            );
-            let thunk = annotation_inference::force_module_type_thunk(cx.id(), s);
-            Some(thunk)
-        }
-        None => None,
-    }
+    let (_reason, module) = cx.builtin_module_opt(builtin_module_name)?;
+    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
 }
 
 fn unknown_module_t(cx: &mut Context<'_>, module_name: &FlowImportSpecifier) -> ResolvedRequire {
     match module_name {
         FlowImportSpecifier::Userland(user_land_module_name) => {
             match typed_builtin_module_opt(cx, user_land_module_name) {
-                Some(typed) => ResolvedRequire::TypedModule(typed),
+                Some(typed) => ResolvedRequire::TypedModule(typed, None),
                 None => ResolvedRequire::MissingModule,
             }
         }
@@ -156,7 +147,7 @@ fn unchecked_module_t(
     match mref {
         FlowImportSpecifier::Userland(user_land_module_name) => {
             match typed_builtin_module_opt(cx, user_land_module_name) {
-                Some(typed) => ResolvedRequire::TypedModule(typed),
+                Some(typed) => ResolvedRequire::TypedModule(typed, Some(file_key.dupe())),
                 None => ResolvedRequire::UncheckedModule(loc),
             }
         }
@@ -209,6 +200,7 @@ pub fn mk_check_file(
         base_metadata: &Metadata,
         mk_builtins_fn: &MkBuiltins,
         dependencies: ArenaId,
+        has_module_name_mappers: bool,
     ) -> ResolvedRequire {
         match resolved_module {
             Err(mapped_name) => {
@@ -235,30 +227,55 @@ pub fn mk_check_file(
                 }
                 Some(dep_file_key) => match dep_file_key.inner() {
                     FileKeyInner::ResourceFile(_) => {
-                        let (reason, lazy_module) = type_sig_merge::merge_resource_module_t(
-                            cx,
-                            dep_file_key.dupe(),
-                            &dep_file_key.to_absolute(),
-                        );
-                        let thunk = annotation_inference::force_module_type_thunk(
-                            cx.id(),
-                            type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                                reason,
-                                lazy_module,
-                            ),
-                        );
-                        ResolvedRequire::TypedModule(thunk)
+                        let builtin_typed = match mref {
+                            FlowImportSpecifier::Userland(user_land_module_name) => {
+                                typed_builtin_module_opt(cx, user_land_module_name).or_else(|| {
+                                    if has_module_name_mappers {
+                                        let abs_spec = Userland::from_smol_str(FlowSmolStr::from(
+                                            dep_file_key.to_absolute(),
+                                        ));
+                                        typed_builtin_module_opt(cx, &abs_spec)
+                                    } else {
+                                        None
+                                    }
+                                })
+                            }
+                        };
+                        match builtin_typed {
+                            Some(typed) => {
+                                ResolvedRequire::TypedModule(typed, Some(dep_file_key.dupe()))
+                            }
+                            None => {
+                                let (reason, lazy_module) = type_sig_merge::merge_resource_module_t(
+                                    cx,
+                                    dep_file_key.dupe(),
+                                    &dep_file_key.to_absolute(),
+                                );
+                                let thunk = annotation_inference::force_module_type_thunk(
+                                    cx.id(),
+                                    type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
+                                        reason,
+                                        lazy_module,
+                                    ),
+                                );
+                                ResolvedRequire::TypedModule(thunk, Some(dep_file_key.dupe()))
+                            }
+                        }
                     }
                     _ => match transaction.get_typed_parse(&dep_file_key) {
-                        Some(parse) => ResolvedRequire::TypedModule(sig_module_t(
-                            &dep_file_key,
-                            parse,
-                            transaction,
-                            all_unordered_libs,
-                            base_metadata,
-                            mk_builtins_fn,
-                            dependencies,
-                        )),
+                        Some(parse) => ResolvedRequire::TypedModule(
+                            sig_module_t(
+                                &dep_file_key,
+                                parse,
+                                transaction,
+                                all_unordered_libs,
+                                base_metadata,
+                                mk_builtins_fn,
+                                dependencies,
+                                has_module_name_mappers,
+                            ),
+                            Some(dep_file_key.dupe()),
+                        ),
                         None => unchecked_module_t(cx, &dep_file_key, mref),
                     },
                 },
@@ -274,6 +291,7 @@ pub fn mk_check_file(
         base_metadata: &Metadata,
         mk_builtins_fn: &MkBuiltins,
         dependencies: ArenaId,
+        has_module_name_mappers: bool,
     ) -> ModuleTypeThunk {
         let file_key = file_key.dupe();
         let transaction = transaction.dupe();
@@ -308,6 +326,7 @@ pub fn mk_check_file(
                         &all_unordered_libs,
                         &base_metadata,
                         &mk_builtins_fn,
+                        has_module_name_mappers,
                     );
                     dependency_arena(cx, dependencies).add_dependency(file_key.dupe(), dependency);
                     dependency
@@ -333,6 +352,7 @@ pub fn mk_check_file(
         all_unordered_libs: &Arc<BTreeSet<FlowSmolStr>>,
         base_metadata: &Metadata,
         mk_builtins_fn: &MkBuiltins,
+        has_module_name_mappers: bool,
     ) -> (ContextId, SigFileId) {
         let source = Some(file_key.dupe());
 
@@ -383,6 +403,7 @@ pub fn mk_check_file(
                                 &base_metadata,
                                 &mk_builtins_fn,
                                 dependencies,
+                                has_module_name_mappers,
                             )
                         }));
                     (key, resolved)
@@ -799,6 +820,7 @@ pub fn mk_check_file(
                     budget,
                 );
                 let mut cx = Context::new(store, cx_id);
+                let has_module_name_mappers = !options.module_name_mappers.is_empty();
                 let resolved_requires: HashMap<FlowImportSpecifier, ResolvedRequire> =
                     resolved_modules
                         .iter()
@@ -812,6 +834,7 @@ pub fn mk_check_file(
                                 &base_metadata,
                                 &mk_builtins_fn,
                                 dependencies,
+                                has_module_name_mappers,
                             );
                             (mref.dupe(), r)
                         })

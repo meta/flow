@@ -2829,7 +2829,7 @@ fn convert_inner<'a>(
                                     let remote_module: Result<type_::ModuleType, Type> = match cx
                                         .builtin_module_opt(&import_specifier)
                                     {
-                                        Some((_, m)) => Ok(m.get_forced(cx).dupe()),
+                                        Some((_, m)) => m,
                                         None => Err(match flow_js_utils::lookup_builtin_module_error(
                                             cx,
                                             value,

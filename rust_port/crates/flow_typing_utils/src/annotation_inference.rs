@@ -237,7 +237,7 @@ fn get_lazy_module_type_or_any_src(
     use flow_typing_type::type_::AnySource;
 
     match resolved_require {
-        ResolvedRequire::TypedModule(f) => {
+        ResolvedRequire::TypedModule(f, _) => {
             let f = f.clone();
             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                 match f(cx) {

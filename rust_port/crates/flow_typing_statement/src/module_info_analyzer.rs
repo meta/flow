@@ -299,7 +299,7 @@ fn export_specifiers<'a>(
                         module_specifier,
                     ),
                 ) {
-                    flow_typing_context::ResolvedRequire::TypedModule(f) => match f(cx) {
+                    flow_typing_context::ResolvedRequire::TypedModule(f, _) => match f(cx) {
                         Ok(m) => {
                             match flow_js_utils::import_export_utils::classify_named_export(
                                 cx,
@@ -423,7 +423,7 @@ fn export_specifiers<'a>(
             let value = &source_lit.value;
             let module_type_opt =
                 match cx.find_require(&FlowImportSpecifier::userland(value.dupe())) {
-                    ResolvedRequire::TypedModule(f) => f(cx).ok(),
+                    ResolvedRequire::TypedModule(f, _) => f(cx).ok(),
                     _ => None,
                 };
             match export_kind {

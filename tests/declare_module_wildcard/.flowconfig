@@ -1,0 +1,9 @@
+[libs]
+libs/wildcards.js
+libs/wildcards2.js
+
+[options]
+all=true
+experimental.declare_module_merging=true
+experimental.typescript_library_definition_support=true
+module.name_mapper='^@styles/\(.*\)$' -> '<PROJECT_ROOT>/\1.css'

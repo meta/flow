@@ -1,0 +1,145 @@
+Error ----------------------------------------------------------------------------------------------- libs/star.js:10:16
+
+Wildcard `declare module` pattern can have at most one `*` character. [unsupported-syntax]
+
+   10| declare module 'a*b*c' { // ERROR: multiple wildcards (must not shadow '*')
+                      ^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------- plat_missing.js.flow:0:1
+
+Cannot resolve platform-specific implementation module `./plat_missing.android`. All platform-specific implementations
+must exist for this interface. Read the docs on Flow's multi-platform support for more information:
+https://flow.org/en/docs/react/multiplatform [cannot-resolve-module]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:7:17
+
+Cannot import `./libs/star` because `libs/star.js` is a global library definition file, so it is not a module. Its
+declarations are already available in global scope; remove this import and reference them directly.
+[cannot-resolve-module]
+
+   7| import lib from './libs/star'; // ERROR: cannot-import-global-libdef
+                      ^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:10:1
+
+Cannot cast `typed` to `"star"` because `"typed"` [1] is incompatible with `"star"` [2]. [incompatible-type]
+
+   test.js:10:1
+   10| typed as 'star'; // ERROR
+       ^^^^^
+
+References:
+   typed.js:2:27
+    2| export default 'typed' as 'typed';
+                                 ^^^^^^^ [1]
+   test.js:10:10
+   10| typed as 'star'; // ERROR
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:13:1
+
+Cannot cast `untyped` to `number` because `"star"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:13:1
+   13| untyped as number; // ERROR
+       ^^^^^^^
+
+References:
+   libs/star.js:3:26
+    3|   declare export default 'star';
+                                ^^^^^^ [1]
+   test.js:13:12
+   13| untyped as number; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:16:1
+
+Cannot cast `missing` to `number` because `"star"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:16:1
+   16| missing as number; // ERROR
+       ^^^^^^^
+
+References:
+   libs/star.js:3:26
+    3|   declare export default 'star';
+                                ^^^^^^ [1]
+   test.js:16:12
+   16| missing as number; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:19:1
+
+Cannot cast `css` to `"star"` because `"css"` [1] is incompatible with `"star"` [2]. [incompatible-type]
+
+   test.js:19:1
+   19| css as 'star'; // ERROR
+       ^^^
+
+References:
+   libs/star.js:7:26
+    7|   declare export default 'css';
+                                ^^^^^ [1]
+   test.js:19:8
+   19| css as 'star'; // ERROR
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:22:1
+
+Cannot cast `png` to `number` because `"star"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:22:1
+   22| png as number; // ERROR
+       ^^^
+
+References:
+   libs/star.js:3:26
+    3|   declare export default 'star';
+                                ^^^^^^ [1]
+   test.js:22:8
+   22| png as number; // ERROR
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:24:16
+
+`declare module` statement is only supported at the toplevel of a library file. [unsupported-syntax]
+
+   24| declare module 'not-a-libdef' { // ERROR: NonLibdefToplevelDeclareModule
+                      ^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:25:32
+
+Cannot resolve name `StarType`. [cannot-resolve-name]
+
+   25|   declare export const leaked: StarType; // ERROR: cannot-resolve-name
+                                      ^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:31:1
+
+Cannot cast `multiStar` to `number` because `"star"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:31:1
+   31| multiStar as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   libs/star.js:3:26
+    3|   declare export default 'star';
+                                ^^^^^^ [1]
+   test.js:31:14
+   31| multiStar as number; // ERROR
+                    ^^^^^^ [2]
+
+
+
+Found 11 errors

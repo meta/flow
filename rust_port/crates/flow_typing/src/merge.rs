@@ -20,6 +20,7 @@ use flow_aloc::ALocTable;
 use flow_analysis::property_assignment;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
+use flow_common::flow_import_specifier::collect_wildcard_patterns;
 use flow_common::platform_set;
 use flow_common::platform_set::PlatformSet;
 use flow_common::polarity::Polarity;
@@ -1298,10 +1299,7 @@ fn detect_import_export_errors<'cx>(
 fn detect_package_boundary_imports<'cx>(cx: &mut Context<'cx>, file_sig: &FileSig) {
     for (specifier, locs) in file_sig.require_loc_map() {
         let provider = match cx.find_require(&specifier) {
-            ResolvedRequire::TypedModule(f) => match f(cx) {
-                Ok(m) => m.module_reason.def_loc().source().map(|file| file.dupe()),
-                Err(_) => None,
-            },
+            ResolvedRequire::TypedModule(_, file) => file,
             ResolvedRequire::UncheckedModule(loc) => loc.source().map(|file| file.dupe()),
             ResolvedRequire::MissingModule | ResolvedRequire::GlobalLibdefModule(_) => None,
         };
@@ -1485,8 +1483,24 @@ fn check_multiplatform_conformance<'cx>(
                 // It just makes the module non-importable without platform extension.
                 ResolvedRequire::MissingModule
                 | ResolvedRequire::GlobalLibdefModule(_)
-                | ResolvedRequire::UncheckedModule(_) => {}
-                ResolvedRequire::TypedModule(interface_module_f) => {
+                | ResolvedRequire::UncheckedModule(_)
+                | ResolvedRequire::TypedModule(_, None) => {}
+                ResolvedRequire::TypedModule(interface_module_f, Some(_)) => {
+                    let m_result = interface_module_f(cx);
+                    let is_global_libdef = match &m_result {
+                        Ok(m) => m
+                            .module_reason
+                            .def_loc()
+                            .source()
+                            .is_some_and(|f| cx.is_global_libdef(f)),
+                        Err(t) => reason_of_t(t)
+                            .def_loc()
+                            .source()
+                            .is_some_and(|f| cx.is_global_libdef(f)),
+                    };
+                    if is_global_libdef {
+                        return Ok(());
+                    }
                     let get_exports_t = |cx: &mut Context<'cx>,
                                          is_common_interface_module: bool,
                                          reason: Reason,
@@ -1524,7 +1538,6 @@ fn check_multiplatform_conformance<'cx>(
                     };
                     let interface_t = {
                         let reason = flow_common::reason::mk_reason(None, prog_aloc.dupe());
-                        let m_result = interface_module_f(cx);
                         get_exports_t(cx, true, reason, m_result.ok().as_ref())
                     };
                     let (self_sig_loc, self_module_type) =
@@ -1572,9 +1585,10 @@ fn check_multiplatform_conformance<'cx>(
                         match cx
                             .find_require(&FlowImportSpecifier::userland(FlowSmolStr::new(mref)))
                         {
-                            ResolvedRequire::TypedModule(_)
+                            ResolvedRequire::TypedModule(_, Some(_))
                             | ResolvedRequire::UncheckedModule(_) => true,
-                            ResolvedRequire::MissingModule
+                            ResolvedRequire::TypedModule(_, None)
+                            | ResolvedRequire::MissingModule
                             | ResolvedRequire::GlobalLibdefModule(_) => false,
                         }
                     };
@@ -2364,6 +2378,9 @@ pub fn mk_builtins(
             let values: FlowOrdMap<_, _> = values.into_iter().collect();
             let types: FlowOrdMap<_, _> = types.into_iter().collect();
             let modules: FlowOrdMap<_, _> = modules.into_iter().collect();
+            let wildcard_modules = Rc::new(collect_wildcard_patterns(
+                modules.iter().map(|(k, v)| (k.dupe(), v.clone())),
+            ));
             let umd_values: FlowOrdMap<_, _> = umd_values.into_iter().collect();
             let namespace_members = Rc::new(type_sig_merge::builtin_namespace_members(
                 &builtins.builtin_locs,
@@ -2373,6 +2390,7 @@ pub fn mk_builtins(
                 let values = values.dupe();
                 let types = types.dupe();
                 let modules = modules.dupe();
+                let wildcard_modules = wildcard_modules.dupe();
                 let ccx = arena.add_component();
                 arena.add_context(
                     ccx,
@@ -2394,7 +2412,20 @@ pub fn mk_builtins(
                         ResolvedRequire::MissingModule
                     }),
                     Rc::new(move |_cx: &mut Context<'_>| {
-                        Builtins::of_name_map(values.dupe(), types.dupe(), modules.dupe())
+                        Builtins::of_name_map_with_readers(
+                            Rc::new(|cx: &mut Context<'_>, lazy_val: &LazyVal<Cx>| {
+                                lazy_val.get_forced(cx).clone()
+                            }),
+                            Rc::new(|cx: &mut Context<'_>, lazy_module: &LazyModule<Cx>| {
+                                type_sig_merge::force_builtin_module(cx, lazy_module)
+                            }),
+                            values.dupe(),
+                            types.dupe(),
+                            modules.dupe(),
+                            wildcard_modules.dupe(),
+                            FlowOrdMap::new(),
+                            Rc::default(),
+                        )
                     }),
                     flow_utils_concurrency::check_budget::CheckBudget::new(None),
                 )
@@ -2409,15 +2440,19 @@ pub fn mk_builtins(
                         move |dst_cx: &mut Context<'_>, lazy_module: &LazyModule<Cx>| {
                             let (r, m) = {
                                 let mut src_cx = dst_cx.switch_to(source_cx);
-                                let (r, lazy_module_type) = lazy_module.get_forced(&mut src_cx);
-                                (r.dupe(), lazy_module_type.get_forced(&mut src_cx).dupe())
+                                type_sig_merge::force_builtin_module(&mut src_cx, lazy_module)
                             };
-                            (r, module_type_copied(dst_cx, source_cx, &m))
+                            let m = match m {
+                                Ok(m) => Ok(module_type_copied(dst_cx, source_cx, &m)),
+                                Err(err_t) => Err(copied(dst_cx, source_cx, &err_t)),
+                            };
+                            (r, m)
                         },
                     ),
                     values.dupe(),
                     types.dupe(),
                     modules.dupe(),
+                    wildcard_modules.dupe(),
                     umd_values.dupe(),
                     namespace_members.dupe(),
                 )

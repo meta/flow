@@ -298,7 +298,7 @@ fn imported_assertion_info(
     if !import.is_value {
         return None;
     }
-    let ResolvedRequire::TypedModule(module) =
+    let ResolvedRequire::TypedModule(module, _) =
         cx.find_require(&FlowImportSpecifier::userland(import.source.dupe()))
     else {
         return None;

@@ -1,0 +1,3 @@
+// @flow
+// plat_missing.ios.js exists; plat_missing.android.js is missing and must still error
+declare export const x: number;

@@ -68,7 +68,6 @@ use flow_parser::loc::Loc;
 use flow_type_sig::compact_table;
 use flow_type_sig::compact_table::Table;
 use flow_typing_builtins::Builtins;
-use flow_typing_builtins::LazyModuleType;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_errors::error_suppressions::ErrorSuppressions;
 use flow_typing_errors::flow_error::ErrorSet;
@@ -574,7 +573,9 @@ pub type ModuleTypeThunk = Rc<dyn for<'a> Fn(&mut Context<'a>) -> Result<ModuleT
 
 #[derive(Clone, Dupe)]
 pub enum ResolvedRequire {
-    TypedModule(ModuleTypeThunk),
+    /// A typed module, paired with the resolved filesystem file when the specifier
+    /// resolved to a file on disk (`None` for purely ambient `declare module`s).
+    TypedModule(ModuleTypeThunk, Option<FileKey>),
     UncheckedModule(ALoc),
     MissingModule,
     /// The specifier resolved to a global libdef (a `[libs]` file), which is not
@@ -596,7 +597,7 @@ struct ContextInner {
     // The builtins read into this context so far.
     builtin_values: HashMap<FlowSmolStr, (ALoc, Type)>,
     builtin_types: HashMap<FlowSmolStr, (ALoc, Type)>,
-    builtin_modules: HashMap<FlowSmolStr, (Reason, LazyModuleType<Cx>)>,
+    builtin_modules: HashMap<FlowSmolStr, (Reason, Result<ModuleType, Type>)>,
     builtin_umd_values: HashMap<FlowSmolStr, (ALoc, Type)>,
     hint_map_arglist_cache: HashMap<(ALoc, Option<ALoc>), Vec<(ALoc, type_::CallArg)>>,
     hint_map_jsx_cache: HashMap<(Reason, String, Vec<ALoc>, ALoc), LazyHintMapJsx>,
@@ -1415,16 +1416,30 @@ impl<'a> Context<'a> {
         Some((l, t))
     }
 
-    pub fn builtin_module_opt(&mut self, name: &Userland) -> Option<(Reason, LazyModuleType<Cx>)> {
+    /// Looks up a declared builtin module by its exact declared name (no wildcard matching).
+    pub fn exact_builtin_module_opt(
+        &mut self,
+        name: &str,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        if let Some((r, module)) = self.inner().builtin_modules.get(name) {
+            return Some((r.dupe(), module.dupe()));
+        }
+        let (r, module) = self.builtins().read_exact_module_opt(self, name)?;
+        self.inner_mut()
+            .builtin_modules
+            .insert(FlowSmolStr::from(name), (r.dupe(), module.dupe()));
+        Some((r, module))
+    }
+
+    pub fn builtin_module_opt(
+        &mut self,
+        name: &Userland,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
         if let Some((r, module)) = self.inner().builtin_modules.get(name.as_str()) {
             return Some((r.dupe(), module.dupe()));
         }
-        let (r, module) = self.builtins().read_module_opt(self, name)?;
-        let module: LazyModuleType<Cx> = Rc::new(flow_lazy::Lazy::new_forced(module));
-        self.inner_mut()
-            .builtin_modules
-            .insert(FlowSmolStr::from(name.as_str()), (r.dupe(), module.dupe()));
-        Some((r, module))
+        let canonical_name = self.builtins().resolve_module_name(name)?;
+        self.exact_builtin_module_opt(canonical_name.as_str())
     }
 
     pub fn component_syntax(&self) -> bool {

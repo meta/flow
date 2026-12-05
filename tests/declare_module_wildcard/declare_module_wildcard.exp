@@ -1,0 +1,654 @@
+Error ------------------------------------------------------------------------------------------ libs/wildcards.js:58:16
+
+Wildcard `declare module` pattern can have at most one `*` character. [unsupported-syntax]
+
+   58| declare module 'a*b*c' { // ERROR: multiple wildcards
+                      ^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------ libs/wildcards.js:63:16
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   63| declare module 'self-star/*' {
+                      ^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------ libs/wildcards.js:75:16
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   75| declare module 'cycle-b/*' {
+                      ^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- module_dts.d.ts:3:16
+
+`declare module` statement is only supported at the toplevel of a library file. [unsupported-syntax]
+
+   3| declare module '*.in-module-dts' { // ERROR: non-libdef declare module
+                     ^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:7:1
+
+Cannot cast `missingCss['btn']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:7:1
+   7| missingCss['btn'] as number; // ERROR
+      ^^^^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+   2|   declare export type CssMap = {readonly [key: string]: string};
+                                                              ^^^^^^ [1]
+   test.js:7:22
+   7| missingCss['btn'] as number; // ERROR
+                           ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ test.js:9:1
+
+Cannot cast `missingKind` to `"module-css"` because `"css"` [1] is incompatible with `"module-css"` [2].
+[incompatible-type]
+
+   test.js:9:1
+   9| missingKind as 'module-css'; // ERROR
+      ^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:4:33
+   4|   declare export const cssKind: 'css';
+                                      ^^^^^ [1]
+   test.js:9:16
+   9| missingKind as 'module-css'; // ERROR
+                     ^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:14:1
+
+Cannot cast `cssMapVal['x']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:14:1
+   14| cssMapVal['x'] as number; // ERROR
+       ^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+    2|   declare export type CssMap = {readonly [key: string]: string};
+                                                               ^^^^^^ [1]
+   test.js:14:19
+   14| cssMapVal['x'] as number; // ERROR
+                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:22:1
+
+Cannot cast `realCss['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:22:1
+   22| realCss['a'] as number; // ERROR (not untyped any!)
+       ^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+    2|   declare export type CssMap = {readonly [key: string]: string};
+                                                               ^^^^^^ [1]
+   test.js:22:17
+   22| realCss['a'] as number; // ERROR (not untyped any!)
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:24:1
+
+Cannot cast `realKind` to `number` because `"css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:24:1
+   24| realKind as number; // ERROR
+       ^^^^^^^^
+
+References:
+   libs/wildcards.js:4:33
+    4|   declare export const cssKind: 'css';
+                                       ^^^^^ [1]
+   test.js:24:13
+   24| realKind as number; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:26:1
+
+Cannot cast `svgUrl` to `number` because `"svg-url"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:26:1
+   26| svgUrl as number; // ERROR
+       ^^^^^^
+
+References:
+   libs/wildcards.js:42:26
+   42|   declare export default 'svg-url';
+                                ^^^^^^^^^ [1]
+   test.js:26:11
+   26| svgUrl as number; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:28:1
+
+Cannot cast `SvgIcon()` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:28:1
+   28| SvgIcon() as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   libs/wildcards.js:43:39
+   43|   declare export const SvgIcon: () => string;
+                                             ^^^^^^ [1]
+   test.js:28:14
+   28| SvgIcon() as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:30:1
+
+Cannot cast `pngUrl` to `number` because `string` is incompatible with `number` [1]. [incompatible-type]
+
+   test.js:30:1
+   30| pngUrl as number; // ERROR (fallback to default resource file string type)
+       ^^^^^^
+
+References:
+   test.js:30:11
+   30| pngUrl as number; // ERROR (fallback to default resource file string type)
+                 ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:35:1
+
+Cannot cast `fromRealFile` to `number` because `"real-file"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:35:1
+   35| fromRealFile as number; // ERROR
+       ^^^^^^^^^^^^
+
+References:
+   real.svg.js:1:28
+    1| export const fromRealFile: 'real-file' = 'real-file';
+                                  ^^^^^^^^^^^ [1]
+   test.js:35:17
+   35| fromRealFile as number; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:49:1
+
+Cannot cast `exactCss` to `"css"` because `"exact"` [1] is incompatible with `"css"` [2]. [incompatible-type]
+
+   test.js:49:1
+   49| exactCss as 'css'; // ERROR
+       ^^^^^^^^
+
+References:
+   libs/wildcards.js:13:26
+   13|   declare export default 'exact';
+                                ^^^^^^^ [1]
+   test.js:49:13
+   49| exactCss as 'css'; // ERROR
+                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:51:1
+
+Cannot cast `modCss['x']` to `number` because `"module-css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:51:1
+   51| modCss['x'] as number; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:8:51
+    8|   declare export default {readonly [key: string]: 'module-css'};
+                                                         ^^^^^^^^^^^^ [1]
+   test.js:51:16
+   51| modCss['x'] as number; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:53:1
+
+Cannot cast `modKind` to `"css"` because `"module-css"` [1] is incompatible with `"css"` [2]. [incompatible-type]
+
+   test.js:53:1
+   53| modKind as 'css'; // ERROR
+       ^^^^^^^
+
+References:
+   libs/wildcards.js:9:33
+    9|   declare export const cssKind: 'module-css';
+                                       ^^^^^^^^^^^^ [1]
+   test.js:53:12
+   53| modKind as 'css'; // ERROR
+                  ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:55:1
+
+Cannot cast `fooAny` to `number` because `"foo"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:55:1
+   55| fooAny as number; // ERROR
+       ^^^^^^
+
+References:
+   libs/wildcards.js:17:26
+   17|   declare export default 'foo';
+                                ^^^^^ [1]
+   test.js:55:11
+   55| fooAny as number; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:58:1
+
+Cannot cast `fooCss` to `"foo"` because `"foo-css"` [1] is incompatible with `"foo"` [2]. [incompatible-type]
+
+   test.js:58:1
+   58| fooCss as 'foo'; // ERROR
+       ^^^^^^
+
+References:
+   libs/wildcards.js:22:26
+   22|   declare export default 'foo-css';
+                                ^^^^^^^^^ [1]
+   test.js:58:11
+   58| fooCss as 'foo'; // ERROR
+                 ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:60:1
+
+Cannot cast `fooBarCss` to `"foo-css"` because `"foo-bar"` [1] is incompatible with `"foo-css"` [2]. [incompatible-type]
+
+   test.js:60:1
+   60| fooBarCss as 'foo-css'; // ERROR
+       ^^^^^^^^^
+
+References:
+   libs/wildcards.js:26:26
+   26|   declare export default 'foo-bar';
+                                ^^^^^^^^^ [1]
+   test.js:60:14
+   60| fooBarCss as 'foo-css'; // ERROR
+                    ^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:62:1
+
+Cannot cast `fooModCss` to `"module-css"` because `"foo-css"` [1] is incompatible with `"module-css"` [2].
+[incompatible-type]
+
+   test.js:62:1
+   62| fooModCss as 'module-css'; // ERROR
+       ^^^^^^^^^
+
+References:
+   libs/wildcards.js:22:26
+   22|   declare export default 'foo-css';
+                                ^^^^^^^^^ [1]
+   test.js:62:14
+   62| fooModCss as 'module-css'; // ERROR
+                    ^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:64:1
+
+Cannot cast `rawTxt` to `"svg-raw"` because `"raw"` [1] is incompatible with `"svg-raw"` [2]. [incompatible-type]
+
+   test.js:64:1
+   64| rawTxt as 'svg-raw'; // ERROR
+       ^^^^^^
+
+References:
+   libs/wildcards.js:30:26
+   30|   declare export default 'raw';
+                                ^^^^^ [1]
+   test.js:64:11
+   64| rawTxt as 'svg-raw'; // ERROR
+                 ^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:66:1
+
+Cannot cast `rawSvg` to `"raw"` because `"svg-raw"` [1] is incompatible with `"raw"` [2]. [incompatible-type]
+
+   test.js:66:1
+   66| rawSvg as 'raw'; // ERROR
+       ^^^^^^
+
+References:
+   libs/wildcards.js:34:26
+   34|   declare export default 'svg-raw';
+                                ^^^^^^^^^ [1]
+   test.js:66:11
+   66| rawSvg as 'raw'; // ERROR
+                 ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:71:21
+
+Cannot resolve module `a`. [cannot-resolve-module]
+
+   71| import singleA from 'a'; // ERROR: cannot-resolve-module
+                           ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:76:22
+
+Cannot resolve module `css`. [cannot-resolve-module]
+
+   76| import noDotCss from 'css'; // ERROR: cannot-resolve-module
+                            ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:77:23
+
+Cannot resolve module `axbyc`. [cannot-resolve-module]
+
+   77| import multiStar from 'axbyc'; // ERROR: cannot-resolve-module
+                             ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:78:30
+
+Cannot resolve module `a*b*c`. [cannot-resolve-module]
+
+   78| import multiStarLiteral from 'a*b*c'; // ERROR: cannot-resolve-module
+                                    ^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:83:1
+
+Cannot cast `mappedRealCss['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:83:1
+   83| mappedRealCss['a'] as number; // ERROR
+       ^^^^^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+    2|   declare export type CssMap = {readonly [key: string]: string};
+                                                               ^^^^^^ [1]
+   test.js:83:23
+   83| mappedRealCss['a'] as number; // ERROR
+                             ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:99:1
+
+Cannot cast `textContent` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:99:1
+   99| textContent as number; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   global_assets.d.ts:2:15
+    2|   const text: string;
+                     ^^^^^^ [1]
+   test.js:99:16
+   99| textContent as number; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:101:1
+
+Cannot cast `shorthandVal` to `number` because `{}` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:101:1
+   101| shorthandVal as number; // ERROR
+        ^^^^^^^^^^^^
+
+References:
+   global_assets.d.ts:6:16
+     6| declare module '*.shorthand';
+                       ^^^^^^^^^^^^^ [1]
+   test.js:101:17
+   101| shorthandVal as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:106:1
+
+Cannot cast `fromLib['k']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:106:1
+   106| fromLib['k'] as number; // ERROR
+        ^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+     2|   declare export type CssMap = {readonly [key: string]: string};
+                                                                ^^^^^^ [1]
+   test.js:106:17
+   106| fromLib['k'] as number; // ERROR
+                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:108:1
+
+Cannot cast `fromLibTag` to `number` because `"foo"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:108:1
+   108| fromLibTag as number; // ERROR
+        ^^^^^^^^^^
+
+References:
+   libs/wildcards.js:18:29
+    18|   declare export const tag: 'foo';
+                                    ^^^^^ [1]
+   test.js:108:15
+   108| fromLibTag as number; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:111:1
+
+Cannot cast `libMap['k']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:111:1
+   111| libMap['k'] as number; // ERROR
+        ^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+     2|   declare export type CssMap = {readonly [key: string]: string};
+                                                                ^^^^^^ [1]
+   test.js:111:16
+   111| libMap['k'] as number; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:116:1
+
+Cannot cast `first` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:116:1
+   116| first as number; // ERROR
+        ^^^^^
+
+References:
+   libs/wildcards.js:55:31
+    55|   declare export const first: string;
+                                      ^^^^^^ [1]
+   test.js:116:10
+   116| first as number; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:118:1
+
+Cannot cast `second` to `string` because `Shared` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:118:1
+   118| second as string; // ERROR
+        ^^^^^^
+
+References:
+   libs/wildcards2.js:2:32
+     2|   declare export const second: Shared;
+                                       ^^^^^^ [1]
+   test.js:118:11
+   118| second as string; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:123:1
+
+Cannot cast `reexportedKind` to `number` because `"css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:123:1
+   123| reexportedKind as number; // ERROR
+        ^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:4:33
+     4|   declare export const cssKind: 'css';
+                                        ^^^^^ [1]
+   test.js:123:19
+   123| reexportedKind as number; // ERROR
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:128:1
+
+Cannot cast `reqCss.cssKind` to `number` because `"css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:128:1
+   128| reqCss.cssKind as number; // ERROR
+        ^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:4:33
+     4|   declare export const cssKind: 'css';
+                                        ^^^^^ [1]
+   test.js:128:19
+   128| reqCss.cssKind as number; // ERROR
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:132:1
+
+Cannot cast `dynCss` to `Promise<number>` because in type argument `R` [1]:
+`{readonly cssKind: "css", readonly default: CssMap}` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   test.js:132:1
+   132| dynCss as Promise<number>; // ERROR
+        ^^^^^^
+
+References:
+   <BUILTINS>/prelude.js:44:23
+    44| interface Promise<out R> {}
+                              ^ [1]
+   libs/wildcards.js:1:16
+     1| declare module '*.css' {
+                       ^^^^^^^ [2]
+   test.js:132:19
+   132| dynCss as Promise<number>; // ERROR
+                          ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:136:1
+
+Cannot cast `exportsCss.cssKind` to `number` because `"css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:136:1
+   136| exportsCss.cssKind as number; // ERROR
+        ^^^^^^^^^^^^^^^^^^
+
+References:
+   libs/wildcards.js:4:33
+     4|   declare export const cssKind: 'css';
+                                        ^^^^^ [1]
+   test.js:136:23
+   136| exportsCss.cssKind as number; // ERROR
+                              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:141:1
+
+Cannot cast `tk` to `number` because `"css"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:141:1
+   141| tk as number; // ERROR
+        ^^
+
+References:
+   test.js:139:19
+   139| declare const tk: typeofKind;
+                          ^^^^^^^^^^ [1]
+   test.js:141:7
+   141| tk as number; // ERROR
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:146:1
+
+Cannot cast `icm['k']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:146:1
+   146| icm['k'] as number; // ERROR
+        ^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+     2|   declare export type CssMap = {readonly [key: string]: string};
+                                                                ^^^^^^ [1]
+   test.js:146:13
+   146| icm['k'] as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:149:1
+
+Cannot cast `idf['k']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:149:1
+   149| idf['k'] as number; // ERROR
+        ^^^^^^^^
+
+References:
+   libs/wildcards.js:2:57
+     2|   declare export type CssMap = {readonly [key: string]: string};
+                                                                ^^^^^^ [1]
+   test.js:149:13
+   149| idf['k'] as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:152:16
+
+`declare module` statement is only supported at the toplevel of a library file. [unsupported-syntax]
+
+   152| declare module '*.in-source' { // ERROR: NonLibdefToplevelDeclareModule
+                       ^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:155:28
+
+Cannot resolve module `./x.in-source`. [cannot-resolve-module]
+
+   155| import fromSourceDecl from './x.in-source'; // ERROR: cannot-resolve-module
+                                   ^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:156:27
+
+Cannot resolve module `./x.in-module-dts`. [cannot-resolve-module]
+
+   156| import fromModuleDts from './x.in-module-dts'; // ERROR: cannot-resolve-module
+                                  ^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 44 errors

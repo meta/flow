@@ -591,12 +591,15 @@ mod collect_function_method_inserting_points_tests {
             move |_cx: &mut Context<'_>,
                   _: &flow_common::flow_import_specifier::FlowImportSpecifier| {
                 let r = resolve_reason.dupe();
-                ResolvedRequire::TypedModule(Rc::new(move |_cx: &mut Context<'_>| {
-                    Err(Type::new(TypeInner::AnyT(
-                        r.dupe(),
-                        AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                    )))
-                }))
+                ResolvedRequire::TypedModule(
+                    Rc::new(move |_cx: &mut Context<'_>| {
+                        Err(Type::new(TypeInner::AnyT(
+                            r.dupe(),
+                            AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
+                        )))
+                    }),
+                    None,
+                )
             },
         );
         let builtins_values_clone = builtins_values.dupe();
@@ -834,12 +837,15 @@ mod find_closest_enclosing_class_tests {
             move |_cx: &mut Context<'_>,
                   _: &flow_common::flow_import_specifier::FlowImportSpecifier| {
                 let r = resolve_reason.dupe();
-                ResolvedRequire::TypedModule(Rc::new(move |_cx: &mut Context<'_>| {
-                    Err(Type::new(TypeInner::AnyT(
-                        r.dupe(),
-                        AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                    )))
-                }))
+                ResolvedRequire::TypedModule(
+                    Rc::new(move |_cx: &mut Context<'_>| {
+                        Err(Type::new(TypeInner::AnyT(
+                            r.dupe(),
+                            AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
+                        )))
+                    }),
+                    None,
+                )
             },
         );
         let builtins_values_clone = builtins_values.dupe();
@@ -1468,12 +1474,15 @@ mod type_synthesizer_tests {
             move |_cx: &mut Context<'_>,
                   _: &flow_common::flow_import_specifier::FlowImportSpecifier| {
                 let r = resolve_reason.dupe();
-                ResolvedRequire::TypedModule(Rc::new(move |_cx: &mut Context<'_>| {
-                    Err(Type::new(TypeInner::AnyT(
-                        r.dupe(),
-                        AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                    )))
-                }))
+                ResolvedRequire::TypedModule(
+                    Rc::new(move |_cx: &mut Context<'_>| {
+                        Err(Type::new(TypeInner::AnyT(
+                            r.dupe(),
+                            AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
+                        )))
+                    }),
+                    None,
+                )
             },
         );
         let builtins_values_clone = builtins_values.dupe();

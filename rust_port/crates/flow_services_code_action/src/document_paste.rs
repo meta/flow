@@ -13,6 +13,7 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_analysis::scope_api::ScopeInfo;
 use flow_analysis::scope_builder;
+use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
@@ -28,7 +29,7 @@ use flow_services_autocomplete::lsp_import_edits;
 use flow_services_autocomplete::module_system_info::LspModuleSystemInfo;
 use flow_services_export::export_index;
 use flow_typing_context::Context;
-use flow_typing_flow_common::flow_js_utils;
+use flow_typing_context::ResolvedRequire;
 use flow_typing_type::type_::Type;
 use vec1::Vec1;
 
@@ -146,33 +147,17 @@ impl<'a> ImportInformationExtractor<'a, '_> {
             ..
         } = decl;
         let mut lazy_import_source_info = None;
-        let source_loc = &source.0.0;
         let source_value = &source.1.value;
         let mut compute_import_source_info = || -> (FlowSmolStr, bool) {
-            let mref = Userland::from_smol_str(source_value.dupe());
-            match flow_js_utils::import_export_utils::get_module_type_or_any(
-                self.cx,
-                false, // perform_platform_validation
-                None,  // import_kind_for_untyped_import_validation
-                source_loc.dupe(),
-                mref,
-            ) {
-                Err(_) => (source_value.dupe(), false),
-                Ok(Ok(m)) => {
-                    let def_loc = m.module_reason.def_loc();
-                    match def_loc.source() {
-                        Some(f) => {
-                            if self.cx.file() == f || self.cx.is_global_libdef(f) {
-                                (source_value.dupe(), false)
-                            } else {
-                                (FlowSmolStr::from(f.to_absolute()), true)
-                            }
-                        }
-                        None => (source_value.dupe(), false),
-                    }
+            if self.cx.in_declare_module() {
+                return (source_value.dupe(), false);
+            }
+            let mref = FlowImportSpecifier::Userland(Userland::from_smol_str(source_value.dupe()));
+            match self.cx.find_require(&mref) {
+                ResolvedRequire::TypedModule(_, Some(f)) if self.cx.file() != &f => {
+                    (FlowSmolStr::from(f.to_absolute()), true)
                 }
-                // Error case from get_module_type_or_any inner result
-                Ok(Err(_)) => (source_value.dupe(), false),
+                _ => (source_value.dupe(), false),
             }
         };
         let mut collect =

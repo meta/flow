@@ -16617,7 +16617,14 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 Id::Identifier(id_inner) => {
                     (tbls.push_loc(id_inner.loc.dupe()), id_inner.name.dupe())
                 }
-                Id::Literal((loc, lit)) => (tbls.push_loc(loc.dupe()), lit.value.dupe()),
+                Id::Literal((loc, lit)) => {
+                    if flow_common::flow_import_specifier::has_multiple_wildcards(
+                        lit.value.as_str(),
+                    ) {
+                        return;
+                    }
+                    (tbls.push_loc(loc.dupe()), lit.value.dupe())
+                }
             };
             let scope = scope::push_declare_module(scopes, tbls, scope, loc.dupe(), name.dupe());
             let (_, block) = body;

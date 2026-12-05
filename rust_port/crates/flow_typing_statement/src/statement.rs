@@ -5161,6 +5161,16 @@ fn declare_module<'a>(
                 ),
             ))),
         );
+    } else if let statement::declare_module::Id::Literal((lit_loc, lit)) = &decl.id
+        && flow_import_specifier::has_multiple_wildcards(lit.value.as_str())
+    {
+        flow_js::add_output_non_speculating(
+            cx,
+            ErrorMessage::EUnsupportedSyntax(Box::new((
+                lit_loc.dupe(),
+                UnsupportedSyntax::MultipleWildcardsInDeclareModule,
+            ))),
+        );
     }
     let (body_loc, body_block) = &decl.body;
     let elements = &body_block.body;

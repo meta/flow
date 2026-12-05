@@ -1172,3 +1172,33 @@ fn react_builtin_ct_1() {
         ]
     );
 }
+
+#[test]
+fn wildcard_declare_module_excluded_from_builtins() {
+    let exports = print_builtins(
+        r#"
+        declare module 'exact' {
+          declare export const x: number;
+        }
+        declare module '*.css' {
+          declare export default { [string]: string };
+        }
+        declare module 'foo/*' {
+          declare export const y: string;
+        }
+        declare module 'a*b*c' {
+          declare export const z: boolean;
+        }
+    "#,
+    );
+    assert_eq!(
+        exports,
+        vec![
+            Export::Named("globalThis".into()),
+            Export::Module(
+                flow_common::flow_import_specifier::FlowImportSpecifier::userland("exact".into()),
+                vec![Export::Named("x".into())],
+            ),
+        ]
+    );
+}

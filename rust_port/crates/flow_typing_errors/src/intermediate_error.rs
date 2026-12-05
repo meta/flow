@@ -10106,6 +10106,13 @@ where
                         code("declare global"),
                         text(" statement is not supported yet."),
                     ]),
+                    MultipleWildcardsInDeclareModule => friendly::Message(vec![
+                        text("Wildcard "),
+                        code("declare module"),
+                        text(" pattern can have at most one "),
+                        code("*"),
+                        text(" character."),
+                    ]),
                     DestructuringExpressionPattern => friendly::Message(vec![text(
                         "Unsupported expression pattern in destructuring.",
                     )]),

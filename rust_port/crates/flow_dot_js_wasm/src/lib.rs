@@ -64,7 +64,6 @@ use flow_typing_errors::flow_error;
 use flow_typing_errors::flow_error::ErrorSet;
 use flow_typing_errors::intermediate_error;
 use flow_typing_type::type_::Type;
-use flow_typing_utils::annotation_inference;
 use flow_utils_concurrency::check_budget::CheckBudget;
 use serde::Deserialize;
 use serde_json::Value;
@@ -310,15 +309,8 @@ fn typed_builtin_module_opt(
     cx: &mut Context<'_>,
     builtin_module_name: &flow_common::flow_import_specifier::Userland,
 ) -> Option<ModuleTypeThunk> {
-    cx.builtin_module_opt(builtin_module_name)
-        .map(|(reason, lazy_module)| {
-            let forcing_state =
-                flow_typing_type::type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                    reason,
-                    lazy_module,
-                );
-            annotation_inference::force_module_type_thunk(cx.id(), forcing_state)
-        })
+    let (_reason, module) = cx.builtin_module_opt(builtin_module_name)?;
+    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
 }
 
 /// Makes the context of the file in `arena`.
@@ -380,7 +372,7 @@ fn prepare_file<'cx>(
             |cx: &mut Context<'_>, module_name: &FlowImportSpecifier| match module_name {
                 FlowImportSpecifier::Userland(userland) => {
                     match typed_builtin_module_opt(cx, userland) {
-                        Some(typed) => ResolvedRequire::TypedModule(typed),
+                        Some(typed) => ResolvedRequire::TypedModule(typed, None),
                         None => ResolvedRequire::MissingModule,
                     }
                 }

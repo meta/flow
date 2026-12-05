@@ -7562,7 +7562,7 @@ pub mod import_export_utils {
         let env = &FlowJsEnv::entry();
         if cx.in_declare_module() || cx.file().is_lib_file() {
             match cx.builtin_module_opt(&mref) {
-                Some((_reason, m)) => Ok(Ok(m.get_forced(cx).dupe())),
+                Some((_reason, m)) => Ok(m),
                 None => {
                     let err_t =
                         lookup_builtin_module_error(cx, &FlowSmolStr::new(mref.as_str()), loc)?;
@@ -7572,7 +7572,7 @@ pub mod import_export_utils {
         } else {
             let module_type_or_any =
                 match cx.find_require(&FlowImportSpecifier::Userland(mref.dupe())) {
-                    ResolvedRequire::TypedModule(f) => f(cx),
+                    ResolvedRequire::TypedModule(f, _) => f(cx),
                     ResolvedRequire::UncheckedModule(module_def_loc) => {
                         if let Some(import_kind) = &import_kind_for_untyped_import_validation {
                             match import_kind {
@@ -7959,8 +7959,8 @@ pub mod import_export_utils {
         purpose: ExpectedModulePurpose,
     ) -> Result<Type, FlowJsException> {
         let react_userland = Userland::from_smol_str(FlowSmolStr::new("react"));
-        let source_module = match cx.builtin_module_opt(&react_userland) {
-            Some((_reason, module_type)) => Ok(module_type.get_forced(cx).dupe()),
+        let source_module = match cx.exact_builtin_module_opt("react") {
+            Some((_reason, module)) => module,
             None => {
                 let reason = mk_reason(
                     VirtualReasonDesc::RModule(react_userland.dupe()),
@@ -8124,13 +8124,13 @@ pub mod import_export_utils {
     ) -> Option<ModuleType> {
         if in_declare_module {
             match source {
-                FlowImportSpecifier::Userland(mref) => cx
-                    .builtin_module_opt(mref)
-                    .map(|(_reason, m)| m.get_forced(cx).dupe()),
+                FlowImportSpecifier::Userland(mref) => {
+                    cx.builtin_module_opt(mref).and_then(|(_reason, m)| m.ok())
+                }
             }
         } else {
             match cx.find_require(source) {
-                ResolvedRequire::TypedModule(f) => f(cx).ok(),
+                ResolvedRequire::TypedModule(f, _) => f(cx).ok(),
                 _ => None,
             }
         }

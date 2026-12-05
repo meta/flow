@@ -257,6 +257,7 @@ pub enum UnsupportedSyntax {
     MatchInstancePattern,
     MultipleIndexers,
     MultipleProtos,
+    MultipleWildcardsInDeclareModule,
     ExplicitCallAfterProto,
     ExplicitProtoAfterCall,
     SpreadArgument,

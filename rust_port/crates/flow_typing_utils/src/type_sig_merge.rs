@@ -26,6 +26,8 @@ use flow_common::error_ref::ExpressionReferenceKind;
 use flow_common::error_ref::FunctionReferenceKind;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
+use flow_common::flow_import_specifier::collect_wildcard_patterns;
+use flow_common::flow_import_specifier::find_wildcard_match;
 use flow_common::flow_symbol::Symbol;
 use flow_common::polarity::Polarity;
 use flow_common::reason;
@@ -1303,7 +1305,7 @@ pub fn merge_remote_ref_for_type<'cx>(
     {
         let resolved_require = file.dependencies.get(index.clone()).1.dupe();
         let has_type_export = match resolved_require.get_forced(cx).dupe() {
-            ResolvedRequire::TypedModule(f) => f(cx).is_ok_and(|m| {
+            ResolvedRequire::TypedModule(f, _) => f(cx).is_ok_and(|m| {
                 cx.find_exports(m.module_export_types.type_exports_tmap)
                     .contains_key(&Name::new(remote.dupe()))
             }),
@@ -1576,7 +1578,7 @@ pub fn merge_exports<'cx>(
         let lazy_resolved = file.dependencies.get(index.clone()).1.dupe();
         let resolved_require = lazy_resolved.get_forced(cx).dupe();
         let f: FromNs = match resolved_require {
-            ResolvedRequire::TypedModule(f) => Some(f),
+            ResolvedRequire::TypedModule(f, _) => Some(f),
             ResolvedRequire::UncheckedModule(_) => None,
             ResolvedRequire::MissingModule | ResolvedRequire::GlobalLibdefModule(_) => None,
         };
@@ -2955,15 +2957,10 @@ fn merge_annot<'cx>(
             );
             let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
             let f: ResolvedRequire = match cx.builtin_module_opt(mref) {
-                Some((reason, lazy_module)) => {
-                    ResolvedRequire::TypedModule(annotation_inference::force_module_type_thunk(
-                        cx.id(),
-                        type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                            reason,
-                            lazy_module,
-                        ),
-                    ))
-                }
+                Some((_reason, module)) => ResolvedRequire::TypedModule(
+                    Rc::new(move |_cx: &mut Context| module.dupe()),
+                    None,
+                ),
                 None => {
                     let err_t = flow_js_utils::lookup_builtin_module_error(
                         cx,
@@ -2971,9 +2968,10 @@ fn merge_annot<'cx>(
                         loc.dupe(),
                     )
                     .unwrap();
-                    ResolvedRequire::TypedModule(Rc::new(
-                        move |_cx: &mut Context| Err(err_t.dupe()),
-                    ))
+                    ResolvedRequire::TypedModule(
+                        Rc::new(move |_cx: &mut Context| Err(err_t.dupe())),
+                        None,
+                    )
                 }
             };
             annotation_inference::cjs_require(cx, reason, symbol, false, *strictness_kind, false, f)
@@ -6675,7 +6673,7 @@ pub fn classify_ts_pending_export<'cx>(
         let lazy_resolved = file.dependencies.get(mref_index.clone()).1.dupe();
         let resolved = lazy_resolved.get_forced(cx).dupe();
         match resolved {
-            ResolvedRequire::TypedModule(f) => match f(cx) {
+            ResolvedRequire::TypedModule(f, _) => match f(cx) {
                 Ok(m) => {
                     flow_js_utils::import_export_utils::classify_named_export(cx, &m, remote_name)
                 }
@@ -6868,6 +6866,16 @@ pub fn builtin_namespace_members(
         .collect()
 }
 
+pub fn force_builtin_module<'cx>(
+    cx: &mut Context<'cx>,
+    (reason, forcing_state): &flow_typing_builtins::LazyModule<Cx>,
+) -> (Reason, Result<ModuleType, Type>) {
+    let module = forcing_state.force(cx, |cx, r| {
+        Err(annotation_inference::error_recursive(cx, r))
+    });
+    (reason.dupe(), module)
+}
+
 pub fn merge_builtins(
     arena: &mut ContextArena,
     file_key: FileKey,
@@ -7026,124 +7034,139 @@ pub fn merge_builtins(
             let aloc_fn = aloc.dupe();
             let module_kind = module_kind.clone();
             let reason2 = reason.dupe();
-            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                let type_export = |export: &Pack::TypeExport<Index<Loc>>| -> LazyExport {
-                    let export = export.clone();
-                    let aloc_fn = aloc_fn.dupe();
-                    let reason = reason2.dupe();
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        let export = export.map(&*aloc_fn);
-                        let file = cx.sig_file(file_id);
-                        merge_type_export(cx, &file, reason, &export)
-                    }))
-                };
-                let cjs_exports_fn = |export: Pack::Packed<Index<Loc>>| -> LazyCjsExport {
-                    let aloc_fn = aloc_fn.dupe();
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        let export = export.map(&*aloc_fn);
-                        let file = cx.sig_file(file_id);
-                        merge_cjs_export_t(cx, &file, &export)
-                    }))
-                };
-                let es_export_fn = |export: &Pack::Export<Index<Loc>>| -> LazyExport {
-                    let export = export.clone();
-                    let aloc_fn = aloc_fn.dupe();
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        let export = export.map(&*aloc_fn);
-                        let file = cx.sig_file(file_id);
-                        merge_export(cx, &file, &export)
-                    }))
-                };
-                let cjs_module = |type_exports: &[Pack::TypeExport<Index<Loc>>],
-                                  exports: Option<Pack::Packed<Index<Loc>>>,
-                                  info: Pack::CJSModuleInfo<Index<Loc>>|
-                 -> Exports {
-                    let info = info.map(&*aloc_fn);
-                    let Pack::CJSModuleInfo {
-                        type_export_keys,
-                        type_stars,
-                        strict,
-                        platform_availability_set,
-                        strictness_kind,
-                    } = info;
-                    let type_exports = type_exports.iter().map(&type_export).collect::<Vec<_>>();
-                    let exports = exports.map(cjs_exports_fn);
-                    let type_exports: BTreeMap<FlowSmolStr, LazyExport> =
-                        type_export_keys.into_iter().zip(type_exports).collect();
-                    Exports::CJSExports {
-                        type_exports,
-                        exports,
-                        type_stars,
-                        strict,
-                        platform_availability_set,
-                        strictness_kind,
-                    }
-                };
-                let es_module = |type_exports: &[Pack::TypeExport<Index<Loc>>],
-                                 exports: &[Pack::Export<Index<Loc>>],
-                                 ts_pending_arr: &[Pack::TsPendingExport<Index<Loc>>],
-                                 info: Pack::ESModuleInfo<Index<Loc>>|
-                 -> Exports {
-                    let info = info.map(&*aloc_fn);
-                    let Pack::ESModuleInfo {
-                        type_export_keys,
-                        export_keys,
-                        ts_pending_keys,
-                        type_stars,
-                        stars,
-                        strict,
-                        platform_availability_set,
-                        strictness_kind,
-                    } = info;
-                    let type_exports = type_exports.iter().map(&type_export).collect::<Vec<_>>();
-                    let type_exports: BTreeMap<FlowSmolStr, LazyExport> =
-                        type_export_keys.into_iter().zip(type_exports).collect();
-                    let exports = exports.iter().map(es_export_fn).collect::<Vec<_>>();
-                    let exports: BTreeMap<FlowSmolStr, LazyExport> =
-                        export_keys.into_iter().zip(exports).collect();
-                    let ts_pending: Vec<(FlowSmolStr, LazyTsPendingClassified)> = ts_pending_keys
-                        .into_iter()
-                        .zip(ts_pending_arr.iter())
-                        .map(|(name, pending)| {
-                            let pending = pending.clone();
-                            let aloc_fn = aloc_fn.dupe();
-                            let classified: LazyTsPendingClassified =
-                                Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                    let pending = pending.map(&*aloc_fn);
-                                    let file = cx.sig_file(file_id);
-                                    classify_ts_pending_export(cx, &file, &pending, strictness_kind)
-                                }));
-                            (name, classified)
-                        })
-                        .collect();
-                    Exports::ESExports {
-                        type_exports,
-                        exports,
-                        ts_pending,
-                        type_stars,
-                        stars,
-                        strict,
-                        platform_availability_set,
-                    }
-                };
-                let info = match module_kind {
-                    Pack::ModuleKind::CJSModule {
-                        type_exports,
-                        exports,
-                        info,
-                    } => cjs_module(&type_exports, exports, info),
-                    Pack::ModuleKind::ESModule {
-                        type_exports,
-                        exports,
-                        ts_pending,
-                        info,
-                    } => es_module(&type_exports, &exports, &ts_pending, info),
-                };
-                let reason2_ret = reason2.dupe();
-                let file = cx.sig_file(file_id);
-                let lazy_module = merge_exports(cx, &file, reason2, info);
-                (reason2_ret, lazy_module)
-            }))
+            let lazy_module_type: LazyModuleType =
+                Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                    let type_export = |export: &Pack::TypeExport<Index<Loc>>| -> LazyExport {
+                        let export = export.clone();
+                        let aloc_fn = aloc_fn.dupe();
+                        let reason = reason2.dupe();
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let export = export.map(&*aloc_fn);
+                            let file = cx.sig_file(file_id);
+                            merge_type_export(cx, &file, reason, &export)
+                        }))
+                    };
+                    let cjs_exports_fn = |export: Pack::Packed<Index<Loc>>| -> LazyCjsExport {
+                        let aloc_fn = aloc_fn.dupe();
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let export = export.map(&*aloc_fn);
+                            let file = cx.sig_file(file_id);
+                            merge_cjs_export_t(cx, &file, &export)
+                        }))
+                    };
+                    let es_export_fn = |export: &Pack::Export<Index<Loc>>| -> LazyExport {
+                        let export = export.clone();
+                        let aloc_fn = aloc_fn.dupe();
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let export = export.map(&*aloc_fn);
+                            let file = cx.sig_file(file_id);
+                            merge_export(cx, &file, &export)
+                        }))
+                    };
+                    let cjs_module = |type_exports: &[Pack::TypeExport<Index<Loc>>],
+                                      exports: Option<Pack::Packed<Index<Loc>>>,
+                                      info: Pack::CJSModuleInfo<Index<Loc>>|
+                     -> Exports {
+                        let info = info.map(&*aloc_fn);
+                        let Pack::CJSModuleInfo {
+                            type_export_keys,
+                            type_stars,
+                            strict,
+                            platform_availability_set,
+                            strictness_kind,
+                        } = info;
+                        let type_exports =
+                            type_exports.iter().map(&type_export).collect::<Vec<_>>();
+                        let exports = exports.map(cjs_exports_fn);
+                        let type_exports: BTreeMap<FlowSmolStr, LazyExport> =
+                            type_export_keys.into_iter().zip(type_exports).collect();
+                        Exports::CJSExports {
+                            type_exports,
+                            exports,
+                            type_stars,
+                            strict,
+                            platform_availability_set,
+                            strictness_kind,
+                        }
+                    };
+                    let es_module = |type_exports: &[Pack::TypeExport<Index<Loc>>],
+                                     exports: &[Pack::Export<Index<Loc>>],
+                                     ts_pending_arr: &[Pack::TsPendingExport<Index<Loc>>],
+                                     info: Pack::ESModuleInfo<Index<Loc>>|
+                     -> Exports {
+                        let info = info.map(&*aloc_fn);
+                        let Pack::ESModuleInfo {
+                            type_export_keys,
+                            export_keys,
+                            ts_pending_keys,
+                            type_stars,
+                            stars,
+                            strict,
+                            platform_availability_set,
+                            strictness_kind,
+                        } = info;
+                        let type_exports =
+                            type_exports.iter().map(&type_export).collect::<Vec<_>>();
+                        let type_exports: BTreeMap<FlowSmolStr, LazyExport> =
+                            type_export_keys.into_iter().zip(type_exports).collect();
+                        let exports = exports.iter().map(es_export_fn).collect::<Vec<_>>();
+                        let exports: BTreeMap<FlowSmolStr, LazyExport> =
+                            export_keys.into_iter().zip(exports).collect();
+                        let ts_pending: Vec<(FlowSmolStr, LazyTsPendingClassified)> =
+                            ts_pending_keys
+                                .into_iter()
+                                .zip(ts_pending_arr.iter())
+                                .map(|(name, pending)| {
+                                    let pending = pending.clone();
+                                    let aloc_fn = aloc_fn.dupe();
+                                    let classified: LazyTsPendingClassified = Rc::new(
+                                        flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                                            let pending = pending.map(&*aloc_fn);
+                                            let file = cx.sig_file(file_id);
+                                            classify_ts_pending_export(
+                                                cx,
+                                                &file,
+                                                &pending,
+                                                strictness_kind,
+                                            )
+                                        }),
+                                    );
+                                    (name, classified)
+                                })
+                                .collect();
+                        Exports::ESExports {
+                            type_exports,
+                            exports,
+                            ts_pending,
+                            type_stars,
+                            stars,
+                            strict,
+                            platform_availability_set,
+                        }
+                    };
+                    let info = match module_kind {
+                        Pack::ModuleKind::CJSModule {
+                            type_exports,
+                            exports,
+                            info,
+                        } => cjs_module(&type_exports, exports, info),
+                        Pack::ModuleKind::ESModule {
+                            type_exports,
+                            exports,
+                            ts_pending,
+                            info,
+                        } => es_module(&type_exports, &exports, &ts_pending, info),
+                    };
+                    let file = cx.sig_file(file_id);
+                    let lazy_module = merge_exports(cx, &file, reason2, info);
+                    lazy_module.get_forced(cx).dupe()
+                }));
+            let forcing_state =
+                type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
+                    reason.dupe(),
+                    lazy_module_type,
+                );
+            (reason, forcing_state)
         }
     };
 
@@ -7160,6 +7183,11 @@ pub fn merge_builtins(
                 (module_name.dupe(), lazy_module)
             })
             .collect();
+        let wildcard_modules = collect_wildcard_patterns(
+            builtin_modules
+                .iter()
+                .map(|(name, module)| (name.dupe(), module.clone())),
+        );
         builtin_umd_modules = builtins
             .global_umd_modules
             .iter()
@@ -7188,23 +7216,23 @@ pub fn merge_builtins(
             .collect();
 
         let map_module_ref = |specifier: &Userland| -> Rc<flow_lazy::Lazy<Cx, ResolvedRequire>> {
-            match builtin_modules.get(specifier.as_str()) {
+            let lazy_module = builtin_modules.get(specifier.as_str()).or_else(|| {
+                find_wildcard_match(&wildcard_modules, specifier.as_str()).map(|(_, m)| m)
+            });
+            match lazy_module {
                 None => Rc::new(flow_lazy::Lazy::new(|_cx: &mut Context<'_>| {
                     ResolvedRequire::MissingModule
                 })),
-                Some(lazy_module) => {
-                    let lazy_module = lazy_module.dupe();
+                Some((_, forcing_state)) => {
+                    let forcing_state = forcing_state.clone();
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        let (r, lazy_module) = lazy_module.get_forced(cx);
-                        let s =
-                            type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                                r.dupe(),
-                                lazy_module.dupe(),
-                            );
-                        ResolvedRequire::TypedModule(annotation_inference::force_module_type_thunk(
-                            cx.id(),
-                            s,
-                        ))
+                        ResolvedRequire::TypedModule(
+                            annotation_inference::force_module_type_thunk(
+                                cx.id(),
+                                forcing_state.clone(),
+                            ),
+                            None,
+                        )
                     }))
                 }
             }
@@ -7267,49 +7295,54 @@ pub fn merge_builtins(
     let builtin_umd_values: BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>> =
         builtin_umd_modules
             .into_iter()
-            .map(|(name, id_loc, export_assignment, strictness_kind, lazy_module)| {
-                let lazy_val: flow_typing_builtins::LazyVal<Cx> = Rc::new(flow_lazy::Lazy::new({
-                    let name = name.dupe();
-                    move |cx: &mut Context<'_>| {
-                        let (r, lazy_module) = lazy_module.get_forced(cx);
-                        let s =
-                            type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
-                                r.dupe(),
-                                lazy_module.dupe(),
-                            );
-                        let resolved_require = ResolvedRequire::TypedModule(
-                            annotation_inference::force_module_type_thunk(cx.id(), s),
-                        );
-                        let reason = reason::mk_reason(
-                            reason::VirtualReasonDesc::RIdentifier(name.dupe()),
-                            id_loc.dupe(),
-                        );
-                        let module_name = Userland::from_smol_str(name.dupe());
-                        let t = if export_assignment {
-                            annotation_inference::import_default(
-                                cx,
-                                reason,
-                                type_::ImportKind::ImportValue,
-                                &name,
-                                module_name,
-                                false,
-                                resolved_require,
-                            )
-                        } else {
-                            annotation_inference::import_ns(
-                                cx,
-                                reason,
-                                Symbol::mk_module_symbol(module_name.into_inner(), id_loc.dupe()),
-                                false,
-                                strictness_kind,
-                                resolved_require,
-                            )
-                        };
-                        (id_loc.dupe(), t)
-                    }
-                }));
-                (name, lazy_val)
-            })
+            .map(
+                |(name, id_loc, export_assignment, strictness_kind, lazy_module)| {
+                    let lazy_val: flow_typing_builtins::LazyVal<Cx> =
+                        Rc::new(flow_lazy::Lazy::new({
+                            let name = name.dupe();
+                            move |cx: &mut Context<'_>| {
+                                let (_, s) = lazy_module;
+                                let resolved_require = ResolvedRequire::TypedModule(
+                                    annotation_inference::force_module_type_thunk(
+                                        cx.id(),
+                                        s.clone(),
+                                    ),
+                                    None,
+                                );
+                                let reason = reason::mk_reason(
+                                    reason::VirtualReasonDesc::RIdentifier(name.dupe()),
+                                    id_loc.dupe(),
+                                );
+                                let module_name = Userland::from_smol_str(name.dupe());
+                                let t = if export_assignment {
+                                    annotation_inference::import_default(
+                                        cx,
+                                        reason,
+                                        type_::ImportKind::ImportValue,
+                                        &name,
+                                        module_name,
+                                        false,
+                                        resolved_require,
+                                    )
+                                } else {
+                                    annotation_inference::import_ns(
+                                        cx,
+                                        reason,
+                                        Symbol::mk_module_symbol(
+                                            module_name.into_inner(),
+                                            id_loc.dupe(),
+                                        ),
+                                        false,
+                                        strictness_kind,
+                                        resolved_require,
+                                    )
+                                };
+                                (id_loc.dupe(), t)
+                            }
+                        }));
+                    (name, lazy_val)
+                },
+            )
             .collect();
 
     (

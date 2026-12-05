@@ -767,6 +767,9 @@ pub fn of_builtins<Loc>(builtins: &Builtins<Loc>) -> Exports {
     }
 
     for (name, module_def) in &builtins.global_modules {
+        if name.contains('*') {
+            continue;
+        }
         let export_sig = ExportSig {
             module_kind: Some(&module_def.module_kind),
             module_refs: &builtins.module_refs,

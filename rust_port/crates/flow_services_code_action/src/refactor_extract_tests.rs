@@ -156,12 +156,15 @@ fn dummy_context<'cx>(arena: &'cx mut ContextArena) -> Context<'cx> {
         move |_cx: &mut Context<'_>,
               _: &flow_common::flow_import_specifier::FlowImportSpecifier| {
             let r = resolve_reason.dupe();
-            ResolvedRequire::TypedModule(Rc::new(move |_cx: &mut Context<'_>| {
-                Err(Type::new(TypeInner::AnyT(
-                    r.dupe(),
-                    AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                )))
-            }))
+            ResolvedRequire::TypedModule(
+                Rc::new(move |_cx: &mut Context<'_>| {
+                    Err(Type::new(TypeInner::AnyT(
+                        r.dupe(),
+                        AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
+                    )))
+                }),
+                None,
+            )
         },
     );
     let builtins_values_clone = builtins_values.dupe();

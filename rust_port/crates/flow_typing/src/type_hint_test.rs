@@ -420,11 +420,10 @@ mod tests {
         let resolve_require: ResolveRequire = Rc::new(
             |cx: &mut Context<'_>, spec: &FlowImportSpecifier| match spec {
                 FlowImportSpecifier::Userland(mref) => match cx.builtin_module_opt(mref) {
-                    Some((_reason, m)) => {
-                        ResolvedRequire::TypedModule(Rc::new(move |_cx: &mut Context<'_>| {
-                            Ok(m.as_already_forced().dupe())
-                        }))
-                    }
+                    Some((_reason, m)) => ResolvedRequire::TypedModule(
+                        Rc::new(move |_cx: &mut Context<'_>| m.dupe()),
+                        None,
+                    ),
                     None => ResolvedRequire::MissingModule,
                 },
             },
