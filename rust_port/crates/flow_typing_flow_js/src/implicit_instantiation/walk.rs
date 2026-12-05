@@ -4143,14 +4143,11 @@ impl<'e> Walker<'e> {
         if matches!(lo.flags.obj_kind, ObjKind::Inexact)
             && let Some(ud) = &ud
         {
-            let r = flow_common::reason::mk_reason(
-                lreason
-                    .desc(true)
-                    .cloned()
-                    .map(|desc| VirtualReasonDesc::RUnknownUnspecifiedProperty(Arc::new(desc))),
-                lreason.loc().dupe(),
+            let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
+            let mixed = flow_typing_type::type_::mixed_t::make_with_source(
+                r,
+                flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
             );
-            let mixed = flow_typing_type::type_::mixed_t::make(r);
             self.walk(cx, &mixed, &ud.value)?;
         }
         // The keys of an object without an indexer go to the indexer of the other, as their union:

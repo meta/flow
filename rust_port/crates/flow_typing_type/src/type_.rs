@@ -5540,6 +5540,7 @@ pub enum VoidSource {
 pub enum MixedSource {
     Normal,
     TupleUnknownElementFromInexact,
+    UnknownUnspecifiedProperty,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10729,6 +10730,8 @@ pub mod type_or_type_desc {
         TupleOutOfBoundsAccess(i32),
         /// An unknown element of an inexact tuple type, printed as "an unknown element of an inexact tuple type".
         TupleUnknownElementFromInexact,
+        /// An unknown property on an inexact object type, printed as "an unknown property that may exist on the inexact object type".
+        UnknownUnspecifiedProperty,
         Unknown,
     }
 
@@ -10745,6 +10748,7 @@ pub mod type_or_type_desc {
                 Self::TupleUnknownElementFromInexact => {
                     ErrorTypeDesc::TupleUnknownElementFromInexact
                 }
+                Self::UnknownUnspecifiedProperty => ErrorTypeDesc::UnknownUnspecifiedProperty,
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }

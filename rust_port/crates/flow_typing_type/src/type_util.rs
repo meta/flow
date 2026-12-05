@@ -1720,7 +1720,15 @@ pub fn reasonless_cmp_inner_fast(
     use crate::type_::TypeInner::TemplateLiteralT;
     use crate::type_::TypeInner::UnionT;
     match (inner1, inner2) {
-        (DefT(_, d1), DefT(_, d2)) => Some(d1.cmp(d2)),
+        (DefT(_, d1), DefT(_, d2)) => Some(match (d1.deref(), d2.deref()) {
+            (crate::type_::DefTInner::VoidT(_), crate::type_::DefTInner::VoidT(_)) => {
+                std::cmp::Ordering::Equal
+            }
+            (crate::type_::DefTInner::MixedT(f1, _), crate::type_::DefTInner::MixedT(f2, _)) => {
+                f1.cmp(f2)
+            }
+            _ => d1.cmp(d2),
+        }),
         (UnionT(_, r1), UnionT(_, r2)) => Some(r1.cmp(r2)),
         (IntersectionT(_, r1), IntersectionT(_, r2)) => Some(r1.cmp(r2)),
         (OpenT(tv1), OpenT(tv2)) => Some(tv1.id().cmp(&tv2.id())),

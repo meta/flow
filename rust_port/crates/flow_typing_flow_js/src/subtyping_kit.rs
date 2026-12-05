@@ -2924,13 +2924,11 @@ fn flow_obj_to_obj<'cx>(
             // value. Mixed represents the possibly unknown properties on the inexact object
             match &lflags.obj_kind {
                 ObjKind::Inexact => {
-                    let r = flow_common::reason::mk_reason(
-                        lreason.desc(true).cloned().map(|desc| {
-                            VirtualReasonDesc::RUnknownUnspecifiedProperty(Arc::new(desc))
-                        }),
-                        lreason.loc().dupe(),
+                    let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
+                    let mixed = mixed_t::make_with_source(
+                        r,
+                        flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
                     );
-                    let mixed = mixed_t::make(r);
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &mixed, &ud.value)?;
                 }
                 _ => {}

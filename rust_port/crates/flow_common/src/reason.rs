@@ -314,7 +314,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
         object_: FlowSmolStr,
         property: FlowSmolStr,
     },
-    RUnknownUnspecifiedProperty(Arc<VirtualReasonDesc<L>>),
     RNamedImportedType(Userland, FlowSmolStr),
     RImportStarType(FlowSmolStr),
     RImportStarTypeOf(FlowSmolStr),
@@ -387,7 +386,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             },
 
             // Recursive variants
-            RUnknownUnspecifiedProperty(d) => RUnknownUnspecifiedProperty(Arc::new(d.map_locs(f))),
             RTypeAlias(deref!((s, loc_opt, d))) => RTypeAlias(Box::new((
                 s.dupe(),
                 loc_opt.as_ref().map(f),
@@ -442,7 +440,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(RUnknownUnspecifiedProperty(_) | RReactElement { .. } | RRendersNothing) => true,
+            Some(RReactElement { .. } | RRendersNothing) => true,
             _ => false,
         }
     }
@@ -1101,12 +1099,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RProperty(None) => "computed property".to_string(),
         RPrivateProperty(x) => format!("property `#{}`", x),
         RMember { object_, property } => code_span(&format!("{}{}", object_, property)),
-        RUnknownUnspecifiedProperty(d) => {
-            format!(
-                "an unknown property that may exist on the inexact {}",
-                string_of_desc(d)
-            )
-        }
 
         // Imports
         RNamedImportedType(module_name, _) => {

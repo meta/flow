@@ -365,6 +365,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 | ErrorTypeDesc::ObjectLiteral
                 | ErrorTypeDesc::ArrayLiteral
                 | ErrorTypeDesc::TupleUnknownElementFromInexact
+                | ErrorTypeDesc::UnknownUnspecifiedProperty
                 | ErrorTypeDesc::Unknown,
             ) => TypeCategory::Other,
         }
@@ -933,6 +934,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::TupleUnknownElementFromInexact
+        | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4587,6 +4589,10 @@ where
                 "an unknown element of an inexact tuple type",
                 loc_of_aloc(loc),
             ),
+            ErrorTypeDesc::UnknownUnspecifiedProperty => friendly::hardcoded_string_desc_ref(
+                "an unknown property that may exist on the inexact object type",
+                loc_of_aloc(loc),
+            ),
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4599,7 +4605,8 @@ where
         | ErrorTypeDesc::Uninitialized
         | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
-        | ErrorTypeDesc::TupleUnknownElementFromInexact => {
+        | ErrorTypeDesc::TupleUnknownElementFromInexact
+        | ErrorTypeDesc::UnknownUnspecifiedProperty => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4641,6 +4648,11 @@ where
         ErrorTypeDesc::TupleUnknownElementFromInexact => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string("an unknown element of an inexact tuple type"),
         ),
+        ErrorTypeDesc::UnknownUnspecifiedProperty => {
+            friendly::MessageFeature::Inline(friendly::message_inlines_of_string(
+                "an unknown property that may exist on the inexact object type",
+            ))
+        }
         ErrorTypeDesc::Unknown => code("?"),
     };
 
