@@ -143,8 +143,8 @@ pub fn union_flatten<'cx>(cx: &mut Context<'cx>, ts: impl IntoIterator<Item = Ty
             } => {
                 let destructor = &defer_use_t.2;
                 if matches!(&**destructor, Destructor::ValuesType) {
-                    match cx.evaluated().get(id) {
-                        Some(cached_t) => flatten_into(cx, seen, cached_t.dupe(), out),
+                    match cx.get_evaluated(id) {
+                        Some(cached_t) => flatten_into(cx, seen, cached_t, out),
                         None => out.push(t),
                     }
                 } else {

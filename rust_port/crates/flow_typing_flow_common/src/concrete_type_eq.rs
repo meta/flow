@@ -251,20 +251,14 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
             {
                 true
             }
-            (TypeInner::EvalT { id, .. }, _) => {
-                let evaluated = cx.evaluated();
-                match evaluated.get(id) {
-                    Some(t) => eq_with_env(cx, env, t, t2),
-                    None => eq_swap_reason(t1, t2),
-                }
-            }
-            (_, TypeInner::EvalT { id, .. }) => {
-                let evaluated = cx.evaluated();
-                match evaluated.get(id) {
-                    Some(t) => eq_with_env(cx, env, t1, t),
-                    None => eq_swap_reason(t1, t2),
-                }
-            }
+            (TypeInner::EvalT { id, .. }, _) => match cx.get_evaluated(id) {
+                Some(t) => eq_with_env(cx, env, &t, t2),
+                None => eq_swap_reason(t1, t2),
+            },
+            (_, TypeInner::EvalT { id, .. }) => match cx.get_evaluated(id) {
+                Some(t) => eq_with_env(cx, env, t1, &t),
+                None => eq_swap_reason(t1, t2),
+            },
             (
                 TypeInner::TypeAppT(
                     deref!(TypeAppTData {

@@ -2194,17 +2194,15 @@ impl type_visitor::TypeVisitor<()> for CopierVisitor {
     }
 
     fn eval_id<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: eval::Id) {
-        match cx.evaluated().get(&id).duped() {
+        match cx.get_evaluated(&id) {
             None => {}
             Some(t) => {
                 {
                     let mut dst_cx = cx.switch_to(self.dst);
-                    if dst_cx.evaluated().contains_key(&id) {
+                    if dst_cx.get_evaluated(&id).is_some() {
                         return;
                     }
-                    let mut evaluated = dst_cx.evaluated();
-                    evaluated.insert(id.dupe(), t);
-                    dst_cx.set_evaluated(evaluated);
+                    dst_cx.add_evaluated(id.dupe(), t);
                 }
                 type_visitor::eval_id_default(self, cx, pole, (), id);
             }

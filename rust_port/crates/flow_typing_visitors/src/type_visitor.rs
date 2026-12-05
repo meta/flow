@@ -853,8 +853,8 @@ pub fn eval_id_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     acc: Acc,
     id: flow_typing_type::type_::eval::Id,
 ) -> Acc {
-    if let Some(t) = cx.evaluated().get(&id) {
-        visitor.type_(cx, pole, acc, t)
+    if let Some(t) = cx.get_evaluated(&id) {
+        visitor.type_(cx, pole, acc, &t)
     } else {
         acc
     }

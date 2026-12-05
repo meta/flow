@@ -12098,7 +12098,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
 
 /// Instantiations of type applications, by the polymorphic type, its type arguments, and the
 /// strictness the instantiated body joins.
-pub type SubstCacheMap<T> = FlowOrdMap<(poly::Id, Rc<[Type]>, TypeStrictnessKind), T>;
+pub type SubstCacheMap<T> = MultiLevelMap<(poly::Id, Rc<[Type]>, TypeStrictnessKind), T>;
 
 pub type EvalIdCacheMap = MultiLevelMap<eval::Id, Type>;
 
@@ -12106,7 +12106,7 @@ pub type EvalIdSet = BTreeSet<eval::Id>;
 
 pub type IdCacheMap = MultiLevelMap<(Type, TypeDestructorT), eval::Id>;
 
-pub type EvalReposCacheMap = MultiLevelMap<(Type, TypeDestructorT, eval::Id), Type>;
+pub type EvalReposCacheMap = MultiLevelMap<(eval::Id, TypeDestructorT, Type), Type>;
 
 pub type FixCacheMap = MultiLevelMap<(bool, Type), Type>;
 

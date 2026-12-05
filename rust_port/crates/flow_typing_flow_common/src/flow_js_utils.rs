@@ -4646,6 +4646,7 @@ pub mod instantiation_kit {
     use std::sync::Arc;
 
     use dupe::Dupe;
+    use dupe::OptionDupedExt;
     use flow_aloc::ALoc;
     use flow_common::reason::Reason;
     use flow_common::subst_name::SubstName;
@@ -4955,7 +4956,7 @@ pub mod instantiation_kit {
         strictness_kind: TypeStrictnessKind,
     ) -> Result<Type, FlowJsException> {
         let key = (id.dupe(), ts.dupe(), type_app_join(&t, strictness_kind));
-        if let Some(cached_t) = cx.subst_cache().get(&key).cloned() {
+        if let Some(cached_t) = cx.subst_cache().get(&key).duped() {
             return Ok(cached_t);
         }
 

@@ -376,13 +376,9 @@ fn run_evaluation<'cx, R>(
         return f(cx);
     }
     let running = running_evaluation_ref(cx, use_op, reason, t, d, id.dupe());
-    let mut evaluated = cx.evaluated();
-    evaluated.insert(id.dupe(), running);
-    cx.set_evaluated(evaluated);
+    cx.add_evaluated(id.dupe(), running);
     let result = f(cx);
-    let mut evaluated = cx.evaluated();
-    evaluated.insert(id.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
-    cx.set_evaluated(evaluated);
+    cx.add_evaluated(id.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
     result
 }
 
@@ -396,9 +392,8 @@ pub(super) fn mk_type_destructor<'cx>(
     d: &Destructor,
     id: eval::Id,
 ) -> Result<Type, FlowJsException> {
-    let evaluated = cx.evaluated();
-    if let Some(cached_t) = evaluated.get(&id) {
-        return Ok(cached_t.dupe());
+    if let Some(cached_t) = cx.get_evaluated(&id) {
+        return Ok(cached_t);
     }
     // The config of a component with only a rest parameter that is the config of a component is
     // that config.
@@ -493,9 +488,7 @@ pub(super) fn mk_type_destructor<'cx>(
         if let Some(err) = evaluation_error.borrow_mut().take() {
             return Err(err);
         }
-        let mut evaluated = cx.evaluated();
-        evaluated.insert(id, result.dupe());
-        cx.set_evaluated(evaluated);
+        cx.add_evaluated(id, result.dupe());
         Ok(result)
     } else {
         let use_op_clone = use_op.dupe();
@@ -508,9 +501,7 @@ pub(super) fn mk_type_destructor<'cx>(
             reason.dupe(),
             move |cx, tvar_reason, tvar_id| {
                 let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                let mut evaluated = cx.evaluated();
-                evaluated.insert(id_clone.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
-                cx.set_evaluated(evaluated);
+                cx.add_evaluated(id_clone.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
                 run_evaluation(
                     cx,
                     use_op_clone.dupe(),
@@ -1563,8 +1554,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
         )),
         id: id.dupe(),
     });
-    let evaluated = cx.evaluated();
-    if evaluated.get(&id).is_none() {
+    if cx.get_evaluated(&id).is_none() {
         if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &eval_t) {
             panic!(
                 "There are unresolved tvars in the evaluated type from annotations: {}",
@@ -1634,9 +1624,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                 },
             );
             if evaluation_error.borrow().is_none() {
-                let mut evaluated = cx.evaluated();
-                evaluated.insert(id, result);
-                cx.set_evaluated(evaluated);
+                cx.add_evaluated(id, result);
             }
         } else {
             let evaluation_error: Rc<RefCell<Option<FlowJsException>>> =
@@ -1783,9 +1771,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                     },
                 );
                 if evaluation_error.borrow().is_none() {
-                    let mut evaluated = cx.evaluated();
-                    evaluated.insert(id.dupe(), result);
-                    cx.set_evaluated(evaluated);
+                    cx.add_evaluated(id.dupe(), result);
                 }
             };
 

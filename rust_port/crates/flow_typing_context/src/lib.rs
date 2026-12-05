@@ -1557,6 +1557,14 @@ impl<'a> Context<'a> {
         self.ccx().sig_cx.evaluated.dupe()
     }
 
+    pub fn get_evaluated(&self, id: &type_::eval::Id) -> Option<Type> {
+        self.ccx().sig_cx.evaluated.get(id).duped()
+    }
+
+    pub fn add_evaluated(&mut self, id: type_::eval::Id, t: Type) {
+        let ccx = self.ccx_mut();
+        ccx.sig_cx.evaluated.insert(id, t);
+    }
     pub fn file_options(&self) -> Arc<FileOptions> {
         self.inner().metadata.frozen.file_options.dupe()
     }
@@ -2730,10 +2738,9 @@ impl<'a> Context<'a> {
 
 pub struct CacheSnapshot {
     constraint_cache_level_count: usize,
-    // eval_id_cache, id_cache, eval_repos_cache, fix_cache, this_specialize_cache,
+    // subst_cache, eval_id_cache, id_cache, eval_repos_cache, fix_cache, this_specialize_cache,
     // narrowing_cache, const_fold_cache use MultiLevelMap — their state is tracked internally
     // via push_level/pop_level, not stored here.
-    snapshot_subst_cache: type_::SubstCacheMap<Type>,
     snapshot_spread_cache: SpreadCache,
     snapshot_evaluated: type_::eval::Map<Type>,
 }
@@ -2947,7 +2954,7 @@ pub fn elab_open_memo_key(op: &Op<Cx>, id: i32) -> Option<ElabOpenMemoKey> {
 impl<'a> Context<'a> {
     pub fn take_cache_snapshot(&mut self) -> CacheSnapshot {
         let ccx = self.ccx_mut();
-        let snapshot_subst_cache = ccx.subst_cache.dupe();
+        ccx.subst_cache.push_level();
         ccx.eval_id_cache.push_level();
         ccx.id_cache.push_level();
         ccx.eval_repos_cache.push_level();
@@ -2960,7 +2967,6 @@ impl<'a> Context<'a> {
         ccx.constraint_cache.push_level();
         CacheSnapshot {
             constraint_cache_level_count,
-            snapshot_subst_cache,
             snapshot_spread_cache: ccx.spread_cache.dupe(),
             snapshot_evaluated: ccx.sig_cx.evaluated.dupe(),
         }
@@ -2969,14 +2975,13 @@ impl<'a> Context<'a> {
     pub fn restore_cache_snapshot(&mut self, snapshot: CacheSnapshot) {
         let CacheSnapshot {
             constraint_cache_level_count,
-            snapshot_subst_cache,
             snapshot_spread_cache,
             snapshot_evaluated,
         } = snapshot;
         let ccx = self.ccx_mut();
         ccx.constraint_cache
             .truncate_to(constraint_cache_level_count);
-        ccx.subst_cache = snapshot_subst_cache;
+        ccx.subst_cache.pop_level();
         ccx.eval_id_cache.pop_level();
         ccx.id_cache.pop_level();
         ccx.eval_repos_cache.pop_level();

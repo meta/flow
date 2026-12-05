@@ -1768,9 +1768,7 @@ fn mk_type_destructor_with_env<'cx>(
                 ErrorMessage::ERecursionLimit(reason.loc().dupe()),
             )?;
             let result = any_t::why(AnySource::AnyError(None), reason.dupe());
-            let mut evaluated = cx.evaluated();
-            evaluated.insert(id, result.dupe());
-            cx.set_evaluated(evaluated);
+            cx.add_evaluated(id, result.dupe());
             Ok(result)
         }
         Err(e) => Err(e),
