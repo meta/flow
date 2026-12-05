@@ -469,7 +469,7 @@ pub enum DefTInner {
     EmptyT,
     MixedT(MixedFlavor),
     NullT,
-    VoidT,
+    VoidT(VoidSource),
     /// TypeScript's `void`: it accepts `undefined` but is assignable only to
     /// `void`, `any` and `unknown`. `VoidT` is the type of the value `undefined`.
     TsVoidT,
@@ -5528,6 +5528,13 @@ pub enum Literal {
     AnyLiteral,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum VoidSource {
+    Normal,
+    Uninitialized,
+    PossiblyUninitialized,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MixedFlavor {
     MixedEverything,
@@ -9334,7 +9341,7 @@ pub mod union_rep {
                 DefTInner::SingletonNumT { value, .. } => Some(UnionEnum::Num(value.clone())),
                 DefTInner::SingletonBigIntT { value, .. } => Some(UnionEnum::BigInt(value.clone())),
                 DefTInner::SingletonBoolT { value, .. } => Some(UnionEnum::Bool(*value)),
-                DefTInner::VoidT => Some(UnionEnum::Void),
+                DefTInner::VoidT(_) => Some(UnionEnum::Void),
                 DefTInner::NullT => Some(UnionEnum::Null),
                 _ => None,
             },
@@ -9363,7 +9370,7 @@ pub mod union_rep {
                         from_annot: true,
                         ..
                     }
-                    | DefTInner::VoidT
+                    | DefTInner::VoidT(_)
                     | DefTInner::NullT
             ),
             _ => false,
@@ -9385,7 +9392,7 @@ pub mod union_rep {
                 DefTInner::BigIntGeneralT(_) => Some(UnionEnumTag::BigInt),
                 DefTInner::SingletonBoolT { .. } => Some(UnionEnumTag::SingletonBool),
                 DefTInner::BoolGeneralT => Some(UnionEnumTag::Bool),
-                DefTInner::VoidT => Some(UnionEnumTag::Void),
+                DefTInner::VoidT(_) => Some(UnionEnumTag::Void),
                 DefTInner::NullT => Some(UnionEnumTag::Null),
                 _ => None,
             },
@@ -10707,6 +10714,10 @@ pub mod type_or_type_desc {
         ObjectLiteral,
         /// The type of an array literal expression, printed as "array literal".
         ArrayLiteral,
+        /// An uninitialized variable, printed as "uninitialized variable".
+        Uninitialized,
+        /// A possibly uninitialized variable, printed as "possibly uninitialized variable".
+        PossiblyUninitialized,
         Unknown,
     }
 
@@ -10717,6 +10728,8 @@ pub mod type_or_type_desc {
                 Self::ReasonDesc(desc) => ErrorTypeDesc::ReasonDesc(desc.map_locs(&f)),
                 Self::ObjectLiteral => ErrorTypeDesc::ObjectLiteral,
                 Self::ArrayLiteral => ErrorTypeDesc::ArrayLiteral,
+                Self::Uninitialized => ErrorTypeDesc::Uninitialized,
+                Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }
@@ -12555,7 +12568,11 @@ pub mod void {
     }
 
     pub fn make(reason: Reason) -> Type {
-        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::VoidT)))
+        make_with_source(reason, VoidSource::Normal)
+    }
+
+    pub fn make_with_source(reason: Reason, source: VoidSource) -> Type {
+        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::VoidT(source))))
     }
 
     pub fn at(tok: ALoc) -> Type {
@@ -12910,7 +12927,7 @@ pub fn string_of_def_ctor(def: &DefT) -> &'static str {
         DefTInner::SymbolT => "SymbolT",
         DefTInner::UniqueSymbolT(_) => "UniqueSymbolT",
         DefTInner::TypeT { .. } => "TypeT",
-        DefTInner::VoidT => "VoidT",
+        DefTInner::VoidT(_) => "VoidT",
         DefTInner::TsVoidT => "TsVoidT",
     }
 }

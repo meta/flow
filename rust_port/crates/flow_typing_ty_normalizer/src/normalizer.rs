@@ -1555,7 +1555,7 @@ mod type_converter {
             }
             TypeInner::DefT(reason, def_t) => match def_t.deref() {
                 DefTInner::MixedT(_) => Ok(Arc::new(ty::Ty::Top)),
-                DefTInner::VoidT => Ok(Arc::new(ty::Ty::Undefined)),
+                DefTInner::VoidT(_) => Ok(Arc::new(ty::Ty::Undefined)),
                 DefTInner::TsVoidT => Ok(Arc::new(ty::Ty::TsVoid)),
                 DefTInner::NullT => Ok(Arc::new(ty::Ty::Null)),
                 DefTInner::NumGeneralT(_) => Ok(Arc::new(ty::Ty::Num)),

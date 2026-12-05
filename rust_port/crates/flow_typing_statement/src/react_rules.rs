@@ -848,7 +848,7 @@ fn is_initializing(ev_cx: &EffectVisitorContext, cx: &mut Context<'_>, loc: &ALo
             TypeInner::DefT(_, def_t)
                 if matches!(
                     def_t.deref(),
-                    DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                    DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                 ) =>
             {
                 true

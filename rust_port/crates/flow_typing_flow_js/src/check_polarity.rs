@@ -470,7 +470,7 @@ fn check_polarity_impl<'cx>(
             | DefTInner::SingletonStrT { .. }
             | DefTInner::SingletonBigIntT { .. }
             | DefTInner::StrGeneralT(_)
-            | DefTInner::VoidT
+            | DefTInner::VoidT(_)
             | DefTInner::TsVoidT
             | DefTInner::SymbolT
             | DefTInner::UniqueSymbolT(_) => {}

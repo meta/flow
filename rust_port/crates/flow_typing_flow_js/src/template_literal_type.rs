@@ -49,7 +49,7 @@ pub fn extract_strings_aux(expand_generics: bool, t: &Type) -> Option<Vec<FlowSm
             }
             DefTInner::SingletonBoolT { value, .. } => Some(vec![value.to_string().into()]),
             DefTInner::NullT => Some(vec![FlowSmolStr::new_inline("null")]),
-            DefTInner::VoidT => Some(vec![FlowSmolStr::new_inline("undefined")]),
+            DefTInner::VoidT(_) => Some(vec![FlowSmolStr::new_inline("undefined")]),
             DefTInner::SingletonBigIntT { value, .. } => {
                 let BigIntLiteral(bigint, raw) = value;
                 match bigint {
@@ -606,7 +606,7 @@ pub fn placeholder_coerces_to_string(t: &Type) -> bool {
                 | DefTInner::BoolGeneralT
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::NullT
-                | DefTInner::VoidT
+                | DefTInner::VoidT(_)
         ),
         TypeInner::TemplateLiteralT { .. } => true,
         TypeInner::UnionT(_, rep) => rep.members_iter().all(placeholder_coerces_to_string),

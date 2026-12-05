@@ -292,8 +292,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RThisType,
     RObjectPatternRestProp,
     RArrayPatternRestProp,
-    RUninitialized,
-    RPossiblyUninitialized,
     RRendersNothing,
     RStringLit(FlowSmolStr),
     RTupleOutOfBoundsAccess(i32),
@@ -359,8 +357,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RTupleUnknownElementFromInexact => RTupleUnknownElementFromInexact,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
-            RUninitialized => RUninitialized,
-            RPossiblyUninitialized => RPossiblyUninitialized,
             RComponent(n) => RComponent(n.dupe()),
             REnum { name } => REnum { name: name.dupe() },
             RThis => RThis,
@@ -430,15 +426,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         match self.unwrap() {
             Some(RNumber | RString | RUniqueSymbol | RBoolean | RStringLit(_)) => Scalar,
 
-            Some(
-                RVoid
-                | RTsVoid
-                | RNull
-                | RVoidedNull
-                | RUninitialized
-                | RPossiblyUninitialized
-                | RNullOrVoid,
-            ) => Nullish,
+            Some(RVoid | RTsVoid | RNull | RVoidedNull | RNullOrVoid) => Nullish,
 
             Some(RArrayPatternRestProp) => Array,
 
@@ -459,9 +447,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
 
         match self.unwrap() {
             Some(
-                RUninitialized
-                | RPossiblyUninitialized
-                | RTupleOutOfBoundsAccess(_)
+                RTupleOutOfBoundsAccess(_)
                 | RTupleUnknownElementFromInexact
                 | RUnknownUnspecifiedProperty(_)
                 | RReactElement { .. }
@@ -1164,10 +1150,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
             Some(name) => format!("`{}` element", name),
             None => "React element".to_string(),
         },
-
-        // Uninitialized
-        RUninitialized => "uninitialized variable".to_string(),
-        RPossiblyUninitialized => "possibly uninitialized variable".to_string(),
 
         // Type guards and components
         RComponent(name) => format!("component {}", name.as_str()),

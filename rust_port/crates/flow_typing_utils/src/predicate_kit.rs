@@ -1104,7 +1104,7 @@ fn call_latent_pred<'cx>(
     // dilute the positive refinement, but it keeps the negative one unrefined.
     let is_nullish = |t: &Type| {
         matches!(t.deref(), TypeInner::DefT(_, def_t)
-            if matches!(def_t.deref(), DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT))
+            if matches!(def_t.deref(), DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT))
     };
     if sense && ts.iter().any(|t| !is_nullish(t)) {
         ts.retain(|t| !is_nullish(t));
@@ -1668,7 +1668,7 @@ fn intersect_type_guard<'cx>(
     fn is_void(t: &ConcretizedType) -> bool {
         match t.unwrap().deref() {
             TypeInner::DefT(_, def_t) => {
-                matches!(def_t.deref(), DefTInner::VoidT | DefTInner::TsVoidT)
+                matches!(def_t.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT)
             }
             _ => false,
         }
@@ -3449,7 +3449,7 @@ fn sentinel_prop_test_generic<'cx>(
                 DefTInner::SingletonBigIntT { value, .. } => {
                     Some(UnionEnumStar::One(UnionEnum::BigInt(value.clone())))
                 }
-                DefTInner::VoidT => Some(UnionEnumStar::One(UnionEnum::Void)),
+                DefTInner::VoidT(_) => Some(UnionEnumStar::One(UnionEnum::Void)),
                 DefTInner::NullT => Some(UnionEnumStar::One(UnionEnum::Null)),
                 _ => None,
             },
@@ -3630,7 +3630,7 @@ fn concretize_and_run_sentinel_prop_test<'cx>(
                 from_annot: true,
                 value: v.clone(),
             },
-            UnionEnum::Void => DefTInner::VoidT,
+            UnionEnum::Void => DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal),
             UnionEnum::Null => DefTInner::NullT,
         }
     }
@@ -3798,7 +3798,7 @@ fn eq_test<'cx>(
                 };
                 report_filtering_result_to_predicate_result(filtered, result_collector);
             }
-            DefTInner::VoidT => {
+            DefTInner::VoidT(_) => {
                 let filtered = if sense {
                     type_filter::undefined(left.dupe())
                 } else {
@@ -3890,7 +3890,7 @@ fn is_literal_value(t: &Type) -> bool {
                 | DefTInner::SingletonNumT { .. }
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::SingletonBigIntT { .. }
-                | DefTInner::VoidT
+                | DefTInner::VoidT(_)
                 | DefTInner::NullT
         ),
         _ => false,

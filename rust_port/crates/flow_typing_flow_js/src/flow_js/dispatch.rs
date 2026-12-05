@@ -464,7 +464,7 @@ pub(super) fn is_not_object<'cx>(
                     | BigIntGeneralT(_)
                     | MixedT(_)
                     | NullT
-                    | VoidT
+                    | VoidT(_)
                     | SymbolT
                     | UniqueSymbolT(_)
                     | SingletonStrT { .. }
@@ -1433,7 +1433,7 @@ fn __flow_impl<'cx>(
         // * optional indexed access *
         // ***************************
         (
-            DefT(r, deref!(EmptyT | VoidT | TsVoidT | NullT)),
+            DefT(r, deref!(EmptyT | VoidT(_) | TsVoidT | NullT)),
             OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })),
         ) => {
             tout.add(empty_t::why(r.dupe()));
@@ -2142,7 +2142,7 @@ fn __flow_impl<'cx>(
         // ***************
 
         // `FilterMaybeT` drops `null` and `undefined`.
-        (DefT(r, deref!(NullT | VoidT | TsVoidT)), FilterMaybeT(_, tout)) => {
+        (DefT(r, deref!(NullT | VoidT(_) | TsVoidT)), FilterMaybeT(_, tout)) => {
             tout.add(empty_t::why(r.dupe()));
         }
         (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything))), FilterMaybeT(_, tout)) => {
@@ -2160,7 +2160,7 @@ fn __flow_impl<'cx>(
         // ******************
 
         // `FilterOptionalT` drops `undefined`, and TypeScript's `void` as refinements do.
-        (DefT(r, deref!(VoidT | TsVoidT)), FilterOptionalT(_, tout)) => {
+        (DefT(r, deref!(VoidT(_) | TsVoidT)), FilterOptionalT(_, tout)) => {
             tout.add(empty_t::why(r.dupe()));
         }
         // The values of an optional slot: dropping `undefined` leaves the slot's type.
@@ -7796,7 +7796,7 @@ fn __flow_impl<'cx>(
             );
             t.add(obj);
         }
-        (DefT(_, deref!(NullT | VoidT | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
+        (DefT(_, deref!(NullT | VoidT(_) | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
             let o = obj_type::mk(
                 ObjKind::Exact,
                 cx,
@@ -10316,7 +10316,7 @@ fn __flow_impl<'cx>(
         // result of the read cannot be used in any interesting way.
         // **************************************************************************
         (
-            DefT(_, deref!(NullT | VoidT | TsVoidT)),
+            DefT(_, deref!(NullT | VoidT(_) | TsVoidT)),
             TestPropT(
                 deref!(TestPropTData {
                     use_op,
@@ -10425,7 +10425,7 @@ fn __flow_impl<'cx>(
             let lookup_default = match l.deref() {
                 DefT(_, deref!(ObjT(obj))) if obj_type::is_exact(&obj.flags.obj_kind) => {
                     let r = reason_op.dupe().replace_desc(VirtualReasonDesc::RVoid);
-                    Some((Type::new(DefT(r, DefT::new(VoidT))), lookup_default))
+                    Some((void::make(r), lookup_default))
                 }
                 _ => {
                     // Note: a lot of other types could in principle be considered

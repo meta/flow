@@ -956,7 +956,7 @@ fn may_end_without_return(
         TypeInner::AnyT(..) => true,
         TypeInner::DefT(_, d) => match &**d {
             DefTInner::TsVoidT => true,
-            DefTInner::VoidT => ts.len() == 1,
+            DefTInner::VoidT(_) => ts.len() == 1,
             _ => false,
         },
         _ => false,

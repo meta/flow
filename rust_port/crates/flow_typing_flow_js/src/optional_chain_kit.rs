@@ -16,7 +16,6 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::callee_recorder;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::GetPropTData;
@@ -43,7 +42,7 @@ fn run_on_concretized<'cx>(
     voided_out_collector: &Option<TypeCollector>,
 ) -> Result<(), FlowJsException> {
     match l.deref() {
-        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::VoidT) => {
+        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::VoidT(_)) => {
             callee_recorder::add_callee_use(env, callee_recorder::Kind::Tast, l.dupe(), upper);
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {
@@ -63,11 +62,10 @@ fn run_on_concretized<'cx>(
             callee_recorder::add_callee_use(env, callee_recorder::Kind::Tast, l.dupe(), upper);
             let void = {
                 match r.desc(true) {
-                    Some(VirtualReasonDesc::RNull) => Type::new(TypeInner::DefT(
+                    Some(VirtualReasonDesc::RNull) => flow_typing_type::type_::void::make(
                         r.dupe().replace_desc(VirtualReasonDesc::RVoidedNull),
-                        DefT::new(DefTInner::VoidT),
-                    )),
-                    _ => Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::VoidT))),
+                    ),
+                    _ => flow_typing_type::type_::void::make(r.dupe()),
                 }
             };
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);

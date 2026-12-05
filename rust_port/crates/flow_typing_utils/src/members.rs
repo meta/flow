@@ -88,7 +88,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
             | (DefTInner::StrGeneralT(_), DefTInner::StrGeneralT(_))
             | (DefTInner::BoolGeneralT, DefTInner::BoolGeneralT)
             | (DefTInner::NullT, DefTInner::NullT)
-            | (DefTInner::VoidT, DefTInner::VoidT)
+            | (DefTInner::VoidT(_), DefTInner::VoidT(_))
             | (DefTInner::TsVoidT, DefTInner::TsVoidT) => t2,
             (DefTInner::EmptyT, _) => t2,
             (_, DefTInner::EmptyT) => t1,
@@ -959,7 +959,7 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
         | TypeInner::NullProtoT(_)
         | TypeInner::ObjProtoT(_) => GenericT::FailureUnhandledType(this_t),
         TypeInner::DefT(reason, def_t) => match def_t.deref() {
-            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT => {
+            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                 GenericT::FailureNullishType
             }
             DefTInner::InstanceT(_) => GenericT::Success(this_t),
@@ -1228,7 +1228,7 @@ pub fn extract_members<'cx>(
                         .filter(|t| match t.deref().deref() {
                             TypeInner::DefT(_, d) => !matches!(
                                 d.deref(),
-                                DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                                DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                             ),
                             TypeInner::AnyT(_, _)
                             | TypeInner::PlaceholderT(deref!(PlaceholderTData { .. })) => false,

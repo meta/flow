@@ -1027,11 +1027,11 @@ fn void_returning(construct: &Type) -> Type {
                 && !matches!(
                     ft.return_t.deref(),
                     TypeInner::DefT(_, return_t)
-                        if matches!(return_t.deref(), DefTInner::VoidT | DefTInner::TsVoidT)
+                        if matches!(return_t.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT)
                 ) =>
         {
             let mut void_ft = (**ft).clone();
-            void_ft.return_t = Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::VoidT)));
+            void_ft.return_t = flow_typing_type::type_::void::make(r.dupe());
             Type::new(TypeInner::DefT(
                 r.dupe(),
                 DefT::new(DefTInner::FunT(static_.dupe(), Rc::new(void_ft))),
@@ -1593,7 +1593,7 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::EmptyT
                         | DefTInner::MixedT(_)
                         | DefTInner::NullT
-                        | DefTInner::VoidT
+                        | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
                         | DefTInner::SymbolT
                         | DefTInner::UniqueSymbolT(_)
@@ -2261,7 +2261,7 @@ pub fn error_message_kind_of_lower(
     match t.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::NullT => Some(LowerKind::PossiblyNull),
-            DefTInner::VoidT | DefTInner::TsVoidT => Some(LowerKind::PossiblyVoid),
+            DefTInner::VoidT(_) | DefTInner::TsVoidT => Some(LowerKind::PossiblyVoid),
             _ => None,
         },
         _ => None,
@@ -2859,7 +2859,12 @@ pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
         && matches!(
             t.deref(),
             TypeInner::DefT(_, def_t)
-                if matches!(def_t.deref(), DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT)
+                if matches!(
+                    def_t.deref(),
+                    DefTInner::NullT
+                        | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal)
+                        | DefTInner::TsVoidT
+                )
         ) {
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
     } else {
@@ -9423,7 +9428,7 @@ pub mod get_prop_t_kit {
                                     .dupe()
                                     .replace_desc(flow_common::reason::VirtualReasonDesc::RVoid);
                                 Some((
-                                    Type::new(TypeInner::DefT(r, DefT::new(DefTInner::VoidT))),
+                                    flow_typing_type::type_::void::make(r),
                                     lookup_default_tout.clone(),
                                 ))
                             };
@@ -11442,7 +11447,7 @@ pub mod render_types {
                     &**def_t,
                     DefTInner::SingletonBoolT { value: false, .. }
                         | DefTInner::NullT
-                        | DefTInner::VoidT
+                        | DefTInner::VoidT(_)
                 ) =>
             {
                 normalization_cx

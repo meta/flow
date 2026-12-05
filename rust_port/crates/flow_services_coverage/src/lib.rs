@@ -226,7 +226,7 @@ impl CoverageVisitor {
                 | DefTInner::SingletonBigIntT { .. }
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::StrGeneralT(_)
-                | DefTInner::VoidT
+                | DefTInner::VoidT(_)
                 | DefTInner::TsVoidT
                 | DefTInner::EnumObjectT { .. }
                 | DefTInner::EnumValueT(_) => Kind::Checked,

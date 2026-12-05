@@ -1297,7 +1297,7 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                             ))),
                             Arc::new(use_op.dupe()),
                         );
-                        let void = Type::new(DefT(ureason.dupe(), DefT::new(VoidT)));
+                        let void = void::make(ureason.dupe());
                         FlowJs::rec_flow_with_env(
                             cx,
                             env,
@@ -3450,7 +3450,7 @@ pub fn rec_sub_t<'cx>(
             Ok(())
         }
         // `null` and `void` fit `?T`; `T` gets `empty`.
-        (DefT(r, deref!(NullT | VoidT)), UnionT(..)) if let Some(t) = type_util::maybe_inner(u) => {
+        (DefT(r, deref!(NullT | VoidT(_))), UnionT(..)) if let Some(t) = type_util::maybe_inner(u) => {
             let empty = Type::new(DefT(r.dupe(), DefT::new(EmptyT)));
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &empty, &t)
         }
@@ -4493,7 +4493,7 @@ pub fn rec_sub_t<'cx>(
         // into the slot. The `void` members of a union fit the slot, and the rest of the union
         // meets the slot's type whole.
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::optional_slot_type(u) => {
-            let void = Type::new(DefT(reason.dupe(), DefT::new(VoidT)));
+            let void = void::make(reason.dupe());
             match union_rep::quick_mem_enum(
                 cx,
                 |_, t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
@@ -4548,7 +4548,7 @@ pub fn rec_sub_t<'cx>(
         }
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::non_maybe_members(u) => {
             let r = type_util::reason_of_t(u);
-            let void = Type::new(DefT(r.dupe(), DefT::new(VoidT)));
+            let void = void::make(r.dupe());
             let null = Type::new(DefT(r.dupe(), DefT::new(NullT)));
             let mem = |cx: &mut Context<'cx>, t: &Type| {
                 union_rep::quick_mem_enum(
@@ -4595,11 +4595,11 @@ pub fn rec_sub_t<'cx>(
         (UnionT(reason, rep), UnionT(ureason, urep))
             if urep
                 .members_iter()
-                .any(|t| matches!(t.deref(), DefT(_, deref!(VoidT))))
+                .any(|t| matches!(t.deref(), DefT(_, deref!(VoidT(_)))))
                 && urep
                     .members_iter()
-                    .any(|t| !matches!(t.deref(), DefT(_, deref!(VoidT))))
-                && let void = Type::new(DefT(reason.dupe(), DefT::new(VoidT)))
+                    .any(|t| !matches!(t.deref(), DefT(_, deref!(VoidT(_)))))
+                && let void = void::make(reason.dupe())
                 && let mem @ (union_rep::QuickMemResult::No | union_rep::QuickMemResult::Yes) =
                     union_rep::quick_mem_enum(
                         cx,
@@ -4608,7 +4608,7 @@ pub fn rec_sub_t<'cx>(
                         rep,
                     ) =>
         {
-            let is_void = |t: &Type| matches!(t.deref(), DefT(_, deref!(VoidT)));
+            let is_void = |t: &Type| matches!(t.deref(), DefT(_, deref!(VoidT(_))));
             let upper = flow_js_utils::remove_predicate_from_union(ureason.dupe(), cx, is_void, urep);
             let lower = match mem {
                 union_rep::QuickMemResult::Yes => flow_js_utils::remove_predicate_from_union(
@@ -4639,7 +4639,7 @@ pub fn rec_sub_t<'cx>(
         }
         // `void` fits an optional slot; its type gets `empty`, as a missing value says nothing
         // about it.
-        (DefT(r, deref!(VoidT)), UnionT(..)) if let Some(rest) = type_util::optional_slot_type(u) => {
+        (DefT(r, deref!(VoidT(_))), UnionT(..)) if let Some(rest) = type_util::optional_slot_type(u) => {
             let empty = Type::new(DefT(r.dupe(), DefT::new(EmptyT)));
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &empty, &rest)
         }

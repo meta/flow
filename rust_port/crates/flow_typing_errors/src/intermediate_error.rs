@@ -318,7 +318,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
         match type_or_desc {
             TypeOrTypeDescT::Type(t) => match &**t {
                 TypeInner::DefT(_, def_t) => match &**def_t {
-                    DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT => {
+                    DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                         TypeCategory::Nullish
                     }
                     DefTInner::NumGeneralT(_)
@@ -354,6 +354,9 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                     _ => TypeCategory::Other,
                 }
             }
+            TypeOrTypeDescT::TypeDesc(
+                ErrorTypeDesc::Uninitialized | ErrorTypeDesc::PossiblyUninitialized,
+            ) => TypeCategory::Nullish,
             TypeOrTypeDescT::TypeDesc(
                 ErrorTypeDesc::Normalized(Elt::Decl(_))
                 | ErrorTypeDesc::ReasonDesc(_)
@@ -923,6 +926,8 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         ErrorTypeDesc::ReasonDesc(_)
         | ErrorTypeDesc::ObjectLiteral
         | ErrorTypeDesc::ArrayLiteral
+        | ErrorTypeDesc::Uninitialized
+        | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4562,6 +4567,13 @@ where
             ErrorTypeDesc::ArrayLiteral => {
                 friendly::hardcoded_string_desc_ref("array literal", loc_of_aloc(loc))
             }
+            ErrorTypeDesc::Uninitialized => {
+                friendly::hardcoded_string_desc_ref("uninitialized variable", loc_of_aloc(loc))
+            }
+            ErrorTypeDesc::PossiblyUninitialized => friendly::hardcoded_string_desc_ref(
+                "possibly uninitialized variable",
+                loc_of_aloc(loc),
+            ),
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4570,7 +4582,9 @@ where
         ErrorTypeDesc::Unknown
         | ErrorTypeDesc::ReasonDesc(_)
         | ErrorTypeDesc::ObjectLiteral
-        | ErrorTypeDesc::ArrayLiteral => {
+        | ErrorTypeDesc::ArrayLiteral
+        | ErrorTypeDesc::Uninitialized
+        | ErrorTypeDesc::PossiblyUninitialized => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4597,6 +4611,12 @@ where
         ErrorTypeDesc::ArrayLiteral => {
             friendly::MessageFeature::Inline(friendly::message_inlines_of_string("array literal"))
         }
+        ErrorTypeDesc::Uninitialized => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string("uninitialized variable"),
+        ),
+        ErrorTypeDesc::PossiblyUninitialized => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string("possibly uninitialized variable"),
+        ),
         ErrorTypeDesc::Unknown => code("?"),
     };
 

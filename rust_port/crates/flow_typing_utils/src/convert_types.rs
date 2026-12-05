@@ -1033,7 +1033,7 @@ fn def_t_to_json<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, def_t: &DefT) ->
         DefTInner::EmptyT => json_with_type("Empty", vec![]),
         DefTInner::MixedT(_) => json_with_type("Mixed", vec![]),
         DefTInner::NullT => json_with_type("Null", vec![]),
-        DefTInner::VoidT => json_with_type("Void", vec![]),
+        DefTInner::VoidT(_) => json_with_type("Void", vec![]),
         DefTInner::TsVoidT => json_with_type("TsVoid", vec![]),
         DefTInner::SymbolT => json_with_type("Symbol", vec![]),
         DefTInner::UniqueSymbolT(_) => json_with_type("UniqueSymbol", vec![]),

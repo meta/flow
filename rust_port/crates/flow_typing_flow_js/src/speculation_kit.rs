@@ -1080,7 +1080,7 @@ fn optimize_spec_try_shortcut<'cx>(
                             | DefTInner::SingletonNumT { .. }
                             | DefTInner::SingletonBoolT { .. }
                             | DefTInner::SingletonBigIntT { .. }
-                            | DefTInner::VoidT
+                            | DefTInner::VoidT(_)
                             | DefTInner::NullT
                     ) =>
                 {

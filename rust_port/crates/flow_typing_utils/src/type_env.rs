@@ -1571,8 +1571,22 @@ fn possibly_refined_write_state_of_state<'cx>(
                 let mut mapped = Vec::with_capacity(states.len());
                 for entry in states {
                     let mapped_entry = match (entry, lookup_mode) {
-                    (WriteLoc::Undefined(r) | WriteLoc::Uninitialized(r), _) => {
+                    (WriteLoc::Undefined(r), _) => {
                         base(flow_typing_type::type_::void::make(r.dupe()), vec![])
+                    }
+                    (WriteLoc::Uninitialized { loc, possibly }, _) => {
+                        let source = if *possibly {
+                            flow_typing_type::type_::VoidSource::PossiblyUninitialized
+                        } else {
+                            flow_typing_type::type_::VoidSource::Uninitialized
+                        };
+                        base(
+                            flow_typing_type::type_::void::make_with_source(
+                                mk_reason(None, loc.dupe()),
+                                source,
+                            ),
+                            vec![],
+                        )
                     }
                     (WriteLoc::Number(r), _) => base(
                         flow_typing_type::type_::num_module_t::make(r.dupe()),
@@ -1881,7 +1895,7 @@ fn read_entry<'cx>(
             (ValKind::TypeParam, Some(name), Some(def_loc), LookupMode::ForType)
                 if write_locs
                     .iter()
-                    .any(|write| matches!(write, WriteLoc::Uninitialized(_))) =>
+                    .any(|write| matches!(write, WriteLoc::Uninitialized { .. })) =>
             {
                 flow_js::add_output_non_speculating(
                     cx,

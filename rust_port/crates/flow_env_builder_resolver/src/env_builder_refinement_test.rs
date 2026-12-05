@@ -110,7 +110,7 @@ where
         G: Fn(i32) -> Refinement<ALoc>,
     {
         match write_loc {
-            WriteLoc::Uninitialized(_) => "(uninitialized)".to_string(),
+            WriteLoc::Uninitialized { .. } => "(uninitialized)".to_string(),
             WriteLoc::Undeclared(_, _) => "(undeclared)".to_string(),
             WriteLoc::Projection(l) => format!("projection at {}", l.debug_to_string(false)),
             WriteLoc::Write(reason) => {

@@ -527,7 +527,7 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             DefTInner::MixedT(MixedFlavor::MixedNonVoid) => changed_result(null::why(r.dupe())),
             DefTInner::MixedT(MixedFlavor::MixedNonNull) => changed_result(void::why(r.dupe())),
             DefTInner::NullT => unchanged_result(t),
-            DefTInner::VoidT | DefTInner::TsVoidT => unchanged_result(t),
+            DefTInner::VoidT(_) | DefTInner::TsVoidT => unchanged_result(t),
             _ => changed_result(empty_t::why(r.dupe())),
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
@@ -548,7 +548,7 @@ pub fn not_maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             rep.members_iter().duped().collect(),
         ),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT => {
+            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                 changed_result(empty_t::why(r.dupe()))
             }
             DefTInner::MixedT(MixedFlavor::MixedTruthy) => unchanged_result(t),
@@ -622,7 +622,7 @@ pub fn undefined(t: Type) -> FilterResult {
             reason,
             nominal_type,
         } => filter_opaque(&mut undefined, reason.dupe(), nominal_type),
-        TypeInner::DefT(_, d) if matches!(&**d, DefTInner::VoidT | DefTInner::TsVoidT) => {
+        TypeInner::DefT(_, d) if matches!(&**d, DefTInner::VoidT(_) | DefTInner::TsVoidT) => {
             unchanged_result(t)
         }
         TypeInner::DefT(r, d) => match d.deref() {
@@ -648,7 +648,7 @@ pub fn not_undefined<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             rep.members_iter().duped().collect(),
         ),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::VoidT | DefTInner::TsVoidT => changed_result(empty_t::why(r.dupe())),
+            DefTInner::VoidT(_) | DefTInner::TsVoidT => changed_result(empty_t::why(r.dupe())),
             DefTInner::MixedT(MixedFlavor::MixedEverything) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
@@ -1637,7 +1637,7 @@ pub fn sentinel_refinement(
             }
             (TypeInner::DefT(_, d), UnionEnum::Null) if matches!(&**d, DefTInner::NullT) => !sense,
             (TypeInner::DefT(_, d), UnionEnum::Void)
-                if matches!(&**d, DefTInner::VoidT | DefTInner::TsVoidT) =>
+                if matches!(&**d, DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
             {
                 !sense
             }
@@ -1658,7 +1658,7 @@ pub fn sentinel_refinement(
                     | DefTInner::BigIntGeneralT(_)
                     | DefTInner::SingletonBigIntT { .. }
                     | DefTInner::NullT
-                    | DefTInner::VoidT
+                    | DefTInner::VoidT(_)
                     | DefTInner::TsVoidT
             ),
             _ => false,
@@ -1749,7 +1749,7 @@ pub fn sentinel_refinement(
                 false
             }
             (TypeInner::DefT(_, d), UnionEnumStar::One(UnionEnum::Void))
-                if matches!(d.deref(), DefTInner::VoidT | DefTInner::TsVoidT) =>
+                if matches!(d.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
             {
                 false
             }

@@ -280,7 +280,7 @@ fn lookup_defaults<'cx>(
         .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
     let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
         Some((
-            Type::new(TypeInner::DefT(reason_missing, DefT::new(DefTInner::VoidT))),
+            flow_typing_type::type_::void::make(reason_missing),
             LookupDefaultResult::Unify(upper.dupe()),
         )),
         None,

@@ -807,7 +807,7 @@ pub fn def_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         | DefTInner::SymbolT
         | DefTInner::UniqueSymbolT(_)
         | DefTInner::NullT
-        | DefTInner::VoidT
+        | DefTInner::VoidT(_)
         | DefTInner::TsVoidT => t.dupe(),
         DefTInner::FunT(s, f) => {
             let s_prime = mapper.type_(cx, map_cx, s.dupe());

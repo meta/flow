@@ -29,6 +29,7 @@ use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
+use flow_typing_type::type_::VoidSource;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 
@@ -223,6 +224,16 @@ pub fn type_to_desc_for_errors<'cx>(
                 && arr.literal().is_expression() =>
         {
             ErrorTypeDesc::ArrayLiteral
+        }
+        TypeInner::DefT(_, def_t)
+            if let DefTInner::VoidT(VoidSource::Uninitialized) = def_t.deref() =>
+        {
+            ErrorTypeDesc::Uninitialized
+        }
+        TypeInner::DefT(_, def_t)
+            if let DefTInner::VoidT(VoidSource::PossiblyUninitialized) = def_t.deref() =>
+        {
+            ErrorTypeDesc::PossiblyUninitialized
         }
         // Why do we try to use the printed types? For these non-leaf-node types, it's
         // reference locations can be spread across multiple locations, but the reason infra

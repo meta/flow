@@ -53,7 +53,6 @@ pub(super) fn eval_selector<'cx>(
     use flow_common::reason::VirtualReasonDesc;
     use flow_data_structure_wrapper::ord_set::FlowOrdSet;
     use flow_typing_flow_common::obj_type;
-    use flow_typing_type::type_::DefT;
     use flow_typing_type::type_::DefTInner;
     use flow_typing_type::type_::LookupAction;
     use flow_typing_type::type_::LookupKind;
@@ -75,7 +74,7 @@ pub(super) fn eval_selector<'cx>(
                 let void_reason = reason.dupe().replace_desc(VirtualReasonDesc::RVoid);
                 let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
                     Some((
-                        Type::new(TypeInner::DefT(void_reason, DefT::new(DefTInner::VoidT))),
+                        flow_typing_type::type_::void::make(void_reason),
                         default_tout,
                     )),
                     None,

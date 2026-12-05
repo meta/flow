@@ -15,8 +15,6 @@ use std::sync::atomic::Ordering;
 use dupe::Dupe;
 use flow_analysis::bindings::Kind as BindingsKind;
 use flow_common::reason::VirtualReason;
-use flow_common::reason::VirtualReasonDesc;
-use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::loc_sig::LocSig;
@@ -618,9 +616,10 @@ fn simplify_val<L: LocSig>(
     let result: Rc<Vec<WriteLoc<L>>> = Rc::new(
         vals.iter()
             .map(|write_state| match write_state {
-                WriteStateInner::Uninitialized(l) if all_uninitialized_or_illegal => {
-                    WriteLoc::Uninitialized(mk_reason(VirtualReasonDesc::RUninitialized, l.dupe()))
-                }
+                WriteStateInner::Uninitialized(l) => WriteLoc::Uninitialized {
+                    loc: l.dupe(),
+                    possibly: !all_uninitialized_or_illegal,
+                },
                 WriteStateInner::Undefined(r) => WriteLoc::Undefined(r.dupe()),
                 WriteStateInner::Number(r) => WriteLoc::Number(r.dupe()),
                 WriteStateInner::DeclaredFunction(l) => WriteLoc::DeclaredFunction(l.dupe()),
@@ -628,10 +627,6 @@ fn simplify_val<L: LocSig>(
                 | WriteStateInner::DeclaredButSkipped(name, loc) => {
                     WriteLoc::Undeclared(name.dupe(), loc.dupe())
                 }
-                WriteStateInner::Uninitialized(l) => WriteLoc::Uninitialized(mk_reason(
-                    VirtualReasonDesc::RPossiblyUninitialized,
-                    l.dupe(),
-                )),
                 WriteStateInner::Projection(loc) => WriteLoc::Projection(loc.dupe()),
                 WriteStateInner::FunctionThis(r) => WriteLoc::FunctionThis(r.dupe()),
                 WriteStateInner::FunctionTypeParam(r) => WriteLoc::FunctionTypeParam(r.dupe()),

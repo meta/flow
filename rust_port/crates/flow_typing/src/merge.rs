@@ -512,7 +512,7 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
             },
             DefTInner::EmptyT => TruthynessResult::ConstCondUnknown,
             DefTInner::MixedT(_) => TruthynessResult::ConstCondUnknown,
-            DefTInner::NullT | DefTInner::VoidT => TruthynessResult::ConstCondFalsy {
+            DefTInner::NullT | DefTInner::VoidT(_) => TruthynessResult::ConstCondFalsy {
                 constant_condition_kind: ConstantConditionKind::ConstCondGeneral,
                 reason: Some(reason.dupe()),
             },
@@ -1086,12 +1086,12 @@ fn check_strict_comparison<'cx>(
                 (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _)
                 | (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => None,
                 (TypeInner::DefT(_, d), _)
-                    if matches!(d.deref(), DefTInner::VoidT | DefTInner::TsVoidT) =>
+                    if matches!(d.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
                 {
                     None
                 }
                 (_, TypeInner::DefT(_, d))
-                    if matches!(d.deref(), DefTInner::VoidT | DefTInner::TsVoidT) =>
+                    if matches!(d.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
                 {
                     None
                 }
@@ -1366,7 +1366,7 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
             TypeInner::DefT(_, def_t) => matches!(
                 def_t.deref(),
-                DefTInner::VoidT
+                DefTInner::VoidT(_)
                     | DefTInner::TsVoidT
                     | DefTInner::MixedT(MixedFlavor::MixedEverything | MixedFlavor::MixedNonNull)
             ),

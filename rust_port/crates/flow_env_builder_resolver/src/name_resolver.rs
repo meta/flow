@@ -6651,7 +6651,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                 let mut uninitialized = false;
                                 for write_loc in simplified.write_locs.iter() {
                                     match write_loc {
-                                        env_api::WriteLoc::Uninitialized(_) => uninitialized = true,
+                                        env_api::WriteLoc::Uninitialized { .. } => uninitialized = true,
                                         env_api::WriteLoc::Write(r) => locs.push(r.loc().dupe()),
                                         _ => {
                                             panic!(
@@ -6909,7 +6909,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                 let mut uninitialized = false;
                                 for write_loc in simplified.write_locs.iter() {
                                     match write_loc {
-                                        env_api::WriteLoc::Uninitialized(_) => uninitialized = true,
+                                        env_api::WriteLoc::Uninitialized { .. } => uninitialized = true,
                                         env_api::WriteLoc::Write(r) => locs.push(r.loc().dupe()),
                                         _ => {
                                             panic!(

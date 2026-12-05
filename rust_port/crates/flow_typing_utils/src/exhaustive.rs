@@ -469,7 +469,7 @@ pub mod pattern_union_builder {
                     return Some(leaf::Leaf(reason, leaf::LeafCtor::StrC(value.dupe())));
                 }
                 DefTInner::NullT => return Some(leaf::Leaf(reason, leaf::LeafCtor::NullC)),
-                DefTInner::VoidT => return Some(leaf::Leaf(reason, leaf::LeafCtor::VoidC)),
+                DefTInner::VoidT(_) => return Some(leaf::Leaf(reason, leaf::LeafCtor::VoidC)),
                 _ => {}
             },
             // Ignore any-typed patterns.
@@ -1099,7 +1099,7 @@ mod value_union_builder {
                             .leafs
                             .insert(leaf::Leaf(enum_reason.dupe(), leaf::LeafCtor::NullC));
                     }
-                    DefTInner::VoidT | DefTInner::TsVoidT => {
+                    DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                         value_union
                             .leafs
                             .insert(leaf::Leaf(enum_reason.dupe(), leaf::LeafCtor::VoidC));

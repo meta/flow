@@ -290,8 +290,7 @@ pub fn rec_renders_to_renders<'cx>(
                     let null_t =
                         Type::new(TypeInner::DefT(reason.dupe(), DefT::new(DefTInner::NullT)));
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &null_t, &u_type)?;
-                    let void_t =
-                        Type::new(TypeInner::DefT(reason.dupe(), DefT::new(DefTInner::VoidT)));
+                    let void_t = flow_typing_type::type_::void::make(reason.dupe());
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &void_t, &u_type)?;
                     let false_t = Type::new(TypeInner::DefT(
                         reason,
@@ -554,7 +553,7 @@ pub fn non_renders_to_renders<'cx>(
             | CanonicalRendersForm::DefaultRenders,
         ) if matches!(
             def_t.deref(),
-            DefTInner::NullT | DefTInner::VoidT | DefTInner::SingletonBoolT { value: false, .. }
+            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::SingletonBoolT { value: false, .. }
         ) =>
         {
             return Ok(());
@@ -840,7 +839,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                         }
                     },
                     DefTInner::NullT
-                    | DefTInner::VoidT
+                    | DefTInner::VoidT(_)
                     | DefTInner::SingletonBoolT { value: false, .. } => {
                         let new_variant =
                             merge_renders_variant(*renders_variant, RendersVariant::RendersMaybe);

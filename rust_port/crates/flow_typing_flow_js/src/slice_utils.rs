@@ -422,7 +422,7 @@ fn is_primitive(t: &Type) -> bool {
                 | DefTInner::UniqueSymbolT(_)
                 | DefTInner::EnumValueT(_)
                 | DefTInner::NullT
-                | DefTInner::VoidT
+                | DefTInner::VoidT(_)
                 | DefTInner::TsVoidT
         ),
         TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => true,
@@ -2637,7 +2637,7 @@ fn resolve_with_env<'cx, A>(
             }
             // `null` and `void` should pass through Partial, Required, $Exact,
             // since we would like e.g. Partial<?Foo> to be equivalent to ?Partial<Foo>
-            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                 if matches!(
                     tool,
                     object::Tool::Partial
@@ -2650,7 +2650,7 @@ fn resolve_with_env<'cx, A>(
             }
             // Mirroring Object.assign() and {...null} semantics, treat null/void as
             // empty objects.
-            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT => {
+            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                 let flags = Flags {
                     obj_kind: ObjKind::Exact,
                     react_dro: None,

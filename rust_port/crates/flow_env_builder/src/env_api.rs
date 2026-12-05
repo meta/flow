@@ -270,7 +270,10 @@ pub enum WriteLoc<L: Dupe + Eq + Ord + Hash> {
         arr_providers: FlowOrdSet<L>,
     },
     IllegalWrite(VirtualReason<L>),
-    Uninitialized(VirtualReason<L>),
+    Uninitialized {
+        loc: L,
+        possibly: bool,
+    },
     Undeclared(FlowSmolStr, L),
     Refinement {
         refinement_id: i32,
@@ -757,7 +760,7 @@ where
             WriteLoc::Undefined(_)
             | WriteLoc::Number(_)
             | WriteLoc::DeclaredFunction(_)
-            | WriteLoc::Uninitialized(_)
+            | WriteLoc::Uninitialized { .. }
             | WriteLoc::EmptyArray { .. }
             | WriteLoc::Write(_)
             | WriteLoc::IllegalWrite(_)
@@ -832,7 +835,7 @@ pub fn writes_of_write_loc<L: LocSig>(
                 }
             }
             WriteLoc::IllegalWrite(_) => {}
-            WriteLoc::Uninitialized(_) => {}
+            WriteLoc::Uninitialized { .. } => {}
             WriteLoc::Undeclared(_, loc) => {
                 if for_type {
                     acc.push(EnvKey::new(DefLocType::OrdinaryNameLoc, loc.dupe()));

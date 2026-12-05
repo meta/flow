@@ -217,7 +217,7 @@ fn speculative_subtyping_succeeds<'cx>(
                 | DefTInner::SingletonNumT { .. }
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::SingletonBigIntT { .. }
-                | DefTInner::VoidT
+                | DefTInner::VoidT(_)
                 | DefTInner::NullT
         )
     {

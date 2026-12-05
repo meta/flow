@@ -5772,7 +5772,7 @@ fn create_computed_prop<'a>(
     let has_void = concretized_keys.iter().any(|key| {
         matches!(
             key.deref(),
-            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::VoidT | DefTInner::TsVoidT)
+            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT)
         )
     });
     let invalid_obj_key_kind = |key: &Type| {
@@ -5782,7 +5782,7 @@ fn create_computed_prop<'a>(
                 key.deref(),
                 TypeInner::DefT(_, def) if matches!(
                     def.deref(),
-                    DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                    DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                 )
             )
         {
@@ -14883,7 +14883,7 @@ fn check_property_initialization<'a>(
     fn may_be_unassigned(read: &Read<ALoc>) -> bool {
         read.write_locs
             .iter()
-            .any(|write| matches!(write, WriteLoc::Uninitialized(_)))
+            .any(|write| matches!(write, WriteLoc::Uninitialized { .. }))
     }
 
     let var_info = cx.environment().var_info.dupe();
@@ -19793,7 +19793,7 @@ fn contextual_return_admits_undefined<'a>(
             FlowJs::possible_concrete_types_for_match_arg(cx, false, true, reason, &hint),
         )?;
         Ok(ts.iter().any(
-            |t| matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::VoidT)),
+            |t| matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::VoidT(_))),
         ))
     });
     admits_undefined

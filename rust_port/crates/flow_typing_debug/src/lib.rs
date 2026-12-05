@@ -359,6 +359,12 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ArrayLiteral) => {
             format!("{} ArrayLiteral", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Uninitialized) => {
+            format!("{} Uninitialized", string_of_aloc(None, loc))
+        }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::PossiblyUninitialized) => {
+            format!("{} PossiblyUninitialized", string_of_aloc(None, loc))
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }
@@ -605,7 +611,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
             | DefTInner::SymbolT
             | DefTInner::UniqueSymbolT(_)
             | DefTInner::NullT
-            | DefTInner::VoidT
+            | DefTInner::VoidT(_)
             | DefTInner::TsVoidT => p(cx, t, true, ""),
             DefTInner::PolyT(
                 deref!(PolyTData {

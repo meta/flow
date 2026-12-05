@@ -263,7 +263,7 @@ pub mod operators {
                     def_t.deref(),
                     DefTInner::EmptyT
                         | DefTInner::MixedT(_)
-                        | DefTInner::VoidT
+                        | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
                         | DefTInner::NullT
                 ),
@@ -583,9 +583,9 @@ pub mod operators {
                         (def_l.deref(), def_r.deref()),
                         (
                             DefTInner::EnumValueT(_),
-                            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                         ) | (
-                            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT,
+                            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT,
                             DefTInner::EnumValueT(_)
                         )
                     ) =>
@@ -1070,7 +1070,7 @@ pub mod operators {
                 TypeInner::DefT(_, def_t)
                     if matches!(
                         def_t.deref(),
-                        DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                        DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                     ) =>
                 {
                     let reason = reason.dupe().replace_desc(None);
@@ -1131,7 +1131,7 @@ pub mod operators {
                 TypeInner::DefT(r, def_t)
                     if matches!(
                         def_t.deref(),
-                        DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                        DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                     ) =>
                 {
                     type_::empty_t::why(r.dupe())
@@ -1511,7 +1511,7 @@ pub mod special_cased_functions {
                 (TypeInner::DefT(_, def_t), ObjAssignKind::ObjAssign { .. })
                     if matches!(
                         def_t.deref(),
-                        DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                        DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                     ) =>
                 {
                     flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
@@ -2258,7 +2258,7 @@ pub mod type_assertions {
                     TypeInner::DefT(_, def_t)
                         if matches!(
                             def_t.deref(),
-                            DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                         ) =>
                     {
                         Ok(())
@@ -2617,7 +2617,7 @@ pub mod type_assertions {
             (TypeInner::DefT(_, def_t), _)
                 if matches!(
                     def_t.deref(),
-                    DefTInner::EmptyT | DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
+                    DefTInner::EmptyT | DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
                 ) =>
             {
                 Ok(())
@@ -2801,7 +2801,7 @@ pub mod type_assertions {
                 TypeInner::DefT(_, def_t) => matches!(
                     def_t.deref(),
                     DefTInner::NullT
-                        | DefTInner::VoidT
+                        | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
                         | DefTInner::MixedT(
                             MixedFlavor::MixedEverything

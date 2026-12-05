@@ -394,7 +394,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- this_subst.js:1:23
 
-Cannot extend `undefined` [1] with `InstrumentedContainer` [2] because `undefined` [1] is not inheritable.
+Cannot extend `undefined` [1] with `InstrumentedContainer` [2] because uninitialized variable [1] is not inheritable.
 [incompatible-use]
 
    this_subst.js:1:23

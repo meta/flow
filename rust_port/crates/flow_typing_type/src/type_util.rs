@@ -1900,7 +1900,7 @@ pub fn is_falsy(t: &Type) -> bool {
     use crate::type_::EnumInfoInner;
     match t.deref() {
         TypeInner::DefT(_, def_t) => match &**def_t {
-            D::NullT | D::VoidT | D::TsVoidT => true,
+            D::NullT | D::VoidT(_) | D::TsVoidT => true,
             D::SingletonBoolT { value: false, .. } => true,
             D::EnumValueT(info) => match info.deref().deref() {
                 EnumInfoInner::ConcreteEnum(concrete) => match concrete.representation_t.deref() {
@@ -1968,7 +1968,7 @@ pub fn is_mixed_subtype(l: &Type, mixed_flavor: MixedFlavor) -> bool {
             false
         }
         TypeInner::DefT(_, def_t)
-            if matches!(&**def_t, D::VoidT | D::TsVoidT)
+            if matches!(&**def_t, D::VoidT(_) | D::TsVoidT)
                 && matches!(mixed_flavor, MixedNonMaybe | MixedNonVoid) =>
         {
             false
@@ -2052,7 +2052,7 @@ where
         (TypeInner::DefT(_, l_def), TypeInner::DefT(_, u_def))
             if matches!(
                 (&**l_def, &**u_def),
-                (D::VoidT, D::VoidT) | (D::VoidT | D::TsVoidT, D::TsVoidT)
+                (D::VoidT(_), D::VoidT(_)) | (D::VoidT(_) | D::TsVoidT, D::TsVoidT)
             ) =>
         {
             true
@@ -2383,7 +2383,7 @@ pub fn maybe(t: Type) -> Type {
 fn is_null_or_void(t: &Type) -> bool {
     use crate::type_::DefTInner;
 
-    matches!(t.deref(), TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT | DefTInner::VoidT))
+    matches!(t.deref(), TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT | DefTInner::VoidT(_)))
 }
 
 /// Whether `t` is a union with `null` and `void` members and others, as `?T` is (`maybe_t`).
@@ -2397,7 +2397,7 @@ pub fn is_maybe_union(t: &Type) -> bool {
     for m in rep.members_iter() {
         match m.deref() {
             TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT) => null = true,
-            TypeInner::DefT(_, d) if matches!(**d, DefTInner::VoidT) => void = true,
+            TypeInner::DefT(_, d) if matches!(**d, DefTInner::VoidT(_)) => void = true,
             _ => other = true,
         }
     }
@@ -3203,7 +3203,7 @@ pub fn mk_possibly_generic_render_type(
                     )));
                     types.push(Type::new(TypeInner::DefT(
                         reason.dupe(),
-                        DefT::new(D::VoidT),
+                        DefT::new(D::VoidT(crate::type_::VoidSource::Normal)),
                     )));
                     types.push(Type::new(TypeInner::DefT(
                         reason.dupe(),
@@ -3342,7 +3342,7 @@ fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstF
             DefTInner::EmptyT => ConstFoldTypeKind::Empty,
             DefTInner::MixedT(flavor) => ConstFoldTypeKind::Mixed(flavor.clone()),
             DefTInner::NullT => ConstFoldTypeKind::Null,
-            DefTInner::VoidT => ConstFoldTypeKind::Void,
+            DefTInner::VoidT(_) => ConstFoldTypeKind::Void,
             DefTInner::TsVoidT => ConstFoldTypeKind::TsVoid,
             DefTInner::SymbolT => ConstFoldTypeKind::Symbol,
             DefTInner::UniqueSymbolT(data) => ConstFoldTypeKind::UniqueSymbol(data.symbol.dupe()),
