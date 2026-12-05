@@ -300,9 +300,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RPossiblyUninitialized,
     RRendersNothing,
     RStringLit(FlowSmolStr),
-    RNumberLit(FlowSmolStr),
-    RBigIntLit(FlowSmolStr),
-    RBooleanLit(bool),
     RTupleOutOfBoundsAccess(i32),
     RFunction(ReasonDescFunction),
     REnum {
@@ -364,9 +361,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RExports => RExports,
             RNullOrVoid => RNullOrVoid,
             RStringLit(n) => RStringLit(n.dupe()),
-            RNumberLit(s) => RNumberLit(s.dupe()),
-            RBigIntLit(s) => RBigIntLit(s.dupe()),
-            RBooleanLit(b) => RBooleanLit(*b),
             RObjectType => RObjectType,
             RTupleOutOfBoundsAccess(i) => RTupleOutOfBoundsAccess(*i),
             RTupleUnknownElementFromInexact => RTupleUnknownElementFromInexact,
@@ -443,8 +437,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
 
         match self.unwrap() {
             Some(
-                RNumber | RBigInt | RString | RSymbol | RUniqueSymbol | RBoolean | RStringLit(_)
-                | RNumberLit(_) | RBigIntLit(_) | RBooleanLit(_),
+                RNumber | RBigInt | RString | RSymbol | RUniqueSymbol | RBoolean | RStringLit(_),
             ) => Scalar,
 
             Some(
@@ -1098,11 +1091,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         // String literals
         RStringLit(name) if name.as_str().is_empty() => "empty string".to_string(),
         RStringLit(name) => format!("string literal `{}`", name.as_str()),
-
-        // Number and boolean literals
-        RNumberLit(x) => format!("number literal `{}`", x),
-        RBigIntLit(x) => format!("bigint literal `{}`", x),
-        RBooleanLit(b) => format!("boolean literal `{}`", b),
 
         // Objects
         RObjectType => "object type".to_string(),

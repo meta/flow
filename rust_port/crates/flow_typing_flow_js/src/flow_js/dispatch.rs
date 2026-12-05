@@ -8966,12 +8966,9 @@ fn __flow_impl<'cx>(
                     None => num_module_t::why(r),
                     Some(i) => {
                         // The key for tuple position [i] is the numeric literal [i]. Borrow only the
-                        // location from the element type's reason; its description must describe the key
-                        // (the number literal), not the value type, otherwise errors mentioning the key
-                        // render with the element type's description (e.g. the self-contradictory
-                        // "string is incompatible with string").
-                        let key_reason =
-                            r.replace_desc(VirtualReasonDesc::RNumberLit(i.to_string().into()));
+                        // location from the element type's reason; clear its description so errors
+                        // mentioning the key don't inherit the element type's description.
+                        let key_reason = r.replace_desc(None);
                         Type::new(DefT(
                             key_reason,
                             DefT::new(SingletonNumT {

@@ -61,7 +61,7 @@ use crate::flow_js_utils;
 pub fn ts_enum_member_type(loc: ALoc, value: &TsEnumMemberValue) -> Type {
     match value {
         TsEnumMemberValue::TSEnumMemberNumber(v, raw) => Type::new(TypeInner::DefT(
-            mk_annot_reason(VirtualReasonDesc::RNumberLit(raw.dupe()), loc),
+            mk_annot_reason(None, loc),
             DefT::new(DefTInner::SingletonNumT {
                 from_annot: true,
                 value: NumberLiteral(*v, raw.dupe()),

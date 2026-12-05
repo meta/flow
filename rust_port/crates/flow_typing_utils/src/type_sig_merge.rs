@@ -2484,7 +2484,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonNumber(deref!((loc, num, raw))) => {
-            let reason = reason::mk_annot_reason(RNumberLit(raw.dupe()), loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -2494,7 +2494,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonBigInt(deref!((loc, bigint, raw))) => {
-            let reason = reason::mk_annot_reason(RBigIntLit(raw.dupe()), loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonBigIntT {
@@ -2504,7 +2504,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonBoolean(deref!((loc, b))) => {
-            let reason = reason::mk_annot_reason(RBooleanLit(*b), loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonBoolT {
@@ -3679,7 +3679,7 @@ fn merge_value<'cx>(
         }
         Value::NumberLit(deref!((loc, num, raw))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(RNumberLit(raw.dupe()), loc.dupe());
+                let reason = reason::mk_annot_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -3704,7 +3704,7 @@ fn merge_value<'cx>(
         }
         Value::BigIntLit(deref!((loc, bigint, raw))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(RBigIntLit(raw.dupe()), loc.dupe());
+                let reason = reason::mk_annot_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonBigIntT {
@@ -3729,7 +3729,7 @@ fn merge_value<'cx>(
         }
         Value::BooleanLit(deref!((loc, lit))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(RBooleanLit(*lit), loc.dupe());
+                let reason = reason::mk_annot_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonBoolT {

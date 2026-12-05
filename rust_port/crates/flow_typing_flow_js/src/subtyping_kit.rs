@@ -1084,9 +1084,7 @@ fn is_array_rest(ts: &[Type]) -> bool {
 // receives, as a destructor of `rest_t`.
 pub(crate) fn rest_element_at(rest_t: &Type, index: usize) -> Destructor {
     let index_t = Type::new(DefT(
-        type_util::reason_of_t(rest_t)
-            .dupe()
-            .replace_desc(VirtualReasonDesc::RNumberLit(index.to_string().into())),
+        type_util::reason_of_t(rest_t).dupe().replace_desc(None),
         DefT::new(SingletonNumT {
             from_annot: true,
             value: NumberLiteral(index as f64, index.to_string().into()),

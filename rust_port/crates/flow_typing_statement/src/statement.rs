@@ -1545,7 +1545,7 @@ fn boolean_literal_inner<'a>(
     let frozen = *frozen;
     let value = lit.value;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(VirtualReasonDesc::RBooleanLit(value), loc);
+        let reason = mk_annot_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonBoolT {
@@ -1555,7 +1555,7 @@ fn boolean_literal_inner<'a>(
         ))
     } else {
         let precise = |_: &mut Context<'_>| {
-            let reason = mk_reason(VirtualReasonDesc::RBooleanLit(value), loc.dupe());
+            let reason = mk_reason(None, loc.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::SingletonBoolT {
@@ -1590,7 +1590,7 @@ fn number_literal_inner<'a>(
     let as_const = *as_const;
     let frozen = *frozen;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(VirtualReasonDesc::RNumberLit(raw.dupe()), loc);
+        let reason = mk_annot_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonNumT {
@@ -1602,7 +1602,7 @@ fn number_literal_inner<'a>(
         let raw_c = raw.dupe();
         let loc_c = loc.dupe();
         let precise = move |_: &mut Context<'_>| {
-            let reason = mk_reason(VirtualReasonDesc::RNumberLit(raw_c.dupe()), loc_c.dupe());
+            let reason = mk_reason(None, loc_c.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::SingletonNumT {
@@ -1637,7 +1637,7 @@ fn bigint_literal_inner<'a>(
     let as_const = *as_const;
     let frozen = *frozen;
     if as_const || frozen == FrozenKind::FrozenProp {
-        let reason = mk_annot_reason(VirtualReasonDesc::RBigIntLit(raw.dupe()), loc);
+        let reason = mk_annot_reason(None, loc);
         Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonBigIntT {
@@ -1649,7 +1649,7 @@ fn bigint_literal_inner<'a>(
         let raw_c = raw.dupe();
         let loc_c = loc.dupe();
         let precise = move |_: &mut Context<'_>| {
-            let reason = mk_reason(VirtualReasonDesc::RBigIntLit(raw_c.dupe()), loc_c.dupe());
+            let reason = mk_reason(None, loc_c.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::SingletonBigIntT {

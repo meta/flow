@@ -10175,13 +10175,6 @@ pub fn unary_negate_lit(
         .reposition(annot_loc.dupe())
         .annotate(annot_loc.dupe());
     let (value, raw) = flow_parser::ast_utils::negate_number_literal(value_raw);
-    let reason = reason.update_desc(|d| {
-        use flow_common::reason::VirtualReasonDesc::*;
-        match &d {
-            Some(RNumberLit(_)) => Some(RNumberLit(raw.dupe())),
-            _ => d,
-        }
-    });
     (reason, (value, raw))
 }
 
@@ -10194,13 +10187,6 @@ pub fn unary_negate_bigint_lit(
         .reposition(annot_loc.dupe())
         .annotate(annot_loc.dupe());
     let (value, raw) = flow_parser::ast_utils::negate_bigint_literal(value_raw);
-    let reason = reason.update_desc(|d| {
-        use flow_common::reason::VirtualReasonDesc::*;
-        match &d {
-            Some(RBigIntLit(_)) => Some(RBigIntLit(raw.dupe())),
-            _ => d,
-        }
-    });
     (reason, (value, raw))
 }
 

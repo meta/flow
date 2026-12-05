@@ -743,7 +743,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ imported.js:172:3
 
-Cannot cast `obj1` to `{f: 1}` because in property `f`: `number | 1` [1] is not exactly the same as `1` [2].
+Cannot cast `obj1` to `{f: 1}` because in property `f`: `1 | number` [1] is not exactly the same as `1` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
@@ -772,7 +772,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ imported.js:173:3
 
-Cannot cast `obj1` to `{f: 2}` because in property `f`: `number | 1` [1] is not exactly the same as `2` [2].
+Cannot cast `obj1` to `{f: 2}` because in property `f`: `1 | number` [1] is not exactly the same as `2` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
@@ -1870,7 +1870,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- local.js:167:3
 
-Cannot cast `obj1` to `{f: 1}` because in property `f`: `number | 1` [1] is not exactly the same as `1` [2].
+Cannot cast `obj1` to `{f: 1}` because in property `f`: `1 | number` [1] is not exactly the same as `1` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,
@@ -1899,7 +1899,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- local.js:168:3
 
-Cannot cast `obj1` to `{f: 2}` because in property `f`: `number | 1` [1] is not exactly the same as `2` [2].
+Cannot cast `obj1` to `{f: 2}` because in property `f`: `1 | number` [1] is not exactly the same as `2` [2].
 [incompatible-type]
 
 The above-mentioned two types must be the same because property `f` is invariantly typed. To fix the error,

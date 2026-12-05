@@ -1221,9 +1221,9 @@ pub(crate) fn matched_string_part<'cx>(
     part: FlowSmolStr,
     bound: Option<&Type>,
 ) -> Result<Type, FlowJsException> {
-    let reason = |desc| lower_reason.dupe().replace_desc(desc);
+    let reason = |desc: Option<VirtualReasonDesc<ALoc>>| lower_reason.dupe().replace_desc(desc);
     let str_t = Type::new(TypeInner::DefT(
-        reason(VirtualReasonDesc::RStringLit(part.dupe())),
+        reason(Some(VirtualReasonDesc::RStringLit(part.dupe()))),
         DefT::new(DefTInner::SingletonStrT {
             from_annot: true,
             value: part.dupe(),
@@ -1244,7 +1244,7 @@ pub(crate) fn matched_string_part<'cx>(
         .filter(|n| n.is_finite() && js_number::ecma_string_of_float(*n) == s)
         .map(|n| {
             Type::new(TypeInner::DefT(
-                reason(VirtualReasonDesc::RNumberLit(part.dupe())),
+                reason(None),
                 DefT::new(DefTInner::SingletonNumT {
                     from_annot: true,
                     value: NumberLiteral(n, part.dupe()),
@@ -1258,7 +1258,7 @@ pub(crate) fn matched_string_part<'cx>(
         && s != "-0";
     let bigint = is_canonical_integer.then(|| {
         Type::new(TypeInner::DefT(
-            reason(VirtualReasonDesc::RBigIntLit(part.dupe())),
+            reason(None),
             DefT::new(DefTInner::SingletonBigIntT {
                 from_annot: true,
                 value: BigIntLiteral(s.parse::<i64>().ok(), format!("{s}n").into()),
@@ -1269,7 +1269,7 @@ pub(crate) fn matched_string_part<'cx>(
         "true" | "false" => {
             let value = s == "true";
             Some(Type::new(TypeInner::DefT(
-                reason(VirtualReasonDesc::RBooleanLit(value)),
+                reason(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: true,
                     value,
@@ -1278,8 +1278,8 @@ pub(crate) fn matched_string_part<'cx>(
         }
         _ => None,
     };
-    let null = (s == "null").then(|| null::why(reason(VirtualReasonDesc::RNull)));
-    let undefined = (s == "undefined").then(|| void::why(reason(VirtualReasonDesc::RVoid)));
+    let null = (s == "null").then(|| null::why(reason(Some(VirtualReasonDesc::RNull))));
+    let undefined = (s == "undefined").then(|| void::why(reason(Some(VirtualReasonDesc::RVoid))));
     for candidate in [number, bigint, boolean, undefined, null]
         .into_iter()
         .flatten()

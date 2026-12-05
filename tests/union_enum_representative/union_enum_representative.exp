@@ -1,40 +1,40 @@
-Error -------------------------------------------------------------------------------- union_enum_representative.js:26:3
+Error -------------------------------------------------------------------------------- union_enum_representative.js:21:3
 
 Cannot call `createObjectFrom` because in type argument `TKey` > at least one member of
-`35 | 36 | 37 | 38 | 39 | 40` [1]: `35` [2] is incompatible with `string` [3]. [incompatible-type]
+`38 | 40 | 37 | 39 | 36 | 35` [1]: `38` [2] is incompatible with `string` [3]. [incompatible-type]
 
-   union_enum_representative.js:26:3
-   26|   Keys.END,
-         ^^^^^^^^
+   union_enum_representative.js:21:3
+   21|   Keys.UP,
+         ^^^^^^^
 
 References:
    union_enum_representative.js:13:35
    13| declare function createObjectFrom<TKey extends string>(
                                          ^^^^ [1]
-   union_enum_representative.js:10:8
-   10|   END: 35,
-              ^^ [2]
+   union_enum_representative.js:5:7
+    5|   UP: 38,
+             ^^ [2]
    union_enum_representative.js:13:48
    13| declare function createObjectFrom<TKey extends string>(
                                                       ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------- union_enum_representative.js:30:49
+Error ------------------------------------------------------------------------------- union_enum_representative.js:30:38
 
-Cannot call `createObjectFrom` because in type argument `TKey` > at least one member of `35 | 36` [1]: `35` [2] is
+Cannot call `createObjectFrom` because in type argument `TKey` > at least one member of `36 | 35` [1]: `36` [2] is
 incompatible with `string` [3]. [incompatible-type]
 
-   union_enum_representative.js:30:49
+   union_enum_representative.js:30:38
    30| const deleteKeys = createObjectFrom([Keys.HOME, Keys.END]);
-                                                       ^^^^^^^^
+                                            ^^^^^^^^^
 
 References:
    union_enum_representative.js:13:35
    13| declare function createObjectFrom<TKey extends string>(
                                          ^^^^ [1]
-   union_enum_representative.js:10:8
-   10|   END: 35,
-              ^^ [2]
+   union_enum_representative.js:9:9
+    9|   HOME: 36,
+               ^^ [2]
    union_enum_representative.js:13:48
    13| declare function createObjectFrom<TKey extends string>(
                                                       ^^^^^^ [3]

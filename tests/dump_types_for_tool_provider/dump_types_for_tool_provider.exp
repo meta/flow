@@ -87,7 +87,7 @@
     "path":"test.js",
     "reasons":[],
     "start":26,
-    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":42,\"string\":\"42\"},\"kind\":\"Def\",\"reason\":\"test.js:5:26-27: number literal `42`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":42,\"string\":\"42\"},\"kind\":\"Def\",\"reason\":\"test.js:5:26-27\"}}"
   },
   {
     "end":12,
@@ -492,6 +492,6 @@
     "path":"test.js",
     "reasons":[],
     "start":3,
-    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":10,\"string\":\"10\"},\"kind\":\"Def\",\"reason\":\"test.js:14:3-4: number literal `10`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":10,\"string\":\"10\"},\"kind\":\"Def\",\"reason\":\"test.js:14:3-4\"}}"
   }
 ]

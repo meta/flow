@@ -23,7 +23,6 @@ use flow_common::reason::Reason;
 use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReason;
 use flow_common::reason::VirtualReasonDesc;
-use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 
@@ -164,45 +163,6 @@ pub fn constraint_node_id(t: &Type) -> Option<ConstraintNodeId> {
 
 pub fn reason_of_defer_use_t(defer_use_t: &TypeDestructorT) -> &Reason {
     &defer_use_t.1
-}
-
-// When the type is a singleton and not from annotation, convert it to literal reason.
-pub fn singleton_reason_of_t(t: &Type) -> Reason {
-    use crate::type_::DefTInner as D;
-    match t.deref() {
-        TypeInner::DefT(reason, def_t) => match &**def_t {
-            D::SingletonStrT {
-                value,
-                from_annot: false,
-            } => {
-                let loc = reason.loc().dupe();
-                mk_reason(VirtualReasonDesc::RStringLit(value.dupe()), loc)
-            }
-            D::SingletonNumT {
-                value,
-                from_annot: false,
-            } => {
-                let loc = reason.loc().dupe();
-                mk_reason(VirtualReasonDesc::RNumberLit(value.1.dupe()), loc)
-            }
-            D::SingletonBoolT {
-                value,
-                from_annot: false,
-            } => {
-                let loc = reason.loc().dupe();
-                mk_reason(VirtualReasonDesc::RBooleanLit(*value), loc)
-            }
-            D::SingletonBigIntT {
-                value,
-                from_annot: false,
-            } => {
-                let loc = reason.loc().dupe();
-                mk_reason(VirtualReasonDesc::RBigIntLit(value.1.dupe()), loc)
-            }
-            _ => reason_of_t(t).dupe(),
-        },
-        _ => reason_of_t(t).dupe(),
-    }
 }
 
 pub fn desc_of_t(t: &Type) -> Option<&ReasonDesc> {

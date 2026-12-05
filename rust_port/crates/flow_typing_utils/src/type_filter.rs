@@ -750,8 +750,6 @@ pub fn not_string_literal(expected: FlowSmolStr, t: Type) -> FilterResult {
 }
 
 pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> FilterResult {
-    let expected_raw = &expected.1;
-    let expected_desc = VirtualReasonDesc::RNumberLit(expected_raw.clone());
     match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::SingletonNumT { from_annot, value } => {
@@ -759,7 +757,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
                     unchanged_result(t)
                 } else {
                     changed_result(Type::new(TypeInner::DefT(
-                        mk_reason(expected_desc, expected_loc),
+                        mk_reason(None, expected_loc),
                         DefT::new(DefTInner::SingletonNumT {
                             from_annot: *from_annot,
                             value: expected,
@@ -769,7 +767,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
             }
             DefTInner::NumGeneralT(Literal::Truthy) if expected.1.as_str() != "0" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonNumT {
                         from_annot: false,
                         value: expected,
@@ -778,7 +776,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
             }
             DefTInner::NumGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonNumT {
                         from_annot: false,
                         value: expected,
@@ -805,8 +803,6 @@ pub fn not_number_literal(expected: NumberLiteral, t: Type) -> FilterResult {
 }
 
 pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> FilterResult {
-    let expected_raw = &expected.1;
-    let expected_desc = VirtualReasonDesc::RBigIntLit(expected_raw.clone());
     match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::SingletonBigIntT { from_annot, value } => {
@@ -814,7 +810,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
                     unchanged_result(t)
                 } else {
                     changed_result(Type::new(TypeInner::DefT(
-                        mk_reason(expected_desc, expected_loc),
+                        mk_reason(None, expected_loc),
                         DefT::new(DefTInner::SingletonBigIntT {
                             from_annot: *from_annot,
                             value: expected,
@@ -822,9 +818,9 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
                     )))
                 }
             }
-            DefTInner::BigIntGeneralT(Literal::Truthy) if expected_raw.as_str() != "0n" => {
+            DefTInner::BigIntGeneralT(Literal::Truthy) if expected.1.as_str() != "0n" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBigIntT {
                         from_annot: false,
                         value: expected,
@@ -833,7 +829,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
             }
             DefTInner::BigIntGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBigIntT {
                         from_annot: false,
                         value: expected,
@@ -860,14 +856,13 @@ pub fn not_bigint_literal(expected: BigIntLiteral, t: Type) -> FilterResult {
 }
 
 pub fn true_(t: Type) -> FilterResult {
-    let lit_reason_desc = VirtualReasonDesc::RBooleanLit(true);
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::SingletonBoolT {
                 from_annot,
                 value: true,
             } => unchanged_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(lit_reason_desc.clone()),
+                r.dupe().replace_desc_new(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: *from_annot,
                     value: true,
@@ -875,7 +870,7 @@ pub fn true_(t: Type) -> FilterResult {
             ))),
             DefTInner::BoolGeneralT | DefTInner::MixedT(_) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(lit_reason_desc),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: true,
@@ -890,12 +885,11 @@ pub fn true_(t: Type) -> FilterResult {
 }
 
 pub fn not_true(t: Type) -> FilterResult {
-    let lit_reason_desc = VirtualReasonDesc::RBooleanLit(false);
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::SingletonBoolT { value: true, .. } => changed_result(empty_t::why(r.dupe())),
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(lit_reason_desc),
+                r.dupe().replace_desc_new(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: false,
                     value: false,
@@ -908,14 +902,13 @@ pub fn not_true(t: Type) -> FilterResult {
 }
 
 pub fn false_(t: Type) -> FilterResult {
-    let lit_reason_desc = VirtualReasonDesc::RBooleanLit(false);
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::SingletonBoolT {
                 from_annot,
                 value: false,
             } => unchanged_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(lit_reason_desc.clone()),
+                r.dupe().replace_desc_new(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: *from_annot,
                     value: false,
@@ -923,7 +916,7 @@ pub fn false_(t: Type) -> FilterResult {
             ))),
             DefTInner::BoolGeneralT | DefTInner::MixedT(_) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(lit_reason_desc),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: false,
@@ -938,14 +931,13 @@ pub fn false_(t: Type) -> FilterResult {
 }
 
 pub fn not_false(t: Type) -> FilterResult {
-    let lit_reason_desc = VirtualReasonDesc::RBooleanLit(true);
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::SingletonBoolT { value: false, .. } => {
                 changed_result(empty_t::why(r.dupe()))
             }
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(lit_reason_desc),
+                r.dupe().replace_desc_new(None),
                 DefT::new(DefTInner::SingletonBoolT {
                     from_annot: false,
                     value: true,

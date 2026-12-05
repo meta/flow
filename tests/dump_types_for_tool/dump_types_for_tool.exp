@@ -162,7 +162,7 @@
     "path":"test.js",
     "reasons":[],
     "start":5,
-    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":0,\"string\":\"0\"},\"kind\":\"Def\",\"reason\":\"test.js:4:5: number literal `0`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":0,\"string\":\"0\"},\"kind\":\"Def\",\"reason\":\"test.js:4:5\"}}"
   },
   {
     "end":31,
@@ -779,7 +779,7 @@
     "path":"test.js",
     "reasons":[],
     "start":5,
-    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":0,\"string\":\"0\"},\"kind\":\"Def\",\"reason\":\"test.js:4:5: number literal `0`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonNum\",\"number\":0,\"string\":\"0\"},\"kind\":\"Def\",\"reason\":\"test.js:4:5\"}}"
   },
   {
     "end":31,

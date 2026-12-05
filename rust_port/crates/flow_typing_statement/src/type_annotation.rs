@@ -6665,8 +6665,7 @@ fn mk_singleton_string(loc: ALoc, key: &str) -> Type {
 
 fn mk_singleton_number(loc: ALoc, num: f64, raw: &str) -> Type {
     let raw_str = FlowSmolStr::new(raw);
-    let reason =
-        reason::mk_annot_reason(reason::VirtualReasonDesc::RNumberLit(raw_str.dupe()), loc);
+    let reason = reason::mk_annot_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -6677,7 +6676,7 @@ fn mk_singleton_number(loc: ALoc, num: f64, raw: &str) -> Type {
 }
 
 fn mk_singleton_boolean(loc: ALoc, b: bool) -> Type {
-    let reason = reason::mk_annot_reason(reason::VirtualReasonDesc::RBooleanLit(b), loc);
+    let reason = reason::mk_annot_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonBoolT {
@@ -6689,8 +6688,7 @@ fn mk_singleton_boolean(loc: ALoc, b: bool) -> Type {
 
 fn mk_singleton_bigint(loc: ALoc, num: Option<i64>, raw: &str) -> Type {
     let raw_str = FlowSmolStr::new(raw);
-    let reason =
-        reason::mk_annot_reason(reason::VirtualReasonDesc::RBigIntLit(raw_str.dupe()), loc);
+    let reason = reason::mk_annot_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonBigIntT {

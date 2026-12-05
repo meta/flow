@@ -29,7 +29,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- array.js:8:1
 
 Cannot cast array literal to `Iterable<string>` because: [incompatible-type]
- - in property `[iterator]`: `ArrayIterator<"hi" | 1>` [1] is incompatible with `Iterator<string, any, any>` [2]
+ - in property `[iterator]`: `ArrayIterator<1 | "hi">` [1] is incompatible with `Iterator<string, any, any>` [2]
     - in the return value > type argument `T` [3]: `1` [4] is incompatible with `string` [5]
 
    array.js:8:1

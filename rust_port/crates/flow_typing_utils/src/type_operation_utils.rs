@@ -1036,9 +1036,7 @@ pub mod operators {
                         DefTInner::SingletonBoolT { value: false, .. }
                     ) =>
                 {
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(true));
+                    let reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {
@@ -1049,9 +1047,7 @@ pub mod operators {
                 }
                 TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::SingletonStrT { value, .. } if value.is_empty()) =>
                 {
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(true));
+                    let reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {
@@ -1062,9 +1058,7 @@ pub mod operators {
                 }
                 TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::SingletonNumT { value: type_::NumberLiteral(v, _), .. } if *v == 0.0) =>
                 {
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(true));
+                    let reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {
@@ -1079,9 +1073,7 @@ pub mod operators {
                         DefTInner::NullT | DefTInner::VoidT | DefTInner::TsVoidT
                     ) =>
                 {
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(true));
+                    let reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {
@@ -1092,9 +1084,7 @@ pub mod operators {
                 }
                 // !x when x is truthy
                 _ => {
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(false));
+                    let reason = reason.dupe().replace_desc(None);
                     Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {

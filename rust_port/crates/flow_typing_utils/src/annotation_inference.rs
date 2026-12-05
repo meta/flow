@@ -1893,9 +1893,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         | DefTInner::NullT
                         | DefTInner::VoidT
                         | DefTInner::TsVoidT => {
-                            let reason = reason.dupe().replace_desc(
-                                flow_common::reason::VirtualReasonDesc::RBooleanLit(true),
-                            );
+                            let reason = reason.dupe().replace_desc(None);
                             return Type::new(TypeInner::DefT(
                                 reason,
                                 type_::DefT::new(DefTInner::SingletonBoolT {
@@ -1905,9 +1903,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                             ));
                         }
                         DefTInner::SingletonStrT { value, .. } if value.is_empty() => {
-                            let reason = reason.dupe().replace_desc(
-                                flow_common::reason::VirtualReasonDesc::RBooleanLit(true),
-                            );
+                            let reason = reason.dupe().replace_desc(None);
                             return Type::new(TypeInner::DefT(
                                 reason,
                                 type_::DefT::new(DefTInner::SingletonBoolT {
@@ -1917,9 +1913,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                             ));
                         }
                         DefTInner::SingletonNumT { value, .. } if value.0 == 0.0 => {
-                            let reason = reason.dupe().replace_desc(
-                                flow_common::reason::VirtualReasonDesc::RBooleanLit(true),
-                            );
+                            let reason = reason.dupe().replace_desc(None);
                             return Type::new(TypeInner::DefT(
                                 reason,
                                 type_::DefT::new(DefTInner::SingletonBoolT {
@@ -1934,9 +1928,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 _ => {}
             }
             // !x when x is truthy
-            let reason = reason
-                .dupe()
-                .replace_desc(flow_common::reason::VirtualReasonDesc::RBooleanLit(false));
+            let reason = reason.dupe().replace_desc(None);
             Type::new(TypeInner::DefT(
                 reason,
                 type_::DefT::new(DefTInner::SingletonBoolT {
