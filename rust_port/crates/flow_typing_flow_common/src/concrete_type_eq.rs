@@ -11,6 +11,7 @@ use std::rc::Rc;
 use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::Type;
@@ -213,6 +214,25 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
                     .zip(members2.iter())
                     .all(|(m1, m2)| eq_with_env(cx, env, m1, m2))
             }
+            (TypeInner::IntersectionT(_, rep1), TypeInner::IntersectionT(_, rep2)) => {
+                let members1: Vec<_> = rep1.members_iter().collect();
+                let members2: Vec<_> = rep2.members_iter().collect();
+                members1.len() == members2.len()
+                    && (members1.iter())
+                        .zip(members2.iter())
+                        .all(|(m1, m2)| eq_with_env(cx, env, m1, m2))
+            }
+            (TypeInner::KeysT(_, inner_t1), TypeInner::KeysT(_, inner_t2)) => {
+                eq_with_env(cx, env, inner_t1, inner_t2)
+            }
+            // A type parameter narrowed to a bound, such as `K & keyof T` in the true branch of
+            // `K extends keyof T`.
+            (TypeInner::GenericT(g1), TypeInner::GenericT(g2)) => {
+                g1.id == g2.id
+                    && g1.name == g2.name
+                    && g1.no_infer == g2.no_infer
+                    && eq_with_env(cx, env, &g1.bound, &g2.bound)
+            }
             // What a type destructor evaluates to depends only on the destructor and the type it
             // applies to, not on the use op or the reason it carries.
             (
@@ -226,7 +246,11 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
                     defer_use_t: d2,
                     ..
                 },
-            ) if d1.2 == d2.2 && eq_with_env(cx, env, inner_t1, inner_t2) => true,
+            ) if destructor_eq_with_env(cx, env, &d1.2, &d2.2)
+                && eq_with_env(cx, env, inner_t1, inner_t2) =>
+            {
+                true
+            }
             (TypeInner::EvalT { id, .. }, _) => {
                 let evaluated = cx.evaluated();
                 match evaluated.get(id) {
@@ -265,6 +289,31 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
             }
             _ => eq_swap_reason(t1, t2),
         },
+    }
+}
+
+/// Whether two destructors are the same, with an index and the branches of a conditional type
+/// compared as `eq_with_env` compares types: they can hold evaluations of their own, such as
+/// `T[K]`, or a type parameter narrowed by one, such as `K & keyof T[K]`.
+fn destructor_eq_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    d1: &Destructor,
+    d2: &Destructor,
+) -> bool {
+    match (d1, d2) {
+        (
+            Destructor::ElementType { index_type: t1 },
+            Destructor::ElementType { index_type: t2 },
+        ) => eq_with_env(cx, env, t1, t2),
+        (Destructor::ConditionalType(c1), Destructor::ConditionalType(c2)) => {
+            c1.distributive_tparam_name == c2.distributive_tparam_name
+                && c1.infer_tparams == c2.infer_tparams
+                && eq_with_env(cx, env, &c1.extends_t, &c2.extends_t)
+                && eq_with_env(cx, env, &c1.true_t, &c2.true_t)
+                && eq_with_env(cx, env, &c1.false_t, &c2.false_t)
+        }
+        _ => d1 == d2,
     }
 }
 

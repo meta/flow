@@ -42,3 +42,15 @@ type Shift<T, U, P extends string> = P extends `${infer H}.${infer R}`
 function j<P extends string>(x: Shift<any, any, P>) {
   x as string; // ERROR
 }
+
+type GuardedPathValue<T, P extends string> = T extends any
+  ? P extends `${infer K}.${infer R}`
+    ? K extends keyof T
+      ? GuardedPathValue<T[K], R>
+      : never
+    : never
+  : never;
+
+function k<P extends string>(v: GuardedPathValue<{[k: string]: any}, P>) {
+  v.foo; // OK
+}
