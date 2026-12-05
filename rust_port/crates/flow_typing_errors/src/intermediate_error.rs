@@ -366,6 +366,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 | ErrorTypeDesc::ArrayLiteral
                 | ErrorTypeDesc::TupleUnknownElementFromInexact
                 | ErrorTypeDesc::UnknownUnspecifiedProperty
+                | ErrorTypeDesc::RendersNothing
                 | ErrorTypeDesc::Unknown,
             ) => TypeCategory::Other,
         }
@@ -935,6 +936,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
+        | ErrorTypeDesc::RendersNothing
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4593,6 +4595,10 @@ where
                 "an unknown property that may exist on the inexact object type",
                 loc_of_aloc(loc),
             ),
+            ErrorTypeDesc::RendersNothing => friendly::hardcoded_string_desc_ref(
+                "a value that renders nothing",
+                loc_of_aloc(loc),
+            ),
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4606,7 +4612,8 @@ where
         | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::TupleUnknownElementFromInexact
-        | ErrorTypeDesc::UnknownUnspecifiedProperty => {
+        | ErrorTypeDesc::UnknownUnspecifiedProperty
+        | ErrorTypeDesc::RendersNothing => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4653,6 +4660,9 @@ where
                 "an unknown property that may exist on the inexact object type",
             ))
         }
+        ErrorTypeDesc::RendersNothing => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string("a value that renders nothing"),
+        ),
         ErrorTypeDesc::Unknown => code("?"),
     };
 

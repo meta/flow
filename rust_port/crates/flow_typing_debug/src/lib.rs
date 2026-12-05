@@ -377,6 +377,9 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UnknownUnspecifiedProperty) => {
             format!("{} UnknownUnspecifiedProperty", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::RendersNothing) => {
+            format!("{} RendersNothing", string_of_aloc(None, loc))
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }

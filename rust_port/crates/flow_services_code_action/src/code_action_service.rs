@@ -1453,6 +1453,9 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UnknownUnspecifiedProperty) => {
                         "an unknown property that may exist on the inexact object type".to_string()
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::RendersNothing) => {
+                        "a value that renders nothing".to_string()
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(Elt::Type(ty)))
                         if matches!(ty.as_ref(), Ty::Obj(_)) =>
                     {

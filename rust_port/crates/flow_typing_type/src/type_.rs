@@ -10732,6 +10732,8 @@ pub mod type_or_type_desc {
         TupleUnknownElementFromInexact,
         /// An unknown property on an inexact object type, printed as "an unknown property that may exist on the inexact object type".
         UnknownUnspecifiedProperty,
+        /// A value that renders nothing (`null`, `undefined`, or `false` from `renders?`/`renders*`), printed as "a value that renders nothing".
+        RendersNothing,
         Unknown,
     }
 
@@ -10749,6 +10751,7 @@ pub mod type_or_type_desc {
                     ErrorTypeDesc::TupleUnknownElementFromInexact
                 }
                 Self::UnknownUnspecifiedProperty => ErrorTypeDesc::UnknownUnspecifiedProperty,
+                Self::RendersNothing => ErrorTypeDesc::RendersNothing,
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }

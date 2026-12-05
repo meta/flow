@@ -6581,7 +6581,7 @@ impl<'e> Walker<'e> {
                         self.walk(cx, &array, u)?;
                     }
                     if matches!(uvariant, RendersVariant::RendersNormal) {
-                        let reason = reason.replace_desc(VirtualReasonDesc::RRendersNothing);
+                        let reason = reason.replace_desc(None);
                         for nothing in [
                             DefTInner::NullT,
                             DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal),

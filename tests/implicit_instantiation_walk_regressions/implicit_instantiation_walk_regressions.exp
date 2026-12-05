@@ -1438,8 +1438,41 @@ References:
 
 Error ----------------------------------------------------------------------------------- renders_maybe_and_star.js:20:1
 
-Cannot cast `f(...)` to `renders Content` because a value that renders nothing [1] does not render `Content` [2].
-[incompatible-type]
+Cannot cast `f(...)` to `renders Content` because `false` [1] does not render `Content` [2]. [incompatible-type]
+
+   renders_maybe_and_star.js:20:1
+   20| f(MaybeContent) as renders Content; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   renders_maybe_and_star.js:13:41
+   13| declare const MaybeContent: component() renders? Content;
+                                               ^^^^^^^^^^^^^^^^ [1]
+   renders_maybe_and_star.js:20:20
+   20| f(MaybeContent) as renders Content; // error
+                          ^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- renders_maybe_and_star.js:20:1
+
+Cannot cast `f(...)` to `renders Content` because `null` [1] does not render `Content` [2]. [incompatible-type]
+
+   renders_maybe_and_star.js:20:1
+   20| f(MaybeContent) as renders Content; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   renders_maybe_and_star.js:13:41
+   13| declare const MaybeContent: component() renders? Content;
+                                               ^^^^^^^^^^^^^^^^ [1]
+   renders_maybe_and_star.js:20:20
+   20| f(MaybeContent) as renders Content; // error
+                          ^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- renders_maybe_and_star.js:20:1
+
+Cannot cast `f(...)` to `renders Content` because `undefined` [1] does not render `Content` [2]. [incompatible-type]
 
    renders_maybe_and_star.js:20:1
    20| f(MaybeContent) as renders Content; // error
@@ -1778,4 +1811,4 @@ References:
 
 
 
-Found 96 errors
+Found 98 errors

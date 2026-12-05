@@ -13,7 +13,6 @@ use std::sync::Arc;
 use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EIncompatibleTypesWithUseOpData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -39,6 +38,8 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::type_collector;
+use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
+use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
 
@@ -278,20 +279,15 @@ pub fn rec_renders_to_renders<'cx>(
             },
             CanonicalRendersForm::StructuralRenders {
                 renders_variant,
-                renders_structural_type: _,
+                renders_structural_type: u_structural,
             },
         ) => {
             match renders_variant {
                 RendersVariant::RendersNormal => {
                     let u_type = reconstruct_render_type(reasonu, u);
-                    let reason = reasonl
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RRendersNothing);
-                    let null_t =
-                        Type::new(TypeInner::DefT(reason.dupe(), DefT::new(DefTInner::NullT)));
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &null_t, &u_type)?;
+                    let reason = reasonl.dupe().replace_desc(None);
+                    let null_t = flow_typing_type::type_::null::make(reason.dupe());
                     let void_t = flow_typing_type::type_::void::make(reason.dupe());
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &void_t, &u_type)?;
                     let false_t = Type::new(TypeInner::DefT(
                         reason,
                         DefT::new(DefTInner::SingletonBoolT {
@@ -299,7 +295,64 @@ pub fn rec_renders_to_renders<'cx>(
                             from_annot: false,
                         }),
                     ));
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &false_t, &u_type)?;
+                    if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u_structural) {
+                        FlowJs::rec_flow_t_with_env(
+                            cx,
+                            env,
+                            trace,
+                            use_op.dupe(),
+                            &null_t,
+                            &u_type,
+                        )?;
+                        FlowJs::rec_flow_t_with_env(
+                            cx,
+                            env,
+                            trace,
+                            use_op.dupe(),
+                            &void_t,
+                            &u_type,
+                        )?;
+                        FlowJs::rec_flow_t_with_env(
+                            cx,
+                            env,
+                            trace,
+                            use_op.dupe(),
+                            &false_t,
+                            &u_type,
+                        )?;
+                    } else if !(FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        cx, env, &null_t, &u_type,
+                    )? && FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        cx, env, &void_t, &u_type,
+                    )? && FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        cx, env, &false_t, &u_type,
+                    )?) {
+                        flow_js_utils::add_output_with_env(
+                            cx,
+                            env,
+                            ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
+                                EIncompatibleTypesWithUseOpData {
+                                    lower_loc: reasonl.loc().dupe(),
+                                    lower_def_loc: reasonl
+                                        .annot_loc()
+                                        .unwrap_or_else(|| reasonl.def_loc())
+                                        .dupe(),
+                                    upper_loc: type_util::loc_of_t(u_structural).dupe(),
+                                    upper_def_loc: type_util::ref_loc_of_t(u_structural).dupe(),
+                                    lower_desc: TypeOrTypeDescT::TypeDesc(
+                                        ErrorTypeDesc::RendersNothing,
+                                    ),
+                                    upper_desc: flow_js_utils::type_or_type_desc_for_error(
+                                        u_structural,
+                                    ),
+                                    use_op: frame_renders_compat(use_op.dupe()),
+                                    explanation: None,
+                                    example: None,
+                                    branches: vec![],
+                                },
+                            )),
+                        )?;
+                    }
                 }
                 RendersVariant::RendersMaybe => {}
                 RendersVariant::RendersStar => {}

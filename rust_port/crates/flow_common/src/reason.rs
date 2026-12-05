@@ -291,7 +291,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RThisType,
     RObjectPatternRestProp,
     RArrayPatternRestProp,
-    RRendersNothing,
     RStringLit(FlowSmolStr),
     RFunction(ReasonDescFunction),
     REnum {
@@ -373,7 +372,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RDefaultImportedType(s, u) => RDefaultImportedType(s.dupe(), u.clone()),
             RCode(s) => RCode(s.dupe()),
             ROpaqueType(s) => ROpaqueType(s.dupe()),
-            RRendersNothing => RRendersNothing,
             RObjectPatternRestProp => RObjectPatternRestProp,
             RArrayPatternRestProp => RArrayPatternRestProp,
             RModule(u) => RModule(u.clone()),
@@ -440,7 +438,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(RReactElement { .. } | RRendersNothing) => true,
+            Some(RReactElement { .. }) => true,
             _ => false,
         }
     }
@@ -1127,9 +1125,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Type guards and components
         RComponent(name) => format!("component {}", name.as_str()),
-
-        // Renders
-        RRendersNothing => "a value that renders nothing".to_string(),
     }
 }
 
