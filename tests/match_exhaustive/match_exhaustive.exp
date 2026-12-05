@@ -552,8 +552,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- basic.js:377:3
 
-`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `{foo: _, ...}` to match
-`{foo: 0, ...}` [1]. [match-not-exhaustive]
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `{bar: _, foo: _, ...}` to
+match `{bar: 1, foo: 0, ...}` [1]. [match-not-exhaustive]
 
    basic.js:377:3
    377|   match (x) {} // ERROR
@@ -562,7 +562,7 @@ Error --------------------------------------------------------------------------
 References:
    basic.js:375:20
    375|   declare const x: {foo: 0, ...} & {bar: 1, ...};
-                           ^^^^^^^^^^^^^ [1]
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- basic.js:405:5

@@ -526,7 +526,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- heap.js:193:5
 
-Cannot cast `x` to `string & number` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `x` to `string & number` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    heap.js:193:5
    193|     x as string & number;
@@ -538,24 +538,7 @@ References:
                       ^^^^^^^ [1]
    heap.js:193:10
    193|     x as string & number;
-                 ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- heap.js:193:5
-
-Cannot cast `x` to `string & number` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   heap.js:193:5
-   193|     x as string & number;
-            ^
-
-References:
-   heap.js:191:15
-   191|   function(x: unknown) {
-                      ^^^^^^^ [1]
-   heap.js:193:19
-   193|     x as string & number;
-                          ^^^^^^ [2]
+                 ^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- lex.js:6:3
@@ -791,4 +774,4 @@ References:
 
 
 
-Found 48 errors
+Found 47 errors

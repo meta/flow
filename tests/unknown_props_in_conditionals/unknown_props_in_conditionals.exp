@@ -100,23 +100,19 @@ References:
                                      ^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:38:5
+Error ---------------------------------------------------------------------------------------------------- test.js:38:27
 
-Cannot get `intersectionOfObjects.thisPropDoesNotExist` because: [incompatible-use]
- - Either property `thisPropDoesNotExist` is missing in `{x: string, ...}` [1].
- - Or property `thisPropDoesNotExist` is missing in `{y: string, ...}` [2].
+Cannot get `intersectionOfObjects.thisPropDoesNotExist` because property `thisPropDoesNotExist` is missing in
+`{x: string, y: string, ...}` [1]. [prop-missing]
 
-   test.js:38:5
+   test.js:38:27
    38| if (intersectionOfObjects.thisPropDoesNotExist) {} // Error
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                 ^^^^^^^^^^^^^^^^^^^^
 
 References:
    test.js:10:38
    10| declare const intersectionOfObjects: { x: string, ... } & { y: string, ... };
-                                            ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:10:59
-   10| declare const intersectionOfObjects: { x: string, ... } & { y: string, ... };
-                                                                 ^^^^^^^^^^^^^^^^^^ [2]
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:43:13

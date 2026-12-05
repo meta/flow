@@ -49,9 +49,13 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ test_obj.js:29:12
 
-Cannot assign `c` to `e` because: [incompatible-type]
- - Either in the indexer property: `number` [1] is incompatible with `string` [2].
- - Or in the indexer property: `number` [3] is incompatible with `string` [2].
+Cannot assign `c` to `e` because in the indexer property: `number` [1] is not exactly the same as `string` [2].
+[incompatible-type]
+
+The above-mentioned two types must be the same because the indexer is invariantly typed. To fix the error,
+- Either make `{[string]: number}` [3] and `E` [4] exactly the same
+- Or make the indexer in `E` [5] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test_obj.js:29:12
    29| var e: E = c; // error
@@ -64,9 +68,15 @@ References:
    test_obj.js:28:27
    28| type E = { [key: string]: string };
                                  ^^^^^^ [2]
-   lib/lib.js:33:55
+   lib/lib.js:33:10
    33| type C = { [key: string]: number } & { [key: string]: number };
-                                                             ^^^^^^ [3]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   test_obj.js:28:10
+   28| type E = { [key: string]: string };
+                ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   test_obj.js:29:8
+   29| var e: E = c; // error
+              ^ [5]
 
 
 

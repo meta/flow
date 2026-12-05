@@ -241,36 +241,21 @@ References:
 Found 1 error
 
 === block 21 ===
-Error ------------------------------------------------------------------------------ -:9:33
+Error ------------------------------------------------------------------------------ -:8:20
 
-Cannot assign object literal to `fooBarFail` because property `bar` is extra in object literal [1] but missing in
-`FooT` [2]. Exact objects do not accept extra props. [incompatible-type]
+Cannot normalize this intersection because property `foo` is missing in exact object `BarT` [1]. [invalid-exact]
 
-   -:9:33
-   9| const fooBarFail: FooBarFailT = {foo: '123', bar: 12}; // Error!
-                                      ^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
    -:8:20
-   8| type FooBarFailT = FooT & BarT;
-                         ^^^^ [2]
-
-Error ------------------------------------------------------------------------------ -:9:33
-
-Cannot assign object literal to `fooBarFail` because property `foo` is extra in object literal [1] but missing in
-`BarT` [2]. Exact objects do not accept extra props. [incompatible-type]
-
-   -:9:33
-   9| const fooBarFail: FooBarFailT = {foo: '123', bar: 12}; // Error!
-                                      ^^^^^^^^^^^^^^^^^^^^^ [1]
+   8| type FooBarFailT = FooT & BarT; // Error!
+                         ^^^^^^^^^^^
 
 References:
    -:8:27
-   8| type FooBarFailT = FooT & BarT;
-                                ^^^^ [2]
+   8| type FooBarFailT = FooT & BarT; // Error!
+                                ^^^^ [1]
 
 
-Found 2 errors
+Found 1 error
 
 === block 22 ===
 No errors!

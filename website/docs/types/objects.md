@@ -286,8 +286,7 @@ type BarT = {bar: number};
 type FooBarT = {...FooT, ...BarT};
 const fooBar: FooBarT = {foo: '123', bar: 12}; // Works!
 
-type FooBarFailT = FooT & BarT;
-const fooBarFail: FooBarFailT = {foo: '123', bar: 12}; // Error!
+type FooBarFailT = FooT & BarT; // Error!
 ```
 
 ## Object type spread

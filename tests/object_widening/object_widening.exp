@@ -37,32 +37,17 @@ References:
 
 Error --------------------------------------------------------------------------------------------- intersection.js:5:24
 
-Cannot assign object literal to `i` because property `bar` is missing in object literal [1] but exists in
-`OtherProps` [2]. [incompatible-type]
+Cannot assign object literal to `i` because properties `bar` and `foo` are missing in object literal [1] but exist in
+`{bar: number, foo: number, ...}` [2]. [incompatible-type]
 
    intersection.js:5:24
    5| const i: Intersected = {...null}; // error, missing foo and bar
                              ^^^^^^^^^ [1]
 
 References:
-   intersection.js:4:28
-   4| type Intersected = Props & OtherProps;
-                                 ^^^^^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------- intersection.js:5:24
-
-Cannot assign object literal to `i` because property `foo` is missing in object literal [1] but exists in `Props` [2].
-[incompatible-type]
-
-   intersection.js:5:24
+   intersection.js:5:10
    5| const i: Intersected = {...null}; // error, missing foo and bar
-                             ^^^^^^^^^ [1]
-
-References:
-   intersection.js:4:20
-   4| type Intersected = Props & OtherProps;
-                         ^^^^^ [2]
+               ^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- let_var_widen_with_spread.js:12:6
@@ -810,4 +795,4 @@ References:
 
 
 
-Found 47 errors
+Found 46 errors

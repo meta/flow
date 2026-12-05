@@ -541,7 +541,7 @@ Mutating this prototype is unsupported. [cannot-write]
 
 Error --------------------------------------------------------------------------------------------------- setter.js:20:1
 
-Mutating this prototype is unsupported. [incompatible-use]
+Mutating this prototype is unsupported. [cannot-write]
 
    20| i.__proto__ = {}; // error
        ^^^^^^^^^^^

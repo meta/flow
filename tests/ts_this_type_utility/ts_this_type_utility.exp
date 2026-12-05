@@ -26,7 +26,7 @@ exists in `{size: number, tag: "box"}` [2]. [incompatible-type]
 References:
    decls.d.ts:37:8
    37|   arg: { tag: "box"; size: number } & ThisType<unknown>,
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------- consume.ts:52:16

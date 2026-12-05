@@ -3302,10 +3302,10 @@ module.exports = suite(
               activeSignature: 0,
               signatures: [
                 {
-                  label: 'foo: boolean & string',
+                  label: 'foo: number & boolean & (undefined | string)',
                   parameters: [
                     {
-                      label: 'foo: boolean & string',
+                      label: 'foo: number & boolean & (undefined | string)',
                     },
                   ],
                 },
@@ -3342,10 +3342,10 @@ module.exports = suite(
                   ],
                 },
                 {
-                  label: 'foo: boolean & string',
+                  label: 'foo: boolean & (undefined | string)',
                   parameters: [
                     {
-                      label: 'foo: boolean & string',
+                      label: 'foo: boolean & (undefined | string)',
                     },
                   ],
                 },

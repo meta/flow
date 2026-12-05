@@ -76,6 +76,15 @@ References:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------- export_values.js:32:10
+
+Cannot use type inspection on `string extends string ? {...} : {...}` [1] in an export position. Please provide an
+(alternative) annotation for type inspection [1]. [invalid-exported-annotation]
+
+   32|   [K in (string extends string ? {...} : {...}) & string]: number,
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------- export_values.js:34:54
 
 Cannot get `conditionalFirst.abc` because property `abc` is missing in
@@ -105,6 +114,15 @@ Cannot use type inspection on `string extends string ? {...} : {...}` [1] in an 
 
 References:
    export_values.js:36:19
+   36|   [K in string & (string extends string ? {...} : {...})]: number,
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- export_values.js:36:19
+
+Cannot use type inspection on `string extends string ? {...} : {...}` [1] in an export position. Please provide an
+(alternative) annotation for type inspection [1]. [invalid-exported-annotation]
+
    36|   [K in string & (string extends string ? {...} : {...})]: number,
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
@@ -144,7 +162,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------- export_values.js:54:48
 
-Cannot get `sharedMembers.zz` because property `zz` is missing in `{[Shared2]: number}` [1]. [prop-missing]
+Cannot get `sharedMembers.zz` because property `zz` is missing in `{[(Shared1 | Other1) & {...}]: number}` [1].
+[prop-missing]
 
    export_values.js:54:48
    54| export const sharedMembersProp = sharedMembers.zz;
@@ -156,12 +175,12 @@ References:
                                     ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- export_values.js:57:25
+Error ------------------------------------------------------------------------------------------- export_values.js:57:18
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
    57| type SelfKeyed = {[K in keyof SelfKeyed & string]: number};
-                               ^^^^^^^^^^^^^^^
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- import_values.js:15:1
@@ -355,4 +374,4 @@ References:
 
 
 
-Found 22 errors
+Found 24 errors

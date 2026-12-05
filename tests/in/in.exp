@@ -234,6 +234,23 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:102:5
 
+Cannot cast `x` to `empty` because `{a: 0, xxx: void, ...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   refinement.js:102:5
+   102|     x as empty; // ERROR
+            ^
+
+References:
+   refinement.js:100:20
+   100|   declare const x: {a: 0, ...} & {xxx: void, ...} | {a: 1};
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   refinement.js:102:10
+   102|     x as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- refinement.js:102:5
+
 Cannot cast `x` to `empty` because `{a: 1}` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    refinement.js:102:5
@@ -247,28 +264,6 @@ References:
    refinement.js:102:10
    102|     x as empty; // ERROR
                  ^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- refinement.js:102:5
-
-Cannot cast `x` to `empty` because: [incompatible-type]
- - Either `{a: 0, ...}` [1] is incompatible with `empty` [2].
- - Or `{xxx: void, ...}` [3] is incompatible with `empty` [2].
-
-   refinement.js:102:5
-   102|     x as empty; // ERROR
-            ^
-
-References:
-   refinement.js:100:20
-   100|   declare const x: {a: 0, ...} & {xxx: void, ...} | {a: 1};
-                           ^^^^^^^^^^^ [1]
-   refinement.js:102:10
-   102|     x as empty; // ERROR
-                 ^^^^^ [2]
-   refinement.js:100:34
-   100|   declare const x: {a: 0, ...} & {xxx: void, ...} | {a: 1};
-                                         ^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:113:5

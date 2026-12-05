@@ -5,8 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-//! Normalization of intersection annotations, gated by
-//! `experimental.normalize_intersections`.
+//! Normalization of intersection annotations.
 //!
 //! An intersection annotation without free type params is wrapped in an `EvalT`
 //! with `Destructor::NormalizeIntersection`. Evaluating it replaces the
@@ -234,7 +233,7 @@ fn concretize_members<'cx, E>(
 /// the plain `IntersectionT`, so instantiations of a generic alias such as
 /// `type G<T> = T & {...}` are never normalized either.
 fn should_normalize<'cx>(cx: &mut Context<'cx>, intersection: &Type) -> bool {
-    cx.normalize_intersections() && type_subst::free_var_finder(cx, None, intersection).is_empty()
+    type_subst::free_var_finder(cx, None, intersection).is_empty()
 }
 
 /// Signature merging defers evaluation until the imported members resolve.

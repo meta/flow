@@ -622,24 +622,20 @@ References:
 
 Error --------------------------------------------------------------------------------------------- intersection.js:17:3
 
-Cannot cast `x` to `X & {readonly c: number, ...}` because: [incompatible-type]
- - Either property `c` is missing in `{readonly a: number, ...}` [1] but exists in `{readonly c: number, ...}` [2].
- - Or property `c` is missing in `{readonly b: string, ...}` [3] but exists in `{readonly c: number, ...}` [2].
+Cannot cast `x` to `X & {readonly c: number, ...}` because property `c` is missing in
+`{readonly a: number, readonly b: string, ...}` [1] but exists in `{readonly c: number, ...}` [2]. [incompatible-type]
 
    intersection.js:17:3
    17|   x as X & {readonly c: number, ...}; // nope
          ^
 
 References:
-   intersection.js:15:23
+   intersection.js:15:81
    15| function f2<X extends {readonly a: number, ...} & {readonly b: string, ...}>(x: X) {
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                                                                       ^ [1]
    intersection.js:17:12
    17|   x as X & {readonly c: number, ...}; // nope
                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   intersection.js:15:51
-   15| function f2<X extends {readonly a: number, ...} & {readonly b: string, ...}>(x: X) {
-                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:15:3

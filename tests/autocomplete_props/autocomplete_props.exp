@@ -40,7 +40,7 @@ Flags: --pretty
 
 file_1.js:80:27
 Flags: --pretty
-{"result":[{"name":"x","type":"string & number"}]}
+{"result":[{"name":"x","type":"number & string"}]}
 
 file_1.js:98:12
 Flags: --pretty

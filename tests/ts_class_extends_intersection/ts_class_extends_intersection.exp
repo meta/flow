@@ -520,9 +520,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- local.js:38:7
 
-Cannot extend `{a: number, ...} & {b: string, ...}` [1] with `FromNotCtor` [2] because: [incompatible-type]
- - Either `{a: number, ...}` [3] is not a polymorphic type.
- - Or `{b: string, ...}` [4] is not a polymorphic type.
+Cannot extend `{a: number, b: string, ...}` [1] with `FromNotCtor` [2] because `{a: number, b: string, ...}` [1] is not
+inheritable. [incompatible-use]
 
    local.js:38:7
    38| class FromNotCtor extends NotCtor {} // error: no construct signature
@@ -532,12 +531,6 @@ References:
    local.js:38:27
    38| class FromNotCtor extends NotCtor {} // error: no construct signature
                                  ^^^^^^^ [1]
-   local.js:37:24
-   37| declare const NotCtor: {a: number, ...} & {b: string, ...};
-                              ^^^^^^^^^^^^^^^^ [3]
-   local.js:37:43
-   37| declare const NotCtor: {a: number, ...} & {b: string, ...};
-                                                 ^^^^^^^^^^^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------------- local.js:45:7

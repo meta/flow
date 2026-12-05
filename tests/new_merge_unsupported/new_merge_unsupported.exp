@@ -210,8 +210,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:14:19
 
-Cannot use property `f` on `T` [1] in an export position. Please provide an (alternative) annotation for property
-`f` [2]. [invalid-exported-annotation]
+Cannot use property `f` on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation
+for property `f` [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:14:19
    14| export const x2 = t.f;
@@ -247,8 +247,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:17:19
 
-Cannot use computed property on `T` [1] in an export position. Please provide an (alternative) annotation for computed
-property [2]. [invalid-exported-annotation]
+Cannot use computed property on `typeof C & typeof D` [1] in an export position. Please provide an (alternative)
+annotation for computed property [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:17:19
    17| export const x3 = t['' as string];
@@ -277,8 +277,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:32:39
 
-Cannot use prototype on `T` [1] in an export position. Please provide an (alternative) annotation for prototype [2].
-[invalid-exported-annotation]
+Cannot use prototype on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
+prototype [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:32:39
    32| declare export const x8: { __proto__: T };
@@ -292,8 +292,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:35:32
 
-Cannot use mixins on `T` [1] in an export position. Please provide an (alternative) annotation for mixins [2].
-[invalid-exported-annotation]
+Cannot use mixins on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
+mixins [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:35:32
    35| declare export class x9 mixins t {}
@@ -337,8 +337,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:44:20
 
-Cannot use `$KeyMirror` on `S` [1] in an export position. Please provide an (alternative) annotation for
-`$KeyMirror` [2]. [invalid-exported-annotation]
+Cannot use `$KeyMirror` on `{(): void, f: any, ...} & {g: any, ...}` [1] in an export position. Please provide an
+(alternative) annotation for `$KeyMirror` [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:44:20
    44| declare const y12: $KeyMirror<S>;
@@ -352,8 +352,8 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:48:20
 
-Cannot use key set on `T` [1] in an export position. Please provide an (alternative) annotation for key set [2].
-[invalid-exported-annotation]
+Cannot use key set on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
+key set [2]. [invalid-exported-annotation]
 
    ops_on_intersection.js:48:20
    48| declare const y13: keyof T;

@@ -2,7 +2,7 @@
 Error ------------------------------------------------------------------------ -:21:6
 
 Cannot call `func` with object literal bound to `value` because property `serialize` is missing in object literal [1]
-but exists in `{serialize(this: Serializable): string, ...}` [2]. [incompatible-type]
+but exists in `{length: number, serialize(this: Serializable): string, ...}` [2]. [incompatible-type]
 
    -:21:6
    21| func({length: 3}); // Error! Doesn't implement both interfaces
@@ -11,7 +11,7 @@ but exists in `{serialize(this: Serializable): string, ...}` [2]. [incompatible-
 References:
    -:10:22
    10| function func(value: Serializable & HasLength) {
-                            ^^^^^^^^^^^^ [2]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Found 1 error
@@ -54,18 +54,18 @@ No errors!
 === block 8 ===
 Error ------------------------------------------------------------------------ -:8:24
 
-Cannot assign `both.prop` to `prop2` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
+Cannot assign `both.prop` to `prop2` because `"hello"` [1] is incompatible with `"world"` [2]. [incompatible-type]
 
    -:8:24
-   8| const prop2: boolean = both.prop; // Error!
+   8| const prop2: 'world' = both.prop; // Error!
                              ^^^^^^^^^
 
 References:
-   -:2:19
-   2| type One = {prop: number, ...};
-                        ^^^^^^ [1]
+   -:5:21
+   5| declare const both: One & Two;
+                          ^^^^^^^^^ [1]
    -:8:14
-   8| const prop2: boolean = both.prop; // Error!
+   8| const prop2: 'world' = both.prop; // Error!
                    ^^^^^^^ [2]
 
 
@@ -77,68 +77,65 @@ No errors!
 === block 10 ===
 Error ------------------------------------------------------------------------- -:6:6
 
-Cannot call `func` with `3.14` bound to `value` because `3.14` [1] is incompatible with `string` [2].
-[incompatible-type]
+Cannot call `func` with `3.14` bound to `value` because `3.14` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    -:6:6
    6| func(3.14); // Error!
            ^^^^ [1]
 
 References:
-   -:2:33
-   2| type NumberAndString = number & string;
-                                      ^^^^^^ [2]
+   -:4:22
+   4| function func(value: NumberAndString) { /* ... */ }
+                           ^^^^^^^^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------- -:7:6
 
-Cannot call `func` with `'hi'` bound to `value` because `"hi"` [1] is incompatible with `number` [2].
-[incompatible-type]
+Cannot call `func` with `'hi'` bound to `value` because `"hi"` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    -:7:6
    7| func('hi'); // Error!
            ^^^^ [1]
 
 References:
-   -:2:24
-   2| type NumberAndString = number & string;
-                             ^^^^^^ [2]
+   -:4:22
+   4| function func(value: NumberAndString) { /* ... */ }
+                           ^^^^^^^^^^^^^^^ [2]
 
 
 Found 2 errors
 
 === block 11 ===
-Error ------------------------------------------------------------------------- -:4:6
+Error ------------------------------------------------------------------------ -:2:20
 
-Cannot call `func` with object literal bound to `obj` because property `a` is extra in object literal [1] but missing in
-`{b: string}` [2]. Exact objects do not accept extra props. [incompatible-type]
+Cannot normalize this intersection because property `a` is missing in exact object `{b: string}` [1]. [invalid-exact]
 
-   -:4:6
-   4| func({a: 1}); // Error!
-           ^^^^^^ [1]
+   -:2:20
+   2| function func(obj: {a: number} & {b: string}) { /* ... */ } // Error!
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    -:2:34
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                                       ^^^^^^^^^^^ [2]
+   2| function func(obj: {a: number} & {b: string}) { /* ... */ } // Error!
+                                       ^^^^^^^^^^^ [1]
 
 Error ------------------------------------------------------------------------- -:4:6
 
 Cannot call `func` with object literal bound to `obj` because property `b` is missing in object literal [1] but exists
-in `{b: string}` [2]. [incompatible-type]
+in `{a: number, b: string}` [2]. [incompatible-type]
 
    -:4:6
    4| func({a: 1}); // Error!
            ^^^^^^ [1]
 
 References:
-   -:2:34
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                                       ^^^^^^^^^^^ [2]
+   -:2:20
+   2| function func(obj: {a: number} & {b: string}) { /* ... */ } // Error!
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 Error ------------------------------------------------------------------------- -:5:6
 
 Cannot call `func` with object literal bound to `obj` because property `a` is missing in object literal [1] but exists
-in `{a: number}` [2]. [incompatible-type]
+in `{a: number, b: string}` [2]. [incompatible-type]
 
    -:5:6
    5| func({b: 'hi'}); // Error!
@@ -146,50 +143,8 @@ in `{a: number}` [2]. [incompatible-type]
 
 References:
    -:2:20
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                         ^^^^^^^^^^^ [2]
-
-Error ------------------------------------------------------------------------- -:5:6
-
-Cannot call `func` with object literal bound to `obj` because property `b` is extra in object literal [1] but missing in
-`{a: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
-
-   -:5:6
-   5| func({b: 'hi'}); // Error!
-           ^^^^^^^^^ [1]
-
-References:
-   -:2:20
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                         ^^^^^^^^^^^ [2]
-
-Error ------------------------------------------------------------------------- -:6:6
-
-Cannot call `func` with object literal bound to `obj` because property `a` is extra in object literal [1] but missing in
-`{b: string}` [2]. Exact objects do not accept extra props. [incompatible-type]
-
-   -:6:6
-   6| func({a: 1, b: 'hi'}); // Error!
-           ^^^^^^^^^^^^^^^ [1]
-
-References:
-   -:2:34
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                                       ^^^^^^^^^^^ [2]
-
-Error ------------------------------------------------------------------------- -:6:6
-
-Cannot call `func` with object literal bound to `obj` because property `b` is extra in object literal [1] but missing in
-`{a: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
-
-   -:6:6
-   6| func({a: 1, b: 'hi'}); // Error!
-           ^^^^^^^^^^^^^^^ [1]
-
-References:
-   -:2:20
-   2| function func(obj: {a: number} & {b: string}) { /* ... */ }
-                         ^^^^^^^^^^^ [2]
+   2| function func(obj: {a: number} & {b: string}) { /* ... */ } // Error!
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Found 6 errors
+Found 3 errors

@@ -184,53 +184,27 @@ Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-objec
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- intersection.js:5:15
-
-Incorrect arguments passed to `Object.assign` because: [incompatible-use]
- - Either incorrect arguments passed to `Object.assign` because property `bar` is missing in `{foo: string, ...}` [1].
- - Or incorrect arguments passed to `Object.assign` because property `foo` is missing in `{bar: number, ...}` [2].
-
-   intersection.js:5:15
-   5| Object.assign(inter1, {foo: '', bar: 3}); // error: should be ok
-                    ^^^^^^
-
-References:
-   intersection.js:1:23
-   1| declare const inter1: {foo: string, ...} & {bar: number, ...};
-                            ^^^^^^^^^^^^^^^^^^ [1]
-   intersection.js:1:44
-   1| declare const inter1: {foo: string, ...} & {bar: number, ...};
-                                                 ^^^^^^^^^^^^^^^^^^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------- intersection.js:5:1
 
 Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-object-assign]
 
-   5| Object.assign(inter1, {foo: '', bar: 3}); // error: should be ok
+   5| Object.assign(inter1, {foo: '', bar: 3}); // ok
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- intersection.js:6:15
+Error --------------------------------------------------------------------------------------------- intersection.js:6:29
 
-Incorrect arguments passed to `Object.assign` because: [incompatible-use]
- - Either incorrect arguments passed to `Object.assign` because `number` [1] is incompatible with `string` [2].
- - Or incorrect arguments passed to `Object.assign` because property `foo` is missing in `{bar: number, ...}` [3].
+Incorrect arguments passed to `Object.assign` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
 
-   intersection.js:6:15
-   6| Object.assign(inter1, {foo: 3});; // error
-                    ^^^^^^
-
-References:
    intersection.js:6:29
    6| Object.assign(inter1, {foo: 3});; // error
                                   ^ [1]
+
+References:
    intersection.js:1:29
    1| declare const inter1: {foo: string, ...} & {bar: number, ...};
                                   ^^^^^^ [2]
-   intersection.js:1:44
-   1| declare const inter1: {foo: string, ...} & {bar: number, ...};
-                                                 ^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- intersection.js:6:1
@@ -241,26 +215,19 @@ Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-objec
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- intersection.js:7:15
+Error --------------------------------------------------------------------------------------------- intersection.js:7:29
 
-Incorrect arguments passed to `Object.assign` because: [incompatible-use]
- - Either incorrect arguments passed to `Object.assign` because property `bar` is missing in `{foo: string, ...}` [1].
- - Or incorrect arguments passed to `Object.assign` because `string` [2] is incompatible with `number` [3].
+Incorrect arguments passed to `Object.assign` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
 
-   intersection.js:7:15
-   7| Object.assign(inter1, {bar: ''});; // error
-                    ^^^^^^
-
-References:
-   intersection.js:1:23
-   1| declare const inter1: {foo: string, ...} & {bar: number, ...};
-                            ^^^^^^^^^^^^^^^^^^ [1]
    intersection.js:7:29
    7| Object.assign(inter1, {bar: ''});; // error
-                                  ^^ [2]
+                                  ^^ [1]
+
+References:
    intersection.js:1:50
    1| declare const inter1: {foo: string, ...} & {bar: number, ...};
-                                                       ^^^^^^ [3]
+                                                       ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- intersection.js:7:1
@@ -584,4 +551,4 @@ Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-objec
 
 
 
-Found 40 errors
+Found 39 errors

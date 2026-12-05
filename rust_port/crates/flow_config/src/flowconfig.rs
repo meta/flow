@@ -221,7 +221,6 @@ pub mod opts {
         pub node_resolver_allow_root_relative: bool,
         pub node_resolver_dirnames: Vec<String>,
         pub node_resolver_root_relative_dirnames: Vec<(Option<String>, String)>,
-        pub normalize_intersections: bool,
         pub oxc_type_feature_parser_rules: bool,
         pub package_boundary: bool,
         pub pattern_matching: Option<bool>,
@@ -363,7 +362,6 @@ pub mod opts {
             node_resolver_allow_root_relative: false,
             node_resolver_dirnames: vec!["node_modules".to_owned()],
             node_resolver_root_relative_dirnames: vec![(None, String::new())],
-            normalize_intersections: false,
             oxc_type_feature_parser_rules: false,
             package_boundary: false,
             pattern_matching: None,
@@ -2148,14 +2146,7 @@ pub mod opts {
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
             ("experimental.normalize_intersections", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.normalize_intersections = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             (
                 "experimental.oxc_type_feature_parser_rules",

@@ -174,22 +174,20 @@ const value: Both = {
 };
 ```
 
-When you have properties that overlap by having the same name, Flow follows the same
-strategy as with overloaded functions: it will return the type of the first property
-that matches this name.
+When you have properties that overlap by having the same name, Flow intersects their
+property types.
 
-For example, if you merge two inexact objects with a property named `prop`, first with a
-type of `number` and second with a type of `boolean`, accessing `prop` will return
-`number`.
+For example, if you merge two inexact objects with a property named `prop`, one with a
+type of `string` and the other with `'hello'`, accessing `prop` will have type `'hello'`.
 
 ```js flow-check
-type One = {prop: number, ...};
-type Two = {prop: boolean, ...};
+type One = {prop: string, ...};
+type Two = {prop: 'hello', ...};
 
 declare const both: One & Two;
 
-const prop1: number = both.prop; // Works
-const prop2: boolean = both.prop; // Error!
+const prop1: 'hello' = both.prop; // Works
+const prop2: 'world' = both.prop; // Error!
 ```
 
 To combine exact object types, you should use [object type spread](./objects.md#object-type-spread) instead:
@@ -242,11 +240,10 @@ An accidental way to create an impossible type is to create an intersection of
 [exact object types](./objects.md#exact-and-inexact-object-types). For example:
 
 ```js flow-check
-function func(obj: {a: number} & {b: string}) { /* ... */ }
+function func(obj: {a: number} & {b: string}) { /* ... */ } // Error!
 
 func({a: 1}); // Error!
 func({b: 'hi'}); // Error!
-func({a: 1, b: 'hi'}); // Error!
 ```
 
 It's not possible for an object to have exactly the property `a` and no other

@@ -487,7 +487,7 @@ Error ------------------------------------------------------------- trivially_re
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
    3| type T3 = T3 & string; // error: cyclic
-                ^^
+                ^^^^^^^^^^^
 
 
 
