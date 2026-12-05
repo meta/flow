@@ -56,15 +56,17 @@ tslib_patched_file!(LIB_ES2019_ARRAY_D_TS, "lib.es2019.array");
 tslib_patched_file!(LIB_ES2019_OBJECT_D_TS, "lib.es2019.object");
 tslib_patched_file!(LIB_ES2020_PROMISE_D_TS, "lib.es2020.promise");
 tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
-tslib_patched_file!(LIB_ESNEXT_COLLECTION_D_TS, "lib.esnext.collection");
 
 /// The embedded flowlib file contents as (filename, contents) pairs, in the order the libraries are
 /// merged: Flow's fallback overloads, then the TypeScript libraries in TypeScript's order. A library
 /// merged later overrides the ones before it, and its overloads of a method come first. The
 /// TypeScript module `lib.esnext.iterator.js` is merged with the global augmentations instead.
 ///
-/// Files taken from `tslib/`, verbatim or patched, keep a `.js` name so they are checked as Flow
-/// libdefs: a `.d.ts` partial would make every interface it merges into TS-loose.
+/// Files taken from `tslib/`, verbatim or patched, generally keep a `.js` name so their new
+/// declarations are checked as Flow libdefs. `lib.esnext.collection.d.ts` keeps its `.d.ts` name
+/// so `ReadonlySetLike#has` uses TypeScript's bivariant method checking; interfaces it augments
+/// (`Set`, `ReadonlySet`) keep Flow strictness from their primary declaration in
+/// `lib.es2015.collection.js`.
 pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     vec![
         ("fallbacks.js", FALLBACKS_JS),
@@ -232,8 +234,8 @@ pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|
         ),
         ("lib.esnext.array.js", tslib_contents::LIB_ESNEXT_ARRAY_D_TS),
         (
-            "lib.esnext.collection.js",
-            LIB_ESNEXT_COLLECTION_D_TS.as_str(),
+            "lib.esnext.collection.d.ts",
+            tslib_contents::LIB_ESNEXT_COLLECTION_D_TS,
         ),
         ("lib.esnext.intl.js", tslib_contents::LIB_ESNEXT_INTL_D_TS),
         (
@@ -371,10 +373,6 @@ mod tests {
                 tslib_contents::LIB_ES2020_PROMISE_D_TS,
             ),
             (&*LIB_ES5_D_TS, tslib_contents::LIB_ES5_D_TS),
-            (
-                &*LIB_ESNEXT_COLLECTION_D_TS,
-                tslib_contents::LIB_ESNEXT_COLLECTION_D_TS,
-            ),
         ] {
             assert_ne!(patched, original, "a patch should change its library");
         }

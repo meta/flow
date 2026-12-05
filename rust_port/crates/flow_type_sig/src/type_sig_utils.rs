@@ -63,16 +63,19 @@ fn parse_libs<'arena: 'ast, 'ast>(
     let mut tbls = parse::Tables::new(arenas, TypeStrictnessKind::Flow);
     // The first binding of a name wins, so the libraries come from the one merged last to the
     // one merged first. Global augmentations are merged after them.
-    tbls.set_lib_merge_order(
-        ordered_asts
-            .iter()
-            .rev()
-            .map(|(ast, _)| ast)
-            .chain(global_augmentation_asts.iter().map(|(ast, _, _)| ast))
-            .enumerate()
-            .filter_map(|(position, ast)| ast.loc.source.dupe().map(|file| (file, position)))
-            .collect(),
-    );
+    let mut lib_merge_order = BTreeMap::new();
+    for (position, ast) in ordered_asts
+        .iter()
+        .rev()
+        .map(|(ast, _)| ast)
+        .chain(global_augmentation_asts.iter().map(|(ast, _, _)| ast))
+        .enumerate()
+    {
+        if let Some(file) = ast.loc.source.dupe() {
+            lib_merge_order.entry(file).or_insert(position);
+        }
+    }
+    tbls.set_lib_merge_order(lib_merge_order);
     for (ast, strictness_kind) in ordered_asts {
         tbls.set_strictness_kind(*strictness_kind);
         // For builtins, each lib file is parsed separately into an unresolved global

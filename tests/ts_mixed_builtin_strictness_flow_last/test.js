@@ -27,6 +27,8 @@ FlowNs as {v: number | string, ...}; // ERROR: read-only in Flow.
 // take the joined language, TypeScript.
 declare var mergedIface: MergedIface;
 mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
+declare var mergedBox: MergedBox<number>;
+mergedBox as MergedBox<number | string>; // OK: primary declaration in b_ts.d.ts is TypeScript (covariant).
 over as {f: number | string, ...}; // OK
 
 // An override of a static method follows the file that declares the method.

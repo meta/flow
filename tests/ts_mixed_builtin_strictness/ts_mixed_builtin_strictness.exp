@@ -165,31 +165,52 @@ References:
                           ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:41:22
+Error ----------------------------------------------------------------------------------------------------- test.js:33:1
+
+Cannot cast `mergedBox` to `MergedBox<number | string>` because in type argument `T` [1]: `string` [2] is incompatible
+with `number` [3]. [incompatible-type]
+
+   test.js:33:1
+   33| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
+       ^^^^^^^^^
+
+References:
+   b_ts.d.ts:59:21
+   59| interface MergedBox<T> {
+                           ^ [1]
+   test.js:33:33
+   33| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
+                                       ^^^^^^ [2]
+   test.js:32:34
+   32| declare var mergedBox: MergedBox<number>;
+                                        ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:43:22
 
 Cannot extend `FlowBuiltinNode` [1] with `FlowBuiltinSubNode` [2] because in property `clone` > the first parameter:
 `FlowBuiltinSubNode` [3] is incompatible with `unknown` [4]. [incompatible-type]
 
-   test.js:41:22
-   41|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
+   test.js:43:22
+   43|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
                             ^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   test.js:40:34
-   40| class FlowBuiltinSubNode extends FlowBuiltinNode {
+   test.js:42:34
+   42| class FlowBuiltinSubNode extends FlowBuiltinNode {
                                         ^^^^^^^^^^^^^^^ [1]
-   test.js:40:1
+   test.js:42:1
        v-------------------------------------------------
-   40| class FlowBuiltinSubNode extends FlowBuiltinNode {
-   41|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
-   42|     return new FlowBuiltinSubNode();
-   43|   }
-   44| }
+   42| class FlowBuiltinSubNode extends FlowBuiltinNode {
+   43|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
+   44|     return new FlowBuiltinSubNode();
+   45|   }
+   46| }
        ^ [2]
-   a_flow.js:31:22
-   31|   static clone(data: unknown): FlowBuiltinNode;
+   a_flow.js:34:22
+   34|   static clone(data: unknown): FlowBuiltinNode;
                             ^^^^^^^ [4]
 
 
 
-Found 9 errors
+Found 10 errors

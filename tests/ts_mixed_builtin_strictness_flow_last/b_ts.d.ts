@@ -48,6 +48,9 @@ declare var tsIfaceClass: Class<TsIface>;
 interface MergedIface {
   y: string;
 }
+interface MergedBox<T> {
+  extra: string;
+}
 declare function over(x: string): void;
 declare namespace over {
   let f: number;

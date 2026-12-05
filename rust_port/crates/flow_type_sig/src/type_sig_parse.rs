@@ -4180,8 +4180,27 @@ pub(crate) mod scope {
     // overlapping fields; overlapping methods build an overload chain. Type
     // mismatches between merged-in fields and class fields are caught later by
     // post-inference unification (see Context.interface_merge_unify_tasks).
+    fn merge_lib_strictness_kind<'arena, 'ast>(
+        tbls: &Tables<'arena, 'ast>,
+        old_id_loc: &LocNode<'arena>,
+        new_id_loc: &LocNode<'arena>,
+        old_sk: TypeStrictnessKind,
+        new_sk: TypeStrictnessKind,
+    ) -> TypeStrictnessKind {
+        match (
+            tbls.lib_merge_position(old_id_loc),
+            tbls.lib_merge_position(new_id_loc),
+        ) {
+            (Some(old_pos), Some(new_pos)) if old_pos < new_pos => old_sk,
+            (Some(old_pos), Some(new_pos)) if new_pos < old_pos => new_sk,
+            _ => old_sk.join(new_sk),
+        }
+    }
+
     fn merge_interface_into_declare_class_sig<'arena, 'ast>(
         tbls: &mut Tables<'arena, 'ast>,
+        dc_id_loc: &LocNode<'arena>,
+        iface_id_loc: &LocNode<'arena>,
         dc_sig: &DeclareClassSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         iface_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
         iface_sig: &InterfaceSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
@@ -4233,12 +4252,20 @@ pub(crate) mod scope {
             static_dicts: dc_sig.static_dicts.clone(),
             abstract_: dc_sig.abstract_,
             abstract_props: dc_sig.abstract_props.clone(),
-            strictness_kind: dc_sig.strictness_kind.join(iface_sig.strictness_kind),
+            strictness_kind: merge_lib_strictness_kind(
+                tbls,
+                dc_id_loc,
+                iface_id_loc,
+                dc_sig.strictness_kind,
+                iface_sig.strictness_kind,
+            ),
         }
     }
 
     fn merge_interface_sigs<'arena, 'ast>(
         tbls: &mut Tables<'arena, 'ast>,
+        old_id_loc: &LocNode<'arena>,
+        new_id_loc: &LocNode<'arena>,
         old_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
         new_tparams: &TParams<LocNode<'arena>, Parsed<'arena, 'ast>>,
         old_sig: &InterfaceSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
@@ -4295,6 +4322,14 @@ pub(crate) mod scope {
         // defensive correctness anyway.
         let abstract_ = old_sig.abstract_ || new_sig.abstract_;
 
+        let strictness_kind = merge_lib_strictness_kind(
+            tbls,
+            old_id_loc,
+            new_id_loc,
+            old_sig.strictness_kind,
+            new_sig.strictness_kind,
+        );
+
         InterfaceSig {
             extends,
             props,
@@ -4303,7 +4338,7 @@ pub(crate) mod scope {
             constructs,
             dicts,
             abstract_,
-            strictness_kind: old_sig.strictness_kind.join(new_sig.strictness_kind),
+            strictness_kind,
         }
     }
 
@@ -4395,6 +4430,8 @@ pub(crate) mod scope {
                                 let iface_def_local = iface.def.clone();
                                 merge_interface_into_declare_class_sig(
                                     tbls,
+                                    &merge_dc_id_loc,
+                                    &iface.id_loc,
                                     &forced_dc,
                                     &iface.tparams,
                                     &iface_def_local,
@@ -4478,6 +4515,8 @@ pub(crate) mod scope {
                                         ) {
                                             let merged_sig = merge_interface_sigs(
                                                 tbls,
+                                                &old_iface.id_loc,
+                                                &new_iface.id_loc,
                                                 &old_iface.tparams,
                                                 &new_iface.tparams,
                                                 &old_iface.def,
@@ -4688,7 +4727,12 @@ pub(crate) mod scope {
                                         &iface_tp,
                                     ) {
                                         merge_interface_into_declare_class_sig(
-                                            tbls, &forced_dc, &iface_tp, &iface_sig,
+                                            tbls,
+                                            &merge_id_loc,
+                                            &iface_id_loc,
+                                            &forced_dc,
+                                            &iface_tp,
+                                            &iface_sig,
                                         )
                                     } else {
                                         tbls.additional_errors.push(
@@ -6087,6 +6131,8 @@ pub(crate) mod scope {
                         ) {
                             let merged_sig = merge_interface_sigs(
                                 tbls,
+                                &old_iface.id_loc,
+                                &new_iface.id_loc,
                                 &old_iface.tparams,
                                 &new_iface.tparams,
                                 &old_iface.def,
@@ -6229,6 +6275,8 @@ pub(crate) mod scope {
                             let iface_def_local = iface.def.clone();
                             merge_interface_into_declare_class_sig(
                                 tbls,
+                                &merge_dc_id_loc,
+                                &iface.id_loc,
                                 &forced_dc,
                                 &iface.tparams,
                                 &iface_def_local,

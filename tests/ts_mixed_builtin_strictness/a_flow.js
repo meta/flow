@@ -25,6 +25,9 @@ declare namespace FlowNs {
 declare interface MergedIface {
   arr: Array<number>;
 }
+declare interface MergedBox<T> {
+  value: T;
+}
 declare function over(x: number): void;
 
 declare class FlowBuiltinNode {

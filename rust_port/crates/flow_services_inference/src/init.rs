@@ -88,10 +88,16 @@ pub(crate) fn assemble_ordered_lib_inputs(
         );
         OrderedLibInput::discovered(file.dupe())
     };
-    builtin_libs
+    let mut all_builtins: Vec<OrderedLibInput> = builtin_libs
         .into_iter()
         .map(|path| OrderedLibInput::configured(path))
         .chain(builtin_globals.into_iter().map(discovered_global))
+        .collect();
+    all_builtins.sort_by_cached_key(|input| {
+        files::default_lib_position(file_options, &input.file.to_absolute()).unwrap_or(usize::MAX)
+    });
+    all_builtins
+        .into_iter()
         .chain(
             configured_libs
                 .into_iter()

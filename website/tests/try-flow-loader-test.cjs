@@ -104,13 +104,14 @@ function createLoader(missingUrl) {
 test('loads master builtins from the current Flow and TypeScript libraries', async () => {
   const {load, registered, getBuiltins} = createLoader();
   await load();
-  for (const name of [
-    'lib.es2018.asyncgenerator',
-    'lib.es2018.asynciterable',
-    'lib.es2024.object',
-    'lib.esnext.iterator',
+  for (const [name, ext] of [
+    ['lib.es2018.asyncgenerator', 'js'],
+    ['lib.es2018.asynciterable', 'js'],
+    ['lib.es2024.object', 'js'],
+    ['lib.esnext.collection', 'd.ts'],
+    ['lib.esnext.iterator', 'js'],
   ]) {
-    const filename = `/flow/master/flowlib/${name}.js`;
+    const filename = `/flow/master/flowlib/${name}.${ext}`;
     assert.equal(
       registered.get(filename),
       fs.readFileSync(path.join(flowDir, `tslib/${name}.d.ts`), 'utf8'),

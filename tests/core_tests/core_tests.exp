@@ -544,6 +544,73 @@ References:
                                                                      ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- set_methods.js:25:1
+
+Cannot cast `numSet` to `Set<number | string>` because in type argument `T` [1]: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   set_methods.js:25:1
+    25| numSet as Set<number | string>; // error
+        ^^^^^^
+
+References:
+   <BUILTINS>/misc.js:258:15
+   258| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
+   set_methods.js:25:24
+    25| numSet as Set<number | string>; // error
+                               ^^^^^^ [2]
+   set_methods.js:3:27
+     3| declare const numSet: Set<number>;
+                                  ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- set_methods.js:31:1
+
+Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+[incompatible-type]
+
+   set_methods.js:31:1
+    31| inter as Set<string>; // error
+        ^^^^^
+
+References:
+   <BUILTINS>/misc.js:258:15
+   258| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
+   set_methods.js:31:14
+    31| inter as Set<string>; // error
+                     ^^^^^^ [2]
+   set_methods.js:3:27
+     3| declare const numSet: Set<number>;
+                                  ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- set_methods.js:31:1
+
+Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: [incompatible-type]
+ - Either `number` [2] is incompatible with `string` [3].
+ - Or `number` [4] is incompatible with `string` [3].
+
+   set_methods.js:31:1
+    31| inter as Set<string>; // error
+        ^^^^^
+
+References:
+   <BUILTINS>/misc.js:258:15
+   258| interface Set<T> extends ReadonlySet<T> {}
+                      ^ [1]
+   set_methods.js:28:29
+    28| declare const unionSet: Set<number | string>;
+                                    ^^^^^^ [2]
+   set_methods.js:31:14
+    31| inter as Set<string>; // error
+                     ^^^^^^ [3]
+   set_methods.js:3:27
+     3| declare const numSet: Set<number>;
+                                  ^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------------------------- weakref.js:17:23
 
 Cannot call `WeakRef` because in type argument `T`: [incompatible-type]
@@ -657,4 +724,4 @@ References:
 
 
 
-Found 36 errors
+Found 39 errors
