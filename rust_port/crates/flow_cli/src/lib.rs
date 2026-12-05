@@ -32,7 +32,6 @@ mod dump_types_command;
 mod env_builder_debug_command;
 mod extra_commands;
 pub use extra_commands::register_docs_url;
-pub use extra_commands::register_extra_clap_commands;
 pub use extra_commands::register_extra_commands;
 mod find_module_command;
 mod force_recheck_command;
@@ -244,14 +243,6 @@ pub(crate) fn check_entry_point() {
     flow_daemon::check_entry_point();
 }
 
-fn registered_commands() -> Vec<flow_command_spec::Command> {
-    extra_commands::extra_commands()
-}
-
-fn all_commands() -> Vec<flow_command_spec::Command> {
-    registered_commands()
-}
-
 fn clap_commands() -> Vec<ClapCommand> {
     let mut commands = vec![
         agent_helper_command::command(),
@@ -291,18 +282,12 @@ fn clap_commands() -> Vec<ClapCommand> {
         type_of_name_command::command(),
         version_command::command(),
     ];
-    commands.extend(extra_commands::extra_clap_commands());
+    commands.extend(extra_commands::extra_commands());
     commands
 }
 
 fn find_clap_command(subcmd: &str) -> Option<ClapCommand> {
     clap_commands()
-        .into_iter()
-        .find(|command| command.name() == subcmd)
-}
-
-fn find_command(subcmd: &str) -> Option<flow_command_spec::Command> {
-    all_commands()
         .into_iter()
         .find(|command| command.name() == subcmd)
 }
@@ -362,13 +347,6 @@ fn flow_shell_main() {
             command.run(rest);
             return;
         }
-        if let Some(command) = find_command(&subcmd) {
-            flow_event_logger::set_command(Some(command.name().to_string()));
-            let init_id = flow_common_utils::random_id::short_string();
-            flow_event_logger::init_flow_command(&init_id);
-            flow_command_utils::run_command(&command, rest);
-            return;
-        }
     }
 
     let default_command = status_command::default_command(default_command_info());
@@ -424,36 +402,21 @@ pub fn main() {
 }
 
 fn default_command_info() -> Vec<status_command::CommandInfo> {
-    let mut info: Vec<status_command::CommandInfo> = registered_commands()
+    clap_commands()
         .into_iter()
         .filter_map(|command| {
             let name = command.name().to_string();
-            let doc = command.doc().to_string();
-            let visibility = command.visibility().into();
             if name.is_empty() {
                 None
             } else {
                 Some(status_command::CommandInfo {
                     name,
-                    doc,
-                    visibility,
+                    doc: command.doc().to_string(),
+                    visibility: command.visibility(),
                 })
             }
         })
-        .collect();
-    info.extend(clap_commands().into_iter().filter_map(|command| {
-        let name = command.name().to_string();
-        if name.is_empty() {
-            None
-        } else {
-            Some(status_command::CommandInfo {
-                name,
-                doc: command.doc().to_string(),
-                visibility: command.visibility(),
-            })
-        }
-    }));
-    info
+        .collect()
 }
 
 #[cfg(test)]

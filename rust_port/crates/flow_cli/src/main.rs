@@ -36,7 +36,7 @@ fn main() {
 fn main_() {
     #[cfg(fbcode_build)]
     {
-        flow_cli_support::register_extra_clap_commands(|| {
+        flow_cli_support::register_extra_commands(|| {
             vec![
                 flow_facebook_fox_cli::fox_command::command(),
                 flow_facebook_rage::rage_command::command(),

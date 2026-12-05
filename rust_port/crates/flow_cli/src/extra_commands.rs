@@ -9,27 +9,14 @@ use std::sync::OnceLock;
 
 use flow_command_utils::cli::ClapCommand;
 
-static EXTRA_COMMANDS: OnceLock<fn() -> Vec<flow_command_spec::Command>> = OnceLock::new();
+static EXTRA_COMMANDS: OnceLock<fn() -> Vec<ClapCommand>> = OnceLock::new();
 
-pub fn register_extra_commands(f: fn() -> Vec<flow_command_spec::Command>) {
+pub fn register_extra_commands(f: fn() -> Vec<ClapCommand>) {
     EXTRA_COMMANDS.set(f).unwrap();
 }
 
-pub(crate) fn extra_commands() -> Vec<flow_command_spec::Command> {
+pub(crate) fn extra_commands() -> Vec<ClapCommand> {
     match EXTRA_COMMANDS.get() {
-        Some(f) => f(),
-        None => vec![],
-    }
-}
-
-static EXTRA_CLAP_COMMANDS: OnceLock<fn() -> Vec<ClapCommand>> = OnceLock::new();
-
-pub fn register_extra_clap_commands(f: fn() -> Vec<ClapCommand>) {
-    EXTRA_CLAP_COMMANDS.set(f).unwrap();
-}
-
-pub(crate) fn extra_clap_commands() -> Vec<ClapCommand> {
-    match EXTRA_CLAP_COMMANDS.get() {
         Some(f) => f(),
         None => vec![],
     }

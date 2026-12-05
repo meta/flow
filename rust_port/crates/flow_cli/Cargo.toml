@@ -17,7 +17,6 @@ dupe = "0.9.1"
 flow_aloc = { path = "../flow_aloc" }
 flow_analysis = { path = "../flow_analysis" }
 flow_codemods = { path = "../flow_codemods" }
-flow_command_spec = { path = "../flow_command_spec" }
 flow_command_utils = { path = "../flow_command_utils" }
 flow_commands_connect = { path = "../flow_commands_connect" }
 flow_common = { path = "../flow_common" }

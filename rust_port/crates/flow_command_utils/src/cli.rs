@@ -57,26 +57,6 @@ pub enum Visibility {
     Experimental,
 }
 
-impl From<flow_command_spec::Visibility> for Visibility {
-    fn from(value: flow_command_spec::Visibility) -> Self {
-        match value {
-            flow_command_spec::Visibility::Public => Visibility::Public,
-            flow_command_spec::Visibility::Internal => Visibility::Internal,
-            flow_command_spec::Visibility::Experimental => Visibility::Experimental,
-        }
-    }
-}
-
-impl From<Visibility> for flow_command_spec::Visibility {
-    fn from(value: Visibility) -> Self {
-        match value {
-            Visibility::Public => flow_command_spec::Visibility::Public,
-            Visibility::Internal => flow_command_spec::Visibility::Internal,
-            Visibility::Experimental => flow_command_spec::Visibility::Experimental,
-        }
-    }
-}
-
 pub struct ClapCommand {
     name: String,
     doc: String,

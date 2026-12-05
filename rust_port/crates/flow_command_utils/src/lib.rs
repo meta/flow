@@ -19,8 +19,6 @@ use std::process::Command as ProcessCommand;
 use std::process::Stdio;
 use std::sync::Arc;
 
-use flow_command_spec::Command;
-use flow_command_spec::arg_spec;
 use flow_commands_connect::command_connect::ProgressMode;
 use flow_common::options::Format;
 use flow_common::options::LogSaving;
@@ -63,32 +61,6 @@ pub enum UnicodeMode {
 pub fn die_bad_args(msg: &str) -> ! {
     flow_event_logger::init_flow_command_if_needed();
     flow_common_exit::exit(FlowExitStatus::CommandlineUsageError, Some(msg));
-}
-
-pub fn run_command(command: &Command, argv: &[String]) {
-    match flow_command_spec::parse_or_show_help(command, argv) {
-        Ok(Err(_)) => {
-            println!("{}", command.string_of_usage());
-            flow_common_exit::exit(FlowExitStatus::NoError, None);
-        }
-        Ok(Ok(args)) => {
-            apply_from_flag(command, &args);
-            if command.flags().contains_key("--no-cgroup") {
-                maybe_run_in_cgroup(&args);
-            }
-            command.run(&args)
-        }
-        Err(error) => {
-            let is_pretty_or_json_arg =
-                |s: &str| s.starts_with("--pretty") || s.starts_with("--json");
-            if let Some(json_arg) = argv.iter().find(|s| is_pretty_or_json_arg(s)) {
-                let pretty = json_arg.starts_with("--pretty");
-                flow_common_exit::set_json_mode(pretty);
-            }
-            let msg = flow_command_spec::error_message(&error);
-            die_bad_args(&msg);
-        }
-    }
 }
 
 pub fn expand_file_list(
@@ -259,56 +231,12 @@ pub struct JsonFlags {
     pub pretty: bool,
 }
 
-pub fn add_temp_dir_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--temp-dir",
-        &arg_spec::optional(arg_spec::string()),
-        "Directory in which to store temp files (default: FLOW_TEMP_DIR, or /tmp/flow/)",
-        Some("FLOW_TEMP_DIR"),
-    )
-}
-
-pub fn add_lazy_flags(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--lazy",
-        &arg_spec::truthy(),
-        "Only check changed files. Shorthand for `--lazy-mode true`",
-        None,
-    )
-    .flag(
-        "--lazy-mode",
-        &arg_spec::optional(lazy_mode_flag()),
-        "If true, only check changed files",
-        Some("FLOW_LAZY_MODE"),
-    )
-}
-
-pub(crate) fn lazy_mode_flag() -> arg_spec::FlagType<Option<LazyMode>> {
-    arg_spec::enum_flag(vec![
-        ("true", LazyMode::Lazy),
-        ("false", LazyMode::NonLazy),
-        // legacy, deprecated options
-        ("fs", LazyMode::Lazy),
-        ("watchman", LazyMode::WatchmanDeprecated),
-        ("none", LazyMode::NonLazy),
-    ])
-}
-
 pub fn lazy_mode_arg(lazy_mode: LazyMode) -> &'static str {
     match lazy_mode {
         LazyMode::Lazy => "fs",
         LazyMode::NonLazy => "none",
         LazyMode::WatchmanDeprecated => "watchman",
     }
-}
-
-pub fn add_from_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--from",
-        &arg_spec::optional(arg_spec::string()),
-        "Specify who is calling this CLI command (used by logging)",
-        None,
-    )
 }
 
 pub(crate) fn apply_from_value(from: Option<String>) {
@@ -318,16 +246,6 @@ pub(crate) fn apply_from_value(from: Option<String>) {
     };
     flow_event_logger::set_from(from);
     flow_event_logger::set_agent_id(flow_event_logger::agent_invocation_id());
-}
-
-fn apply_from_flag(command: &Command, args: &arg_spec::Values) {
-    if !command.flags().contains_key("--from") {
-        return;
-    }
-    let from = args
-        .get("--from")
-        .and_then(|values| values.first().cloned());
-    apply_from_value(from);
 }
 
 fn default_from_flag() -> Option<String> {
@@ -367,15 +285,6 @@ fn default_from_flag() -> Option<String> {
     }
 }
 
-pub(crate) fn add_quiet_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--quiet",
-        &arg_spec::truthy(),
-        "Suppress output about server startup",
-        None,
-    )
-}
-
 #[derive(Clone, Copy, Debug, Default)]
 pub enum OnMismatchBehavior {
     #[default]
@@ -383,41 +292,6 @@ pub enum OnMismatchBehavior {
     StopServer,
     RestartClient,
     ErrorClient,
-}
-
-fn add_on_mismatch_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--on-mismatch",
-        &arg_spec::required(
-            Some(OnMismatchBehavior::ChooseNewest),
-            arg_spec::enum_flag(vec![
-                ("choose-newest", OnMismatchBehavior::ChooseNewest),
-                ("stop-server", OnMismatchBehavior::StopServer),
-                ("restart-client", OnMismatchBehavior::RestartClient),
-                ("error-client", OnMismatchBehavior::ErrorClient),
-            ]),
-        ),
-        "What to do when the client and server are different versions (choose-newest, stop-server, restart-client, error-client) (default: choose-newest)",
-        None,
-    )
-}
-
-pub fn add_root_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--root",
-        &arg_spec::optional(arg_spec::string()),
-        "Project root directory containing the .flowconfig",
-        None,
-    )
-}
-
-pub fn add_ignore_version_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--ignore-version",
-        &arg_spec::truthy(),
-        "Ignore the version constraint in .flowconfig",
-        Some("FLOW_IGNORE_VERSION"),
-    )
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -896,89 +770,6 @@ fn should_emit_keepalive(
     last_print.is_none_or(|t| now.duration_since(t) >= interval)
 }
 
-pub fn get_connect_flags(args: &arg_spec::Values) -> ConnectParams {
-    let lazy_ = flow_command_spec::get(args, "--lazy", &arg_spec::truthy()).unwrap();
-    let lazy_mode =
-        flow_command_spec::get(args, "--lazy-mode", &arg_spec::optional(lazy_mode_flag())).unwrap();
-    let lazy_mode = if lazy_ && lazy_mode.is_none() {
-        Some(LazyMode::Lazy)
-    } else {
-        lazy_mode
-    };
-    let timeout = flow_command_spec::get(args, "--timeout", &arg_spec::int()).unwrap();
-    match timeout {
-        Some(n) if n <= 0 => {
-            let msg = format!("Timeout must be a positive integer. Got {}", n);
-            flow_common_exit::exit(FlowExitStatus::CommandlineUsageError, Some(&msg));
-        }
-        _ => {}
-    }
-    ConnectParams {
-        retries: flow_command_spec::get(args, "--retries", &arg_spec::int())
-            .unwrap()
-            .unwrap_or(DEFAULT_CONNECT_RETRIES),
-        timeout,
-        no_auto_start: flow_command_spec::get(args, "--no-auto-start", &arg_spec::truthy())
-            .unwrap(),
-        autostop: false,
-        lazy_mode,
-        temp_dir: flow_command_spec::get(
-            args,
-            "--temp-dir",
-            &arg_spec::optional(arg_spec::string()),
-        )
-        .unwrap(),
-        ignore_version: flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy())
-            .unwrap(),
-        quiet: flow_command_spec::get(args, "--quiet", &arg_spec::truthy()).unwrap(),
-        on_mismatch: flow_command_spec::get(
-            args,
-            "--on-mismatch",
-            &arg_spec::required(
-                Some(OnMismatchBehavior::ChooseNewest),
-                arg_spec::enum_flag(vec![
-                    ("choose-newest", OnMismatchBehavior::ChooseNewest),
-                    ("stop-server", OnMismatchBehavior::StopServer),
-                    ("restart-client", OnMismatchBehavior::RestartClient),
-                    ("error-client", OnMismatchBehavior::ErrorClient),
-                ]),
-            ),
-        )
-        .unwrap(),
-    }
-}
-
-fn add_connect_flags_with_lazy_collector(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    let spec = spec
-        .flag(
-            "--timeout",
-            &arg_spec::int(),
-            "Maximum time to wait, in seconds",
-            None,
-        )
-        .flag(
-            "--retries",
-            &arg_spec::int(),
-            "Set the number of retries. (default: 10)",
-            None,
-        )
-        .flag(
-            "--no-auto-start",
-            &arg_spec::truthy(),
-            "If the server is not running, do not start it; just exit",
-            None,
-        );
-    let spec = add_temp_dir_flag(spec);
-    let spec = add_from_flag(spec);
-    let spec = add_ignore_version_flag(spec);
-    let spec = add_quiet_flag(spec);
-    add_on_mismatch_flag(spec)
-}
-
-pub fn add_connect_flags(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    add_connect_flags_with_lazy_collector(add_lazy_flags(spec))
-}
-
 pub fn server_log_file(flowconfig_name: &str, tmp_dir: &str, root: &std::path::Path) -> String {
     flow_server_files::server_files_js::log_file(flowconfig_name, tmp_dir, root)
 }
@@ -1076,30 +867,6 @@ pub(crate) fn parse_lints_flag(
     }
 }
 
-pub fn add_flowconfig_name_flag(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    spec.flag(
-        "--flowconfig-name",
-        &arg_spec::required(Some(".flowconfig".to_string()), arg_spec::string()),
-        "Set the name of the flow configuration file. (default: .flowconfig)",
-        Some("FLOW_CONFIG_NAME"),
-    )
-}
-
-pub fn add_base_flags(spec: flow_command_spec::Spec) -> flow_command_spec::Spec {
-    add_flowconfig_name_flag(spec)
-}
-
-pub fn get_base_flags(args: &arg_spec::Values) -> BaseFlags {
-    BaseFlags {
-        flowconfig_name: flow_command_spec::get(
-            args,
-            "--flowconfig-name",
-            &arg_spec::required(Some(".flowconfig".to_string()), arg_spec::string()),
-        )
-        .unwrap(),
-    }
-}
-
 const DEFAULT_FILE_WATCHER_TIMEOUT: u32 = 120;
 
 const DEFAULT_FILE_WATCHER_MERGEBASE_WITH: &str = "master";
@@ -1118,11 +885,6 @@ pub fn maybe_run_in_cgroup_bool(no_cgroup: bool) {
     }
     #[cfg(unix)]
     exec_in_cgroup_if_systemd_available();
-}
-
-pub fn maybe_run_in_cgroup(args: &arg_spec::Values) {
-    let no_cgroup = flow_command_spec::get(args, "--no-cgroup", &arg_spec::truthy()).unwrap();
-    maybe_run_in_cgroup_bool(no_cgroup);
 }
 
 #[cfg(unix)]
@@ -2268,17 +2030,6 @@ fn connect_and_make_request_inner(
             )
         }
     }
-}
-
-/// Make a single ephemeral request to the daemon (starting one if needed), building the connect flags
-/// from `args`. A `pub` wrapper over the `pub(crate)` connect helpers, for callers outside this crate.
-pub fn connect_and_make_ephemeral_request(
-    args: &arg_spec::Values,
-    flowconfig_name: &str,
-    root: &std::path::Path,
-    request: &server_prot::request::Command,
-) -> server_prot::response::Response {
-    connect_and_make_request(flowconfig_name, &get_connect_flags(args), root, request)
 }
 
 pub fn connect_and_make_request(

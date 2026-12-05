@@ -8,7 +8,6 @@
 use std::collections::BTreeMap;
 
 use clap::Parser;
-use flow_command_spec::arg_spec::FlagArgCount;
 use flow_command_utils::cli::ClapCommand;
 use flow_command_utils::cli::FromFlagArgs;
 use flow_command_utils::cli::Visibility;
@@ -57,23 +56,9 @@ fn get_completion(flags: &BTreeMap<String, bool>, current: usize, rest: &[String
     }
 }
 
-fn legacy_completion_flags(command: &flow_command_spec::Command) -> BTreeMap<String, bool> {
-    command
-        .flags()
-        .iter()
-        .map(|(name, metadata)| {
-            (
-                name.clone(),
-                !matches!(metadata.arg_count, FlagArgCount::Truthy),
-            )
-        })
-        .collect()
-}
-
 fn main(args: Args) {
     let current = args.current.unwrap_or(0);
     let rest = args.argv;
-    let legacy_commands = crate::all_commands();
     let mut clap_commands = crate::clap_commands();
     clap_commands.push(crate::status_command::default_command(
         crate::default_command_info(),
@@ -83,7 +68,6 @@ fn main(args: Args) {
         let names = clap_commands
             .iter()
             .map(|c| c.name())
-            .chain(legacy_commands.iter().map(|c| c.name()))
             .collect::<Vec<_>>()
             .join(" ");
         println!("{names}");
@@ -92,13 +76,7 @@ fn main(args: Args) {
         let flags = clap_commands
             .iter()
             .find(|c| c.name() == cmdstr)
-            .map(ClapCommand::completion_flags)
-            .or_else(|| {
-                legacy_commands
-                    .iter()
-                    .find(|c| c.name() == cmdstr)
-                    .map(legacy_completion_flags)
-            });
+            .map(ClapCommand::completion_flags);
         if let Some(flags) = flags {
             println!("{}", get_completion(&flags, current as usize, &rest));
         }
@@ -114,7 +92,7 @@ mod tests {
     use super::get_completion;
 
     #[test]
-    fn completes_flags_and_arguments_for_clap_and_legacy_commands() {
+    fn completes_flags_and_arguments() {
         let query_flags = crate::query_command::command().completion_flags();
         let flag_list = get_completion(
             &query_flags,
