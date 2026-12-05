@@ -12,32 +12,14 @@
 //! doing constant folding.
 //!
 //! One solution is for constant-folding-location to keep count of how many times
-//! we have seen a reason at a given position in the array.
+//! we have seen a type key at a given position in the array or union.
 //! Then, when we've seen it multiple times in the same place, we can decide
 //! to stop doing constant folding.
-use flow_common::reason::Reason;
 use flow_typing_context::Context;
 use flow_typing_type::type_::ConstFoldKey;
 use flow_typing_type::type_::ObjRestGuardKey;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_util;
-
-pub(crate) fn guard<'cx, T, F>(
-    cx: &mut Context<'cx>,
-    id: i32,
-    reason_with_pos: (Reason, i32),
-    f: F,
-) -> T
-where
-    F: FnOnce(&mut Context<'cx>, i32) -> T,
-{
-    let key = (
-        id,
-        ConstFoldKey::Reason(reason_with_pos.0),
-        reason_with_pos.1,
-    );
-    with_count(cx, key, f)
-}
 
 pub(crate) fn guard_type<'cx, T, F>(cx: &mut Context<'cx>, id: i32, t: &Type, pos: i32, f: F) -> T
 where

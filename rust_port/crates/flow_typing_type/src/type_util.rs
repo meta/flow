@@ -3363,18 +3363,16 @@ pub fn is_component_config(t: &Type) -> bool {
 /// `ResolveSpreadT`): combines the type's `(loc, def_loc)` with a shallow structural kind so
 /// distinct primitive/singleton/nominal types at the same location stay distinct without reading
 /// `ReasonDesc`, while recursive compound types (`ObjT`, `ArrT`, `UnionT`, etc.) collapse.
-pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
+fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstFoldTypeKind {
     use flow_typing_generics::GenericId;
 
     use crate::type_::ArrType;
     use crate::type_::CanonicalRendersForm;
-    use crate::type_::ConstFoldTypeKey;
     use crate::type_::ConstFoldTypeKind;
     use crate::type_::DefTInner;
     use crate::type_::EnumInfoInner;
     use crate::type_::nominal;
-    let r = reason_of_t(t);
-    let kind = match t.deref() {
+    match t.deref() {
         TypeInner::OpenT(_) => ConstFoldTypeKind::Open,
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::NumGeneralT(_) => ConstFoldTypeKind::Num,
@@ -3451,7 +3449,13 @@ pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
         TypeInner::ObjProtoT(_) => ConstFoldTypeKind::ObjProto,
         TypeInner::NullProtoT(_) => ConstFoldTypeKind::NullProto,
         TypeInner::IntersectionT(..) => ConstFoldTypeKind::Intersection,
-        TypeInner::UnionT(..) => ConstFoldTypeKind::Union,
+        TypeInner::UnionT(..) => {
+            if unwrap_optional && let Some(inner) = optional_slot_type(t) {
+                ConstFoldTypeKind::Optional(Box::new(const_fold_type_kind(&inner, false)))
+            } else {
+                ConstFoldTypeKind::Union
+            }
+        }
         TypeInner::KeysT(..) => ConstFoldTypeKind::Keys,
         TypeInner::TemplateLiteralT { .. } => ConstFoldTypeKind::TemplateLiteral,
         TypeInner::StringMappingT { kind, .. } => ConstFoldTypeKind::StringMapping(*kind),
@@ -3464,11 +3468,15 @@ pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
         },
         TypeInner::NamespaceT(_) => ConstFoldTypeKind::Namespace,
         TypeInner::AnyT(..) => ConstFoldTypeKind::Any,
-    };
-    ConstFoldTypeKey {
+    }
+}
+
+pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
+    let r = reason_of_t(t);
+    crate::type_::ConstFoldTypeKey {
         loc: r.loc().dupe(),
         def_loc: r.def_loc().dupe(),
         annot_loc: r.annot_loc().map(Dupe::dupe),
-        kind,
+        kind: const_fold_type_kind(t, true),
     }
 }

@@ -4656,7 +4656,10 @@ fn __flow_impl<'cx>(
                     }))
                 }
             };
-            let elemt = elemt_of_arrtype(&arrtype);
+            let guard_t = match lt.deref() {
+                DefT(_, deref!(ArrT(_))) => elemt_of_arrtype(&arrtype),
+                _ => l.dupe(),
+            };
             match &resolve_spread.rrt_resolve_to {
                 // Any ResolveSpreadsTo* which does some sort of constant folding needs to
                 // carry an id around to break the infinite recursion that constant
@@ -4689,12 +4692,12 @@ fn __flow_impl<'cx>(
                     //     a ResolveSpreadT upper bound that resolves to a more general type.
                     //    This should prevent more distinct lower bounds from flowing in
                     // 3. rec_flow caches (l,u) pairs.
-                    let reason_elemt = reason_of_t(&elemt);
                     let pos = resolve_spread.rrt_resolved.len() as i32;
-                    const_fold_expansion::guard(
+                    const_fold_expansion::guard_type(
                         cx,
                         *cfe_id,
-                        (reason_elemt.dupe(), pos),
+                        &guard_t,
+                        pos,
                         |cx, recursion_depth| -> Result<(), FlowJsException> {
                             match recursion_depth {
                                 0 => {
@@ -4771,12 +4774,12 @@ fn __flow_impl<'cx>(
                 }
                 SpreadResolve::ResolveSpreadsToMultiflowCallFull(cfe_id, _)
                 | SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(cfe_id, _) => {
-                    let reason_elemt = reason_of_t(&elemt);
                     let pos = resolve_spread.rrt_resolved.len() as i32;
-                    const_fold_expansion::guard(
+                    const_fold_expansion::guard_type(
                         cx,
                         *cfe_id,
-                        (reason_elemt.dupe(), pos),
+                        &guard_t,
+                        pos,
                         |cx, recursion_depth| -> Result<(), FlowJsException> {
                             match recursion_depth {
                                 0 => {

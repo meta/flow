@@ -12102,6 +12102,7 @@ pub enum ConstFoldTypeKind {
     NullProto,
     Intersection,
     Union,
+    Optional(Box<ConstFoldTypeKind>),
     Keys,
     TemplateLiteral,
     StringMapping(StringMappingKind),
@@ -12114,7 +12115,6 @@ pub enum ConstFoldTypeKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConstFoldKey {
-    Reason(Reason),
     Type(Box<ConstFoldTypeKey>),
     ObjRest(Box<ObjRestGuardKey>),
 }
