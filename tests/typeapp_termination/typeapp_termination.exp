@@ -107,61 +107,21 @@ References:
                                   ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------- ts_type_arg_growth.js:5:1
+Error ---------------------------------------------------------------------------------------- ts_type_arg_growth.js:6:1
 
-Cannot cast `m` to `N<"y">` because: [incompatible-type]
- - Either in property `v`: `"x"` [1] is incompatible with `"y"` [2].
- - Or property `v` is missing in ``{next: N<`a${"x"}`>}`` [3] but exists in `{v: "y"}` [4].
+Cannot cast `m.next.next.v` to `"y"` because `"aax"` [1] is incompatible with `"y"` [2]. [incompatible-type]
 
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   ts_type_arg_growth.js:5:1
-   5| m as N<'y'>; // error
-      ^
+   ts_type_arg_growth.js:6:1
+   6| m.next.next.v as 'y'; // error
+      ^^^^^^^^^^^^^
 
 References:
-   ts_type_arg_growth.js:3:20
-   3| declare const m: M<'x'>;
-                         ^^^ [1]
-   ts_type_arg_growth.js:5:8
-   5| m as N<'y'>; // error
-             ^^^ [2]
-   ts_type_arg_growth.d.ts:1:44
-   1| export type M<T extends string> = {v: T} & {next: N<`a${T}`>};
-                                                 ^^^^^^^^^^^^^^^^^^ [3]
-   ts_type_arg_growth.d.ts:2:35
-   2| export type N<T extends string> = {v: T} & {next: M<`a${T}`>};
-                                        ^^^^^^ [4]
-
-
-Error ---------------------------------------------------------------------------------------- ts_type_arg_growth.js:5:1
-
-Cannot cast `m` to `N<"y">` because: [incompatible-type]
- - Either in property `next` > property `v`: `"ax"` [1] is incompatible with `` `a${"y"}` `` [2].
- - Or in property `next`: property `v` is missing in ``{next: M<`a${`a${"x"}`}`>}`` [3] but exists in
-   ``{v: `a${"y"}`}`` [4].
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   ts_type_arg_growth.js:5:1
-   5| m as N<'y'>; // error
-      ^
-
-References:
-   ts_type_arg_growth.d.ts:1:53
-   1| export type M<T extends string> = {v: T} & {next: N<`a${T}`>};
-                                                          ^^^^^^^ [1]
    ts_type_arg_growth.d.ts:2:53
    2| export type N<T extends string> = {v: T} & {next: M<`a${T}`>};
-                                                          ^^^^^^^ [2]
-   ts_type_arg_growth.d.ts:2:44
-   2| export type N<T extends string> = {v: T} & {next: M<`a${T}`>};
-                                                 ^^^^^^^^^^^^^^^^^^ [3]
-   ts_type_arg_growth.d.ts:1:35
-   1| export type M<T extends string> = {v: T} & {next: N<`a${T}`>};
-                                        ^^^^^^ [4]
+                                                          ^^^^^^^ [1]
+   ts_type_arg_growth.js:6:18
+   6| m.next.next.v as 'y'; // error
+                       ^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- type_arg_growth.js:6:1
@@ -192,4 +152,4 @@ References:
 
 
 
-Found 9 errors
+Found 8 errors

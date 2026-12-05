@@ -2478,7 +2478,7 @@ impl<'e> Walker<'e> {
                 if let Some(ctor) = ui.inst.inst_construct_t =>
             {
                 // The constructor that `find_ctor` reads from the instance.
-                let class_ctor = self.instance_of(cx, inst).and_then(|i| {
+                let class_ctor = self.instance_of(cx, inst)?.and_then(|i| {
                     (self.ancestors(cx, &i).iter())
                         .find_map(|a| flow_js_utils::instance_constructor(cx, &a.inst))
                         .and_then(|p| property::read_t(&p))
@@ -2692,7 +2692,7 @@ impl<'e> Walker<'e> {
                 }
             }
             (DefTInner::ClassT(instance), DefTInner::FunT(..) | DefTInner::InstanceT(_)) => {
-                let Some(i) = self.instance_of(cx, instance) else {
+                let Some(i) = self.instance_of(cx, instance)? else {
                     return Ok(());
                 };
                 let statics = self.resolve(cx, &i.static_);
@@ -2716,7 +2716,7 @@ impl<'e> Walker<'e> {
             // Class statics against an object type: subtyping checks the statics that `GetStaticsT`
             // gives.
             (DefTInner::ClassT(instance), DefTInner::ObjT(_)) => {
-                let Some(i) = self.instance_of(cx, instance) else {
+                let Some(i) = self.instance_of(cx, instance)? else {
                     return Ok(());
                 };
                 let statics = self.resolve(cx, &i.static_);
@@ -3996,14 +3996,14 @@ impl<'e> Walker<'e> {
         // What `l` does not have, subtyping looks up in its prototype: the statics of a class
         // inherit those of its superclass.
         if ld.is_none() {
-            let inherited: Vec<(Name, Property)> = (up.iter())
+            let missing: Vec<Name> = (up.iter())
                 .filter(|(name, _)| !lp.contains_key(name))
-                .filter_map(|(name, _)| {
-                    Some((name.dupe(), self.proto_prop(cx, &lo.proto_t, name)?))
-                })
+                .map(|(name, _)| name.dupe())
                 .collect();
-            for (name, prop) in inherited {
-                lp.insert(name, prop);
+            for name in missing {
+                if let Some(prop) = self.proto_prop(cx, &lo.proto_t, &name)? {
+                    lp.insert(name, prop);
+                }
             }
         }
         self.walk_props(
@@ -4057,7 +4057,7 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         proto: &Type,
         name: &Name,
-    ) -> Option<Property> {
+    ) -> Result<Option<Property>, FlowJsException> {
         let mut seen = Vec::new();
         let mut proto = proto.dupe();
         loop {
@@ -4065,20 +4065,22 @@ impl<'e> Walker<'e> {
             if let TypeInner::DefT(_, d) = obj.deref()
                 && let DefTInner::ClassT(instance) = d.deref()
             {
-                let i = self.instance_of(cx, instance)?;
+                let Some(i) = self.instance_of(cx, instance)? else {
+                    return Ok(None);
+                };
                 obj = self.resolve(cx, &i.static_);
             }
             let TypeInner::DefT(_, d) = obj.deref() else {
-                return None;
+                return Ok(None);
             };
             let DefTInner::ObjT(o) = d.deref() else {
-                return None;
+                return Ok(None);
             };
             if seen.contains(&addr(&obj)) {
-                return None;
+                return Ok(None);
             }
             if let Some(prop) = cx.find_props(o.props_tmap.dupe()).get(name) {
-                return Some(prop.dupe());
+                return Ok(Some(prop.dupe()));
             }
             seen.push(addr(&obj));
             proto = o.proto_t.dupe();
@@ -4722,7 +4724,7 @@ impl<'e> Walker<'e> {
         self.reach_bare_members(naked.iter());
         let lhead = self.head(cx, l);
         // An instance also has the shape of its nominal ancestors.
-        let ancestors: Vec<ALocId> = match self.instance_of(cx, l) {
+        let ancestors: Vec<ALocId> = match self.instance_of(cx, l)? {
             Some(i) if matches!(lhead, Head::Inst(_)) => (self.ancestors(cx, &i).iter())
                 .map(|a| a.inst.class_id.dupe())
                 .collect(),
@@ -4741,7 +4743,7 @@ impl<'e> Walker<'e> {
             let fitting_interface = lhead == Head::Arr
                 && matches!(mhead, Head::Inst(_))
                 && matches!(
-                    self.instance_of(cx, &m),
+                    self.instance_of(cx, &m)?,
                     Some(i) if matches!(i.inst.inst_kind, InstanceKind::InterfaceKind { .. })
                 )
                 && self.fits_open(cx, l, &m)?;
@@ -5329,15 +5331,33 @@ impl<'e> Walker<'e> {
 
     /// The instance that `t` is, or that the bound of a generic, an application or the first
     /// member of an intersection in `t` stands for, as the speculation over its members finds it.
-    fn instance_of<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<InstanceT> {
+    fn instance_of<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<Option<InstanceT>, FlowJsException> {
         let mut todo = vec![self.resolve(cx, t)];
         for _ in 0..MAX_DEPTH {
-            let t = todo.pop()?;
+            let Some(t) = todo.pop() else {
+                return Ok(None);
+            };
             match t.deref() {
                 TypeInner::DefT(_, d) if let DefTInner::InstanceT(i) = d.deref() => {
-                    return Some((**i).dupe());
+                    return Ok(Some((**i).dupe()));
                 }
-                TypeInner::ThisInstanceT(d) => return Some(d.instance.dupe()),
+                TypeInner::ThisInstanceT(d) => return Ok(Some(d.instance.dupe())),
+                // A destructor without markers, such as the normalization of an intersection,
+                // stands for what it evaluates to, as `GetStaticsT` evaluates it.
+                TypeInner::EvalT {
+                    type_,
+                    defer_use_t,
+                    id,
+                } if !self.mentions(cx, &t) => {
+                    let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+                    if let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? {
+                        todo.push(self.resolve(cx, &result));
+                    }
+                }
                 TypeInner::GenericT(g) => todo.push(self.resolve(cx, &g.bound)),
                 TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
                     if let Some(expanded) = self.expand_typeapp(cx, &t) {
@@ -5351,7 +5371,7 @@ impl<'e> Walker<'e> {
                 _ => {}
             }
         }
-        None
+        Ok(None)
     }
 
     /// The head of `t`, through at most `MAX_DEPTH` aliases, as `structure_of` follows them.

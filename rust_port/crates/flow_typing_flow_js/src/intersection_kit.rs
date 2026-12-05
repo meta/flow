@@ -8,7 +8,8 @@
 //! Normalization of intersection annotations.
 //!
 //! An intersection annotation without free type params is wrapped in an `EvalT`
-//! with `Destructor::NormalizeIntersection`. Evaluating it replaces the
+//! with `Destructor::NormalizeIntersection`; one over type params gets it from
+//! `type_subst`, once an instantiation leaves none. Evaluating it replaces the
 //! intersection with a single type when its concrete members allow it:
 //!
 //! - Scalars (`scalars`): `string & 'a'` is `'a'`, `number & number` is
@@ -26,8 +27,11 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
+use flow_common::subst_name::SubstName;
+use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EInvalidExactObjectIntersectionData;
 use flow_typing_flow_common::flow_cache;
@@ -229,11 +233,18 @@ fn concretize_members<'cx, E>(
     Ok(Some(result))
 }
 
-/// An intersection over type params gets no `EvalT`, and substitution maps over
-/// the plain `IntersectionT`, so instantiations of a generic alias such as
-/// `type G<T> = T & {...}` are never normalized either.
-fn should_normalize<'cx>(cx: &mut Context<'cx>, intersection: &Type) -> bool {
-    type_subst::free_var_finder(cx, None, intersection).is_empty()
+/// An intersection over type params gets no `EvalT`. It is marked with them instead, and
+/// `type_subst` gives an instantiation of it the `EvalT`, with `check_exact: false`, once
+/// none are left: `B<number>` for `type B<T> = A<T> & {...}` normalizes like
+/// `A<number> & {...}`.
+fn normalize_when_closed(intersection: Type, tparams: FlowOrdSet<SubstName>) -> Type {
+    match intersection.deref() {
+        TypeInner::IntersectionT(reason, rep) => Type::new(TypeInner::IntersectionT(
+            reason.dupe(),
+            rep.with_normalize_when_closed(tparams.iter().duped().collect()),
+        )),
+        _ => intersection,
+    }
 }
 
 /// Signature merging defers evaluation until the imported members resolve.
@@ -244,10 +255,11 @@ pub fn defer_annotation<'cx>(
     intersection: Type,
     id: impl FnOnce(&mut Context<'cx>) -> eval::Id,
 ) -> Type {
-    if should_normalize(cx, &intersection) {
+    let tparams = type_subst::free_var_finder(cx, None, &intersection);
+    if tparams.is_empty() {
         make_eval(reason, intersection, id(cx))
     } else {
-        intersection
+        normalize_when_closed(intersection, tparams)
     }
 }
 
@@ -259,8 +271,9 @@ pub fn evaluate_annotation<'cx>(
     intersection: Type,
     id: impl FnOnce(&mut Context<'cx>) -> eval::Id,
 ) -> Result<Type, FlowJsException> {
-    if !should_normalize(cx, &intersection) {
-        return Ok(intersection);
+    let tparams = type_subst::free_var_finder(cx, None, &intersection);
+    if !tparams.is_empty() {
+        return Ok(normalize_when_closed(intersection, tparams));
     }
     let id = id(cx);
     if tvar_visitors::has_unresolved_tvars(cx, &intersection)

@@ -1,7 +1,42 @@
+Error ------------------------------------------------------------------------------------------- export_values.js:17:50
+
+Cannot get `recursiveFirst.zz` because property `zz` is missing in `{}` [1]. [prop-missing]
+
+   export_values.js:17:50
+   17| export const recursiveFirstProp = recursiveFirst.zz;
+                                                        ^^
+
+References:
+   export_values.js:16:31
+   16| declare const recursiveFirst: {[K in RecursiveFirst<string>]: number};
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- export_values.js:19:28
+
+All branches are incompatible: [incompatible-type]
+ - Either `{...}` [1] is incompatible with `empty` [2].
+ - Or `string` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   export_values.js:19:28
+   19| type RecursiveInUnion<T> = (RecursiveInUnion<T> | T) & {...};
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   export_values.js:19:56
+   19| type RecursiveInUnion<T> = (RecursiveInUnion<T> | T) & {...};
+                                                              ^^^^^ [1]
+   export_values.js:20:57
+   20| declare const recursiveInUnion: {[K in RecursiveInUnion<string>]: number};
+                                                               ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------- export_values.js:21:54
 
-Cannot get `recursiveInUnion.zz` because property `zz` is missing in
-`{[(RecursiveInUnion<string> | string) & {...}]: number}` [1]. [prop-missing]
+Cannot get `recursiveInUnion.zz` because property `zz` is missing in `{}` [1]. [prop-missing]
 
    export_values.js:21:54
    21| export const recursiveInUnionProp = recursiveInUnion.zz;
@@ -28,10 +63,31 @@ References:
                                               ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------- export_values.js:23:32
+
+All branches are incompatible: [incompatible-type]
+ - Either `{...}` [1] is incompatible with `empty` [2].
+ - Or `string` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   export_values.js:23:32
+   23| type RecursiveInUnionLast<T> = (T | RecursiveInUnionLast<T>) & {...};
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   export_values.js:23:64
+   23| type RecursiveInUnionLast<T> = (T | RecursiveInUnionLast<T>) & {...};
+                                                                      ^^^^^ [1]
+   export_values.js:25:30
+   25|   [K in RecursiveInUnionLast<string>]: number,
+                                    ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------- export_values.js:27:62
 
-Cannot get `recursiveInUnionLast.zz` because property `zz` is missing in
-`{[(string | RecursiveInUnionLast<string>) & {...}]: number}` [1]. [prop-missing]
+Cannot get `recursiveInUnionLast.zz` because property `zz` is missing in `{}` [1]. [prop-missing]
 
    export_values.js:27:62
    27| export const recursiveInUnionLastProp = recursiveInUnionLast.zz;
@@ -374,4 +430,4 @@ References:
 
 
 
-Found 24 errors
+Found 27 errors

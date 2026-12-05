@@ -42,6 +42,8 @@ use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
+use flow_typing_type::type_::TypeDestructorT;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::TypeParamInner;
@@ -54,6 +56,7 @@ use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
+use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util::mod_reason_of_t;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_type::type_util::union_of_ts;
@@ -109,6 +112,15 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
     ) -> FvAcc {
         match t.deref() {
             TypeInner::PlaceholderT(_) => acc,
+            // Only an intersection without free type params is normalized.
+            TypeInner::EvalT { defer_use_t, .. }
+                if matches!(
+                    defer_use_t.2.deref(),
+                    Destructor::NormalizeIntersection { .. }
+                ) =>
+            {
+                acc
+            }
             TypeInner::GenericT(deref!(GenericTData { name, .. })) if !acc.bound.contains(name) => {
                 acc.add_free(name);
                 // A synthetic generic also refers to the generics it was built from.
@@ -1015,6 +1027,48 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 r,
                 urep,
             ),
+            // An intersection annotation over type params is not normalized where it is written
+            // (`intersection_kit`). Once substitution leaves none of them, it gets the `EvalT`
+            // that an intersection written that way gets.
+            TypeInner::IntersectionT(r, rep) if let Some(tparams) = rep.normalize_when_closed() => {
+                let t_prime = type_mapper::type_default(self, cx, map_cx, t.dupe());
+                if t_prime.ptr_eq(&t) || *purpose != Purpose::Normal {
+                    t_prime
+                } else {
+                    let (map, ..) = map_cx;
+                    let tparams_prime: BTreeSet<SubstName> = tparams
+                        .iter()
+                        .flat_map(|name| match map.get(name) {
+                            None => vec![name.dupe()],
+                            Some(Replacement::TypeSubst(_, fvs)) => {
+                                fvs.get_forced(cx).iter().map(Dupe::dupe).collect()
+                            }
+                            Some(Replacement::AlphaRename(name_prime)) => vec![name_prime.dupe()],
+                        })
+                        .collect();
+                    match t_prime.deref() {
+                        TypeInner::IntersectionT(r_prime, rep_prime)
+                            if !tparams_prime.is_empty() =>
+                        {
+                            Type::new(TypeInner::IntersectionT(
+                                r_prime.dupe(),
+                                rep_prime.with_normalize_when_closed(
+                                    tparams_prime.into_iter().collect(),
+                                ),
+                            ))
+                        }
+                        _ => flow_cache::eval::id(
+                            cx,
+                            t_prime,
+                            TypeDestructorT::new(TypeDestructorTInner(
+                                use_op.dupe().unwrap_or_else(unknown_use),
+                                r.dupe(),
+                                Rc::new(Destructor::NormalizeIntersection { check_exact: false }),
+                            )),
+                        ),
+                    }
+                }
+            }
             TypeInner::StringMappingT { reason, kind, arg } => {
                 let arg_prime = self.type_(cx, map_cx, arg.dupe());
                 if arg.ptr_eq(&arg_prime) {

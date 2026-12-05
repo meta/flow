@@ -80,7 +80,6 @@ use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::exports;
-use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
@@ -655,7 +654,7 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                 let t0 = iter.next().unwrap();
                 let t1 = iter.next().unwrap();
                 let ts = iter.collect();
-                let irep_prime = inter_rep::make(t0, t1, ts);
+                let irep_prime = irep.with_members(t0, t1, ts);
                 Type::new(TypeInner::IntersectionT(r.dupe(), irep_prime))
             } else {
                 t

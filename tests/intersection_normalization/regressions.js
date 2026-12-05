@@ -110,3 +110,44 @@ declare const m5: M4 & {f: boolean, ...};
 m5.a as number;
 m5.f as boolean;
 m5.a as string; // ERROR
+
+type Getter<T> = {get: () => T, expect(): void, ...};
+type ClickableGetter<T> = Getter<T> & {click(): void, ...};
+declare opaque type OpaqueClickableGetter<T>: Getter<T> & {click(): void, ...};
+interface Clickable {click(): void}
+interface Expectable {expect(): void}
+declare const clickableGetter: ClickableGetter<number>;
+clickableGetter as Clickable & Expectable;
+declare const opaqueClickableGetter: OpaqueClickableGetter<number>;
+opaqueClickableGetter as Clickable & Expectable;
+
+type Project = Readonly<{project?: Readonly<{x?: ?number, y?: string, ...}>, ...}>;
+type NumberProject = Readonly<{project?: {x?: number, ...}, ...}>;
+declare function takeProjects<T>(box: {v: Array<Project & T>}): void;
+declare const projects: {v: Array<Project & NumberProject>};
+takeProjects<NumberProject>(projects);
+declare function takeProjectRows<T>(
+  rows: ReadonlyArray<Project & T>,
+  cb: (rows: ReadonlyArray<Project & T>) => void,
+): void;
+declare const projectRows: ReadonlyArray<Project & NumberProject>;
+declare const onProjectRows: (rows: ReadonlyArray<Project & NumberProject>) => void;
+takeProjectRows<NumberProject>(projectRows, onProjectRows);
+
+type LoadState = 'loading' | 'loaded';
+type WithLoadState<out T> = T & interface {readonly loadState: LoadState};
+declare function takeLoadState<
+  T extends interface {readonly loadState?: ?LoadState} & {error: ?string, ...},
+>(x: T): void;
+declare const withLoadState: WithLoadState<{error: ?string, ...}>;
+takeLoadState(withLoadState);
+
+type WithB<T> = T & {b: string, ...};
+declare const exactWithB: WithB<{a: number}>;
+exactWithB.a as number;
+
+declare opaque type DefaultGetter<T = any>: Getter<T> & {click(): void};
+declare function takeDefaultGetter(x: DefaultGetter<>): void;
+function passDefaultGetter<T>(x: DefaultGetter<T>) {
+  takeDefaultGetter(x);
+}

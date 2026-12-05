@@ -64,9 +64,9 @@ Cannot assign `5` to `t` because `5` [1] is incompatible with `string` [2]. [inc
                      ^ [1]
 
 References:
-   test2.js:2:17
-   2| type fn = (arg: string) => number;
-                      ^^^^^^ [2]
+   test2.js:4:10
+   4| const t: arg = 5;
+               ^^^ [2]
 
 
 

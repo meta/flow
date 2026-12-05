@@ -9882,6 +9882,9 @@ pub mod inter_rep {
         t0: Type,
         t1: Type,
         ts: Rc<[Type]>,
+        /// The type params an intersection annotation is over, which keep it from being
+        /// normalized where it is written. Substitution normalizes it once none are left.
+        normalize_when_closed: Option<Rc<[SubstName]>>,
     }
 
     // Mirror OCaml's bounded `Hashtbl.hash`: cap recursion through `ts`.
@@ -9896,6 +9899,7 @@ pub mod inter_rep {
             for t in self.ts.iter().take(INTER_HASH_BOUND) {
                 t.hash(state);
             }
+            self.normalize_when_closed.hash(state);
         }
     }
 
@@ -9910,7 +9914,12 @@ pub mod inter_rep {
 
     /// build rep from list of members
     pub fn make(t0: Type, t1: Type, ts: Rc<[Type]>) -> InterRep {
-        InterRep(Rc::new(InterRepInner { t0, t1, ts }))
+        InterRep(Rc::new(InterRepInner {
+            t0,
+            t1,
+            ts,
+            normalize_when_closed: None,
+        }))
     }
 
     impl InterRep {
@@ -9920,6 +9929,28 @@ pub mod inter_rep {
 
         pub fn ptr_id(&self) -> usize {
             Rc::as_ptr(&self.0) as usize
+        }
+
+        pub fn normalize_when_closed(&self) -> Option<&Rc<[SubstName]>> {
+            self.0.normalize_when_closed.as_ref()
+        }
+
+        /// The same members, normalized by substitution once none of `tparams` are left.
+        pub fn with_normalize_when_closed(&self, tparams: Rc<[SubstName]>) -> InterRep {
+            InterRep(Rc::new(InterRepInner {
+                normalize_when_closed: Some(tparams),
+                ..self.0.deref().clone()
+            }))
+        }
+
+        /// The rep with other members, which keeps `normalize_when_closed`.
+        pub fn with_members(&self, t0: Type, t1: Type, ts: Rc<[Type]>) -> InterRep {
+            InterRep(Rc::new(InterRepInner {
+                t0,
+                t1,
+                ts,
+                normalize_when_closed: self.0.normalize_when_closed.dupe(),
+            }))
         }
 
         /// members in declaration order (as iterator)
@@ -9934,7 +9965,7 @@ pub mod inter_rep {
         where
             F: Fn(&Type) -> Type,
         {
-            make(
+            self.with_members(
                 f(&self.0.t0),
                 f(&self.0.t1),
                 self.0.ts.iter().map(f).collect(),
@@ -9960,7 +9991,7 @@ pub mod inter_rep {
             }
 
             if changed {
-                make(t0_, t1_, ts_prime.into())
+                self.with_members(t0_, t1_, ts_prime.into())
             } else {
                 self.dupe()
             }

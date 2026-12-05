@@ -15,5 +15,6 @@ function conditionTest(t1: T1<string>, t2: T2<number>, a: A<string>, i: I<string
 // is expanded again in the next branch.
 type Bad<X> = X['missing'] | null;
 type W<Z> = Z & Z;
-declare var m: W<Bad<{}>>;
-const r = match (m) { 1 => 1 }; // error: `null` is not checked
+function f<T extends {}>(m: W<Bad<T>>) {
+  const r = match (m) { 1 => 1 }; // error: `null` is not checked
+}
