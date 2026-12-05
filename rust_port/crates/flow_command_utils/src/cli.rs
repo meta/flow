@@ -319,13 +319,6 @@ pub fn parse_env_truthy(s: &str) -> Result<bool, String> {
     Ok(!s.is_empty() && !matches!(s.to_ascii_lowercase().as_str(), "0" | "false"))
 }
 
-pub fn parse_for_test<T: Parser>(argv: &[&str]) -> Result<T, clap::Error> {
-    let cmd = prepare_clap_command(T::command()).no_binary_name(true);
-    cmd.clone().debug_assert();
-    let matches = cmd.try_get_matches_from(argv)?;
-    T::from_arg_matches(&matches)
-}
-
 pub fn parse_flow_bool(s: &str) -> Result<bool, String> {
     match s {
         "true" | "1" => Ok(true),
@@ -1374,6 +1367,13 @@ mod tests {
     use clap::error::ErrorKind;
 
     use super::*;
+
+    fn parse_for_test<T: Parser>(argv: &[&str]) -> Result<T, clap::Error> {
+        let cmd = prepare_clap_command(T::command()).no_binary_name(true);
+        cmd.clone().debug_assert();
+        let matches = cmd.try_get_matches_from(argv)?;
+        T::from_arg_matches(&matches)
+    }
 
     #[derive(Parser, Debug)]
     #[command(name = "sample", about = "Sample command")]
