@@ -2357,6 +2357,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         &type_::unknown_use(),
                         false,
                         true,
+                        false,
                         o.as_ref(),
                         propref,
                         reason_op,

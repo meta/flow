@@ -540,7 +540,7 @@ pub(super) fn write_obj_prop<'cx>(
         mode: mode.clone(),
     }));
     match flow_js_utils::get_prop_t_kit::get_obj_prop::<FlowJs>(
-        cx, env, &trace, use_op, false, true, o, propref, reason_op,
+        cx, env, &trace, use_op, false, true, true, o, propref, reason_op,
     )? {
         Some((p, target_kind)) => perform_lookup_action(
             cx,

@@ -1409,32 +1409,34 @@ mod value_union_builder {
                     matching.push(dict);
                 }
             }
-            let Some(&dict) = matching.first() else {
+            let specific =
+                flow_typing_flow_common::flow_js_utils::most_specific_dicts(matching, |a, b| {
+                    flow_js::FlowJs::speculative_subtyping_succeeds(cx, a, b)
+                })?;
+            let Some(&first) = specific.first() else {
                 return Ok(PropertyLookup::Missing);
             };
-            // Prefer the most specific matching indexer when multiple indexers match
-            // (e.g. `number` over `string` for a numeric string key).
-            let mut best = dict;
-            for &candidate in &matching[1..] {
-                if flow_js::FlowJs::speculative_subtyping_succeeds(cx, &candidate.key, &best.key)?
-                    && !flow_js::FlowJs::speculative_subtyping_succeeds(
-                        cx,
-                        &best.key,
-                        &candidate.key,
-                    )?
-                {
-                    best = candidate;
-                }
-            }
-            let readable = flow_common::polarity::Polarity::compat(
-                best.dict_polarity,
-                flow_common::polarity::Polarity::Positive,
-            );
-            if !readable {
+            let readable_values: Vec<Type> = specific
+                .iter()
+                .filter(|d| {
+                    flow_common::polarity::Polarity::compat(
+                        d.dict_polarity,
+                        flow_common::polarity::Polarity::Positive,
+                    )
+                })
+                .map(|d| d.value.dupe())
+                .collect();
+            if readable_values.is_empty() {
                 return Ok(PropertyLookup::UnreadableIndexer);
             }
-            let loc = reason_of_t(&best.key).loc();
-            let dict_value = best.value.dupe();
+            let loc = reason_of_t(&first.key).loc();
+            let dict_value =
+                flow_typing_flow_common::flow_js_utils::get_prop_t_kit::intersect_unique_types(
+                    cx,
+                    &FlowJsEnv::entry(),
+                    &reason_key,
+                    readable_values,
+                );
             let lazy_value: value_object::LazyValueUnion<Cx> =
                 std::rc::Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                     of_type(cx, &FlowJsEnv::entry(), &dict_value)

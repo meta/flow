@@ -1,0 +1,590 @@
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:25:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   25|     {'0': 'str', ...} => 1, // ERROR: unused pattern ('str' unreachable for key '0')
+           ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:30:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   30|     {'foo': 'num', ...} => 1, // ERROR: unused pattern ('num' unreachable for key 'foo')
+           ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:50:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   50|     {'b': {a: 'wrong', ...}, ...} => 1, // ERROR: unused pattern
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:62:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   62|     {'b': 'writeonly', ...} => 1, // ERROR: unused pattern (write-only value excluded)
+           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:71:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   71|     {'0': 'num', ...} => 1, // ERROR: write-only indexer
+           ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:71:6
+
+Property `0` is not readable. [cannot-read]
+
+   71|     {'0': 'num', ...} => 1, // ERROR: write-only indexer
+            ^^^
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:77:5
+
+This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
+of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
+
+   77|     {'foo': _, ...} => 1, // ERROR: property 'foo' does not exist
+           ^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- exhaustive.js:77:6
+
+Property `foo` is missing in `MultiExhaustiveDisjoint` [1]. [prop-missing]
+
+   exhaustive.js:77:6
+   77|     {'foo': _, ...} => 1, // ERROR: property 'foo' does not exist
+            ^^^^^
+
+References:
+   exhaustive.js:75:20
+   75|   declare const d: MultiExhaustiveDisjoint;
+                          ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:18:3
+
+Cannot cast `o.named` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:18:3
+   18|   o.named as string; // ERROR: boolean ~> string
+         ^^^^^^^
+
+References:
+   lookup_defs.js:2:10
+    2|   named: boolean,
+                ^^^^^^^ [1]
+   lookup.js:18:14
+   18|   o.named as string; // ERROR: boolean ~> string
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:21:3
+
+Cannot cast `o[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:21:3
+   21|   o[0] as string; // ERROR: number ~> string
+         ^^^^
+
+References:
+   lookup_defs.js:3:20
+    3|   [index: number]: number,
+                          ^^^^^^ [1]
+   lookup.js:21:11
+   21|   o[0] as string; // ERROR: number ~> string
+                 ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:24:3
+
+Cannot cast `o.foo` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:24:3
+   24|   o.foo as number; // ERROR: string ~> number
+         ^^^^^
+
+References:
+   lookup_defs.js:4:19
+    4|   [name: string]: string,
+                         ^^^^^^ [1]
+   lookup.js:24:12
+   24|   o.foo as number; // ERROR: string ~> number
+                  ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:31:10
+
+Cannot get `o['a'].b` because property `b` is missing in `{a: number, ...}` [1]. [prop-missing]
+
+   lookup.js:31:10
+   31|   o['a'].b; // ERROR: property `b` missing on `{a: number, ...}`
+                ^
+
+References:
+   lookup_defs.js:8:21
+    8|   [key: 'a' | 'b']: {a: number, ...},
+                           ^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:33:10
+
+Cannot get `o['c'].a` because property `a` is missing in `{b: string, ...}` [1]. [prop-missing]
+
+   lookup.js:33:10
+   33|   o['c'].a; // ERROR: property `a` missing on `{b: string, ...}`
+                ^
+
+References:
+   lookup_defs.js:9:21
+    9|   [key: 'b' | 'c']: {b: string, ...},
+                           ^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:36:3
+
+Cannot get `o['b'].c` because: [incompatible-use]
+ - Either property `c` is missing in `{a: number, ...}` [1].
+ - Or property `c` is missing in `{b: string, ...}` [2].
+
+   lookup.js:36:3
+   36|   o['b'].c; // ERROR: property `c` missing on both
+         ^^^^^^^^
+
+References:
+   lookup_defs.js:8:21
+    8|   [key: 'a' | 'b']: {a: number, ...},
+                           ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:9:21
+    9|   [key: 'b' | 'c']: {b: string, ...},
+                           ^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:37:5
+
+Cannot get `o['d']` because property `d` is missing in `MultiIncomparable` [1]. [prop-missing]
+
+   lookup.js:37:5
+   37|   o['d']; // ERROR: prop-missing (NoMatch)
+           ^^^
+
+References:
+   lookup.js:29:20
+   29|   declare const o: MultiIncomparable;
+                          ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:44:5
+
+Cannot get `o.foo` because property `foo` is missing in `MultiNumSym` [1]. [prop-missing]
+
+   lookup.js:44:5
+   44|   o.foo; // ERROR: prop-missing
+           ^^^
+
+References:
+   lookup.js:42:20
+   42|   declare const o: MultiNumSym;
+                          ^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:52:5
+
+Cannot assign object literal to `o['b']` because property `b` is not writable. [cannot-write]
+
+   52|   o['b'] = {a: 1, b: 'x'}; // ERROR: cannot write because one matching indexer is readonly
+           ^^^
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:56:10
+
+Cannot get `w['b'].a` because property `a` is missing in `{b: string, ...}` [1]. [prop-missing]
+
+   lookup.js:56:10
+   56|   w['b'].a; // ERROR: property `a` missing on `{b: string, ...}` (write-only excluded from read)
+                ^
+
+References:
+   lookup_defs.js:24:21
+   24|   [key: 'b' | 'c']: {b: string, ...},
+                           ^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:58:12
+
+Cannot assign object literal to `w['b']` because property `a` is missing in object literal [1] but exists in
+`{a: number, ...}` [2]. [incompatible-type]
+
+   lookup.js:58:12
+   58|   w['b'] = {b: 'x'}; // ERROR: missing `a` for write intersection
+                  ^^^^^^^^ [1]
+
+References:
+   lookup_defs.js:23:31
+   23|   writeonly [key: 'a' | 'b']: {a: number, ...},
+                                     ^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:74:3
+
+Cannot cast `numStr[n]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:74:3
+   74|   numStr[n] as string; // ERROR
+         ^^^^^^^^^
+
+References:
+   lookup_defs.js:3:20
+    3|   [index: number]: number,
+                          ^^^^^^ [1]
+   lookup.js:74:16
+   74|   numStr[n] as string; // ERROR
+                      ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:76:3
+
+Cannot cast `numStr[s]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:76:3
+   76|   numStr[s] as number; // ERROR
+         ^^^^^^^^^
+
+References:
+   lookup_defs.js:4:19
+    4|   [name: string]: string,
+                         ^^^^^^ [1]
+   lookup.js:76:16
+   76|   numStr[s] as number; // ERROR
+                      ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:81:3
+
+Cannot cast `numStr[anyKey]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:81:3
+   81|   numStr[anyKey] as number; // ERROR: string ~> number
+         ^^^^^^^^^^^^^^
+
+References:
+   lookup_defs.js:4:19
+    4|   [name: string]: string,
+                         ^^^^^^ [1]
+   lookup.js:81:21
+   81|   numStr[anyKey] as number; // ERROR: string ~> number
+                           ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:84:20
+
+Cannot assign `true` to `numStr[anyKey]` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   lookup.js:84:20
+   84|   numStr[anyKey] = true; // ERROR: boolean ~> number | string
+                          ^^^^ [1]
+
+References:
+   lookup_defs.js:3:20
+    3|   [index: number]: number,
+                          ^^^^^^ [2]
+   lookup_defs.js:4:19
+    4|   [name: string]: string,
+                         ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- lookup.js:88:3
+
+Cannot cast `numSym[numOrSym]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:88:3
+   88|   numSym[numOrSym] as number; // ERROR: string ~> number
+         ^^^^^^^^^^^^^^^^
+
+References:
+   lookup_defs.js:14:18
+   14|   [key: symbol]: string,
+                        ^^^^^^ [1]
+   lookup.js:88:23
+   88|   numSym[numOrSym] as number; // ERROR: string ~> number
+                             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:89:22
+
+Cannot assign `1` to `numSym[numOrSym]` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:89:22
+   89|   numSym[numOrSym] = 1; // ERROR: write requires number & string
+                            ^ [1]
+
+References:
+   lookup_defs.js:14:18
+   14|   [key: symbol]: string,
+                        ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:94:16
+
+Cannot get `writeAndRead[numOrA]` because an index signature declaring the expected key / value type is not readable.
+[cannot-read]
+
+   94|   writeAndRead[numOrA]; // ERROR: cannot-read (number indexer is write-only)
+                      ^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:95:16
+
+Cannot assign `'x'` to `writeAndRead[numOrA]` because property `a` is not writable. [cannot-write]
+
+   95|   writeAndRead[numOrA] = 'x'; // ERROR: cannot-write (string indexer is readonly)
+                      ^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:98:19
+
+Cannot get `writeAndNeutral[numOrA]` because an index signature declaring the expected key / value type is not readable.
+[cannot-read]
+
+   98|   writeAndNeutral[numOrA]; // ERROR: cannot-read (number indexer is write-only)
+                         ^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:99:29
+
+Cannot assign `'x'` to `writeAndNeutral[numOrA]` because `"x"` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   lookup.js:99:29
+   99|   writeAndNeutral[numOrA] = 'x'; // ERROR: string ~> boolean (write intersects string & boolean)
+                                   ^^^ [1]
+
+References:
+   lookup_defs.js:34:19
+   34|   [name: string]: boolean,
+                         ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- lookup.js:102:10
+
+Cannot get `numSym[boolKey]` because: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `number` [2].
+ - Or `boolean` [1] is incompatible with `symbol` [3].
+
+   lookup.js:102:10
+   102|   numSym[boolKey]; // ERROR: boolean ~> number | symbol
+                 ^^^^^^^
+
+References:
+   lookup.js:70:26
+    70|   declare const boolKey: boolean;
+                                 ^^^^^^^ [1]
+   lookup_defs.js:13:11
+    13|   [index: number]: number,
+                  ^^^^^^ [2]
+   lookup_defs.js:14:9
+    14|   [key: symbol]: string,
+                ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------- lookup.js:106:19
+
+Cannot get `numStr[k]` because: [incompatible-type]
+ - Either `unknown` [1] is incompatible with `number` [2].
+ - Or `unknown` [1] is incompatible with `string` [3].
+
+   lookup.js:106:19
+   106|     return numStr[k]; // ERROR: T ~> number | string
+                          ^
+
+References:
+   lookup.js:105:36
+   105|   function withUnresolvedKey<T>(k: T): number | string {
+                                           ^ [1]
+   lookup_defs.js:3:11
+     3|   [index: number]: number,
+                  ^^^^^^ [2]
+   lookup_defs.js:4:10
+     4|   [name: string]: string,
+                 ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------- lookup.js:116:17
+
+Cannot assign `1` to `numStr[k]` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:116:17
+   116|     numStr[k] = 1; // ERROR: number ~> string (write intersects candidates)
+                        ^ [1]
+
+References:
+   lookup_defs.js:4:19
+     4|   [name: string]: string,
+                          ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:124:5
+
+Cannot cast `o['foo']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:124:5
+   124|     o['foo'] as number; // ERROR: string ~> number
+            ^^^^^^^^
+
+References:
+   lookup_defs.js:39:13
+    39|   [key: K]: string,
+                    ^^^^^^ [1]
+   lookup.js:124:17
+   124|     o['foo'] as number; // ERROR: string ~> number
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- lookup.js:125:16
+
+Cannot assign `1` to `o['foo']` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup.js:125:16
+   125|     o['foo'] = 1; // ERROR: number ~> string
+                       ^ [1]
+
+References:
+   lookup_defs.js:39:13
+    39|   [key: K]: string,
+                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- lookup.js:132:5
+
+Cannot cast `o['0']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup.js:132:5
+   132|     o['0'] as number; // ERROR: string ~> number
+            ^^^^^^
+
+References:
+   lookup_defs.js:44:13
+    44|   [key: K]: string,
+                    ^^^^^^ [1]
+   lookup.js:132:15
+   132|     o['0'] as number; // ERROR: string ~> number
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- lookup.js:145:46
+
+Cannot get `exportedOpaque.foo` because property `foo` is missing in `MultiOpaqueKeys` [1]. [prop-missing]
+
+   lookup.js:145:46
+   145| export const inferredOpaque = exportedOpaque.foo;
+                                                     ^^^
+
+References:
+   lookup.js:144:31
+   144| declare const exportedOpaque: MultiOpaqueKeys;
+                                      ^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:10:1
+
+Cannot cast `inferredNum` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup_exports_consumer.js:10:1
+   10| inferredNum as string; // ERROR: number ~> string
+       ^^^^^^^^^^^
+
+References:
+   lookup_defs.js:3:20
+    3|   [index: number]: number,
+                          ^^^^^^ [1]
+   lookup_exports_consumer.js:10:16
+   10| inferredNum as string; // ERROR: number ~> string
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:12:1
+
+Cannot cast `inferredNumStrLit` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   lookup_exports_consumer.js:12:1
+   12| inferredNumStrLit as string; // ERROR: number ~> string
+       ^^^^^^^^^^^^^^^^^
+
+References:
+   lookup_defs.js:3:20
+    3|   [index: number]: number,
+                          ^^^^^^ [1]
+   lookup_exports_consumer.js:12:22
+   12| inferredNumStrLit as string; // ERROR: number ~> string
+                            ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:14:1
+
+Cannot cast `inferredStr` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup_exports_consumer.js:14:1
+   14| inferredStr as number; // ERROR: string ~> number
+       ^^^^^^^^^^^
+
+References:
+   lookup_defs.js:4:19
+    4|   [name: string]: string,
+                         ^^^^^^ [1]
+   lookup_exports_consumer.js:14:16
+   14| inferredStr as number; // ERROR: string ~> number
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:17:1
+
+Cannot get `inferredIncomp.c` because: [incompatible-use]
+ - Either property `c` is missing in `{a: number, ...}` [1].
+ - Or property `c` is missing in `{b: string, ...}` [2].
+
+   lookup_exports_consumer.js:17:1
+   17| inferredIncomp.c; // ERROR: property `c` missing on both
+       ^^^^^^^^^^^^^^^^
+
+References:
+   lookup_defs.js:8:21
+    8|   [key: 'a' | 'b']: {a: number, ...},
+                           ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:9:21
+    9|   [key: 'b' | 'c']: {b: string, ...},
+                           ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:19:1
+
+Cannot cast `inferredOpaque` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lookup_exports_consumer.js:19:1
+   19| inferredOpaque as number; // ERROR: string ~> number
+       ^^^^^^^^^^^^^^
+
+References:
+   lookup_defs.js:52:22
+   52|   [key: OpaqueKey2]: string,
+                            ^^^^^^ [1]
+   lookup_exports_consumer.js:19:19
+   19| inferredOpaque as number; // ERROR: string ~> number
+                         ^^^^^^ [2]
+
+
+
+Found 41 errors

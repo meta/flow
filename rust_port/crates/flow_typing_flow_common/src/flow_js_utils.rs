@@ -8634,7 +8634,9 @@ pub mod get_prop_t_kit {
     use std::ops::Deref;
 
     use dupe::Dupe;
+    use dupe::IterDupedExt;
     use flow_aloc::ALoc;
+    use flow_common::polarity::Polarity;
     use flow_common::reason::Name;
     use flow_common::reason::Reason;
     use flow_common_utils::utils_js::typo_suggestion;
@@ -8657,9 +8659,11 @@ pub mod get_prop_t_kit {
     use flow_typing_type::type_::DictType;
     use flow_typing_type::type_::FieldData;
     use flow_typing_type::type_::GenericTData;
+    use flow_typing_type::type_::GetSetData;
     use flow_typing_type::type_::IndexerFallbackData;
     use flow_typing_type::type_::InstType;
     use flow_typing_type::type_::InstanceKind;
+    use flow_typing_type::type_::LookupAction;
     use flow_typing_type::type_::LookupDefaultResult;
     use flow_typing_type::type_::LookupKind;
     use flow_typing_type::type_::NonstrictReturningData;
@@ -8675,6 +8679,7 @@ pub mod get_prop_t_kit {
     use flow_typing_type::type_::TypeStrictnessKind;
     use flow_typing_type::type_::UseOp;
     use flow_typing_type::type_::any_t;
+    use flow_typing_type::type_::inter_rep;
     use flow_typing_type::type_::name_of_propref;
     use flow_typing_type::type_::property;
     use flow_typing_type::type_::union_rep;
@@ -8814,6 +8819,422 @@ pub mod get_prop_t_kit {
         } else {
             Some(dict)
         }
+    }
+
+    enum MatchedDicts<'a> {
+        /// No indexer matched `key_t`.
+        NoMatch,
+        /// `key_t` matched these minimal (most specific) resolved indexers.
+        Specific(Vec<&'a DictType>),
+        /// `key_t` is `any` — could hit any indexer, so values union rather than intersect.
+        AnyKey,
+        /// Either `key_t` or the candidate indexers contain unresolved tvars; caller must
+        /// flow `key_t` into the union of these candidates' keys via `F::dict_read_check`
+        /// and union their readable values (intersecting writable values).
+        Unresolved(Vec<&'a DictType>),
+        /// No single indexer covers `key_t`, but `key_t` is a subtype of the union of all
+        /// indexer keys (e.g. a union or union-bounded opaque/generic key); caller combines
+        /// the overlapping indexers' readable values by union and writable values by
+        /// intersection instead of falling back to `error_indexer_property`.
+        CoveredByUnion(Vec<&'a DictType>),
+    }
+
+    fn unwrap_key_bound<'b>(mut k: &'b Type) -> &'b Type {
+        loop {
+            match k.deref() {
+                TypeInner::GenericT(g) => k = &g.bound,
+                TypeInner::NominalT { nominal_type, .. } => match &nominal_type.upper_t {
+                    Some(u) => k = u,
+                    None => return k,
+                },
+                _ => return k,
+            }
+        }
+    }
+
+    /// Select the most specific indexers in `dicts` (when `dicts.len() > 1`) whose key
+    /// covers `key_t`.
+    fn match_dicts_for_key<'a, 'cx, F: GetPropHelper>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        dicts: &'a [DictType],
+        key_t: &Type,
+    ) -> Result<MatchedDicts<'a>, FlowJsException> {
+        match F::key_overlaps_with_indexer() {
+            Some(key_is_subtype) => {
+                // Note: despite the trait method's historical name, its FlowJs implementation
+                // (`speculative_subtyping_succeeds_non_speculating`) checks full subtyping
+                // `key_t <: d.key` (not partial overlap), so a union key that spans multiple
+                // indexers is not added to `resolved_matches` and is handled via
+                // `CoveredByUnion` below if the union of all indexer keys covers it.
+                if tvar_visitors::has_unresolved_tvars(cx, key_t) {
+                    return Ok(MatchedDicts::Unresolved(dicts.iter().collect()));
+                }
+                if super::is_any_indexer_key(key_t, |a, b| key_is_subtype(cx, env, a, b))? {
+                    return Ok(MatchedDicts::AnyKey);
+                }
+                let mut resolved_matches = Vec::new();
+                let mut unresolved = Vec::new();
+                let mut abstract_may_match = Vec::new();
+                for d in dicts {
+                    if tvar_visitors::has_unresolved_tvars(cx, &d.key) {
+                        unresolved.push(d);
+                    } else if key_is_subtype(cx, env, key_t, &d.key)? {
+                        resolved_matches.push(d);
+                    } else if matches!(
+                        d.key.deref(),
+                        TypeInner::GenericT(_) | TypeInner::NominalT { .. }
+                    ) {
+                        let bound = unwrap_key_bound(&d.key);
+                        let bound_may_overlap =
+                            if matches!(bound.deref(), TypeInner::NominalT { .. }) {
+                                // Unbounded opaque type: conservatively treat as potentially overlapping.
+                                true
+                            } else {
+                                super::indexer_keys_overlap(
+                                    unwrap_key_bound(key_t),
+                                    bound,
+                                    |a, b| key_is_subtype(cx, env, a, b),
+                                )?
+                            };
+                        if bound_may_overlap {
+                            abstract_may_match.push(d);
+                        }
+                    }
+                }
+                if !unresolved.is_empty() {
+                    // An unresolved indexer key could later resolve to a key more specific than
+                    // `resolved_matches` (e.g. `number` overriding `string` for key `0`), so
+                    // return both the most-specific resolved matches and the unresolved indexers
+                    // as `Unresolved` (unioning reads and intersecting writes).
+                    let mut candidates = if resolved_matches.is_empty() {
+                        Vec::new()
+                    } else {
+                        super::most_specific_dicts(resolved_matches, |a, b| {
+                            key_is_subtype(cx, env, a, b)
+                        })?
+                    };
+                    candidates.extend(unresolved);
+                    candidates.extend(abstract_may_match);
+                    Ok(MatchedDicts::Unresolved(candidates))
+                } else if !resolved_matches.is_empty() {
+                    let mut specific = super::most_specific_dicts(resolved_matches, |a, b| {
+                        key_is_subtype(cx, env, a, b)
+                    })?;
+                    if !abstract_may_match.is_empty() {
+                        // A resolved indexer covers `key_t`, but an abstract (`GenericT`/opaque)
+                        // indexer whose bound overlaps `key_t` could instantiate to a narrower key
+                        // covering `key_t`, so union reads and intersect writes across both.
+                        specific.extend(abstract_may_match);
+                        Ok(MatchedDicts::Unresolved(specific))
+                    } else {
+                        Ok(MatchedDicts::Specific(specific))
+                    }
+                } else {
+                    let all_keys = super::union_of_dict_keys(reason_of_t(key_t).dupe(), dicts);
+                    if key_is_subtype(cx, env, key_t, &all_keys)? {
+                        let bound_k = unwrap_key_bound(key_t);
+                        let mut overlapping = Vec::new();
+                        for d in dicts {
+                            if super::indexer_keys_overlap(bound_k, &d.key, |a, b| {
+                                key_is_subtype(cx, env, a, b)
+                            })? {
+                                overlapping.push(d);
+                            }
+                        }
+                        if overlapping.is_empty() {
+                            overlapping = dicts.iter().collect();
+                        }
+                        Ok(MatchedDicts::CoveredByUnion(overlapping))
+                    } else {
+                        Ok(MatchedDicts::NoMatch)
+                    }
+                }
+            }
+            None => {
+                if matches!(key_t.deref(), TypeInner::AnyT(_, _)) {
+                    return Ok(MatchedDicts::AnyKey);
+                }
+                // Annotation inference has no speculative subtyping; use `annot_key_subtype`
+                // (which handles unions and numeric string keys) to pick matching indexers.
+                let mut matches = Vec::new();
+                let mut opaque = Vec::new();
+                for d in dicts {
+                    if super::annot_key_subtype(key_t, &d.key) {
+                        matches.push(d);
+                    } else if matches!(
+                        d.key.deref(),
+                        TypeInner::OpenT(_)
+                            | TypeInner::AnnotT(_, _, _)
+                            | TypeInner::GenericT(_)
+                            | TypeInner::NominalT { .. }
+                            | TypeInner::EvalT { .. }
+                            | TypeInner::TypeAppT(_)
+                    ) {
+                        opaque.push(d);
+                    }
+                }
+                let Ok(specific) =
+                    super::most_specific_dicts::<std::convert::Infallible>(matches, |a, b| {
+                        Ok(super::annot_key_subtype(a, b))
+                    });
+                if !opaque.is_empty() {
+                    let mut candidates = specific;
+                    candidates.extend(opaque);
+                    Ok(MatchedDicts::Unresolved(candidates))
+                } else if !specific.is_empty() {
+                    Ok(MatchedDicts::Specific(specific))
+                } else {
+                    let all_keys = super::union_of_dict_keys(reason_of_t(key_t).dupe(), dicts);
+                    if super::annot_key_subtype(key_t, &all_keys) {
+                        let bound_k = unwrap_key_bound(key_t);
+                        let mut overlapping = Vec::new();
+                        for d in dicts {
+                            let Ok(overlaps) =
+                                super::indexer_keys_overlap::<std::convert::Infallible>(
+                                    bound_k,
+                                    &d.key,
+                                    |a, b| Ok(super::annot_key_subtype(a, b)),
+                                );
+                            if overlaps {
+                                overlapping.push(d);
+                            }
+                        }
+                        if overlapping.is_empty() {
+                            overlapping = dicts.iter().collect();
+                        }
+                        Ok(MatchedDicts::CoveredByUnion(overlapping))
+                    } else {
+                        Ok(MatchedDicts::NoMatch)
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn intersect_unique_types<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason_op: &Reason,
+        types: Vec<Type>,
+    ) -> Type {
+        let mut unique: Vec<Type> = Vec::with_capacity(types.len());
+        for t in types {
+            if !unique
+                .iter()
+                .any(|u| crate::concrete_type_eq::eq_with_env(cx, env, u, &t))
+            {
+                unique.push(t);
+            }
+        }
+        match unique.as_slice() {
+            [t] => t.dupe(),
+            [t0, t1, rest @ ..] => Type::new(TypeInner::IntersectionT(
+                reason_op.dupe(),
+                inter_rep::make(t0.dupe(), t1.dupe(), rest.iter().duped().collect()),
+            )),
+            [] => any_t::error(reason_op.dupe()),
+        }
+    }
+
+    pub fn is_write_lookup_action(action: &LookupAction, up: Option<&Property>) -> bool {
+        match action {
+            LookupAction::WriteProp(_) => true,
+            LookupAction::LookupPropForTvarPopulation { polarity, .. } => {
+                matches!(polarity, Polarity::Negative)
+            }
+            LookupAction::LookupPropsForSubtyping(_) => {
+                up.is_some_and(|p| matches!(property::polarity(p), Polarity::Negative))
+            }
+            LookupAction::ReadProp(_) | LookupAction::SuperProp(_) | LookupAction::MatchProp(_) => {
+                false
+            }
+        }
+    }
+
+    /// Combine candidate indexers when accessed with an `any` key or a key covered by multiple
+    /// indexers (union / unresolved tvar):
+    /// - For `any` (`require_all == false`), reads and writes succeed if any candidate permits them.
+    /// - For union-covered/unresolved keys (`require_all == true`), reads require every candidate
+    ///   to be readable (unioning their values) and writes require every candidate to be writable
+    ///   (intersecting their values).
+    fn union_property_of_dicts<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason_op: &Reason,
+        dicts: &[&DictType],
+        require_all: bool,
+        for_write: bool,
+        union_void: impl Fn(Type) -> Type,
+    ) -> Property {
+        if let [dict] = dicts {
+            return Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: union_void(dict.value.dupe()),
+                polarity: dict.dict_polarity,
+                optional: false,
+            })));
+        }
+        let readable_values: Vec<Type> = dicts
+            .iter()
+            .filter(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
+            .map(|d| d.value.dupe())
+            .collect();
+        let writable_values: Vec<Type> = dicts
+            .iter()
+            .filter(|d| Polarity::compat(d.dict_polarity, Polarity::Negative))
+            .map(|d| d.value.dupe())
+            .collect();
+        let can_read = if require_all {
+            readable_values.len() == dicts.len() && !dicts.is_empty()
+        } else {
+            !readable_values.is_empty()
+        };
+        let can_write = if require_all {
+            writable_values.len() == dicts.len() && !dicts.is_empty()
+        } else {
+            !writable_values.is_empty()
+        };
+        let union_or_any = |vals: Vec<Type>| -> Type {
+            if let Some(any) = vals
+                .iter()
+                .find(|t| matches!(t.deref(), TypeInner::AnyT(_, _)))
+            {
+                any.dupe()
+            } else {
+                type_util::union_of_ts(reason_op.dupe(), vals, None)
+            }
+        };
+        let write_type = |cx: &mut Context<'cx>, vals: Vec<Type>| -> Type {
+            if require_all {
+                intersect_unique_types(cx, env, reason_op, vals)
+            } else {
+                union_or_any(vals)
+            }
+        };
+        match (can_read, can_write) {
+            (true, true) => {
+                let read_t = union_void(union_or_any(readable_values));
+                let write_t = write_type(cx, writable_values);
+                if read_t == write_t {
+                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                        preferred_def_locs: None,
+                        key_loc: None,
+                        type_: read_t,
+                        polarity: Polarity::Neutral,
+                        optional: false,
+                    })))
+                } else {
+                    Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                        get_key_loc: None,
+                        get_type: read_t,
+                        set_key_loc: None,
+                        set_type: write_t,
+                    })))
+                }
+            }
+            (true, false) => Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: union_void(union_or_any(readable_values)),
+                polarity: Polarity::Positive,
+                optional: false,
+            }))),
+            (false, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: write_type(cx, writable_values),
+                polarity: Polarity::Negative,
+                optional: false,
+            }))),
+            (false, false) => {
+                if dicts.is_empty() {
+                    error_indexer_property(reason_op)
+                } else {
+                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                        preferred_def_locs: None,
+                        key_loc: None,
+                        type_: any_t::error(reason_op.dupe()),
+                        polarity: if for_write {
+                            Polarity::Positive
+                        } else {
+                            Polarity::Negative
+                        },
+                        optional: false,
+                    })))
+                }
+            }
+        }
+    }
+
+    /// Combine one or more matching indexers into the resulting `Property` for a read or write.
+    pub fn property_of_dicts<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason_op: &Reason,
+        dicts: &[&DictType],
+        union_void: impl Fn(Type) -> Type,
+    ) -> Property {
+        if let [dict] = dicts {
+            return Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: union_void(dict.value.dupe()),
+                polarity: dict.dict_polarity,
+                optional: false,
+            })));
+        }
+        let readable_values: Vec<Type> = dicts
+            .iter()
+            .filter(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
+            .map(|d| d.value.dupe())
+            .collect();
+        let all_readable = readable_values.len() == dicts.len();
+        let all_writable = dicts
+            .iter()
+            .all(|d| Polarity::compat(d.dict_polarity, Polarity::Negative));
+        let all_values: Vec<Type> = dicts.iter().map(|d| d.value.dupe()).collect();
+        match (!readable_values.is_empty(), all_readable, all_writable) {
+            (true, true, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: union_void(intersect_unique_types(cx, env, reason_op, all_values)),
+                polarity: Polarity::Neutral,
+                optional: false,
+            }))),
+            (true, _, false) => Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: union_void(intersect_unique_types(cx, env, reason_op, readable_values)),
+                polarity: Polarity::Positive,
+                optional: false,
+            }))),
+            (false, _, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+                preferred_def_locs: None,
+                key_loc: None,
+                type_: intersect_unique_types(cx, env, reason_op, all_values),
+                polarity: Polarity::Negative,
+                optional: false,
+            }))),
+            (true, false, true) => Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                get_key_loc: None,
+                get_type: union_void(intersect_unique_types(cx, env, reason_op, readable_values)),
+                set_key_loc: None,
+                set_type: intersect_unique_types(cx, env, reason_op, all_values),
+            }))),
+            (false, _, false) => error_indexer_property(reason_op),
+        }
+    }
+
+    fn error_indexer_property(reason_op: &Reason) -> Property {
+        Property::new(PropertyInner::Field(Box::new(FieldData {
+            preferred_def_locs: None,
+            key_loc: None,
+            type_: any_t::error(reason_op.dupe()),
+            polarity: Polarity::Neutral,
+            optional: false,
+        })))
     }
 
     pub fn get_instance_prop<'cx, F: GetPropHelper>(
@@ -9262,6 +9683,7 @@ pub mod get_prop_t_kit {
         use_op: &UseOp,
         skip_optional: bool,
         never_union_void_on_computed_prop_access: bool,
+        for_write: bool,
         o: &ObjType,
         propref: &PropRef,
         reason_op: &Reason,
@@ -9289,30 +9711,32 @@ pub mod get_prop_t_kit {
                 t
             }
         };
-        let dict_t = obj_type::get_dicts(&o.flags.obj_kind).first();
-        match (propref, &named_prop, dict_t) {
-            (_, Some(prop), _) => {
-                // Property exists on this property map
-                let prop = match prop.deref() {
-                    PropertyInner::Field(field) if skip_optional && field.optional => {
-                        Property::new(PropertyInner::Field(Box::new(FieldData {
-                            optional: false,
-                            ..(**field).clone()
-                        })))
-                    }
-                    _ => prop.dupe(),
-                };
-                Ok(Some((prop, PropertySource::PropertyMapProperty)))
-            }
+        if let Some(prop) = named_prop {
+            // Property exists on this property map
+            let prop = match prop.deref() {
+                PropertyInner::Field(field) if skip_optional && field.optional => {
+                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                        optional: false,
+                        ..(**field).clone()
+                    })))
+                }
+                _ => prop,
+            };
+            return Ok(Some((prop, PropertySource::PropertyMapProperty)));
+        }
+        let dicts = obj_type::get_dicts(&o.flags.obj_kind);
+        match (propref, dicts) {
+            (_, []) => Ok(None),
             (
                 PropRef::Named { name, .. },
-                None,
-                Some(DictType {
-                    key,
-                    value,
-                    dict_polarity,
-                    ..
-                }),
+                [
+                    DictType {
+                        key,
+                        value,
+                        dict_polarity,
+                        ..
+                    },
+                ],
             ) if !is_dictionary_exempt(name) => {
                 //   Dictionaries match all property reads
                 if !named_prop_matches_indexer::<F>(cx, env, trace, use_op, name, reason_op, key)? {
@@ -9330,15 +9754,62 @@ pub mod get_prop_t_kit {
                     PropertySource::IndexerProperty,
                 )))
             }
+            (PropRef::Named { name, .. }, dicts) if !is_dictionary_exempt(name) => {
+                let key_t = type_of_key_name_with_env(env, name.dupe(), reason_op);
+                match match_dicts_for_key::<F>(cx, env, dicts, &key_t)? {
+                    MatchedDicts::NoMatch => Ok(None),
+                    MatchedDicts::Specific(matched) => Ok(Some((
+                        property_of_dicts(cx, env, reason_op, &matched, union_void_if_instructed),
+                        PropertySource::IndexerProperty,
+                    ))),
+                    MatchedDicts::AnyKey => {
+                        let all: Vec<&DictType> = dicts.iter().collect();
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &all,
+                                false,
+                                for_write,
+                                union_void_if_instructed,
+                            ),
+                            PropertySource::IndexerProperty,
+                        )))
+                    }
+                    MatchedDicts::Unresolved(candidates)
+                    | MatchedDicts::CoveredByUnion(candidates) => {
+                        let expected = type_util::union_of_ts(
+                            reason_op.dupe(),
+                            candidates.iter().map(|d| d.key.dupe()).collect(),
+                            None,
+                        );
+                        F::dict_read_check(cx, env, *trace, use_op, (&key_t, &expected))?;
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &candidates,
+                                true,
+                                for_write,
+                                union_void_if_instructed,
+                            ),
+                            PropertySource::IndexerProperty,
+                        )))
+                    }
+                }
+            }
             (
                 PropRef::Computed(k),
-                None,
-                Some(DictType {
-                    key,
-                    value,
-                    dict_polarity,
-                    ..
-                }),
+                [
+                    DictType {
+                        key,
+                        value,
+                        dict_polarity,
+                        ..
+                    },
+                ],
             ) => {
                 F::dict_read_check(cx, env, *trace, use_op, (k, key))?;
                 let type_ = union_void_if_instructed(value.dupe());
@@ -9353,6 +9824,60 @@ pub mod get_prop_t_kit {
                     PropertySource::IndexerProperty,
                 )))
             }
+            (PropRef::Computed(k), dicts) => match match_dicts_for_key::<F>(cx, env, dicts, k)? {
+                MatchedDicts::NoMatch => {
+                    let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
+                    F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                    Ok(Some((
+                        error_indexer_property(reason_op),
+                        PropertySource::IndexerProperty,
+                    )))
+                }
+                MatchedDicts::Specific(matched) => {
+                    for d in &matched {
+                        F::dict_read_check(cx, env, *trace, use_op, (k, &d.key))?;
+                    }
+                    Ok(Some((
+                        property_of_dicts(cx, env, reason_op, &matched, union_void_if_instructed),
+                        PropertySource::IndexerProperty,
+                    )))
+                }
+                MatchedDicts::AnyKey => {
+                    let all: Vec<&DictType> = dicts.iter().collect();
+                    Ok(Some((
+                        union_property_of_dicts(
+                            cx,
+                            env,
+                            reason_op,
+                            &all,
+                            false,
+                            for_write,
+                            union_void_if_instructed,
+                        ),
+                        PropertySource::IndexerProperty,
+                    )))
+                }
+                MatchedDicts::Unresolved(candidates) | MatchedDicts::CoveredByUnion(candidates) => {
+                    let expected = type_util::union_of_ts(
+                        reason_op.dupe(),
+                        candidates.iter().map(|d| d.key.dupe()).collect(),
+                        None,
+                    );
+                    F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                    Ok(Some((
+                        union_property_of_dicts(
+                            cx,
+                            env,
+                            reason_op,
+                            &candidates,
+                            true,
+                            for_write,
+                            union_void_if_instructed,
+                        ),
+                        PropertySource::IndexerProperty,
+                    )))
+                }
+            },
             _ => Ok(None),
         }
     }
@@ -9382,6 +9907,7 @@ pub mod get_prop_t_kit {
             &use_op,
             skip_optional,
             from_annot,
+            false,
             o,
             propref,
             &reason_op,

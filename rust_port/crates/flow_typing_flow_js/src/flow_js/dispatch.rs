@@ -7845,6 +7845,7 @@ fn __flow_impl<'cx>(
                     &unknown_use(),
                     false,
                     true,
+                    flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
                     o,
                     propref,
                     reason_op,
