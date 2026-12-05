@@ -3317,6 +3317,114 @@ fn flow_as_bound<'cx>(
     }
 }
 
+/// How elements of the tuple `lower` are checked against elements of the tuple `upper`.
+struct TupleElementCompat<'a> {
+    lower: (&'a Type, &'a Reason),
+    upper: (&'a Type, &'a Reason),
+    use_op: &'a UseOp,
+    literal: bool,
+    strictness_kind: TypeStrictnessKind,
+}
+
+impl TupleElementCompat<'_> {
+    /// Checks element `n` of `lower`, which is missing past its end if `missing1`, against element
+    /// `n` of `upper`.
+    fn check<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        n: i32,
+        (t1, p1, optional1): (&Type, Polarity, bool),
+        (t2, p2, optional2): (&Type, Polarity, bool),
+        missing1: bool,
+    ) -> Result<(), FlowJsException> {
+        let (l, r1) = self.lower;
+        let (u, r2) = self.upper;
+        let use_op = self.use_op;
+        if !(self.literal || Polarity::compat(p1, p2)) {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::ETupleElementPolarityMismatch(Box::new(
+                    ETupleElementPolarityMismatchData {
+                        index: n,
+                        lower: flow_js_utils::type_reference_with_reason_for_error(l, r1.dupe()),
+                        polarity_lower: p1,
+                        upper: flow_js_utils::type_reference_with_reason_for_error(u, r2.dupe()),
+                        polarity_upper: p2,
+                        use_op: use_op.dupe(),
+                    },
+                )),
+            )?;
+        }
+        let elem_use_op = VirtualUseOp::Frame(
+            Arc::new(VirtualFrameUseOp::TupleElementCompatibility(Box::new(
+                TupleElementCompatibilityData {
+                    n,
+                    lower: r1.dupe(),
+                    upper: r2.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                },
+            ))),
+            Arc::new(use_op.dupe()),
+        );
+        // We don't want to allow `undefined` when an element is marked as optional:
+        //
+        // ```js
+        // type T = [number, b?: string];
+        // ([0, undefined]: T); // Should error
+        // ([0]: T); // Should be ok
+        // ([0, 's']: T); // Should be ok
+        // ```
+        //
+        // A user can always add `| void` to the element type if they want to denote this.
+        // So the upper element takes `undefined` only from a lower element that may be
+        // missing as well.
+        let optional2 = optional2 && (optional1 || missing1);
+        match (self.literal, p2) {
+            (true, _) | (_, Polarity::Positive) => FlowJs::flow_slot_with_env(
+                cx,
+                env,
+                Some(trace),
+                elem_use_op,
+                (t1, optional1),
+                (t2, optional2),
+            ),
+            // TypeScript compares read-write tuple elements covariantly, as it does
+            // the elements of arrays.
+            (_, Polarity::Neutral) if self.strictness_kind.is_typescript_loose() => {
+                FlowJs::flow_slot_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    elem_use_op,
+                    (t1, optional1),
+                    (t2, optional2),
+                )
+            }
+            (_, Polarity::Negative) => FlowJs::flow_slot_with_env(
+                cx,
+                env,
+                Some(trace),
+                elem_use_op,
+                (t2, optional2),
+                (t1, optional1),
+            ),
+            (_, Polarity::Neutral) => FlowJs::unify_slots_with_env(
+                cx,
+                env,
+                Some(trace),
+                elem_use_op,
+                UnifyCause::Uncategorized,
+                (t1, optional1),
+                (t2, optional2),
+            ),
+        }
+    }
+}
+
 pub fn union_to_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -6230,107 +6338,12 @@ pub fn rec_sub_t<'cx>(
                 )?;
             } else {
                 let mut n: i32 = 0;
-                let mut tuple_element_compat = |n: i32,
-                                            t1: &Type,
-                                            t2: &Type,
-                                            p1: Polarity,
-                                            p2: Polarity,
-                                            optional1: bool,
-                                            optional2: bool,
-                                            missing1: bool|
-                 -> Result<(), FlowJsException> {
-                    if !(fresh.is_literal() || Polarity::compat(p1, p2)) {
-                        flow_js_utils::add_output_with_env(
-                            cx,env,
-                            ErrorMessage::ETupleElementPolarityMismatch(Box::new(
-                                ETupleElementPolarityMismatchData {
-                                    index: n,
-                                    lower: flow_js_utils::type_reference_with_reason_for_error(
-                                        l,
-                                        r1.dupe(),
-                                    ),
-                                    polarity_lower: p1,
-                                    upper: flow_js_utils::type_reference_with_reason_for_error(
-                                        u,
-                                        r2.dupe(),
-                                    ),
-                                    polarity_upper: p2,
-                                    use_op: use_op.dupe(),
-                                },
-                            )),
-                        )?;
-                    }
-                    let elem_use_op = VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::TupleElementCompatibility(Box::new(
-                            TupleElementCompatibilityData {
-                                n,
-                                lower: r1.dupe(),
-                                upper: r2.dupe(),
-                                lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                                upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                            },
-                        ))),
-                        Arc::new(use_op.dupe()),
-                    );
-                    // We don't want to allow `undefined` when an element is marked as optional:
-                    //
-                    // ```js
-                    // type T = [number, b?: string];
-                    // ([0, undefined]: T); // Should error
-                    // ([0]: T); // Should be ok
-                    // ([0, 's']: T); // Should be ok
-                    // ```
-                    //
-                    // A user can always add `| void` to the element type if they want to denote this.
-                    // So the upper element takes `undefined` only from a lower element that may be
-                    // missing as well.
-                    let optional2 = optional2 && (optional1 || missing1);
-                    match (fresh.is_literal(), p2) {
-                        (true, _) | (_, Polarity::Positive) => {
-                            FlowJs::flow_slot_with_env(
-                                cx,
-                                env,
-                                Some(trace),
-                                elem_use_op,
-                                (t1, optional1),
-                                (t2, optional2),
-                            )?;
-                        }
-                        // TypeScript compares read-write tuple elements covariantly, as it does
-                        // the elements of arrays.
-                        (_, Polarity::Neutral) if strictness_kind.is_typescript_loose() => {
-                            FlowJs::flow_slot_with_env(
-                                cx,
-                                env,
-                                Some(trace),
-                                elem_use_op,
-                                (t1, optional1),
-                                (t2, optional2),
-                            )?;
-                        }
-                        (_, Polarity::Negative) => {
-                            FlowJs::flow_slot_with_env(
-                                cx,
-                                env,
-                                Some(trace),
-                                elem_use_op,
-                                (t2, optional2),
-                                (t1, optional1),
-                            )?;
-                        }
-                        (_, Polarity::Neutral) => {
-                            FlowJs::unify_slots_with_env(
-                                cx,
-                                env,
-                                Some(trace),
-                                elem_use_op,
-                                UnifyCause::Uncategorized,
-                                (t1, optional1),
-                                (t2, optional2),
-                            )?;
-                        }
-                    }
-                    Ok(())
+                let compat = TupleElementCompat {
+                    lower: (l, r1),
+                    upper: (u, r2),
+                    use_op: &use_op,
+                    literal: fresh.is_literal(),
+                    strictness_kind,
                 };
                 let mut i1 = elements1.iter();
                 let mut i2 = elements2.iter();
@@ -6353,14 +6366,13 @@ pub fn rec_sub_t<'cx>(
                                 ..
                             }),
                         ) => {
-                            tuple_element_compat(
+                            compat.check(
+                                cx,
+                                env,
+                                trace,
                                 n,
-                                t1,
-                                t2,
-                                *p1,
-                                *p2,
-                                *optional1,
-                                *optional2,
+                                (t1, *p1, *optional1),
+                                (t2, *p2, *optional2),
                                 false,
                             )?;
                             n += 1;
@@ -6374,7 +6386,7 @@ pub fn rec_sub_t<'cx>(
                                 ..
                             }),
                         ) if let Some(TupleElement { t: t1, polarity: p1, .. }) = rest1 => {
-                            tuple_element_compat(n, t1, t2, *p1, *p2, false, false, false)?;
+                            compat.check(cx, env, trace, n, (t1, *p1, false), (t2, *p2, false), false)?;
                             n += 1;
                         }
                         (
@@ -6391,7 +6403,7 @@ pub fn rec_sub_t<'cx>(
                                 r1.clone().replace_desc_new(None),
                                 flow_typing_type::type_::VoidSource::TupleOutOfBoundsAccess(n),
                             );
-                            tuple_element_compat(n, &t1, t2, p1, *p2, false, *optional2, true)?;
+                            compat.check(cx, env, trace, n, (&t1, p1, false), (t2, *p2, *optional2), true)?;
                             n += 1;
                         }
                         // The remaining lower elements go to the upper rest element.
@@ -6404,7 +6416,7 @@ pub fn rec_sub_t<'cx>(
                             }),
                             None,
                         ) if let Some(TupleElement { t: t2, polarity: p2, .. }) = rest2 => {
-                            tuple_element_compat(n, t1, t2, *p1, *p2, *optional1, false, false)?;
+                            compat.check(cx, env, trace, n, (t1, *p1, *optional1), (t2, *p2, false), false)?;
                             n += 1;
                         }
                         _ => {}
@@ -6415,7 +6427,7 @@ pub fn rec_sub_t<'cx>(
                     Some(TupleElement { t: t2, polarity: p2, .. }),
                 ) = (rest1, rest2)
                 {
-                    tuple_element_compat(n, t1, t2, *p1, *p2, false, false, false)?;
+                    compat.check(cx, env, trace, n, (t1, *p1, false), (t2, *p2, false), false)?;
                 }
             }
             Ok(())
