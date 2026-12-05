@@ -857,6 +857,30 @@ References:
                      ^^^^^^^^^^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------------------- indexer.js:136:8
+
+Cannot extend `StrIndexer` [1] with `B` [2] because in property `foo`: `string` [3] is incompatible with `boolean` [4].
+[incompatible-type]
+
+   indexer.js:136:8
+   136|   foo: string; // ERROR: not a boolean, as the inherited indexer requires
+               ^^^^^^ [3]
+
+References:
+   indexer.js:135:21
+   135| interface B extends StrIndexer {
+                            ^^^^^^^^^^ [1]
+   indexer.js:135:1
+        v-------------------------------
+   135| interface B extends StrIndexer {
+   136|   foo: string; // ERROR: not a boolean, as the inherited indexer requires
+   137| }
+        ^ [2]
+   indexer.js:133:18
+   133|   [key: string]: boolean;
+                         ^^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------------------------- indexer.js:167:3
 
 Cannot cast `x['bar']` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -906,6 +930,51 @@ References:
    indexer.js:178:15
    178|   x['xxx'] as empty; // ERROR
                       ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ indexer.js:192:11
+
+Cannot extend `M` [1] with `M2` [2] because property `bar` is read-only in `M2` [3] but writable in `M` [1].
+[incompatible-variance]
+
+   indexer.js:192:11
+   192| interface M2 extends M {
+                  ^^ [3]
+
+References:
+   indexer.js:192:22
+   192| interface M2 extends M {
+                             ^ [1]
+   indexer.js:192:1
+        v-----------------------
+   192| interface M2 extends M {
+   193|   bar(): boolean; // ERROR: a method is not a writable boolean
+   194| }
+        ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- indexer.js:193:3
+
+Cannot extend `M` [1] with `M2` [2] because in property `bar`: `(this: this) => boolean` [3] is incompatible with
+`boolean` [4]. [incompatible-type]
+
+   indexer.js:193:3
+   193|   bar(): boolean; // ERROR: a method is not a writable boolean
+          ^^^^^^^^^^^^^^ [3]
+
+References:
+   indexer.js:192:22
+   192| interface M2 extends M {
+                             ^ [1]
+   indexer.js:192:1
+        v-----------------------
+   192| interface M2 extends M {
+   193|   bar(): boolean; // ERROR: a method is not a writable boolean
+   194| }
+        ^ [2]
+   indexer.js:184:18
+   184|   [key: string]: boolean;
+                         ^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------- indexer.js:208:5
@@ -2198,4 +2267,4 @@ References:
 
 
 
-Found 127 errors
+Found 130 errors

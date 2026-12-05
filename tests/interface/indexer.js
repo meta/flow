@@ -133,7 +133,7 @@ interface StrIndexer {
   [key: string]: boolean;
 }
 interface B extends StrIndexer {
-  foo: string;
+  foo: string; // ERROR: not a boolean, as the inherited indexer requires
 }
 {
   declare const x: B;
@@ -190,7 +190,7 @@ interface M {
   x['xxx'] as boolean; // OK
 }
 interface M2 extends M {
-  bar(): boolean;
+  bar(): boolean; // ERROR: a method is not a writable boolean
 }
 {
   declare const x: M2;

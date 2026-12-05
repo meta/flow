@@ -255,7 +255,20 @@ pub(super) fn perform_lookup_action<'cx>(
             }
         }
         LookupAction::SuperProp(deref!((use_op, lp, strictness_kind, derived))) => {
-            let lp_type = property::property_type(lp);
+            // As in object subtyping, an indexer checks an optional field by its declared type.
+            let lp_type = match (target_kind, property::property_type(lp)) {
+                (
+                    PropertySource::IndexerProperty,
+                    PropertyType::OrdinaryField {
+                        type_, polarity, ..
+                    },
+                ) => PropertyType::OrdinaryField {
+                    type_,
+                    polarity,
+                    optional: false,
+                },
+                (_, lp_type) => lp_type,
+            };
             let strictness_kind = match prop {
                 Some((_, declared_strictness_kind)) => {
                     strictness_kind.join(declared_strictness_kind)

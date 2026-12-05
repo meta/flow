@@ -7176,7 +7176,9 @@ fn __flow_impl<'cx>(
             let inst = &inst_t.inst;
             let use_op = use_op_of_lookup_action(action);
             let indexer_fallback_mode = match action.as_ref() {
-                LookupAction::ReadProp(_) => IndexerFallbackMode::PropertyAndIndexedAccess,
+                LookupAction::ReadProp(_) | LookupAction::SuperProp(_) => {
+                    IndexerFallbackMode::PropertyAndIndexedAccess
+                }
                 LookupAction::WriteProp(_) => IndexerFallbackMode::PropertyAccess,
                 _ => IndexerFallbackMode::Disabled,
             };
@@ -9467,10 +9469,34 @@ fn __flow_impl<'cx>(
                 own,
                 proto,
                 static_: static_props,
+                dicts,
                 strictness_kind,
                 reference,
                 instance,
             } = derived;
+            for dict in dicts.iter() {
+                let p = Property::new(PropertyInner::Field(Box::new(FieldData {
+                    preferred_def_locs: None,
+                    key_loc: None,
+                    type_: dict.value.dupe(),
+                    polarity: dict.dict_polarity,
+                    optional: false,
+                })));
+                check_super(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason,
+                    ureason,
+                    reference,
+                    instance,
+                    l,
+                    PropRef::Computed(dict.key.dupe()),
+                    &p,
+                    *strictness_kind,
+                )?;
+            }
             for (x, p) in own.iter() {
                 check_super(
                     cx,
@@ -9482,7 +9508,7 @@ fn __flow_impl<'cx>(
                     reference,
                     instance,
                     l,
-                    x,
+                    super_prop(reason, x),
                     p,
                     *strictness_kind,
                 )?;
@@ -9499,7 +9525,7 @@ fn __flow_impl<'cx>(
                         reference,
                         instance,
                         l,
-                        x,
+                        super_prop(reason, x),
                         p,
                         *strictness_kind,
                     )?;
@@ -9521,7 +9547,7 @@ fn __flow_impl<'cx>(
                         reference,
                         instance,
                         st,
-                        x,
+                        super_prop(reason, x),
                         p,
                         *strictness_kind,
                     )?;
@@ -9550,6 +9576,7 @@ fn __flow_impl<'cx>(
                 own,
                 proto,
                 static_: _,
+                dicts: _,
                 strictness_kind,
                 reference,
                 instance,
@@ -9565,7 +9592,7 @@ fn __flow_impl<'cx>(
                     reference,
                     instance,
                     l,
-                    x,
+                    super_prop(reason, x),
                     p,
                     *strictness_kind,
                 )?;
@@ -9582,7 +9609,7 @@ fn __flow_impl<'cx>(
                         reference,
                         instance,
                         l,
-                        x,
+                        super_prop(reason, x),
                         p,
                         *strictness_kind,
                     )?;

@@ -84,6 +84,83 @@ References:
            ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------------------- instance.js:7:6
+
+Cannot extend `C` [1] with `D` [2] because in property `p`: `string` [3] is incompatible with `number` [4].
+[incompatible-type]
+
+   instance.js:7:6
+   7|   p: string = ''; // ERROR: not a number, as the inherited indexer requires
+           ^^^^^^ [3]
+
+References:
+   instance.js:5:17
+   5| class D extends C {
+                      ^ [1]
+   instance.js:5:1
+      v------------------
+   5| class D extends C {
+   6|   q: number = 1; // OK
+   7|   p: string = ''; // ERROR: not a number, as the inherited indexer requires
+   8| }
+      ^ [2]
+   instance.js:2:18
+   2|   [key: string]: number;
+                       ^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ instance.js:13:15
+
+Cannot extend `E` [1] with `F` [2] because in the indexer property: `string` [3] is incompatible with `number` [4].
+[incompatible-type]
+
+   instance.js:13:15
+   13| declare class F extends E {
+                     ^
+
+References:
+   instance.js:13:25
+   13| declare class F extends E {
+                               ^ [1]
+   instance.js:13:1
+       v--------------------------
+   13| declare class F extends E {
+   14|   [k: string]: string; // ERROR: not a number, as the inherited indexer requires
+   15| }
+       ^ [2]
+   instance.js:14:16
+   14|   [k: string]: string; // ERROR: not a number, as the inherited indexer requires
+                      ^^^^^^ [3]
+   instance.js:11:16
+   11|   [k: string]: number;
+                      ^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------- instance.js:18:7
+
+Cannot extend `E` [1] with `G` [2] because in property `s`: `string` [3] is incompatible with `number` [4].
+[incompatible-type]
+
+   instance.js:18:7
+   18|   s?: string; // ERROR: not a number
+             ^^^^^^ [3]
+
+References:
+   instance.js:16:25
+   16| declare class G extends E {
+                               ^ [1]
+   instance.js:16:1
+       v--------------------------
+   16| declare class G extends E {
+   17|   o?: number; // OK
+   18|   s?: string; // ERROR: not a number
+   19| }
+       ^ [2]
+   instance.js:11:16
+   11|   [k: string]: number;
+                      ^^^^^^ [4]
+
+
 Error -------------------------------------------------------------------------------------------------- multiple.js:5:7
 
 Multiple indexers are not supported. [unsupported-syntax]
@@ -185,4 +262,4 @@ References:
 
 
 
-Found 11 errors
+Found 14 errors

@@ -716,6 +716,16 @@ pub(super) fn inst_structural_subtype<'cx>(
     Ok(())
 }
 
+/// The named member `x` of a derived class or interface, to check with `check_super`.
+pub(super) fn super_prop(lreason: &Reason, x: &Name) -> PropRef {
+    let reason_prop = lreason
+        .dupe()
+        .replace_desc(VirtualReasonDesc::RProperty(Some(x.dupe())));
+    mk_named_prop(reason_prop, false, x.dupe())
+}
+
+/// Checks a derived member, or with a computed `propref` the derived indexer, against what
+/// the super type declares for it.
 pub(super) fn check_super<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -726,14 +736,14 @@ pub(super) fn check_super<'cx>(
     reference: &DerivedReference,
     instance: &Type,
     t: &Type,
-    x: &Name,
+    propref: PropRef,
     p: &Property,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<(), FlowJsException> {
     let use_op = UseOp::Frame(
         Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
             PropertyCompatibilityData {
-                prop: Some(x.dupe()),
+                prop: name_of_propref(&propref),
                 lower: lreason.dupe(),
                 upper: ureason.dupe(),
                 lower_t: flow_js_utils::type_or_type_desc_for_error(instance),
@@ -742,22 +752,21 @@ pub(super) fn check_super<'cx>(
         ))),
         Arc::new(use_op),
     );
-    let reason_prop = lreason
-        .dupe()
-        .replace_desc(VirtualReasonDesc::RProperty(Some(x.dupe())));
     let action = LookupAction::SuperProp(Box::new((
         use_op.dupe(),
         p.dupe(),
         strictness_kind,
         reference.dupe(),
     )));
-    let t = if flow_js_utils::is_munged_prop_name(cx, x) {
+    let t = match &propref {
         // munge names beginning with single _
-        Type::new(TypeInner::ObjProtoT(reason_of_t(t).dupe()))
-    } else {
-        t.dupe()
+        PropRef::Named { name, .. } if flow_js_utils::is_munged_prop_name(cx, name) => {
+            Type::new(TypeInner::ObjProtoT(reason_of_t(t).dupe()))
+        }
+        _ => t.dupe(),
     };
-    let propref = mk_named_prop(reason_prop, false, x.dupe());
+    // Only an inherited indexer whose key overlaps the derived indexer is compared with it.
+    let ignore_dicts = matches!(propref, PropRef::Computed(_));
     rec_flow(
         cx,
         env,
@@ -776,7 +785,7 @@ pub(super) fn check_super<'cx>(
                 ids: Some(properties::Set::new()),
                 chain: Chain::new(),
                 method_accessible: true,
-                ignore_dicts: false,
+                ignore_dicts,
             }))),
         ),
     )

@@ -6295,6 +6295,7 @@ pub struct DerivedType {
     pub own: FlowOrdMap<Name, Property>,
     pub proto: FlowOrdMap<Name, Property>,
     pub static_: FlowOrdMap<Name, Property>,
+    pub dicts: object::Dicts,
     pub strictness_kind: TypeStrictnessKind,
     pub reference: DerivedReference,
     /// The instance type of the class or interface whose members are checked.
