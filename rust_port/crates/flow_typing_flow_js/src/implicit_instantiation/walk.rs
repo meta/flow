@@ -684,6 +684,13 @@ struct Walker<'e> {
     untyped_arg: bool,
     /// Whether the pair being walked records what it reaches (see `walk`).
     own_reach: bool,
+    /// Whether each marker collects all the lower bounds that the flows of the pair would give it,
+    /// as in `bounds_of_subtyping`, rather than standing for a type parameter, whose bounds pin one
+    /// solution that the call is checked with after. These bounds go unchecked, so the walk records
+    /// what those flows would: a type with placeholders is a lower bound like any other, a
+    /// placeholder flows in as `any` does, every member of a union that matches gives evidence, and
+    /// a rest parameter receives what the spread of the arguments makes.
+    collect_all_bounds: bool,
 }
 
 /// The arguments of a call from its first spread of unknown length on.
@@ -714,8 +721,14 @@ fn mk_array(reason: &Reason, ts: Vec<Type>) -> Type {
 }
 
 /// The type of the arguments a rest parameter receives: an array with a tuple view, as the call
-/// gives it.
-fn mk_tuple(reason: &Reason, ts: Vec<Type>, literal: bool) -> Type {
+/// gives it. The elements of an array of unknown length spread at their end are the view's rest
+/// element, and without other arguments there is no view.
+fn mk_tuple(reason: &Reason, ts: Vec<Type>, rest: Option<Type>, literal: bool) -> Type {
+    if ts.is_empty()
+        && let Some(rest) = rest
+    {
+        return mk_array(reason, vec![rest]);
+    }
     let n = ts.len() as i32;
     let elements: Vec<TupleElement> = ts
         .iter()
@@ -729,6 +742,19 @@ fn mk_tuple(reason: &Reason, ts: Vec<Type>, literal: bool) -> Type {
             )
         })
         .collect();
+    let rest = rest.map(|t| {
+        type_util::mk_tuple_element(
+            type_util::reason_of_t(&t).dupe(),
+            t,
+            None,
+            false,
+            Polarity::Neutral,
+        )
+    });
+    let ts = ts
+        .into_iter()
+        .chain(rest.iter().map(|e| e.t.dupe()))
+        .collect();
     let elem_t = type_util::union_of_ts(reason.dupe(), ts, None);
     Type::new(TypeInner::DefT(
         reason.dupe(),
@@ -741,7 +767,7 @@ fn mk_tuple(reason: &Reason, ts: Vec<Type>, literal: bool) -> Type {
                     elements: elements.into(),
                     arity: (n, n),
                     inexact: false,
-                    rest: None,
+                    rest,
                 }),
                 strictness_kind: TypeStrictnessKind::Flow,
                 literal: ArrLiteral::of_literal(literal),
@@ -925,6 +951,7 @@ impl<'e> Walker<'e> {
             in_bound: false,
             in_args: false,
             generic_props: Vec::new(),
+            collect_all_bounds: false,
         }
     }
 
@@ -1094,7 +1121,10 @@ impl<'e> Walker<'e> {
         let Some(t) = &through_tvars(cx, t) else {
             return;
         };
-        if flow_js_utils::tvar_visitors::has_placeholders(cx, t) {
+        // A type with placeholders, such as the parameter of a call whose type arguments aren't
+        // solved yet, is no evidence for a type parameter. When collecting all bounds, it is a
+        // bound like any other, so that a hint made of it stays partial rather than failing.
+        if !self.collect_all_bounds && flow_js_utils::tvar_visitors::has_placeholders(cx, t) {
             // As in the flow-based solve, the members of a union are bounds one by one, so the
             // members that are placeholders drop out. A maybe type (a union with `null` and
             // `void` members, as `?T` is) whose other members all drop out drops out whole, as
@@ -1120,12 +1150,7 @@ impl<'e> Walker<'e> {
         }
         // An expansion that reaches a marker is recorded as the type application it expanded, which
         // later checks compare by its type arguments rather than by expanding it again.
-        let mut t = t.dupe();
-        while let Some(app) = (self.expanded_from.borrow().get(&addr(&t)).map(Dupe::dupe))
-            .or_else(|| (cx.type_app_expansions_mut().expanded_from.get(&addr(&t))).map(Dupe::dupe))
-        {
-            t = app;
-        }
+        let t = self.unexpanded(cx, t);
         let t = &self.normalize(cx, &t);
         log(cx, || {
             format!(
@@ -1138,6 +1163,18 @@ impl<'e> Walker<'e> {
         add_bound(&mut bounds.lower, t, priority);
     }
 
+    /// The type application that `t` is the expansion of, through expansions of expansions, or `t`
+    /// itself.
+    fn unexpanded<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
+        let mut t = t.dupe();
+        while let Some(app) = (self.expanded_from.borrow().get(&addr(&t)).map(Dupe::dupe))
+            .or_else(|| (cx.type_app_expansions_mut().expanded_from.get(&addr(&t))).map(Dupe::dupe))
+        {
+            t = app;
+        }
+        t
+    }
+
     fn add_exact<'cx>(&mut self, cx: &mut Context<'cx>, name: &SubstName, t: &Type) {
         self.reach_marker(name);
         // A placeholder itself unifies with nothing, unlike a type variable that holds one.
@@ -1145,7 +1182,7 @@ impl<'e> Walker<'e> {
         if through_tvars(cx, t).is_none() {
             return;
         }
-        if flow_js_utils::tvar_visitors::has_placeholders(cx, t) {
+        if !self.collect_all_bounds && flow_js_utils::tvar_visitors::has_placeholders(cx, t) {
             if !self.soft_exact && unifies {
                 let bounds = self.vars.get_mut(name).expect("marker should have bounds");
                 bounds.placeholder.get_or_insert_with(|| t.dupe());
@@ -1448,10 +1485,26 @@ impl<'e> Walker<'e> {
                 self.account(cx, l);
                 self.account(cx, u);
             }
+            if self.collect_all_bounds {
+                if placeholders[0].is_some() {
+                    self.propagate_any(cx, l, u, true);
+                } else {
+                    self.propagate_any(cx, u, l, false);
+                }
+            }
             return Ok(());
         }
         if let Some(name) = self.marker_of(u) {
             match self.marker_of(l) {
+                // When collecting all bounds, a destructor flows in as what it evaluates to, as its
+                // evaluation flows the result. An annotation flows in as it is.
+                None if self.collect_all_bounds
+                    && let Some(t) = through_tvars(cx, l)
+                    && let TypeInner::EvalT { .. } = t.deref() =>
+                {
+                    let l = self.evaluated(cx, &t)?;
+                    self.add_lower(cx, &name, &l);
+                }
                 None => self.add_lower(cx, &name, l),
                 Some(lname) => {
                     self.reach_marker(&name);
@@ -1854,9 +1907,12 @@ impl<'e> Walker<'e> {
                 Ok(())
             }
             // A union with `unknown` among its members: the speculative match of the flow-based
-            // solve takes that member, which needs nothing of the markers.
+            // solve takes that member, which needs nothing of the markers. A marker that collects
+            // all bounds gets the evidence of the other members all the same, as the flow of a hint
+            // goes to each member alone.
             (_, TypeInner::UnionT(_, rep))
-                if rep.members_iter().any(|m| {
+                if !self.collect_all_bounds
+                    && rep.members_iter().any(|m| {
                     matches!(
                         self.resolve(cx, m).deref(),
                         TypeInner::DefT(_, d)
@@ -2329,7 +2385,7 @@ impl<'e> Walker<'e> {
             | (_, TypeInner::KeysT(..))
             | (TypeInner::KeysT(..), _) => self.give_up(cx, "unhandled pair", &l, &u),
             (TypeInner::DefT(_, ld), _) => match ld.deref() {
-                DefTInner::PolyT(p) => self.walk_generic_value(cx, p, &u),
+                DefTInner::PolyT(p) => self.walk_generic_value(cx, &l, p, &u),
                 _ => self.give_up(cx, "unhandled pair", &l, &u),
             },
             _ => self.give_up(cx, "unhandled pair", &l, &u),
@@ -2370,8 +2426,14 @@ impl<'e> Walker<'e> {
                 let body = up.t_out.dupe();
                 self.walk(cx, l, &body)
             }
-            (DefTInner::PolyT(p), _) => self.walk_generic_value(cx, p, u),
-            (DefTInner::FunT(_, lf), DefTInner::FunT(_, uf)) => self.walk_fun(cx, lf, uf),
+            (DefTInner::PolyT(p), _) => self.walk_generic_value(cx, l, p, u),
+            // As in subtyping, the instance of an application is repositioned at it.
+            (DefTInner::FunT(_, lf), DefTInner::FunT(_, uf)) => {
+                let app = type_util::reason_of_t(&self.unexpanded(cx, u)).dupe();
+                let ureason = (type_util::reason_of_t(u).dupe())
+                    .reposition_and_opt_annotate(app.loc().dupe(), app.annot_loc().map(Dupe::dupe));
+                self.walk_fun(cx, lf, uf, &ureason)
+            }
             (DefTInner::ObjT(lo), DefTInner::ObjT(uo)) => {
                 self.walk_obj(cx, type_util::reason_of_t(l), lo, uo)
             }
@@ -2807,7 +2869,11 @@ impl<'e> Walker<'e> {
                 // spread array when nothing else gets its elements, or an array of all the
                 // elements.
                 match &tail {
-                    None => pairs.push((mk_tuple(reason_op, rest_args, true), rest.dupe(), false)),
+                    None => pairs.push((
+                        mk_tuple(reason_op, rest_args, None, true),
+                        rest.dupe(),
+                        false,
+                    )),
                     Some(Tail {
                         array: Some(arr), ..
                     }) if rest_args.is_empty() && args.len() == params.len() => {
@@ -3146,7 +3212,19 @@ impl<'e> Walker<'e> {
         let Ok(Some(defaults)) = self.method_type_of(cx, component, "defaultProps") else {
             return Ok(None);
         };
-        if self.mentions(cx, jsx_props) || self.mentions(cx, &defaults) {
+        self.react_config(cx, jsx_props, Some(defaults))
+    }
+
+    /// The props that the config check of a component makes of the props of a JSX element, with
+    /// the component's default props, if any, for those it leaves out. `None` if they mention
+    /// markers.
+    fn react_config<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        jsx_props: &Type,
+        defaults: Option<Type>,
+    ) -> Result<Option<Type>, FlowJsException> {
+        if self.mentions(cx, jsx_props) || defaults.as_ref().is_some_and(|d| self.mentions(cx, d)) {
             return Ok(None);
         }
         let env = self.env;
@@ -3157,7 +3235,7 @@ impl<'e> Walker<'e> {
             flowed(cx, &reason, |cx, tout| {
                 let tool = object::Tool::ReactConfig(Box::new(ObjectToolReactConfigData {
                     state: object::react_config::State::Config {
-                        component_default_props: Some(defaults.dupe()),
+                        component_default_props: defaults.clone(),
                     },
                     ref_manipulation: object::react_config::RefManipulation::KeepRef,
                     literal: true,
@@ -3671,11 +3749,14 @@ impl<'e> Walker<'e> {
         FlowJs::get_builtin_typeapp_with_env(cx, self.env, &reason, None, name, vec![elem])
     }
 
+    /// `lf` against `uf`, a function type of reason `ureason`, which is that of the arrays that
+    /// `lf`'s rest parameter receives, as in `multiflow_args`.
     fn walk_fun<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
         lf: &FunType,
         uf: &FunType,
+        ureason: &Reason,
     ) -> Result<(), FlowJsException> {
         let (lparams, lrest_param) = crate::subtyping_kit::subtyping_params(
             cx,
@@ -3685,7 +3766,39 @@ impl<'e> Walker<'e> {
         )?;
         let (ln, un) = (lparams.len(), uf.params.len());
         let lrest = lrest_param.as_ref().map(|FunRestParam(_, _, t)| t.dupe());
+        // When collecting all bounds, a rest parameter that is a destructor, an application or a
+        // union stands for the structures it concretizes to, as for the spread of the arguments it
+        // receives, unless it waits on tvars, and each of them feeds `l`'s parameters, as the
+        // spread of each does.
+        // The spread of a generic keeps the generic, and that of a type that is not an array makes
+        // an array of what it iterates.
         let urest = uf.rest_param.as_ref().map(|FunRestParam(_, _, t)| t.dupe());
+        let urests: Vec<Type> = match &urest {
+            Some(t)
+                if self.collect_all_bounds
+                    && !flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, t) =>
+            {
+                let ts = if let TypeInner::GenericT(_) = self.resolve(cx, t).deref() {
+                    vec![t.dupe()]
+                } else {
+                    match self.structure_of(cx, t)? {
+                        Some(structure) => vec![structure],
+                        None => match self.concretize(cx, t)? {
+                            ts if ts.is_empty() => vec![t.dupe()],
+                            ts => ts,
+                        },
+                    }
+                };
+                (ts.into_iter())
+                    .map(|t| self.spread_array(cx, t))
+                    .collect::<Result<_, _>>()?
+            }
+            _ => urest.iter().duped().collect(),
+        };
+        let urest = match urests.as_slice() {
+            [only] => Some(only.dupe()),
+            _ => urest,
+        };
         // `u`'s parameters that only `l`'s rest parameter receives, when it is not an array.
         let mut into_lrest = Vec::new();
         for (i, up) in uf.params.iter().enumerate() {
@@ -3703,7 +3816,7 @@ impl<'e> Walker<'e> {
             }
         }
         // `l`'s parameters that `u`'s rest parameter feeds.
-        if let Some(urest) = &urest {
+        for urest in &urests {
             let finite = self.rest_is_array(cx, urest);
             for (i, lp) in lparams.iter().enumerate().skip(un) {
                 match self.rest_elem(cx, urest, i - un) {
@@ -3754,19 +3867,25 @@ impl<'e> Walker<'e> {
             }
             // `u`'s remaining parameters are the arguments `l`'s rest parameter receives.
             (_, Some(lrest)) if !self.rest_is_array(cx, lrest) && uf.rest_param.is_none() => {
-                let reason = type_util::reason_of_t(lrest).dupe();
                 let args = std::mem::take(&mut into_lrest);
-                self.walk(cx, &mk_tuple(&reason, args, false), lrest)?;
+                let args = self.rest_args(cx, ureason, args, None);
+                self.walk(cx, &args, lrest)?;
             }
             // When `l`'s parameters also took elements of an array `u`'s rest parameter spreads,
-            // `l`'s rest parameter receives a new array of the remaining elements.
+            // `l`'s rest parameter receives a new array of the remaining elements. So does a marker
+            // that collects all bounds in its place, also of `u`'s parameters past `l`'s, as the
+            // spread of an array of unknown length makes it.
             (Some(urest), Some(lrest))
                 if !self.rest_is_array(cx, lrest)
-                    && ln > un
+                    && (ln > un || self.collect_all_bounds)
                     && let Some(elem) = self.array_elem(cx, urest) =>
             {
-                let reason = type_util::reason_of_t(urest).dupe();
-                self.walk(cx, &mk_array(&reason, vec![elem]), lrest)?;
+                let params = uf.params.get(ln..).unwrap_or(&[]);
+                let args = (params.iter())
+                    .map(|param| type_util::slot_value_t(&param.t, param.optional))
+                    .collect();
+                let args = self.rest_args(cx, ureason, args, Some(elem));
+                self.walk(cx, &args, lrest)?;
             }
             // `u`'s rest parameter is a tuple: `l`'s rest parameter receives `u`'s parameters past
             // `l`'s and the elements of that tuple, as the call builds them (`multiflow_args`): an
@@ -3775,15 +3894,18 @@ impl<'e> Walker<'e> {
                 if !self.rest_is_array(cx, lrest)
                     && let Some(elems) = tuple_elements(&self.resolve(cx, urest)) =>
             {
-                let reason = type_util::reason_of_t(lrest).dupe();
                 let params = uf.params.get(ln..).unwrap_or(&[]);
                 // `l`'s parameters past `u`'s took the first elements.
-                let args = (params
+                let args: Vec<Type> = (params
                     .iter()
                     .map(|param| type_util::slot_value_t(&param.t, param.optional)))
                 .chain(elems.into_iter().skip(ln.saturating_sub(un)))
                 .collect();
-                self.walk(cx, &mk_tuple(&reason, args, false), lrest)?;
+                // A rest element of the tuple is the arguments' rest element, as the spread of the
+                // tuple makes it.
+                let rest = tuple_rest(&self.resolve(cx, urest));
+                let args = self.rest_args(cx, ureason, args, rest);
+                self.walk(cx, &args, lrest)?;
             }
             (_, Some(lrest)) if !self.rest_is_array(cx, lrest) => {
                 let tuple = reverse_resolve_spread_multiflow_subtype_full_no_resolution(
@@ -4619,6 +4741,82 @@ impl<'e> Walker<'e> {
         }
     }
 
+    /// The array that the spread of `t` makes: `t` itself when it is an array, a generic with an
+    /// array bound, `any` or a marker, and else an array of what it iterates, which a generic keeps
+    /// as its bound.
+    fn spread_array<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        t: Type,
+    ) -> Result<Type, FlowJsException> {
+        let resolved = self.resolve(cx, &t);
+        let bound = match resolved.deref() {
+            TypeInner::GenericT(generic) => generic.bound.dupe(),
+            _ => resolved.dupe(),
+        };
+        if self.rest_is_array(cx, &bound)
+            || matches!(bound.deref(), TypeInner::AnyT(..))
+            || !self.markers_in(cx, &t).is_empty()
+        {
+            return Ok(t);
+        }
+        let reason = type_util::reason_of_t(&t).dupe();
+        let env = self.env;
+        let Some(elem) = solve_marker(cx, env, &reason, |cx, elem| {
+            let any = any_t::untyped(reason.dupe());
+            let targs = vec![elem, any.dupe(), any];
+            let iterable =
+                FlowJs::get_builtin_typeapp_with_env(cx, env, &reason, None, "Iterable", targs);
+            (t.dupe(), iterable)
+        })?
+        else {
+            return Ok(t);
+        };
+        let array = mk_array(&reason, vec![elem]);
+        Ok(match resolved.deref() {
+            TypeInner::GenericT(generic) => {
+                Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                    bound: array,
+                    ..(**generic).clone()
+                })))
+            }
+            _ => array,
+        })
+    }
+
+    /// The array of the arguments a rest parameter receives, `mk_tuple` of `ts` and `rest`. For a
+    /// tvar, its element type is a tvar of its reason that collects each argument, as
+    /// `multiflow_args` makes it, by which the spread of the array tells it apart from the other
+    /// arrays it spreads, such as those of the members of a union hint.
+    fn rest_args<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        reason: &Reason,
+        ts: Vec<Type>,
+        rest: Option<Type>,
+    ) -> Type {
+        let collector = TypeCollector::create();
+        (ts.iter().chain(&rest)).for_each(|t| collector.add(t.dupe()));
+        let args = mk_tuple(reason, ts, rest, false);
+        if self.collect_all_bounds
+            && let TypeInner::DefT(_, d) = args.deref()
+            && let DefTInner::ArrT(a) = d.deref()
+            && let ArrType::ArrayAT(arr) = a.deref()
+        {
+            let elem_reason = reason.dupe().replace_desc(None);
+            let elem_t = tvar_resolver::mk_fully_resolved_of_collector(cx, elem_reason, &collector);
+            let arr = ArrType::ArrayAT(Box::new(ArrayATData {
+                elem_t,
+                ..(**arr).clone()
+            }));
+            return Type::new(TypeInner::DefT(
+                reason.dupe(),
+                DefT::new(DefTInner::ArrT(Rc::new(arr))),
+            ));
+        }
+        args
+    }
+
     /// Whether a rest parameter's type is an array or tuple, so that `rest_elem` answers for it.
     fn rest_is_array<'cx>(&self, cx: &mut Context<'cx>, rest: &Type) -> bool {
         let rest = self.resolve(cx, rest);
@@ -4658,7 +4856,9 @@ impl<'e> Walker<'e> {
                         None => Some((a.elem_t.dupe(), false)),
                     },
                     ArrType::ROArrayAT(a) => Some((a.elem_t.dupe(), false)),
-                    ArrType::TupleAT(t) => t.elements.get(index).map(|e| (e.t.dupe(), e.optional)),
+                    ArrType::TupleAT(t) => (t.elements.get(index))
+                        .map(|e| (e.t.dupe(), e.optional))
+                        .or_else(|| t.rest.as_ref().map(|e| (e.t.dupe(), false))),
                 },
                 _ => None,
             },
@@ -4679,9 +4879,13 @@ impl<'e> Walker<'e> {
             return Ok(());
         }
         // As in subtyping, a member that `l` is a quick subtype of, such as `mixed`, takes it
-        // without a speculation over the members, which bounds nothing.
+        // without a speculation over the members, which bounds nothing. A marker that collects all
+        // bounds gets the evidence of the other members all the same, as the flow of a hint goes to
+        // each member alone.
         let flattened = type_mapper::union_flatten(cx, members.iter().duped());
-        if (flattened.iter()).any(|m| type_util::quick_subtype(None::<&mut fn(&Type)>, l, m)) {
+        if !self.collect_all_bounds
+            && (flattened.iter()).any(|m| type_util::quick_subtype(None::<&mut fn(&Type)>, l, m))
+        {
             return Ok(());
         }
         // A type flows to a bounded type through its lower bound: a member whose lower bound is a
@@ -4792,6 +4996,21 @@ impl<'e> Walker<'e> {
             }
             if !narrowed.is_empty() {
                 matching = narrowed;
+            }
+        }
+        // When collecting all bounds, a member that is `any` gives evidence too, as `l` flowing to
+        // it does.
+        if self.collect_all_bounds {
+            matching.extend(
+                (others.iter())
+                    .map(|m| self.resolve(cx, m))
+                    .filter(|m| matches!(m.deref(), TypeInner::AnyT(..))),
+            );
+            if !matching.is_empty() {
+                for m in &matching {
+                    self.walk(cx, l, m)?;
+                }
+                return Ok(());
             }
         }
         // With a bare marker among the members, a member that `l` does not fit even with the markers
@@ -6483,7 +6702,10 @@ impl<'e> Walker<'e> {
         uc: &ReactAbstractComponentTData,
     ) -> Result<(), FlowJsException> {
         if let Some((props, optional)) = self.function_component_props(cx, &uc.config, lf)? {
-            self.walk_to_slot(cx, &uc.config, &props, optional)?;
+            // The config check flows the config to the props as the `ReactConfig` tool makes it.
+            let config =
+                (self.react_config(cx, &uc.config, None)?).unwrap_or_else(|| uc.config.dupe());
+            self.walk_to_slot(cx, &config, &props, optional)?;
         }
         self.walk(cx, &lf.return_t, &uc.renders)
     }
@@ -7539,6 +7761,7 @@ impl<'e> Walker<'e> {
     fn walk_generic_value<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
+        l: &Type,
         p: &PolyTData,
         u: &Type,
     ) -> Result<(), FlowJsException> {
@@ -7550,6 +7773,17 @@ impl<'e> Walker<'e> {
             fixed.insert(name, t);
         }
         let u_fixed = subst(cx, &fixed, u);
+        // When collecting all bounds, the flows check the generic value against `u` as subtyping
+        // does.
+        if self.collect_all_bounds {
+            let targs = super::kit::polymorphic_lower_targs(cx, self.env, l, &p.tparams, &u_fixed)?;
+            let theta = (p.tparams.iter())
+                .map(|tparam| tparam.name.dupe())
+                .zip(targs)
+                .collect();
+            let instance = subst(cx, &theta, &p.t_out);
+            return self.walk(cx, &instance, u);
+        }
 
         let mut markers = FlowOrdMap::new();
         let mut inner_names = Vec::new();
@@ -7706,6 +7940,23 @@ fn key_markers_seen<'cx>(
     Visitor { out, seen }.type_(cx, Polarity::Positive, (), t);
 }
 
+/// The element type of the rest element of a tuple, or of an array literal with a tuple view, as
+/// `T` in `[string, ...Array<T>]`.
+fn tuple_rest(t: &Type) -> Option<Type> {
+    let TypeInner::DefT(_, d) = t.deref() else {
+        return None;
+    };
+    let DefTInner::ArrT(a) = d.deref() else {
+        return None;
+    };
+    let rest = match a.deref() {
+        ArrType::TupleAT(t) => t.rest.as_ref(),
+        ArrType::ArrayAT(a) => a.tuple_view.as_ref().and_then(|view| view.rest.as_ref()),
+        ArrType::ROArrayAT(_) => None,
+    };
+    rest.map(|e| e.t.dupe())
+}
+
 /// The element types of a tuple, or of an array literal with a tuple view.
 fn tuple_elements(t: &Type) -> Option<Vec<Type>> {
     let TypeInner::DefT(_, d) = t.deref() else {
@@ -7841,7 +8092,7 @@ fn arr_slice(t: &Type, n: usize, len: Option<usize>) -> Option<Type> {
                     .take(len.unwrap_or(usize::MAX))
                     .map(|e| type_util::slot_value_t(&e.t, e.optional))
                     .collect();
-                return Some(mk_tuple(r, ts, false));
+                return Some(mk_tuple(r, ts, None, false));
             }
             None => a.deref().clone(),
         },
@@ -8262,24 +8513,35 @@ pub(super) fn solve_marker<'cx>(
     mk: impl FnOnce(&mut Context<'cx>, Type) -> (Type, Type),
 ) -> Result<Option<Type>, FlowJsException> {
     let mk = |cx: &mut Context<'cx>, markers: &[Type]| mk(cx, markers[0].dupe());
-    let pinned = walk_subtyping(cx, env, reason, 1, true, mk, |cx, bounds, tparam| {
-        let pinned = pin_bounds(cx, env, bounds, tparam, None, reason, &FlowOrdMap::new())?;
-        // A tvar that the marker unifies with stands for what it is resolved to, as in pinning.
-        Ok(pinned.map(|(t, _)| through_tvars(cx, &t).unwrap_or(t)))
-    })?;
+    let pinned = walk_subtyping(
+        cx,
+        env,
+        reason,
+        1,
+        false,
+        false,
+        mk,
+        |cx, bounds, tparam| {
+            let pinned = pin_bounds(cx, env, bounds, tparam, None, reason, &FlowOrdMap::new())?;
+            // A tvar that the marker unifies with stands for what it is resolved to, as in pinning.
+            Ok(pinned.map(|(t, _)| through_tvars(cx, &t).unwrap_or(t)))
+        },
+    )?;
     Ok(pinned.into_iter().next().flatten())
 }
 
 /// The bounds that walking `l` against `u` records for each of `n` markers, where `mk` builds `l`
-/// and `u` with the markers.
+/// and `u` with the markers, each standing for a type variable that the flows of the pair would
+/// fill. With `speculative`, those flows are speculative, as those of a hint are.
 pub(super) fn bounds_of_subtyping<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
     n: usize,
+    speculative: bool,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
-    walk_subtyping(cx, env, reason, n, false, mk, |_, bounds, _| {
+    walk_subtyping(cx, env, reason, n, true, speculative, mk, |_, bounds, _| {
         Ok(MarkerBounds {
             lower: types(&bounds.lower).duped().collect(),
             exact: bounds.exact.clone(),
@@ -8289,13 +8551,14 @@ pub(super) fn bounds_of_subtyping<'cx>(
 
 /// Walks `l` against `u`, built by `mk` with `n` markers, each for a type parameter bounded by
 /// `mixed`, and reads the bounds recorded for each marker with `read`. As in `solve_targs`, the
-/// caches are restored after. A `speculative` walk stands for a speculative flow, as the one for the
-/// element of an empty array literal did: a `u` that `l` does not fit gives nothing at all.
+/// caches are restored after. Without `collect_all_bounds`, a `u` that `l` does not fit gives
+/// nothing at all, as the speculative flow for the element of an empty array literal did.
 fn walk_subtyping<'cx, R>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
     n: usize,
+    collect_all_bounds: bool,
     speculative: bool,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
     mut read: impl FnMut(&mut Context<'cx>, &Bounds, &TypeParam) -> Result<R, FlowJsException>,
@@ -8323,13 +8586,25 @@ fn walk_subtyping<'cx, R>(
             reason.loc().dupe(),
             names.iter().duped(),
         );
+        walker.collect_all_bounds = collect_all_bounds;
         for (name, tparam) in names.iter().zip(&tparams) {
             walker.tparams.insert(name.dupe(), tparam.dupe());
         }
-        if speculative && !walker.fits_open(cx, &l, &u)? {
+        if !collect_all_bounds && !walker.fits_open(cx, &l, &u)? {
             return Ok(Vec::new());
         }
-        walker.walk(cx, &l, &u)?;
+        // A speculative flow from a type without markers goes from each member alone, as in
+        // `resolved_lower_flow_unsafe`: a member that does not fit `u` even with the markers open
+        // gives nothing.
+        if speculative && walker.markers_in(cx, &l).is_empty() {
+            for m in walker.concretize(cx, &l)? {
+                if walker.fits_open(cx, &m, &u)? {
+                    walker.walk(cx, &m, &u)?;
+                }
+            }
+        } else {
+            walker.walk(cx, &l, &u)?;
+        }
         walker.walk_deferred(cx)?;
         (names.iter().zip(&tparams))
             .map(|(name, tparam)| read(cx, &walker.vars[name], tparam))

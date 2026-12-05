@@ -1172,14 +1172,14 @@ References:
 Error ------------------------------------------------------------------------------------------------- inferred.js:29:5
 
 Cannot call `takesGuardTwoParams` with function bound to `fn` because
-`(value: unknown, otherValue: any) => boolean` [1], a non-type-guard function, is incompatible with
+`(value: unknown, otherValue: unknown) => boolean` [1], a non-type-guard function, is incompatible with
 `(x: unknown, y: unknown) => implies x is number` [2], which is a type-guard function. [function-predicate]
 
    inferred.js:29:5
            v--------------------------------------------
    29|     ( // error function-predicate incompatibility
    30|       value: unknown,
-   31|       otherValue, // error missing-local-annot
+   31|       otherValue, // okay, `unknown` from the hint
    32|     ) => typeof value === "number");
            -----------------------------^ [1]
 
@@ -1187,14 +1187,6 @@ References:
    inferred.js:23:44
    23|   declare function takesGuardTwoParams(fn: (x: unknown, y: unknown) => implies x is number): void;
                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------- inferred.js:31:7
-
-An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
-
-   31|       otherValue, // error missing-local-annot
-             ^^^^^^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------- inferred.js:34:5
@@ -6178,4 +6170,4 @@ References:
 
 
 
-Found 339 errors
+Found 338 errors

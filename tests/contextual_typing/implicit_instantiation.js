@@ -226,3 +226,9 @@ function test21() {
   declare const f: (x: Iterable<(s: string) => unknown>) => void;
   f([x => 1]); // OK
 }
+
+function poly_return() {
+  type Chain<T> = {then: <TOut, F extends (v: T) => TOut>(f: F) => Chain<TOut>};
+  declare function make<TOut>(f: () => TOut): Chain<TOut>;
+  const c: Chain<number> = {then: f => make(() => f(1))}; // okay
+}

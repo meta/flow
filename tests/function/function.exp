@@ -1080,9 +1080,9 @@ Cannot return function because in the return value: `Array<unknown>` [1] is inco
                 ^^^^^^^^^^^^^^^^^
 
 References:
-   rest.js:57:4
+   rest.js:57:14
    57| ): (...args: Args) => number {
-          ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                    ^^^^ [1]
    rest.js:57:23
    57| ): (...args: Args) => number {
                              ^^^^^^ [2]

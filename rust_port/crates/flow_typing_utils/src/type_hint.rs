@@ -44,6 +44,7 @@ use flow_typing_flow_common::flow_js_utils::SpeculativeError;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::implicit_instantiation;
+use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
 use flow_typing_flow_js::subtyping_kit;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -1423,28 +1424,25 @@ fn type_of_hint_decomposition<'cx>(
                        t: &Type,
                        xs: Vec<Option<FlowSmolStr>>,
                        type_guard: Option<PredicateKind>|
-     -> Result<Type, FlowJsException> {
-        let t = t.dupe();
-        let reason2 = reason.dupe();
-        flow_typing_tvar::mk_where(cx, reason.dupe(), move |cx, rest_t| {
+     -> Result<Type, SandboxError> {
+        walk_decomposition(cx, env, reason, |cx, rest_t| {
             let params: Vec<FunParam> = xs
                 .iter()
                 .map(|x| FunParam {
                     name: x.as_ref().map(|s| s.dupe()),
-                    t: unsoundness::unresolved_any(reason2.dupe()),
+                    t: unsoundness::unresolved_any(reason.dupe()),
                     optional: false,
                 })
                 .collect();
             let fun_type = make_fun_t(
-                &reason2,
+                reason,
                 cx,
                 params,
                 Some(FunRestParam(None, ALoc::default(), rest_t.dupe())),
-                unsoundness::unresolved_any(reason2.dupe()),
+                unsoundness::unresolved_any(reason.dupe()),
                 &type_guard,
             );
-            speculation_flow::resolved_upper_flow_t_unsafe(cx, env, &reason2, (&fun_type, &t))?;
-            Ok::<(), FlowJsException>(())
+            (fun_type, t.dupe())
         })
     };
 
@@ -1579,29 +1577,18 @@ fn type_of_hint_decomposition<'cx>(
                         // For `new A(...)`, The initial base type we have is `Class<A>`. We need to first unwrap
                         // it, so that we can access the `constructor` method (which is considered an instance
                         // method).
-                        let get_this_t =
-                            |cx: &mut Context<'cx>, t: &Type| -> Result<Type, SandboxError> {
-                                let t = t.dupe();
-                                let reason2 = reason.dupe();
-                                let tvar_result = flow_typing_tvar::mk_where(
-                                    cx,
+                        let get_this_t = |cx: &mut Context<'cx>,
+                                          t: &Type|
+                         -> Result<Type, SandboxError> {
+                            let tvar_result = walk_decomposition(cx, env, reason, |_, t_prime| {
+                                let class_t = Type::new(TypeInner::DefT(
                                     reason.dupe(),
-                                    move |cx, t_prime| {
-                                        let class_t = Type::new(TypeInner::DefT(
-                                            reason2.dupe(),
-                                            DefT::new(DefTInner::ClassT(t_prime.dupe())),
-                                        ));
-                                        speculation_flow::resolved_lower_flow_t_unsafe(
-                                            cx,
-                                            env,
-                                            &reason2,
-                                            (&t, &class_t),
-                                        )?;
-                                        Ok::<(), FlowJsException>(())
-                                    },
-                                )?;
-                                Ok(get_t(cx, tvar_result))
-                            };
+                                    DefT::new(DefTInner::ClassT(t_prime.dupe())),
+                                ));
+                                (t.dupe(), class_t)
+                            })?;
+                            Ok(get_t(cx, tvar_result))
+                        };
                         let this_t = match get_t(cx, t.dupe()).deref() {
                             TypeInner::DefT(poly_reason, def) => match def.deref() {
                                 DefTInner::PolyT(
@@ -1650,42 +1637,30 @@ fn type_of_hint_decomposition<'cx>(
                 }
                 let xs: Vec<_> = xs.iter().take(i + 1).collect();
                 let t = functions_taking_param(cx, env, reason, &t, i)?;
-                let reason2 = reason.dupe();
-                let type_guard = type_guard.clone();
-                Ok(flow_typing_tvar::mk_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, param_t| {
-                        let params: Vec<FunParam> = xs
-                            .iter()
-                            .enumerate()
-                            .map(|(idx, x)| FunParam {
-                                name: x.as_ref().map(|s| s.dupe()),
-                                t: if i == idx {
-                                    param_t.dupe()
-                                } else {
-                                    unsoundness::unresolved_any(reason2.dupe())
-                                },
-                                optional: false,
-                            })
-                            .collect();
-                        let fun_type = make_fun_t(
-                            &reason2,
-                            cx,
-                            params,
-                            None,
-                            unsoundness::unresolved_any(reason2.dupe()),
-                            &type_guard,
-                        );
-                        speculation_flow::resolved_upper_flow_t_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&fun_type, &t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                Ok(walk_decomposition(cx, env, reason, |cx, param_t| {
+                    let params: Vec<FunParam> = xs
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, x)| FunParam {
+                            name: x.as_ref().map(|s| s.dupe()),
+                            t: if i == idx {
+                                param_t.dupe()
+                            } else {
+                                unsoundness::unresolved_any(reason.dupe())
+                            },
+                            optional: false,
+                        })
+                        .collect();
+                    let fun_type = make_fun_t(
+                        reason,
+                        cx,
+                        params,
+                        None,
+                        unsoundness::unresolved_any(reason.dupe()),
+                        type_guard,
+                    );
+                    (fun_type, t.dupe())
+                })?)
             }
             ConcrHintDecompositionInner::DecompFuncRest(xs, type_guard) => {
                 Ok(func_rest_t(cx, &t, xs.clone(), type_guard.clone())?)
@@ -1738,23 +1713,11 @@ fn type_of_hint_decomposition<'cx>(
                         unsoundness::unresolved_any(reason.dupe()),
                     ))
                 };
-                let t = t.dupe();
-                let reason2 = reason.dupe();
-                Ok(flow_typing_tvar::mk_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, return_t| {
-                        let fun_type =
-                            make_fun_t(&reason2, cx, vec![], rest_param, return_t.dupe(), &None);
-                        speculation_flow::resolved_lower_flow_t_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &fun_type),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                Ok(walk_decomposition(cx, env, reason, |cx, return_t| {
+                    let fun_type =
+                        make_fun_t(reason, cx, vec![], rest_param, return_t.dupe(), &None);
+                    (t.dupe(), fun_type)
+                })?)
             }
             ConcrHintDecompositionInner::CompImmediateFuncCall => {
                 Ok(make_fun_t(reason, cx, vec![], None, t.dupe(), &None))
@@ -2038,68 +2001,89 @@ fn type_of_hint_decomposition<'cx>(
             ConcrHintDecompositionInner::InstantiateComponent(instantiation_hint) => Ok(
                 instantiate_components(cx, env, opts, &t, instantiation_hint)?,
             ),
-            ConcrHintDecompositionInner::DecompPromise => {
-                let t = t.dupe();
-                let reason2 = reason.dupe();
-                Ok(flow_typing_tvar::mk_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, inner_t| {
+            ConcrHintDecompositionInner::DecompPromise => Ok(
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
+                    if !collect_decomposition(cx, env, reason, tout, true, |cx, inner_t| {
                         let promise_t = FlowJs::get_builtin_typeapp_with_env(
                             cx,
                             env,
-                            &reason2,
+                            reason,
                             None,
                             "Promise",
                             vec![inner_t.dupe()],
                         );
-                        speculation_flow::resolved_lower_flow_t_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &promise_t),
-                        )?;
-                        speculation_flow::resolved_lower_flow_t_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, inner_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
-            }
+                        (t.dupe(), promise_t)
+                    })? {
+                        return Err(UnconstrainedTvarException.into());
+                    }
+                    tout.add(t.dupe());
+                    Ok::<(), SandboxError>(())
+                })?,
+            ),
             ConcrHintDecompositionInner::DecompYield(async_)
             | ConcrHintDecompositionInner::DecompGeneratorReturn(async_) => {
                 let iterable = if *async_ { "AsyncIterable" } else { "Iterable" };
                 let is_yield = matches!(op, ConcrHintDecompositionInner::DecompYield(_));
-                let t = t.dupe();
-                let reason2 = reason.dupe();
-                Ok(flow_typing_tvar::mk_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, out_t| {
-                        let any = || unsoundness::unresolved_any(reason2.dupe());
-                        let targs = if is_yield {
-                            vec![out_t.dupe(), any(), any()]
-                        } else {
-                            vec![any(), out_t.dupe(), any()]
-                        };
-                        let iterable_t = FlowJs::get_builtin_typeapp_with_env(
-                            cx, env, &reason2, None, iterable, targs,
-                        );
-                        speculation_flow::resolved_lower_flow_t_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &iterable_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                Ok(walk_decomposition(cx, env, reason, |cx, out_t| {
+                    let any = || unsoundness::unresolved_any(reason.dupe());
+                    let targs = if is_yield {
+                        vec![out_t.dupe(), any(), any()]
+                    } else {
+                        vec![any(), out_t.dupe(), any()]
+                    };
+                    let iterable_t = FlowJs::get_builtin_typeapp_with_env(
+                        cx, env, reason, None, iterable, targs,
+                    );
+                    (t.dupe(), iterable_t)
+                })?)
             }
         }
     })
+}
+
+/// Adds to `tout` what the walk finds the marker must be equal to or a supertype of, for the
+/// lower type that `mk` builds with it to be a subtype of the upper one: the lower bounds a type
+/// variable in its place would get. Says whether there are any. With `speculative`, a member of
+/// the lower type that does not fit the upper one gives nothing.
+fn collect_decomposition<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    tout: &TypeCollector,
+    speculative: bool,
+    mk: impl FnOnce(&mut Context<'cx>, &Type) -> (Type, Type),
+) -> Result<bool, FlowJsException> {
+    let mk = |cx: &mut Context<'cx>, markers: &[Type]| mk(cx, &markers[0]);
+    let bounds = if speculative {
+        implicit_instantiation::bounds_of_speculative_subtyping(cx, env, reason, 1, mk)?
+    } else {
+        implicit_instantiation::bounds_of_subtyping(cx, env, reason, 1, mk)?
+    };
+    let mut found = false;
+    for t in bounds.into_iter().flat_map(MarkerBounds::into_lowers) {
+        found = true;
+        tout.add(t);
+    }
+    Ok(found)
+}
+
+/// A tvar born resolved to what `collect_decomposition` collects. Without anything collected, the
+/// decomposition fails, as it fails on a tvar without lower bounds.
+fn walk_decomposition<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    mk: impl FnOnce(&mut Context<'cx>, &Type) -> (Type, Type),
+) -> Result<Type, SandboxError> {
+    let collector = TypeCollector::create();
+    if !collect_decomposition(cx, env, reason, &collector, false, mk)? {
+        return Err(UnconstrainedTvarException.into());
+    }
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+        cx,
+        reason.dupe(),
+        &collector,
+    ))
 }
 
 fn fully_resolve_final_result<'cx>(

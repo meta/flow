@@ -28,7 +28,7 @@ function test3() {
   takesGuardTwoParams(
     ( // error function-predicate incompatibility
       value: unknown,
-      otherValue, // error missing-local-annot
+      otherValue, // okay, `unknown` from the hint
     ) => typeof value === "number");
   takesGuardTwoParams(
     (value: unknown, otherValue: unknown) => typeof value === "number" // error can only infer type guard

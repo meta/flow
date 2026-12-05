@@ -15,3 +15,6 @@ async function g(): Promise<{ variables: any }> {
   return await commit({});  // error: property 'variables' is missing (reference
                             // points to annotation above, not libdefs)
 }
+
+declare const p: Promise<string>;
+p.then(async () => new Promise(resolve => resolve(1))); // ok, no `Promise` in the return hint

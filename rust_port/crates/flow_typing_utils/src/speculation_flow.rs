@@ -135,55 +135,6 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     }
 }
 
-pub fn resolved_lower_flow_t_unsafe<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    r: &Reason,
-    (l, u): (&Type, &Type),
-) -> Result<(), FlowJsException> {
-    let use_t = UseT::new(UseTInner::UseT(unknown_use(), u.dupe()));
-    resolved_lower_flow_unsafe(cx, env, r, (l, &use_t))
-}
-
-pub fn resolved_upper_flow_t_unsafe<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    r: &Reason,
-    (l, u): (&Type, &Type),
-) -> Result<(), FlowJsException> {
-    let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, u)?;
-    match concrete_types.as_slice() {
-        [] => Ok(()),
-        [u] => Ok(flow_typing_flow_js::flow_js::flow_t_with_env(
-            cx,
-            env,
-            (l, u),
-        )?),
-        [u0, us @ ..] => {
-            let mut successful = is_flow_successful_with_env(
-                cx,
-                env,
-                l.dupe(),
-                UseT::new(UseTInner::UseT(unknown_use(), u0.dupe())),
-            )?;
-            for u in us {
-                let r = is_flow_successful_with_env(
-                    cx,
-                    env,
-                    l.dupe(),
-                    UseT::new(UseTInner::UseT(unknown_use(), u.dupe())),
-                )?;
-                successful = successful || r;
-            }
-            if !successful {
-                Err(FlowJsException::SpeculationSingletonError)
-            } else {
-                Ok(())
-            }
-        }
-    }
-}
-
 pub fn get_method_type_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

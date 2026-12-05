@@ -1118,7 +1118,20 @@ pub fn bounds_of_subtyping<'cx>(
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
     let env = &env.solving_implicit_instantiation();
-    walk::bounds_of_subtyping(cx, env, reason, n, mk)
+    walk::bounds_of_subtyping(cx, env, reason, n, false, mk)
+}
+
+/// As `bounds_of_subtyping`, for the speculative flows of a hint: each member of a type without
+/// markers flows alone, and one that does not fit the other type gives nothing.
+pub fn bounds_of_speculative_subtyping<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    n: usize,
+    mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
+) -> Result<Vec<MarkerBounds>, FlowJsException> {
+    let env = &env.solving_implicit_instantiation();
+    walk::bounds_of_subtyping(cx, env, reason, n, true, mk)
 }
 
 /// The `TNext` of the iterable `t`, or of the async iterable when `async_`: what walking `t`
@@ -1464,7 +1477,7 @@ pub mod kit {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         l: &Type,
-        tparams: &Vec1<TypeParam>,
+        tparams: &[TypeParam],
         u: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
         let targs = check_polymorphic_lower(cx, env, l, u)?;

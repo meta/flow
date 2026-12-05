@@ -79,3 +79,19 @@
   declare const optional: (cb?: () => void) => void;
   optional(x => {}); // okay
 }
+
+function any_member(a: any) {
+  const xs = Array.isArray(a) ? a : [a];
+  xs.some(x => x.width === 150); // okay, `x` is `any`
+}
+
+function unknown_member() {
+  declare function update(next: unknown | ((prev: unknown) => unknown)): void;
+  update(prev => prev); // okay, `prev` is `unknown`
+}
+
+hook useDeepReadOnlyMembers(xs: ?ReadonlyArray<{id: string}>, b: boolean) {
+  declare hook useMemo<T>(create: () => T): T;
+  const ys = useMemo(() => xs ?? []);
+  ys.map(y => ({...y, ...(b ? {v: true} : {})})); // okay, `y` is not a union
+}
