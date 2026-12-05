@@ -1511,12 +1511,11 @@ pub(super) fn resolve_union<'cx>(
             do_continue(cx, resolved.dupe())
         }
         _ => {
-            let reason_elemt = reason_of_t(l).dupe();
             let pos = resolved.len() as i32;
             // Union resolution can fall prey to the same sort of infinite recursion that array
             // spreads can, so we can use the same constant folding guard logic that arrays do.
             // To more fully understand how that works, see the comment there
-            const_fold_expansion::guard(cx, id, (reason_elemt, pos), |cx, count| {
+            const_fold_expansion::guard_type(cx, id, l, pos, |cx, count| {
                 match count {
                     0 => {
                         let mut new_resolved = resolved.dupe();

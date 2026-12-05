@@ -19,6 +19,8 @@ use flow_common::reason::Reason;
 use flow_typing_context::Context;
 use flow_typing_type::type_::ConstFoldKey;
 use flow_typing_type::type_::ObjRestGuardKey;
+use flow_typing_type::type_::Type;
+use flow_typing_type::type_util;
 
 pub(crate) fn guard<'cx, T, F>(
     cx: &mut Context<'cx>,
@@ -33,6 +35,18 @@ where
         id,
         ConstFoldKey::Reason(reason_with_pos.0),
         reason_with_pos.1,
+    );
+    with_count(cx, key, f)
+}
+
+pub(crate) fn guard_type<'cx, T, F>(cx: &mut Context<'cx>, id: i32, t: &Type, pos: i32, f: F) -> T
+where
+    F: FnOnce(&mut Context<'cx>, i32) -> T,
+{
+    let key = (
+        id,
+        ConstFoldKey::Type(Box::new(type_util::const_fold_type_key(t))),
+        pos,
     );
     with_count(cx, key, f)
 }

@@ -12047,8 +12047,75 @@ pub struct ObjRestGuardKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ConstFoldTypeKey {
+    pub loc: ALoc,
+    pub def_loc: ALoc,
+    pub annot_loc: Option<ALoc>,
+    pub kind: ConstFoldTypeKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ConstFoldTypeKind {
+    Open,
+    Num,
+    Str,
+    Bool,
+    BigInt,
+    Empty,
+    Mixed(MixedFlavor),
+    Null,
+    Void,
+    TsVoid,
+    Symbol,
+    UniqueSymbol(SymbolID),
+    Fun,
+    Obj,
+    Array,
+    ROArray,
+    Tuple,
+    Class,
+    Instance(ALocId),
+    SingletonStr(FlowSmolStr),
+    NumericStrKey(NumberLiteral),
+    SingletonNum(NumberLiteral),
+    SingletonBool(bool),
+    SingletonBigInt(BigIntLiteral),
+    Type(TypeTKind),
+    Poly,
+    ReactAbstractComponent,
+    IntrinsicRenders(FlowSmolStr),
+    NominalRenders(ALocId),
+    StructuralRenders(RendersVariant),
+    DefaultRenders,
+    EnumValue(ALocId),
+    AbstractEnumValue,
+    EnumObject(ALocId),
+    AbstractEnumObject,
+    Eval,
+    Generic(Option<flow_common::subst_name::OpKind>, ALocId),
+    Placeholder,
+    ThisInstance(ALocId),
+    ThisTypeApp,
+    TypeApp,
+    FunProto,
+    ObjProto,
+    NullProto,
+    Intersection,
+    Union,
+    Keys,
+    TemplateLiteral,
+    StringMapping(StringMappingKind),
+    Annot,
+    Nominal(nominal::Id),
+    NominalStuckGenericMappedObj,
+    Namespace,
+    Any,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConstFoldKey {
     Reason(Reason),
+    Type(Box<ConstFoldTypeKey>),
     ObjRest(Box<ObjRestGuardKey>),
 }
 

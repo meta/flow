@@ -3358,3 +3358,117 @@ pub fn is_component_config(t: &Type) -> bool {
     matches!(t.deref(), TypeInner::EvalT { defer_use_t, .. }
         if matches!(defer_use_t.2.deref(), Destructor::ReactCheckComponentConfig { .. }))
 }
+
+/// Reason-description-free identity for constant-folding loop guards (`ResolveUnionT`,
+/// `ResolveSpreadT`): combines the type's `(loc, def_loc)` with a shallow structural kind so
+/// distinct primitive/singleton/nominal types at the same location stay distinct without reading
+/// `ReasonDesc`, while recursive compound types (`ObjT`, `ArrT`, `UnionT`, etc.) collapse.
+pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
+    use flow_typing_generics::GenericId;
+
+    use crate::type_::ArrType;
+    use crate::type_::CanonicalRendersForm;
+    use crate::type_::ConstFoldTypeKey;
+    use crate::type_::ConstFoldTypeKind;
+    use crate::type_::DefTInner;
+    use crate::type_::EnumInfoInner;
+    use crate::type_::nominal;
+    let r = reason_of_t(t);
+    let kind = match t.deref() {
+        TypeInner::OpenT(_) => ConstFoldTypeKind::Open,
+        TypeInner::DefT(_, def_t) => match def_t.deref() {
+            DefTInner::NumGeneralT(_) => ConstFoldTypeKind::Num,
+            DefTInner::StrGeneralT(_) => ConstFoldTypeKind::Str,
+            DefTInner::BoolGeneralT => ConstFoldTypeKind::Bool,
+            DefTInner::BigIntGeneralT(_) => ConstFoldTypeKind::BigInt,
+            DefTInner::EmptyT => ConstFoldTypeKind::Empty,
+            DefTInner::MixedT(flavor) => ConstFoldTypeKind::Mixed(flavor.clone()),
+            DefTInner::NullT => ConstFoldTypeKind::Null,
+            DefTInner::VoidT => ConstFoldTypeKind::Void,
+            DefTInner::TsVoidT => ConstFoldTypeKind::TsVoid,
+            DefTInner::SymbolT => ConstFoldTypeKind::Symbol,
+            DefTInner::UniqueSymbolT(data) => ConstFoldTypeKind::UniqueSymbol(data.symbol.dupe()),
+            DefTInner::FunT(..) => ConstFoldTypeKind::Fun,
+            DefTInner::ObjT(_) => ConstFoldTypeKind::Obj,
+            DefTInner::ArrT(arr) => match arr.deref() {
+                ArrType::ArrayAT(_) => ConstFoldTypeKind::Array,
+                ArrType::ROArrayAT(_) => ConstFoldTypeKind::ROArray,
+                ArrType::TupleAT(_) => ConstFoldTypeKind::Tuple,
+            },
+            DefTInner::ClassT(_) => ConstFoldTypeKind::Class,
+            DefTInner::InstanceT(inst) => ConstFoldTypeKind::Instance(inst.inst.class_id.dupe()),
+            DefTInner::SingletonStrT { value, .. } => ConstFoldTypeKind::SingletonStr(value.dupe()),
+            DefTInner::NumericStrKeyT(lit) => ConstFoldTypeKind::NumericStrKey(lit.clone()),
+            DefTInner::SingletonNumT { value, .. } => {
+                ConstFoldTypeKind::SingletonNum(value.clone())
+            }
+            DefTInner::SingletonBoolT { value, .. } => ConstFoldTypeKind::SingletonBool(*value),
+            DefTInner::SingletonBigIntT { value, .. } => {
+                ConstFoldTypeKind::SingletonBigInt(value.clone())
+            }
+            DefTInner::TypeT(kind, _) => ConstFoldTypeKind::Type(*kind),
+            DefTInner::PolyT(_) => ConstFoldTypeKind::Poly,
+            DefTInner::ReactAbstractComponentT(_) => ConstFoldTypeKind::ReactAbstractComponent,
+            DefTInner::RendersT(form) => match form.deref() {
+                CanonicalRendersForm::IntrinsicRenders(name) => {
+                    ConstFoldTypeKind::IntrinsicRenders(name.dupe())
+                }
+                CanonicalRendersForm::NominalRenders { renders_id, .. } => {
+                    ConstFoldTypeKind::NominalRenders(renders_id.dupe())
+                }
+                CanonicalRendersForm::StructuralRenders {
+                    renders_variant, ..
+                } => ConstFoldTypeKind::StructuralRenders(*renders_variant),
+                CanonicalRendersForm::DefaultRenders => ConstFoldTypeKind::DefaultRenders,
+            },
+            DefTInner::EnumValueT(info) => match &***info {
+                EnumInfoInner::ConcreteEnum(concrete) => {
+                    ConstFoldTypeKind::EnumValue(concrete.enum_id.dupe())
+                }
+                EnumInfoInner::AbstractEnum { .. } => ConstFoldTypeKind::AbstractEnumValue,
+            },
+            DefTInner::EnumObjectT { enum_info, .. } => match &***enum_info {
+                EnumInfoInner::ConcreteEnum(concrete) => {
+                    ConstFoldTypeKind::EnumObject(concrete.enum_id.dupe())
+                }
+                EnumInfoInner::AbstractEnum { .. } => ConstFoldTypeKind::AbstractEnumObject,
+            },
+        },
+        TypeInner::EvalT { .. } => ConstFoldTypeKind::Eval,
+        TypeInner::GenericT(data) => match &data.id {
+            GenericId::Bound(bound) => ConstFoldTypeKind::Generic(None, bound.generic.id.dupe()),
+            GenericId::Op(op, spread) => {
+                ConstFoldTypeKind::Generic(Some(*op), spread.first().generic.id.dupe())
+            }
+        },
+        TypeInner::PlaceholderT(_) => ConstFoldTypeKind::Placeholder,
+        TypeInner::ThisInstanceT(data) => {
+            ConstFoldTypeKind::ThisInstance(data.instance.inst.class_id.dupe())
+        }
+        TypeInner::ThisTypeAppT(_) => ConstFoldTypeKind::ThisTypeApp,
+        TypeInner::TypeAppT(_) => ConstFoldTypeKind::TypeApp,
+        TypeInner::FunProtoT(_) => ConstFoldTypeKind::FunProto,
+        TypeInner::ObjProtoT(_) => ConstFoldTypeKind::ObjProto,
+        TypeInner::NullProtoT(_) => ConstFoldTypeKind::NullProto,
+        TypeInner::IntersectionT(..) => ConstFoldTypeKind::Intersection,
+        TypeInner::UnionT(..) => ConstFoldTypeKind::Union,
+        TypeInner::KeysT(..) => ConstFoldTypeKind::Keys,
+        TypeInner::TemplateLiteralT { .. } => ConstFoldTypeKind::TemplateLiteral,
+        TypeInner::StringMappingT { kind, .. } => ConstFoldTypeKind::StringMapping(*kind),
+        TypeInner::AnnotT(..) => ConstFoldTypeKind::Annot,
+        TypeInner::NominalT { nominal_type, .. } => match &nominal_type.nominal_id {
+            nominal::Id::StuckEval(
+                nominal::StuckEvalKind::StuckEvalForGenericallyMappedObject(_),
+            ) => ConstFoldTypeKind::NominalStuckGenericMappedObj,
+            id => ConstFoldTypeKind::Nominal(id.clone()),
+        },
+        TypeInner::NamespaceT(_) => ConstFoldTypeKind::Namespace,
+        TypeInner::AnyT(..) => ConstFoldTypeKind::Any,
+    };
+    ConstFoldTypeKey {
+        loc: r.loc().dupe(),
+        def_loc: r.def_loc().dupe(),
+        annot_loc: r.annot_loc().map(Dupe::dupe),
+        kind,
+    }
+}
