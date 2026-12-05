@@ -234,6 +234,11 @@ mod multi_arg_helpers;
 pub mod recursion_check;
 mod unification_helpers;
 
+/// How many times one stuck evaluation may be flowing its upper bound at once, counting the
+/// innermost: TypeScript's depth for a type it relates through its constraint
+/// (`isDeeplyNestedType`).
+const MAX_STUCK_BOUND_NESTING: usize = 10;
+
 pub struct FlowJs;
 
 impl FlowJs {
@@ -533,7 +538,16 @@ impl FlowJs {
     /// Runs `flow`, which flows the upper bound of `l` in its place into the use `mk_u` makes,
     /// unless `l` is a stuck conditional type and a stuck evaluation of the same conditional type
     /// with the same type arguments is already flowing its upper bound into the same use, which
-    /// then holds for `l` too.
+    /// then holds for `l` too, or unless `l` is a stuck conditional type or a reference to a
+    /// running evaluation that is deeply nested: the same evaluation of the same types is already
+    /// flowing its upper bound `MAX_STUCK_BOUND_NESTING - 1` times, so `l` is a recursive type met
+    /// again within its own upper bound, which a use expands without end. The use then holds for
+    /// `l`, as TypeScript assumes a relation holds for a deeply nested type
+    /// (`isDeeplyNestedType`). A stuck conditional type is identified by its type arguments too,
+    /// as Flow's stuck evaluations have no counterpart of TypeScript's conditional type
+    /// declaration (`root`); a reference to a running evaluation by the evaluation's id, which
+    /// identifies the types it evaluates. Other stuck evaluations hold themselves only through one
+    /// of these.
     pub fn flow_upper_bound_unless_cycle<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -541,32 +555,95 @@ impl FlowJs {
         mk_u: impl FnOnce() -> UseT<Cx>,
         flow: impl FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException>,
     ) -> Result<(), FlowJsException> {
-        let TypeInner::NominalT { nominal_type, .. } = l.deref() else {
-            return flow(cx);
-        };
-        let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForConditionalType { .. }) =
-            nominal_type.nominal_id
-        else {
-            return flow(cx);
-        };
-        let u = flow_cache::flow_constraint::key_of_use_t(&mk_u());
-        let flowing: Vec<Rc<NominalType>> = (cx.stuck_bound_flows().iter())
-            .filter(|(prev, prev_u)| prev.nominal_id == nominal_type.nominal_id && *prev_u == u)
-            .map(|(prev, _)| prev.dupe())
-            .collect();
-        if flowing.iter().any(|prev| {
-            (prev.nominal_type_args.iter())
-                .zip(nominal_type.nominal_type_args.iter())
-                .all(|((_, _, t1, _), (_, _, t2, _))| {
-                    concrete_type_eq::eq_with_env(cx, env, t1, t2)
-                })
-        }) {
-            return Ok(());
+        match l.deref() {
+            TypeInner::NominalT { nominal_type, .. }
+                if matches!(
+                    nominal_type.nominal_id,
+                    nominal::Id::StuckEval(
+                        nominal::StuckEvalKind::StuckEvalForConditionalType { .. }
+                            | nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_)
+                    )
+                ) =>
+            {
+                Self::flow_upper_bound_of_recursive_unless_cycle(
+                    cx,
+                    env,
+                    nominal_type,
+                    Box::new(mk_u),
+                    Box::new(flow),
+                )
+            }
+            _ => flow(cx),
         }
-        cx.stuck_bound_flows_mut().push((nominal_type.dupe(), u));
-        let result = flow(cx);
-        cx.stuck_bound_flows_mut().pop();
-        result
+    }
+
+    /// `flow_upper_bound_unless_cycle` for a stuck conditional type or a reference to a running
+    /// evaluation, kept out of line so that the flows of other types inline only the check of the
+    /// kind.
+    #[inline(never)]
+    fn flow_upper_bound_of_recursive_unless_cycle<'cx, 'a>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        nominal_type: &Rc<NominalType>,
+        mk_u: Box<dyn FnOnce() -> UseT<Cx> + 'a>,
+        flow: Box<dyn FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException> + 'a>,
+    ) -> Result<(), FlowJsException> {
+        match &nominal_type.nominal_id {
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForConditionalType {
+                ..
+            }) => {
+                let u = flow_cache::flow_constraint::key_of_use_t(&mk_u());
+                let same_args = |cx: &mut Context<'cx>, prev: &NominalType| {
+                    (prev.nominal_type_args.iter())
+                        .zip(nominal_type.nominal_type_args.iter())
+                        .all(|((_, _, t1, _), (_, _, t2, _))| {
+                            concrete_type_eq::eq_with_env(cx, env, t1, t2)
+                        })
+                };
+                let same_conditional: Vec<(Rc<NominalType>, bool)> =
+                    (cx.stuck_bound_flows().iter())
+                        .filter(|(prev, _)| prev.nominal_id == nominal_type.nominal_id)
+                        .map(|(prev, prev_u)| (prev.dupe(), *prev_u == u))
+                        .collect();
+                if (same_conditional.iter())
+                    .any(|(prev, same_use)| *same_use && same_args(cx, prev))
+                {
+                    return Ok(());
+                }
+                // Only a conditional type flowing its bound that many times can be nested that
+                // deeply with the same type arguments.
+                if 1 + same_conditional.len() >= MAX_STUCK_BOUND_NESTING
+                    && 1 + (same_conditional.iter())
+                        .filter(|(prev, _)| same_args(cx, prev))
+                        .count()
+                        >= MAX_STUCK_BOUND_NESTING
+                {
+                    return Ok(());
+                }
+                cx.stuck_bound_flows_mut().push((nominal_type.dupe(), u));
+                let result = flow(cx);
+                cx.stuck_bound_flows_mut().pop();
+                result
+            }
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(
+                evaluation,
+            )) => {
+                let (id, _) = &**evaluation;
+                let nesting = cx.running_bound_flows().get(id).copied().unwrap_or(0);
+                if 1 + nesting >= MAX_STUCK_BOUND_NESTING {
+                    return Ok(());
+                }
+                cx.running_bound_flows_mut().insert(id.dupe(), nesting + 1);
+                let result = flow(cx);
+                if nesting == 0 {
+                    cx.running_bound_flows_mut().remove(id);
+                } else {
+                    cx.running_bound_flows_mut().insert(id.dupe(), nesting);
+                }
+                result
+            }
+            _ => flow(cx),
+        }
     }
 
     pub(super) fn possible_concrete_types_for_optional_chain_with_env<'cx>(

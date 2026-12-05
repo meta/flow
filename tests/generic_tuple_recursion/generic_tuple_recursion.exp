@@ -1,3 +1,69 @@
+Error -------------------------------------------------------------------------------------------- cyclic_bound.ts:14:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `string` [2].
+ - Or `boolean` [1] is incompatible with `number` [3].
+
+   cyclic_bound.ts:14:10
+   14|   return x; // ERROR: `boolean` five levels deep
+                ^
+
+References:
+   cyclic_bound.ts:13:21
+   13| function wrap<X>(x: Wrap<X, [0, 0, 0, 0, 0]>): string | number {
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   cyclic_bound.ts:13:48
+   13| function wrap<X>(x: Wrap<X, [0, 0, 0, 0, 0]>): string | number {
+                                                      ^^^^^^ [2]
+   cyclic_bound.ts:13:57
+   13| function wrap<X>(x: Wrap<X, [0, 0, 0, 0, 0]>): string | number {
+                                                               ^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------------------------- cyclic_bound.ts:22:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either in property `a` > property `a` > property `a` > property `a` > property `a`: `boolean` [1] is incompatible
+   with `string` [2].
+ - Or in property `a` > property `a` > property `a` > property `a`: `{a: WrapObject<X, Readonly<[]>>}` [1] is
+   incompatible with `number` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   cyclic_bound.ts:22:10
+   22|   return x; // ERROR: `boolean` five levels deep
+                ^
+
+References:
+   cyclic_bound.ts:17:29
+   17|   ? (T extends string ? {a: WrapObject<T, R>} : number)
+                                   ^^^^^^^^^^^^^^^^ [1]
+   cyclic_bound.ts:21:24
+   21| ): {a: {a: {a: {a: {a: string} | number} | number} | number} | number} | number {
+                              ^^^^^^ [2]
+   cyclic_bound.ts:21:34
+   21| ): {a: {a: {a: {a: {a: string} | number} | number} | number} | number} | number {
+                                        ^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------------------------- cyclic_bound.ts:29:10
+
+Cannot return `a` because `"x"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   cyclic_bound.ts:29:10
+   29|   return a; // ERROR: `'x'`
+                ^
+
+References:
+   cyclic_bound.ts:27:78
+   27|   a: A extends 0 ? 0 : A extends 1 ? 1 : A extends 2 ? 2 : A extends 3 ? 3 : 'x',
+                                                                                    ^^^ [1]
+   cyclic_bound.ts:28:4
+   28| ): number {
+          ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- generic_tuple.ts:8:60
 
 Cannot spread non-tuple (`S` [1]) into tuple type. [tuple-invalid-type-spread]
@@ -84,4 +150,4 @@ References:
 
 
 
-Found 6 errors
+Found 9 errors

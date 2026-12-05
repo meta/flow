@@ -440,6 +440,9 @@ pub struct ComponentT {
     // The stuck conditional types whose upper bounds are flowing into a use, each with that use,
     // its use ops reduced to their toplevel structure.
     stuck_bound_flows: Vec<(Rc<type_::NominalType>, type_::UseT<Cx>)>,
+    // The evaluations still running whose references are flowing their upper bounds, each with
+    // how many times it is.
+    running_bound_flows: HashMap<type_::eval::Id, usize>,
     spread_cache: SpreadCache,
     const_fold_cache: ConstFoldMap,
 
@@ -1161,6 +1164,7 @@ fn make_ccx() -> ComponentT {
         this_specialize_cache: Default::default(),
         narrowing_cache: MultiLevelMap::new(),
         stuck_bound_flows: Vec::new(),
+        running_bound_flows: HashMap::new(),
         spread_cache: SpreadCache::new(),
         const_fold_cache: Default::default(),
         annot_graph: IntHashMap::default(),
@@ -3635,6 +3639,14 @@ impl<'a> Context<'a> {
 
     pub fn stuck_bound_flows_mut(&mut self) -> &mut Vec<(Rc<type_::NominalType>, type_::UseT<Cx>)> {
         &mut self.ccx_mut().stuck_bound_flows
+    }
+
+    pub fn running_bound_flows(&self) -> &HashMap<type_::eval::Id, usize> {
+        &self.ccx().running_bound_flows
+    }
+
+    pub fn running_bound_flows_mut(&mut self) -> &mut HashMap<type_::eval::Id, usize> {
+        &mut self.ccx_mut().running_bound_flows
     }
 
     pub fn spread_cache(&self) -> &SpreadCache {
