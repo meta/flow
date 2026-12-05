@@ -9,7 +9,18 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::PathBuf;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::ErrorFlagsCliArgs;
+use flow_command_utils::cli::JsonVersionFlagArgs;
+use flow_command_utils::cli::OffsetStyleFlagArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::VerboseFlagsArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_common_errors::error_utils::ConcreteLocPrintableErrorSet;
 use flow_common_errors::error_utils::PrintableError;
 use flow_parser::loc::Loc;
@@ -20,43 +31,60 @@ use flow_server_utils::file_input::FileInput;
 // flow check-contents command
 //***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "check-contents",
-        "Run typechecker on contents from stdin",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {exe_name} check-contents [OPTION]... [FILE]\n\nRuns a flow check on the contents of stdin. If FILE is provided, then\ncheck-contents pretends that the contents of stdin come from FILE\n\ne.g. {exe_name} check-contents < foo.js\nor   {exe_name} check-contents foo.js < foo.js\n"
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_json_version_flag(spec);
-    let spec = flow_command_utils::add_offset_style_flag(spec);
-    let spec = flow_command_utils::add_root_flag(spec);
-    let spec = flow_command_utils::add_error_flags(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_verbose_flags(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_wait_for_recheck_flag(spec);
-    spec.flag(
-        "--all",
-        &arg_spec::truthy(),
-        "Ignore absence of an @flow pragma",
-        None,
-    )
-    .anon("filename", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "check-contents",
+    about = "Run typechecker on contents from stdin",
+    after_help = "\
+Runs a flow check on the contents of stdin. If FILE is provided, then
+check-contents pretends that the contents of stdin come from FILE
+
+e.g. flow check-contents < foo.js
+or   flow check-contents foo.js < foo.js"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    json_version: JsonVersionFlagArgs,
+
+    #[command(flatten)]
+    offset_style: OffsetStyleFlagArgs,
+
+    #[command(flatten)]
+    root: RootFlagArgs,
+
+    #[command(flatten)]
+    error_flags: ErrorFlagsCliArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    #[command(flatten)]
+    verbose: VerboseFlagsArgs,
+
+    #[command(flatten)]
+    wait_for_recheck: WaitForRecheckFlagArgs,
+
+    /// Ignore absence of an @flow pragma
+    #[arg(long)]
+    all: bool,
+
+    #[arg(value_name = "FILE")]
+    filename: Option<String>,
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
-    let (option_values, json, pretty) = flow_command_utils::get_connect_and_json_flags(args);
-    let json_version = flow_command_utils::get_json_version(args);
-    let offset_style = flow_command_utils::get_offset_style(args);
-    let root =
-        flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let error_flags_args = flow_command_utils::get_error_flags_args(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
+    let (option_values, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let json_version = args.json_version.into_json_version();
+    let offset_style = args.offset_style.into_offset_style();
+    let root = args.root.root;
+    let error_flags_args = args.error_flags.into_error_flags_args();
     let error_flags = flow_command_utils::collect_error_flags(
         error_flags_args.color,
         error_flags_args.include_warnings,
@@ -68,20 +96,14 @@ fn main(args: &arg_spec::Values) {
         error_flags_args.unicode,
         error_flags_args.message_width,
     );
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let verbose = flow_command_utils::verbose_flags(args);
-    let wait_for_recheck = flow_command_spec::get(
-        args,
-        "--wait-for-recheck",
-        &arg_spec::optional(arg_spec::bool_flag()),
-    )
-    .unwrap();
-    let all = flow_command_spec::get(args, "--all", &arg_spec::truthy()).unwrap();
-    let file =
-        flow_command_spec::get(args, "filename", &arg_spec::optional(arg_spec::string())).unwrap();
+    let strip_root = args.strip_root.strip_root;
+    let verbose = args.verbose.into_verbose();
+    let wait_for_recheck = args.wait_for_recheck.wait_for_recheck;
+    let all = args.all;
+    let file = args.filename;
 
     let file = flow_command_utils::get_file_from_filename_or_stdin(
-        spec().name.as_str(),
+        "check-contents",
         None,
         file.as_deref(),
     );
@@ -213,6 +235,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

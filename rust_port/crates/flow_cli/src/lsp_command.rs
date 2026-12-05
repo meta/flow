@@ -5,49 +5,49 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::TempDirFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_lsp_server::flow_lsp;
 use flow_server_env::lsp_connect_params::ConnectParams;
 use flow_server_env::lsp_connect_params::OnMismatchBehavior;
 
-fn spec() -> flow_command_spec::Spec {
-    let exe_name = flow_command_utils::exe_name();
-    let spec = flow_command_spec::Spec::new(
-        "lsp",
-        "Acts as a server for the Language Server Protocol over stdin/stdout",
-        flow_command_spec::Visibility::Public,
-        format!("Usage: {exe_name} lsp\n\nRuns a server for the Language Server Protocol\n"),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_temp_dir_flag(spec);
-    let spec = spec
-        .flag(
-            "--lazy",
-            &arg_spec::truthy(),
-            "Deprecated, has no effect",
-            None,
-        )
-        .flag(
-            "--lazy-mode",
-            &arg_spec::optional(arg_spec::string()),
-            "Deprecated, has no effect",
-            None,
-        );
-    let spec = flow_command_utils::add_autostop_flag(spec);
-    flow_command_utils::add_from_flag(spec)
+#[derive(Parser, Debug)]
+#[command(
+    name = "lsp",
+    about = "Acts as a server for the Language Server Protocol over stdin/stdout"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    temp_dir: TempDirFlagArgs,
+
+    /// Deprecated, has no effect
+    #[arg(long)]
+    _lazy: bool,
+
+    /// Deprecated, has no effect
+    // Kept as free-form String (not LazyModeArg) because VS Code passes `--lazy-mode ide`.
+    #[arg(long = "lazy-mode")]
+    _lazy_mode: Option<String>,
+
+    #[arg(long, hide = true)]
+    autostop: bool,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let temp_dir =
-        flow_command_spec::get(args, "--temp-dir", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-    let _lazy = flow_command_spec::get(args, "--lazy", &arg_spec::truthy()).unwrap();
-    let _lazy_mode =
-        flow_command_spec::get(args, "--lazy-mode", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-    let autostop = flow_command_spec::get(args, "--autostop", &arg_spec::truthy()).unwrap();
+    let temp_dir = args.temp_dir.temp_dir;
+    let autostop = args.autostop;
 
     // always set `quiet`, since the LSP doesn't want any log spew. this only applies to the
     // `start` command and does not imply a quiet server, which will still write to its log
@@ -68,6 +68,6 @@ fn main(args: &arg_spec::Values) {
     flow_lsp::run(&flowconfig_name, connect_params);
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

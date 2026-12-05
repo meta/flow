@@ -7,8 +7,12 @@
   },
   "flowVersion":"<VERSION>"
 }
-{"exit":{"code":64,"msg":"Unknown option: --pants","reason":"Commandline_usage_error"},"flowVersion":"<VERSION>"}
+{"exit":{"code":64,"msg":"error: unexpected argument '--pants' found\n\n  tip: a similar argument exists: '--lints'\n\nUsage: flow full-check --json --lints <LINTS> [ROOT]\n\nFor more information, try '--help'.","reason":"Commandline_usage_error"},"flowVersion":"<VERSION>"}
 {
-  "exit":{"code":64,"msg":"Unknown option: --pants","reason":"Commandline_usage_error"},
+  "exit":{
+    "code":64,
+    "msg":"error: unexpected argument '--pants' found\n\n  tip: a similar argument exists: '--lints'\n\nUsage: flow full-check --pretty --lints <LINTS> [ROOT]\n\nFor more information, try '--help'.",
+    "reason":"Commandline_usage_error"
+  },
   "flowVersion":"<VERSION>"
 }

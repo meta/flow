@@ -12,7 +12,20 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ErrorDisplayFlagsArgs;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::IgnoreVersionFlagArgs;
+use flow_command_utils::cli::JsonFlagsArgs;
+use flow_command_utils::cli::JsonVersionFlagArgs;
+use flow_command_utils::cli::NoCgroupFlagArgs;
+use flow_command_utils::cli::OffsetStyleFlagArgs;
+use flow_command_utils::cli::OptionsFlagsArgs;
+use flow_command_utils::cli::RootFlagArgs;
+use flow_command_utils::cli::SavedStateFlagsArgs;
+use flow_command_utils::cli::Visibility;
 use flow_common::options::SavedStateFetcher;
 use flow_common::verbose::Verbose;
 use flow_common_errors::error_utils::ConcreteLocPrintableErrorSet;
@@ -317,79 +330,133 @@ fn check_main(
 mod full_check_command {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "full-check",
-            "Type-checks all files in the foreground (no server, can be slow on large codebases)",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {exe_name} full-check [OPTION]... [ROOT]\n\nDoes a full Flow check in the foreground and prints the results.\n\nThis command runs the type checker directly in the foreground without connecting to a Flow server.\n\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be the current directory if unspecified.\n"
-            ),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_error_flags(spec);
-        let spec = flow_command_utils::add_options_and_json_flags(spec);
-        let spec = flow_command_utils::add_json_version_flag(spec);
-        let spec = flow_command_utils::add_offset_style_flag(spec);
-        let spec = flow_command_utils::add_ignore_version_flag(spec);
-        let spec = flow_command_utils::add_from_flag(spec);
-        let spec = flow_command_utils::add_no_cgroup_flag(spec);
-        spec.anon("root", &arg_spec::optional(arg_spec::string()))
+    #[derive(Parser, Debug)]
+    #[command(
+        name = "full-check",
+        about = "Type-checks all files in the foreground (no server, can be slow on large codebases)",
+        after_help = "\
+Does a full Flow check in the foreground and prints the results.
+
+This command runs the type checker directly in the foreground without connecting to a Flow server.
+
+Flow will search upward for a .flowconfig file, beginning at ROOT.
+ROOT is assumed to be the current directory if unspecified."
+    )]
+    pub(super) struct Args {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) error_display: ErrorDisplayFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) options: OptionsFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) json: JsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) json_version: JsonVersionFlagArgs,
+
+        #[command(flatten)]
+        pub(super) offset_style: OffsetStyleFlagArgs,
+
+        #[command(flatten)]
+        pub(super) ignore_version: IgnoreVersionFlagArgs,
+
+        #[command(flatten)]
+        pub(super) _from: FromFlagArgs,
+
+        #[command(flatten)]
+        pub(super) _no_cgroup: NoCgroupFlagArgs,
+
+        #[arg(value_name = "ROOT")]
+        pub(super) root: Option<String>,
     }
 
-    pub(super) fn command() -> flow_command_spec::Command {
-        let check_main = |args: &arg_spec::Values| {
-            let json_flags = flow_command_utils::get_json_flags(args);
-            let options_flags = flow_command_utils::get_options_flags(args);
+    pub(super) fn command() -> ClapCommand {
+        ClapCommand::new(Visibility::Public, |args: Args| {
+            let json_flags = args.json.into_json_flags();
+            let warning_flags = args.options.warnings;
+            let error_flags = args.error_display.into_error_flags_args(warning_flags);
+            let options_flags = args.options.into_options_flags();
             let options_flags = flow_command_utils::OptionsFlags {
                 quiet: options_flags.quiet || json_flags.json || json_flags.pretty,
                 ..options_flags
             };
             super::check_main(
-                flow_command_utils::get_base_flags(args),
-                flow_command_utils::get_error_flags_args(args),
+                args.base.into_base_flags(),
+                error_flags,
                 options_flags,
                 json_flags.json,
                 json_flags.pretty,
-                flow_command_utils::get_json_version(args),
-                flow_command_utils::get_offset_style(args),
-                flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy()).unwrap(),
-                flow_command_spec::get(args, "root", &arg_spec::optional(arg_spec::string()))
-                    .unwrap(),
+                args.json_version.into_json_version(),
+                args.offset_style.into_offset_style(),
+                args.ignore_version.ignore_version,
+                args.root,
                 (),
             );
-        };
-        flow_command_spec::command(spec(), check_main)
+        })
     }
 }
 
 mod focus_check_command {
     use super::*;
 
-    fn spec() -> flow_command_spec::Spec {
-        let exe_name = flow_command_utils::exe_name();
-        let spec = flow_command_spec::Spec::new(
-            "focus-check",
-            "Type-checks specific files and their dependents in the foreground (no server)",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {exe_name} focus-check [OPTION]... [FILES/DIRS]\n\nType-checks the input files/directories and their dependents in the foreground (no server).\n\nIf --root is not specified, Flow will search upward for a .flowconfig file from the first file or dir in FILES/DIR.\nIf --root is not specified and FILES/DIR is omitted, a focus check is ran on the current directory.\n"
-            ),
-        );
-        let spec = flow_command_utils::add_base_flags(spec);
-        let spec = flow_command_utils::add_error_flags(spec);
-        let spec = flow_command_utils::add_options_and_json_flags(spec);
-        let spec = flow_command_utils::add_json_version_flag(spec);
-        let spec = flow_command_utils::add_saved_state_flags(spec);
-        let spec = flow_command_utils::add_offset_style_flag(spec);
-        let spec = flow_command_utils::add_ignore_version_flag(spec);
-        let spec = flow_command_utils::add_verbose_focus_flag(spec);
-        let spec = flow_command_utils::add_from_flag(spec);
-        let spec = flow_command_utils::add_root_flag(spec);
-        let spec = flow_command_utils::add_input_file_flag(spec, "check");
-        let spec = flow_command_utils::add_no_cgroup_flag(spec);
-        spec.anon("root", &arg_spec::list_of(arg_spec::string()))
+    #[derive(Parser, Debug)]
+    #[command(
+        name = "focus-check",
+        about = "Type-checks specific files and their dependents in the foreground (no server)",
+        after_help = "\
+Type-checks the input files/directories and their dependents in the foreground (no server).
+
+If --root is not specified, Flow will search upward for a .flowconfig file from the first file or dir in FILES/DIR.
+If --root is not specified and FILES/DIR is omitted, a focus check is ran on the current directory."
+    )]
+    pub(super) struct Args {
+        #[command(flatten)]
+        pub(super) base: BaseFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) error_display: ErrorDisplayFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) options: OptionsFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) json: JsonFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) json_version: JsonVersionFlagArgs,
+
+        #[command(flatten)]
+        pub(super) saved_state: SavedStateFlagsArgs,
+
+        #[command(flatten)]
+        pub(super) offset_style: OffsetStyleFlagArgs,
+
+        #[command(flatten)]
+        pub(super) ignore_version: IgnoreVersionFlagArgs,
+
+        /// Print verbose output about target file only (implies --verbose)
+        #[arg(long = "verbose-focus")]
+        pub(super) verbose_focus: bool,
+
+        #[command(flatten)]
+        pub(super) _from: FromFlagArgs,
+
+        #[command(flatten)]
+        pub(super) root: RootFlagArgs,
+
+        /// File containing list of files to check, one per line. If -, list of files is read from the standard input.
+        #[arg(long = "input-file")]
+        pub(super) input_file: Option<String>,
+
+        #[command(flatten)]
+        pub(super) _no_cgroup: NoCgroupFlagArgs,
+
+        #[arg(value_name = "FILES/DIRS")]
+        pub(super) files: Vec<String>,
     }
 
     fn main(
@@ -529,47 +596,40 @@ mod focus_check_command {
         ))
     }
 
-    pub(super) fn command() -> flow_command_spec::Command {
-        let main = |args: &arg_spec::Values| {
-            let json_flags = flow_command_utils::get_json_flags(args);
-            let options_flags = flow_command_utils::get_options_flags(args);
+    pub(super) fn command() -> ClapCommand {
+        ClapCommand::new(Visibility::Public, |args: Args| {
+            let json_flags = args.json.into_json_flags();
+            let warning_flags = args.options.warnings;
+            let error_flags = args.error_display.into_error_flags_args(warning_flags);
+            let options_flags = args.options.into_options_flags();
             let options_flags = flow_command_utils::OptionsFlags {
                 quiet: options_flags.quiet || json_flags.json || json_flags.pretty,
                 ..options_flags
             };
             self::main(
-                flow_command_utils::get_base_flags(args),
-                flow_command_utils::get_error_flags_args(args),
+                args.base.into_base_flags(),
+                error_flags,
                 options_flags,
                 json_flags.json,
                 json_flags.pretty,
-                flow_command_utils::get_json_version(args),
-                flow_command_utils::get_saved_state_flags(args),
-                flow_command_utils::get_offset_style(args),
-                flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy()).unwrap(),
-                flow_command_spec::get(args, "--verbose-focus", &arg_spec::truthy()).unwrap(),
-                flow_command_spec::get(args, "--root", &arg_spec::optional(arg_spec::string()))
-                    .unwrap(),
-                flow_command_spec::get(
-                    args,
-                    "--input-file",
-                    &arg_spec::optional(arg_spec::string()),
-                )
-                .unwrap(),
-                flow_command_spec::get(args, "root", &arg_spec::list_of(arg_spec::string()))
-                    .unwrap()
-                    .unwrap_or_default(),
+                args.json_version.into_json_version(),
+                args.saved_state.into_saved_state_flags(),
+                args.offset_style.into_offset_style(),
+                args.ignore_version.ignore_version,
+                args.verbose_focus,
+                args.root.root,
+                args.input_file,
+                args.files,
                 (),
             );
-        };
-        flow_command_spec::command(spec(), main)
+        })
     }
 }
 
-pub(crate) fn full_check_command() -> flow_command_spec::Command {
+pub(crate) fn full_check_command() -> ClapCommand {
     full_check_command::command()
 }
 
-pub(crate) fn focus_check_command() -> flow_command_spec::Command {
+pub(crate) fn focus_check_command() -> ClapCommand {
     focus_check_command::command()
 }

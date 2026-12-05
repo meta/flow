@@ -5,7 +5,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::TempDirFlagArgs;
+use flow_command_utils::cli::Visibility;
 use flow_commands_connect::command_connect_simple as CCS;
 use flow_commands_connect::command_connect_simple::CCSError;
 use flow_commands_connect::command_connect_simple::MismatchBehavior;
@@ -16,29 +21,38 @@ use flow_server_env::socket_handshake;
 // flow stop command
 // ***********************************************************************
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "stop",
-        "Stops a Flow server",
-        flow_command_spec::Visibility::Public,
-        "Usage: flow stop [OPTION]... [ROOT]\nStops a flow server\n\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be current directory if unspecified\n".to_string(),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_temp_dir_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    spec.flag("--quiet", &arg_spec::truthy(), "Quiet mode", None)
-        .anon("root", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "stop",
+    about = "Stops a Flow server",
+    after_help = "\
+Flow will search upward for a .flowconfig file, beginning at ROOT.
+ROOT is assumed to be current directory if unspecified"
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    temp_dir: TempDirFlagArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    /// Quiet mode
+    #[arg(long)]
+    quiet: bool,
+
+    #[arg(value_name = "ROOT")]
+    root: Option<String>,
 }
 
-fn main(args: &arg_spec::Values) {
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn main(args: Args) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
-    let temp_dir =
-        flow_command_spec::get(args, "--temp-dir", &arg_spec::optional(arg_spec::string()))
-            .unwrap();
-    let quiet = flow_command_spec::get(args, "--quiet", &arg_spec::truthy()).unwrap();
-    let root_arg =
-        flow_command_spec::get(args, "root", &arg_spec::optional(arg_spec::string())).unwrap();
+    let temp_dir = args.temp_dir.temp_dir;
+    let quiet = args.quiet;
+    let root_arg = args.root;
 
     let root = flow_command_utils::guess_root(&flowconfig_name, root_arg.as_deref());
     // Resolve the temp dir the same way `start`/`status` do (platform temp dir
@@ -133,6 +147,6 @@ fn main(args: &arg_spec::Values) {
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), main)
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, main)
 }

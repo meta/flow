@@ -17,6 +17,8 @@ use clap::error::ErrorKind;
 use flow_common::options::SavedStateFetcher;
 use flow_common::slow_to_check_logging::SlowToCheckLogging;
 use flow_common::verbose::Verbose;
+use flow_common_errors::error_utils::cli_output;
+use flow_common_errors::error_utils::json_output::JsonVersion;
 use flow_common_exit::FlowExitStatus;
 use flow_config::LazyMode;
 use flow_hh_logger::Level as LogLevel;
@@ -26,12 +28,14 @@ use crate::BaseFlags;
 use crate::CodemodParams;
 use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
+use crate::ErrorFlagsArgs;
 use crate::FlowconfigFlags;
 use crate::JsonFlags;
 use crate::OffsetStyle;
 use crate::OnMismatchBehavior;
 use crate::OptionsFlags;
 use crate::SavedStateFlags;
+use crate::UnicodeMode;
 use crate::apply_from_value;
 use crate::convert_input_pos;
 use crate::die_bad_args;
@@ -385,6 +389,152 @@ pub struct FromFlagArgs {
     /// Specify who is calling this CLI command (used by logging)
     #[arg(long)]
     pub from: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum JsonVersionArg {
+    #[value(name = "1")]
+    V1,
+    #[value(name = "2")]
+    V2,
+}
+
+impl From<JsonVersionArg> for JsonVersion {
+    fn from(value: JsonVersionArg) -> Self {
+        match value {
+            JsonVersionArg::V1 => JsonVersion::JsonV1,
+            JsonVersionArg::V2 => JsonVersion::JsonV2,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct JsonVersionFlagArgs {
+    /// Version of the JSON output format (1 or 2)
+    #[arg(long = "json-version", value_enum)]
+    pub json_version: Option<JsonVersionArg>,
+}
+
+impl JsonVersionFlagArgs {
+    pub fn into_json_version(self) -> Option<JsonVersion> {
+        self.json_version.map(Into::into)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum ColorModeArg {
+    #[value(name = "never")]
+    Never,
+    #[value(name = "always")]
+    Always,
+    #[default]
+    #[value(name = "auto")]
+    Auto,
+    #[value(name = "unstable_ide_mode_EXPOSED_FOR_TESTING", hide = true)]
+    IdeDetailedError,
+}
+
+impl From<ColorModeArg> for cli_output::RenderingMode {
+    fn from(value: ColorModeArg) -> Self {
+        match value {
+            ColorModeArg::Never => cli_output::RenderingMode::CliColorNever,
+            ColorModeArg::Always => cli_output::RenderingMode::CliColorAlways,
+            ColorModeArg::Auto => cli_output::RenderingMode::CliColorAuto,
+            ColorModeArg::IdeDetailedError => cli_output::RenderingMode::IdeDetailedError,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum UnicodeModeArg {
+    #[value(name = "never")]
+    Never,
+    #[value(name = "always")]
+    Always,
+    #[default]
+    #[value(name = "auto")]
+    Auto,
+}
+
+impl From<UnicodeModeArg> for UnicodeMode {
+    fn from(value: UnicodeModeArg) -> Self {
+        match value {
+            UnicodeModeArg::Never => UnicodeMode::Never,
+            UnicodeModeArg::Always => UnicodeMode::Always,
+            UnicodeModeArg::Auto => UnicodeMode::Auto,
+        }
+    }
+}
+
+/// Error display flags excluding `--include-warnings` / `--max-warnings` (which live in
+/// `WarningFlagsArgs` and are also flattened by `OptionsFlagsArgs`).
+#[derive(Args, Clone, Copy, Debug)]
+pub struct ErrorDisplayFlagsArgs {
+    /// Display terminal output in color. never, always, auto (default: auto)
+    #[arg(long, value_enum, default_value_t = ColorModeArg::Auto)]
+    pub color: ColorModeArg,
+
+    /// Escapes newlines so that each error prints on one line
+    #[arg(long = "one-line")]
+    pub one_line: bool,
+
+    /// List files with errors
+    #[arg(long = "list-files")]
+    pub list_files: bool,
+
+    /// Print all errors (the default is to truncate after 50 errors)
+    #[arg(long = "show-all-errors")]
+    pub show_all_errors: bool,
+
+    /// Print all branch errors (the default is to print the most relevant branches)
+    #[arg(long = "show-all-branches")]
+    pub show_all_branches: bool,
+
+    /// Display terminal output with unicode decoration. never, always, auto (default: auto)
+    #[arg(long, value_enum, default_value_t = UnicodeModeArg::Auto)]
+    pub unicode: UnicodeModeArg,
+
+    /// Sets the width of messages but not code snippets (defaults to the smaller of 120 or the terminal width)
+    #[arg(long = "message-width")]
+    pub message_width: Option<i32>,
+}
+
+impl ErrorDisplayFlagsArgs {
+    pub fn into_error_flags_args(self, warning_flags: WarningFlagsArgs) -> ErrorFlagsArgs {
+        ErrorFlagsArgs {
+            color: self.color.into(),
+            include_warnings: warning_flags.include_warnings,
+            max_warnings: warning_flags.max_warnings,
+            one_line: self.one_line,
+            list_files: self.list_files,
+            show_all_errors: self.show_all_errors,
+            show_all_branches: self.show_all_branches,
+            unicode: self.unicode.into(),
+            message_width: self.message_width,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug)]
+pub struct ErrorFlagsCliArgs {
+    #[command(flatten)]
+    pub warnings: WarningFlagsArgs,
+
+    #[command(flatten)]
+    pub display: ErrorDisplayFlagsArgs,
+}
+
+impl ErrorFlagsCliArgs {
+    pub fn into_error_flags_args(self) -> ErrorFlagsArgs {
+        self.display.into_error_flags_args(self.warnings)
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct NoCgroupFlagArgs {
+    /// Don't automatically run this command in a cgroup (if cgroups are available)
+    #[arg(long = "no-cgroup")]
+    pub no_cgroup: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
