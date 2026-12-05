@@ -56,6 +56,8 @@ describe('translateFlowTypeToTSType', () => {
       'A<string> & NS.B<number> & {}',
     ],
     ['$ReadOnly<{foo: string}>', 'Readonly<{foo: string}>'],
+    ['Class<unknown>', 'new (...args: any[]) => unknown'],
+    ['Class<Shape | Other>', 'new (...args: any[]) => Shape | Other'],
     ['{[key: string]: number}', '{[key: string]: number}'],
   ])('translates %s', async (source, expected) => {
     const code = `type T = ${source};`;
@@ -148,6 +150,7 @@ describe('translateFlowTypeToTSType', () => {
   // Unsupported types fail instead of silently degrading to any.
   test.each([
     'empty',
+    'Class<empty>',
     '$Call<F>',
     '{[[slot]]: number}',
     '{nested: $ObjMap<O, F>}',
@@ -188,6 +191,7 @@ describe('translateFlowTypeToTSType', () => {
     'React.MixedElement',
     'React$MixedElement',
     '{element: React.MixedElement}',
+    'Class<React.Node>',
     'component() renders React.Node',
   ])('rejects translation requiring a React import: %s', source => {
     expect(() => translateFlowTypeToTSType(parseType(source))).toThrow(

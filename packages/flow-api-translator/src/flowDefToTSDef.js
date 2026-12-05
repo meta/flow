@@ -3057,12 +3057,6 @@ const getTransforms = (
         case 'Class': {
           // `Class<T>` => `new (...args: any[]) => T`
           const param = assertHasExactlyNTypeParameters(1)[0];
-          if (param.type !== 'TSTypeReference') {
-            throw translationError(
-              node,
-              'Expected a type reference within Class<T>',
-            );
-          }
 
           return {
             type: 'TSConstructorType',

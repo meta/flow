@@ -8,6 +8,7 @@
  * @format
  */
 
+import {parse as parseTS} from '@typescript-eslint/parser';
 // $FlowExpectedError[cannot-resolve-module]
 import prettierConfig from '../../../.prettierrc.json';
 import {translateFlowDefToTSDef, translateFlowToTSDef} from '../../src';
@@ -186,5 +187,98 @@ describe('flowToTSDef default export doc comments', () => {
 /** Foo documentation */
 declare const $$EXPORT_DEFAULT_DECLARATION$$: typeof Foo;`,
     );
+  });
+});
+
+describe.each([
+  ['Flow definitions', translateFlowDefToTSDef],
+  ['Flow source', translateFlowToTSDef],
+])('%s Class<T> utility type', (_name, translate) => {
+  test.each([
+    ['Class<Shape>', 'new (...args: any[]) => Shape'],
+    ['Class<unknown>', 'new (...args: any[]) => unknown'],
+    ['Class<mixed>', 'new (...args: any[]) => unknown'],
+    ['Class<any>', 'new (...args: any[]) => any'],
+    ['Class<{...}>', 'new (...args: any[]) => {}'],
+    ['Class<interface {}>', 'new (...args: any[]) => {}'],
+    ['Class<Shape | Other>', 'new (...args: any[]) => Shape | Other'],
+    ['Class<Shape & Other>', 'new (...args: any[]) => Shape & Other'],
+    ['Class<() => void>', 'new (...args: any[]) => () => void'],
+    [
+      'Class<Class<unknown>>',
+      'new (...args: any[]) => new (...args: any[]) => unknown',
+    ],
+    ['Class<typeof val>', 'new (...args: any[]) => typeof val'],
+    [
+      "Class<import('./mod').Shape>",
+      "new (...args: any[]) => import('./mod').Shape",
+    ],
+    [
+      'Class<Shape | Other> | Other',
+      '(new (...args: any[]) => Shape | Other) | Other',
+    ],
+    ['Class<unknown> & Other', '(new (...args: any[]) => unknown) & Other'],
+    ['?Class<unknown>', 'null | undefined | (new (...args: any[]) => unknown)'],
+    [
+      '{ctor?: Class<unknown>}',
+      '{ctor?: (new (...args: any[]) => unknown) | undefined}',
+    ],
+    ['Class<unknown>[]', '(new (...args: any[]) => unknown)[]'],
+  ])('translates %s', async (flowType, expectedTS) => {
+    const source = `declare class Shape {}\ndeclare class Other {}\ndeclare const val: number;\nexport type Of = ${flowType};\n`;
+    const result = await translate(source, prettierConfig);
+    expect(result).toContain(`export type Of = ${expectedTS};`);
+    parseTS(result, {loc: true, range: true, sourceType: 'module'});
+  });
+
+  test('retains non-exported dependencies inside Class<T>', async () => {
+    const source =
+      'declare class Shape {}\ndeclare class Other {}\nexport type Of = Class<Shape | Other>;\n';
+    const result = await translate(source, prettierConfig);
+    expect(result).toContain('declare class Shape {}');
+    expect(result).toContain('declare class Other {}');
+    expect(result).toContain(
+      'export type Of = new (...args: any[]) => Shape | Other;',
+    );
+    parseTS(result, {loc: true, range: true, sourceType: 'module'});
+  });
+
+  test('translates Class<infer U> inside conditional types', async () => {
+    const source =
+      'declare class Shape {}\nexport type Unwrap<T> = T extends Class<infer U> ? U : never;\nexport type UnwrapBounded<T> = T extends Class<infer U extends Shape> ? U : never;\n';
+    const result = await translate(source, prettierConfig);
+    expect(result).toContain(
+      'export type Unwrap<T> = T extends new (...args: any[]) => infer U ? U : never;',
+    );
+    expect(result).toContain(
+      `export type UnwrapBounded<T> = T extends (new (
+  ...args: any[]
+) => infer U extends Shape)
+  ? U
+  : never;`,
+    );
+    parseTS(result, {loc: true, range: true, sourceType: 'module'});
+  });
+
+  test('recovers from unsupported type arguments in Class<T>', async () => {
+    const result = await translate(
+      'export type Of = Class<empty>;\n',
+      prettierConfig,
+    );
+    expect(result).toContain('export type Of = new (...args: any[]) =>');
+    expect(result).toContain('Unsupported feature: Translating "empty type"');
+    parseTS(result, {loc: true, range: true, sourceType: 'module'});
+  });
+
+  test.each([
+    'export type Of = Class;\n',
+    'export type Of = Class<Shape, Other>;\n',
+  ])('rejects invalid Class<T> arity: %s', async source => {
+    await expect(
+      translate(
+        `declare class Shape {}\ndeclare class Other {}\n${source}`,
+        prettierConfig,
+      ),
+    ).rejects.toThrow();
   });
 });
