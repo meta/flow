@@ -8392,6 +8392,250 @@ pub trait GetPropHelper {
     -> Option<for<'b> fn(&mut Context<'b>, &FlowJsEnv, &Type, &Type) -> Result<bool, JobError>>;
 }
 
+/// Convert a numeric indexer key (`number`, a numeric literal, or a union of them)
+/// to its string-coerced form as an object property key, since JS coerces numeric
+/// property keys to strings.
+pub fn numeric_indexer_key_as_string(key: &Type) -> Option<Type> {
+    use std::ops::Deref;
+
+    use dupe::Dupe;
+    use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+    use flow_typing_type::type_::DefT;
+    use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_util;
+
+    let reason = type_util::reason_of_t(key);
+    match key.deref() {
+        TypeInner::DefT(_, def_t) => match def_t.deref() {
+            DefTInner::NumGeneralT(_) => Some(Type::new(TypeInner::TemplateLiteralT {
+                reason: reason.dupe(),
+                from_annot: false,
+                quasis: vec![FlowSmolStr::new_inline(""), FlowSmolStr::new_inline("")],
+                types: vec![key.dupe()],
+            })),
+            DefTInner::SingletonNumT { value, from_annot } => {
+                let s = flow_common::js_number::numeric_property_name(value.0)?;
+                Some(Type::new(TypeInner::DefT(
+                    reason.dupe(),
+                    DefT::new(DefTInner::SingletonStrT {
+                        from_annot: *from_annot,
+                        value: s,
+                    }),
+                )))
+            }
+            _ => None,
+        },
+        TypeInner::UnionT(_, rep) => {
+            let mut strs = Vec::new();
+            for m in rep.members_iter() {
+                strs.push(numeric_indexer_key_as_string(m)?);
+            }
+            Some(type_util::union_of_ts(reason.dupe(), strs, None))
+        }
+        _ => None,
+    }
+}
+
+/// Whether `key` behaves as `any` under `is_sub` (both a supertype of `boolean`
+/// and a subtype of `empty`), without calling `cx.find_resolved`.
+pub fn is_any_indexer_key<E>(
+    key: &Type,
+    mut is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<bool, E> {
+    use dupe::Dupe;
+    use flow_typing_type::type_::bool_module_t;
+    use flow_typing_type::type_::empty_t;
+    use flow_typing_type::type_util;
+
+    let r = type_util::reason_of_t(key);
+    let bool_t = bool_module_t::make(r.dupe());
+    let empty_t = empty_t::why(r.dupe());
+    Ok(is_sub(&bool_t, key)? && is_sub(key, &empty_t)?)
+}
+
+/// Pure structural subtyping check for indexer keys used where speculative
+/// subtyping is unavailable (annotation inference, ObjectKit slice helpers).
+/// Extends `type_util::quick_subtype` to distribute over `UnionT`, handle `AnyT`/
+/// `EmptyT`, and match `NumericStrKeyT` against numeric/string/template keys.
+pub fn annot_key_subtype(a: &Type, b: &Type) -> bool {
+    use std::ops::Deref;
+
+    use dupe::Dupe;
+    use flow_typing_type::type_::DefT;
+    use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_::NumberLiteral;
+    use flow_typing_type::type_util;
+
+    if type_util::quick_subtype(None::<&mut fn(&Type)>, a, b) {
+        return true;
+    }
+    match (a.deref(), b.deref()) {
+        (TypeInner::AnyT(_, _), _) | (_, TypeInner::AnyT(_, _)) => true,
+        (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::EmptyT) => true,
+        (TypeInner::UnionT(_, rep), _) => rep.members_iter().all(|m| annot_key_subtype(m, b)),
+        (_, TypeInner::UnionT(_, rep)) => rep.members_iter().any(|m| annot_key_subtype(a, m)),
+        (TypeInner::IntersectionT(_, rep), _) => {
+            rep.members_iter().any(|m| annot_key_subtype(m, b))
+        }
+        (_, TypeInner::IntersectionT(_, rep)) => {
+            rep.members_iter().all(|m| annot_key_subtype(a, m))
+        }
+        (TypeInner::DefT(r, d), _) if let DefTInner::NumericStrKeyT(num_lit) = d.deref() => {
+            let as_num = Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::SingletonNumT {
+                    from_annot: false,
+                    value: NumberLiteral(num_lit.0, num_lit.1.dupe()),
+                }),
+            ));
+            let as_str = Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::SingletonStrT {
+                    from_annot: false,
+                    value: num_lit.1.dupe(),
+                }),
+            ));
+            annot_key_subtype(&as_num, b) || annot_key_subtype(&as_str, b)
+        }
+        _ => false,
+    }
+}
+
+/// Whether indexer key `k1` is a sub-domain of indexer key `k2`.
+/// Beyond ordinary subtyping, JS coerces numeric property keys to strings (`${number}`),
+/// so a numeric key (that is neither `empty` nor `any`) is covered by any key type
+/// accepting its string form (such as `string` or `${number}`).
+/// Also distributes over `UnionT` on `k1` so mixed unions like `number | 'a'` are
+/// recognized as sub-domains of `string`.
+pub fn indexer_key_subtype<E>(
+    k1: &Type,
+    k2: &Type,
+    mut is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<bool, E> {
+    fn inner<E>(
+        k1: &Type,
+        k2: &Type,
+        is_sub: &mut dyn FnMut(&Type, &Type) -> Result<bool, E>,
+    ) -> Result<bool, E> {
+        use std::ops::Deref;
+
+        use dupe::Dupe;
+        use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+        use flow_typing_type::type_::bool_module_t;
+        use flow_typing_type::type_::empty_t;
+        use flow_typing_type::type_::num_module_t;
+        use flow_typing_type::type_util;
+
+        if is_sub(k1, k2)? {
+            return Ok(true);
+        }
+        if let TypeInner::UnionT(_, rep) = k1.deref() {
+            for m in rep.members_iter() {
+                if !inner(m, k2, is_sub)? {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        let r = type_util::reason_of_t(k1);
+        let num_t = num_module_t::make(r.dupe());
+        let empty_t = empty_t::why(r.dupe());
+        let bool_t = bool_module_t::make(r.dupe());
+        if is_sub(k1, &num_t)? && !is_sub(k1, &empty_t)? && !is_sub(&bool_t, k1)? {
+            let num_str_t = numeric_indexer_key_as_string(k1).unwrap_or_else(|| {
+                Type::new(TypeInner::TemplateLiteralT {
+                    reason: r.dupe(),
+                    from_annot: false,
+                    quasis: vec![FlowSmolStr::new_inline(""), FlowSmolStr::new_inline("")],
+                    types: vec![num_t],
+                })
+            });
+            return is_sub(&num_str_t, k2);
+        }
+        Ok(false)
+    }
+    inner(k1, k2, &mut is_sub)
+}
+
+/// Whether two indexer key types may share at least one property key.
+pub fn indexer_keys_overlap<E>(
+    k1: &Type,
+    k2: &Type,
+    mut is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<bool, E> {
+    fn inner<E>(
+        k1: &Type,
+        k2: &Type,
+        is_sub: &mut dyn FnMut(&Type, &Type) -> Result<bool, E>,
+    ) -> Result<bool, E> {
+        use std::ops::Deref;
+
+        if indexer_key_subtype(k1, k2, |a, b| is_sub(a, b))?
+            || indexer_key_subtype(k2, k1, |a, b| is_sub(a, b))?
+        {
+            return Ok(true);
+        }
+        if let TypeInner::UnionT(_, rep) = k1.deref() {
+            for m in rep.members_iter() {
+                if inner(m, k2, is_sub)? {
+                    return Ok(true);
+                }
+            }
+        }
+        if let TypeInner::UnionT(_, rep) = k2.deref() {
+            for m in rep.members_iter() {
+                if inner(k1, m, is_sub)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+    inner(k1, k2, &mut is_sub)
+}
+
+/// Given a list of matching indexers, retain only the minimal (most specific) ones under
+/// `indexer_key_subtype`. Preserves order among incomparable survivors.
+pub fn most_specific_dicts<'a, E>(
+    dicts: Vec<&'a flow_typing_type::type_::DictType>,
+    mut is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<Vec<&'a flow_typing_type::type_::DictType>, E> {
+    if dicts.len() <= 1 {
+        return Ok(dicts);
+    }
+    let mut result = Vec::with_capacity(dicts.len());
+    for (i, &di) in dicts.iter().enumerate() {
+        let mut dominated = false;
+        for (j, &dj) in dicts.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            if indexer_key_subtype(&dj.key, &di.key, &mut is_sub)?
+                && !indexer_key_subtype(&di.key, &dj.key, &mut is_sub)?
+            {
+                dominated = true;
+                break;
+            }
+        }
+        if !dominated {
+            result.push(di);
+        }
+    }
+    if result.is_empty() {
+        Ok(dicts)
+    } else {
+        Ok(result)
+    }
+}
+
+/// Union of the key types of a non-empty slice of indexers.
+pub fn union_of_dict_keys(reason: Reason, dicts: &[flow_typing_type::type_::DictType]) -> Type {
+    use dupe::Dupe;
+
+    let keys: Vec<Type> = dicts.iter().map(|d| d.key.dupe()).collect();
+    flow_typing_type::type_util::union_of_ts(reason, keys, None)
+}
+
 pub mod get_prop_t_kit {
     use std::ops::Deref;
 
