@@ -13373,13 +13373,13 @@ pub fn dummy_prototype() -> Type {
 
 pub fn bound_function_dummy_this(loc: ALoc) -> Type {
     use flow_common::reason::mk_reason;
-    let r = mk_reason(VirtualReasonDesc::RDummyThis, loc);
+    let r = mk_reason(None, loc);
     unsoundness::bound_fn_this_any(r)
 }
 
 pub fn dummy_this(loc: ALoc) -> Type {
     use flow_common::reason::mk_reason;
-    let r = mk_reason(VirtualReasonDesc::RDummyThis, loc);
+    let r = mk_reason(None, loc);
     mixed_t::make(r)
 }
 

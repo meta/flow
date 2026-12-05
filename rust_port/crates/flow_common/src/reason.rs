@@ -293,7 +293,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RFunctionType,
     RThis,
     RThisType,
-    RDummyThis,
     RObjectPatternRestProp,
     RArrayPatternRestProp,
     RReactChildren,
@@ -380,7 +379,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RThis => RThis,
             RThisType => RThisType,
             RRecordType(s) => RRecordType(s.dupe()),
-            RDummyThis => RDummyThis,
             RType(n) => RType(n.dupe()),
             RParameter(opt) => RParameter(opt.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
@@ -1143,9 +1141,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Records
         RRecordType(name) => format!("record `{}`", name),
-
-        // Misc
-        RDummyThis => "bound `this` in method".to_string(),
 
         // Type aliases and params
         RType(x) => format!("`{}`", prettify_react_util(x.as_str())),

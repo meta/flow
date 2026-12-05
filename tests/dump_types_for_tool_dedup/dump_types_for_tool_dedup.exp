@@ -195,11 +195,7 @@
           "return_t":{"$ref":14},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{
-              "def":{"kind":"Mixed"},
-              "kind":"Def",
-              "reason":"test.js:8:24-62: bound `this` in method"
-            }
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:8:24-62"}
           },
           "type_guard":null
         },
@@ -610,7 +606,7 @@
           "return_t":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77: `unknown`"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"bound `this` in method"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":""}
           },
           "type_guard":null
         },
@@ -713,7 +709,7 @@
           "return_t":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77: `unknown`"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"bound `this` in method"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":""}
           },
           "type_guard":null
         },
@@ -1580,7 +1576,7 @@
     },
     "27":{"kind":"Union","members":[{"$ref":24},{"$ref":25},{"$ref":26}]},
     "28":{"kind":"Union","members":[{"$ref":18},{"$ref":19},{"$ref":23},{"$ref":27}]},
-    "29":{"def":{"kind":"Mixed"},"kind":"Def","reason":"bound `this` in method"},
+    "29":{"def":{"kind":"Mixed"},"kind":"Def","reason":""},
     "3":{"kind":"FunProto"},
     "30":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77: `unknown`"},
     "31":{
@@ -1671,7 +1667,7 @@
     },
     "46":{"kind":"Union","members":[{"$ref":43},{"$ref":44},{"$ref":45}]},
     "47":{"kind":"Union","members":[{"$ref":37},{"$ref":38},{"$ref":42},{"$ref":46}]},
-    "48":{"def":{"kind":"Mixed"},"kind":"Def","reason":"bound `this` in method"},
+    "48":{"def":{"kind":"Mixed"},"kind":"Def","reason":""},
     "49":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77: `unknown`"},
     "5":{"def":{"kind":"NumGeneral"},"kind":"Def","reason":"test.js:3:17-22: number"},
     "50":{
@@ -1782,11 +1778,7 @@
       ]
     },
     "73":{"$ref":72},
-    "74":{
-      "def":{"kind":"Mixed"},
-      "kind":"Def",
-      "reason":"test.js:8:24-62: bound `this` in method"
-    },
+    "74":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:8:24-62"},
     "75":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
     "76":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
     "77":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},

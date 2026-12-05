@@ -1021,7 +1021,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Mixed"
                 },
                 "kind": "Def",
-                "reason": "calls.js:1:11-12: bound \`this\` in method"
+                "reason": "calls.js:1:11-12"
               },
               "15": {
                 "def": {
@@ -1136,7 +1136,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Mixed"
                 },
                 "kind": "Def",
-                "reason": "calls.js:3:3-4: bound \`this\` in method"
+                "reason": "calls.js:3:3-4"
               },
               "21": {
                 "def": {
@@ -1169,7 +1169,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Mixed"
                 },
                 "kind": "Def",
-                "reason": "calls.js:2:15: bound \`this\` in method"
+                "reason": "calls.js:2:15"
               },
               "24": {
                 "kind": "Any"
