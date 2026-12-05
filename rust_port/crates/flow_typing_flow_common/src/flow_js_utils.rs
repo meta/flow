@@ -7560,7 +7560,7 @@ pub mod import_export_utils {
         mref: Userland,
     ) -> Result<Result<ModuleType, Type>, FlowJsException> {
         let env = &FlowJsEnv::entry();
-        if cx.in_declare_module() {
+        if cx.in_declare_module() || cx.file().is_lib_file() {
             match cx.builtin_module_opt(&mref) {
                 Some((_reason, m)) => Ok(Ok(m.get_forced(cx).dupe())),
                 None => {

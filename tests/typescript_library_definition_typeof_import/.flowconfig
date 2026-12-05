@@ -1,0 +1,6 @@
+[options]
+all=false
+experimental.typescript_library_definition_support=true
+
+[libs]
+lib
