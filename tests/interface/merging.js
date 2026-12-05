@@ -52,3 +52,10 @@ interface ConflictingDefault<U = number> { b: U; } // ERROR
 interface LaterDefault<T> { a: T; }
 interface LaterDefault<U = string> { b: U; }
 interface LaterDefault<V = number> { c: V; } // ERROR
+
+// Indexers must agree, as fields do.
+interface SameIndexer { [k: string]: number; }
+interface SameIndexer { [k: string]: number; }
+
+interface ConflictIndexer { [k: string]: number; }
+interface ConflictIndexer { [k: string]: string; } // ERROR

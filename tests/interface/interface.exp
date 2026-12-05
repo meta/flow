@@ -1506,6 +1506,27 @@ References:
                                   ^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------------------------- merging.js:61:11
+
+Cannot merge this interface declaration with previous declaration interface `ConflictIndexer` [1] because of conflicting
+property types because `string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   merging.js:61:11
+   61| interface ConflictIndexer { [k: string]: string; } // ERROR
+                 ^^^^^^^^^^^^^^^
+
+References:
+   merging.js:60:11
+   60| interface ConflictIndexer { [k: string]: number; }
+                 ^^^^^^^^^^^^^^^ [1]
+   merging.js:61:42
+   61| interface ConflictIndexer { [k: string]: string; } // ERROR
+                                                ^^^^^^ [2]
+   merging.js:60:42
+   60| interface ConflictIndexer { [k: string]: number; }
+                                                ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------------ primitives.js:1:1
 
 Cannot cast `undefined` to `interface {}` because `undefined` [1] is incompatible with `interface {}` [2].
@@ -2177,4 +2198,4 @@ References:
 
 
 
-Found 126 errors
+Found 127 errors

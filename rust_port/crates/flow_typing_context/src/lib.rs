@@ -475,6 +475,9 @@ pub struct ComponentT {
     /// are absent from this table — their loc never gets a slot, so
     /// recording is a no-op for them.
     merging_interface_field_types: HashMap<ALoc, HashMap<Name, Type>>,
+    /// The key and value types of each merging declaration's instance indexer,
+    /// which must agree across declarations as shared fields do.
+    merging_interface_dicts: HashMap<ALoc, (Type, Type)>,
     /// Declaration merging compares and copies member types across
     /// declaration boundaries. Type parameter names are local to each
     /// declaration, so an absorbed declaration's member types need a
@@ -1126,6 +1129,7 @@ fn make_ccx() -> ComponentT {
         post_inference_validation_flows: VecDeque::new(),
         post_inference_validation_callbacks: Vec::new(),
         merging_interface_field_types: HashMap::new(),
+        merging_interface_dicts: HashMap::new(),
         merging_interface_typeparams: HashMap::new(),
         interface_prop_ids: BTreeMap::new(),
         infer_extends_types: BTreeMap::new(),
@@ -1921,6 +1925,7 @@ impl<'a> Context<'a> {
             .dupe();
         let ccx = self.ccx_mut();
         ccx.merging_interface_typeparams.clear();
+        ccx.merging_interface_dicts.clear();
         let table = &mut ccx.merging_interface_field_types;
         table.clear();
         let mut install = |good_loc: &ALoc, bad_locs: &Vec<ALoc>| {
@@ -2012,6 +2017,13 @@ impl<'a> Context<'a> {
         }
     }
 
+    pub fn record_interface_dict(&mut self, id_loc: ALoc, key: Type, value: Type) {
+        let ccx = self.ccx_mut();
+        if ccx.merging_interface_field_types.contains_key(&id_loc) {
+            ccx.merging_interface_dicts.insert(id_loc, (key, value));
+        }
+    }
+
     /// The list of "these two types should be the same, and here's why"
     /// obligations that interface declaration merging produces. Post-inference
     /// substitutes the current declaration's type parameters into the earlier
@@ -2028,6 +2040,7 @@ impl<'a> Context<'a> {
             .dupe();
         let fields = &self.ccx().merging_interface_field_types;
         let typeparams = &self.ccx().merging_interface_typeparams;
+        let dicts = &self.ccx().merging_interface_dicts;
         let declaration_type = |loc: &ALoc| {
             self.environment()
                 .find_ordinary_write(loc.dupe())
@@ -2058,6 +2071,18 @@ impl<'a> Context<'a> {
                         let tparam_subst_map = self.interface_tparam_subst_map(bad_loc, good_loc);
                         for (name, bad_t) in bad_fields.iter() {
                             if let Some(good_t) = good_fields.get(name) {
+                                acc.push((
+                                    use_op.dupe(),
+                                    tparam_subst_map.dupe(),
+                                    bad_t.dupe(),
+                                    good_t.dupe(),
+                                ));
+                            }
+                        }
+                        if let (Some((bad_k, bad_v)), Some((good_k, good_v))) =
+                            (dicts.get(bad_loc), dicts.get(good_loc))
+                        {
+                            for (bad_t, good_t) in [(bad_k, good_k), (bad_v, good_v)] {
                                 acc.push((
                                     use_op.dupe(),
                                     tparam_subst_map.dupe(),

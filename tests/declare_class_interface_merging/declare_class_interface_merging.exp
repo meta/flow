@@ -271,6 +271,27 @@ References:
              ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------- indexer_conflict.js:1:11
+
+Cannot merge this interface declaration with previous declaration class `D` [1] because of conflicting property types
+because `string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   indexer_conflict.js:1:11
+   1| interface D { [k: string]: string; } // ERROR
+                ^
+
+References:
+   indexer_conflict.js:2:15
+   2| declare class D { [k: string]: number; }
+                    ^ [1]
+   indexer_conflict.js:1:28
+   1| interface D { [k: string]: string; } // ERROR
+                                 ^^^^^^ [2]
+   indexer_conflict.js:2:32
+   2| declare class D { [k: string]: number; }
+                                     ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------- interface_first.js:7:1
 
 Cannot cast `c.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -600,4 +621,4 @@ References:
 
 
 
-Found 36 errors
+Found 37 errors

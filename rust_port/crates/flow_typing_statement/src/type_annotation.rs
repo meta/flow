@@ -7856,6 +7856,15 @@ fn add_interface_properties<'a>(
                             value: type_util::slot_value_t(&value_t, idx.optional),
                             dict_polarity: prop_polarity,
                         };
+                        if !idx.static_
+                            && let Some(id_loc) = &record_for_interface
+                        {
+                            cx.record_interface_dict(
+                                id_loc.dupe(),
+                                dict.key.dupe(),
+                                dict.value.dupe(),
+                            );
+                        }
                         class_sig::add_indexer(idx.static_, dict, &mut s);
                     }
                 }
