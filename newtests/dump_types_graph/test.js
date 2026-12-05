@@ -825,7 +825,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "def": {
                   "kind": "Type",
                   "type": {
-                    "$ref": 9
+                    "$ref": 8
                   },
                   "type_kind": "TypeAliasKind"
                 },
@@ -837,7 +837,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Obj",
                   "objtype": {
                     "call_t": {
-                      "$ref": 10
+                      "$ref": 9
                     },
                     "flags": {
                       "obj_kind": {
@@ -846,7 +846,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     },
                     "props": {},
                     "proto_t": {
-                      "$ref": 11
+                      "$ref": 10
                     }
                   }
                 },
@@ -864,7 +864,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "def": {
                   "kind": "Class",
                   "type": {
-                    "$ref": 12
+                    "$ref": 11
                   }
                 },
                 "kind": "Def",
@@ -881,7 +881,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "def": {
                   "kind": "Poly",
                   "t_out": {
-                    "$ref": 13
+                    "$ref": 12
                   },
                   "tparams": [
                     {
@@ -910,21 +910,14 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Mixed"
                 },
                 "kind": "Def",
-                "reason": "calls.js:5:8: \`unknown\`"
-              },
-              "8": {
-                "def": {
-                  "kind": "Mixed"
-                },
-                "kind": "Def",
                 "reason": "calls.js:5:8"
               },
-              "9": {
+              "8": {
                 "def": {
                   "kind": "Obj",
                   "objtype": {
                     "call_t": {
-                      "$ref": 10
+                      "$ref": 9
                     },
                     "flags": {
                       "obj_kind": {
@@ -933,14 +926,14 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     },
                     "props": {},
                     "proto_t": {
-                      "$ref": 11
+                      "$ref": 10
                     }
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:1:10-19: \`O\`"
               },
-              "10": {
+              "9": {
                 "def": {
                   "funtype": {
                     "effect": {
@@ -956,28 +949,28 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "kind": "This_Function"
                       },
                       "type": {
-                        "$ref": 14
+                        "$ref": 13
                       }
                     },
                     "type_guard": null
                   },
                   "kind": "Fun",
                   "static": {
-                    "$ref": 15
+                    "$ref": 14
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:1:11-18: function type"
               },
-              "11": {
+              "10": {
                 "kind": "FunProto"
               },
-              "12": {
+              "11": {
                 "instance": {
                   "implements": [],
                   "inst": {
                     "call_t": {
-                      "$ref": 16
+                      "$ref": 15
                     },
                     "class_id": "\\"calls.js\\": (2, 14) to (2, 15)",
                     "class_name": "C",
@@ -988,24 +981,24 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "kind": "Method",
                         "optional": false,
                         "type": {
-                          "$ref": 17
+                          "$ref": 16
                         }
                       }
                     },
                     "type_args": []
                   },
                   "static": {
-                    "$ref": 18
+                    "$ref": 17
                   },
                   "super": {
-                    "$ref": 19
+                    "$ref": 18
                   }
                 },
                 "is_this": false,
                 "kind": "ThisInstance",
                 "name": "this"
               },
-              "13": {
+              "12": {
                 "def": {
                   "kind": "Type",
                   "type": {
@@ -1016,14 +1009,14 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "kind": "Def",
                 "reason": "calls.js:5:6: \`G\`"
               },
-              "14": {
+              "13": {
                 "def": {
                   "kind": "Mixed"
                 },
                 "kind": "Def",
                 "reason": "calls.js:1:11-12"
               },
-              "15": {
+              "14": {
                 "def": {
                   "kind": "Obj",
                   "objtype": {
@@ -1035,14 +1028,14 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     },
                     "props": {},
                     "proto_t": {
-                      "$ref": 11
+                      "$ref": 10
                     }
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:1:11-18"
               },
-              "16": {
+              "15": {
                 "def": {
                   "funtype": {
                     "effect": {
@@ -1058,20 +1051,20 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "kind": "This_Function"
                       },
                       "type": {
-                        "$ref": 20
+                        "$ref": 19
                       }
                     },
                     "type_guard": null
                   },
                   "kind": "Fun",
                   "static": {
-                    "$ref": 21
+                    "$ref": 20
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:3:3-10: function type"
               },
-              "17": {
+              "16": {
                 "def": {
                   "funtype": {
                     "effect": {
@@ -1080,27 +1073,27 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     "params": [],
                     "rest_param": null,
                     "return_t": {
-                      "$ref": 22
+                      "$ref": 21
                     },
                     "this_t": {
                       "status": {
                         "kind": "This_Method"
                       },
                       "type": {
-                        "$ref": 23
+                        "$ref": 22
                       }
                     },
                     "type_guard": null
                   },
                   "kind": "Fun",
                   "static": {
-                    "$ref": 24
+                    "$ref": 23
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:2:15"
               },
-              "18": {
+              "17": {
                 "def": {
                   "kind": "Obj",
                   "objtype": {
@@ -1116,29 +1109,29 @@ module.exports = (suite(({addFile, flowCmd}) => [
                         "optional": false,
                         "polarity": "neutral",
                         "type": {
-                          "$ref": 25
+                          "$ref": 24
                         }
                       }
                     },
                     "proto_t": {
-                      "$ref": 11
+                      "$ref": 10
                     }
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:2:15"
               },
-              "19": {
+              "18": {
                 "kind": "ObjProto"
               },
-              "20": {
+              "19": {
                 "def": {
                   "kind": "Mixed"
                 },
                 "kind": "Def",
                 "reason": "calls.js:3:3-4"
               },
-              "21": {
+              "20": {
                 "def": {
                   "kind": "Obj",
                   "objtype": {
@@ -1150,31 +1143,31 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     },
                     "props": {},
                     "proto_t": {
-                      "$ref": 11
+                      "$ref": 10
                     }
                   }
                 },
                 "kind": "Def",
                 "reason": "calls.js:3:3-10"
               },
-              "22": {
+              "21": {
                 "def": {
                   "kind": "Void"
                 },
                 "kind": "Def",
                 "reason": "calls.js:2:15: undefined"
               },
-              "23": {
+              "22": {
                 "def": {
                   "kind": "Mixed"
                 },
                 "kind": "Def",
                 "reason": "calls.js:2:15"
               },
-              "24": {
+              "23": {
                 "kind": "Any"
               },
-              "25": {
+              "24": {
                 "def": {
                   "kind": "StrGeneral"
                 },
@@ -1429,7 +1422,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     "$ref": 6
                   },
                   "provider_type": {
-                    "$ref": 8
+                    "$ref": 7
                   }
                 }
               },
@@ -1459,7 +1452,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     "$ref": 6
                   },
                   "provider_type": {
-                    "$ref": 8
+                    "$ref": 7
                   }
                 }
               }

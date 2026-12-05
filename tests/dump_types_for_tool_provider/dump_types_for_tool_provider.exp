@@ -207,7 +207,7 @@
     "path":"test.js",
     "reasons":[],
     "start":21,
-    "type":"{\"expression_type\":{\"def\":{\"id\":\"<ID>\",\"kind\":\"Poly\",\"t_out\":{\"def\":{\"kind\":\"Type\",\"type\":{\"kind\":\"Opaque\",\"nominal_type\":{\"nominal_id\":\"user-defined F (<opaque>)\",\"nominal_type_args\":[{\"name\":\"X\",\"polarity\":\"neutral\",\"type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}],\"sub_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"super_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"underlying_t\":null}},\"type_kind\":\"OpaqueKind\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"tparams\":[{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"default\":null,\"name\":\"X\",\"polarity\":\"neutral\"}]},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"id\":\"<ID>\",\"kind\":\"Poly\",\"t_out\":{\"def\":{\"kind\":\"Type\",\"type\":{\"kind\":\"Opaque\",\"nominal_type\":{\"nominal_id\":\"user-defined F (<opaque>)\",\"nominal_type_args\":[{\"name\":\"X\",\"polarity\":\"neutral\",\"type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}],\"sub_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"super_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"underlying_t\":null}},\"type_kind\":\"OpaqueKind\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"tparams\":[{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"default\":null,\"name\":\"X\",\"polarity\":\"neutral\"}]},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"}}"
   },
   {
     "end":23,
@@ -222,7 +222,7 @@
     "path":"test.js",
     "reasons":[],
     "start":23,
-    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}"
+    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}"
   },
   {
     "end":23,
@@ -237,7 +237,7 @@
     "path":"test.js",
     "reasons":[],
     "start":24,
-    "type":"{\"expression_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
   },
   {
     "end":32,
@@ -252,7 +252,7 @@
     "path":"test.js",
     "reasons":[],
     "start":32,
-    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
+    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
   },
   {
     "end":32,
@@ -267,7 +267,7 @@
     "path":"test.js",
     "reasons":[],
     "start":32,
-    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
+    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
   },
   {
     "end":42,
@@ -282,7 +282,7 @@
     "path":"test.js",
     "reasons":[],
     "start":42,
-    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
+    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
   },
   {
     "end":42,
@@ -297,7 +297,7 @@
     "path":"test.js",
     "reasons":[],
     "start":42,
-    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
+    "type":"{\"expression_type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"}}"
   },
   {
     "end":15,
@@ -342,7 +342,7 @@
     "path":"test.js",
     "reasons":[],
     "start":18,
-    "type":"{\"expression_type\":{\"def\":{\"id\":\"<ID>\",\"kind\":\"Poly\",\"t_out\":{\"def\":{\"kind\":\"Type\",\"type\":{\"kind\":\"Opaque\",\"nominal_type\":{\"nominal_id\":\"user-defined F (<opaque>)\",\"nominal_type_args\":[{\"name\":\"X\",\"polarity\":\"neutral\",\"type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}],\"sub_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"super_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"underlying_t\":null}},\"type_kind\":\"OpaqueKind\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"tparams\":[{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23: `unknown`\"},\"default\":null,\"name\":\"X\",\"polarity\":\"neutral\"}]},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"id\":\"<ID>\",\"kind\":\"Poly\",\"t_out\":{\"def\":{\"kind\":\"Type\",\"type\":{\"kind\":\"Opaque\",\"nominal_type\":{\"nominal_id\":\"user-defined F (<opaque>)\",\"nominal_type_args\":[{\"name\":\"X\",\"polarity\":\"neutral\",\"type\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false}}],\"sub_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"super_t\":{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"kind\":\"Generic\",\"name\":\"X\",\"no_infer\":false},\"underlying_t\":null}},\"type_kind\":\"OpaqueKind\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"tparams\":[{\"bound\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:23\"},\"default\":null,\"name\":\"X\",\"polarity\":\"neutral\"}]},\"kind\":\"Def\",\"reason\":\"test.js:10:21: `F`\"},\"provider_type\":{\"def\":{\"kind\":\"Mixed\"},\"kind\":\"Def\",\"reason\":\"test.js:10:21\"}}"
   },
   {
     "end":36,

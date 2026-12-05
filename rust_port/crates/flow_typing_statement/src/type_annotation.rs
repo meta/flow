@@ -6850,9 +6850,7 @@ fn mk_type_param_inner<'a>(
     let (bound_t, bound_ast) = match bound {
         ast::types::AnnotationOrHint::Missing(missing_loc) => {
             let mixed = type_::Type::new(type_::TypeInner::DefT(
-                reason
-                    .dupe()
-                    .replace_desc(reason::VirtualReasonDesc::RMixed),
+                reason.dupe().replace_desc(None),
                 type_::DefT::new(type_::DefTInner::MixedT(
                     type_::MixedFlavor::MixedEverything,
                 )),

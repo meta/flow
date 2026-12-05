@@ -86,10 +86,12 @@ fn partition_keys_and_indexer<'cx>(
     reason: &Reason,
     keys: &Type,
 ) -> Result<(Vec<(Name, Reason)>, Vec<Type>), FlowJsException> {
-    let key_upper_bound_reason = |desc| flow_common::reason::mk_reason(desc, reason.loc().dupe());
-    let str_t = str_module_t::make(key_upper_bound_reason(VirtualReasonDesc::RString));
-    let num_t = num_module_t::make(key_upper_bound_reason(VirtualReasonDesc::RNumber));
-    let symbol_t = symbol_t::make(key_upper_bound_reason(VirtualReasonDesc::RSymbol));
+    let key_upper_bound_reason = |desc: Option<VirtualReasonDesc<_>>| {
+        flow_common::reason::mk_reason(desc, reason.loc().dupe())
+    };
+    let str_t = str_module_t::make(key_upper_bound_reason(Some(VirtualReasonDesc::RString)));
+    let num_t = num_module_t::make(key_upper_bound_reason(Some(VirtualReasonDesc::RNumber)));
+    let symbol_t = symbol_t::make(key_upper_bound_reason(None));
     let union = Type::new(TypeInner::UnionT(
         reason.dupe(),
         union_rep::make(

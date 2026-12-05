@@ -48,7 +48,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
-use flow_typing_type::type_::bigint_module_t;
 use flow_typing_type::type_::bool_module_t;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
@@ -1150,10 +1149,10 @@ pub fn symbol(loc: ALoc, t: Type) -> FilterResult {
             unchanged_result(t)
         }
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::MixedT(_)) => {
-            changed_result(symbol_t::why(mk_reason(VirtualReasonDesc::RSymbol, loc)))
+            changed_result(symbol_t::why(mk_reason(None, loc)))
         }
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
-            changed_result(symbol_t::why(mk_reason(VirtualReasonDesc::RSymbol, loc)))
+            changed_result(symbol_t::why(mk_reason(None, loc)))
         }
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
@@ -1267,12 +1266,12 @@ pub fn bigint(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(bigint_module_t::desc()),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::BigIntGeneralT(Literal::Truthy)),
                 )))
             }
             DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RBigInt, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
             ))),
             DefTInner::BigIntGeneralT(_) | DefTInner::SingletonBigIntT { .. } => {
@@ -1309,7 +1308,7 @@ pub fn bigint(loc: ALoc, t: Type) -> FilterResult {
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RBigInt, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
             )))
         }
@@ -1367,8 +1366,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                 let dict = DictType {
                     key: str_module_t::why(r.dupe()),
                     value: Type::new(TypeInner::DefT(
-                        r.dupe()
-                            .replace_desc_new(flow_typing_type::type_::mixed_t::desc()),
+                        r.dupe().replace_desc_new(None),
                         DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
                     )),
                     dict_name: None,

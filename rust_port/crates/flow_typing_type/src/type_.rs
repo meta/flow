@@ -12233,10 +12233,6 @@ pub mod bool_module_t {
 pub mod bigint_module_t {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RBigInt
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(
             reason,
@@ -12245,17 +12241,17 @@ pub mod bigint_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12263,26 +12259,22 @@ pub mod bigint_module_t {
 pub mod symbol_t {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RSymbol
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::SymbolT)))
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12315,10 +12307,6 @@ pub mod unique_symbol_t {
 pub mod mixed_t {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RMixed
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(
             reason,
@@ -12327,17 +12315,17 @@ pub mod mixed_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12686,7 +12674,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason = flow_common::reason::locationless_reason(super::super::mixed_t::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::mixed_t::make(reason)
         }
     }

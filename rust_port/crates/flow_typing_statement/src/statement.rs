@@ -1660,7 +1660,7 @@ fn bigint_literal_inner<'a>(
         };
         let loc_c2 = loc.dupe();
         let general = move |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(VirtualReasonDesc::RBigInt, loc_c2.dupe());
+            let reason = mk_annot_reason(None, loc_c2.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
@@ -21533,11 +21533,11 @@ pub fn mk_enum<'a>(
             ))
         }
         Some(enum_validate::EnumRep::SymbolRep) => {
-            let reason = mk_reason(VirtualReasonDesc::RSymbol, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::SymbolT)))
         }
         Some(enum_validate::EnumRep::BigIntRep { truthy }) => {
-            let reason = mk_reason(VirtualReasonDesc::RBigInt, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::BigIntGeneralT(if truthy {

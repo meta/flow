@@ -268,7 +268,7 @@ fn singleton_bigint_action(
             }),
         )),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RBigInt),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
         )),
     }
@@ -290,7 +290,7 @@ fn unique_symbol_action(
             })),
         )),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RSymbol),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::SymbolT),
         )),
     }

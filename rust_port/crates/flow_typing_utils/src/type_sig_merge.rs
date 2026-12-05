@@ -918,7 +918,7 @@ fn merge_enum<'cx>(
         None => match rep {
             None => type_::any_t::error(reason),
             Some(rep) => {
-                let rep_t = |desc, def_t_inner| {
+                let rep_t = |desc: Option<reason::VirtualReasonDesc<ALoc>>, def_t_inner| {
                     let reason = reason::mk_reason(desc, id_loc.dupe());
                     Type::new(type_::TypeInner::DefT(
                         reason,
@@ -926,9 +926,9 @@ fn merge_enum<'cx>(
                     ))
                 };
                 let representation_t = match rep {
-                    EnumRep::BoolRep(None) => rep_t(RBoolean, type_::DefTInner::BoolGeneralT),
+                    EnumRep::BoolRep(None) => rep_t(Some(RBoolean), type_::DefTInner::BoolGeneralT),
                     EnumRep::BoolRep(Some(lit)) => rep_t(
-                        RBoolean,
+                        Some(RBoolean),
                         type_::DefTInner::SingletonBoolT {
                             value: *lit,
                             from_annot: false,
@@ -940,7 +940,7 @@ fn merge_enum<'cx>(
                         } else {
                             type_::Literal::AnyLiteral
                         };
-                        rep_t(RNumber, type_::DefTInner::NumGeneralT(lit))
+                        rep_t(Some(RNumber), type_::DefTInner::NumGeneralT(lit))
                     }
                     EnumRep::StringRep { truthy } => {
                         let lit = if *truthy {
@@ -948,16 +948,16 @@ fn merge_enum<'cx>(
                         } else {
                             type_::Literal::AnyLiteral
                         };
-                        rep_t(RString, type_::DefTInner::StrGeneralT(lit))
+                        rep_t(Some(RString), type_::DefTInner::StrGeneralT(lit))
                     }
-                    EnumRep::SymbolRep => rep_t(RSymbol, type_::DefTInner::SymbolT),
+                    EnumRep::SymbolRep => rep_t(None, type_::DefTInner::SymbolT),
                     EnumRep::BigIntRep { truthy } => {
                         let lit = if *truthy {
                             type_::Literal::Truthy
                         } else {
                             type_::Literal::AnyLiteral
                         };
-                        rep_t(RBigInt, type_::DefTInner::BigIntGeneralT(lit))
+                        rep_t(None, type_::DefTInner::BigIntGeneralT(lit))
                     }
                 };
                 let enum_id = cx.make_aloc_id(&id_loc);
@@ -3696,7 +3696,7 @@ fn merge_value<'cx>(
             }
         }
         Value::BigIntVal(deref!(loc)) => {
-            let reason = reason::mk_reason(RBigInt, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::BigIntGeneralT(type_::Literal::AnyLiteral)),
@@ -3713,7 +3713,7 @@ fn merge_value<'cx>(
                     }),
                 ))
             } else {
-                let reason = reason::mk_reason(RBigInt, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::BigIntGeneralT(type_::Literal::AnyLiteral)),
@@ -4498,7 +4498,7 @@ fn merge_tparam_bound<'cx>(
     };
     let bound = match bound {
         None => {
-            let bound_reason = reason.dupe().replace_desc(RMixed);
+            let bound_reason = reason.dupe().replace_desc(None);
             Type::new(type_::TypeInner::DefT(
                 bound_reason,
                 type_::DefT::new(type_::DefTInner::MixedT(

@@ -276,15 +276,12 @@ impl ReasonDescFunction {
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
     RNumber,
-    RBigInt,
     RString,
     RBoolean,
-    RMixed,
     RVoid,
     RTsVoid,
     RNull,
     RVoidedNull,
-    RSymbol,
     RUniqueSymbol,
     RExports,
     RNullOrVoid,
@@ -347,15 +344,12 @@ impl<A: Dupe> VirtualReasonDesc<A> {
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
             RNumber => RNumber,
-            RBigInt => RBigInt,
             RString => RString,
             RBoolean => RBoolean,
-            RMixed => RMixed,
             RVoid => RVoid,
             RTsVoid => RTsVoid,
             RNull => RNull,
             RVoidedNull => RVoidedNull,
-            RSymbol => RSymbol,
             RUniqueSymbol => RUniqueSymbol,
             RExports => RExports,
             RNullOrVoid => RNullOrVoid,
@@ -434,9 +428,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(
-                RNumber | RBigInt | RString | RSymbol | RUniqueSymbol | RBoolean | RStringLit(_),
-            ) => Scalar,
+            Some(RNumber | RString | RUniqueSymbol | RBoolean | RStringLit(_)) => Scalar,
 
             Some(
                 RVoid
@@ -1073,16 +1065,13 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     match desc {
         // Primitives
         RNumber => "number".to_string(),
-        RBigInt => "bigint".to_string(),
         RString => "string".to_string(),
         RBoolean => "boolean".to_string(),
-        RMixed => "`unknown`".to_string(),
         RVoid => "undefined".to_string(),
         RTsVoid => "void".to_string(),
         RNull => "null".to_string(),
         RVoidedNull => "undefined (result of null short-circuiting an optional chain)".to_string(),
         RNullOrVoid => "null or undefined".to_string(),
-        RSymbol => "symbol".to_string(),
         RUniqueSymbol => "unique symbol".to_string(),
         RExports => "exports".to_string(),
 
