@@ -6375,10 +6375,10 @@ pub fn rec_sub_t<'cx>(
                             }),
                         ) => {
                             let p1 = Polarity::Neutral;
-                            let t1 =
-                                void::make(r1.clone().replace_desc_new(
-                                    VirtualReasonDesc::RTupleOutOfBoundsAccess(n),
-                                ));
+                            let t1 = void::make_with_source(
+                                r1.clone().replace_desc_new(None),
+                                flow_typing_type::type_::VoidSource::TupleOutOfBoundsAccess(n),
+                            );
                             tuple_element_compat(n, &t1, t2, p1, *p2, false, *optional2, true)?;
                             n += 1;
                         }

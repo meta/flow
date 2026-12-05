@@ -355,7 +355,9 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 }
             }
             TypeOrTypeDescT::TypeDesc(
-                ErrorTypeDesc::Uninitialized | ErrorTypeDesc::PossiblyUninitialized,
+                ErrorTypeDesc::Uninitialized
+                | ErrorTypeDesc::PossiblyUninitialized
+                | ErrorTypeDesc::TupleOutOfBoundsAccess(_),
             ) => TypeCategory::Nullish,
             TypeOrTypeDescT::TypeDesc(
                 ErrorTypeDesc::Normalized(Elt::Decl(_))
@@ -928,6 +930,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::ArrayLiteral
         | ErrorTypeDesc::Uninitialized
         | ErrorTypeDesc::PossiblyUninitialized
+        | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4574,6 +4577,10 @@ where
                 "possibly uninitialized variable",
                 loc_of_aloc(loc),
             ),
+            ErrorTypeDesc::TupleOutOfBoundsAccess(i) => friendly::hardcoded_string_desc_ref(
+                &format!("undefined (out of bounds tuple access at index {})", i),
+                loc_of_aloc(loc),
+            ),
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4584,7 +4591,8 @@ where
         | ErrorTypeDesc::ObjectLiteral
         | ErrorTypeDesc::ArrayLiteral
         | ErrorTypeDesc::Uninitialized
-        | ErrorTypeDesc::PossiblyUninitialized => {
+        | ErrorTypeDesc::PossiblyUninitialized
+        | ErrorTypeDesc::TupleOutOfBoundsAccess(_) => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4617,6 +4625,12 @@ where
         ErrorTypeDesc::PossiblyUninitialized => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string("possibly uninitialized variable"),
         ),
+        ErrorTypeDesc::TupleOutOfBoundsAccess(i) => {
+            friendly::MessageFeature::Inline(friendly::message_inlines_of_string(&format!(
+                "undefined (out of bounds tuple access at index {})",
+                i
+            )))
+        }
         ErrorTypeDesc::Unknown => code("?"),
     };
 

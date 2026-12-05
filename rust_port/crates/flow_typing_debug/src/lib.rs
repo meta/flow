@@ -365,6 +365,9 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::PossiblyUninitialized) => {
             format!("{} PossiblyUninitialized", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleOutOfBoundsAccess(i)) => {
+            format!("{} TupleOutOfBoundsAccess({i})", string_of_aloc(None, loc))
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }

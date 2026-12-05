@@ -1444,6 +1444,9 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::PossiblyUninitialized) => {
                         "possibly uninitialized variable".to_string()
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleOutOfBoundsAccess(i)) => {
+                        format!("undefined (out of bounds tuple access at index {i})")
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(Elt::Type(ty)))
                         if matches!(ty.as_ref(), Ty::Obj(_)) =>
                     {

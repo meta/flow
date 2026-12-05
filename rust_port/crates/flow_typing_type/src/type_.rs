@@ -5533,6 +5533,7 @@ pub enum VoidSource {
     Normal,
     Uninitialized,
     PossiblyUninitialized,
+    TupleOutOfBoundsAccess(i32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10718,6 +10719,8 @@ pub mod type_or_type_desc {
         Uninitialized,
         /// A possibly uninitialized variable, printed as "possibly uninitialized variable".
         PossiblyUninitialized,
+        /// An out-of-bounds tuple access, printed as "undefined (out of bounds tuple access at index N)".
+        TupleOutOfBoundsAccess(i32),
         Unknown,
     }
 
@@ -10730,6 +10733,7 @@ pub mod type_or_type_desc {
                 Self::ArrayLiteral => ErrorTypeDesc::ArrayLiteral,
                 Self::Uninitialized => ErrorTypeDesc::Uninitialized,
                 Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
+                Self::TupleOutOfBoundsAccess(i) => ErrorTypeDesc::TupleOutOfBoundsAccess(i),
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }

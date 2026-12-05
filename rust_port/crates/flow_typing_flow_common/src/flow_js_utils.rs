@@ -9770,12 +9770,8 @@ pub fn array_elem_check<'cx>(
                                                     },
                                                 )),
                                             )?;
-                                            let error_reason = Reason::new(
-                                                VirtualReasonDesc::RTupleOutOfBoundsAccess(
-                                                    index as i32,
-                                                ),
-                                                reason.loc().dupe(),
-                                            );
+                                            let error_reason =
+                                                Reason::new(None, reason.loc().dupe());
                                             (true, any_t::error(error_reason), use_op)
                                         } else {
                                             (true, elem_t.dupe(), use_op)

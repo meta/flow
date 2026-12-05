@@ -294,7 +294,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RArrayPatternRestProp,
     RRendersNothing,
     RStringLit(FlowSmolStr),
-    RTupleOutOfBoundsAccess(i32),
     RFunction(ReasonDescFunction),
     REnum {
         name: Option<FlowSmolStr>,
@@ -353,7 +352,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RNullOrVoid => RNullOrVoid,
             RStringLit(n) => RStringLit(n.dupe()),
             RObjectType => RObjectType,
-            RTupleOutOfBoundsAccess(i) => RTupleOutOfBoundsAccess(*i),
             RTupleUnknownElementFromInexact => RTupleUnknownElementFromInexact,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
@@ -447,8 +445,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
 
         match self.unwrap() {
             Some(
-                RTupleOutOfBoundsAccess(_)
-                | RTupleUnknownElementFromInexact
+                RTupleUnknownElementFromInexact
                 | RUnknownUnspecifiedProperty(_)
                 | RReactElement { .. }
                 | RRendersNothing,
@@ -1069,9 +1066,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RObjectType => "object type".to_string(),
 
         // Tuples
-        RTupleOutOfBoundsAccess(i) => {
-            format!("undefined (out of bounds tuple access at index {})", i)
-        }
         RTupleUnknownElementFromInexact => {
             "an unknown element of an inexact tuple type".to_string()
         }
