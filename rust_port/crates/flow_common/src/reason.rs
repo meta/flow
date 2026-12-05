@@ -289,9 +289,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RExports,
     RNullOrVoid,
     RObjectType,
-    RArrayType,
-    RROArrayType,
-    RTupleType,
     RTupleUnknownElementFromInexact,
     RFunctionType,
     RThis,
@@ -372,9 +369,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RBigIntLit(s) => RBigIntLit(s.dupe()),
             RBooleanLit(b) => RBooleanLit(*b),
             RObjectType => RObjectType,
-            RArrayType => RArrayType,
-            RROArrayType => RROArrayType,
-            RTupleType => RTupleType,
             RTupleOutOfBoundsAccess(i) => RTupleOutOfBoundsAccess(*i),
             RTupleUnknownElementFromInexact => RTupleUnknownElementFromInexact,
             RFunction(func) => RFunction(*func),
@@ -465,7 +459,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
                 | RNullOrVoid,
             ) => Nullish,
 
-            Some(RArrayType | RROArrayType | RTupleType | RArrayPatternRestProp) => Array,
+            Some(RArrayPatternRestProp) => Array,
 
             _ => Unclassified,
         }
@@ -1115,12 +1109,7 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         // Objects
         RObjectType => "object type".to_string(),
 
-        // Arrays
-        RArrayType => "array type".to_string(),
-        RROArrayType => "read-only array type".to_string(),
-
         // Tuples
-        RTupleType => "tuple type".to_string(),
         RTupleOutOfBoundsAccess(i) => {
             format!("undefined (out of bounds tuple access at index {})", i)
         }

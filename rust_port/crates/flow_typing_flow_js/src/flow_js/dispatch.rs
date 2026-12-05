@@ -9205,9 +9205,7 @@ fn __flow_impl<'cx>(
                 }
             };
             let t = {
-                let arr_reason = reason_op
-                    .dupe()
-                    .replace_desc(flow_common::reason::VirtualReasonDesc::RArrayType);
+                let arr_reason = reason_op.dupe().replace_desc(None);
                 Type::new(DefT(arr_reason, DefT::new(ArrT(Rc::new(new_arrtype)))))
             };
             tout.add(t);

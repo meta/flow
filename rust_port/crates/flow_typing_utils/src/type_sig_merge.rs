@@ -2379,7 +2379,7 @@ fn merge_annot<'cx>(
                 inexact,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(RTupleType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let unresolved: Vec<type_::UnresolvedParam> = elems
                 .iter()
                 .map(|elem: &type_sig::TupleElement<_, _>| match elem {
@@ -2443,7 +2443,7 @@ fn merge_annot<'cx>(
             .unwrap()
         }
         Annot::Array(deref!((loc, t, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(RArrayType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let elem_t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,
@@ -2460,7 +2460,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::ReadOnlyArray(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(RROArrayType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,

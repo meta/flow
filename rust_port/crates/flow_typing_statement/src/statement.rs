@@ -14580,7 +14580,7 @@ fn static_method_call_object<'a>(
             )
         }
         ("getOwnPropertyNames" | "keys", None, [ExpressionOrSpread::Expression(e)]) => {
-            let arr_reason = mk_reason(RArrayType, loc.dupe());
+            let arr_reason = mk_reason(None, loc.dupe());
             let e_ast = expression(None, None, None, cx, e)?;
             let o = e_ast.loc().1.dupe();
             let keys_t = get_keys(cx, arr_reason.dupe(), &o)?;
@@ -14608,7 +14608,7 @@ fn static_method_call_object<'a>(
             )
         }
         ("values", None, [ExpressionOrSpread::Expression(e)]) => {
-            let arr_reason = mk_reason(RArrayType, loc.dupe());
+            let arr_reason = mk_reason(None, loc.dupe());
             let e_ast = expression(None, None, None, cx, e)?;
             let o = e_ast.loc().1.dupe();
             let values_t = get_values(cx, arr_reason.dupe(), &o)?;
@@ -14636,7 +14636,7 @@ fn static_method_call_object<'a>(
             )
         }
         ("entries", None, [ExpressionOrSpread::Expression(e)]) => {
-            let arr_reason = mk_reason(RArrayType, loc.dupe());
+            let arr_reason = mk_reason(None, loc.dupe());
             let e_ast = expression(None, None, None, cx, e)?;
             let o = e_ast.loc().1.dupe();
             let keys_t = get_keys(cx, arr_reason.dupe(), &o)?;
@@ -14653,7 +14653,7 @@ fn static_method_call_object<'a>(
                 ),
             ));
             let entry_t = Type::new(TypeInner::DefT(
-                mk_reason(RTupleType, loc.dupe()),
+                mk_reason(None, loc.dupe()),
                 DefT::new(DefTInner::ArrT(Rc::new(ArrType::TupleAT(Box::new(
                     TupleATData {
                         elem_t,

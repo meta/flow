@@ -589,9 +589,7 @@ pub(crate) fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
                 literal: ArrLiteral::NonLiteral,
                 fresh: false,
             }));
-            let reason_out = reason
-                .dupe()
-                .update_desc(|_| Some(flow_common::reason::VirtualReasonDesc::RTupleType));
+            let reason_out = reason.dupe().replace_desc(None);
             (reason_out, t)
         }
         // `[...rest]` is `rest`, which keeps a generic rest param.
@@ -606,9 +604,7 @@ pub(crate) fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
                     rest_param_t.dupe(),
                 )))
                 .collect();
-            let reason_out = reason
-                .dupe()
-                .update_desc(|_| Some(flow_common::reason::VirtualReasonDesc::RTupleType));
+            let reason_out = reason.dupe().replace_desc(None);
             return flow_js_utils::mk_tuple_type(
                 cx,
                 strictness_kind,

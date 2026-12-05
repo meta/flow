@@ -750,7 +750,7 @@ Cannot resolve name `RendersHuh`. [cannot-resolve-name]
 
 Error -------------------------------------------------------------------------------------------- renders_star.js:29:33
 
-Cannot use `false` [1], `ReadonlyArray<renders* MenuItem>` [2], `null` [3] and `undefined` [4] as the type argument of
+Cannot use `false` [1], `null` [2], `undefined` [3] and `ReadonlyArray<renders* MenuItem>` [4] as the type argument of
 renders type. Only elements of a component-syntax components can appear in renders. If you want to express the idea of
 rendering zero or more items, please use `renders*` instead. [invalid-render]
 
@@ -762,15 +762,15 @@ References:
    renders_star.js:29:40
    29| rendersStarMenuItem as renders (null | false | undefined | MenuItem | ReadonlyArray<renders* MenuItem>); // type checks, but invalid-render
                                               ^^^^^ [1]
-   renders_star.js:29:71
-   29| rendersStarMenuItem as renders (null | false | undefined | MenuItem | ReadonlyArray<renders* MenuItem>); // type checks, but invalid-render
-                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    renders_star.js:29:33
    29| rendersStarMenuItem as renders (null | false | undefined | MenuItem | ReadonlyArray<renders* MenuItem>); // type checks, but invalid-render
-                                       ^^^^ [3]
+                                       ^^^^ [2]
    renders_star.js:29:48
    29| rendersStarMenuItem as renders (null | false | undefined | MenuItem | ReadonlyArray<renders* MenuItem>); // type checks, but invalid-render
-                                                      ^^^^^^^^^ [4]
+                                                      ^^^^^^^^^ [3]
+   renders_star.js:29:71
+   29| rendersStarMenuItem as renders (null | false | undefined | MenuItem | ReadonlyArray<renders* MenuItem>); // type checks, but invalid-render
+                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error -------------------------------------------------------------------------------------------- renders_star.js:31:35
@@ -1570,7 +1570,7 @@ References:
 
 Error ----------------------------------------------------------------------------------- validation/autofixable.js:9:23
 
-Cannot use `Array<React.RendersExactly<typeof Foo>>` [1] and `null` [2] as the type argument of renders type. Only
+Cannot use `null` [1] and `Array<React.RendersExactly<typeof Foo>>` [2] as the type argument of renders type. Only
 elements of a component-syntax components can appear in renders. If you want to express the idea of rendering zero or
 more items, please use `renders*` instead. [invalid-render]
 
@@ -1579,12 +1579,12 @@ more items, please use `renders*` instead. [invalid-render]
                             ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   validation/autofixable.js:9:29
-   9| type RBad3 = renders (Foo | Array<Foo> | null);
-                                  ^^^^^^^^^^ [1]
    validation/autofixable.js:9:42
    9| type RBad3 = renders (Foo | Array<Foo> | null);
-                                               ^^^^ [2]
+                                               ^^^^ [1]
+   validation/autofixable.js:9:29
+   9| type RBad3 = renders (Foo | Array<Foo> | null);
+                                  ^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- validation/autofixable.js:10:22
@@ -1883,7 +1883,7 @@ zero or more items, please use `renders*` instead. [invalid-render]
 
 Error ----------------------------------------------------------------------------------- validation/validation.js:27:37
 
-Cannot use `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof Foo> | null>>` [1] and `null` [1] as the type
+Cannot use `null` [1] and `ReadonlyArray<React.ChildrenArray<React.RendersExactly<typeof Foo> | null>>` [1] as the type
 argument of renders type. Only elements of a component-syntax components can appear in renders. If you want to express
 the idea of rendering zero or more items, please use `renders*` instead. [invalid-render]
 

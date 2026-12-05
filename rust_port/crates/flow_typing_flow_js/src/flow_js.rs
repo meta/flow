@@ -1301,7 +1301,7 @@ impl FlowJs {
         }
         if in_rest {
             bounds.push(Type::new(TypeInner::DefT(
-                reason.dupe().replace_desc(VirtualReasonDesc::RROArrayType),
+                reason.dupe().replace_desc(None),
                 DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
                     ROArrayATData {
                         elem_t: mixed_t::why(reason.dupe()),

@@ -1579,7 +1579,7 @@ fn convert_inner<'a>(
                 let argument_ast = convert_inner(cx, env, &arr_inner.argument)?;
                 let elem_t = argument_ast.loc().1.dupe();
                 let arr_t = Type::new(type_::TypeInner::DefT(
-                    reason::mk_annot_reason(reason::VirtualReasonDesc::RROArrayType, loc.dupe()),
+                    reason::mk_annot_reason(None, loc.dupe()),
                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(type_::ArrType::ArrayAT(
                         Box::new(ArrayATData {
                             react_dro: None,
@@ -1592,7 +1592,7 @@ fn convert_inner<'a>(
                     )))),
                 ));
                 let ro_t = Type::new(type_::TypeInner::DefT(
-                    reason::mk_annot_reason(reason::VirtualReasonDesc::RROArrayType, loc.dupe()),
+                    reason::mk_annot_reason(None, loc.dupe()),
                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(type_::ArrType::ROArrayAT(
                         Box::new(ROArrayATData {
                             elem_t: elem_t.dupe(),
@@ -1640,7 +1640,7 @@ fn convert_inner<'a>(
             }
         },
         TypeInner::Tuple { loc, inner } => {
-            let reason = reason::mk_annot_reason(reason::VirtualReasonDesc::RTupleType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let mut unresolved = Vec::new();
             let mut els_asts = Vec::new();
             for element in inner.elements.iter() {
@@ -1687,7 +1687,7 @@ fn convert_inner<'a>(
             })
         }
         TypeInner::Array { loc, inner } => {
-            let r = reason::mk_annot_reason(reason::VirtualReasonDesc::RArrayType, loc.dupe());
+            let r = reason::mk_annot_reason(None, loc.dupe());
             let t_ast = convert_inner(cx, env, &inner.argument)?;
             let elem_t = t_ast.loc().1.dupe();
             let rt = Type::new(type_::TypeInner::DefT(
@@ -2382,10 +2382,7 @@ fn convert_inner<'a>(
                             let id_t = unapplied_type_identifier_opt(cx, name, name_loc.dupe())?;
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(
-                                        reason::VirtualReasonDesc::RArrayType,
-                                        loc.dupe(),
-                                    ),
+                                    reason::mk_annot_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ArrayAT(Box::new(ArrayATData {
                                             react_dro: None,
@@ -2420,10 +2417,7 @@ fn convert_inner<'a>(
                             let elemt = elemts.into_iter().next().unwrap();
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(
-                                        reason::VirtualReasonDesc::RROArrayType,
-                                        loc.dupe(),
-                                    ),
+                                    reason::mk_annot_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ROArrayAT(Box::new(ROArrayATData {
                                             elem_t: elemt,
@@ -3045,10 +3039,7 @@ fn convert_inner<'a>(
                             let id_t = unapplied_type_identifier_opt(cx, name, name_loc.dupe())?;
                             Ok(reconstruct_ast(
                                 Type::new(type_::TypeInner::DefT(
-                                    reason::mk_annot_reason(
-                                        reason::VirtualReasonDesc::RROArrayType,
-                                        loc.dupe(),
-                                    ),
+                                    reason::mk_annot_reason(None, loc.dupe()),
                                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(
                                         type_::ArrType::ROArrayAT(Box::new(ROArrayATData {
                                             elem_t: elemt,
@@ -6871,9 +6862,7 @@ fn mk_type_param_inner<'a>(
             let t = match implied_bound {
                 ImpliedBound::Mixed => mixed,
                 ImpliedBound::ReadonlyArray => type_::Type::new(type_::TypeInner::DefT(
-                    reason
-                        .dupe()
-                        .replace_desc(reason::VirtualReasonDesc::RROArrayType),
+                    reason.dupe().replace_desc(None),
                     type_::DefT::new(type_::DefTInner::ArrT(Rc::new(type_::ArrType::ROArrayAT(
                         Box::new(type_::ROArrayATData {
                             elem_t: mixed,

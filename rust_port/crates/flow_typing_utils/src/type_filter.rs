@@ -1502,7 +1502,7 @@ pub fn array(t: Type) -> FilterResult {
             DefTInner::MixedT(_) => {
                 let r = r.dupe().replace_desc_new(None);
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(VirtualReasonDesc::RROArrayType),
+                    r.dupe(),
                     DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
                         ROArrayATData {
                             elem_t: Type::new(TypeInner::DefT(
