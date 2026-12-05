@@ -1165,7 +1165,7 @@ fn def_t_to_json<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, def_t: &DefT) ->
                 ],
             )
         }
-        DefTInner::RendersT(form) => json_with_type(
+        DefTInner::RendersT(form, _) => json_with_type(
             "Renders",
             vec![("form", json_of_canonical_renders_form(cx, depth, form))],
         ),

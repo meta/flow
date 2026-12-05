@@ -219,7 +219,7 @@ impl CoverageVisitor {
                 | DefTInner::UniqueSymbolT(_)
                 | DefTInner::ObjT(_)
                 | DefTInner::ReactAbstractComponentT(_)
-                | DefTInner::RendersT(_)
+                | DefTInner::RendersT(_, _)
                 | DefTInner::NumericStrKeyT(_)
                 | DefTInner::SingletonNumT { .. }
                 | DefTInner::SingletonStrT { .. }

@@ -749,7 +749,7 @@ fn check_polarity_impl<'cx>(
                 )?;
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, renders)?;
             }
-            DefTInner::RendersT(renders) => {
+            DefTInner::RendersT(renders, _) => {
                 use flow_typing_type::type_::CanonicalRendersForm;
                 match renders.deref() {
                     CanonicalRendersForm::NominalRenders { renders_super, .. } => {

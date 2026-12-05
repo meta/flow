@@ -522,13 +522,18 @@ pub enum DefTInner {
     /// substituted by.
     PolyT(Box<PolyTData>),
     ReactAbstractComponentT(Box<ReactAbstractComponentTData>),
-    RendersT(Rc<CanonicalRendersForm>),
+    RendersT(Rc<CanonicalRendersForm>, Option<ReactElementOrigin>),
     EnumValueT(Rc<EnumInfo>),
     EnumObjectT {
         enum_value_t: Type,
         enum_info: Rc<EnumInfo>,
     },
 }
+
+/// Provenance marking a render type as a React element for error reporting, with
+/// the optional component name (printed as "`Name` element" or "React element").
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ReactElementOrigin(pub Option<FlowSmolStr>);
 
 impl DefTInner {
     pub fn callable_object_signature(&self) -> Option<i32> {
@@ -10734,6 +10739,8 @@ pub mod type_or_type_desc {
         UnknownUnspecifiedProperty,
         /// A value that renders nothing (`null`, `undefined`, or `false` from `renders?`/`renders*`), printed as "a value that renders nothing".
         RendersNothing,
+        /// A React element, printed as "`Name` element" or "React element".
+        ReactElement(Option<FlowSmolStr>),
         Unknown,
     }
 
@@ -10752,6 +10759,7 @@ pub mod type_or_type_desc {
                 }
                 Self::UnknownUnspecifiedProperty => ErrorTypeDesc::UnknownUnspecifiedProperty,
                 Self::RendersNothing => ErrorTypeDesc::RendersNothing,
+                Self::ReactElement(name) => ErrorTypeDesc::ReactElement(name),
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }
@@ -12943,7 +12951,7 @@ pub fn string_of_def_ctor(def: &DefT) -> &'static str {
         DefTInner::ObjT(_) => "ObjT",
         DefTInner::PolyT(_) => "PolyT",
         DefTInner::ReactAbstractComponentT(_) => "ReactAbstractComponentT",
-        DefTInner::RendersT(_) => "RendersT",
+        DefTInner::RendersT(_, _) => "RendersT",
         DefTInner::NumericStrKeyT(_) => "NumericStrKeyT",
         DefTInner::SingletonBoolT { .. } => "SingletonBoolT",
         DefTInner::SingletonNumT { .. } => "SingletonNumT",

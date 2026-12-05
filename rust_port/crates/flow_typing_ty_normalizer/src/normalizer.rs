@@ -1656,7 +1656,7 @@ mod type_converter {
                         renders: renders_ty,
                     }))
                 }
-                DefTInner::RendersT(renders) => {
+                DefTInner::RendersT(renders, _) => {
                     use flow_typing_type::type_::CanonicalRendersForm;
                     use flow_typing_type::type_::RendersVariant as TRendersVariant;
                     match renders.deref() {
@@ -2602,7 +2602,7 @@ mod type_converter {
             TypeInner::DefT(_, def_t)
                 if matches!(
                     def_t.deref(),
-                    DefTInner::RendersT(r) if matches!(r.deref(), CanonicalRendersForm::DefaultRenders)
+                    DefTInner::RendersT(r, _) if matches!(r.deref(), CanonicalRendersForm::DefaultRenders)
                 ) =>
             {
                 None

@@ -15,7 +15,6 @@ use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_reason;
-use flow_common::reason::react_element_desc_of_component_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
@@ -1147,13 +1146,27 @@ pub(super) fn run_with_env<'cx>(
         }
 
         let annot_loc = reason_op.loc().dupe();
-        let elem_reason = {
-            let desc = react_element_desc_of_component_reason(type_util::reason_of_t(l));
-            reason_op
-                .dupe()
-                .replace_desc(desc)
-                .annotate(annot_loc.dupe())
+        let react_elem_origin = {
+            let dropped = drop_generic(l.dupe());
+            let name_opt = match dropped.deref() {
+                TypeInner::DefT(_, def_t)
+                    if let DefTInner::ReactAbstractComponentT(
+                        deref!(ReactAbstractComponentTData {
+                            component_kind: ComponentKind::Nominal(_, name, _),
+                            ..
+                        }),
+                    ) = def_t.deref() =>
+                {
+                    Some(name.dupe())
+                }
+                _ => None,
+            };
+            flow_typing_type::type_::ReactElementOrigin(name_opt)
         };
+        let elem_reason = reason_op
+            .dupe()
+            .replace_desc(None)
+            .annotate(annot_loc.dupe());
         // Record the instantiated type for hover types.
         {
             let component = l;
@@ -1235,7 +1248,7 @@ pub(super) fn run_with_env<'cx>(
         let synthesized_render = if !concrete_renders.is_empty()
             && concrete_renders.iter().all(|t| match t.deref() {
                 TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => true,
-                TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::RendersT(_)),
+                TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::RendersT(_, _)),
                 _ => false,
             }) {
             renders_kit::try_synthesize_render_type_with_env(cx, env, false, &component_renders)?
@@ -1255,35 +1268,46 @@ pub(super) fn run_with_env<'cx>(
                 RendersVariant::RendersNormal,
                 vec![Type::new(TypeInner::DefT(
                     elem_reason.dupe(),
-                    DefT::new(DefTInner::RendersT(Rc::new(
-                        CanonicalRendersForm::IntrinsicRenders("svg".into()),
-                    ))),
+                    DefT::new(DefTInner::RendersT(
+                        Rc::new(CanonicalRendersForm::IntrinsicRenders("svg".into())),
+                        Some(react_elem_origin.dupe()),
+                    )),
                 ))],
             ))
         } else {
             None
         };
         let elem = match synthesized_render {
-            None => FlowJs::get_builtin_react_type_with_env(
-                cx,
-                env,
-                Some(trace),
-                &elem_reason,
-                Some(true),
-                ExpectedModulePurpose::ReactModuleForReactMixedElementType,
-            )?,
+            None => {
+                let mixed_elem_reason =
+                    elem_reason
+                        .dupe()
+                        .replace_desc(VirtualReasonDesc::RReactElement {
+                            name_opt: react_elem_origin.0.as_ref().map(|n| Name::new(n.dupe())),
+                            from_component_syntax: react_elem_origin.0.is_some(),
+                        });
+                FlowJs::get_builtin_react_type_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    &mixed_elem_reason,
+                    Some(true),
+                    ExpectedModulePurpose::ReactModuleForReactMixedElementType,
+                )?
+            }
             Some((renders_variant, ts)) => Type::new(TypeInner::DefT(
                 elem_reason.dupe(),
-                DefT::new(DefTInner::RendersT(Rc::new(
-                    CanonicalRendersForm::StructuralRenders {
+                DefT::new(DefTInner::RendersT(
+                    Rc::new(CanonicalRendersForm::StructuralRenders {
                         renders_variant,
                         renders_structural_type: type_util::union_of_ts(
                             elem_reason.dupe(),
                             ts,
                             None,
                         ),
-                    },
-                ))),
+                    }),
+                    Some(react_elem_origin),
+                )),
             )),
         };
         tout.add(elem);

@@ -973,13 +973,16 @@ pub fn def_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                 )))
             }
         }
-        DefTInner::RendersT(canonical_form) => {
+        DefTInner::RendersT(canonical_form, react_element) => {
             let canonical_form_prime =
                 mapper.canonical_renders_form(cx, map_cx, canonical_form.dupe());
             if Rc::ptr_eq(canonical_form, &canonical_form_prime) {
                 t.dupe()
             } else {
-                DefT::new(DefTInner::RendersT(canonical_form_prime))
+                DefT::new(DefTInner::RendersT(
+                    canonical_form_prime,
+                    react_element.dupe(),
+                ))
             }
         }
     }

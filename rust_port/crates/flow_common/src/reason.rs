@@ -435,12 +435,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
     /// Whether this description explains provenance that the normalized type cannot express.
     /// Add things here judiciously. Only primitive-like types belong here.
     pub fn is_explanatory(&self) -> bool {
-        use VirtualReasonDesc::*;
-
-        match self.unwrap() {
-            Some(RReactElement { .. }) => true,
-            _ => false,
-        }
+        false
     }
 
     /// Invalidate RTypeAlias by removing the reliable def_loc
@@ -1808,21 +1803,6 @@ pub enum ReasonClassification {
 
 pub fn is_scalar_reason_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> bool {
     desc.is_scalar()
-}
-
-pub fn react_element_desc_of_component_reason<L: Dupe>(
-    reason: &VirtualReason<L>,
-) -> VirtualReasonDesc<L> {
-    match reason.desc(false) {
-        Some(VirtualReasonDesc::RComponent(name)) => VirtualReasonDesc::RReactElement {
-            name_opt: Some(Name::new(name.dupe())),
-            from_component_syntax: true,
-        },
-        _ => VirtualReasonDesc::RReactElement {
-            name_opt: None,
-            from_component_syntax: false,
-        },
-    }
 }
 
 pub fn range_string_of_loc(strip_root: Option<&str>, loc: &Loc) -> String {

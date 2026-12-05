@@ -1710,7 +1710,7 @@ impl<'e> Walker<'e> {
             }
             // An element of an `any` component renders `any`, which flows on as `any`.
             (TypeInner::DefT(_, d), _)
-                if let DefTInner::RendersT(form) = d.deref()
+                if let DefTInner::RendersT(form, _) = d.deref()
                     && let CanonicalRendersForm::StructuralRenders {
                         renders_variant: RendersVariant::RendersNormal,
                         renders_structural_type: any,
@@ -1724,7 +1724,7 @@ impl<'e> Walker<'e> {
             // A primitive renders itself: against `renders T`, it goes to `T`.
             (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud))
                 if is_atomic(ld)
-                    && let DefTInner::RendersT(form) = ud.deref()
+                    && let DefTInner::RendersT(form, _) = ud.deref()
                     && let CanonicalRendersForm::StructuralRenders {
                         renders_variant: RendersVariant::RendersNormal,
                         renders_structural_type: t,
@@ -2125,7 +2125,7 @@ impl<'e> Walker<'e> {
             // type parameter is replaced by its bound: against `renders T`, the parameter itself
             // goes to `T`.
             (TypeInner::GenericT(_), TypeInner::DefT(_, ud))
-                if matches!(ud.deref(), DefTInner::RendersT(_)) =>
+                if matches!(ud.deref(), DefTInner::RendersT(_, _)) =>
             {
                 self.walk_renders(cx, &l, &u)
             }
@@ -2251,12 +2251,12 @@ impl<'e> Walker<'e> {
             }
             // An opaque type, such as a React element, against a renders type, and back.
             (TypeInner::NominalT { .. }, TypeInner::DefT(_, ud))
-                if matches!(ud.deref(), DefTInner::RendersT(_)) =>
+                if matches!(ud.deref(), DefTInner::RendersT(_, _)) =>
             {
                 self.walk_renders(cx, &l, &u)
             }
             (TypeInner::DefT(_, ld), TypeInner::NominalT { .. })
-                if matches!(ld.deref(), DefTInner::RendersT(_)) =>
+                if matches!(ld.deref(), DefTInner::RendersT(_, _)) =>
             {
                 self.walk_renders(cx, &l, &u)
             }
@@ -2612,21 +2612,19 @@ impl<'e> Walker<'e> {
                         ComponentKind::Nominal(renders_id, renders_name, _),
                         ComponentKind::Structural,
                     ) => {
-                        let reason = type_util::reason_of_t(l).dupe().replace_desc(
-                            VirtualReasonDesc::RReactElement {
-                                name_opt: Some(Name::new(renders_name.dupe())),
-                                from_component_syntax: true,
-                            },
-                        );
+                        let reason = type_util::reason_of_t(l).dupe().replace_desc(None);
                         Type::new(TypeInner::DefT(
                             reason,
-                            DefT::new(DefTInner::RendersT(Rc::new(
-                                CanonicalRendersForm::NominalRenders {
+                            DefT::new(DefTInner::RendersT(
+                                Rc::new(CanonicalRendersForm::NominalRenders {
                                     renders_id: renders_id.dupe(),
                                     renders_name: renders_name.dupe(),
                                     renders_super: lc.renders.dupe(),
-                                },
-                            ))),
+                                }),
+                                Some(flow_typing_type::type_::ReactElementOrigin(Some(
+                                    renders_name.dupe(),
+                                ))),
+                            )),
                         ))
                     }
                     _ => lc.renders.dupe(),
@@ -2639,7 +2637,7 @@ impl<'e> Walker<'e> {
                 let instance = self.array_instance(cx, l, la, true);
                 self.walk(cx, &instance, u)
             }
-            (DefTInner::RendersT(_), _) | (_, DefTInner::RendersT(_)) => {
+            (DefTInner::RendersT(_, _), _) | (_, DefTInner::RendersT(_, _)) => {
                 self.walk_renders(cx, l, u)
             }
             // Enums, as in subtyping: an enum object's values against an abstract enum's, and an
@@ -6537,7 +6535,7 @@ impl<'e> Walker<'e> {
         fn form(t: &Type) -> Option<Rc<CanonicalRendersForm>> {
             match t.deref() {
                 TypeInner::DefT(_, d) => match d.deref() {
-                    DefTInner::RendersT(f) => Some(f.dupe()),
+                    DefTInner::RendersT(f, _) => Some(f.dupe()),
                     _ => None,
                 },
                 _ => None,
@@ -8952,7 +8950,7 @@ fn solve_targs_in_snapshot<'cx>(
                     // component without a render type is a `React.MixedElement`.)
                     let is_renders = |t: &Type| {
                         matches!(t.deref(), TypeInner::DefT(_, d)
-                            if matches!(d.deref(), DefTInner::RendersT(_)))
+                            if matches!(d.deref(), DefTInner::RendersT(_, _)))
                     };
                     let renders = match component.deref() {
                         TypeInner::DefT(_, d) => match d.deref() {

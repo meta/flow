@@ -89,7 +89,7 @@ fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet>
         DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => tag_of_t(cx, t_out),
         DefTInner::EnumValueT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::EnumTag)])),
         DefTInner::EmptyT => Some(BTreeSet::new()),
-        DefTInner::RendersT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::RendersTag)])),
+        DefTInner::RendersT(_, _) => Some(BTreeSet::from([TypeTag(TypeTagInner::RendersTag)])),
         DefTInner::MixedT(_, _)
         | DefTInner::ClassT(_)
         | DefTInner::TypeT { .. }

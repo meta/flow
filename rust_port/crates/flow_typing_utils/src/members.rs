@@ -1016,7 +1016,7 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
                 }
             }
             DefTInner::ReactAbstractComponentT(_) => GenericT::Success(this_t),
-            DefTInner::RendersT(_) => GenericT::Success(this_t),
+            DefTInner::RendersT(_, _) => GenericT::Success(this_t),
             DefTInner::ArrT(arrtype) => {
                 let (builtin, elem_t) = match arrtype.deref() {
                     ArrType::ArrayAT(deref!(ArrayATData { elem_t, .. })) => (

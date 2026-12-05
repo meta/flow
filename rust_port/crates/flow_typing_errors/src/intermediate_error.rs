@@ -367,6 +367,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 | ErrorTypeDesc::TupleUnknownElementFromInexact
                 | ErrorTypeDesc::UnknownUnspecifiedProperty
                 | ErrorTypeDesc::RendersNothing
+                | ErrorTypeDesc::ReactElement(_)
                 | ErrorTypeDesc::Unknown,
             ) => TypeCategory::Other,
         }
@@ -937,6 +938,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
+        | ErrorTypeDesc::ReactElement(_)
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4599,6 +4601,13 @@ where
                 "a value that renders nothing",
                 loc_of_aloc(loc),
             ),
+            ErrorTypeDesc::ReactElement(Some(name)) => friendly::hardcoded_string_desc_ref(
+                &format!("`{}` element", name),
+                loc_of_aloc(loc),
+            ),
+            ErrorTypeDesc::ReactElement(None) => {
+                friendly::hardcoded_string_desc_ref("React element", loc_of_aloc(loc))
+            }
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4613,7 +4622,8 @@ where
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
-        | ErrorTypeDesc::RendersNothing => {
+        | ErrorTypeDesc::RendersNothing
+        | ErrorTypeDesc::ReactElement(_) => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4663,6 +4673,12 @@ where
         ErrorTypeDesc::RendersNothing => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string("a value that renders nothing"),
         ),
+        ErrorTypeDesc::ReactElement(Some(name)) => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string(&format!("`{}` element", name)),
+        ),
+        ErrorTypeDesc::ReactElement(None) => {
+            friendly::MessageFeature::Inline(friendly::message_inlines_of_string("React element"))
+        }
         ErrorTypeDesc::Unknown => code("?"),
     };
 

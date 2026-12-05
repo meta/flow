@@ -380,6 +380,9 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::RendersNothing) => {
             format!("{} RendersNothing", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(name)) => {
+            format!("{} ReactElement({:?})", string_of_aloc(None, loc), name)
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }
@@ -778,7 +781,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
                 p(cx, t, true, extra)
             }
             DefTInner::ReactAbstractComponentT(_) => p(cx, t, true, ""),
-            DefTInner::RendersT(renders) => {
+            DefTInner::RendersT(renders, _) => {
                 let extra = match renders.as_ref() {
                     CanonicalRendersForm::IntrinsicRenders(n) => format!("intrinsic {}", n),
                     CanonicalRendersForm::NominalRenders { renders_name, .. } => {

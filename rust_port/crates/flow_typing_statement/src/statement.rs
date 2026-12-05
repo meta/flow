@@ -19699,9 +19699,10 @@ pub fn mk_component_sig<'a>(
             );
             let renders_t = Type::new(TypeInner::DefT(
                 reason,
-                DefT::new(DefTInner::RendersT(Rc::new(
-                    type_::CanonicalRendersForm::DefaultRenders,
-                ))),
+                DefT::new(DefTInner::RendersT(
+                    Rc::new(type_::CanonicalRendersForm::DefaultRenders),
+                    None,
+                )),
             ));
             (
                 loc.dupe(),

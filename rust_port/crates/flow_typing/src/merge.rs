@@ -587,7 +587,7 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
             DefTInner::TypeT(..) => TruthynessResult::ConstCondUnknown,
             DefTInner::PolyT(_) => TruthynessResult::ConstCondUnknown,
             DefTInner::ReactAbstractComponentT(_) => TruthynessResult::ConstCondUnknown,
-            DefTInner::RendersT(_) => TruthynessResult::ConstCondUnknown,
+            DefTInner::RendersT(_, _) => TruthynessResult::ConstCondUnknown,
             DefTInner::EnumValueT(_) => TruthynessResult::ConstCondUnknown,
             DefTInner::EnumObjectT { .. } => TruthynessResult::ConstCondUnknown,
         },

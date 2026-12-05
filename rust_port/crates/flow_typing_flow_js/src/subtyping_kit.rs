@@ -4834,7 +4834,7 @@ pub fn rec_sub_t<'cx>(
         {
             Ok(())
         }
-        (DefT(renders_r, deref!(RendersT(_))), UnionT(r, rep)) => {
+        (DefT(renders_r, deref!(RendersT(_, _))), UnionT(r, rep)) => {
             // This is a tricky case because there are multiple ways that it could pass. Either
             //  the union contains a supertype of the LHS, or the Union itself is a super type of
             //  React.Node, in which case we can pass without splitting the union. Crucially, if the
@@ -5617,19 +5617,19 @@ pub fn rec_sub_t<'cx>(
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), configu, configl)?;
             let rendersl = match component_kind {
                 ComponentKind::Nominal(renders_id, renders_name, _) => {
-                    let reason = reasonl.dupe().replace_desc(VirtualReasonDesc::RReactElement {
-                        name_opt: Some(Name::new(renders_name.dupe())),
-                        from_component_syntax: true,
-                    });
+                    let reason = reasonl.dupe().replace_desc(None);
                     Type::new(DefT(
                         reason,
-                        DefT::new(RendersT(Rc::new(
-                            CanonicalRendersForm::NominalRenders {
+                        DefT::new(RendersT(
+                            Rc::new(CanonicalRendersForm::NominalRenders {
                                 renders_id: renders_id.dupe(),
                                 renders_name: renders_name.dupe(),
                                 renders_super: rendersl.dupe(),
-                            },
-                        ))),
+                            }),
+                            Some(flow_typing_type::type_::ReactElementOrigin(Some(
+                                renders_name.dupe(),
+                            ))),
+                        )),
                     ))
                 }
                 ComponentKind::Structural => rendersl.dupe(),
@@ -5667,18 +5667,34 @@ pub fn rec_sub_t<'cx>(
             );
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, rendersl, rendersu)
         }
-        (DefT(reasonl, deref!(RendersT(r1))), DefT(reasonu, deref!(RendersT(r2)))) => {
-            renders_kit::rec_renders_to_renders(cx, env, trace, use_op, (reasonl, r1), (reasonu, r2))
+        (DefT(reasonl, deref!(RendersT(r1, elem_l))), DefT(reasonu, deref!(RendersT(r2, elem_u)))) => {
+            renders_kit::rec_renders_to_renders(
+                cx,
+                env,
+                trace,
+                use_op,
+                (reasonl, r1, elem_l.as_ref()),
+                (reasonu, r2, elem_u.as_ref()),
+            )
         }
-        (_, DefT(renders_r, deref!(RendersT(upper_renders)))) => {
-            renders_kit::non_renders_to_renders(cx, env, trace, use_op, l, renders_r, upper_renders)
+        (_, DefT(renders_r, deref!(RendersT(upper_renders, elem_u)))) => {
+            renders_kit::non_renders_to_renders(
+                cx,
+                env,
+                trace,
+                use_op,
+                l,
+                renders_r,
+                upper_renders,
+                elem_u.as_ref(),
+            )
         }
         // Exiting the renders world
         #[rustfmt::skip]
         (
             DefT(r, deref!(RendersT(deref!(
                 CanonicalRendersForm::IntrinsicRenders(_) | CanonicalRendersForm::NominalRenders { .. }
-            )))),
+            ), _))),
             _,
         ) => {
             let mixed_element = FlowJs::get_builtin_react_type_with_env(
@@ -5694,7 +5710,7 @@ pub fn rec_sub_t<'cx>(
         (
             DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
                 renders_structural_type: t, ..
-            })))),
+            }), _))),
             _,
         ) => {
             let u_prime = UseT::new(ExitRendersT {
@@ -5703,7 +5719,7 @@ pub fn rec_sub_t<'cx>(
             });
             FlowJs::rec_flow_with_env(cx, env, trace, t, &u_prime)
         }
-        (DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::DefaultRenders)))), _) => {
+        (DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::DefaultRenders), _))), _) => {
             let u_prime = UseT::new(ExitRendersT {
                 renders_reason: r.dupe(),
                 u: Box::new(UseT::new(UseT(use_op, u.dupe()))),

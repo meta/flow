@@ -9294,9 +9294,10 @@ fn mk_component<'a>(
             );
             let renders_t = Type::new(type_::TypeInner::DefT(
                 reason,
-                type_::DefT::new(type_::DefTInner::RendersT(Rc::new(
-                    type_::CanonicalRendersForm::DefaultRenders,
-                ))),
+                type_::DefT::new(type_::DefTInner::RendersT(
+                    Rc::new(type_::CanonicalRendersForm::DefaultRenders),
+                    None,
+                )),
             ));
             (
                 loc.dupe(),
@@ -9844,9 +9845,10 @@ pub fn mk_declare_component_sig<'a>(
             );
             let renders_t = Type::new(type_::TypeInner::DefT(
                 r,
-                type_::DefT::new(type_::DefTInner::RendersT(Rc::new(
-                    type_::CanonicalRendersForm::DefaultRenders,
-                ))),
+                type_::DefT::new(type_::DefTInner::RendersT(
+                    Rc::new(type_::CanonicalRendersForm::DefaultRenders),
+                    None,
+                )),
             ));
             (
                 r_loc.dupe(),

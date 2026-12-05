@@ -804,7 +804,7 @@ pub fn definitely_invalid_placeholder(t: &Type) -> bool {
                 | DefTInner::TypeT(_, _)
                 | DefTInner::EnumValueT(_)
                 | DefTInner::EnumObjectT { .. }
-                | DefTInner::RendersT(_)
+                | DefTInner::RendersT(_, _)
                 | DefTInner::MixedT(_, _)
         ),
         _ => false,

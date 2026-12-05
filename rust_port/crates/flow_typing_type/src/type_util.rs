@@ -1727,6 +1727,10 @@ pub fn reasonless_cmp_inner_fast(
             (crate::type_::DefTInner::MixedT(f1, _), crate::type_::DefTInner::MixedT(f2, _)) => {
                 f1.cmp(f2)
             }
+            (
+                crate::type_::DefTInner::RendersT(r1, _),
+                crate::type_::DefTInner::RendersT(r2, _),
+            ) => r1.cmp(r2),
             _ => d1.cmp(d2),
         }),
         (UnionT(_, r1), UnionT(_, r2)) => Some(r1.cmp(r2)),
@@ -3229,12 +3233,13 @@ pub fn mk_possibly_generic_render_type(
             };
             Some(Type::new(TypeInner::DefT(
                 reason,
-                DefT::new(D::RendersT(Rc::new(
-                    CanonicalRendersForm::StructuralRenders {
+                DefT::new(D::RendersT(
+                    Rc::new(CanonicalRendersForm::StructuralRenders {
                         renders_variant: TypeRendersVariant::RendersNormal,
                         renders_structural_type: result_t,
-                    },
-                ))),
+                    }),
+                    None,
+                )),
             )))
         } else {
             None
@@ -3378,7 +3383,7 @@ fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstF
             DefTInner::TypeT(kind, _) => ConstFoldTypeKind::Type(*kind),
             DefTInner::PolyT(_) => ConstFoldTypeKind::Poly,
             DefTInner::ReactAbstractComponentT(_) => ConstFoldTypeKind::ReactAbstractComponent,
-            DefTInner::RendersT(form) => match form.deref() {
+            DefTInner::RendersT(form, _) => match form.deref() {
                 CanonicalRendersForm::IntrinsicRenders(name) => {
                     ConstFoldTypeKind::IntrinsicRenders(name.dupe())
                 }

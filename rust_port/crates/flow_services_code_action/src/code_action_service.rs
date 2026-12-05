@@ -1456,6 +1456,12 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::RendersNothing) => {
                         "a value that renders nothing".to_string()
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(Some(name))) => {
+                        format!("`{}` element", name)
+                    }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(None)) => {
+                        "React element".to_string()
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(Elt::Type(ty)))
                         if matches!(ty.as_ref(), Ty::Obj(_)) =>
                     {

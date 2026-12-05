@@ -135,12 +135,13 @@ pub fn insert_render_type_at_loc<'a, 'cx>(
                 Some((renders_variant, ts)) => {
                     let t = Type::new(TypeInner::DefT(
                         reason.dupe(),
-                        DefT::new(DefTInner::RendersT(Rc::new(
-                            CanonicalRendersForm::StructuralRenders {
+                        DefT::new(DefTInner::RendersT(
+                            Rc::new(CanonicalRendersForm::StructuralRenders {
                                 renders_variant,
                                 renders_structural_type: type_util::union_of_ts(reason, ts, None),
-                            },
-                        ))),
+                            }),
+                            None,
+                        )),
                     ));
                     let ast_result = insert_type::insert_type_t(
                         cx,

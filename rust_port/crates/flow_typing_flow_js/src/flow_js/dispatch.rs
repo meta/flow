@@ -1218,7 +1218,7 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         (
-            DefT(reason, deref!(RendersT(form))),
+            DefT(reason, deref!(RendersT(form, _))),
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForMatchArg { .. },
@@ -1245,10 +1245,13 @@ fn __flow_impl<'cx>(
                             t.deref(),
                             DefT(
                                 _,
-                                deref!(RendersT(deref!(
-                                    CanonicalRendersForm::IntrinsicRenders(_)
-                                        | CanonicalRendersForm::NominalRenders { .. }
-                                )))
+                                deref!(RendersT(
+                                    deref!(
+                                        CanonicalRendersForm::IntrinsicRenders(_)
+                                            | CanonicalRendersForm::NominalRenders { .. }
+                                    ),
+                                    _
+                                ))
                             )
                         )
                     })
@@ -1263,10 +1266,13 @@ fn __flow_impl<'cx>(
         (
             DefT(
                 _,
-                deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
-                    renders_variant: RendersVariant::RendersNormal,
-                    renders_structural_type,
-                }))),
+                deref!(RendersT(
+                    deref!(CanonicalRendersForm::StructuralRenders {
+                        renders_variant: RendersVariant::RendersNormal,
+                        renders_structural_type,
+                    }),
+                    _
+                )),
             ),
             ConcretizeT(
                 deref!(ConcretizeTData {
@@ -1336,10 +1342,13 @@ fn __flow_impl<'cx>(
         (
             DefT(
                 r,
-                deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
-                    renders_variant,
-                    renders_structural_type: deref!(UnionT(_, rep)),
-                }))),
+                deref!(RendersT(
+                    deref!(CanonicalRendersForm::StructuralRenders {
+                        renders_variant,
+                        renders_structural_type: deref!(UnionT(_, rep)),
+                    }),
+                    elem
+                )),
             ),
             ReposUseT(
                 deref!(ReposUseTData {
@@ -1372,10 +1381,13 @@ fn __flow_impl<'cx>(
                         use_op.dupe(),
                         Type::new(DefT(
                             r.dupe(),
-                            DefT::new(RendersT(Rc::new(CanonicalRendersForm::StructuralRenders {
-                                renders_variant: *renders_variant,
-                                renders_structural_type: Type::new(UnionT(r, rep)),
-                            }))),
+                            DefT::new(RendersT(
+                                Rc::new(CanonicalRendersForm::StructuralRenders {
+                                    renders_variant: *renders_variant,
+                                    renders_structural_type: Type::new(UnionT(r, rep)),
+                                }),
+                                elem.dupe(),
+                            )),
                         )),
                     )),
                 ),
@@ -11381,7 +11393,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(RendersT(deref!(
                 CanonicalRendersForm::IntrinsicRenders(_)
                 | CanonicalRendersForm::NominalRenders { .. }
-            )))),
+            ), _))),
             ExitRendersT {
                 renders_reason,
                 u: exit_u,
@@ -11401,7 +11413,7 @@ fn __flow_impl<'cx>(
             DefT(renders_reason, deref!(RendersT(deref!(
                 CanonicalRendersForm::IntrinsicRenders(_)
                 | CanonicalRendersForm::NominalRenders { .. }
-            )))),
+            ), _))),
             _,
         ) => {
             let mixed_element = FlowJs::get_builtin_react_type_with_env(
@@ -11418,7 +11430,7 @@ fn __flow_impl<'cx>(
             DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::StructuralRenders {
                 renders_variant: RendersVariant::RendersNormal,
                 renders_structural_type,
-            })))),
+            }), _))),
             _,
         ) => {
             let t = renders_structural_type;

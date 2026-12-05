@@ -423,7 +423,7 @@ pub(super) fn any_propagated<'cx>(
                     covariant_flow(cx, use_op, renders)?;
                     Ok(true)
                 }
-                DefTInner::RendersT(renders_form) => match renders_form.deref() {
+                DefTInner::RendersT(renders_form, _) => match renders_form.deref() {
                     CanonicalRendersForm::StructuralRenders {
                         renders_structural_type,
                         renders_variant: _,

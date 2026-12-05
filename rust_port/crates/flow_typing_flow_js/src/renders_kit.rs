@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dupe::Dupe;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
@@ -30,6 +31,7 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
+use flow_typing_type::type_::ReactElementOrigin;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
@@ -45,10 +47,17 @@ use flow_typing_type::type_util;
 
 use crate::flow_js::FlowJs;
 
-fn reconstruct_render_type(reason: &Reason, form: &CanonicalRendersForm) -> Type {
+fn reconstruct_render_type(
+    reason: &Reason,
+    form: &CanonicalRendersForm,
+    react_element: Option<&ReactElementOrigin>,
+) -> Type {
     Type::new(TypeInner::DefT(
         reason.dupe(),
-        DefT::new(DefTInner::RendersT(Rc::new(form.clone()))),
+        DefT::new(DefTInner::RendersT(
+            Rc::new(form.clone()),
+            react_element.duped(),
+        )),
     ))
 }
 
@@ -79,8 +88,8 @@ pub fn rec_renders_to_renders<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: UseOp,
-    (reasonl, l): (&Reason, &CanonicalRendersForm),
-    (reasonu, u): (&Reason, &CanonicalRendersForm),
+    (reasonl, l, elem_l): (&Reason, &CanonicalRendersForm, Option<&ReactElementOrigin>),
+    (reasonu, u, elem_u): (&Reason, &CanonicalRendersForm, Option<&ReactElementOrigin>),
 ) -> Result<(), FlowJsException> {
     match (l, u) {
         (
@@ -94,8 +103,8 @@ pub fn rec_renders_to_renders<'cx>(
                     cx,
                     env,
                     incompatible_renders_error(
-                        &reconstruct_render_type(reasonl, l),
-                        &reconstruct_render_type(reasonu, u),
+                        &reconstruct_render_type(reasonl, l, elem_l),
+                        &reconstruct_render_type(reasonu, u, elem_u),
                         frame_renders_compat(use_op),
                     ),
                 )
@@ -111,15 +120,15 @@ pub fn rec_renders_to_renders<'cx>(
             if !FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                 cx,
                 env,
-                &reconstruct_render_type(reasonl, l),
+                &reconstruct_render_type(reasonl, l, elem_l),
                 t,
             )? {
                 flow_js_utils::add_output_with_env(
                     cx,
                     env,
                     incompatible_renders_error(
-                        &reconstruct_render_type(reasonl, l),
-                        &reconstruct_render_type(reasonu, u),
+                        &reconstruct_render_type(reasonl, l, elem_l),
+                        &reconstruct_render_type(reasonu, u, elem_u),
                         frame_renders_compat(use_op),
                     ),
                 )
@@ -135,8 +144,8 @@ pub fn rec_renders_to_renders<'cx>(
             cx,
             env,
             incompatible_renders_error(
-                &reconstruct_render_type(reasonl, l),
-                &reconstruct_render_type(reasonu, u),
+                &reconstruct_render_type(reasonl, l, elem_l),
+                &reconstruct_render_type(reasonu, u, elem_u),
                 frame_renders_compat(use_op),
             ),
         ),
@@ -163,12 +172,13 @@ pub fn rec_renders_to_renders<'cx>(
                 Ok(())
             } else {
                 // We reposition the super using l's reason for better error messages
-                let repositioned_super = FlowJs::reposition_reason(
+                let repositioned_super = FlowJs::reposition_reason_with_react_element(
                     cx,
                     env,
                     Some(trace),
                     reasonl,
-                    Some(true),
+                    true,
+                    elem_l,
                     renders_super,
                 )?;
                 FlowJs::rec_flow_t_with_env(
@@ -177,7 +187,7 @@ pub fn rec_renders_to_renders<'cx>(
                     trace,
                     frame_renders_compat(use_op),
                     &repositioned_super,
-                    &reconstruct_render_type(reasonu, u),
+                    &reconstruct_render_type(reasonu, u, elem_u),
                 )?;
                 Ok(())
             }
@@ -199,16 +209,17 @@ pub fn rec_renders_to_renders<'cx>(
             if !FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                 cx,
                 env,
-                &reconstruct_render_type(reasonl, l),
+                &reconstruct_render_type(reasonl, l, elem_l),
                 t,
             )? {
-                let u_type = reconstruct_render_type(reasonu, u);
-                let repositioned_super = FlowJs::reposition_reason(
+                let u_type = reconstruct_render_type(reasonu, u, elem_u);
+                let repositioned_super = FlowJs::reposition_reason_with_react_element(
                     cx,
                     env,
                     Some(trace),
                     reasonl,
-                    Some(true),
+                    true,
+                    elem_l,
                     renders_super,
                 )?;
                 FlowJs::rec_flow_t_with_env(
@@ -234,7 +245,7 @@ pub fn rec_renders_to_renders<'cx>(
                 env,
                 trace,
                 frame_renders_compat(use_op),
-                &reconstruct_render_type(reasonl, l),
+                &reconstruct_render_type(reasonl, l, elem_l),
                 t,
             )?;
             Ok(())
@@ -250,8 +261,8 @@ pub fn rec_renders_to_renders<'cx>(
             cx,
             env,
             incompatible_renders_error(
-                &reconstruct_render_type(reasonl, l),
-                &reconstruct_render_type(reasonu, u),
+                &reconstruct_render_type(reasonl, l, elem_l),
+                &reconstruct_render_type(reasonu, u, elem_u),
                 frame_renders_compat(use_op),
             ),
         ),
@@ -268,7 +279,7 @@ pub fn rec_renders_to_renders<'cx>(
                 trace,
                 use_op,
                 renders_structural_type,
-                &reconstruct_render_type(reasonu, u),
+                &reconstruct_render_type(reasonu, u, elem_u),
             )?;
             Ok(())
         }
@@ -284,7 +295,7 @@ pub fn rec_renders_to_renders<'cx>(
         ) => {
             match renders_variant {
                 RendersVariant::RendersNormal => {
-                    let u_type = reconstruct_render_type(reasonu, u);
+                    let u_type = reconstruct_render_type(reasonu, u, elem_u);
                     let reason = reasonl.dupe().replace_desc(None);
                     let null_t = flow_typing_type::type_::null::make(reason.dupe());
                     let void_t = flow_typing_type::type_::void::make(reason.dupe());
@@ -368,8 +379,9 @@ pub fn rec_renders_to_renders<'cx>(
                         renders_variant: RendersVariant::RendersNormal,
                         renders_structural_type: renders_structural_type.dupe(),
                     },
+                    elem_l,
                 ),
-                (reasonu, u),
+                (reasonu, u, elem_u),
             )
         }
         (
@@ -384,7 +396,7 @@ pub fn rec_renders_to_renders<'cx>(
         ) => {
             match renders_variant {
                 RendersVariant::RendersNormal | RendersVariant::RendersMaybe => {
-                    let renders_star = reconstruct_render_type(reasonl, l);
+                    let renders_star = reconstruct_render_type(reasonl, l, elem_l);
                     let roa = FlowJs::get_builtin_typeapp_with_env(
                         cx,
                         env,
@@ -399,7 +411,7 @@ pub fn rec_renders_to_renders<'cx>(
                         trace,
                         use_op.dupe(),
                         &roa,
-                        &reconstruct_render_type(reasonu, u),
+                        &reconstruct_render_type(reasonu, u, elem_u),
                     )?;
                 }
                 RendersVariant::RendersStar => {}
@@ -415,8 +427,9 @@ pub fn rec_renders_to_renders<'cx>(
                         renders_variant: RendersVariant::RendersMaybe,
                         renders_structural_type: t.dupe(),
                     },
+                    elem_l,
                 ),
-                (reasonu, u),
+                (reasonu, u, elem_u),
             )
         }
         (
@@ -443,7 +456,7 @@ fn possibly_promoted_render_types_of_react_element_type<'cx>(
                 TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => {
                     result_ts.push(t);
                 }
-                TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::RendersT(_)) => {
+                TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::RendersT(_, _)) => {
                     result_ts.push(t);
                 }
                 _ => {
@@ -530,9 +543,10 @@ fn possibly_promoted_render_types_of_react_element_type<'cx>(
             Ok((
                 vec![Type::new(TypeInner::DefT(
                     elem_reason.dupe(),
-                    DefT::new(DefTInner::RendersT(Rc::new(
-                        CanonicalRendersForm::IntrinsicRenders("svg".into()),
-                    ))),
+                    DefT::new(DefTInner::RendersT(
+                        Rc::new(CanonicalRendersForm::IntrinsicRenders("svg".into())),
+                        None,
+                    )),
                 ))],
                 false,
             ))
@@ -554,6 +568,7 @@ fn try_promote_render_type_from_react_element_type<'cx>(
     opq: &NominalType,
     renders_r: &Reason,
     upper_renders: &CanonicalRendersForm,
+    elem_u: Option<&ReactElementOrigin>,
 ) -> Result<(), FlowJsException> {
     let (promoted_ts, has_failed) =
         possibly_promoted_render_types_of_react_element_type(cx, env, elem_reason, opq)?;
@@ -564,7 +579,7 @@ fn try_promote_render_type_from_react_element_type<'cx>(
             env,
             incompatible_renders_error(
                 elem_t,
-                &reconstruct_render_type(renders_r, upper_renders),
+                &reconstruct_render_type(renders_r, upper_renders, elem_u),
                 use_op.dupe(),
             ),
         )?;
@@ -578,10 +593,7 @@ fn try_promote_render_type_from_react_element_type<'cx>(
             trace,
             use_op.dupe(),
             &repositioned,
-            &Type::new(TypeInner::DefT(
-                renders_r.dupe(),
-                DefT::new(DefTInner::RendersT(Rc::new(upper_renders.clone()))),
-            )),
+            &reconstruct_render_type(renders_r, upper_renders, elem_u),
         )?;
     }
     Ok(())
@@ -595,6 +607,7 @@ pub fn non_renders_to_renders<'cx>(
     l: &Type,
     renders_r: &Reason,
     upper_renders: &CanonicalRendersForm,
+    elem_u: Option<&ReactElementOrigin>,
 ) -> Result<(), FlowJsException> {
     match (l.deref(), upper_renders) {
         (
@@ -638,7 +651,7 @@ pub fn non_renders_to_renders<'cx>(
                     trace,
                     use_op,
                     t,
-                    &reconstruct_render_type(renders_r, upper_renders),
+                    &reconstruct_render_type(renders_r, upper_renders, elem_u),
                 )?;
                 return Ok(());
             }
@@ -663,6 +676,7 @@ pub fn non_renders_to_renders<'cx>(
                 opq,
                 renders_r,
                 upper_renders,
+                elem_u,
             )?;
             return Ok(());
         }
@@ -689,6 +703,7 @@ pub fn non_renders_to_renders<'cx>(
                     opq,
                     renders_r,
                     upper_renders,
+                    elem_u,
                 )?;
             }
             return Ok(());
@@ -733,7 +748,7 @@ pub fn non_renders_to_renders<'cx>(
         env,
         incompatible_renders_error(
             l,
-            &reconstruct_render_type(renders_r, upper_renders),
+            &reconstruct_render_type(renders_r, upper_renders, elem_u),
             frame_renders_compat(use_op),
         ),
     )
@@ -848,7 +863,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                     }
                 }
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
-                    DefTInner::RendersT(renders) => match renders.as_ref() {
+                    DefTInner::RendersT(renders, _) => match renders.as_ref() {
                         CanonicalRendersForm::IntrinsicRenders(_)
                         | CanonicalRendersForm::NominalRenders { .. } => {
                             normalized_render_type_collector.add(t.dupe());

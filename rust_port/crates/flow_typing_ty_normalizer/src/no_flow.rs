@@ -24,9 +24,11 @@ use flow_common_ty::ty::Elt;
 use flow_parser::ast;
 use flow_parser_utils::file_sig::FileSig;
 use flow_typing_context::Context;
+use flow_typing_type::type_::ComponentKind;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::MixedSource;
+use flow_typing_type::type_::ReactElementOrigin;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
@@ -252,6 +254,27 @@ pub fn type_to_desc_for_errors<'cx>(
                 def_t.deref() =>
         {
             ErrorTypeDesc::UnknownUnspecifiedProperty
+        }
+        TypeInner::DefT(_, def_t)
+            if let DefTInner::RendersT(_, Some(ReactElementOrigin(name_opt))) = def_t.deref() =>
+        {
+            ErrorTypeDesc::ReactElement(name_opt.dupe())
+        }
+        TypeInner::NominalT { nominal_type, .. }
+            if Some(&nominal_type.nominal_id)
+                == flow_typing_flow_common::flow_js_utils::builtin_react_renders_exactly_nominal_id(
+                    cx,
+                )
+                .as_ref()
+                && let Some((_, _, component_t, _)) = nominal_type.nominal_type_args.first()
+                && let TypeInner::DefT(_, def_t) = component_t.deref()
+                && let DefTInner::ReactAbstractComponentT(c) = def_t.deref() =>
+        {
+            let name_opt = match &c.component_kind {
+                ComponentKind::Nominal(_, name, _) => Some(name.dupe()),
+                ComponentKind::Structural => None,
+            };
+            ErrorTypeDesc::ReactElement(name_opt)
         }
         // Why do we try to use the printed types? For these non-leaf-node types, it's
         // reference locations can be spread across multiple locations, but the reason infra

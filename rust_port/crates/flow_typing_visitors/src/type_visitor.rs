@@ -499,7 +499,7 @@ pub fn def_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
             }
         }
 
-        DefTInner::RendersT(renders_t) => {
+        DefTInner::RendersT(renders_t, _) => {
             use flow_typing_type::type_::CanonicalRendersForm;
             match renders_t.as_ref() {
                 CanonicalRendersForm::NominalRenders { renders_super, .. } => {

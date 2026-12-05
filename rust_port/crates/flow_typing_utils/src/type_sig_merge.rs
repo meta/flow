@@ -3125,9 +3125,10 @@ fn merge_annot<'cx>(
             let reason = reason::mk_annot_reason(RType("React.Node".into()), loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
-                type_::DefT::new(type_::DefTInner::RendersT(Rc::new(
-                    type_::CanonicalRendersForm::DefaultRenders,
-                ))),
+                type_::DefT::new(type_::DefTInner::RendersT(
+                    Rc::new(type_::CanonicalRendersForm::DefaultRenders),
+                    None,
+                )),
             ))
         }
         Annot::FunAnnot(deref!((loc, def))) | Annot::MethodAnnot(deref!((loc, _, def))) => {

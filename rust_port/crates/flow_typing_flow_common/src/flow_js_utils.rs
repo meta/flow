@@ -1581,7 +1581,7 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::ArrT(_)
                         | DefTInner::InstanceT(_)
                         | DefTInner::ReactAbstractComponentT(_)
-                        | DefTInner::RendersT(_)
+                        | DefTInner::RendersT(_, _)
                         | DefTInner::EnumValueT(_)
                         | DefTInner::EnumObjectT { .. } => acc,
                         DefTInner::ObjT(obj) => type_default(self, cx, pole, acc, &obj.proto_t),
@@ -2671,12 +2671,20 @@ pub fn union_representative_use_op(
 }
 
 /// Keeps a type for post-inference normalization unless its reason carries
-/// explanatory provenance that the normalized type cannot express.
+/// provenance that the normalized type cannot express.
 pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
     use flow_typing_type::type_util;
 
-    if let Some(desc) = type_util::reason_of_t(t).desc(true)
-        && (desc.is_explanatory()
+    if let Some(desc) = type_util::reason_of_t(t).desc(true) {
+        if let Some(VirtualReasonDesc::RReactElement { name_opt, .. }) = desc.unwrap() {
+            return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(
+                name_opt
+                    .as_ref()
+                    .and_then(|n| n.as_smol_str_opt())
+                    .map(Dupe::dupe),
+            ));
+        }
+        if desc.is_explanatory()
             || matches!(
                 t.deref(),
                 TypeInner::DefT(_, def_t)
@@ -2685,12 +2693,12 @@ pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
                         DefTInner::MixedT(MixedFlavor::MixedFunction, _)
                             | DefTInner::UniqueSymbolT(_)
                     )
-            ))
-    {
-        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
-    } else {
-        TypeOrTypeDescT::Type(t.dupe())
+            )
+        {
+            return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()));
+        }
     }
+    TypeOrTypeDescT::Type(t.dupe())
 }
 
 /// Retains a type for error normalization alongside its stable rendered reference.
@@ -5178,23 +5186,20 @@ pub mod value_to_type_reference_transform {
     fn run_on_abstract_component<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        reason_component: &Reason,
         reason_op: &Reason,
         l: Type,
     ) -> Type {
-        use flow_common::reason::react_element_desc_of_component_reason;
         use flow_typing_type::type_util;
 
-        let desc = react_element_desc_of_component_reason(reason_component);
         let annot_loc = reason_op.loc().dupe();
-        let elem_reason = reason_op.dupe().replace_desc(desc).annotate(annot_loc);
+        let elem_reason = reason_op.dupe().replace_desc(None).annotate(annot_loc);
 
         let builtin_t =
             lookup_builtin_type_with_env(cx, env, "React$RendersExactly", elem_reason.dupe());
         let t = flow_typing_tvar::mk_fully_resolved(cx, elem_reason.dupe(), builtin_t);
 
         let strictness_kind = cx.type_strictness_kind();
-        type_util::typeapp(false, true, elem_reason, t, vec![l], strictness_kind)
+        type_util::typeapp(false, false, elem_reason, t, vec![l], strictness_kind)
     }
 
     pub fn run_on_concrete_type<'cx>(
@@ -5247,17 +5252,7 @@ pub mod value_to_type_reference_transform {
                         t_out.dupe(),
                     );
 
-                    let reason_component = match t_out.deref() {
-                        TypeInner::DefT(r, _) => r,
-                        _ => unreachable!(),
-                    };
-                    Ok(run_on_abstract_component(
-                        cx,
-                        env,
-                        reason_component,
-                        reason_op,
-                        substituted,
-                    ))
+                    Ok(run_on_abstract_component(cx, env, reason_op, substituted))
                 }
 
                 DefTInner::PolyT(
@@ -5403,13 +5398,9 @@ pub mod value_to_type_reference_transform {
                     Ok(any_t::error(reason_op.dupe()))
                 }
 
-                DefTInner::ReactAbstractComponentT(_) => Ok(run_on_abstract_component(
-                    cx,
-                    env,
-                    reason,
-                    reason_op,
-                    t.dupe(),
-                )),
+                DefTInner::ReactAbstractComponentT(_) => {
+                    Ok(run_on_abstract_component(cx, env, reason_op, t.dupe()))
+                }
 
                 DefTInner::EmptyT => {
                     add_annot_output(
@@ -11218,7 +11209,7 @@ pub mod render_types {
     {
         match t.deref() {
             TypeInner::DefT(_, def_t) => match def_t.deref() {
-                DefTInner::RendersT(renders_form) => match renders_form.deref() {
+                DefTInner::RendersT(renders_form, _) => match renders_form.deref() {
                     CanonicalRendersForm::NominalRenders { .. } => {
                         normalization_cx.type_collector.add(t.dupe());
                         return Ok(());
@@ -11357,13 +11348,14 @@ pub mod render_types {
                     );
                     let new_t = Type::new(TypeInner::DefT(
                         reason,
-                        DefT::new(DefTInner::RendersT(Rc::new(
-                            CanonicalRendersForm::NominalRenders {
+                        DefT::new(DefTInner::RendersT(
+                            Rc::new(CanonicalRendersForm::NominalRenders {
                                 renders_id: renders_id.dupe(),
                                 renders_name: renders_name.dupe(),
                                 renders_super: renders_super.dupe(),
-                            },
-                        ))),
+                            }),
+                            None,
+                        )),
                     ));
                     normalization_cx.type_collector.add(new_t);
                 }
@@ -11529,9 +11521,10 @@ pub mod render_types {
                             .type_collector
                             .add(Type::new(TypeInner::DefT(
                                 reason.dupe(),
-                                DefT::new(DefTInner::RendersT(Rc::new(
-                                    CanonicalRendersForm::IntrinsicRenders("svg".into()),
-                                ))),
+                                DefT::new(DefTInner::RendersT(
+                                    Rc::new(CanonicalRendersForm::IntrinsicRenders("svg".into())),
+                                    None,
+                                )),
                             )));
                         return Ok(());
                     }
@@ -11637,12 +11630,13 @@ pub mod render_types {
         let renders_structural_type = union_of_ts(reason.dupe(), collected, None);
         Ok(Type::new(TypeInner::DefT(
             reason,
-            DefT::new(DefTInner::RendersT(Rc::new(
-                CanonicalRendersForm::StructuralRenders {
+            DefT::new(DefTInner::RendersT(
+                Rc::new(CanonicalRendersForm::StructuralRenders {
                     renders_variant,
                     renders_structural_type,
-                },
-            ))),
+                }),
+                None,
+            )),
         )))
     }
 
