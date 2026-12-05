@@ -11,9 +11,20 @@ use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
-use flow_command_spec::arg_spec;
+use clap::Args;
+use clap::CommandFactory;
+use clap::Parser;
 use flow_command_utils::ConnectParams;
 use flow_command_utils::OffsetStyle;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::ConnectAndJsonFlagsArgs;
+use flow_command_utils::cli::ErrorFlagsCliArgs;
+use flow_command_utils::cli::JsonVersionFlagArgs;
+use flow_command_utils::cli::OffsetStyleFlagArgs;
+use flow_command_utils::cli::StripRootFlagArgs;
+use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::format_two_columns;
 use flow_common_errors::error_utils::ConcreteLocPrintableErrorSet;
 use flow_common_errors::error_utils::PrintableError;
 use flow_common_errors::error_utils::cli_output;
@@ -32,44 +43,53 @@ struct StatusArgs {
     show_lazy_status: bool,
 }
 
-fn spec(
-    name: &str,
-    doc: &str,
-    visibility: flow_command_spec::Visibility,
-    usage: String,
-    explicit: bool,
-) -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(name, doc, visibility, usage);
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_connect_and_json_flags(spec);
-    let spec = flow_command_utils::add_json_version_flag(spec);
-    let spec = flow_command_utils::add_offset_style_flag(spec);
-    let spec = flow_command_utils::add_error_flags(spec);
-    let spec = flow_command_utils::add_strip_root_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = spec.flag(
-        "--show-lazy-status",
-        &arg_spec::truthy(),
-        "Show whether the server is in lazy mode",
-        None,
-    );
-    let spec = if explicit {
-        spec
-    } else {
-        spec.flag(
-            "--version",
-            &arg_spec::truthy(),
-            "Print version number and exit",
-            None,
-        )
-        .flag(
-            "--help-all",
-            &arg_spec::truthy(),
-            "Show all commands including internal and experimental ones",
-            None,
-        )
-    };
-    spec.anon("root", &arg_spec::optional(arg_spec::string()))
+#[derive(Args, Debug)]
+struct StatusCommonArgs {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    connect_and_json: ConnectAndJsonFlagsArgs,
+
+    #[command(flatten)]
+    json_version: JsonVersionFlagArgs,
+
+    #[command(flatten)]
+    offset_style: OffsetStyleFlagArgs,
+
+    #[command(flatten)]
+    error_flags: ErrorFlagsCliArgs,
+
+    #[command(flatten)]
+    strip_root: StripRootFlagArgs,
+
+    /// Show whether the server is in lazy mode
+    #[arg(long = "show-lazy-status")]
+    show_lazy_status: bool,
+
+    #[arg(value_name = "ROOT")]
+    root: Option<String>,
+}
+
+#[derive(Parser, Debug)]
+struct ExplicitStatusCliArgs {
+    #[command(flatten)]
+    common: StatusCommonArgs,
+}
+
+#[derive(Parser, Debug)]
+#[command(name = "default")]
+struct DefaultStatusCliArgs {
+    #[command(flatten)]
+    common: StatusCommonArgs,
+
+    /// Print version number and exit
+    #[arg(long)]
+    version: bool,
+
+    /// Show all commands including internal and experimental ones
+    #[arg(long = "help-all")]
+    help_all: bool,
 }
 
 fn request_status(
@@ -240,73 +260,17 @@ fn check_status(flowconfig_name: &str, args: &StatusArgs, connect_flags: &Connec
     }
 }
 
-fn main(args: &arg_spec::Values, command_info: &[CommandInfo]) {
-    let version = flow_command_spec::get(args, "--version", &arg_spec::truthy()).unwrap_or(false);
-    if version {
-        flow_command_utils::print_version();
-        flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError);
-    }
-
-    let help_all_flag =
-        flow_command_spec::get(args, "--help-all", &arg_spec::truthy()).unwrap_or(false);
-    if help_all_flag {
-        let by_visibility = |visibility| {
-            let mut result: Vec<_> = command_info
-                .iter()
-                .filter(|command| command.visibility == visibility)
-                .map(|command| (command.name.clone(), command.doc.clone()))
-                .collect();
-            result.sort_by(|(a, _), (b, _)| a.cmp(b));
-            result
-        };
-        let public = by_visibility(flow_command_spec::Visibility::Public);
-        let experimental = by_visibility(flow_command_spec::Visibility::Experimental);
-        let internal = by_visibility(flow_command_spec::Visibility::Internal);
-        let col_width = 1 + public
-            .iter()
-            .chain(experimental.iter())
-            .chain(internal.iter())
-            .map(|(name, _)| name.len())
-            .max()
-            .unwrap_or(0);
-        let fmt = |commands: &[(String, String)]| {
-            flow_command_spec::format_two_columns(None, Some(col_width), 1, commands)
-        };
-        let mut help_all = format!(
-            "Documentation: {}\n\nUsage: {} [COMMAND] \n\nValid values for COMMAND:\n{}\n",
-            crate::extra_commands::docs_url(),
-            flow_command_utils::exe_name(),
-            fmt(&public),
-        );
-        if !experimental.is_empty() {
-            help_all.push_str(&format!(
-                "\nExperimental commands (may change or be removed):\n{}\n",
-                fmt(&experimental),
-            ));
-        }
-        if !internal.is_empty() {
-            help_all.push_str(&format!(
-                "\nInternal commands (not part of the public API):\n{}\n",
-                fmt(&internal),
-            ));
-        }
-        print!("{}", help_all);
-        flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError);
-    }
-
-    let base_flags = flow_command_utils::get_base_flags(args);
+fn run_status_common(args: StatusCommonArgs) {
+    let base_flags = args.base.into_base_flags();
     let flowconfig_name = base_flags.flowconfig_name;
+    let root = flow_command_utils::guess_root(&flowconfig_name, args.root.as_deref());
 
-    let root_arg =
-        flow_command_spec::get(args, "root", &arg_spec::optional(arg_spec::string())).unwrap();
-    let root = flow_command_utils::guess_root(&flowconfig_name, root_arg.as_deref());
-
-    let (connect_flags, json, pretty) = flow_command_utils::get_connect_and_json_flags(args);
-    let json_version = flow_command_utils::get_json_version(args);
-    let offset_style = flow_command_utils::get_offset_style(args);
+    let (connect_flags, json, pretty) = args.connect_and_json.into_connect_and_json();
+    let json_version = args.json_version.into_json_version();
+    let offset_style = args.offset_style.into_offset_style();
     let json = json || json_version.is_some() || pretty;
 
-    let error_flags_args = flow_command_utils::get_error_flags_args(args);
+    let error_flags_args = args.error_flags.into_error_flags_args();
     let error_flags = flow_command_utils::collect_error_flags(
         error_flags_args.color,
         error_flags_args.include_warnings,
@@ -318,9 +282,6 @@ fn main(args: &arg_spec::Values, command_info: &[CommandInfo]) {
         error_flags_args.unicode,
         error_flags_args.message_width,
     );
-    let strip_root = flow_command_spec::get(args, "--strip-root", &arg_spec::truthy()).unwrap();
-    let show_lazy_status =
-        flow_command_spec::get(args, "--show-lazy-status", &arg_spec::truthy()).unwrap();
 
     let status_args = StatusArgs {
         root,
@@ -329,72 +290,121 @@ fn main(args: &arg_spec::Values, command_info: &[CommandInfo]) {
         offset_style,
         pretty,
         error_flags,
-        strip_root,
-        show_lazy_status,
+        strip_root: args.strip_root.strip_root,
+        show_lazy_status: args.show_lazy_status,
     };
 
     check_status(&flowconfig_name, &status_args, &connect_flags)
 }
 
+fn print_help_all(command_info: &[CommandInfo]) {
+    let by_visibility = |visibility| {
+        let mut result: Vec<_> = command_info
+            .iter()
+            .filter(|command| command.visibility == visibility)
+            .map(|command| (command.name.clone(), command.doc.clone()))
+            .collect();
+        result.sort_by(|(a, _), (b, _)| a.cmp(b));
+        result
+    };
+    let public = by_visibility(Visibility::Public);
+    let experimental = by_visibility(Visibility::Experimental);
+    let internal = by_visibility(Visibility::Internal);
+    let col_width = 1 + public
+        .iter()
+        .chain(experimental.iter())
+        .chain(internal.iter())
+        .map(|(name, _)| name.len())
+        .max()
+        .unwrap_or(0);
+    let fmt = |commands: &[(String, String)]| format_two_columns(Some(col_width), 1, commands);
+    let mut help_all = format!(
+        "Documentation: {}\n\nUsage: {} [COMMAND] \n\nValid values for COMMAND:\n{}\n",
+        crate::extra_commands::docs_url(),
+        flow_command_utils::exe_name(),
+        fmt(&public),
+    );
+    if !experimental.is_empty() {
+        help_all.push_str(&format!(
+            "\nExperimental commands (may change or be removed):\n{}\n",
+            fmt(&experimental),
+        ));
+    }
+    if !internal.is_empty() {
+        help_all.push_str(&format!(
+            "\nInternal commands (not part of the public API):\n{}\n",
+            fmt(&internal),
+        ));
+    }
+    print!("{}", help_all);
+    flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError);
+}
+
+fn run_default(args: DefaultStatusCliArgs, command_info: &[CommandInfo]) {
+    if args.version {
+        flow_command_utils::print_version();
+        flow_common_exit_status::exit(flow_common_exit_status::FlowExitStatus::NoError);
+    }
+    if args.help_all {
+        print_help_all(command_info);
+    }
+    run_status_common(args.common)
+}
+
 pub(crate) struct CommandInfo {
     pub(crate) name: String,
     pub(crate) doc: String,
-    pub(crate) visibility: flow_command_spec::Visibility,
+    pub(crate) visibility: Visibility,
 }
 
-pub(crate) fn status_command() -> flow_command_spec::Command {
-    flow_command_spec::command(
-        spec(
-            "status",
-            "(default) Shows current Flow errors by asking the Flow server",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} status [OPTION]... [ROOT]\nShows current Flow errors by asking the Flow server.\n\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be the current directory if unspecified.\nA server will be started if none is running over ROOT.\n\nStatus command options:",
-                flow_command_utils::exe_name()
-            ),
-            true,
-        ),
-        |args| main(args, &[]),
+fn explicit_command(name: &'static str) -> ClapCommand {
+    let about = "(default) Shows current Flow errors by asking the Flow server";
+    let after_help = "\
+Flow will search upward for a .flowconfig file, beginning at ROOT.
+ROOT is assumed to be the current directory if unspecified.
+A server will be started if none is running over ROOT.";
+    ClapCommand::with_command::<ExplicitStatusCliArgs>(
+        Visibility::Public,
+        move || {
+            ExplicitStatusCliArgs::command()
+                .name(name)
+                .about(about)
+                .after_help(after_help)
+        },
+        |args| run_status_common(args.common),
     )
 }
 
-pub(crate) fn check_command() -> flow_command_spec::Command {
-    flow_command_spec::command(
-        spec(
-            "check",
-            "(default) Shows current Flow errors by asking the Flow server",
-            flow_command_spec::Visibility::Public,
-            format!(
-                "Usage: {} check [OPTION]... [ROOT]\nShows current Flow errors by asking the Flow server.\n\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be the current directory if unspecified.\nA server will be started if none is running over ROOT.\n\nCheck command options:",
-                flow_command_utils::exe_name()
-            ),
-            true,
-        ),
-        |args| main(args, &[]),
-    )
+pub(crate) fn status_command() -> ClapCommand {
+    explicit_command("status")
 }
 
-pub(crate) fn default_command(command_info: Vec<CommandInfo>) -> flow_command_spec::Command {
+pub(crate) fn check_command() -> ClapCommand {
+    explicit_command("check")
+}
+
+pub(crate) fn default_command(command_info: Vec<CommandInfo>) -> ClapCommand {
     let mut public_command_info = command_info
         .iter()
-        .filter(|command| command.visibility == flow_command_spec::Visibility::Public)
+        .filter(|command| command.visibility == Visibility::Public)
         .map(|command| (command.name.clone(), command.doc.clone()))
         .collect::<Vec<_>>();
     public_command_info.sort_by(|(a, _), (b, _)| a.cmp(b));
-    let cmd_usage = flow_command_spec::format_two_columns(None, None, 1, &public_command_info);
-    flow_command_spec::command(
-        spec(
-            "default",
-            "",
-            flow_command_spec::Visibility::Internal,
-            format!(
-                "Documentation: {}\n\nUsage: {} [COMMAND] \n\nValid values for COMMAND:\n{}\n\nDefault values if unspecified:\n  COMMAND\tstatus\n\nStatus command options:",
-                crate::extra_commands::docs_url(),
-                flow_command_utils::exe_name(),
-                cmd_usage
-            ),
-            false,
-        ),
-        move |args| main(args, &command_info),
+    let cmd_usage = format_two_columns(None, 1, &public_command_info);
+    let before_help = format!(
+        "Documentation: {}\n\nUsage: {} [COMMAND]\n\nValid values for COMMAND:\n{}\n\nDefault values if unspecified:\n  COMMAND\tstatus",
+        crate::extra_commands::docs_url(),
+        flow_command_utils::exe_name(),
+        cmd_usage
+    );
+    ClapCommand::with_command::<DefaultStatusCliArgs>(
+        Visibility::Internal,
+        move || {
+            DefaultStatusCliArgs::command()
+                .name("default")
+                .about("")
+                .before_help(before_help.clone())
+        },
+        move |args| run_default(args, &command_info),
     )
 }

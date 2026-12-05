@@ -5,7 +5,21 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_command_spec::arg_spec;
+use clap::Parser;
+use flow_command_utils::cli::BaseFlagsArgs;
+use flow_command_utils::cli::ClapCommand;
+use flow_command_utils::cli::CoverageFlagArgs;
+use flow_command_utils::cli::FileWatcherFlagsArgs;
+use flow_command_utils::cli::FromFlagArgs;
+use flow_command_utils::cli::IgnoreVersionFlagArgs;
+use flow_command_utils::cli::JsonFlagsArgs;
+use flow_command_utils::cli::LazyFlagsArgs;
+use flow_command_utils::cli::LogFileFlagsArgs;
+use flow_command_utils::cli::NoCgroupFlagArgs;
+use flow_command_utils::cli::NoRestartFlagArgs;
+use flow_command_utils::cli::OptionsFlagsArgs;
+use flow_command_utils::cli::SavedStateFlagsArgs;
+use flow_command_utils::cli::Visibility;
 use flow_config::LazyMode;
 use flow_server_files::server_files_js;
 use flow_server_monitor as monitor;
@@ -13,35 +27,61 @@ use serde_json::json;
 
 // start command
 
-fn spec() -> flow_command_spec::Spec {
-    let spec = flow_command_spec::Spec::new(
-        "start",
-        "Starts a Flow server",
-        flow_command_spec::Visibility::Public,
-        format!(
-            "Usage: {} start [OPTION]... [ROOT]\n\nStarts a Flow server.\n\nFlow will search upward for a .flowconfig file, beginning at ROOT.\nROOT is assumed to be the current directory if unspecified.\nA server will be started if none is running over ROOT.\n",
-            flow_command_utils::exe_name(),
-        ),
-    );
-    let spec = flow_command_utils::add_base_flags(spec);
-    let spec = flow_command_utils::add_options_and_json_flags(spec);
-    let spec = flow_command_utils::add_saved_state_flags(spec);
-    let spec = flow_command_utils::add_log_file_flags(spec);
-    let spec = spec.flag(
-        "--wait",
-        &arg_spec::truthy(),
-        "Wait for the server to finish initializing",
-        None,
-    );
-    let spec = flow_command_utils::add_lazy_flags(spec);
-    let spec = flow_command_utils::add_autostop_flag(spec);
-    let spec = flow_command_utils::add_ignore_version_flag(spec);
-    let spec = flow_command_utils::add_from_flag(spec);
-    let spec = flow_command_utils::add_no_restart_flag(spec);
-    let spec = flow_command_utils::add_file_watcher_flag(spec);
-    let spec = flow_command_utils::add_no_cgroup_flag(spec);
-    let spec = flow_command_utils::add_coverage_flag(spec);
-    spec.anon("root", &arg_spec::optional(arg_spec::string()))
+#[derive(Parser, Debug)]
+#[command(
+    name = "start",
+    about = "Starts a Flow server",
+    after_help = "\
+Flow will search upward for a .flowconfig file, beginning at ROOT.
+ROOT is assumed to be the current directory if unspecified.
+A server will be started if none is running over ROOT."
+)]
+struct Args {
+    #[command(flatten)]
+    base: BaseFlagsArgs,
+
+    #[command(flatten)]
+    options: OptionsFlagsArgs,
+
+    #[command(flatten)]
+    json: JsonFlagsArgs,
+
+    #[command(flatten)]
+    saved_state: SavedStateFlagsArgs,
+
+    #[command(flatten)]
+    log_files: LogFileFlagsArgs,
+
+    /// Wait for the server to finish initializing
+    #[arg(long)]
+    wait: bool,
+
+    #[command(flatten)]
+    lazy: LazyFlagsArgs,
+
+    #[arg(long, hide = true)]
+    autostop: bool,
+
+    #[command(flatten)]
+    ignore_version: IgnoreVersionFlagArgs,
+
+    #[command(flatten)]
+    _from: FromFlagArgs,
+
+    #[command(flatten)]
+    no_restart: NoRestartFlagArgs,
+
+    #[command(flatten)]
+    file_watcher: FileWatcherFlagsArgs,
+
+    #[command(flatten)]
+    no_cgroup: NoCgroupFlagArgs,
+
+    #[command(flatten)]
+    coverage: CoverageFlagArgs,
+
+    #[arg(value_name = "ROOT")]
+    root: Option<String>,
 }
 
 fn main(
@@ -214,37 +254,37 @@ fn main(
     }
 }
 
-pub(crate) fn command() -> flow_command_spec::Command {
-    flow_command_spec::command(spec(), |args| {
-        let json_flags = flow_command_utils::get_json_flags(args);
-        let options_flags = flow_command_utils::get_options_flags(args);
+pub(crate) fn command() -> ClapCommand {
+    ClapCommand::new(Visibility::Public, |args: Args| {
+        let json_flags = args.json.into_json_flags();
+        let options_flags = args.options.into_options_flags();
         let options_flags = flow_command_utils::OptionsFlags {
             quiet: options_flags.quiet || json_flags.json || json_flags.pretty,
-            coverage: flow_command_utils::get_coverage_flag(args),
+            coverage: args.coverage.coverage,
             ..options_flags
         };
-        let (server_log_file, monitor_log_file) = flow_command_utils::get_log_file_flags(args);
-        let file_watcher_flags = flow_command_utils::get_file_watcher_flags(args);
+        let (server_log_file, monitor_log_file) = args.log_files.into_log_files();
+        let file_watcher_flags = args.file_watcher.into_file_watcher_flags();
         main(
-            flow_command_utils::get_base_flags(args),
+            args.base.into_base_flags(),
             options_flags,
             json_flags.json,
             json_flags.pretty,
-            flow_command_utils::get_saved_state_flags(args),
+            args.saved_state.into_saved_state_flags(),
             server_log_file,
             monitor_log_file,
-            flow_command_spec::get(args, "--wait", &arg_spec::truthy()).unwrap(),
-            flow_command_utils::get_lazy_flags(args),
-            flow_command_spec::get(args, "--autostop", &arg_spec::truthy()).unwrap(),
-            flow_command_spec::get(args, "--ignore-version", &arg_spec::truthy()).unwrap(),
-            flow_command_spec::get(args, "--no-auto-restart", &arg_spec::truthy()).unwrap(),
-            flow_command_spec::get(args, "--no-cgroup", &arg_spec::truthy()).unwrap(),
+            args.wait,
+            args.lazy.into_lazy_mode(),
+            args.autostop,
+            args.ignore_version.ignore_version,
+            args.no_restart.no_restart,
+            args.no_cgroup.no_cgroup,
             file_watcher_flags.file_watcher,
             file_watcher_flags.file_watcher_debug,
             file_watcher_flags.file_watcher_timeout,
             file_watcher_flags.file_watcher_mergebase_with,
             file_watcher_flags.file_watcher_sync_timeout,
-            flow_command_spec::get(args, "root", &arg_spec::optional(arg_spec::string())).unwrap(),
+            args.root,
             (),
         )
     })

@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::path::Path;
 
 use clap::ArgAction;
 use clap::Args;
@@ -20,6 +21,7 @@ use flow_common::verbose::Verbose;
 use flow_common_errors::error_utils::cli_output;
 use flow_common_errors::error_utils::json_output::JsonVersion;
 use flow_common_exit::FlowExitStatus;
+use flow_config::FileWatcher;
 use flow_config::LazyMode;
 use flow_hh_logger::Level as LogLevel;
 use flow_server_utils::file_input::FileInput;
@@ -28,7 +30,10 @@ use crate::BaseFlags;
 use crate::CodemodParams;
 use crate::ConnectParams;
 use crate::DEFAULT_CONNECT_RETRIES;
+use crate::DEFAULT_FILE_WATCHER_MERGEBASE_WITH;
+use crate::DEFAULT_FILE_WATCHER_TIMEOUT;
 use crate::ErrorFlagsArgs;
+use crate::FileWatcherFlags;
 use crate::FlowconfigFlags;
 use crate::JsonFlags;
 use crate::OffsetStyle;
@@ -175,7 +180,7 @@ impl ClapCommand {
             Ok("1" | "true") => "flow".to_string(),
             Ok(_) | Err(_) => exe_name(),
         };
-        let bin_name = if self.name.is_empty() {
+        let bin_name = if self.name.is_empty() || self.name == "default" {
             exe
         } else {
             format!("{exe} {}", self.name)
@@ -337,6 +342,27 @@ pub fn parse_non_negative_i32(s: &str) -> Result<i32, String> {
         return Err(format!("expected a non-negative integer, got {s:?}"));
     }
     Ok(value)
+}
+
+pub fn parse_non_negative_u32(s: &str) -> Result<u32, String> {
+    parse_non_negative_i32(s).map(|v| v as u32)
+}
+
+pub fn format_two_columns(
+    col_width: Option<usize>,
+    indent: usize,
+    rows: &[(String, String)],
+) -> String {
+    let col_width =
+        col_width.unwrap_or_else(|| rows.iter().map(|(left, _)| left.len()).max().unwrap_or(0) + 1);
+    let pad = " ".repeat(indent);
+    rows.iter()
+        .map(|(left, right)| {
+            let spaces = col_width.saturating_sub(left.len()).max(1);
+            format!("{pad}{left}{}{right}", " ".repeat(spaces))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn parse_location_with_optional_filename_for_cmd(
@@ -535,6 +561,120 @@ pub struct NoCgroupFlagArgs {
     /// Don't automatically run this command in a cgroup (if cgroups are available)
     #[arg(long = "no-cgroup")]
     pub no_cgroup: bool,
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct LogFileFlagsArgs {
+    /// Path to log file (default: /tmp/flow/<escaped root path>.log)
+    #[arg(long = "log-file", env = "FLOW_LOG_FILE")]
+    pub log_file: Option<String>,
+
+    /// Path to log file (default: /tmp/flow/<escaped root path>.monitor_log)
+    #[arg(long = "monitor-log-file", env = "FLOW_MONITOR_LOG_FILE")]
+    pub monitor_log_file: Option<String>,
+}
+
+impl LogFileFlagsArgs {
+    pub fn into_log_files(self) -> (Option<String>, Option<String>) {
+        fn normalize(log_file: String) -> String {
+            let path = Path::new(&log_file);
+            let dirname = path.parent().unwrap_or(Path::new("."));
+            let basename = path.file_name().unwrap_or_default();
+            dirname.join(basename).to_string_lossy().to_string()
+        }
+        (
+            self.log_file.map(normalize),
+            self.monitor_log_file.map(normalize),
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FileWatcherArg {
+    #[value(name = "none")]
+    None,
+    #[value(name = "dfind")]
+    Dfind,
+    #[value(name = "watchman")]
+    Watchman,
+    #[value(name = "edenfs")]
+    Edenfs,
+}
+
+impl From<FileWatcherArg> for FileWatcher {
+    fn from(value: FileWatcherArg) -> Self {
+        match value {
+            FileWatcherArg::None => FileWatcher::NoFileWatcher,
+            FileWatcherArg::Dfind => FileWatcher::DFind,
+            FileWatcherArg::Watchman => FileWatcher::Watchman,
+            FileWatcherArg::Edenfs => FileWatcher::EdenFS,
+        }
+    }
+}
+
+#[derive(Args, Clone, Debug, Default)]
+pub struct FileWatcherFlagsArgs {
+    /// Which file watcher Flow should use (none, dfind, watchman, edenfs). Flow will ignore file system events if this is set to none. (default: dfind)
+    #[arg(long = "file-watcher", value_enum)]
+    pub file_watcher: Option<FileWatcherArg>,
+
+    /// Enable debug logging for the file watcher. This is very noisy
+    #[arg(
+        long = "file-watcher-debug",
+        env = "FLOW_FILE_WATCHER_DEBUG",
+        action = ArgAction::SetTrue,
+        value_parser = parse_env_truthy
+    )]
+    pub file_watcher_debug: bool,
+
+    /// Maximum time to wait for the file watcher to initialize, in seconds. 0 means no timeout
+    #[arg(
+        long = "file-watcher-timeout",
+        value_parser = parse_non_negative_u32,
+        help = format!(
+            "Maximum time to wait for the file watcher to initialize, in seconds. 0 means no timeout (default: {DEFAULT_FILE_WATCHER_TIMEOUT})"
+        ),
+    )]
+    pub file_watcher_timeout: Option<u32>,
+
+    /// Symbolic commit against which to compute the mergebase used to find changed files.
+    #[arg(
+        long = "file-watcher-mergebase-with",
+        help = format!(
+            "Symbolic commit against which to compute the mergebase used to find changed files. (default: {DEFAULT_FILE_WATCHER_MERGEBASE_WITH})"
+        ),
+    )]
+    pub file_watcher_mergebase_with: Option<String>,
+
+    /// Maximum time to wait for the file watcher to synchronize, in milliseconds. 0 means no timeout. Currently only used by Watchman.
+    #[arg(long = "file-watcher-sync-timeout", value_parser = parse_non_negative_u32)]
+    pub file_watcher_sync_timeout: Option<u32>,
+}
+
+impl FileWatcherFlagsArgs {
+    pub fn into_file_watcher_flags(self) -> FileWatcherFlags {
+        FileWatcherFlags {
+            file_watcher: self.file_watcher.map(Into::into),
+            file_watcher_debug: self.file_watcher_debug,
+            file_watcher_timeout: self.file_watcher_timeout,
+            file_watcher_mergebase_with: self.file_watcher_mergebase_with,
+            file_watcher_sync_timeout: self.file_watcher_sync_timeout,
+        }
+    }
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct NoRestartFlagArgs {
+    /// If the server dies, do not try and restart it; just exit
+    #[arg(long = "no-auto-restart")]
+    pub no_restart: bool,
+}
+
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct CoverageFlagArgs {
+    /// Compute expression coverage for `flow batch-coverage`
+    #[arg(long)]
+    pub coverage: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]

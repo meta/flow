@@ -74,7 +74,10 @@ fn main(args: Args) {
     let current = args.current.unwrap_or(0);
     let rest = args.argv;
     let legacy_commands = crate::all_commands();
-    let clap_commands = crate::clap_commands();
+    let mut clap_commands = crate::clap_commands();
+    clap_commands.push(crate::status_command::default_command(
+        crate::default_command_info(),
+    ));
 
     if current <= 1 {
         let names = clap_commands
@@ -109,7 +112,6 @@ pub(crate) fn command() -> ClapCommand {
 #[cfg(test)]
 mod tests {
     use super::get_completion;
-    use super::legacy_completion_flags;
 
     #[test]
     fn completes_flags_and_arguments_for_clap_and_legacy_commands() {
@@ -160,8 +162,7 @@ mod tests {
         );
         assert_eq!(file_completion, "FILE");
 
-        // Legacy commands also remain completable during incremental migration.
-        let status_flags = legacy_completion_flags(&crate::status_command::status_command());
+        let status_flags = crate::status_command::status_command().completion_flags();
         let status_list = get_completion(
             &status_flags,
             2,

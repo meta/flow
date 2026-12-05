@@ -244,27 +244,12 @@ pub(crate) fn check_entry_point() {
     flow_daemon::check_entry_point();
 }
 
-fn explicit_commands() -> Vec<flow_command_spec::Command> {
-    vec![server_command::command(), start_command::command()]
-}
-
 fn registered_commands() -> Vec<flow_command_spec::Command> {
-    let explicit = explicit_commands();
-    let extra = extra_commands::extra_commands();
-    let mut commands = Vec::with_capacity(explicit.len() + extra.len());
-    commands.extend(explicit);
-    commands.extend(extra);
-    commands
+    extra_commands::extra_commands()
 }
 
 fn all_commands() -> Vec<flow_command_spec::Command> {
-    let registered = registered_commands();
-    let mut commands = Vec::with_capacity(registered.len() + 3);
-    commands.push(status_command::default_command(default_command_info()));
-    commands.push(status_command::check_command());
-    commands.push(status_command::status_command());
-    commands.extend(registered);
-    commands
+    registered_commands()
 }
 
 fn clap_commands() -> Vec<ClapCommand> {
@@ -296,7 +281,11 @@ fn clap_commands() -> Vec<ClapCommand> {
         lsp_command::command(),
         query_command::command(),
         save_state_command::command(),
+        server_command::command(),
         shell_complete_command::command(),
+        start_command::command(),
+        status_command::check_command(),
+        status_command::status_command(),
         stop_command::command(),
         type_at_pos_command::command(),
         type_of_name_command::command(),
@@ -358,6 +347,14 @@ fn flow_shell_main() {
 
     if let Some((subcmd, rest)) = arguments.split_first() {
         let subcmd = subcmd.to_ascii_lowercase();
+        if subcmd == "default" {
+            let default_command = status_command::default_command(default_command_info());
+            flow_event_logger::set_command(Some(default_command.name().to_string()));
+            let init_id = flow_common_utils::random_id::short_string();
+            flow_event_logger::init_flow_command(&init_id);
+            default_command.run(rest);
+            return;
+        }
         if let Some(command) = find_clap_command(&subcmd) {
             flow_event_logger::set_command(Some(command.name().to_string()));
             let init_id = flow_common_utils::random_id::short_string();
@@ -365,24 +362,20 @@ fn flow_shell_main() {
             command.run(rest);
             return;
         }
+        if let Some(command) = find_command(&subcmd) {
+            flow_event_logger::set_command(Some(command.name().to_string()));
+            let init_id = flow_common_utils::random_id::short_string();
+            flow_event_logger::init_flow_command(&init_id);
+            flow_command_utils::run_command(&command, rest);
+            return;
+        }
     }
 
     let default_command = status_command::default_command(default_command_info());
-    let (command, argv) = match arguments.split_first() {
-        None => (default_command, vec![]),
-        Some((subcmd, rest)) => {
-            let subcmd = subcmd.to_ascii_lowercase();
-            match find_command(&subcmd) {
-                Some(command) => (command, rest.to_vec()),
-                None => (default_command, arguments),
-            }
-        }
-    };
-    let command_string = command.name().to_string();
-    flow_event_logger::set_command(Some(command_string));
+    flow_event_logger::set_command(Some(default_command.name().to_string()));
     let init_id = flow_common_utils::random_id::short_string();
     flow_event_logger::init_flow_command(&init_id);
-    flow_command_utils::run_command(&command, &argv);
+    default_command.run(&arguments);
 }
 
 pub fn main() {
@@ -431,16 +424,12 @@ pub fn main() {
 }
 
 fn default_command_info() -> Vec<status_command::CommandInfo> {
-    let mut commands = Vec::with_capacity(registered_commands().len() + 2);
-    commands.push(status_command::check_command());
-    commands.push(status_command::status_command());
-    commands.extend(registered_commands());
-    let mut info: Vec<status_command::CommandInfo> = commands
+    let mut info: Vec<status_command::CommandInfo> = registered_commands()
         .into_iter()
         .filter_map(|command| {
             let name = command.name().to_string();
             let doc = command.doc().to_string();
-            let visibility = command.visibility();
+            let visibility = command.visibility().into();
             if name.is_empty() {
                 None
             } else {
@@ -460,9 +449,24 @@ fn default_command_info() -> Vec<status_command::CommandInfo> {
             Some(status_command::CommandInfo {
                 name,
                 doc: command.doc().to_string(),
-                visibility: command.visibility().into(),
+                visibility: command.visibility(),
             })
         }
     }));
     info
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_clap_commands_pass_debug_assert() {
+        for command in clap_commands() {
+            command.build_command().debug_assert();
+        }
+        status_command::default_command(default_command_info())
+            .build_command()
+            .debug_assert();
+    }
 }
