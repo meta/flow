@@ -1516,7 +1516,9 @@ fn has_shallow_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                 .any(|(_, _, t, _)| resolves_to_any(cx, t)),
             DefTInner::ObjT(obj) => {
                 let dict_any = match &obj.flags.obj_kind {
-                    ObjKind::Indexed(dict) => resolves_to_any(cx, &dict.value),
+                    ObjKind::Indexed(dicts) => {
+                        dicts.iter().any(|dict| resolves_to_any(cx, &dict.value))
+                    }
                     _ => false,
                 };
                 dict_any

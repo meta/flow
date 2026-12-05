@@ -76,7 +76,7 @@ pub fn empty<C: ConfigTypes>(
             setters: BTreeMap::new(),
             calls: Vec::new(),
             constructs: Vec::new(),
-            dict: None,
+            dicts: Vec::new(),
             abstract_members: std::collections::BTreeSet::new(),
             override_members: BTreeMap::new(),
         }
@@ -408,14 +408,14 @@ pub fn add_indexer<C: ConfigTypes>(static_: bool, dict: DictType, x: &mut class_
     map_sig(
         static_,
         |s| {
-            s.dict = Some(dict);
+            s.dicts.push(dict);
         },
         x,
     );
 }
 
 pub fn has_indexer<C: ConfigTypes>(static_: bool, x: &class_types::Class<C>) -> bool {
-    with_sig(static_, |s| s.dict.is_some(), x)
+    with_sig(static_, |s| !s.dicts.is_empty(), x)
 }
 
 pub fn add_name_field<C: ConfigTypes>(x: &mut class_types::Class<C>) {
@@ -1180,7 +1180,7 @@ fn insttype<'a, C: crate::func_params_intf::Config>(
         initialized_fields,
         initialized_static_fields,
         inst_kind: inst_kind.unwrap_or_else(|| get_inst_kind(s)),
-        inst_dict: s.instance.dict.clone(),
+        inst_dicts: s.instance.dicts.clone().into(),
         class_private_fields: fields_to_prop_map(cx, &s.instance.private_fields),
         class_private_static_fields: fields_to_prop_map(cx, &s.static_.private_fields),
         class_private_methods: methods_to_prop_map(

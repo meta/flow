@@ -6666,7 +6666,20 @@ pub enum PropRef {
 pub enum ObjKind {
     Exact,
     Inexact,
-    Indexed(DictType),
+    Indexed(Rc<Vec1<DictType>>),
+}
+
+impl ObjKind {
+    pub fn indexed(dict: DictType) -> Self {
+        Self::Indexed(Rc::new(Vec1::new(dict)))
+    }
+
+    pub fn from_dicts(dicts: Vec<DictType>, otherwise: Self) -> Self {
+        match Vec1::try_from_vec(dicts) {
+            Ok(ds) => Self::Indexed(Rc::new(ds)),
+            Err(_) => otherwise,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -6675,7 +6688,7 @@ pub struct Flags {
     pub obj_kind: ObjKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DictType {
     pub dict_name: Option<FlowSmolStr>,
     pub key: Type,
@@ -6917,7 +6930,7 @@ pub struct InstTypeInner {
     pub initialized_fields: FlowOrdSet<Name>,
     pub initialized_static_fields: FlowOrdSet<Name>,
     pub inst_kind: InstanceKind,
-    pub inst_dict: object::Dict,
+    pub inst_dicts: object::Dicts,
     pub class_private_fields: properties::Id,
     pub class_private_static_fields: properties::Id,
     pub class_private_methods: properties::Id,
@@ -9982,7 +9995,7 @@ pub mod object {
         pub exact_object_type: bool,
     }
 
-    pub type Dict = Option<DictType>;
+    pub type Dicts = Rc<[DictType]>;
 
     pub mod spread {
         use super::*;
@@ -9995,7 +10008,7 @@ pub mod object {
             pub reason: Reason,
             pub prop_map: properties::PropertiesMap,
             pub generics: GenericSpreadId,
-            pub dict: Dict,
+            pub dicts: Dicts,
             pub reachable_targs: Rc<[(Type, Polarity)]>,
         }
 
@@ -13959,7 +13972,7 @@ mod tests {
         assert_eq!(size_of::<super::VirtualFrameUseOp<flow_aloc::ALoc>>(), 24);
         assert_eq!(size_of::<super::PredicateInner>(), 32);
         assert_eq!(size_of::<super::ArrType>(), 16);
-        assert_eq!(size_of::<super::ObjKind>(), 32);
+        assert_eq!(size_of::<super::ObjKind>(), 16);
         assert_eq!(size_of::<super::Destructor>(), 24);
         assert_eq!(size_of::<super::UnresolvedParam>(), 16);
         assert_eq!(size_of::<super::ResolvedParam>(), 16);

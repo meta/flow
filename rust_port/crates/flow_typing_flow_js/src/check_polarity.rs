@@ -490,7 +490,7 @@ fn check_polarity_impl<'cx>(
                     initialized_fields: _,
                     initialized_static_fields: _,
                     inst_kind: _,
-                    inst_dict,
+                    inst_dicts,
                     class_private_fields,
                     class_private_static_fields: _,
                     class_private_methods,
@@ -554,7 +554,7 @@ fn check_polarity_impl<'cx>(
                 if let Some(construct_t) = construct_t {
                     check_polarity_call(cx, env, trace, seen, tparams, polarity, *construct_t)?;
                 }
-                if let Some(inst_dict) = inst_dict {
+                for inst_dict in inst_dicts.iter() {
                     check_polarity_dict(
                         cx,
                         env,
@@ -695,17 +695,19 @@ fn check_polarity_impl<'cx>(
                     *strictness_kind,
                     props_tmap.dupe(),
                 )?;
-                if let ObjKind::Indexed(ref dict) = flags.obj_kind {
-                    check_polarity_dict(
-                        cx,
-                        env,
-                        trace,
-                        seen,
-                        tparams,
-                        polarity,
-                        *strictness_kind,
-                        dict,
-                    )?;
+                if let ObjKind::Indexed(ref dicts) = flags.obj_kind {
+                    for dict in dicts.iter() {
+                        check_polarity_dict(
+                            cx,
+                            env,
+                            trace,
+                            seen,
+                            tparams,
+                            polarity,
+                            *strictness_kind,
+                            dict,
+                        )?;
+                    }
                 }
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, proto_t)?;
                 if let Some(call_t) = call_t {

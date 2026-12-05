@@ -4867,7 +4867,7 @@ fn convert_object<'a>(
         };
         let call_id = call.map(|c| cx.make_call_prop(c));
         let obj_kind = match dict {
-            Some(d) => ObjKind::Indexed(d),
+            Some(d) => ObjKind::indexed(d),
             None => {
                 if exact {
                     ObjKind::Exact
@@ -5769,7 +5769,7 @@ fn convert_object<'a>(
                         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                             reason: reason.dupe(),
                             prop_map: pmap.dupe(),
-                            dict: dict.clone(),
+                            dicts: dict.iter().map(Dupe::dupe).collect::<Vec<_>>().into(),
                             generics: flow_typing_generics::spread_empty(),
                             reachable_targs: Rc::from([]),
                         }),
@@ -5811,7 +5811,7 @@ fn convert_object<'a>(
                         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                             reason: reason.dupe(),
                             prop_map: head_pmap.dupe(),
-                            dict: head_dict.clone(),
+                            dicts: head_dict.iter().map(Dupe::dupe).collect::<Vec<_>>().into(),
                             generics: flow_typing_generics::spread_empty(),
                             reachable_targs: Rc::from([]),
                         });

@@ -630,12 +630,18 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
                 let obj_kind_str = match &obj.flags.obj_kind {
                     ObjKind::Exact => "Exact".to_string(),
                     ObjKind::Inexact => "Inexact".to_string(),
-                    ObjKind::Indexed(d) => {
-                        format!(
-                            "Indexed {{[{}]: {}}}",
-                            dump_t_(depth, tvars, cx, &d.key),
-                            dump_t_(depth, tvars, cx, &d.value)
-                        )
+                    ObjKind::Indexed(dicts) => {
+                        let ds: Vec<String> = dicts
+                            .iter()
+                            .map(|d| {
+                                format!(
+                                    "[{}]: {}",
+                                    dump_t_(depth, tvars, cx, &d.key),
+                                    dump_t_(depth, tvars, cx, &d.value)
+                                )
+                            })
+                            .collect();
+                        format!("Indexed {{{}}}", ds.join(", "))
                     }
                 };
                 let extra = format!("{}, {}", obj.props_tmap.debug_string(), obj_kind_str);
@@ -1055,13 +1061,15 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let slice = |s: &type_::object::Slice| -> String {
         let mut xs: Vec<String> = Vec::new();
         match &s.flags.obj_kind {
-            ObjKind::Indexed(d) => {
-                let variance = match d.dict_polarity {
-                    Polarity::Positive => "readonly ",
-                    Polarity::Negative => "writeonly ",
-                    Polarity::Neutral => "",
-                };
-                xs.push(format!("{}[]", variance));
+            ObjKind::Indexed(dicts) => {
+                for d in dicts.iter() {
+                    let variance = match d.dict_polarity {
+                        Polarity::Positive => "readonly ",
+                        Polarity::Negative => "writeonly ",
+                        Polarity::Neutral => "",
+                    };
+                    xs.push(format!("{}[]", variance));
+                }
             }
             ObjKind::Exact | ObjKind::Inexact => {}
         }
@@ -1079,7 +1087,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
 
     let operand_slice = |reason: &Reason,
                          prop_map: &type_::properties::PropertiesMap,
-                         dict: &type_::object::Dict|
+                         dicts: &type_::object::Dicts|
      -> String {
         use type_::property::first_loc;
         use type_::property::read_t;
@@ -1100,10 +1108,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 _ => None,
             })
             .collect();
-        let obj_kind = match dict {
-            None => ObjKind::Exact,
-            Some(d) => ObjKind::Indexed(d.clone()),
-        };
+        let obj_kind = ObjKind::from_dicts(dicts.to_vec(), ObjKind::Exact);
         let flags = type_::Flags {
             obj_kind,
             react_dro: None,
@@ -1173,7 +1178,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         let acc_element = |elem: &type_::object::spread::AccElement| -> String {
             match elem {
                 type_::object::spread::AccElement::InlineSlice(os) => {
-                    operand_slice(&os.reason, &os.prop_map, &os.dict)
+                    operand_slice(&os.reason, &os.prop_map, &os.dicts)
                 }
                 type_::object::spread::AccElement::ResolvedSlice(xs) => resolved(xs),
             }
@@ -1194,7 +1199,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 |tvars: &mut BTreeSet<i32>, op: &type_::object::spread::Operand| -> String {
                     match op {
                         type_::object::spread::Operand::Slice(os) => {
-                            operand_slice(&os.reason, &os.prop_map, &os.dict)
+                            operand_slice(&os.reason, &os.prop_map, &os.dicts)
                         }
                         type_::object::spread::Operand::Type(t) => kid(tvars, t),
                     }

@@ -4204,7 +4204,6 @@ pub fn obj_key_mirror<'cx>(
     use flow_typing_type::type_::DefT;
     use flow_typing_type::type_::FieldData;
     use flow_typing_type::type_::Flags;
-    use flow_typing_type::type_::ObjKind;
     use flow_typing_type::type_::ObjType;
     use flow_typing_type::type_::Property;
     use flow_typing_type::type_::PropertyInner;
@@ -4257,15 +4256,15 @@ pub fn obj_key_mirror<'cx>(
         }
     }
     let props_tmap = cx.generate_property_map(new_props.into());
-    let obj_kind = match &o.flags.obj_kind {
-        ObjKind::Indexed(dict) => ObjKind::Indexed(flow_typing_type::type_::DictType {
+    let obj_kind = crate::obj_type::map_dicts(
+        |dict| flow_typing_type::type_::DictType {
             dict_name: dict.dict_name.dupe(),
             key: dict.key.dupe(),
             value: dict.key.dupe(),
             dict_polarity: dict.dict_polarity,
-        }),
-        other => other.clone(),
-    };
+        },
+        o.flags.obj_kind.clone(),
+    );
     let flags = Flags {
         obj_kind,
         react_dro: o.flags.react_dro.clone(),
@@ -6192,7 +6191,7 @@ pub mod import_module_ns_t_kit {
             .map(|(name, ns)| (name.dupe(), named_symbol_to_field(ns)))
             .collect();
         let obj_kind = if exports.has_every_named_export {
-            ObjKind::Indexed(DictType {
+            ObjKind::indexed(DictType {
                 key: str_module_t::why(reason.dupe()),
                 value: Type::new(TypeInner::AnyT(reason.dupe(), AnySource::Untyped)),
                 dict_name: None,
@@ -8564,7 +8563,7 @@ pub mod get_prop_t_kit {
         inst: &'a InstType,
         propref: &PropRef,
     ) -> Option<&'a DictType> {
-        let dict = inst.inst_dict.as_ref()?;
+        let dict = inst.inst_dicts.first()?;
         if let PropRef::Named {
             name: Name::Str(name),
             ..
@@ -9052,7 +9051,7 @@ pub mod get_prop_t_kit {
                 t
             }
         };
-        let dict_t = obj_type::get_dict_opt(&o.flags.obj_kind);
+        let dict_t = obj_type::get_dicts(&o.flags.obj_kind).first();
         match (propref, &named_prop, dict_t) {
             (_, Some(prop), _) => {
                 // Property exists on this property map
@@ -9762,11 +9761,7 @@ fn append_key_sources(mut left: KeySources, right: KeySources) -> KeySources {
 }
 
 fn instance_own_key_sources(inst: &InstType) -> KeySources {
-    let dict_keys = inst
-        .inst_dict
-        .as_ref()
-        .map(|dict| vec![dict.key.dupe()])
-        .unwrap_or_default();
+    let dict_keys = inst.inst_dicts.iter().map(|dict| dict.key.dupe()).collect();
     (vec![inst.own_props.dupe()], dict_keys)
 }
 
@@ -9881,9 +9876,10 @@ pub fn key_sources_of_instance_t<'cx, E>(
 }
 
 fn obj_own_key_sources(obj: &ObjType) -> KeySources {
-    let dict_keys = crate::obj_type::get_dict_opt(&obj.flags.obj_kind)
-        .map(|dict| vec![dict.key.dupe()])
-        .unwrap_or_default();
+    let dict_keys = crate::obj_type::get_dicts(&obj.flags.obj_kind)
+        .iter()
+        .map(|dict| dict.key.dupe())
+        .collect();
     (vec![obj.props_tmap.dupe()], dict_keys)
 }
 
@@ -10087,7 +10083,6 @@ pub fn get_values_type_of_obj_t<'cx>(
     o: &flow_typing_type::type_::ObjType,
     reason: Reason,
 ) -> Type {
-    use flow_typing_type::type_::ObjKind;
     use flow_typing_type::type_::property;
     use flow_typing_type::type_util::union_of_ts;
     use flow_typing_visitors::type_mapper::union_flatten;
@@ -10104,8 +10099,8 @@ pub fn get_values_type_of_obj_t<'cx>(
             ts.push(t);
         }
     }
-    // If the object has a dictionary value then add that to our types.
-    if let ObjKind::Indexed(dict) = &flags.obj_kind {
+    // If the object has dictionary values then add them to our types.
+    for dict in crate::obj_type::get_dicts(&flags.obj_kind) {
         ts.push(dict.value.dupe());
     }
     // Create a union type from all our selected types.
@@ -10116,7 +10111,7 @@ pub fn get_values_type_of_obj_t<'cx>(
 pub fn get_values_type_of_instance_t<'cx>(
     cx: &mut Context<'cx>,
     own_props: flow_typing_type::type_::properties::Id,
-    dict: Option<&flow_typing_type::type_::DictType>,
+    dicts: &[flow_typing_type::type_::DictType],
     reason: Reason,
 ) -> Type {
     use flow_common::polarity::Polarity;
@@ -10133,7 +10128,7 @@ pub fn get_values_type_of_instance_t<'cx>(
             ts.push(t);
         }
     }
-    if let Some(d) = dict {
+    for d in dicts {
         if Polarity::compat(d.dict_polarity, Polarity::Positive) {
             ts.push(d.value.dupe());
         }

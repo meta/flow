@@ -121,10 +121,7 @@ pub fn mk_object_type<'cx>(
     };
     let t = match interface {
         Some((static_, inst)) => {
-            let inst_dict = match &flags.obj_kind {
-                ObjKind::Indexed(dict) => Some(dict.clone()),
-                _ => None,
-            };
+            let inst_dicts: Rc<[_]> = obj_type::get_dicts(&flags.obj_kind).into();
             // The slice of an interface or of a TypeScript class already includes its proto props.
             let proto_props = match inst.inst_kind {
                 InstanceKind::InterfaceKind { .. } => {
@@ -138,7 +135,7 @@ pub fn mk_object_type<'cx>(
             let inst = InstType::new(InstTypeInner {
                 own_props: id,
                 proto_props,
-                inst_dict,
+                inst_dicts,
                 class_id: flow_aloc::ALocId::none(),
                 inst_kind: InstanceKind::InterfaceKind {
                     inline: true,
@@ -473,11 +470,11 @@ pub fn object_slice<'cx>(
         .iter()
         .map(|(name, prop)| (name.dupe(), read_prop(r, flags, name, prop)))
         .collect();
-    let obj_kind = obj_type::map_dict(
+    let obj_kind = obj_type::map_dicts(
         |dict| DictType {
             dict_name: None,
             key: dict.key.dupe(),
-            value: read_dict(r, &dict),
+            value: read_dict(r, dict),
             dict_polarity: dict_polarity_override.unwrap_or(dict.dict_polarity),
         },
         flags.obj_kind.clone(),
@@ -630,8 +627,8 @@ fn spread2<'cx>(
     let exact2 = obj_type::is_exact(&flags2.obj_kind);
     let allow_inexact1 = allow_inexact || strictness_kind1.is_typescript_loose();
     let allow_inexact2 = allow_inexact || strictness_kind2.is_typescript_loose();
-    let dict1 = obj_type::get_dict_opt(&flags1.obj_kind);
-    let dict2 = obj_type::get_dict_opt(&flags2.obj_kind);
+    let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
+    let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
     let dict = match (dict1, dict2) {
         (None, Some(d2)) if *inline2 => Ok(Some(d2.clone())),
         (None, Some(d2)) if props1.is_empty() && exact1 => Ok(Some(d2.clone())),
@@ -760,7 +757,7 @@ fn spread2<'cx>(
                             if !allow_inexact1
                                 || (matches!(kind, ObjKind::Indexed(_)) && !allow_inexact) =>
                         {
-                            let error_kind = if obj_type::get_dict_opt(&flags1.obj_kind).is_some() {
+                            let error_kind = if obj_type::is_indexed(&flags1.obj_kind) {
                                 intermediate_error_types::ExactnessErrorKind::UnexpectedIndexer
                             } else {
                                 intermediate_error_types::ExactnessErrorKind::UnexpectedInexact
@@ -794,7 +791,7 @@ fn spread2<'cx>(
         Ok(result.into())
     };
     let obj_kind = match &dict {
-        Some(d) => ObjKind::Indexed(d.clone()),
+        Some(d) => ObjKind::indexed(d.dupe()),
         None => {
             if obj_type::is_exact(&flags1.obj_kind) && obj_type::is_exact(&flags2.obj_kind) {
                 ObjKind::Exact
@@ -875,10 +872,8 @@ pub fn spread<'cx>(
                     Vec1::try_from_vec(items).unwrap()
                 }
                 object::spread::AccElement::InlineSlice(inline) => {
-                    let obj_kind = match &inline.dict {
-                        Some(d) => ObjKind::Indexed(d.clone()),
-                        None => ObjKind::Exact,
-                    };
+                    let obj_kind =
+                        obj_type::obj_kind_from_dicts(inline.dicts.to_vec(), ObjKind::Exact);
                     let flags = Flags {
                         obj_kind,
                         react_dro: None,
@@ -973,13 +968,15 @@ pub fn spread_mk_object<'cx>(
         }
     };
     let as_const = sealed == object::spread::SealType::AsConst;
-    let dict = obj_type::get_dict_opt(&flags.obj_kind).map(|d| DictType {
-        dict_polarity: Polarity::apply_const(as_const, d.dict_polarity),
-        ..d.clone()
-    });
-    let obj_kind = match (exact, &dict) {
-        (_, Some(d)) => ObjKind::Indexed(d.clone()),
-        (true, _) => ObjKind::Exact,
+    let obj_kind = match &flags.obj_kind {
+        ObjKind::Indexed(_) => obj_type::map_dicts(
+            |d| DictType {
+                dict_polarity: Polarity::apply_const(as_const, d.dict_polarity),
+                ..d.dupe()
+            },
+            flags.obj_kind.clone(),
+        ),
+        _ if exact => ObjKind::Exact,
         _ => ObjKind::Inexact,
     };
     let frozen_seal = sealed == object::spread::SealType::Frozen;
@@ -1270,7 +1267,7 @@ fn check_config2<'cx>(
     let flags = &slice.flags;
     let generics = slice.generics.clone();
     let reachable_targs = &slice.reachable_targs;
-    let dict = obj_type::get_dict_opt(&flags.obj_kind);
+    let dicts = obj_type::get_dicts(&flags.obj_kind);
     let mut duplicate_props_in_spread: Vec<(ALoc, Name, ALoc)> = vec![];
     // Project any Property into a slice-shape Property (flattening Get/Set/GetSet via
     // read_prop) and then force Positive polarity for Field.
@@ -1294,16 +1291,14 @@ fn check_config2<'cx>(
             }
         }
     }
-    let obj_kind = match dict {
-        Some(d) => ObjKind::Indexed(d.clone()),
-        None => {
-            if obj_type::is_exact(&flags.obj_kind) {
-                ObjKind::Exact
-            } else {
-                ObjKind::Inexact
-            }
-        }
-    };
+    let obj_kind = obj_type::obj_kind_from_dicts(
+        dicts.to_vec(),
+        if obj_type::is_exact(&flags.obj_kind) {
+            ObjKind::Exact
+        } else {
+            ObjKind::Inexact
+        },
+    );
     let flags = Flags {
         obj_kind,
         react_dro: flags.react_dro.clone(),
@@ -1479,8 +1474,8 @@ pub fn object_rest_with_env<'cx, A>(
                     exact_object_type: _,
                 }: &object::Slice|
      -> Result<Type, FlowJsException> {
-        let dict1 = obj_type::get_dict_opt(&flags1.obj_kind);
-        let dict2 = obj_type::get_dict_opt(&flags2.obj_kind);
+        let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
+        let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
         let mut props = properties::PropertiesMap::new();
         for (k, p1, p2) in props1.iter_union(props2) {
             let gp1 = get_prop(r1, p1, dict1);
@@ -1536,7 +1531,7 @@ pub fn object_rest_with_env<'cx, A>(
         };
         let obj_kind = match (&flags1.obj_kind, &dict, merge_mode) {
             (ObjKind::Exact, _, _) => ObjKind::Exact,
-            (ObjKind::Indexed(_), Some(d), _) => ObjKind::Indexed(d.clone()),
+            (ObjKind::Indexed(_), Some(d), _) => ObjKind::indexed(d.dupe()),
             (ObjKind::Inexact, _, object::rest::MergeMode::Omit) => ObjKind::Exact,
             _ => ObjKind::Inexact,
         };
@@ -1735,10 +1730,10 @@ pub fn object_read_only<'cx>(
      -> Type {
         let props_map = props.ident_map(|p| property::with_polarity(p, polarity));
         let flags = Flags {
-            obj_kind: obj_type::map_dict(
-                |mut dict| {
-                    dict.dict_polarity = polarity;
-                    dict
+            obj_kind: obj_type::map_dicts(
+                |dict| DictType {
+                    dict_polarity: polarity,
+                    ..dict.dupe()
                 },
                 flags.obj_kind.clone(),
             ),
@@ -2001,8 +1996,8 @@ fn intersect_slice_contents<'cx>(
     object::GenericSpreadId,
     Rc<[(Type, Polarity)]>,
 ) {
-    let dict1 = obj_type::get_dict_opt(&flags1.obj_kind);
-    let dict2 = obj_type::get_dict_opt(&flags2.obj_kind);
+    let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
+    let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
     let (other_dict1, other_dict2) = if policy.indexer_types_other_props() {
         (dict1, dict2)
     } else {
@@ -2080,8 +2075,8 @@ fn intersect_slice_contents<'cx>(
         (Some(d), None) | (None, Some(d)) => Some(d.clone()),
         (None, None) => None,
     };
-    let obj_kind = obj_type::obj_kind_from_optional_dict(
-        dict,
+    let obj_kind = obj_type::obj_kind_from_dicts(
+        dict.into_iter().collect(),
         // TODO(jmbrown): Audit this condition. Should this be a conjunction?
         if obj_type::is_exact(&flags1.obj_kind) || obj_type::is_exact(&flags2.obj_kind) {
             ObjKind::Exact
@@ -2229,11 +2224,13 @@ pub fn interface_slice<'cx>(
     generics: object::GenericSpreadId,
 ) -> object::Slice {
     let strictness_kind = inst.strictness_kind;
-    let obj_kind = match (&inst.inst_kind, &inst.inst_dict) {
-        (_, Some(dict)) => ObjKind::Indexed(dict.clone()),
-        (InstanceKind::RecordKind { .. }, _) => ObjKind::Exact,
-        _ => ObjKind::Inexact,
-    };
+    let obj_kind = obj_type::obj_kind_from_dicts(
+        inst.inst_dicts.to_vec(),
+        match &inst.inst_kind {
+            InstanceKind::RecordKind { .. } => ObjKind::Exact,
+            _ => ObjKind::Inexact,
+        },
+    );
     let flags = Flags {
         obj_kind,
         react_dro: None,
@@ -2749,7 +2746,7 @@ fn resolve_with_env<'cx, A>(
                     }
                     _ => {
                         let flags = Flags {
-                            obj_kind: ObjKind::Indexed(DictType {
+                            obj_kind: ObjKind::indexed(DictType {
                                 dict_name: None,
                                 key: str_module_t::make(r.dupe()),
                                 value: t.dupe(),
@@ -3764,15 +3761,16 @@ pub fn map_object<'cx>(
     let obj_kind = match name_remap {
         None => match (selected_keys, &flags.obj_kind) {
             (Some((_, indexers)), _) if indexers.is_empty() => ObjKind::Exact,
-            (Some((_, xs)), ObjKind::Indexed(dict_t)) => {
+            (Some((_, xs)), ObjKind::Indexed(dicts)) => {
+                let dict_t = dicts.first();
                 let dict_key = type_util::union_of_ts(reason.dupe(), xs.clone(), None);
                 let dict_t_prime = DictType {
                     key: dict_key,
                     value: mk_dict_value_type(cx, dict_t.key.dupe())?,
                     dict_polarity: mk_variance(variance, dict_t.dict_polarity),
-                    ..dict_t.clone()
+                    ..dict_t.dupe()
                 };
-                ObjKind::Indexed(dict_t_prime)
+                ObjKind::indexed(dict_t_prime)
             }
             (Some((_, xs)), _) => {
                 let key = type_util::union_of_ts(reason.dupe(), xs.clone(), None);
@@ -3782,15 +3780,16 @@ pub fn map_object<'cx>(
                     value: any_t::why(AnySource::AnyError(None), reason.dupe()),
                     dict_polarity: Polarity::Neutral,
                 };
-                ObjKind::Indexed(dict)
+                ObjKind::indexed(dict)
             }
-            (None, ObjKind::Indexed(dict_t)) => {
+            (None, ObjKind::Indexed(dicts)) => {
+                let dict_t = dicts.first();
                 let dict_t_prime = DictType {
                     value: mk_dict_value_type(cx, dict_t.key.dupe())?,
                     dict_polarity: mk_variance(variance, dict_t.dict_polarity),
-                    ..dict_t.clone()
+                    ..dict_t.dupe()
                 };
-                ObjKind::Indexed(dict_t_prime)
+                ObjKind::indexed(dict_t_prime)
             }
             (None, _) => flags.obj_kind.clone(),
         },
@@ -3828,17 +3827,19 @@ pub fn map_object<'cx>(
                 (
                     Some(SourceIndexerRemap::KeepSourceIndexerKey(new_key)),
                     xs,
-                    ObjKind::Indexed(dict_t),
+                    ObjKind::Indexed(dicts),
                 ) => {
+                    let dict_t = dicts.first();
                     let value = mk_dict_value_type(cx, dict_t.key.dupe())?;
                     let pol = mk_variance(variance, dict_t.dict_polarity);
                     let mut keys = vec![new_key.dupe()];
                     keys.extend(xs.iter().duped());
                     (keys, Some(value), Some(pol))
                 }
-                (None, xs, ObjKind::Indexed(dict_t)) if !xs.is_empty() => {
+                (None, xs, ObjKind::Indexed(dicts)) if !xs.is_empty() => {
                     /* Selected_keys.xs entries with source dict — value comes from source dict_t.key,
                      * matching the legacy `(Some((_, xs)), ObjKind::Indexed(dict_t))` arm. */
+                    let dict_t = dicts.first();
                     let value = mk_dict_value_type(cx, dict_t.key.dupe())?;
                     let pol = mk_variance(variance, dict_t.dict_polarity);
                     (xs.iter().duped().collect(), Some(value), Some(pol))
@@ -3887,7 +3888,7 @@ pub fn map_object<'cx>(
                         None => ObjKind::Exact,
                     }
                 }
-                [k] => ObjKind::Indexed(DictType {
+                [k] => ObjKind::indexed(DictType {
                     dict_name: None,
                     key: k.dupe(),
                     value: combined_value(),
@@ -3895,7 +3896,7 @@ pub fn map_object<'cx>(
                 }),
                 _ => {
                     let key = type_util::union_of_ts(reason.dupe(), all_idx_keys.clone(), None);
-                    ObjKind::Indexed(DictType {
+                    ObjKind::indexed(DictType {
                         dict_name: None,
                         key,
                         value: combined_value(),

@@ -1680,12 +1680,12 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         (TypeInner::DefT(_, def_t), OpInner::AnnotGetKeysT(reason_op))
             if let DefTInner::ObjT(obj) = def_t.deref() =>
         {
-            let dict_t = flow_typing_flow_common::obj_type::get_dict_opt(&obj.flags.obj_kind);
+            let dicts = flow_typing_flow_common::obj_type::get_dicts(&obj.flags.obj_kind);
             let props = cx.find_props(obj.props_tmap.dupe());
             // Type-level `keyof` includes `unique symbol` keys.
             let mut keylist =
                 flow_js_utils::keylist_of_props(&FlowJsEnv::entry(), &props, reason_op, true);
-            if let Some(dict) = dict_t {
+            for dict in dicts {
                 keylist.push(elab_dict_key(cx, &seen, reason_op, dict.key.dupe()));
             }
             type_util::union_of_ts(reason_op.dupe(), keylist, None)
@@ -1742,7 +1742,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             flow_js_utils::get_values_type_of_instance_t(
                 cx,
                 inst_t.inst.own_props.dupe(),
-                inst_t.inst.inst_dict.as_ref(),
+                &inst_t.inst.inst_dicts,
                 reason.dupe(),
             )
         }

@@ -399,7 +399,7 @@ fn spread_reversal_rests<'cx>(
     literal: ObjLiteral,
 ) -> Vec<Type> {
     let inline_slice_to_t = |cx: &mut Context<'cx>, s: &object::spread::OperandSlice| -> Type {
-        let obj_kind = obj_type::obj_kind_from_optional_dict(s.dict.clone(), ObjKind::Exact);
+        let obj_kind = obj_type::obj_kind_from_dicts(s.dicts.to_vec(), ObjKind::Exact);
         obj_type::mk_with_proto(
             cx,
             r.dupe(),

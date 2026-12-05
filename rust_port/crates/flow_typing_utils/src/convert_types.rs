@@ -1191,9 +1191,16 @@ fn json_of_obj_kind<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, obj_kind: &Ob
     match obj_kind {
         ObjKind::Exact => json!({"kind": "Exact"}),
         ObjKind::Inexact => json!({"kind": "Inexact"}),
-        ObjKind::Indexed(dicttype) => {
-            json!({"kind": "Indexed", "dicttype": json_of_dicttype(cx, depth, dicttype)})
-        }
+        ObjKind::Indexed(dicts) => match dicts.as_slice() {
+            [dicttype] => {
+                json!({"kind": "Indexed", "dicttype": json_of_dicttype(cx, depth, dicttype)})
+            }
+            ds => {
+                let dicts_json: Vec<Json> =
+                    ds.iter().map(|d| json_of_dicttype(cx, depth, d)).collect();
+                json!({"kind": "Indexed", "dicttypes": dicts_json})
+            }
+        },
     }
 }
 
@@ -1589,9 +1596,10 @@ fn json_of_slice<'cx>(
     depth: i32,
     slice: &object::spread::OperandSlice,
 ) -> Json {
-    let dict_json = match &slice.dict {
-        None => Json::Null,
-        Some(dict) => json_of_dicttype(cx, depth, dict),
+    let dict_json = match slice.dicts.as_ref() {
+        [] => Json::Null,
+        [dict] => json_of_dicttype(cx, depth, dict),
+        ds => Json::Array(ds.iter().map(|d| json_of_dicttype(cx, depth, d)).collect()),
     };
     let reachable_targs_json = Json::Array(
         slice

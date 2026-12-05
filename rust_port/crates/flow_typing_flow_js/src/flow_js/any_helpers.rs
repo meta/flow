@@ -311,7 +311,7 @@ pub(super) fn any_prop_inst<'cx>(
         initialized_fields: _,
         initialized_static_fields: _,
         ref inst_kind,
-        inst_dict: _,
+        inst_dicts: _,
         class_private_fields: _,
         class_private_methods: _,
         class_private_static_fields: _,

@@ -1386,7 +1386,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                 let obj = obj_type::mk_with_proto(
                     cx,
                     reason.dupe(),
-                    ObjKind::Indexed(dict),
+                    ObjKind::indexed(dict),
                     None,
                     None,
                     None,

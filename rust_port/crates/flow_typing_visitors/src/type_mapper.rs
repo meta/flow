@@ -1186,10 +1186,10 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         |a, b| a == b,
         i.inst_construct_t,
     );
-    let inst_dict_prime = option_utils::ident_map(
-        |d| mapper.dict_type(cx, map_cx, d.clone()),
+    let inst_dicts_prime = list_utils::ident_map(
+        |d| mapper.dict_type(cx, map_cx, d.dupe()),
         |a, b| a == b,
-        i.inst_dict.clone(),
+        i.inst_dicts.dupe(),
     );
     let class_private_fields_prime = mapper.props(cx, map_cx, i.class_private_fields.dupe());
     let class_private_static_fields_prime =
@@ -1203,7 +1203,7 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         && proto_props_prime == i.proto_props
         && i.inst_call_t == inst_call_t_prime
         && i.inst_construct_t == inst_construct_t_prime
-        && i.inst_dict == inst_dict_prime
+        && Rc::ptr_eq(&i.inst_dicts, &inst_dicts_prime)
         && class_private_fields_prime == i.class_private_fields
         && class_private_static_fields_prime == i.class_private_static_fields
         && class_private_methods_prime == i.class_private_methods
@@ -1222,7 +1222,7 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             initialized_fields: i.initialized_fields.clone(),
             initialized_static_fields: i.initialized_static_fields.clone(),
             inst_kind: i.inst_kind.clone(),
-            inst_dict: inst_dict_prime,
+            inst_dicts: inst_dicts_prime,
             class_private_fields: class_private_fields_prime,
             class_private_static_fields: class_private_static_fields_prime,
             class_private_methods: class_private_methods_prime,
@@ -1601,10 +1601,10 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
     let prop_map_prime = slice
         .prop_map
         .ident_map(|prop| mapper.prop(cx, map_cx, prop.dupe()));
-    let dict_prime = option_utils::ident_map(
-        |d| mapper.dict_type(cx, map_cx, d.clone()),
+    let dicts_prime = list_utils::ident_map(
+        |d| mapper.dict_type(cx, map_cx, d.dupe()),
         |a, b| a == b,
-        slice.dict.clone(),
+        slice.dicts.dupe(),
     );
     let reachable_targs_prime = list_utils::ident_map(
         |tup| {
@@ -1620,7 +1620,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
         slice.reachable_targs.dupe(),
     );
     if slice.prop_map.ptr_eq(&prop_map_prime)
-        && slice.dict == dict_prime
+        && Rc::ptr_eq(&slice.dicts, &dicts_prime)
         && Rc::ptr_eq(&slice.reachable_targs, &reachable_targs_prime)
     {
         slice
@@ -1628,7 +1628,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
             reason: slice.reason.dupe(),
             prop_map: prop_map_prime,
-            dict: dict_prime,
+            dicts: dicts_prime,
             generics: slice.generics.clone(),
             reachable_targs: reachable_targs_prime,
         })
@@ -1696,14 +1696,21 @@ pub fn obj_flags_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     flags: Flags,
 ) -> Flags {
     match flags.obj_kind {
-        ObjKind::Indexed(ref dict) => {
-            let dict_prime = mapper.dict_type(cx, map_cx, dict.clone());
-            if dict_prime == *dict {
+        ObjKind::Indexed(ref dicts) => {
+            let mut changed = false;
+            let mapped = dicts.mapped_ref(|dict| {
+                let dict_prime = mapper.dict_type(cx, map_cx, dict.dupe());
+                if dict_prime != *dict {
+                    changed = true;
+                }
+                dict_prime
+            });
+            if !changed {
                 flags
             } else {
                 Flags {
                     react_dro: flags.react_dro.clone(),
-                    obj_kind: ObjKind::Indexed(dict_prime),
+                    obj_kind: ObjKind::Indexed(Rc::new(mapped)),
                 }
             }
         }

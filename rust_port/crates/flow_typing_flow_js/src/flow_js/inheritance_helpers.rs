@@ -112,7 +112,7 @@ pub(super) fn inst_type_to_obj_type<'cx>(
     own_props_id: properties::Id,
     proto_props_id: properties::Id,
     call_id: Option<i32>,
-    inst_dict: &Option<DictType>,
+    inst_dicts: &[DictType],
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
     let own_props = cx.find_props(own_props_id);
@@ -126,10 +126,7 @@ pub(super) fn inst_type_to_obj_type<'cx>(
     }
     cx.add_property_map(props_tmap.dupe(), merged);
     // Interfaces with an indexer type are indexed, all others are inexact
-    let obj_kind = match inst_dict {
-        Some(d) => ObjKind::Indexed(d.clone()),
-        None => ObjKind::Inexact,
-    };
+    let obj_kind = obj_type::obj_kind_from_dicts(inst_dicts.to_vec(), ObjKind::Inexact);
     let o = ObjType {
         flags: Flags {
             obj_kind,
@@ -162,12 +159,12 @@ pub(super) fn structural_subtype<'cx>(
     strictness_kind: TypeStrictnessKind,
     lower: &Type,
     upper: &Type,
-    (own_props_id, proto_props_id, call_id, construct_id, inst_dict): (
+    (own_props_id, proto_props_id, call_id, construct_id, inst_dicts): (
         properties::Id,
         properties::Id,
         Option<i32>,
         Option<i32>,
-        &Option<DictType>,
+        &[DictType],
     ),
 ) -> Result<(), FlowJsException> {
     match lower.deref() {
@@ -188,7 +185,7 @@ pub(super) fn structural_subtype<'cx>(
                 own_props_id,
                 proto_props_id,
                 call_id,
-                inst_dict,
+                inst_dicts,
                 strictness_kind,
             );
             let lower = Type::new(TypeInner::DefT(
@@ -223,7 +220,7 @@ pub(super) fn structural_subtype<'cx>(
                     proto_props_id,
                     call_id,
                     construct_id,
-                    inst_dict,
+                    inst_dicts,
                 ),
             )?;
         }
@@ -240,12 +237,12 @@ pub(super) fn inst_structural_subtype<'cx>(
     strictness_kind: TypeStrictnessKind,
     lower: &Type,
     upper: &Type,
-    (own_props_id, proto_props_id, call_id, construct_id, inst_dict): (
+    (own_props_id, proto_props_id, call_id, construct_id, inst_dicts): (
         properties::Id,
         properties::Id,
         Option<i32>,
         Option<i32>,
-        &Option<DictType>,
+        &[DictType],
     ),
 ) -> Result<(), FlowJsException> {
     let lreason = reason_of_t(lower);
@@ -275,7 +272,7 @@ pub(super) fn inst_structural_subtype<'cx>(
             _ => p.dupe(),
         }
     };
-    if let Some(dict) = inst_dict {
+    if let Some(dict) = inst_dicts.first() {
         let ukey = &dict.key;
         let uvalue = &dict.value;
         let upolarity = &dict.dict_polarity;
@@ -353,7 +350,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                     if !seen.insert(inst_t.inst.class_id.dupe()) {
                         continue;
                     }
-                    if !lower_indexer_checked && let Some(l_dict) = &inst_t.inst.inst_dict {
+                    if !lower_indexer_checked && let Some(l_dict) = inst_t.inst.inst_dicts.first() {
                         lower_indexer_checked = true;
                         let lkey = &l_dict.key;
                         let lvalue = &l_dict.value;
@@ -461,8 +458,8 @@ pub(super) fn inst_structural_subtype<'cx>(
                 let reason = reason_struct.dupe().replace_desc(None);
                 let propref = mk_named_prop(reason.dupe(), false, name.dupe());
                 let polarity = if lit { Polarity::Positive } else { fd.polarity };
-                let nonstrict_returning = inst_dict
-                    .as_ref()
+                let nonstrict_returning = inst_dicts
+                    .first()
                     .map(|d| (d.value.dupe(), LookupDefaultResult::Unify(t.dupe())));
                 rec_flow(
                     cx,

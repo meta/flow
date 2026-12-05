@@ -163,26 +163,27 @@ pub fn is_exact(obj_kind: &ObjKind) -> bool {
     }
 }
 
-pub fn get_dict_opt(obj_kind: &ObjKind) -> Option<&DictType> {
+pub fn is_indexed(obj_kind: &ObjKind) -> bool {
+    matches!(obj_kind, ObjKind::Indexed(_))
+}
+
+pub fn get_dicts(obj_kind: &ObjKind) -> &[DictType] {
     match obj_kind {
-        ObjKind::Indexed(d) => Some(d),
-        ObjKind::Exact | ObjKind::Inexact => None,
+        ObjKind::Indexed(dicts) => dicts.as_slice(),
+        ObjKind::Exact | ObjKind::Inexact => &[],
     }
 }
 
-pub fn map_dict<F>(f: F, kind: ObjKind) -> ObjKind
+pub fn map_dicts<F>(f: F, kind: ObjKind) -> ObjKind
 where
-    F: FnOnce(DictType) -> DictType,
+    F: FnMut(&DictType) -> DictType,
 {
     match kind {
-        ObjKind::Indexed(d) => ObjKind::Indexed(f(d)),
+        ObjKind::Indexed(dicts) => ObjKind::Indexed(Rc::new(dicts.mapped_ref(f))),
         ObjKind::Exact | ObjKind::Inexact => kind,
     }
 }
 
-pub fn obj_kind_from_optional_dict(dict: Option<DictType>, otherwise: ObjKind) -> ObjKind {
-    match dict {
-        Some(d) => ObjKind::Indexed(d),
-        None => otherwise,
-    }
+pub fn obj_kind_from_dicts(dicts: Vec<DictType>, otherwise: ObjKind) -> ObjKind {
+    ObjKind::from_dicts(dicts, otherwise)
 }

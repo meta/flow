@@ -1209,7 +1209,15 @@ mod value_union_builder {
                             let rest = match obj_kind {
                                 TypeObjKind::Exact => None,
                                 TypeObjKind::Inexact => Some(t.dupe()),
-                                TypeObjKind::Indexed(dict) => Some(dict.key.dupe()),
+                                TypeObjKind::Indexed(dicts) => {
+                                    let keys: Vec<Type> =
+                                        dicts.iter().map(|d| d.key.dupe()).collect();
+                                    Some(flow_typing_type::type_util::union_of_ts(
+                                        reason.dupe(),
+                                        keys,
+                                        None,
+                                    ))
+                                }
                             };
                             let props_map = cx.find_props(props_tmap);
                             let mut obj_props: FlowOrdMap<
@@ -1368,21 +1376,14 @@ mod value_union_builder {
         obj: &Type,
         require_readable: bool,
     ) -> Result<PropertyLookup, JobError> {
-        fn get_prop_from_dict<'cx>(
+        fn get_prop_from_dicts<'cx>(
             cx: &mut Context<'cx>,
             key_loc: &ALoc,
             key_name: &FlowSmolStr,
-            dict: Option<&flow_typing_type::type_::DictType>,
+            dicts: &[flow_typing_type::type_::DictType],
             require_readable: bool,
         ) -> Result<PropertyLookup, JobError> {
-            let Some(dict) = dict else {
-                return Ok(PropertyLookup::Missing);
-            };
-            let readable = flow_common::polarity::Polarity::compat(
-                dict.dict_polarity,
-                flow_common::polarity::Polarity::Positive,
-            );
-            if !readable && !require_readable {
+            if dicts.is_empty() {
                 return Ok(PropertyLookup::Missing);
             }
             let reason_key = flow_common::reason::mk_reason(
@@ -1395,14 +1396,45 @@ mod value_union_builder {
                 flow_common::reason::Name::new(key_name.dupe()),
                 &reason_key,
             );
-            if !flow_js::FlowJs::speculative_subtyping_succeeds(cx, &key_t, &dict.key)? {
-                return Ok(PropertyLookup::Missing);
+            let mut matching: Vec<&flow_typing_type::type_::DictType> = Vec::new();
+            for dict in dicts {
+                let readable = flow_common::polarity::Polarity::compat(
+                    dict.dict_polarity,
+                    flow_common::polarity::Polarity::Positive,
+                );
+                if !readable && !require_readable {
+                    continue;
+                }
+                if flow_js::FlowJs::speculative_subtyping_succeeds(cx, &key_t, &dict.key)? {
+                    matching.push(dict);
+                }
             }
+            let Some(&dict) = matching.first() else {
+                return Ok(PropertyLookup::Missing);
+            };
+            // Prefer the most specific matching indexer when multiple indexers match
+            // (e.g. `number` over `string` for a numeric string key).
+            let mut best = dict;
+            for &candidate in &matching[1..] {
+                if flow_js::FlowJs::speculative_subtyping_succeeds(cx, &candidate.key, &best.key)?
+                    && !flow_js::FlowJs::speculative_subtyping_succeeds(
+                        cx,
+                        &best.key,
+                        &candidate.key,
+                    )?
+                {
+                    best = candidate;
+                }
+            }
+            let readable = flow_common::polarity::Polarity::compat(
+                best.dict_polarity,
+                flow_common::polarity::Polarity::Positive,
+            );
             if !readable {
                 return Ok(PropertyLookup::UnreadableIndexer);
             }
-            let loc = reason_of_t(&dict.key).loc();
-            let dict_value = dict.value.dupe();
+            let loc = reason_of_t(&best.key).loc();
+            let dict_value = best.value.dupe();
             let lazy_value: value_object::LazyValueUnion<Cx> =
                 std::rc::Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                     of_type(cx, &FlowJsEnv::entry(), &dict_value)
@@ -1418,7 +1450,7 @@ mod value_union_builder {
             cx: &mut Context<'cx>,
             super_t: &Type,
             props_list: &[flow_typing_type::type_::properties::Id],
-            dict: Option<&flow_typing_type::type_::DictType>,
+            dicts: &[flow_typing_type::type_::DictType],
             key: &(ALoc, FlowSmolStr),
             require_readable: bool,
         ) -> Result<PropertyLookup, JobError> {
@@ -1442,7 +1474,7 @@ mod value_union_builder {
                 {
                     let (key_loc, key_name) = key;
                     let current =
-                        get_prop_from_dict(cx, key_loc, key_name, dict, require_readable)?;
+                        get_prop_from_dicts(cx, key_loc, key_name, dicts, require_readable)?;
                     return Ok(match current {
                         PropertyLookup::Missing => super_prop,
                         _ => current,
@@ -1451,7 +1483,7 @@ mod value_union_builder {
                 _ => return Ok(super_prop),
             }
             let (key_loc, key_name) = key;
-            get_prop_from_dict(cx, key_loc, key_name, dict, require_readable)
+            get_prop_from_dicts(cx, key_loc, key_name, dicts, require_readable)
         }
 
         let (_, key_name) = key;
@@ -1477,13 +1509,12 @@ mod value_union_builder {
             TypeInner::DefT(reason, d) => match d.deref() {
                 DefTInner::ObjT(obj_rc) => {
                     let obj_t = obj_rc.deref();
-                    let dict =
-                        flow_typing_flow_common::obj_type::get_dict_opt(&obj_t.flags.obj_kind);
+                    let dicts = flow_typing_flow_common::obj_type::get_dicts(&obj_t.flags.obj_kind);
                     find_key(
                         cx,
                         &obj_t.proto_t,
                         &[obj_t.props_tmap.dupe()],
-                        dict,
+                        dicts,
                         key,
                         require_readable,
                     )
@@ -1495,7 +1526,7 @@ mod value_union_builder {
                         cx,
                         &inst.super_,
                         &[inst_data.own_props.dupe(), inst_data.proto_props.dupe()],
-                        inst_data.inst_dict.as_ref(),
+                        &inst_data.inst_dicts,
                         key,
                         require_readable,
                     )
@@ -2411,7 +2442,7 @@ fn visit_mixed<'cx>(
         let id =
             cx.generate_property_map(flow_typing_type::type_::properties::PropertiesMap::new());
         let flags = flow_typing_type::type_::Flags {
-            obj_kind: flow_typing_type::type_::ObjKind::Indexed(
+            obj_kind: flow_typing_type::type_::ObjKind::indexed(
                 flow_typing_type::type_::DictType {
                     dict_name: None,
                     key: flow_typing_type::type_::str_module_t::make(reason.dupe()),

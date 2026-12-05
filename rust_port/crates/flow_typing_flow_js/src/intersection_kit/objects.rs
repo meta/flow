@@ -226,9 +226,15 @@ fn supported_dicts<'cx>(
     normalizer: &Normalizer<'_>,
     slices: &[object::Slice],
 ) -> bool {
+    if slices
+        .iter()
+        .any(|slice| obj_type::get_dicts(&slice.flags.obj_kind).len() > 1)
+    {
+        return false;
+    }
     let mut dicts = slices
         .iter()
-        .filter_map(|slice| obj_type::get_dict_opt(&slice.flags.obj_kind));
+        .filter_map(|slice| obj_type::get_dicts(&slice.flags.obj_kind).first());
     let has_named_props = slices.iter().any(|slice| !slice.props.is_empty());
     if dicts.clone().any(|dict| {
         dict.dict_polarity == Polarity::Negative

@@ -685,7 +685,7 @@ pub fn get_config<'cx>(
                     reason: reason_props.dupe(),
                     prop_map: [(Name::new("ref"), ref_prop)].into_iter().collect(),
                     generics: flow_typing_generics::spread_empty(),
-                    dict: None,
+                    dicts: Rc::from([]),
                     reachable_targs: Rc::from([]),
                 })
             };

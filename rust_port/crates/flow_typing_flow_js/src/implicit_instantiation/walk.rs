@@ -35,6 +35,7 @@
 
 use std::sync::Arc;
 
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::reason::Name;
@@ -2017,7 +2018,7 @@ impl<'e> Walker<'e> {
                     }
                     self.restore(snapshot);
                 }
-                let ud = obj_type::get_dict_opt(&uo.flags.obj_kind).cloned();
+                let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
                 self.walk_props(cx, &lp, None, &up, ud.as_ref(), false, false)
             }
             // Any other intersection meets the other type through its first member that fits it
@@ -2412,7 +2413,7 @@ impl<'e> Walker<'e> {
                     let lp = this.inst_props(cx, &li);
                     let ld = this.inst_dict(cx, &li);
                     let up = cx.find_props(uo.props_tmap.dupe());
-                    let ud = obj_type::get_dict_opt(&uo.flags.obj_kind).cloned();
+                    let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
                     this.walk_props(cx, &lp, ld.as_ref(), &up, ud.as_ref(), false, false)
                 })
             }
@@ -2426,7 +2427,7 @@ impl<'e> Walker<'e> {
                 let (lo, ui) = (lo.dupe(), ui.dupe());
                 self.nested(cx, key, depths, move |this, cx| {
                     let lp = cx.find_props(lo.props_tmap.dupe());
-                    let ld = obj_type::get_dict_opt(&lo.flags.obj_kind).cloned();
+                    let ld = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
                     let up = this.inst_props(cx, &ui);
                     let ud = this.inst_dict(cx, &ui);
                     this.walk_props(
@@ -3398,7 +3399,7 @@ impl<'e> Walker<'e> {
             return Ok(());
         };
         let lp = cx.find_props(lo.props_tmap.dupe());
-        let dict = obj_type::get_dict_opt(&lo.flags.obj_kind).cloned();
+        let dict = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
         // As with arguments, generic values go after the other props.
         let (generic_values, others): (BTreeMap<_, _>, BTreeMap<_, _>) = lp
             .iter()
@@ -3994,8 +3995,8 @@ impl<'e> Walker<'e> {
     ) -> Result<(), FlowJsException> {
         let mut lp = cx.find_props(lo.props_tmap.dupe());
         let up = cx.find_props(uo.props_tmap.dupe());
-        let ld = obj_type::get_dict_opt(&lo.flags.obj_kind).cloned();
-        let ud = obj_type::get_dict_opt(&uo.flags.obj_kind).cloned();
+        let ld = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
+        let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
         // What `l` does not have, subtyping looks up in its prototype: the statics of a class
         // inherit those of its superclass.
         if ld.is_none() {
@@ -4359,7 +4360,7 @@ impl<'e> Walker<'e> {
     fn inst_dict<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Option<DictType> {
         self.ancestors(cx, inst)
             .into_iter()
-            .find_map(|i| i.inst.inst_dict.clone())
+            .find_map(|i| i.inst.inst_dicts.first().duped())
     }
 
     /// Two type applications, by their expansions.

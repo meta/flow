@@ -2032,19 +2032,20 @@ mod type_converter {
         let obj_kind = match &o.flags.obj_kind {
             flow_typing_type::type_::ObjKind::Exact => ty::ObjKind::ExactObj,
             flow_typing_type::type_::ObjKind::Inexact => ty::ObjKind::InexactObj,
-            flow_typing_type::type_::ObjKind::Indexed(d) => {
-                let dict_polarity = type_polarity(d.dict_polarity);
-                let dict_key = type__::<I>(env, state, None, &d.key)?;
-                let dict_value = type__::<I>(env, state, None, &d.value)?;
-                ty::ObjKind::IndexedObj(
-                    vec![ty::Dict {
+            flow_typing_type::type_::ObjKind::Indexed(dicts) => {
+                let mut ty_dicts = Vec::with_capacity(dicts.len());
+                for d in dicts.iter() {
+                    let dict_polarity = type_polarity(d.dict_polarity);
+                    let dict_key = type__::<I>(env, state, None, &d.key)?;
+                    let dict_value = type__::<I>(env, state, None, &d.value)?;
+                    ty_dicts.push(ty::Dict {
                         dict_polarity,
                         dict_name: d.dict_name.clone(),
                         dict_key,
                         dict_value,
-                    }]
-                    .into(),
-                )
+                    });
+                }
+                ty::ObjKind::IndexedObj(ty_dicts.into())
             }
         };
         Ok(ty::ObjT {
@@ -2329,7 +2330,7 @@ mod type_converter {
                 inline_interface_proto_props(inst),
                 inst.inst_call_t,
                 inst.inst_construct_t,
-                &inst.inst_dict,
+                &inst.inst_dicts,
             ),
             InstanceKind::InterfaceKind { inline: false, .. } => {
                 to_generic::<I>(env, state, ty::GenKind::InterfaceKind, reason, inst)
@@ -2351,7 +2352,7 @@ mod type_converter {
         proto_props: Option<flow_typing_type::type_::properties::Id>,
         inst_call_t: Option<i32>,
         inst_construct_t: Option<i32>,
-        inst_dict: &flow_typing_type::type_::object::Dict,
+        inst_dicts: &[flow_typing_type::type_::DictType],
     ) -> Result<ALocTy, Error> {
         use flow_typing_type::type_::PropertyInner;
 
@@ -2501,26 +2502,23 @@ mod type_converter {
         let mut if_props = construct;
         if_props.extend(call_and_named);
         if_props.extend(proto);
-        let if_dicts = match inst_dict {
-            Some(dict_type) => {
-                let dict_polarity = type_polarity(dict_type.dict_polarity);
-                let dict_key = type__::<I>(env, state, None, &dict_type.key)?;
-                let dict_value = type__::<I>(env, state, None, &dict_type.value)?;
-                vec![ty::Dict {
-                    dict_polarity,
-                    dict_name: dict_type.dict_name.dupe(),
-                    dict_key,
-                    dict_value,
-                }]
-                .into()
-            }
-            None => Vec::new().into(),
-        };
+        let mut if_dicts = Vec::with_capacity(inst_dicts.len());
+        for dict_type in inst_dicts {
+            let dict_polarity = type_polarity(dict_type.dict_polarity);
+            let dict_key = type__::<I>(env, state, None, &dict_type.key)?;
+            let dict_value = type__::<I>(env, state, None, &dict_type.value)?;
+            if_dicts.push(ty::Dict {
+                dict_polarity,
+                dict_name: dict_type.dict_name.dupe(),
+                dict_key,
+                dict_value,
+            });
+        }
         Ok(Arc::new(ty::Ty::InlineInterface(Box::new(
             ty::InterfaceT {
                 if_extends: if_extends.into(),
                 if_props: if_props.into(),
-                if_dicts,
+                if_dicts: if_dicts.into(),
             },
         ))))
     }
@@ -3594,21 +3592,21 @@ mod type_converter {
                 let props = obj_prop_t::<I>(env, state, name, prop, false, ty::PropSource::Other)?;
                 obj_props.extend(props);
             }
-            let obj_kind = match &slice.dict {
-                Some(dict) => {
+            let obj_kind = if !slice.dicts.is_empty() {
+                let mut ty_dicts = Vec::with_capacity(slice.dicts.len());
+                for dict in slice.dicts.iter() {
                     let dict_key = type__::<I>(env, state, None, &dict.key)?;
                     let dict_value = type__::<I>(env, state, None, &dict.value)?;
-                    ty::ObjKind::IndexedObj(
-                        vec![ty::Dict {
-                            dict_polarity: type_polarity(dict.dict_polarity),
-                            dict_name: dict.dict_name.clone(),
-                            dict_key,
-                            dict_value,
-                        }]
-                        .into(),
-                    )
+                    ty_dicts.push(ty::Dict {
+                        dict_polarity: type_polarity(dict.dict_polarity),
+                        dict_name: dict.dict_name.clone(),
+                        dict_key,
+                        dict_value,
+                    });
                 }
-                None => ty::ObjKind::ExactObj,
+                ty::ObjKind::IndexedObj(ty_dicts.into())
+            } else {
+                ty::ObjKind::ExactObj
             };
             Ok(Arc::new(ty::Ty::Obj(Box::new(ty::ObjT {
                 obj_def_loc: None,
@@ -4058,7 +4056,7 @@ mod type_converter {
         proto_props: Option<flow_typing_type::type_::properties::Id>,
         inst_call_t: Option<i32>,
         inst_construct_t: Option<i32>,
-        inst_dict: &flow_typing_type::type_::object::Dict,
+        inst_dicts: &[flow_typing_type::type_::DictType],
     ) -> Result<ALocTy, Error> {
         let old_tvar_ids = std::mem::replace(&mut env.seen_tvar_ids, Env::empty_tvar_ids());
         let old_eval_ids = std::mem::replace(&mut env.seen_eval_ids, Env::empty_eval_ids());
@@ -4070,7 +4068,7 @@ mod type_converter {
             proto_props,
             inst_call_t,
             inst_construct_t,
-            inst_dict,
+            inst_dicts,
         );
         env.seen_tvar_ids = old_tvar_ids;
         env.seen_eval_ids = old_eval_ids;
@@ -4394,7 +4392,7 @@ pub mod element_converter {
             let own_props = inst.own_props.dupe();
             let inst_call_t = inst.inst_call_t;
             let inst_construct_t = inst.inst_construct_t;
-            let inst_dict = &inst.inst_dict;
+            let inst_dicts = &inst.inst_dicts;
 
             match inst_kind {
                 InstanceKind::InterfaceKind { inline: false, .. } => {
@@ -4413,7 +4411,7 @@ pub mod element_converter {
                         inline_interface_proto_props(inst),
                         inst_call_t,
                         inst_construct_t,
-                        inst_dict,
+                        inst_dicts,
                     )?;
                     Ok(ty::Elt::Type(ty))
                 }

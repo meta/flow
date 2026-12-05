@@ -27,12 +27,12 @@ use flow_parser::ast::function::Params as AstFunctionParams;
 use flow_parser::ast::function::RestParam as AstFunctionRestParam;
 use flow_parser::ast::function::ThisParam as AstFunctionThisParam;
 use flow_typing_type::type_::AnnotatedOrInferred;
+use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::ReactEffectType;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::TypeParams;
-use flow_typing_type::type_::object::Dict as ObjectDict;
 use vec1::Vec1;
 
 use crate::func_stmt_config_types;
@@ -343,7 +343,7 @@ pub mod class {
         pub setters: BTreeMap<Name, FuncInfo<C>>,
         pub calls: Vec<Type>,
         pub constructs: Vec<Type>,
-        pub dict: ObjectDict,
+        pub dicts: Vec<DictType>,
         /// Names of members in this signature (own/proto/getter/setter) that
         /// were declared with the `abstract` modifier. Source of truth for
         /// which names contribute to `insttype.inst_abstract_props`. Keyed by
@@ -372,7 +372,7 @@ pub mod class {
                 setters: self.setters.clone(),
                 calls: self.calls.clone(),
                 constructs: self.constructs.clone(),
-                dict: self.dict.clone(),
+                dicts: self.dicts.clone(),
                 abstract_members: self.abstract_members.clone(),
                 override_members: self.override_members.clone(),
             }

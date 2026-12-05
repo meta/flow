@@ -535,7 +535,7 @@ mod tests {
                         initialized_fields: FlowOrdSet::new(),
                         initialized_static_fields: FlowOrdSet::new(),
                         inst_kind: InstanceKind::ClassKind,
-                        inst_dict: None,
+                        inst_dicts: Rc::from([]),
                         class_private_fields: mk_properties(&mut cx, private_field),
                         class_private_static_fields: mk_properties(&mut cx, private_static_field),
                         class_private_methods: mk_properties(&mut cx, private_method),

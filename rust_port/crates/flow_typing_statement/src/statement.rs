@@ -608,7 +608,7 @@ pub mod object_expression_acc {
                     let proto = proto.unwrap_or(default_proto);
                     let obj_kind = match computed_props {
                         None => ObjKind::Exact,
-                        Some(dict_t) => ObjKind::Indexed(dict_t),
+                        Some(dict_t) => ObjKind::indexed(dict_t),
                     };
                     let obj_t = flow_typing_flow_common::obj_type::mk_with_proto(
                         cx,
@@ -650,7 +650,10 @@ pub mod object_expression_acc {
                                             spread::OperandSliceInner {
                                                 reason: reason.dupe(),
                                                 prop_map: slice_pmap,
-                                                dict: computed_props,
+                                                dicts: computed_props
+                                                    .into_iter()
+                                                    .collect::<Vec<_>>()
+                                                    .into(),
                                                 generics: flow_typing_generics::spread_empty(),
                                                 reachable_targs: vec![].into(),
                                             },
@@ -673,7 +676,10 @@ pub mod object_expression_acc {
                                             spread::OperandSlice::new(spread::OperandSliceInner {
                                                 reason: reason.dupe(),
                                                 prop_map,
-                                                dict: computed_props,
+                                                dicts: computed_props
+                                                    .into_iter()
+                                                    .collect::<Vec<_>>()
+                                                    .into(),
                                                 generics: flow_typing_generics::spread_empty(),
                                                 reachable_targs: vec![].into(),
                                             });
@@ -690,7 +696,10 @@ pub mod object_expression_acc {
                                                         spread::OperandSliceInner {
                                                             reason: reason.dupe(),
                                                             prop_map: slice_pmap,
-                                                            dict: computed_props,
+                                                            dicts: computed_props
+                                                                .into_iter()
+                                                                .collect::<Vec<_>>()
+                                                                .into(),
                                                             generics:
                                                                 flow_typing_generics::spread_empty(
                                                                 ),

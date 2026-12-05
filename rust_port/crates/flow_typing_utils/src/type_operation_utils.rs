@@ -1541,7 +1541,7 @@ pub mod special_cased_functions {
                     let o = flow_typing_flow_common::obj_type::mk_with_proto(
                         cx,
                         mixed_reason.dupe(),
-                        ObjKind::Indexed(dict),
+                        ObjKind::indexed(dict),
                         None,
                         None,
                         None,

@@ -2080,8 +2080,8 @@ fn flow_obj_to_obj<'cx>(
     let lit = l_obj.literal.is_literal();
     // If both are dictionaries, ensure the keys and values are compatible
     // with each other.
-    let ldict = obj_type::get_dict_opt(&lflags.obj_kind);
-    let udict = obj_type::get_dict_opt(&rflags.obj_kind);
+    let ldict = obj_type::get_dicts(&lflags.obj_kind).first();
+    let udict = obj_type::get_dicts(&rflags.obj_kind).first();
 
     match (ldict, udict) {
         (Some(ld), Some(ud)) => {

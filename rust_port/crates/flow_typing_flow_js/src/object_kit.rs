@@ -339,7 +339,8 @@ fn compute_name_remap<'cx>(
         all_substituted.push(substituted);
     }
     let (source_indexer, indexer_substituted_opt) = match (selected_keys, &flags.obj_kind) {
-        (None, ObjKind::Indexed(dict_t)) => {
+        (None, ObjKind::Indexed(dicts)) => {
+            let dict_t = dicts.first();
             let substituted = substitute_name_for_t(cx, dict_t.key.dupe());
             let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
@@ -475,7 +476,7 @@ pub fn slice_of_keys(
                     ),
                 )),
             };
-            ObjKind::Indexed(DictType {
+            ObjKind::indexed(DictType {
                 dict_name: None,
                 key: key_t,
                 value: mixed.dupe(),
@@ -815,10 +816,10 @@ pub(super) fn run_with_env<'cx>(
             let polarity = Polarity::Neutral;
             let pmap = props.ident_map(|prop| property::with_polarity(prop, polarity));
             let new_flags = Flags {
-                obj_kind: obj_type::map_dict(
-                    |mut dict| {
-                        dict.dict_polarity = polarity;
-                        dict
+                obj_kind: obj_type::map_dicts(
+                    |dict| DictType {
+                        dict_polarity: polarity,
+                        ..dict.dupe()
                     },
                     flags.obj_kind.clone(),
                 ),
@@ -894,7 +895,7 @@ pub(super) fn run_with_env<'cx>(
                 literal: _,
                 exact_object_type: _,
             } = config;
-            let config_dict = obj_type::get_dict_opt(&config_flags.obj_kind);
+            let config_dict = obj_type::get_dicts(&config_flags.obj_kind).first();
             let key_name = Name::new("key");
             let ref_name = Name::new("ref");
             let config_prop = |key: &Name| -> Option<Cow<'_, Property>> {
@@ -944,7 +945,7 @@ pub(super) fn run_with_env<'cx>(
                         literal: _,
                         exact_object_type: _,
                     } = defaults_slice;
-                    let defaults_dict = obj_type::get_dict_opt(&defaults_flags.obj_kind);
+                    let defaults_dict = obj_type::get_dicts(&defaults_flags.obj_kind).first();
                     //  Merge our props and default props.
                     let mut merged_props = defaults_props
                         .ident_map(|prop| property::with_polarity(prop, prop_polarity));
@@ -1055,7 +1056,7 @@ pub(super) fn run_with_env<'cx>(
                     // final object is only exact if both the config and defaults objects
                     // are exact.
                     let obj_kind = match dict {
-                        Some(d) => ObjKind::Indexed(d),
+                        Some(d) => ObjKind::indexed(d),
                         None => {
                             if obj_type::is_exact(&config_flags.obj_kind)
                                 && obj_type::is_exact(&defaults_flags.obj_kind)
@@ -1112,8 +1113,8 @@ pub(super) fn run_with_env<'cx>(
                         value: d.value.dupe(),
                         dict_polarity: prop_polarity,
                     });
-                    let obj_kind = obj_type::obj_kind_from_optional_dict(
-                        dict,
+                    let obj_kind = obj_type::obj_kind_from_dicts(
+                        dict.into_iter().collect(),
                         if obj_type::is_exact(&config_flags.obj_kind) {
                             ObjKind::Exact
                         } else {

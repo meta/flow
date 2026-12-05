@@ -932,7 +932,9 @@ pub fn obj_flags_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     flags: &flow_typing_type::type_::Flags,
 ) -> Acc {
     match &flags.obj_kind {
-        flow_typing_type::type_::ObjKind::Indexed(dict) => visitor.dict_type(cx, pole, acc, dict),
+        flow_typing_type::type_::ObjKind::Indexed(dicts) => dicts
+            .iter()
+            .fold(acc, |acc, dict| visitor.dict_type(cx, pole, acc, dict)),
         flow_typing_type::type_::ObjKind::Exact | flow_typing_type::type_::ObjKind::Inexact => acc,
     }
 }
@@ -1075,11 +1077,9 @@ pub fn inst_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     } else {
         acc
     };
-    let acc = if let Some(ref dict) = inst.inst_dict {
+    let acc = inst.inst_dicts.iter().fold(acc, |acc, dict| {
         visitor.dict_type(cx, pole_todo(), acc, dict)
-    } else {
-        acc
-    };
+    });
     let acc = visitor.props(cx, pole_todo(), acc, inst.class_private_fields.dupe());
     let acc = visitor.props(
         cx,
@@ -1142,7 +1142,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?
         reason: _,
         prop_map,
         generics: _,
-        dict,
+        dicts,
         // See obj_type for why we don't visit reachable targs
         reachable_targs: _,
     } = &**slice;
@@ -1159,11 +1159,9 @@ pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?
             }
         }
     });
-    if let Some(dict) = dict {
+    dicts.iter().fold(acc, |acc, dict| {
         visitor.dict_type(cx, pole_todo(), acc, dict)
-    } else {
-        acc
-    }
+    })
 }
 
 #[inline]

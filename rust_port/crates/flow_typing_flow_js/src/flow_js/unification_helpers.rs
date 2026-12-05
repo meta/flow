@@ -500,8 +500,8 @@ fn __unify_inner<'cx>(
                         )?;
                     }
                     // ensure the keys and values are compatible with each other.
-                    let ldict = obj_type::get_dict_opt(&lflags.obj_kind);
-                    let udict = obj_type::get_dict_opt(&uflags.obj_kind);
+                    let ldict = obj_type::get_dicts(&lflags.obj_kind).first();
+                    let udict = obj_type::get_dicts(&uflags.obj_kind).first();
                     match (ldict, udict) {
                         (Some(ldict_t), Some(udict_t)) => {
                             rec_unify(

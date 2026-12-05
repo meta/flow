@@ -3176,9 +3176,9 @@ fn merge_annot<'cx>(
             let obj_kind = match obj_kind {
                 type_sig::ObjKind::ExactObj => type_::ObjKind::Exact,
                 type_sig::ObjKind::InexactObj => type_::ObjKind::Inexact,
-                type_sig::ObjKind::IndexedObj(dicts) => {
-                    type_::ObjKind::Indexed(merge_dict(env, cx, file, dicts.first(), false))
-                }
+                type_sig::ObjKind::IndexedObj(dicts) => type_::ObjKind::Indexed(Rc::new(
+                    dicts.mapped_ref(|dict| merge_dict(env, cx, file, dict, false)),
+                )),
             };
             let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
             let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
@@ -3286,7 +3286,10 @@ fn merge_annot<'cx>(
                 Pack::Packed<ALoc>,
                 ObjAnnotProp<ALoc, Pack::Packed<ALoc>>,
             )]| {
-                let dict = dicts.first().map(|d| merge_dict(env, cx, file, d, false));
+                let dicts: Rc<[_]> = dicts
+                    .iter()
+                    .map(|d| merge_dict(env, cx, file, d, false))
+                    .collect();
                 let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
                 let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
                 for (key, prop) in props {
@@ -3308,7 +3311,7 @@ fn merge_annot<'cx>(
                     reason: reason.dupe(),
                     prop_map,
                     generics: flow_typing_generics::spread_empty(),
-                    dict,
+                    dicts,
                     reachable_targs: vec![].into(),
                 })
             };
@@ -3988,7 +3991,7 @@ fn merge_obj_spread_lit<'cx>(
                 reason: reason.dupe(),
                 prop_map: prop_map.into_iter().collect(),
                 generics: flow_typing_generics::spread_empty(),
-                dict: None,
+                dicts: Rc::from([]),
                 reachable_targs: vec![].into(),
             })
         };
@@ -4957,7 +4960,10 @@ fn merge_interface<'cx>(
                 }
             }
         };
-        let inst_dict = dicts.first().map(|d| merge_dict(env, cx, file, d, false));
+        let inst_dicts: Rc<[_]> = dicts
+            .iter()
+            .map(|d| merge_dict(env, cx, file, d, false))
+            .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id,
             inst_react_dro: None,
@@ -4973,7 +4979,7 @@ fn merge_interface<'cx>(
                 inline,
                 reject_primitives,
             },
-            inst_dict,
+            inst_dicts,
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
                 .generate_property_map(type_::properties::PropertiesMap::new()),
@@ -5363,7 +5369,10 @@ fn merge_this_class_t<'cx>(
             initialized_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             initialized_static_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             inst_kind,
-            inst_dict: dicts.first().map(|d| merge_dict(&env, cx, file, d, false)),
+            inst_dicts: dicts
+                .iter()
+                .map(|d| merge_dict(&env, cx, file, d, false))
+                .collect(),
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
                 .generate_property_map(type_::properties::PropertiesMap::new()),
@@ -6160,7 +6169,10 @@ fn merge_declare_class<'cx>(
                 }
             }
         };
-        let inst_dict = dicts.first().map(|d| merge_dict(&env, cx, file, d, false));
+        let inst_dicts: Rc<[_]> = dicts
+            .iter()
+            .map(|d| merge_dict(&env, cx, file, d, false))
+            .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id_owned.dupe(),
             inst_react_dro: None,
@@ -6173,7 +6185,7 @@ fn merge_declare_class<'cx>(
             initialized_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             initialized_static_fields: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             inst_kind: type_::InstanceKind::ClassKind,
-            inst_dict,
+            inst_dicts,
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
                 .generate_property_map(type_::properties::PropertiesMap::new()),

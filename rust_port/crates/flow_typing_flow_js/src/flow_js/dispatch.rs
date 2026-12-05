@@ -3264,7 +3264,7 @@ fn __flow_impl<'cx>(
             values.add(flow_js_utils::get_values_type_of_instance_t(
                 cx,
                 inst.own_props.dupe(),
-                inst.inst_dict.as_ref(),
+                &inst.inst_dicts,
                 reason.dupe(),
             ));
         }
@@ -3284,17 +3284,21 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(ObjT(deref!(ObjType {
                 flags: Flags {
-                    obj_kind: ObjKind::Indexed(DictType { value, dict_polarity, .. }),
+                    obj_kind: ObjKind::Indexed(dicts),
                     ..
                 },
                 props_tmap,
                 ..
             })))),
-            GetDictValuesT(_, result),
-        ) if Polarity::compat(*dict_polarity, Polarity::Positive)
+            GetDictValuesT(reason, result),
+        ) if dicts
+            .iter()
+            .all(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
                 && cx.find_props(props_tmap.dupe()).is_empty() =>
         {
-            rec_flow(cx, env, trace, (value, result))?;
+            let values: Vec<Type> = dicts.iter().map(|d| d.value.dupe()).collect();
+            let value = type_util::union_of_ts(reason.dupe(), values, None);
+            rec_flow(cx, env, trace, (&value, result))?;
         }
         (DefT(_, deref!(ObjT(_) | InstanceT(_))), GetDictValuesT(reason, result)) => {
             let mixed = mixed_t::why(reason.dupe());
@@ -3469,14 +3473,15 @@ fn __flow_impl<'cx>(
                 reason,
                 obj: deref!(DefT(_, deref!(ObjT(deref!(ObjType {
                     flags: flags @ Flags {
-                        obj_kind: ObjKind::Indexed(DictType { key, value, dict_polarity, .. }),
+                        obj_kind: ObjKind::Indexed(dicts),
                         ..
                     },
                     ..
                 }))))),
                 action: deref!(ElemAction::ReadElem(deref!(ReadElemData { tout, .. }))),
             })),
-        ) if flow_typing_flow_common::concrete_type_eq::eq_with_env(cx, env, l, key)
+        ) if let [DictType { key, value, dict_polarity, .. }] = dicts.as_slice()
+            && flow_typing_flow_common::concrete_type_eq::eq_with_env(cx, env, l, key)
             && Polarity::compat(*dict_polarity, Polarity::Positive) =>
         {
             let value = helpers::reposition_reason(cx, env, Some(trace), reason, false, value)?;
@@ -3574,7 +3579,7 @@ fn __flow_impl<'cx>(
             // we require no dict and only match properties that exist in the prop map.
             match obj.deref() {
                 DefT(_, deref!(ObjT(obj_t)))
-                    if obj_type::get_dict_opt(&obj_t.flags.obj_kind).is_none()
+                    if obj_type::get_dicts(&obj_t.flags.obj_kind).is_empty()
                         && rep.members_iter().count() > 100 =>
                 {
                     let props = cx.find_props(obj_t.props_tmap.dupe());
@@ -6579,7 +6584,7 @@ fn __flow_impl<'cx>(
                         inst.own_props.dupe(),
                         inst.proto_props.dupe(),
                         inst.inst_call_t,
-                        &inst.inst_dict,
+                        &inst.inst_dicts,
                         inst.strictness_kind,
                     );
                     let obj2 = inst_type_to_obj_type(
@@ -6588,7 +6593,7 @@ fn __flow_impl<'cx>(
                         inst_super.own_props.dupe(),
                         inst_super.proto_props.dupe(),
                         inst_super.inst_call_t,
-                        &inst_super.inst_dict,
+                        &inst_super.inst_dicts,
                         inst_super.strictness_kind,
                     );
                     rec_unify(
@@ -8336,7 +8341,7 @@ fn __flow_impl<'cx>(
                         }))),
                 }),
             ),
-        ) if inst.inst.inst_dict.is_none() => {
+        ) if inst.inst.inst_dicts.is_empty() => {
             let iterable_reason = reason.dupe().replace_desc_new(None);
             let elem_t =
                 tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, elem_t| {
@@ -9249,7 +9254,7 @@ fn __flow_impl<'cx>(
                     inst.proto_props.dupe(),
                     inst.inst_call_t,
                     inst.inst_construct_t,
-                    &inst.inst_dict,
+                    &inst.inst_dicts,
                 ),
             )?;
             // An interface can extend a class, as TypeScript's `interface
@@ -9325,7 +9330,7 @@ fn __flow_impl<'cx>(
                                             proto_props,
                                             super_inst.inst.inst_call_t,
                                             super_inst.inst.inst_construct_t,
-                                            &super_inst.inst.inst_dict,
+                                            &super_inst.inst.inst_dicts,
                                         ),
                                     )?;
                                     supers.push((super_inst.super_.dupe(), super_checked_names));
@@ -9384,7 +9389,7 @@ fn __flow_impl<'cx>(
         }
         (DefT(_, deref!(ObjT(obj))), ImplementsT(use_op, implementor))
             if obj.strictness_kind.is_typescript_loose()
-                && obj_type::get_dict_opt(&obj.flags.obj_kind).is_some()
+                && obj_type::is_indexed(&obj.flags.obj_kind)
                 && matches!(implementor.deref(), DefT(_, deref!(ObjT(_)))) =>
         {
             // TS-mode: an interface may extend an indexed object type (e.g. an `Omit` of a type
@@ -9394,7 +9399,7 @@ fn __flow_impl<'cx>(
         }
         (DefT(_, deref!(ObjT(obj))), ImplementsT(use_op, implementor))
             if obj.strictness_kind.is_typescript_loose()
-                && obj_type::get_dict_opt(&obj.flags.obj_kind).is_none() =>
+                && !obj_type::is_indexed(&obj.flags.obj_kind) =>
         {
             // TS-mode: a class may `implements` a resolved object type
             // (e.g. `class C implements Omit<HTMLAttrs, "k">`). Run the same
@@ -9402,7 +9407,7 @@ fn __flow_impl<'cx>(
             // (e.g. `Record<string, number>`) are excluded: structural_subtype
             // would silently accept indexer-free classes, since
             // inst_structural_subtype only enforces the upper indexer when the
-            // lower instance hierarchy carries inst_dict.
+            // lower instance hierarchy carries inst_dicts.
             let ObjType {
                 props_tmap,
                 flags: _,
@@ -9422,7 +9427,7 @@ fn __flow_impl<'cx>(
                 obj.strictness_kind,
                 implementor,
                 l,
-                (props_tmap.dupe(), proto_props, *call_t, None, &None),
+                (props_tmap.dupe(), proto_props, *call_t, None, &[]),
             )?;
         }
         (_, ImplementsT(_, _)) => {
@@ -11263,7 +11268,7 @@ fn __flow_impl<'cx>(
             };
             let inst_call_t = inst_t.inst.inst_call_t;
             let inst_construct_t = inst_t.inst.inst_construct_t;
-            let inst_dict = &inst_t.inst.inst_dict;
+            let inst_dicts = &inst_t.inst.inst_dicts;
             let check_structural_interface = |cx: &mut Context<'cx>, env: &FlowJsEnv| {
                 if matches!(inst_kind, InstanceKind::InterfaceKind { .. })
                     && matches!(ext_l, deref!(DefT(_, deref!(ObjT(_)))))
@@ -11289,7 +11294,7 @@ fn __flow_impl<'cx>(
                         proto_props,
                         inst_call_t,
                         inst_construct_t,
-                        inst_dict,
+                        inst_dicts,
                     ),
                 )?;
                 match super_.deref() {
