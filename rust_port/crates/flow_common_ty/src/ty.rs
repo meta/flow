@@ -159,6 +159,7 @@ pub enum UnsoundnessKind {
     Unimplemented,
     UnresolvedType,
     NonBindingPattern,
+    ReactComponentState,
 }
 
 /* The purpose of adding this distinction is to enable normalized types to mimic
@@ -4402,6 +4403,7 @@ pub fn tag_of_unsoundness_kind(_uk: &UnsoundnessKind) -> i32 {
         UnsoundnessKind::Unimplemented => 12,
         UnsoundnessKind::UnresolvedType => 13,
         UnsoundnessKind::NonBindingPattern => 14,
+        UnsoundnessKind::ReactComponentState => 15,
     }
 }
 

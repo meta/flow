@@ -139,6 +139,7 @@ pub fn dump_any_unsoundness_kind(kind: UnsoundnessKind) -> &'static str {
         UnsoundnessKind::Unimplemented => "Unimplemented",
         UnsoundnessKind::UnresolvedType => "UnresolvedType",
         UnsoundnessKind::NonBindingPattern => "NonBindingPattern",
+        UnsoundnessKind::ReactComponentState => "ReactComponentState",
     }
 }
 

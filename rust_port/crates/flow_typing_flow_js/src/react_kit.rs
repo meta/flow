@@ -65,6 +65,7 @@ use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnifyCause;
+use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
@@ -82,6 +83,7 @@ use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
+use flow_typing_type::type_::unsoundness;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::mk_named_prop;
 
@@ -112,7 +114,7 @@ pub fn component_class<'cx>(
     reason: &Reason,
     props: &Type,
 ) -> Result<Type, FlowJsException> {
-    let instance = flow_typing_tvar::mk(cx, reason.dupe());
+    let state = unsoundness::why(UnsoundnessKind::ReactComponentState, reason.dupe());
     Ok(Type::new(TypeInner::DefT(
         reason.dupe(),
         DefT::new(DefTInner::ClassT(
@@ -122,10 +124,41 @@ pub fn component_class<'cx>(
                 reason,
                 None,
                 ExpectedModulePurpose::ReactModuleForReactClassComponent,
-                vec![props.dupe(), instance],
+                vec![props.dupe(), state],
             )?,
         )),
     )))
+}
+
+/// Applies an annotation operation, such as `I['props']`, under the id of the operation on the
+/// same type, so that the config of a class is the same type each time.
+fn eval_annot_op<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    type_: Type,
+    destructor: Destructor,
+) -> Result<Type, FlowJsException> {
+    let defer_use_t = TypeDestructorT::new(TypeDestructorTInner(
+        unknown_use(),
+        reason.dupe(),
+        Rc::new(destructor.clone()),
+    ));
+    let id = match flow_cache::eval::id(cx, type_.dupe(), defer_use_t).deref() {
+        TypeInner::EvalT { id, .. } => id.dupe(),
+        _ => eval::Id::generate_id(),
+    };
+    FlowJs::mk_type_destructor_with_env(
+        cx,
+        env,
+        trace,
+        unknown_use(),
+        reason,
+        &type_,
+        &destructor,
+        id,
+    )
 }
 
 fn get_intrinsic_props<'cx>(
@@ -412,7 +445,17 @@ fn props_to_tout<'cx>(
         TypeInner::DefT(r, def_t) => match def_t.deref() {
             // Class components or legacy components.
             DefTInner::ClassT(i) => {
-                let props = flow_typing_tvar::mk(cx, reason_op.dupe());
+                // type Props = I['props'];
+                let props = eval_annot_op(
+                    cx,
+                    env,
+                    trace,
+                    reason_op,
+                    i.dupe(),
+                    Destructor::PropertyType {
+                        name: Name::new("props"),
+                    },
+                )?;
                 let class = component_class(cx, env, r, &props)?;
                 FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
                 add_optional_ref_prop_to_props(cx, env, trace, &props, reason_op, i, tout.dupe())?;
@@ -623,34 +666,8 @@ pub fn get_config<'cx>(
         && let DefTInner::ClassT(instance) = def_t.deref()
     {
         let reason_props = reason_component.dupe().replace_desc(None);
-        // The class must be a React class component.
-        let class = {
-            let props = flow_typing_tvar::mk(cx, reason_props.dupe());
-            component_class(cx, env, reason_class, &props)?
-        };
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
-        // Apply an annotation operation, such as I['props'], under the id of the operation on the
-        // same type, so that the config of a class is the same type each time.
         let eval = |cx: &mut Context<'cx>, type_: Type, destructor: Destructor| {
-            let defer_use_t = TypeDestructorT::new(TypeDestructorTInner(
-                unknown_use(),
-                reason_props.dupe(),
-                Rc::new(destructor.clone()),
-            ));
-            let id = match flow_cache::eval::id(cx, type_.dupe(), defer_use_t).deref() {
-                TypeInner::EvalT { id, .. } => id.dupe(),
-                _ => eval::Id::generate_id(),
-            };
-            FlowJs::mk_type_destructor_with_env(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                &reason_props,
-                &type_,
-                &destructor,
-                id,
-            )
+            eval_annot_op(cx, env, trace, &reason_props, type_, destructor)
         };
         // type Props = I['props'];
         let props = eval(
@@ -660,6 +677,9 @@ pub fn get_config<'cx>(
                 name: Name::new("props"),
             },
         )?;
+        // The class must be a React class component.
+        let class = component_class(cx, env, reason_class, &props)?;
+        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
         // Same fields as {...Props, ref?: Ref}, with exactness inherited from Props.
         let props = {
             // The inline object annotation {ref?: Ref}.
@@ -784,21 +804,15 @@ pub(super) fn run_with_env<'cx>(
     l: &Type,
     u: &react::Tool<Cx>,
 ) -> Result<(), FlowJsException> {
-    // This function creates a constraint *from* tin *to* props so that props is
-    // an upper bound on tin. This is important because when the type of a
-    // component's props is inferred (such as when a stateless functional
-    // component has an unannotated props argument) we want to create a constraint
-    // *from* the props input *to* tin which should then be propagated to the
-    // inferred props type. Returns the props type, which is any when the component
-    // is any or invalid.
-    fn tin_to_props<'cx>(
+    // The props type of a component, which the config of an element must be a subtype of: any
+    // when the component is any or invalid.
+    fn props_of_component<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         trace: DepthTrace,
         use_op: &UseOp,
         reason_op: &Reason,
         l: &Type,
-        tin: &Type,
     ) -> Result<Type, FlowJsException> {
         let component = l;
         let dropped = drop_generic(component.dupe());
@@ -817,7 +831,6 @@ pub(super) fn run_with_env<'cx>(
                 &Destructor::ReadOnlyType,
                 eval::Id::generate_id(),
             )?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &props)?;
             Ok(props)
         };
         match dropped.deref() {
@@ -834,7 +847,6 @@ pub(super) fn run_with_env<'cx>(
                         )),
                         id: eval::Id::generate_id(),
                     });
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &props)?;
                     Ok(props)
                 }
                 // Stateless functional components.
@@ -847,13 +859,6 @@ pub(super) fn run_with_env<'cx>(
                         {
                             // Contravariance
                             let (t, optional) = function_component_props(cx, env, trace, r, ft)?;
-                            FlowJs::rec_flow_with_env(
-                                cx,
-                                env,
-                                trace,
-                                tin,
-                                &type_util::slot_use_t(unknown_use(), t.dupe(), optional),
-                            )?;
                             if !env.in_implicit_instantiation() {
                                 let react_node = FlowJs::get_builtin_react_type_with_env(
                                     cx,
@@ -877,7 +882,6 @@ pub(super) fn run_with_env<'cx>(
                         _ => {
                             err_incompatible(cx, env, unknown_use(), component, r)?;
                             let any = any_t::error(reason_op.dupe());
-                            FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &any, tin)?;
                             Ok(any)
                         }
                     }
@@ -894,17 +898,15 @@ pub(super) fn run_with_env<'cx>(
                     {
                         // Keep the object's reason for better error reporting
                         let modified = type_util::mod_reason_of_t(&|_| r.dupe(), &call_t);
-                        return tin_to_props(cx, env, trace, use_op, reason_op, &modified, tin);
+                        return props_of_component(cx, env, trace, use_op, reason_op, &modified);
                     }
                     err_incompatible(cx, env, unknown_use(), component, r)?;
                     let any = any_t::error(reason_op.dupe());
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), &any, tin)?;
                     Ok(any)
                 }
                 // Abstract components.
                 DefTInner::ReactAbstractComponentT(_) => {
                     let mixed = mixed_t::why(r.dupe());
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &mixed)?;
                     Ok(mixed)
                 }
                 // Intrinsic components.
@@ -916,7 +918,6 @@ pub(super) fn run_with_env<'cx>(
                     let reason = type_util::reason_of_t(component);
                     err_incompatible(cx, env, use_op.dupe(), component, reason)?;
                     let any = any_t::error(reason.dupe());
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &any)?;
                     Ok(any)
                 }
             },
@@ -924,7 +925,6 @@ pub(super) fn run_with_env<'cx>(
             TypeInner::AnyT(reason, _)
             | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
                 let any = flow_js_utils::any_result(&dropped, reason.dupe());
-                FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &any)?;
                 Ok(any)
             }
             // ...otherwise, error.
@@ -932,7 +932,6 @@ pub(super) fn run_with_env<'cx>(
                 let reason = type_util::reason_of_t(component);
                 err_incompatible(cx, env, use_op.dupe(), component, reason)?;
                 let any = any_t::error(reason.dupe());
-                FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), tin, &any)?;
                 Ok(any)
             }
         }
@@ -947,7 +946,6 @@ pub(super) fn run_with_env<'cx>(
         l: &Type,
         jsx_props: &Type,
     ) -> Result<Type, FlowJsException> {
-        // Create a type variable for our props.
         let dropped = drop_generic(l.dupe());
         let (component_props, component_default_props, component_config) =
             if let TypeInner::DefT(_, def_t) = dropped.deref()
@@ -957,12 +955,11 @@ pub(super) fn run_with_env<'cx>(
             {
                 (config.dupe(), None, config.dupe())
             } else {
-                let props = flow_typing_tvar::mk(cx, reason_op.dupe());
-                let config = tin_to_props(cx, env, trace, &use_op, reason_op, l, &props)?;
+                let props = props_of_component(cx, env, trace, &use_op, reason_op, l)?;
                 // For class components and function components we want to lookup the
                 // static default props property so that we may add it to our config input.
                 let defaults = get_defaults(cx, env, trace, l, reason_op)?;
-                (props, defaults, config)
+                (props.dupe(), defaults, props)
             };
         let ref_manipulation = object::react_config::RefManipulation::KeepRef;
 

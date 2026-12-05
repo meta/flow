@@ -1904,6 +1904,7 @@ mod type_converter {
             TUnsoundnessKind::Unimplemented => ty::UnsoundnessKind::Unimplemented,
             TUnsoundnessKind::UnresolvedType => ty::UnsoundnessKind::UnresolvedType,
             TUnsoundnessKind::NonBindingPattern => ty::UnsoundnessKind::NonBindingPattern,
+            TUnsoundnessKind::ReactComponentState => ty::UnsoundnessKind::ReactComponentState,
         }
     }
 

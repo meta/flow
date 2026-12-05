@@ -5567,6 +5567,7 @@ pub enum UnsoundnessKind {
     Unimplemented,
     UnresolvedType,
     NonBindingPattern,
+    ReactComponentState,
 }
 
 /// `t` is the declared type. An optional parameter also accepts `undefined`, and a call may omit
