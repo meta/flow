@@ -7288,10 +7288,7 @@ fn expression_<'a>(
                         reason.dupe(),
                         |cx, tout| {
                             let reason_op = reason_clone.dupe();
-                            let element_reason = mk_reason(
-                                VirtualReasonDesc::RInferredUnionElemArray,
-                                reason_op.loc().dupe(),
-                            );
+                            let element_reason = mk_reason(None, reason_op.loc().dupe());
                             let elem_t = flow_typing_tvar::mk(cx, element_reason);
                             let resolve_to = type_::SpreadResolve::ResolveSpreadsToArrayLiteral {
                                 literal: if as_const {

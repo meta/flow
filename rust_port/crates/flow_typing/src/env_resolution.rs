@@ -669,9 +669,7 @@ fn resolve_hint<'cx>(
                     array_reason.dupe(),
                     |cx, tout| {
                         let reason_op = array_reason.dupe();
-                        let element_reason = reason_op
-                            .dupe()
-                            .replace_desc(reason::VirtualReasonDesc::RInferredUnionElemArray);
+                        let element_reason = reason_op.dupe().replace_desc(None);
                         let elem_t = flow_typing_tvar::mk(cx, element_reason);
                         flow_js_exception_to_job_error(flow_js::FlowJs::resolve_spread_list(
                             cx,
@@ -1588,9 +1586,7 @@ fn resolve_binding<'cx>(
                             arr_reason.dupe(),
                             |cx, tout| {
                                 let reason_op = arr_reason.dupe();
-                                let element_reason = reason_op.dupe().replace_desc(
-                                    reason::VirtualReasonDesc::RInferredUnionElemArray,
-                                );
+                                let element_reason = reason_op.dupe();
                                 let elem_t = flow_typing_tvar::mk(cx, element_reason);
                                 flow_js_exception_to_job_error(
                                     flow_js::FlowJs::resolve_spread_list(

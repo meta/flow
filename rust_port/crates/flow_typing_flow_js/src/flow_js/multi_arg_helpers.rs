@@ -346,9 +346,7 @@ fn multiflow_args<'cx>(
             {
                 let use_op = use_op.dupe();
                 flow_typing_tvar::mk_where(cx, reason_op.dupe(), |cx, tout| {
-                    let element_reason = reason_op
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RInferredUnionElemArray);
+                    let element_reason = reason_op.dupe().replace_desc(None);
                     let elem_t = flow_typing_tvar::mk(cx, element_reason);
                     let resolve_to = SpreadResolve::ResolveSpreadsToArrayLiteral {
                         literal: ArrLiteral::Literal,
