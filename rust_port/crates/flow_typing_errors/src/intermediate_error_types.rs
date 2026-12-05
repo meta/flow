@@ -2367,11 +2367,6 @@ pub enum Message<L: Dupe> {
     MessageDevOnlyInvalidatedRefinementInfo(Vec<(L, refinement_invalidation::Reason)>),
     MessageDocblockError(DocblockError),
 
-    MessageDoesNotRender {
-        lower: VirtualReason<L>,
-        upper: VirtualReason<L>,
-    },
-
     MessageDoesNotRenderWithPrintedTypes(Box<MessageIncompatibleGeneralWithPrintedTypesData<L>>),
 
     MessageDuplicateClassMember {
@@ -2467,18 +2462,7 @@ pub enum Message<L: Dupe> {
 
     MessageIncompatibleComponentRestParam(MessageTypeReferenceData<L>),
 
-    MessageIncompatibleGeneral {
-        lower: VirtualReason<L>,
-        upper: VirtualReason<L>,
-    },
-
     MessageStandaloneCallRequiresReceiver(MessageTypeReferenceData<L>),
-
-    MessageIncompatibleWithUnionRepresentative {
-        union: MessageTypeReferenceData<L>,
-        lower: VirtualReason<L>,
-        upper: VirtualReason<L>,
-    },
 
     MessageIncompatibleGeneralWithPrintedTypes(
         Box<MessageIncompatibleGeneralWithPrintedTypesData<L>>,
@@ -2704,7 +2688,6 @@ pub enum Message<L: Dupe> {
         Box<MessageShouldAnnotateVariableUsedInGenericContextData<L>>,
     ),
 
-    MessageShouldNotBeCoerced(VirtualReason<L>),
     MessageShouldUseArrayLiteral,
 
     MessageSketchyNumber(MessageTypeReferenceData<L>),

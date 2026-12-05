@@ -432,12 +432,6 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         c == ReasonClassification::Scalar || c == ReasonClassification::Nullish
     }
 
-    /// Whether this description explains provenance that the normalized type cannot express.
-    /// Add things here judiciously. Only primitive-like types belong here.
-    pub fn is_explanatory(&self) -> bool {
-        false
-    }
-
     /// Invalidate RTypeAlias by removing the reliable def_loc
     pub fn invalidate_rtype_alias(self) -> VirtualReasonDesc<L> {
         match &self {

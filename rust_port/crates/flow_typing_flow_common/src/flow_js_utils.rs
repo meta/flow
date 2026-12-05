@@ -2684,17 +2684,14 @@ pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
                     .map(Dupe::dupe),
             ));
         }
-        if desc.is_explanatory()
-            || matches!(
-                t.deref(),
-                TypeInner::DefT(_, def_t)
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::MixedT(MixedFlavor::MixedFunction, _)
-                            | DefTInner::UniqueSymbolT(_)
-                    )
-            )
-        {
+        if matches!(
+            t.deref(),
+            TypeInner::DefT(_, def_t)
+                if matches!(
+                    def_t.deref(),
+                    DefTInner::MixedT(MixedFlavor::MixedFunction, _) | DefTInner::UniqueSymbolT(_)
+                )
+        ) {
             return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()));
         }
     }

@@ -95,7 +95,6 @@ use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::inter_rep::InterRep;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
-use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 
 use super::InstanceT;
@@ -11350,15 +11349,6 @@ fn __flow_impl<'cx>(
                 )? {
                     None => {}
                     Some(error) => {
-                        let type_or_explanatory_desc = |t: &Type| {
-                            if let Some(desc) = reason_of_t(t).desc(true)
-                                && desc.is_explanatory()
-                            {
-                                TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
-                            } else {
-                                TypeOrTypeDescT::Type(t.dupe())
-                            }
-                        };
                         add_output_with_env(
                             cx,
                             env,
@@ -11369,8 +11359,8 @@ fn __flow_impl<'cx>(
                                     lower_def_loc: type_util::ref_loc_of_t(ext_l).dupe(),
                                     upper_loc: type_util::loc_of_t(ext_u).dupe(),
                                     upper_def_loc: type_util::ref_loc_of_t(ext_u).dupe(),
-                                    lower_desc: type_or_explanatory_desc(ext_l),
-                                    upper_desc: type_or_explanatory_desc(ext_u),
+                                    lower_desc: flow_js_utils::type_or_type_desc_for_error(ext_l),
+                                    upper_desc: flow_js_utils::type_or_type_desc_for_error(ext_u),
                                     explanation: None,
                                     example: Some(error.0),
                                     branches: vec![],

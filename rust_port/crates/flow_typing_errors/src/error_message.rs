@@ -10105,24 +10105,6 @@ pub struct SpeculationData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     serde::Serialize,
     serde::Deserialize
 )]
-pub struct IncompatibleSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
-    pub reason_lower: VirtualReason<L>,
-    pub reason_upper: VirtualReason<L>,
-    pub use_op: VirtualUseOp<L>,
-    pub explanation: Option<Explanation<L>>,
-}
-
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize
-)]
 pub struct IncompatibleInvariantSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub sub_component: Option<SubComponentOfInvariantSubtypingError>,
     pub lower_loc: L,
@@ -10253,7 +10235,6 @@ pub struct PropPolarityMismatchData<L: Dupe + PartialOrd + Ord + PartialEq + Eq>
 pub enum FriendlyMessageRecipe<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     IncompatibleTypeUse(Box<IncompatibleTypeUseData<L>>),
     Speculation(Box<SpeculationData<L>>),
-    IncompatibleSubtyping(Box<IncompatibleSubtypingData<L>>),
     IncompatibleInvariantSubtyping(Box<IncompatibleInvariantSubtypingData<L>>),
     PrivatePropMissingInLookup(Box<PrivatePropMissingInLookupData<L>>),
     PropMissingInSubtyping(Box<PropMissingInSubtypingData<L>>),
@@ -10807,48 +10788,19 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 example,
                             },
                         )),
-                        None => {
-                            let lower_desc = expect_type_desc(lower_desc);
-                            let upper_desc = expect_type_desc(upper_desc);
-                            if let (
-                                ErrorTypeDesc::ReasonDesc(lower_desc),
-                                ErrorTypeDesc::ReasonDesc(upper_desc),
-                            ) = (&lower_desc, &upper_desc)
-                                && (lower_desc.is_explanatory() || upper_desc.is_explanatory())
-                            {
-                                return IncompatibleSubtyping(Box::new(
-                                    IncompatibleSubtypingData {
-                                        reason_lower: VirtualReason::new_with(
-                                            Some(lower_desc.clone()),
-                                            lower_loc,
-                                            Some(lower_def_loc),
-                                            None,
-                                        ),
-                                        reason_upper: VirtualReason::new_with(
-                                            Some(upper_desc.clone()),
-                                            upper_loc,
-                                            Some(upper_def_loc),
-                                            None,
-                                        ),
-                                        use_op,
-                                        explanation,
-                                    },
-                                ));
-                            }
-                            UseOp(Box::new(UseOpData {
-                                loc: lower_loc,
-                                message: Message::MessageIncompatibleGeneralWithPrintedTypes(
-                                    Box::new(MessageIncompatibleGeneralWithPrintedTypesData {
-                                        lower_loc: lower_def_loc,
-                                        upper_loc: upper_def_loc,
-                                        lower_desc,
-                                        upper_desc,
-                                    }),
-                                ),
-                                use_op,
-                                explanation,
-                            }))
-                        }
+                        None => UseOp(Box::new(UseOpData {
+                            loc: lower_loc,
+                            message: Message::MessageIncompatibleGeneralWithPrintedTypes(Box::new(
+                                MessageIncompatibleGeneralWithPrintedTypesData {
+                                    lower_loc: lower_def_loc,
+                                    upper_loc: upper_def_loc,
+                                    lower_desc: expect_type_desc(lower_desc),
+                                    upper_desc: expect_type_desc(upper_desc),
+                                },
+                            )),
+                            use_op,
+                            explanation,
+                        })),
                     }
                 }
             }

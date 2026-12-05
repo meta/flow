@@ -187,7 +187,6 @@ use crate::error_message::EIncompatibleTypesWithUseOpData;
 use crate::error_message::EPropNotFoundInLookupData;
 use crate::error_message::EnumReferenceData;
 use crate::error_message::IncompatibleInvariantSubtypingData;
-use crate::error_message::IncompatibleSubtypingData;
 use crate::error_message::IncompatibleTypeUseData;
 use crate::error_message::IncompatibleTypesWithExampleData;
 use crate::error_message::IndexerCheckFailedData;
@@ -1293,46 +1292,6 @@ where
             ((upper, lower), use_op)
         } else {
             ((lower, upper), use_op)
-        }
-    }
-
-    fn mod_lower_reason_according_to_use_ops<
-        L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
-    >(
-        lower: VirtualReason<L>,
-        use_op: &VirtualUseOp<L>,
-    ) -> VirtualReason<L> {
-        use VirtualFrameUseOp::*;
-        use VirtualUseOp::*;
-
-        match use_op {
-            Frame(frame_rc, inner_use_op) => match frame_rc.as_ref() {
-                OpaqueTypeUpperBound {
-                    opaque_t_reason, ..
-                } => mod_lower_reason_according_to_use_ops(opaque_t_reason.dupe(), inner_use_op),
-                _ => mod_lower_reason_according_to_use_ops(lower, inner_use_op),
-            },
-            Op(_) => lower,
-        }
-    }
-
-    fn mod_upper_reason_according_to_use_ops<
-        L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
-    >(
-        upper: VirtualReason<L>,
-        use_op: &VirtualUseOp<L>,
-    ) -> VirtualReason<L> {
-        use VirtualFrameUseOp::*;
-        use VirtualUseOp::*;
-
-        match use_op {
-            Frame(frame_rc, inner_use_op) => match frame_rc.as_ref() {
-                OpaqueTypeLowerBound {
-                    opaque_t_reason, ..
-                } => mod_upper_reason_according_to_use_ops(opaque_t_reason.dupe(), inner_use_op),
-                _ => mod_upper_reason_according_to_use_ops(upper, inner_use_op),
-            },
-            Op(_) => upper,
         }
     }
 
@@ -3784,142 +3743,7 @@ where
             }
         };
 
-    // An error between two incompatible types. A "lower" type and an "upper" type.
-    let mk_incompatible_error = |additional_explanation: Option<Explanation<L>>,
-                                 lower: VirtualReason<L>,
-                                 upper: VirtualReason<L>,
-                                 use_op: VirtualUseOp<L>|
-     -> IntermediateError<L> {
-        // Flip contravariant positions
-        let ((lower, upper), use_op) = flip_contravariant(lower, upper, use_op);
-
-        // Local helper to create error with use_op context
-        let make_error = |reason: &VirtualReason<L>, message: Message<L>| -> IntermediateError<L> {
-            mk_use_op_error_reason(
-                reason,
-                use_op.clone(),
-                additional_explanation.clone(),
-                message,
-            )
-        };
-
-        // Modify lower and upper according to use_ops
-        let lower = mod_lower_reason_according_to_use_ops(lower, &use_op);
-        let upper = mod_upper_reason_according_to_use_ops(upper, &use_op);
-
-        match &use_op {
-            VirtualUseOp::Op(root) => match root.as_ref() {
-                VirtualRootUseOp::Coercion { from, .. } => mk_use_op_error(
-                    loc_of_aloc(&from.loc),
-                    use_op.clone(),
-                    additional_explanation.clone(),
-                    Message::MessageShouldNotBeCoerced(lower.dupe()),
-                ),
-                _ => {
-                    let root_use_op = root_of_use_op(&use_op);
-                    match root_use_op {
-                        VirtualRootUseOp::ComponentRestParamCompatibility(
-                            deref!(ComponentRestParamCompatibilityData {
-                                rest_param_loc,
-                                rest_param,
-                            }),
-                        ) => mk_no_frame_or_explanation_error(
-                            rest_param_loc,
-                            Message::MessageIncompatibleComponentRestParam(
-                                MessageTypeReferenceData {
-                                    loc: rest_param_loc.dupe(),
-                                    desc: printed_type_desc(rest_param),
-                                },
-                            ),
-                        ),
-                        _ => make_error(
-                            &lower,
-                            Message::MessageIncompatibleGeneral {
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                            },
-                        ),
-                    }
-                }
-            },
-
-            VirtualUseOp::Frame(frame, inner_use_op) => match frame.as_ref() {
-                VirtualFrameUseOp::FunMissingArg(
-                    deref!(FunMissingArgData { def, op, def_t, .. }),
-                ) => {
-                    let message = missing_argument_message(
-                        printed_type_reference(def, def_t),
-                        op,
-                        inner_use_op,
-                    );
-                    mk_use_op_error_reason(
-                        op,
-                        use_op.clone(),
-                        additional_explanation.clone(),
-                        message,
-                    )
-                }
-
-                VirtualFrameUseOp::RendersCompatibility => make_error(
-                    &lower,
-                    Message::MessageDoesNotRender {
-                        lower: lower.dupe(),
-                        upper: upper.dupe(),
-                    },
-                ),
-
-                VirtualFrameUseOp::UnionRepresentative(
-                    deref!(UnionRepresentativeData {
-                        loc: union_loc,
-                        reference_loc,
-                        union,
-                    }),
-                ) => mk_use_op_error(
-                    loc_of_aloc(union_loc),
-                    inner_use_op.as_ref().clone(),
-                    additional_explanation.clone(),
-                    Message::MessageIncompatibleWithUnionRepresentative {
-                        union: MessageTypeReferenceData {
-                            loc: reference_loc.dupe(),
-                            desc: printed_type_desc(union),
-                        },
-                        lower: lower.dupe(),
-                        upper: upper.dupe(),
-                    },
-                ),
-
-                _ => {
-                    let root_use_op = root_of_use_op(&use_op);
-                    match root_use_op {
-                        VirtualRootUseOp::ComponentRestParamCompatibility(
-                            deref!(ComponentRestParamCompatibilityData {
-                                rest_param_loc,
-                                rest_param,
-                            }),
-                        ) => mk_no_frame_or_explanation_error(
-                            rest_param_loc,
-                            Message::MessageIncompatibleComponentRestParam(
-                                MessageTypeReferenceData {
-                                    loc: rest_param_loc.dupe(),
-                                    desc: printed_type_desc(rest_param),
-                                },
-                            ),
-                        ),
-                        _ => make_error(
-                            &lower,
-                            Message::MessageIncompatibleGeneral {
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                            },
-                        ),
-                    }
-                }
-            },
-        }
-    };
-
     // An error between two incompatible types. The use_kind specifies the kind of incompatibility.
-    // Unlike mk_incompatible_error, this handles specific use type incompatibilities.
     let mk_incompatible_use_error = |use_loc: Loc,
                                      use_kind: super::error_message::UpperKind<L>,
                                      lower_loc: L,
@@ -4379,18 +4203,6 @@ where
             lower_desc,
             use_op,
         ),
-
-        (
-            None,
-            FriendlyMessageRecipe::IncompatibleSubtyping(
-                deref!(IncompatibleSubtypingData {
-                    reason_lower,
-                    reason_upper,
-                    use_op,
-                    explanation,
-                }),
-            ),
-        ) => mk_incompatible_error(explanation, reason_lower, reason_upper, use_op),
 
         (
             None,
@@ -6117,11 +5929,6 @@ where
                     ref_of_type_desc(&upper.loc, &upper.desc),
                 ])
             }
-            MessageIncompatibleGeneral { lower, upper } => friendly::Message(vec![
-                ref_(lower),
-                text(" is incompatible with "),
-                ref_(upper),
-            ]),
             MessageStandaloneCallRequiresReceiver(receiver) => friendly::Message(vec![
                 text("its "),
                 code("this"),
@@ -6130,18 +5937,6 @@ where
                 text(
                     " as the receiver. Call it as a method, or bind it to its receiver before calling it",
                 ),
-            ]),
-            MessageIncompatibleWithUnionRepresentative {
-                union,
-                lower,
-                upper,
-            } => friendly::Message(vec![
-                text("at least one member of "),
-                ref_of_type_desc(&union.loc, &union.desc),
-                text(", e.g. "),
-                ref_(lower),
-                text(", is incompatible with "),
-                ref_(upper),
             ]),
             MessageIncompatibleReactHooksWithNonReactHook {
                 lower,
@@ -9316,9 +9111,6 @@ where
                 }
                 friendly::Message(features)
             }
-            MessageShouldNotBeCoerced(lower) => {
-                friendly::Message(vec![ref_(lower), text(" should not be coerced")])
-            }
             MessageShouldUseArrayLiteral => friendly::Message(vec![
                 text("Use an array literal instead of "),
                 code("new Array(...)"),
@@ -11254,9 +11046,6 @@ where
                 text(boundary),
                 text(" boundary."),
             ]),
-            MessageDoesNotRender { lower, upper } => {
-                friendly::Message(vec![ref_(lower), text(" does not render "), ref_(upper)])
-            }
             MessageDoesNotRenderWithPrintedTypes(
                 deref!(MessageIncompatibleGeneralWithPrintedTypesData {
                     lower_loc,
