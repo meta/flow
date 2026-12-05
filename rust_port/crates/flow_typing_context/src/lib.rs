@@ -378,6 +378,9 @@ struct LazyPropertyMap {
 pub struct ComponentT {
     sig_cx: TypeContext<Cx>,
     lazy_property_maps: HashMap<type_::properties::Id, LazyPropertyMap>,
+    // The property maps in which the tvar resolver found every tvar fully resolved. Until a map is
+    // replaced, walking it again cannot resolve anything.
+    fully_resolved_property_maps: HashSet<type_::properties::Id>,
     // The names of the type parameters free in a property map, by its id.
     property_map_free_vars: HashMap<type_::properties::Id, Rc<[SubstName]>>,
     // mapping from keyed alocs to concrete locations
@@ -1117,6 +1120,7 @@ fn make_ccx() -> ComponentT {
     ComponentT {
         sig_cx: empty_sig_cx(),
         lazy_property_maps: HashMap::new(),
+        fully_resolved_property_maps: HashSet::new(),
         property_map_free_vars: HashMap::new(),
         aloc_tables: HashMap::new(),
         synthesis_produced_uncacheable_result: false,
@@ -1606,6 +1610,7 @@ impl<'a> Context<'a> {
         free_vars: Rc<[SubstName]>,
     ) {
         let ccx = self.ccx_mut();
+        ccx.fully_resolved_property_maps.remove(&id);
         ccx.property_map_free_vars.insert(id.dupe(), free_vars);
         ccx.lazy_property_maps.insert(
             id,
@@ -2418,7 +2423,16 @@ impl<'a> Context<'a> {
         let ccx = self.ccx_mut();
         ccx.lazy_property_maps.remove(&id);
         ccx.property_map_free_vars.remove(&id);
+        ccx.fully_resolved_property_maps.remove(&id);
         ccx.sig_cx.property_maps.insert(id, pmap);
+    }
+
+    pub fn is_property_map_fully_resolved(&self, id: &type_::properties::Id) -> bool {
+        self.ccx().fully_resolved_property_maps.contains(id)
+    }
+
+    pub fn mark_property_map_fully_resolved(&mut self, id: type_::properties::Id) {
+        self.ccx_mut().fully_resolved_property_maps.insert(id);
     }
 
     pub fn add_call_prop(&mut self, id: i32, t: Type) {

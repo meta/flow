@@ -139,6 +139,7 @@ where
             // A map reached again through a cycle is visited again, so that the tvars on the
             // cycle see all of its placeholders.
             Some(None) => type_visitor::props_default(self, cx, pole, seen, props_id),
+            None if cx.is_property_map_fully_resolved(&props_id) => seen,
             None => {
                 let (seen_tvars, seen_placeholders) = seen;
                 let reached_unfinished_tvar =
@@ -156,6 +157,9 @@ where
                 if self.reached_unfinished_tvar {
                     self.seen_props.remove(&props_id);
                 } else {
+                    if !seen_placeholders_in_props {
+                        cx.mark_property_map_fully_resolved(props_id.dupe());
+                    }
                     self.seen_props
                         .insert(props_id, Some(seen_placeholders_in_props));
                 }
