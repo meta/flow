@@ -188,3 +188,23 @@ declare const $$EXPORT_DEFAULT_DECLARATION$$: typeof Foo;`,
     );
   });
 });
+
+describe('flowDefToTSDef Class<T>', () => {
+  // `Class<T>` translates to a constructor type for any `T`, not only for a
+  // type reference.
+  test.each([
+    ['unknown', 'unknown'],
+    ['mixed', 'unknown'],
+    ['any', 'any'],
+    ['Foo | Bar', 'Foo | Bar'],
+    ['{a: number}', '{a: number}'],
+    ['() => void', '() => void'],
+  ])('translates Class<%s>', async (arg, expected) => {
+    const result = await translateFlowDefToTSDef(
+      `declare class Foo {}\ndeclare class Bar {}\ntype T = Class<${arg}>;`,
+      prettierConfig,
+    );
+
+    expect(result).toContain(`type T = new (...args: any[]) => ${expected};`);
+  });
+});
