@@ -59,7 +59,6 @@ use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::MappedTypeFlags;
 use flow_typing_type::type_::MappedTypeOptionality;
 use flow_typing_type::type_::MappedTypeVariance;
-use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::ObjKind;
@@ -327,13 +326,7 @@ pub fn read_prop(r: &Reason, _flags: &Flags, _x: &Name, p: &Property) -> Propert
     let (t, optional) = property::read_slot_of_property_type(&property::property_type(p))
         .unwrap_or_else(|| {
             let reason = r.dupe().replace_desc(None);
-            (
-                Type::new(TypeInner::DefT(
-                    reason,
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-                )),
-                false,
-            )
+            (flow_typing_type::type_::mixed_t::make(reason), false)
         });
     mk_slice_prop(
         property::first_loc(p),
@@ -349,10 +342,7 @@ pub fn read_dict(r: &Reason, dict: &DictType) -> Type {
         dict.value.dupe()
     } else {
         let reason = r.dupe().replace_desc(None);
-        Type::new(TypeInner::DefT(
-            reason,
-            DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-        ))
+        flow_typing_type::type_::mixed_t::make(reason)
     }
 }
 
@@ -2721,7 +2711,7 @@ fn resolve_with_env<'cx, A>(
             // We ought to use {} for everything since it is a more sound representation
             // of `mixed` as an object. The fact that we don't today is technical debt that we should
             // clean up.
-            DefTInner::MixedT(_) => {
+            DefTInner::MixedT(_, _) => {
                 // TODO(jmbrown): This should be Inexact
                 let flags = Flags {
                     obj_kind: ObjKind::Exact,

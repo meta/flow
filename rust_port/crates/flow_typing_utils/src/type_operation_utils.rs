@@ -262,7 +262,7 @@ pub mod operators {
                 TypeInner::DefT(_, def_t) => matches!(
                     def_t.deref(),
                     DefTInner::EmptyT
-                        | DefTInner::MixedT(_)
+                        | DefTInner::MixedT(_, _)
                         | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
                         | DefTInner::NullT
@@ -1137,18 +1137,16 @@ pub mod operators {
                     type_::empty_t::why(r.dupe())
                 }
                 TypeInner::DefT(r, def_t)
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::MixedT(
-                            MixedFlavor::MixedEverything
-                                | MixedFlavor::MixedNonNull
-                                | MixedFlavor::MixedNonVoid
-                        )
-                    ) =>
+                    if let DefTInner::MixedT(
+                        MixedFlavor::MixedEverything
+                        | MixedFlavor::MixedNonNull
+                        | MixedFlavor::MixedNonVoid,
+                        source,
+                    ) = def_t.deref() =>
                 {
                     Type::new(TypeInner::DefT(
                         r.dupe(),
-                        DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                        DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
                     ))
                 }
                 _ => t.dupe(),
@@ -1519,7 +1517,7 @@ pub mod special_cased_functions {
                 }
                 // {...mixed} is the equivalent of {...{[string]: mixed}}
                 (TypeInner::DefT(mixed_reason, def_t), ObjAssignKind::ObjAssign { .. })
-                    if matches!(def_t.deref(), DefTInner::MixedT(_)) =>
+                    if matches!(def_t.deref(), DefTInner::MixedT(_, _)) =>
                 {
                     let dict = type_::DictType {
                         dict_name: None,
@@ -2311,7 +2309,7 @@ pub mod type_assertions {
         ) -> Result<(), FlowJsException> {
             match t.deref() {
                 TypeInner::DefT(reason_type, def_t)
-                    if matches!(def_t.deref(), DefTInner::MixedT(_)) =>
+                    if matches!(def_t.deref(), DefTInner::MixedT(_, _)) =>
                 {
                     flow_js_utils::add_output_with_env(
                         cx,
@@ -2806,7 +2804,8 @@ pub mod type_assertions {
                         | DefTInner::MixedT(
                             MixedFlavor::MixedEverything
                                 | MixedFlavor::MixedNonNull
-                                | MixedFlavor::MixedNonVoid
+                                | MixedFlavor::MixedNonVoid,
+                            _,
                         )
                 ),
                 _ => false,

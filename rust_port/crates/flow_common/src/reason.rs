@@ -286,7 +286,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RExports,
     RNullOrVoid,
     RObjectType,
-    RTupleUnknownElementFromInexact,
     RFunctionType,
     RThis,
     RThisType,
@@ -352,7 +351,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RNullOrVoid => RNullOrVoid,
             RStringLit(n) => RStringLit(n.dupe()),
             RObjectType => RObjectType,
-            RTupleUnknownElementFromInexact => RTupleUnknownElementFromInexact,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
             RComponent(n) => RComponent(n.dupe()),
@@ -444,12 +442,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(
-                RTupleUnknownElementFromInexact
-                | RUnknownUnspecifiedProperty(_)
-                | RReactElement { .. }
-                | RRendersNothing,
-            ) => true,
+            Some(RUnknownUnspecifiedProperty(_) | RReactElement { .. } | RRendersNothing) => true,
             _ => false,
         }
     }
@@ -1064,11 +1057,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Objects
         RObjectType => "object type".to_string(),
-
-        // Tuples
-        RTupleUnknownElementFromInexact => {
-            "an unknown element of an inexact tuple type".to_string()
-        }
 
         // Functions
         RFunction(func) => format!("{}function", func.prefix()),

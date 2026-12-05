@@ -184,7 +184,7 @@ fn run_on_concretized<'cx>(
     }
     let useful = match l.deref() {
         TypeInner::AnyT(_, AnySource::AnyError(_)) => false,
-        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_)) => true,
+        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_, _)) => true,
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
         _ => false,
     };

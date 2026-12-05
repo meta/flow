@@ -26,8 +26,6 @@ use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::Cont;
-use flow_typing_type::type_::DefT;
-use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::GetElemTData;
@@ -38,7 +36,6 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
-use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
@@ -85,10 +82,7 @@ pub fn default_resolve_touts<C>(
     let resolve_specialized_callee = |specialized_callee: &Option<SpecializedCallee>| {
         let resolve_callee_t = match resolve_callee {
             None => any.dupe(),
-            Some((r, ts)) if ts.is_empty() => Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-            )),
+            Some((r, ts)) if ts.is_empty() => flow_typing_type::type_::mixed_t::make(r.dupe()),
             Some((_, ts)) if ts.len() == 1 => ts[0].dupe(),
             Some((r, ts)) => {
                 let mut iter = ts.iter();

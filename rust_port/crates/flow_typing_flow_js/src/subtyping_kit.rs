@@ -252,9 +252,9 @@ fn flow_to_non_maybe_members<'cx>(
     rest: &Type,
 ) -> Result<(), FlowJsException> {
     let l = match l.deref() {
-        DefT(r, deref!(MixedT(MixedFlavor::MixedEverything))) => Type::new(DefT(
+        DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))) => Type::new(DefT(
             r.dupe(),
-            DefT::new(MixedT(MixedFlavor::MixedNonMaybe)),
+            DefT::new(MixedT(MixedFlavor::MixedNonMaybe, *source)),
         )),
         _ => l.dupe(),
     };
@@ -2930,7 +2930,7 @@ fn flow_obj_to_obj<'cx>(
                         }),
                         lreason.loc().dupe(),
                     );
-                    let mixed = Type::new(DefT(r, DefT::new(MixedT(MixedFlavor::MixedEverything))));
+                    let mixed = mixed_t::make(r);
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &mixed, &ud.value)?;
                 }
                 _ => {}
@@ -3816,18 +3816,16 @@ pub fn rec_sub_t<'cx>(
                     &lower_1,
                     &lower_2,
                 )?;
-                let upper_1 = lnom.upper_t.as_ref().duped().unwrap_or_else(|| {
-                    Type::new(DefT(
-                        lreason.dupe(),
-                        DefT::new(MixedT(MixedFlavor::MixedEverything)),
-                    ))
-                });
-                let upper_2 = unom.upper_t.as_ref().duped().unwrap_or_else(|| {
-                    Type::new(DefT(
-                        ureason.dupe(),
-                        DefT::new(MixedT(MixedFlavor::MixedEverything)),
-                    ))
-                });
+                let upper_1 = lnom
+                    .upper_t
+                    .as_ref()
+                    .duped()
+                    .unwrap_or_else(|| mixed_t::make(lreason.dupe()));
+                let upper_2 = unom
+                    .upper_t
+                    .as_ref()
+                    .duped()
+                    .unwrap_or_else(|| mixed_t::make(ureason.dupe()));
                 FlowJs::rec_unify_with_env(
                     cx, env,
                     trace,
@@ -7335,7 +7333,7 @@ pub fn rec_sub_t<'cx>(
                 FlowJs::get_builtin_type_with_env(cx, env, Some(trace), reason, Some(true), "CallableFunction")?;
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &fun_proto)
         }
-        (DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction))), DefT(ureason, deref!(FunT(_, _)))) => {
+        (DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))), DefT(ureason, deref!(FunT(_, _)))) => {
             flow_js_utils::add_output_with_env(
                 cx,env,
                 flow_js_utils::incompatible_type_error(

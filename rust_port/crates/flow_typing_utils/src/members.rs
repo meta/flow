@@ -92,8 +92,8 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
             | (DefTInner::TsVoidT, DefTInner::TsVoidT) => t2,
             (DefTInner::EmptyT, _) => t2,
             (_, DefTInner::EmptyT) => t1,
-            (_, DefTInner::MixedT(_)) => t2,
-            (DefTInner::MixedT(_), _) => t1,
+            (_, DefTInner::MixedT(_, _)) => t2,
+            (DefTInner::MixedT(_, _), _) => t1,
             (DefTInner::FunT(_, ft1), DefTInner::FunT(_, ft2)) => {
                 // Functions with different number of parameters cannot be merged into a
                 // single function type. Instead, we should turn them into a union
@@ -612,8 +612,8 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
         (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => t1,
         (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::EmptyT) => t2,
         (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::EmptyT) => t1,
-        (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::MixedT(_)) => t2,
-        (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::MixedT(_)) => t1,
+        (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::MixedT(_, _)) => t2,
+        (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::MixedT(_, _)) => t1,
         (TypeInner::UnionT(_, rep1), TypeInner::UnionT(_, rep2)) => {
             let mut members: Vec<_> = rep1.members_iter().map(|t| t.dupe()).collect();
             members.reverse();
@@ -691,7 +691,7 @@ fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>
                     }
                 }
             }
-            DefTInner::EmptyT | DefTInner::MixedT(_) => t,
+            DefTInner::EmptyT | DefTInner::MixedT(_, _) => t,
             DefTInner::TypeT(_, inner_t)
                 if matches!(
                     inner_t.deref(),
@@ -1038,7 +1038,7 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
                 extract_type(cx, inst_t)
             }
             DefTInner::EmptyT
-            | DefTInner::MixedT(_)
+            | DefTInner::MixedT(_, _)
             | DefTInner::TypeT(_, _)
             | DefTInner::EnumValueT(_) => GenericT::FailureUnhandledType(this_t),
         },

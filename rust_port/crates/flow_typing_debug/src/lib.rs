@@ -368,6 +368,12 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleOutOfBoundsAccess(i)) => {
             format!("{} TupleOutOfBoundsAccess({i})", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleUnknownElementFromInexact) => {
+            format!(
+                "{} TupleUnknownElementFromInexact",
+                string_of_aloc(None, loc)
+            )
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }
@@ -606,7 +612,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
                 );
                 p(cx, t, true, &extra)
             }
-            DefTInner::MixedT(flavor) => {
+            DefTInner::MixedT(flavor, _) => {
                 let extra = string_of_mixed_flavor(flavor);
                 p(cx, t, true, extra)
             }

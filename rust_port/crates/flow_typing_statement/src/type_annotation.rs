@@ -563,7 +563,7 @@ fn implied_constraint(
                 type_::TypeInner::DefT(_, d)
                     if matches!(
                         d.deref(),
-                        type_::DefTInner::MixedT(type_::MixedFlavor::MixedEverything)
+                        type_::DefTInner::MixedT(type_::MixedFlavor::MixedEverything, _)
                     ) =>
                 {
                     None
@@ -6849,12 +6849,7 @@ fn mk_type_param_inner<'a>(
     };
     let (bound_t, bound_ast) = match bound {
         ast::types::AnnotationOrHint::Missing(missing_loc) => {
-            let mixed = type_::Type::new(type_::TypeInner::DefT(
-                reason.dupe().replace_desc(None),
-                type_::DefT::new(type_::DefTInner::MixedT(
-                    type_::MixedFlavor::MixedEverything,
-                )),
-            ));
+            let mixed = type_::mixed_t::make(reason.dupe().replace_desc(None));
             let t = match implied_bound {
                 ImpliedBound::Mixed => mixed,
                 ImpliedBound::ReadonlyArray => type_::Type::new(type_::TypeInner::DefT(

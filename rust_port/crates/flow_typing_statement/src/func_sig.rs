@@ -594,18 +594,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
             (yield_t, next_t, return_targ)
         }
         _ => (
-            Type::new(type_::TypeInner::DefT(
-                reason.dupe().replace_desc(None),
-                type_::DefT::new(type_::DefTInner::MixedT(
-                    type_::MixedFlavor::MixedEverything,
-                )),
-            )),
-            Type::new(type_::TypeInner::DefT(
-                reason.dupe().replace_desc(None),
-                type_::DefT::new(type_::DefTInner::MixedT(
-                    type_::MixedFlavor::MixedEverything,
-                )),
-            )),
+            type_::mixed_t::make(reason.dupe().replace_desc(None)),
+            type_::mixed_t::make(reason.dupe().replace_desc(None)),
             type_util::type_t_of_annotated_or_inferred(return_t).dupe(),
         ),
     };

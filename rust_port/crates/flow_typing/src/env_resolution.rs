@@ -3628,10 +3628,7 @@ fn resolve_component_type_params<'cx>(
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
-                    bound: Type::new(TypeInner::DefT(
-                        tp_reason.dupe(),
-                        DefT::new(DefTInner::MixedT(type_::MixedFlavor::MixedEverything)),
-                    )),
+                    bound: type_::mixed_t::make(tp_reason.dupe()),
                     polarity: None,
                     default: None,
                     is_this: false,
@@ -3650,10 +3647,7 @@ fn resolve_component_type_params<'cx>(
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
-                    bound: Type::new(TypeInner::DefT(
-                        tp_reason.dupe(),
-                        DefT::new(DefTInner::MixedT(type_::MixedFlavor::MixedEverything)),
-                    )),
+                    bound: type_::mixed_t::make(tp_reason.dupe()),
                     polarity: None,
                     default: None,
                     is_this: true,
@@ -3672,10 +3666,7 @@ fn resolve_component_type_params<'cx>(
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
-                    bound: Type::new(TypeInner::DefT(
-                        tp_reason.dupe(),
-                        DefT::new(DefTInner::MixedT(type_::MixedFlavor::MixedEverything)),
-                    )),
+                    bound: type_::mixed_t::make(tp_reason.dupe()),
                     polarity: None,
                     default: None,
                     is_this: true,

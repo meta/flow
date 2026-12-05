@@ -1352,7 +1352,7 @@ impl FlowJs {
             // A bound that is the `infer` type itself says nothing about it.
             if matches!(bound.deref(), TypeInner::GenericT(g) if &g.name == name)
                 || matches!(bound.deref(), TypeInner::DefT(_, def_t)
-                    if matches!(def_t.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)))
+                    if matches!(def_t.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything, _)))
             {
                 continue;
             }

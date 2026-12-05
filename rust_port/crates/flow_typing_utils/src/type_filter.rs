@@ -52,6 +52,7 @@ use flow_typing_type::type_::bool_module_t;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::inter_rep;
+use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::null;
 use flow_typing_type::type_::num_module_t;
@@ -271,12 +272,10 @@ fn filter_opaque(
             }
         }
         _ => {
-            let upper_t = nominal_type.upper_t.clone().unwrap_or_else(|| {
-                Type::new(TypeInner::DefT(
-                    reason.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-                ))
-            });
+            let upper_t = nominal_type
+                .upper_t
+                .clone()
+                .unwrap_or_else(|| mixed_t::make(reason.dupe()));
             let FilterResult { type_, changed } = filter_fn(upper_t);
             match type_.deref() {
                 TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
@@ -371,9 +370,9 @@ pub fn truthy<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             DefTInner::NumGeneralT(Literal::AnyLiteral) => changed_result(Type::new(
                 TypeInner::DefT(r.dupe(), DefT::new(DefTInner::NumGeneralT(Literal::Truthy))),
             )),
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, source) => changed_result(Type::new(TypeInner::DefT(
                 r.dupe(),
-                DefT::new(DefTInner::MixedT(MixedFlavor::MixedTruthy)),
+                DefT::new(DefTInner::MixedT(MixedFlavor::MixedTruthy, *source)),
             ))),
             _ => unchanged_result(t),
         },
@@ -422,7 +421,9 @@ pub fn not_truthy<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             | DefTInner::ReactAbstractComponentT(_)
             | DefTInner::SingletonNumT { .. }
             | DefTInner::NumGeneralT(Literal::Truthy)
-            | DefTInner::MixedT(MixedFlavor::MixedTruthy) => changed_result(empty_t::why(r.dupe())),
+            | DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
+                changed_result(empty_t::why(r.dupe()))
+            }
             DefTInner::EnumValueT(ev) => {
                 let is_truthy_enum = match &***ev {
                     flow_typing_type::type_::EnumInfoInner::ConcreteEnum(info) => {
@@ -510,7 +511,7 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             recurse_into_union(cx, &maybe, r.dupe(), rep.members_iter().duped().collect())
         }
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedEverything) => {
+            DefTInner::MixedT(MixedFlavor::MixedEverything, _) => {
                 changed_result(Type::new(TypeInner::UnionT(
                     r.dupe(),
                     union_rep::make(
@@ -522,10 +523,14 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                     ),
                 )))
             }
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => changed_result(empty_t::why(r.dupe())),
-            DefTInner::MixedT(MixedFlavor::MixedNonMaybe) => changed_result(empty_t::why(r.dupe())),
-            DefTInner::MixedT(MixedFlavor::MixedNonVoid) => changed_result(null::why(r.dupe())),
-            DefTInner::MixedT(MixedFlavor::MixedNonNull) => changed_result(void::why(r.dupe())),
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
+                changed_result(empty_t::why(r.dupe()))
+            }
+            DefTInner::MixedT(MixedFlavor::MixedNonMaybe, _) => {
+                changed_result(empty_t::why(r.dupe()))
+            }
+            DefTInner::MixedT(MixedFlavor::MixedNonVoid, _) => changed_result(null::why(r.dupe())),
+            DefTInner::MixedT(MixedFlavor::MixedNonNull, _) => changed_result(void::why(r.dupe())),
             DefTInner::NullT => unchanged_result(t),
             DefTInner::VoidT(_) | DefTInner::TsVoidT => unchanged_result(t),
             _ => changed_result(empty_t::why(r.dupe())),
@@ -551,16 +556,17 @@ pub fn not_maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                 changed_result(empty_t::why(r.dupe()))
             }
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => unchanged_result(t),
-            DefTInner::MixedT(MixedFlavor::MixedNonMaybe) => unchanged_result(t),
-            DefTInner::MixedT(MixedFlavor::MixedEverything)
-            | DefTInner::MixedT(MixedFlavor::MixedNonVoid)
-            | DefTInner::MixedT(MixedFlavor::MixedNonNull) => {
-                changed_result(Type::new(TypeInner::DefT(
-                    r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
-                )))
-            }
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => unchanged_result(t),
+            DefTInner::MixedT(MixedFlavor::MixedNonMaybe, _) => unchanged_result(t),
+            DefTInner::MixedT(
+                MixedFlavor::MixedEverything
+                | MixedFlavor::MixedNonVoid
+                | MixedFlavor::MixedNonNull,
+                source,
+            ) => changed_result(Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
+            ))),
             _ => unchanged_result(t),
         },
         _ => unchanged_result(t),
@@ -575,8 +581,10 @@ pub fn null_filter(t: Type) -> FilterResult {
         } => filter_opaque(&mut null_filter, reason.dupe(), nominal_type),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::NullT => unchanged_result(t),
-            DefTInner::MixedT(MixedFlavor::MixedEverything)
-            | DefTInner::MixedT(MixedFlavor::MixedNonVoid) => changed_result(null::why(r.dupe())),
+            DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+            | DefTInner::MixedT(MixedFlavor::MixedNonVoid, _) => {
+                changed_result(null::why(r.dupe()))
+            }
             _ => changed_result(empty_t::why(r.dupe())),
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => changed_result(t),
@@ -598,16 +606,16 @@ pub fn not_null<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         ),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::NullT => changed_result(empty_t::why(r.dupe())),
-            DefTInner::MixedT(MixedFlavor::MixedEverything) => {
+            DefTInner::MixedT(MixedFlavor::MixedEverything, source) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonNull)),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonNull, *source)),
                 )))
             }
-            DefTInner::MixedT(MixedFlavor::MixedNonVoid) => {
+            DefTInner::MixedT(MixedFlavor::MixedNonVoid, source) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
                 )))
             }
             _ => unchanged_result(t),
@@ -626,8 +634,10 @@ pub fn undefined(t: Type) -> FilterResult {
             unchanged_result(t)
         }
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedEverything)
-            | DefTInner::MixedT(MixedFlavor::MixedNonNull) => changed_result(void::why(r.dupe())),
+            DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+            | DefTInner::MixedT(MixedFlavor::MixedNonNull, _) => {
+                changed_result(void::why(r.dupe()))
+            }
             _ => changed_result(empty_t::why(r.dupe())),
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => unchanged_result(t),
@@ -649,16 +659,16 @@ pub fn not_undefined<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         ),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::VoidT(_) | DefTInner::TsVoidT => changed_result(empty_t::why(r.dupe())),
-            DefTInner::MixedT(MixedFlavor::MixedEverything) => {
+            DefTInner::MixedT(MixedFlavor::MixedEverything, source) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonVoid)),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonVoid, *source)),
                 )))
             }
-            DefTInner::MixedT(MixedFlavor::MixedNonNull) => {
+            DefTInner::MixedT(MixedFlavor::MixedNonNull, source) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
                 )))
             }
             _ => unchanged_result(t),
@@ -693,7 +703,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
                     }),
                 )))
             }
-            DefTInner::StrGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_) => {
+            DefTInner::StrGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     reason_of_t(&t).dupe().replace_desc_new(expected_desc),
                     DefT::new(DefTInner::SingletonStrT {
@@ -773,7 +783,7 @@ pub fn number_literal(expected_loc: ALoc, expected: NumberLiteral, t: Type) -> F
                     }),
                 )))
             }
-            DefTInner::NumGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_) => {
+            DefTInner::NumGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonNumT {
@@ -826,7 +836,7 @@ pub fn bigint_literal(expected_loc: ALoc, expected: BigIntLiteral, t: Type) -> F
                     }),
                 )))
             }
-            DefTInner::BigIntGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_) => {
+            DefTInner::BigIntGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBigIntT {
@@ -867,7 +877,7 @@ pub fn true_(t: Type) -> FilterResult {
                     value: true,
                 }),
             ))),
-            DefTInner::BoolGeneralT | DefTInner::MixedT(_) => {
+            DefTInner::BoolGeneralT | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBoolT {
@@ -913,7 +923,7 @@ pub fn false_(t: Type) -> FilterResult {
                     value: false,
                 }),
             ))),
-            DefTInner::BoolGeneralT | DefTInner::MixedT(_) => {
+            DefTInner::BoolGeneralT | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBoolT {
@@ -951,7 +961,7 @@ pub fn not_false(t: Type) -> FilterResult {
 pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => {
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(bool_module_t::desc()),
                     DefT::new(DefTInner::SingletonBoolT {
@@ -960,7 +970,7 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
                     }),
                 )))
             }
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RBoolean, loc),
                 DefT::new(DefTInner::BoolGeneralT),
             ))),
@@ -1046,13 +1056,13 @@ pub fn not_boolean(t: Type) -> FilterResult {
 pub fn string(loc: ALoc, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => {
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(str_module_t::desc()),
                     DefT::new(DefTInner::StrGeneralT(Literal::Truthy)),
                 )))
             }
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RString, loc),
                 DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
             ))),
@@ -1148,7 +1158,7 @@ pub fn symbol(loc: ALoc, t: Type) -> FilterResult {
         {
             unchanged_result(t)
         }
-        TypeInner::DefT(_, d) if matches!(&**d, DefTInner::MixedT(_)) => {
+        TypeInner::DefT(_, d) if matches!(&**d, DefTInner::MixedT(_, _)) => {
             changed_result(symbol_t::why(mk_reason(None, loc)))
         }
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
@@ -1172,13 +1182,13 @@ pub fn not_symbol(t: Type) -> FilterResult {
 pub fn number(loc: ALoc, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => {
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(num_module_t::desc()),
                     DefT::new(DefTInner::NumGeneralT(Literal::Truthy)),
                 )))
             }
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
                 mk_reason(VirtualReasonDesc::RNumber, loc),
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
             ))),
@@ -1264,13 +1274,13 @@ pub fn not_number(t: Type) -> FilterResult {
 pub fn bigint(loc: ALoc, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(MixedFlavor::MixedTruthy) => {
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::BigIntGeneralT(Literal::Truthy)),
                 )))
             }
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
                 mk_reason(None, loc),
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
             ))),
@@ -1361,14 +1371,11 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             map_poly(&mut |t| object_(cx, t), t)
         }
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(flavor) => {
+            DefTInner::MixedT(flavor, _) => {
                 let reason = r.dupe().replace_desc_new(None);
                 let dict = DictType {
                     key: str_module_t::why(r.dupe()),
-                    value: Type::new(TypeInner::DefT(
-                        r.dupe().replace_desc_new(None),
-                        DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-                    )),
+                    value: mixed_t::make(r.dupe().replace_desc_new(None)),
                     dict_name: None,
                     dict_polarity: Polarity::Positive,
                 };
@@ -1442,11 +1449,14 @@ pub fn function_(t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => map_poly(&mut function_, t),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(_) => changed_result(Type::new(TypeInner::DefT(
+            DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
                 r.dupe().replace_desc_new(VirtualReasonDesc::RFunction(
                     flow_common::reason::ReasonDescFunction::RUnknown,
                 )),
-                DefT::new(DefTInner::MixedT(MixedFlavor::MixedFunction)),
+                DefT::new(DefTInner::MixedT(
+                    MixedFlavor::MixedFunction,
+                    flow_typing_type::type_::MixedSource::Normal,
+                )),
             ))),
             DefTInner::FunT(_, _) | DefTInner::ClassT(_) => unchanged_result(t),
             // A value with a call or construct signature (`declare var Map: MapConstructor`)
@@ -1489,16 +1499,13 @@ pub fn not_function(t: Type) -> FilterResult {
 pub fn array(t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::MixedT(_) => {
+            DefTInner::MixedT(_, _) => {
                 let r = r.dupe().replace_desc_new(None);
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
                     DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
                         ROArrayATData {
-                            elem_t: Type::new(TypeInner::DefT(
-                                r,
-                                DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-                            )),
+                            elem_t: mixed_t::make(r),
                             react_dro: None,
                             literal: ArrLiteral::NonLiteral,
                         },

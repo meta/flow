@@ -1634,8 +1634,8 @@ fn is_leaf_subtype_of_inexhaustible<'cx>(
 fn is_object_subtype_of_inexhaustible(inexhaustible: &FlowVector<Type>) -> Option<Type> {
     inexhaustible.iter().find_map(|t| match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
-            DefTInner::MixedT(flow_typing_type::type_::MixedFlavor::MixedFunction) => None,
-            DefTInner::MixedT(_) => Some(t.dupe()),
+            DefTInner::MixedT(flow_typing_type::type_::MixedFlavor::MixedFunction, _) => None,
+            DefTInner::MixedT(_, _) => Some(t.dupe()),
             _ => None,
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(t.dupe()),

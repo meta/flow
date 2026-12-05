@@ -1958,7 +1958,7 @@ pub fn is_mixed_subtype(l: &Type, mixed_flavor: MixedFlavor) -> bool {
     }
 
     match l.deref() {
-        TypeInner::DefT(_, def_t) if matches!(&**def_t, D::MixedT(flavor) if *flavor == mixed_flavor) => {
+        TypeInner::DefT(_, def_t) if matches!(&**def_t, D::MixedT(flavor, _) if *flavor == mixed_flavor) => {
             true
         }
         TypeInner::DefT(_, def_t)
@@ -2121,7 +2121,7 @@ where
                 },
             ) => actual.1.as_str() == expected.as_str(),
             (D::UniqueSymbolT(data1), D::UniqueSymbolT(data2)) => data1.symbol == data2.symbol,
-            (_, D::MixedT(mixed_flavor)) => is_mixed_subtype(l, mixed_flavor.clone()),
+            (_, D::MixedT(mixed_flavor, _)) => is_mixed_subtype(l, mixed_flavor.clone()),
             _ => false,
         },
 
@@ -2205,7 +2205,7 @@ where
         }
 
         (_, TypeInner::DefT(_, u_def)) if matches!(&**u_def, D::MixedT(..)) => {
-            if let D::MixedT(mixed_flavor) = &**u_def {
+            if let D::MixedT(mixed_flavor, _) = &**u_def {
                 is_mixed_subtype(l, mixed_flavor.clone())
             } else {
                 false
@@ -3010,7 +3010,10 @@ pub fn narrow_tparam(t: &Type, bound: Type) -> Option<Type> {
     };
     let bound = match declared_bound.deref() {
         TypeInner::DefT(_, d)
-            if matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)) =>
+            if matches!(
+                d.deref(),
+                DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+            ) =>
         {
             bound
         }
@@ -3340,7 +3343,7 @@ fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstF
             DefTInner::BoolGeneralT => ConstFoldTypeKind::Bool,
             DefTInner::BigIntGeneralT(_) => ConstFoldTypeKind::BigInt,
             DefTInner::EmptyT => ConstFoldTypeKind::Empty,
-            DefTInner::MixedT(flavor) => ConstFoldTypeKind::Mixed(flavor.clone()),
+            DefTInner::MixedT(flavor, _) => ConstFoldTypeKind::Mixed(flavor.clone()),
             DefTInner::NullT => ConstFoldTypeKind::Null,
             DefTInner::VoidT(_) => ConstFoldTypeKind::Void,
             DefTInner::TsVoidT => ConstFoldTypeKind::TsVoid,

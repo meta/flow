@@ -1591,7 +1591,7 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::BoolGeneralT
                         | DefTInner::BigIntGeneralT(_)
                         | DefTInner::EmptyT
-                        | DefTInner::MixedT(_)
+                        | DefTInner::MixedT(_, _)
                         | DefTInner::NullT
                         | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
@@ -2682,7 +2682,7 @@ pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
                 TypeInner::DefT(_, def_t)
                     if matches!(
                         def_t.deref(),
-                        DefTInner::MixedT(MixedFlavor::MixedFunction)
+                        DefTInner::MixedT(MixedFlavor::MixedFunction, _)
                             | DefTInner::UniqueSymbolT(_)
                     )
             ))
@@ -3691,7 +3691,7 @@ pub fn quick_error_fun_as_obj<'cx>(
     let statics_own_props = match statics.deref() {
         TypeInner::DefT(_, def) => match def.deref() {
             DefTInner::ObjT(obj) => Some(cx.find_props(obj.props_tmap.dupe())),
-            DefTInner::MixedT(_) => Some(PropertiesMap::new()),
+            DefTInner::MixedT(_, _) => Some(PropertiesMap::new()),
             _ => None,
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(PropertiesMap::new()),
@@ -11045,10 +11045,11 @@ where
 
             if valid {
                 let elem_t = if inexact {
-                    let reason_mixed = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RTupleUnknownElementFromInexact);
-                    mixed_t::make(reason_mixed)
+                    let reason_mixed = reason.dupe().replace_desc(None);
+                    mixed_t::make_with_source(
+                        reason_mixed,
+                        flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
+                    )
                 } else {
                     let ts = tuple_ts_of_elements(&elements);
                     let elem_t_reason = reason.dupe().replace_desc(None);

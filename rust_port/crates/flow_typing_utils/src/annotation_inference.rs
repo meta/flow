@@ -3270,7 +3270,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         (TypeInner::DefT(reason, def_t), _)
             if matches!(
                 def_t.deref(),
-                DefTInner::MixedT(type_::MixedFlavor::MixedFunction)
+                DefTInner::MixedT(type_::MixedFlavor::MixedFunction, _)
             ) && matches!(
                 op.deref(),
                 OpInner::AnnotGetPropT(_) | OpInner::AnnotLookupT(_)
@@ -3347,7 +3347,7 @@ fn elab_t_wildcard_op<'cx>(
     if let TypeInner::DefT(reason, def_t) = t.deref()
         && matches!(
             def_t.deref(),
-            DefTInner::MixedT(type_::MixedFlavor::MixedFunction)
+            DefTInner::MixedT(type_::MixedFlavor::MixedFunction, _)
         )
         && matches!(
             op.deref(),

@@ -361,7 +361,7 @@ fn reverse_config<'cx>(
 fn is_mixed_or_any(t: &Type) -> bool {
     match t.deref() {
         TypeInner::AnyT(..) => true,
-        TypeInner::DefT(_, d) => matches!(d.deref(), DefTInner::MixedT(_)),
+        TypeInner::DefT(_, d) => matches!(d.deref(), DefTInner::MixedT(_, _)),
         _ => false,
     }
 }
@@ -1885,11 +1885,12 @@ impl<'e> Walker<'e> {
                     }
                     // `mixed` loses null and void, as in subtyping.
                     TypeInner::DefT(reason, d)
-                        if matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)) =>
+                        if let DefTInner::MixedT(MixedFlavor::MixedEverything, source) =
+                            d.deref() =>
                     {
                         let mixed = Type::new(TypeInner::DefT(
                             reason.dupe(),
-                            DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                            DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
                         ));
                         self.walk(cx, &mixed, &ui)
                     }
@@ -1916,7 +1917,7 @@ impl<'e> Walker<'e> {
                     matches!(
                         self.resolve(cx, m).deref(),
                         TypeInner::DefT(_, d)
-                            if matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything))
+                            if matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything, _))
                     )
                 }) =>
             {
@@ -4149,10 +4150,7 @@ impl<'e> Walker<'e> {
                     .map(|desc| VirtualReasonDesc::RUnknownUnspecifiedProperty(Arc::new(desc))),
                 lreason.loc().dupe(),
             );
-            let mixed = Type::new(TypeInner::DefT(
-                r,
-                DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
-            ));
+            let mixed = flow_typing_type::type_::mixed_t::make(r);
             self.walk(cx, &mixed, &ud.value)?;
         }
         // The keys of an object without an indexer go to the indexer of the other, as their union:
@@ -7004,13 +7002,13 @@ impl<'e> Walker<'e> {
             }
             TypeInner::DefT(r, d)
                 if maybe
-                    && matches!(d.deref(), DefTInner::MixedT(MixedFlavor::MixedEverything)) =>
+                    && let DefTInner::MixedT(MixedFlavor::MixedEverything, source) = d.deref() =>
             {
                 members.push(null::make(r.dupe()));
                 members.push(void::why(r.dupe()));
                 members.push(Type::new(TypeInner::DefT(
                     r.dupe(),
-                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe)),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
                 )));
             }
             _ => members.push(resolved.dupe()),
@@ -7178,7 +7176,7 @@ impl<'e> Walker<'e> {
         {
             let says_nothing = match self.resolve(cx, u).deref() {
                 TypeInner::AnyT(..) => true,
-                TypeInner::DefT(_, d) => matches!(d.deref(), DefTInner::MixedT(_)),
+                TypeInner::DefT(_, d) => matches!(d.deref(), DefTInner::MixedT(_, _)),
                 _ => false,
             };
             if !says_nothing {
@@ -8372,7 +8370,7 @@ fn is_atomic(d: &DefTInner) -> bool {
             | DefTInner::BoolGeneralT
             | DefTInner::BigIntGeneralT(_)
             | DefTInner::EmptyT
-            | DefTInner::MixedT(_)
+            | DefTInner::MixedT(_, _)
             | DefTInner::NullT
             | DefTInner::VoidT(_)
             | DefTInner::TsVoidT

@@ -4497,12 +4497,7 @@ fn merge_tparam_bound<'cx>(
     let bound = match bound {
         None => {
             let bound_reason = reason.dupe().replace_desc(None);
-            Type::new(type_::TypeInner::DefT(
-                bound_reason,
-                type_::DefT::new(type_::DefTInner::MixedT(
-                    type_::MixedFlavor::MixedEverything,
-                )),
-            ))
+            type_::mixed_t::make(bound_reason)
         }
         Some(Pack::Packed::Annot(annot))
             if from_infer

@@ -467,7 +467,7 @@ pub enum DefTInner {
     BoolGeneralT,
     BigIntGeneralT(Literal),
     EmptyT,
-    MixedT(MixedFlavor),
+    MixedT(MixedFlavor, MixedSource),
     NullT,
     VoidT(VoidSource),
     /// TypeScript's `void`: it accepts `undefined` but is assignable only to
@@ -5534,6 +5534,12 @@ pub enum VoidSource {
     Uninitialized,
     PossiblyUninitialized,
     TupleOutOfBoundsAccess(i32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MixedSource {
+    Normal,
+    TupleUnknownElementFromInexact,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10721,6 +10727,8 @@ pub mod type_or_type_desc {
         PossiblyUninitialized,
         /// An out-of-bounds tuple access, printed as "undefined (out of bounds tuple access at index N)".
         TupleOutOfBoundsAccess(i32),
+        /// An unknown element of an inexact tuple type, printed as "an unknown element of an inexact tuple type".
+        TupleUnknownElementFromInexact,
         Unknown,
     }
 
@@ -10734,6 +10742,9 @@ pub mod type_or_type_desc {
                 Self::Uninitialized => ErrorTypeDesc::Uninitialized,
                 Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
                 Self::TupleOutOfBoundsAccess(i) => ErrorTypeDesc::TupleOutOfBoundsAccess(i),
+                Self::TupleUnknownElementFromInexact => {
+                    ErrorTypeDesc::TupleUnknownElementFromInexact
+                }
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }
@@ -12358,9 +12369,13 @@ pub mod mixed_t {
     use super::*;
 
     pub fn make(reason: Reason) -> Type {
+        make_with_source(reason, MixedSource::Normal)
+    }
+
+    pub fn make_with_source(reason: Reason, source: MixedSource) -> Type {
         Type::new(TypeInner::DefT(
             reason,
-            DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything)),
+            DefT::new(DefTInner::MixedT(MixedFlavor::MixedEverything, source)),
         ))
     }
 
@@ -12915,7 +12930,7 @@ pub fn string_of_def_ctor(def: &DefT) -> &'static str {
         DefTInner::EnumObjectT { .. } => "EnumObjectT",
         DefTInner::FunT(_, _) => "FunT",
         DefTInner::InstanceT(_) => "InstanceT",
-        DefTInner::MixedT(_) => "MixedT",
+        DefTInner::MixedT(_, _) => "MixedT",
         DefTInner::NullT => "NullT",
         DefTInner::NumGeneralT(_) => "NumT",
         DefTInner::ObjT(_) => "ObjT",

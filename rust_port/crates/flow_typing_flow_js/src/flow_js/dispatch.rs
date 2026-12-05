@@ -462,7 +462,7 @@ pub(super) fn is_not_object<'cx>(
                     | StrGeneralT(_)
                     | BoolGeneralT
                     | BigIntGeneralT(_)
-                    | MixedT(_)
+                    | MixedT(_, _)
                     | NullT
                     | VoidT(_)
                     | SymbolT
@@ -2145,10 +2145,10 @@ fn __flow_impl<'cx>(
         (DefT(r, deref!(NullT | VoidT(_) | TsVoidT)), FilterMaybeT(_, tout)) => {
             tout.add(empty_t::why(r.dupe()));
         }
-        (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything))), FilterMaybeT(_, tout)) => {
+        (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))), FilterMaybeT(_, tout)) => {
             tout.add(Type::new(DefT(
                 r.dupe(),
-                DefT::new(MixedT(MixedFlavor::MixedNonMaybe)),
+                DefT::new(MixedT(MixedFlavor::MixedNonMaybe, *source)),
             )));
         }
         (DefT(_, deref!(EmptyT)), FilterMaybeT(_, tout)) => {
@@ -8801,10 +8801,7 @@ fn __flow_impl<'cx>(
                     let roarray_bound = Type::new(DefT(
                         reason.dupe(),
                         DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                            elem_t: Type::new(DefT(
-                                reason.dupe(),
-                                DefT::new(MixedT(MixedFlavor::MixedEverything)),
-                            )),
+                            elem_t: mixed_t::make(reason.dupe()),
                             react_dro: None,
                             literal: ArrLiteral::NonLiteral,
                         }))))),
@@ -8853,10 +8850,7 @@ fn __flow_impl<'cx>(
             let roarray_bound = Type::new(DefT(
                 reason.dupe(),
                 DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                    elem_t: Type::new(DefT(
-                        reason.dupe(),
-                        DefT::new(MixedT(MixedFlavor::MixedEverything)),
-                    )),
+                    elem_t: mixed_t::make(reason.dupe()),
                     react_dro: None,
                     literal: ArrLiteral::NonLiteral,
                 }))))),
@@ -10357,7 +10351,8 @@ fn __flow_impl<'cx>(
             DefT(
                 r,
                 deref!(MixedT(
-                    MixedFlavor::MixedTruthy | MixedFlavor::MixedNonMaybe
+                    MixedFlavor::MixedTruthy | MixedFlavor::MixedNonMaybe,
+                    _
                 )),
             ),
             TestPropT(deref!(TestPropTData { id, tout, .. })),
@@ -10365,10 +10360,7 @@ fn __flow_impl<'cx>(
             // Special-case property tests of definitely non-null/non-void values to
             // return mixed and treat them as a hit.
             cx.test_prop_hit(*id);
-            let mixed = Type::new(DefT(
-                r.dupe(),
-                DefT::new(MixedT(MixedFlavor::MixedEverything)),
-            ));
+            let mixed = mixed_t::make(r.dupe());
             tout.add(mixed);
         }
         (
@@ -10436,10 +10428,7 @@ fn __flow_impl<'cx>(
                     // there is no problem falling back to the same conservative
                     // approximation we use for inexact types in those cases.
                     let r = reason_op.dupe().replace_desc(None);
-                    Some((
-                        Type::new(DefT(r, DefT::new(MixedT(MixedFlavor::MixedEverything)))),
-                        lookup_default,
-                    ))
+                    Some((mixed_t::make(r), lookup_default))
                 }
             };
             let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
@@ -11889,14 +11878,14 @@ fn __flow_impl<'cx>(
         // * Nice error messages for mixed function refinement *
         // *****************************************************
         (
-            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction))),
+            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             MethodT(..) | SetPropT(..) | GetPropT(..) | LookupT(..),
         ) => {
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
         (
-            DefT(_, deref!(MixedT(MixedFlavor::MixedFunction))),
+            DefT(_, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             CallT(
                 deref!(CallTData {
                     call_action: deref!(CallAction::ConcretizeCallee(tout)),
@@ -11907,7 +11896,7 @@ fn __flow_impl<'cx>(
             tout.add(l.dupe());
         }
         (
-            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction))),
+            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             CallT(
                 deref!(CallTData {
                     use_op,

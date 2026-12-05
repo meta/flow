@@ -1554,7 +1554,7 @@ mod type_converter {
                 result
             }
             TypeInner::DefT(reason, def_t) => match def_t.deref() {
-                DefTInner::MixedT(_) => Ok(Arc::new(ty::Ty::Top)),
+                DefTInner::MixedT(_, _) => Ok(Arc::new(ty::Ty::Top)),
                 DefTInner::VoidT(_) => Ok(Arc::new(ty::Ty::Undefined)),
                 DefTInner::TsVoidT => Ok(Arc::new(ty::Ty::TsVoid)),
                 DefTInner::NullT => Ok(Arc::new(ty::Ty::Null)),
@@ -3476,7 +3476,9 @@ mod type_converter {
         bound: &Type,
     ) -> Result<Option<ALocTy>, Error> {
         match bound.deref() {
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_)) => Ok(None),
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_, _)) => {
+                Ok(None)
+            }
             _ => {
                 // A bound is a constraint the author wrote about a parameter that
                 // is generic by construction, so reducing it answers a question

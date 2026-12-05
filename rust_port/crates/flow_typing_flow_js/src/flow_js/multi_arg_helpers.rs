@@ -1231,10 +1231,11 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                    tvar instead of a union here doesn't conflict with those plans.
                 */
                 if inexact_spread {
-                    let reason_mixed = reason_op
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RTupleUnknownElementFromInexact);
-                    let t = mixed_t::make(reason_mixed);
+                    let reason_mixed = reason_op.dupe().replace_desc(None);
+                    let t = mixed_t::make_with_source(
+                        reason_mixed,
+                        flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
+                    );
                     helpers::flow(
                         cx,
                         env,

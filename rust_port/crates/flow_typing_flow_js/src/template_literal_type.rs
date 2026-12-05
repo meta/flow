@@ -805,7 +805,7 @@ pub fn definitely_invalid_placeholder(t: &Type) -> bool {
                 | DefTInner::EnumValueT(_)
                 | DefTInner::EnumObjectT { .. }
                 | DefTInner::RendersT(_)
-                | DefTInner::MixedT(_)
+                | DefTInner::MixedT(_, _)
         ),
         _ => false,
     }
@@ -815,7 +815,7 @@ pub fn definitely_invalid_placeholder_deep(t: &Type) -> bool {
     match t.deref() {
         TypeInner::UnionT(_, rep) => rep.members_iter().any(definitely_invalid_placeholder_deep),
         TypeInner::GenericT(deref!(GenericTData { bound, .. })) => match bound.deref() {
-            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::MixedT(_)) => false,
+            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::MixedT(_, _)) => false,
             _ => definitely_invalid_placeholder_deep(bound),
         },
         _ => definitely_invalid_placeholder(t),
@@ -1527,7 +1527,7 @@ fn placeholder_bound<'a, 'cx>(
         _ => return PlaceholderBound::Itself,
     };
     match bound.deref() {
-        TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::MixedT(_)) => {
+        TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::MixedT(_, _)) => {
             PlaceholderBound::Unconstrained
         }
         _ => PlaceholderBound::Bound(bound),

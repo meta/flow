@@ -26,6 +26,7 @@ use flow_parser_utils::file_sig::FileSig;
 use flow_typing_context::Context;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
+use flow_typing_type::type_::MixedSource;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
@@ -239,6 +240,12 @@ pub fn type_to_desc_for_errors<'cx>(
             if let DefTInner::VoidT(VoidSource::TupleOutOfBoundsAccess(i)) = def_t.deref() =>
         {
             ErrorTypeDesc::TupleOutOfBoundsAccess(*i)
+        }
+        TypeInner::DefT(_, def_t)
+            if let DefTInner::MixedT(_, MixedSource::TupleUnknownElementFromInexact) =
+                def_t.deref() =>
+        {
+            ErrorTypeDesc::TupleUnknownElementFromInexact
         }
         // Why do we try to use the printed types? For these non-leaf-node types, it's
         // reference locations can be spread across multiple locations, but the reason infra

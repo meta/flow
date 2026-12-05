@@ -1447,6 +1447,9 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleOutOfBoundsAccess(i)) => {
                         format!("undefined (out of bounds tuple access at index {i})")
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleUnknownElementFromInexact) => {
+                        "an unknown element of an inexact tuple type".to_string()
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(Elt::Type(ty)))
                         if matches!(ty.as_ref(), Ty::Obj(_)) =>
                     {

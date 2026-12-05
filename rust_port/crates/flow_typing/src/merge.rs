@@ -333,7 +333,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                                 exists_check.bigint_loc = t_loc.dupe();
                             }
                             TypeInner::DefT(_, def_t)
-                                if matches!(&**def_t, DefTInner::MixedT(_)) =>
+                                if matches!(&**def_t, DefTInner::MixedT(_, _)) =>
                             {
                                 exists_check.mixed_loc = t_loc.dupe();
                             }
@@ -511,7 +511,7 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
                 Literal::AnyLiteral => TruthynessResult::ConstCondUnknown,
             },
             DefTInner::EmptyT => TruthynessResult::ConstCondUnknown,
-            DefTInner::MixedT(_) => TruthynessResult::ConstCondUnknown,
+            DefTInner::MixedT(_, _) => TruthynessResult::ConstCondUnknown,
             DefTInner::NullT | DefTInner::VoidT(_) => TruthynessResult::ConstCondFalsy {
                 constant_condition_kind: ConstantConditionKind::ConstCondGeneral,
                 reason: Some(reason.dupe()),
@@ -1368,7 +1368,10 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
                 def_t.deref(),
                 DefTInner::VoidT(_)
                     | DefTInner::TsVoidT
-                    | DefTInner::MixedT(MixedFlavor::MixedEverything | MixedFlavor::MixedNonNull)
+                    | DefTInner::MixedT(
+                        MixedFlavor::MixedEverything | MixedFlavor::MixedNonNull,
+                        _
+                    )
             ),
             // conservatively assume all other types are non-voidable
             _ => false,

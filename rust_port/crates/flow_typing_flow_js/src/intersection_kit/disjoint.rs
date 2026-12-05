@@ -90,7 +90,7 @@ fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet>
         DefTInner::EnumValueT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::EnumTag)])),
         DefTInner::EmptyT => Some(BTreeSet::new()),
         DefTInner::RendersT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::RendersTag)])),
-        DefTInner::MixedT(_)
+        DefTInner::MixedT(_, _)
         | DefTInner::ClassT(_)
         | DefTInner::TypeT { .. }
         | DefTInner::ReactAbstractComponentT(_)

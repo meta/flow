@@ -423,7 +423,7 @@ pub fn def_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
         | DefTInner::BoolGeneralT
         | DefTInner::BigIntGeneralT(_)
         | DefTInner::EmptyT
-        | DefTInner::MixedT(_)
+        | DefTInner::MixedT(_, _)
         | DefTInner::SymbolT
         | DefTInner::UniqueSymbolT(_)
         | DefTInner::NullT
