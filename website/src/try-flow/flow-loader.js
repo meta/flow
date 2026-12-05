@@ -307,7 +307,6 @@ const TSLIB_PATCHED_FLOWLIB_FILES_346: ReadonlyArray<string> = [
   'lib.es2016.array.include.js',
   'lib.es2017.object.js',
   'lib.es2019.array.js',
-  'lib.es2019.object.js',
   'lib.es2020.promise.js',
   'lib.es5.js',
 ];

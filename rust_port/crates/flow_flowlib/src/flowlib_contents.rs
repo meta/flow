@@ -53,7 +53,6 @@ tslib_patched_file!(LIB_ES2015_PROMISE_D_TS, "lib.es2015.promise");
 tslib_patched_file!(LIB_ES2016_ARRAY_INCLUDE_D_TS, "lib.es2016.array.include");
 tslib_patched_file!(LIB_ES2017_OBJECT_D_TS, "lib.es2017.object");
 tslib_patched_file!(LIB_ES2019_ARRAY_D_TS, "lib.es2019.array");
-tslib_patched_file!(LIB_ES2019_OBJECT_D_TS, "lib.es2019.object");
 tslib_patched_file!(LIB_ES2020_PROMISE_D_TS, "lib.es2020.promise");
 tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
 
@@ -137,7 +136,10 @@ pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|
             tslib_contents::LIB_ES2018_REGEXP_D_TS,
         ),
         ("lib.es2019.array.js", LIB_ES2019_ARRAY_D_TS.as_str()),
-        ("lib.es2019.object.js", LIB_ES2019_OBJECT_D_TS.as_str()),
+        (
+            "lib.es2019.object.js",
+            tslib_contents::LIB_ES2019_OBJECT_D_TS,
+        ),
         (
             "lib.es2019.string.js",
             tslib_contents::LIB_ES2019_STRING_D_TS,

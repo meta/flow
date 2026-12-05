@@ -107,6 +107,7 @@ test('loads master builtins from the current Flow and TypeScript libraries', asy
   for (const [name, ext] of [
     ['lib.es2018.asyncgenerator', 'js'],
     ['lib.es2018.asynciterable', 'js'],
+    ['lib.es2019.object', 'js'],
     ['lib.es2024.object', 'js'],
     ['lib.esnext.collection', 'd.ts'],
     ['lib.esnext.iterator', 'js'],
@@ -123,7 +124,6 @@ test('loads master builtins from the current Flow and TypeScript libraries', asy
     'lib.es2016.array.include',
     'lib.es2017.object',
     'lib.es2019.array',
-    'lib.es2019.object',
   ]) {
     const filename = `/flow/master/flowlib/${name}.js`;
     assert.equal(
