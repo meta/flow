@@ -115,11 +115,10 @@ function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [
 function intersectionOrder2<T extends [number] & ReadonlyArray<number>>(t: T): [...T, ...T] {
   return t; // ERROR at the type (TypeScript errors here)
 }
-// TypeScript accepts this. Flow errors, because repositioning the tuple type while it is evaluated
-// gives `empty`.
+// TypeScript accepts this.
 type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];
 function b6<X>(x: B6<X>): ReadonlyArray<0 | 1> {
-  return x;
+  return x; // OK
 }
 
 // Reversal

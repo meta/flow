@@ -8500,13 +8500,23 @@ pub mod nominal {
         StuckEvalForPartialType,
         StuckEvalForRequiredType,
         StuckEvalForValuesType,
-        StuckEvalForConditionalType { infer_tparam_ids: Rc<Vec<ALocId>> },
+        StuckEvalForConditionalType {
+            infer_tparam_ids: Rc<Vec<ALocId>>,
+        },
         StuckEvalForKeyMirrorType,
         StuckEvalForEnumType,
-        StuckEvalForPropertyType { name: Box<Name> },
-        StuckEvalForOptionalIndexedAccessWithStrLitIndexNonMaybeType { name: Box<Name> },
+        StuckEvalForPropertyType {
+            name: Box<Name>,
+        },
+        StuckEvalForOptionalIndexedAccessWithStrLitIndexNonMaybeType {
+            name: Box<Name>,
+        },
         StuckEvalForGenericallyMappedObject(SubstName),
         StuckEvalForReactDRO(DroType),
+        /// A reference to the result of the evaluation of a destructor while that evaluation
+        /// runs: a recursive type refers to itself. Its upper bound is that evaluation, which is
+        /// read once the evaluation is over.
+        StuckEvalForRunningEvaluation(Rc<(super::eval::Id, Destructor)>),
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -8567,6 +8577,9 @@ pub mod nominal {
                     StuckEvalKind::StuckEvalForKeyMirrorType => write!(f, "StuckEvalForKeyMirrorType"),
                     StuckEvalKind::StuckEvalForReactDRO(_) => write!(f, "StuckEvalForReactDRO"),
                     StuckEvalKind::StuckEvalForEnumType => write!(f, "StuckEvalForEnumType"),
+                    StuckEvalKind::StuckEvalForRunningEvaluation(evaluation) => {
+                        write!(f, "StuckEvalForRunningEvaluation {}", evaluation.0.debug_string())
+                    }
                 },
             }
         }

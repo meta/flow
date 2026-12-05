@@ -314,6 +314,79 @@ fn evaluate_type_destructor_<'cx>(
     }
 }
 
+/// The reference to the result of the evaluation `id` of `d` on `t` that types get while the
+/// evaluation runs: an undecided type whose upper bound is the evaluation, which is read once it is
+/// over.
+fn running_evaluation_ref<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+    d: &Destructor,
+    id: eval::Id,
+) -> Type {
+    let evaluation = Rc::new((id.dupe(), d.clone()));
+    let eval_t = Type::new(TypeInner::EvalT {
+        type_: t.dupe(),
+        defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
+            use_op,
+            reason.dupe(),
+            Rc::new(d.clone()),
+        )),
+        id,
+    });
+    let upper_t =
+        flow_typing_tvar::mk_fully_resolved_lazy(cx, reason.dupe(), false, move |_| Ok(eval_t));
+    Type::new(TypeInner::NominalT {
+        reason: reason.dupe(),
+        nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+            nominal_id: nominal::Id::StuckEval(
+                nominal::StuckEvalKind::StuckEvalForRunningEvaluation(evaluation),
+            ),
+            underlying_t: nominal::UnderlyingT::FullyOpaque,
+            lower_t: None,
+            upper_t: Some(upper_t),
+            nominal_type_args: Rc::from([(
+                SubstName::synthetic("0".into(), None, vec![]),
+                reason_of_t(t).dupe(),
+                t.dupe(),
+                Some(Polarity::Neutral),
+            )]),
+        })),
+    })
+}
+
+/// Runs `f`, the evaluation `id` of `d` on `t` into `tvar`. While an evaluation with type
+/// parameters runs, what refers to its result, such as a recursive generic type, refers to it as an
+/// undecided type, and to `tvar` once it is over, the way TypeScript defers a reference to an
+/// instantiation of a generic type. An evaluation without type parameters is not deferred, so a
+/// type alias whose resolution needs itself is still a recursive definition.
+fn run_evaluation<'cx, R>(
+    cx: &mut Context<'cx>,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+    d: &Destructor,
+    id: &eval::Id,
+    tvar: &Tvar,
+    f: impl FnOnce(&mut Context<'cx>) -> R,
+) -> R {
+    if type_subst::free_var_finder(cx, None, t).is_empty()
+        && type_subst::free_var_finder_in_destructor(cx, None, d).is_empty()
+    {
+        return f(cx);
+    }
+    let running = running_evaluation_ref(cx, use_op, reason, t, d, id.dupe());
+    let mut evaluated = cx.evaluated();
+    evaluated.insert(id.dupe(), running);
+    cx.set_evaluated(evaluated);
+    let result = f(cx);
+    let mut evaluated = cx.evaluated();
+    evaluated.insert(id.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
+    cx.set_evaluated(evaluated);
+    result
+}
+
 pub(super) fn mk_type_destructor<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -367,6 +440,7 @@ pub(super) fn mk_type_destructor<'cx>(
             )),
             id: id.dupe(),
         });
+        let id_for_map = id.dupe();
         let result = flow_js_utils::map_on_resolved_type(
             cx,
             reason.dupe(),
@@ -380,15 +454,26 @@ pub(super) fn mk_type_destructor<'cx>(
                         let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
                         let errors = cx.errors();
                         let cache_snapshot = cx.take_cache_snapshot();
-                        let result = evaluate_type_destructor(
+                        let result = run_evaluation(
                             cx,
-                            env,
-                            trace,
                             use_op_clone.dupe(),
                             &reason_clone,
                             &t,
                             &d_clone,
+                            &id_for_map,
                             &tvar,
+                            |cx| {
+                                evaluate_type_destructor(
+                                    cx,
+                                    env,
+                                    trace,
+                                    use_op_clone.dupe(),
+                                    &reason_clone,
+                                    &t,
+                                    &d_clone,
+                                    &tvar,
+                                )
+                            },
                         );
                         cx.restore_cache_snapshot(cache_snapshot);
                         cx.reset_errors(errors);
@@ -425,17 +510,28 @@ pub(super) fn mk_type_destructor<'cx>(
             move |cx, tvar_reason, tvar_id| {
                 let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
                 let mut evaluated = cx.evaluated();
-                evaluated.insert(id_clone, Type::new(TypeInner::OpenT(tvar.dupe())));
+                evaluated.insert(id_clone.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
                 cx.set_evaluated(evaluated);
-                evaluate_type_destructor(
+                run_evaluation(
                     cx,
-                    env,
-                    trace,
-                    use_op_clone,
+                    use_op_clone.dupe(),
                     &reason_clone,
                     &t_clone,
                     &d_clone,
+                    &id_clone,
                     &tvar,
+                    |cx| {
+                        evaluate_type_destructor(
+                            cx,
+                            env,
+                            trace,
+                            use_op_clone,
+                            &reason_clone,
+                            &t_clone,
+                            &d_clone,
+                            &tvar,
+                        )
+                    },
                 )
             },
         )?;
@@ -1490,6 +1586,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
             let evaluation_error = Rc::new(RefCell::new(None));
             let evaluation_error_for_map = Rc::clone(&evaluation_error);
             let eval_t_fallback = eval_t.dupe();
+            let id_for_map = id.dupe();
             let result = flow_js_utils::map_on_resolved_type(
                 cx,
                 reason.dupe(),
@@ -1501,15 +1598,26 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                         reason_clone.dupe(),
                         |cx, tvar_reason, tvar_id| {
                             let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                            evaluate_type_destructor(
+                            run_evaluation(
                                 cx,
-                                env,
-                                trace,
                                 use_op_clone.dupe(),
                                 &reason_clone,
                                 &t,
                                 &d_clone,
+                                &id_for_map,
                                 &tvar,
+                                |cx| {
+                                    evaluate_type_destructor(
+                                        cx,
+                                        env,
+                                        trace,
+                                        use_op_clone.dupe(),
+                                        &reason_clone,
+                                        &t,
+                                        &d_clone,
+                                        &tvar,
+                                    )
+                                },
                             )
                         },
                     ) {
@@ -1546,6 +1654,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                 let upper_t_for_map = upper_t.clone();
                 let evaluation_error_for_map = Rc::clone(&evaluation_error);
                 let eval_t_fallback = eval_t.dupe();
+                let id_for_map = id.dupe();
                 let result = flow_js_utils::map_on_resolved_type(
                     cx,
                     reason.dupe(),
@@ -1571,22 +1680,32 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                 let t_spec = t_resolved.dupe();
                                 let d_spec = d.clone();
                                 let tvar_spec = tvar.dupe();
-                                let result =
-                                    crate::speculation_kit::try_singleton_custom_throw_on_failure(
-                                        cx, env,
-                                        Box::new(move |cx, env: &FlowJsEnv| {
-                                            evaluate_type_destructor(
-                                                cx, env,
-                                                trace,
-                                                use_op_spec,
-                                                &reason_spec,
-                                                &t_spec,
-                                                &d_spec,
-                                                &tvar_spec,
-                                            )?;
-                                            Ok(())
-                                        }),
-                                    );
+                                let result = run_evaluation(
+                                    cx,
+                                    use_op.dupe(),
+                                    &reason,
+                                    &t_resolved,
+                                    &d,
+                                    &id_for_map,
+                                    &tvar,
+                                    |cx| {
+                                        crate::speculation_kit::try_singleton_custom_throw_on_failure(
+                                            cx, env,
+                                            Box::new(move |cx, env: &FlowJsEnv| {
+                                                evaluate_type_destructor(
+                                                    cx, env,
+                                                    trace,
+                                                    use_op_spec,
+                                                    &reason_spec,
+                                                    &t_spec,
+                                                    &d_spec,
+                                                    &tvar_spec,
+                                                )?;
+                                                Ok(())
+                                            }),
+                                        )
+                                    },
+                                );
                                 match result {
                                     Ok(()) => Ok(()),
                                     // WorkerCanceled, TimedOut, and DebugThrow

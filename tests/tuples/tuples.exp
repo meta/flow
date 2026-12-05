@@ -2299,142 +2299,106 @@ References:
                                                                                            ^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- spread.js:121:19
-
-Cannot instantiate `B6` because
-`[0, ...Array<(H extends [infer H] ? H extends 1 ? [0, ...B6<H>] : [1] : Readonly<[]>)[number]>]` [1] is incompatible
-with `empty` [2]. [incompatible-type]
-
-   spread.js:121:19
-   121| function b6<X>(x: B6<X>): ReadonlyArray<0 | 1> {
-                          ^^^^^
-
-References:
-   spread.js:120:51
-   120| type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];
-                                                          ^^^^^^^^^^^^^ [1]
-   spread.js:120:37
-   120| type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];
-                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------- spread.js:121:19
-
-Cannot instantiate `B6` because `[1]` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   spread.js:121:19
-   121| function b6<X>(x: B6<X>): ReadonlyArray<0 | 1> {
-                          ^^^^^
-
-References:
-   spread.js:120:67
-   120| type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];
-                                                                          ^^^ [1]
-   spread.js:120:37
-   120| type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];
-                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- spread.js:135:3
+Error -------------------------------------------------------------------------------------------------- spread.js:134:3
 
 Cannot cast `x` to `[1, 2, 3]` because `[2, 3]` [1] has 2 elements but `[1, 2, 3]` [2] has 3 elements.
 [invalid-tuple-arity]
 
-   spread.js:135:3
-   135|   x as [1, 2, 3]; // ERROR
+   spread.js:134:3
+   134|   x as [1, 2, 3]; // ERROR
           ^
 
 References:
-   spread.js:133:18
-   133|   const x = tail([1, 2, 3]);
+   spread.js:132:18
+   132|   const x = tail([1, 2, 3]);
                          ^^^^^^^^^ [1]
-   spread.js:135:8
-   135|   x as [1, 2, 3]; // ERROR
+   spread.js:134:8
+   134|   x as [1, 2, 3]; // ERROR
                ^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:137:7
+Error -------------------------------------------------------------------------------------------------- spread.js:136:7
 
 Cannot call `tail` with array literal bound to `xs` because in index `0`: `666` [1] is incompatible with `1` [2].
 [incompatible-type]
 
-   spread.js:137:7
-   137| tail([666, 2, 3]); // ERROR
+   spread.js:136:7
+   136| tail([666, 2, 3]); // ERROR
               ^^^ [1]
 
 References:
-   spread.js:126:31
-   126| declare function tail<T>(xs: [1, ...T]): T;
+   spread.js:125:31
+   125| declare function tail<T>(xs: [1, ...T]): T;
                                       ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:140:1
+Error -------------------------------------------------------------------------------------------------- spread.js:139:1
 
 Cannot call `noReversal1` because `T` [1] is underconstrained by call of `noReversal1` [2]. Either add explicit type
 arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   spread.js:140:1
-   140| noReversal1([1, 9, 2]); // ERROR
+   spread.js:139:1
+   139| noReversal1([1, 9, 2]); // ERROR
         ^^^^^^^^^^^
 
 References:
-   spread.js:139:30
-   139| declare function noReversal1<T>(xs: [1, ...T, 2]): T;
+   spread.js:138:30
+   138| declare function noReversal1<T>(xs: [1, ...T, 2]): T;
                                      ^ [1]
-   spread.js:140:1
-   140| noReversal1([1, 9, 2]); // ERROR
+   spread.js:139:1
+   139| noReversal1([1, 9, 2]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:143:1
+Error -------------------------------------------------------------------------------------------------- spread.js:142:1
 
 Cannot call `noReversal2` because `T` [1] is underconstrained by call of `noReversal2` [2]. Either add explicit type
 arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   spread.js:143:1
-   143| noReversal2([1, 2, 3]); // ERROR
+   spread.js:142:1
+   142| noReversal2([1, 2, 3]); // ERROR
         ^^^^^^^^^^^
 
 References:
-   spread.js:142:30
-   142| declare function noReversal2<T>(xs: [...T, ...any]): T;
+   spread.js:141:30
+   141| declare function noReversal2<T>(xs: [...T, ...any]): T;
                                      ^ [1]
-   spread.js:143:1
-   143| noReversal2([1, 2, 3]); // ERROR
+   spread.js:142:1
+   142| noReversal2([1, 2, 3]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:156:3
+Error -------------------------------------------------------------------------------------------------- spread.js:155:3
 
 Cannot cast `x[0]` to `empty` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   spread.js:156:3
-   156|   x[0] as empty; // ERROR
+   spread.js:155:3
+   155|   x[0] as empty; // ERROR
           ^^^^
 
 References:
-   spread.js:155:21
-   155|   declare const x: [0, 1, ...[]];
+   spread.js:154:21
+   154|   declare const x: [0, 1, ...[]];
                             ^ [1]
-   spread.js:156:11
-   156|   x[0] as empty; // ERROR
+   spread.js:155:11
+   155|   x[0] as empty; // ERROR
                   ^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:162:3
+Error -------------------------------------------------------------------------------------------------- spread.js:161:3
 
 Cannot cast `x[0]` to `empty` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   spread.js:162:3
-   162|   x[0] as empty; // ERROR
+   spread.js:161:3
+   161|   x[0] as empty; // ERROR
           ^^^^
 
 References:
-   spread.js:161:21
-   161|   declare const x: [0, 1, ...[2, 3]];
+   spread.js:160:21
+   160|   declare const x: [0, 1, ...[2, 3]];
                             ^ [1]
-   spread.js:162:11
-   162|   x[0] as empty; // ERROR
+   spread.js:161:11
+   161|   x[0] as empty; // ERROR
                   ^^^^^ [2]
 
 
@@ -3226,4 +3190,4 @@ References:
 
 
 
-Found 202 errors
+Found 200 errors

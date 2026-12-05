@@ -3249,6 +3249,7 @@ mod type_converter {
             ),
             (K::StuckEvalForOptionalIndexedAccessResultType, [t])
             | (K::StuckEvalForReactDRO(_), [t]) => return type__::<I>(env, state, None, t),
+            (K::StuckEvalForRunningEvaluation(evaluation), [t]) => (*t, evaluation.1.clone()),
             _ => {
                 return Err(terr(
                     ErrorKind::BadEvalT,
