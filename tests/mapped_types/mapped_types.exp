@@ -936,7 +936,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------- idx_replacement.js:52:18
 
-Cannot get `_.c` because property `c` is missing in `{readonly a: DeepRequired<{a: string}["a"]>}` [1]. [prop-missing]
+Cannot get `_.c` because property `c` is missing in `{readonly b: DeepRequired<{b: number}["b"]>}` [1]. [prop-missing]
 
    idx_replacement.js:52:18
    52|   idx(ab, _ => _.c) as empty; // error

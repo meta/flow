@@ -3196,20 +3196,21 @@ impl BoundedId {
                     upper_t: Some(bound),
                     // What flows in through the lower bound is of the type narrowed, and fits the
                     // narrowed bound. Only the type narrowed's lower bound and, if it is narrowed
-                    // itself, its narrowed bound tell what it lets in. A stuck evaluation, which
-                    // is otherwise identified by its type arguments alone, records the type it
+                    // itself, its narrowed bound tell what it lets in. A nominal type that is
+                    // otherwise identified by its type arguments alone records the type it
                     // narrows too, so that what flows into it is checked against its bound.
-                    lower_t: match (&nominal_type.lower_t, &nominal_type.nominal_id) {
-                        (Some(_), _) | (None, nominal::Id::StuckEval(_)) => {
-                            Some(Type::new(TypeInner::NominalT {
-                                reason: reason.dupe(),
-                                nominal_type: Rc::new(NominalType::new(NominalTypeInner {
-                                    upper_t: nominal_type.narrowed_upper_t().map(|t| t.dupe()),
-                                    ..NominalTypeInner::clone(nominal_type)
-                                })),
-                            }))
-                        }
-                        (None, _) => None,
+                    lower_t: if nominal_type.lower_t.is_some()
+                        || nominal_type.identified_by_type_args()
+                    {
+                        Some(Type::new(TypeInner::NominalT {
+                            reason: reason.dupe(),
+                            nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+                                upper_t: nominal_type.narrowed_upper_t().map(|t| t.dupe()),
+                                ..NominalTypeInner::clone(nominal_type)
+                            })),
+                        }))
+                    } else {
+                        None
                     },
                     ..NominalTypeInner::clone(nominal_type)
                 })),
@@ -7049,6 +7050,14 @@ impl NominalType {
             }
             _ => None,
         }
+    }
+
+    /// Whether two occurrences of the nominal type are identified by their type arguments
+    /// alone, unless an operation narrowed one: a stuck evaluation's bound only approximates
+    /// what it evaluates to, and a generic opaque type's bound is its supertype instantiated
+    /// with them, which normalization can leave in different forms.
+    pub fn identified_by_type_args(&self) -> bool {
+        matches!(self.nominal_id, nominal::Id::StuckEval(_)) || !self.nominal_type_args.is_empty()
     }
 }
 

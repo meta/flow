@@ -420,6 +420,86 @@ References:
                    ^ [3]
 
 
+Error ---------------------------------------------------------------------------------------------- importtest.js:80:13
+
+Cannot assign `y` to `z` because `null` [1] is incompatible with `{readonly foo: string}` [2]. [incompatible-type]
+
+All writes to `z` must be compatible with the type of its initializer [3]. Add an annotation to `z` [3] if a different
+type is desired.
+
+   importtest.js:80:13
+   80|         z = y; // Error: y may be null
+                   ^
+
+References:
+   importtest.js:76:45
+   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
+                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
+   importtest.js:76:20
+   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
+                          ^^^^^^^^^^^^^^^^^^^^ [2]
+   importtest.js:78:13
+   78|         let z = x;
+                   ^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- importtest.js:80:13
+
+Cannot assign `y` to `z` because `undefined` [1] is incompatible with `{readonly foo: string}` [2]. [incompatible-type]
+
+All writes to `z` must be compatible with the type of its initializer [3]. Add an annotation to `z` [3] if a different
+type is desired.
+
+   importtest.js:80:13
+   80|         z = y; // Error: y may be null
+                   ^
+
+References:
+   importtest.js:76:45
+   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
+                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
+   importtest.js:76:20
+   76| function test16(x: PolyMaybeObj<string>, y: PolyMaybeObj<string>) {
+                          ^^^^^^^^^^^^^^^^^^^^ [2]
+   importtest.js:78:13
+   78|         let z = x;
+                   ^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- importtest.js:87:18
+
+Cannot call `arr.push` because in array element: `null` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   importtest.js:87:18
+   87|         arr.push(y); // Error: y may be null
+                        ^
+
+References:
+   importtest.js:84:45
+   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
+                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
+   importtest.js:84:20
+   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
+                          ^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- importtest.js:87:18
+
+Cannot call `arr.push` because in array element: `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   importtest.js:87:18
+   87|         arr.push(y); // Error: y may be null
+                        ^
+
+References:
+   importtest.js:84:45
+   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
+                                                   ^^^^^^^^^^^^^^^^^^^^ [1]
+   importtest.js:84:20
+   84| function test17(x: PolyLibMaybe<string>, y: PolyLibMaybe<string>) {
+                          ^^^^^^^^^^^^^^^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:5:48
 
 `number` [1] is incompatible with `SuperType` [2]. [incompatible-type]
@@ -519,4 +599,4 @@ Cannot assign `null` to `foo2.p` because property `p` is not writable. [cannot-w
 
 
 
-Found 32 errors
+Found 36 errors

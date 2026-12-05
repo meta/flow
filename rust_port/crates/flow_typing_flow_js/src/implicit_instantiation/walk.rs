@@ -2185,13 +2185,9 @@ impl<'e> Walker<'e> {
                     flow_js_utils::as_bounded(cx, &l),
                     flow_js_utils::as_bounded(cx, &u),
                 ) {
-                    // As in subtyping, a stuck evaluation is identified by its type arguments
-                    // alone, unless the one walked into is narrowed.
-                    _ if matches!(a.nominal_id, nominal::Id::StuckEval(_))
-                        && b.narrowed_upper_t().is_none() =>
-                    {
-                        Ok(())
-                    }
+                    // As in subtyping, a nominal type identified by its type arguments is
+                    // identified by them alone, unless the one walked into is narrowed.
+                    _ if a.identified_by_type_args() && b.narrowed_upper_t().is_none() => Ok(()),
                     (Some((_, lupper, _)), Some((_, uupper, _))) => self.walk(cx, &lupper, &uupper),
                     _ => Ok(()),
                 }

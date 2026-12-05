@@ -27,3 +27,5 @@ export opaque type BadContra: Contra<number | string> = EContra<string>; // Erro
 export opaque type ID: string = string;
 
 export opaque type MaybeObj: ?{readonly foo: string} = ?{readonly foo: string};
+
+export opaque type PolyMaybeObj<T>: ?{readonly foo: T} = ?{readonly foo: T};

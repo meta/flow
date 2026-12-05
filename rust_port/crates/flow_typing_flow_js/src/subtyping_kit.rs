@@ -3749,11 +3749,9 @@ pub fn rec_sub_t<'cx>(
                     )?;
                 }
             }
-            // The bounds of a stuck evaluation only approximate what it evaluates to, so it is
-            // identified by its type arguments alone, unless an operation narrowed the bound of
-            // the one flowed into.
-            if (!matches!(lnom.nominal_id, nominal::Id::StuckEval(_))
-                || unom.narrowed_upper_t().is_some())
+            // A nominal type identified by its type arguments has its bounds compared only when
+            // an operation narrowed the bound of the one flowed into.
+            if (!lnom.identified_by_type_args() || unom.narrowed_upper_t().is_some())
                 && let (Some((_, lupper, _)), Some((_, uupper, _))) =
                     (flow_js_utils::as_bounded(cx, l), flow_js_utils::as_bounded(cx, u))
             {
