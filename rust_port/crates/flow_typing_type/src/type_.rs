@@ -12040,7 +12040,9 @@ pub type ThisSpecializeCacheMap = MultiLevelMap<(Type, Type), Type>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObjRestGuardKey {
-    pub reason: Reason,
+    pub loc: ALoc,
+    pub def_loc: ALoc,
+    pub annot_loc: Option<ALoc>,
     pub props: properties::PropertiesMap,
     pub reachable_targs: Rc<[(Type, Polarity)]>,
     pub obj_kind: ObjKind,

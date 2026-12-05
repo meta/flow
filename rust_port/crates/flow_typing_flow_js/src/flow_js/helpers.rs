@@ -668,6 +668,7 @@ pub(super) fn handle_bounded<'cx>(
     let narrow_generic_collector = |cx: &mut Context<'cx>,
                                     mk_use_t: &dyn Fn(
         type_collector::TypeCollector,
+        bool,
     ) -> UseT<Cx>,
                                     collector: &type_collector::TypeCollector|
      -> Result<(), FlowJsException> {
@@ -678,8 +679,8 @@ pub(super) fn handle_bounded<'cx>(
         else {
             return continue_(cx, env, trace, &make_generic(bound.dupe()), &cont);
         };
-        let cache_key =
-            (!env.speculating()).then(|| NARROWING_KEY_COLLECTOR.with(|key| mk_use_t(key.dupe())));
+        let cache_key = (!env.speculating())
+            .then(|| NARROWING_KEY_COLLECTOR.with(|key| mk_use_t(key.dupe(), true)));
         let t = match &cache_key {
             Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
             None => None,
@@ -693,7 +694,7 @@ pub(super) fn handle_bounded<'cx>(
                     cx,
                     &bound_env,
                     trace,
-                    (&repos_bound, &mk_use_t(narrowed.dupe())),
+                    (&repos_bound, &mk_use_t(narrowed.dupe(), false)),
                 )?;
                 let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
                 if let Some(key) = cache_key {
@@ -1012,7 +1013,7 @@ pub(super) fn handle_bounded<'cx>(
         UseTInner::DeepReadOnlyT(_, collector, dro) => {
             narrow_generic_collector(
                 cx,
-                &|narrowed| {
+                &|narrowed, _| {
                     UseT::new(UseTInner::DeepReadOnlyT(
                         reason.dupe(),
                         narrowed,
@@ -1026,7 +1027,7 @@ pub(super) fn handle_bounded<'cx>(
         UseTInner::HooklikeT(_, collector) => {
             narrow_generic_collector(
                 cx,
-                &|narrowed| UseT::new(UseTInner::HooklikeT(reason.dupe(), narrowed)),
+                &|narrowed, _| UseT::new(UseTInner::HooklikeT(reason.dupe(), narrowed)),
                 collector,
             )?;
             Ok(true)
@@ -1034,7 +1035,7 @@ pub(super) fn handle_bounded<'cx>(
         UseTInner::FilterMaybeT(r, collector) => {
             narrow_generic_collector(
                 cx,
-                &|narrowed| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed)),
+                &|narrowed, _| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed)),
                 collector,
             )?;
             Ok(true)
@@ -1042,7 +1043,7 @@ pub(super) fn handle_bounded<'cx>(
         UseTInner::FilterOptionalT(r, collector) => {
             narrow_generic_collector(
                 cx,
-                &|narrowed| UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed)),
+                &|narrowed, _| UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed)),
                 collector,
             )?;
             Ok(true)
@@ -1054,12 +1055,17 @@ pub(super) fn handle_bounded<'cx>(
             let literal = *literal;
             narrow_generic_collector(
                 cx,
-                &|t_out_prime| -> UseT<Cx> {
+                &|t_out_prime, for_cache_key| -> UseT<Cx> {
+                    let id = if for_cache_key {
+                        obj_rest_id
+                    } else {
+                        flow_common::reason::mk_id() as i32
+                    };
                     UseT::new(UseTInner::ObjRestT(
                         r.dupe(),
                         xs.clone(),
                         t_out_prime,
-                        obj_rest_id,
+                        id,
                         literal,
                     ))
                 },
@@ -1089,7 +1095,7 @@ pub(super) fn handle_bounded<'cx>(
                         let hint = data.hint.clone();
                         narrow_generic_collector(
                             cx,
-                            &|tout_prime| -> UseT<Cx> {
+                            &|tout_prime, _| -> UseT<Cx> {
                                 UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
                                     use_op: get_use_op.dupe(),
                                     reason: reason_op.dupe(),
@@ -1134,7 +1140,7 @@ pub(super) fn handle_bounded<'cx>(
                     let specialized_ctor = data.specialized_ctor.clone();
                     narrow_generic_collector(
                         cx,
-                        &|tout_prime| -> UseT<Cx> {
+                        &|tout_prime, _| -> UseT<Cx> {
                             UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
                                 use_op: ctor_use_op.dupe(),
                                 reason: reason_op.dupe(),

@@ -7660,7 +7660,9 @@ fn __flow_impl<'cx>(
             let obj_kind = &o.flags.obj_kind;
             let reachable_targs = &o.reachable_targs;
             let guard_key = ObjRestGuardKey {
-                reason: reason_obj.dupe(),
+                loc: reason_obj.loc().dupe(),
+                def_loc: reason_obj.def_loc().dupe(),
+                annot_loc: reason_obj.annot_loc().map(Dupe::dupe),
                 props: cx.find_props(props_tmap.dupe()),
                 reachable_targs: reachable_targs.dupe(),
                 obj_kind: obj_kind.clone(),
