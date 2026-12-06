@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use flow_aloc::ALocId;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
 use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
@@ -17,7 +18,6 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::DerivedReference;
-use flow_typing_type::type_::IndexerKeyCompatibilityData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
@@ -272,10 +272,7 @@ pub(super) fn inst_structural_subtype<'cx>(
             _ => p.dupe(),
         }
     };
-    if let Some(dict) = inst_dicts.first() {
-        let ukey = &dict.key;
-        let uvalue = &dict.value;
-        let upolarity = &dict.dict_polarity;
+    if !inst_dicts.is_empty() {
         let indexer_subtyping = subtyping_kit::PropsToIndexerContext {
             env,
             trace,
@@ -289,10 +286,20 @@ pub(super) fn inst_structural_subtype<'cx>(
         };
         let polarity_lower = PropPolarityMismatchObject::Type(lower);
         let polarity_upper = PropPolarityMismatchObject::Type(upper);
-        let mut lowers = vec![lower.dupe()];
-        let mut seen = BTreeSet::new();
-        let mut lower_indexer_checked = false;
-        while let Some(lower) = lowers.pop() {
+        let mut lowers: Vec<(Type, bool, Rc<[Type]>, Rc<[ALocId]>)> =
+            vec![(lower.dupe(), true, Rc::from([]), Rc::from([]))];
+        let mut seen_own_props = BTreeSet::new();
+        // Maps each visited `class_id` to `(type_args, inst_dicts, shadowed_keys)` entries per
+        // distinct generic instantiation, where `shadowed_keys` is the intersection of
+        // `descendant_keys` across all paths reaching that instantiation so far. Distinguishing
+        // instantiations by `type_args` and `inst_dicts` ensures sibling generic instantiations
+        // like `M<string> & M<number>` are both collected, while `on_path` breaks cyclic
+        // inheritance (including polymorphic recursion) and narrowing `shadowed_keys` keeps
+        // diamond/intersection collection order-independent.
+        let mut seen_shadowed: BTreeMap<_, Vec<(Rc<[Type]>, Rc<[DictType]>, Vec<Type>)>> =
+            BTreeMap::new();
+        let mut collected_lower_dicts: Vec<DictType> = Vec::new();
+        while let Some((lower, check_own_props, descendant_keys, on_path)) = lowers.pop() {
             for lower in helpers::possible_concrete_types_for_inspection(
                 cx,
                 env,
@@ -301,154 +308,196 @@ pub(super) fn inst_structural_subtype<'cx>(
             )? {
                 if let TypeInner::DefT(_, def_t) = lower.deref()
                     && let DefTInner::ArrT(arr) = def_t.deref()
-                    && matches!(ukey.deref(), TypeInner::DefT(_, key_def) if matches!(key_def.deref(), DefTInner::NumGeneralT(_)))
                 {
                     let polarity = if matches!(arr.deref(), ArrType::ArrayAT(_)) {
                         Polarity::Neutral
                     } else {
                         Polarity::Positive
                     };
-                    subtyping_kit::rec_flow_p(
-                        cx,
-                        env,
-                        Some(trace),
-                        UseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                                PropertyCompatibilityData {
-                                    prop: None,
-                                    lower: lreason.dupe(),
-                                    upper: reason_struct.dupe(),
-                                    lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                        &indexer_subtyping.lower,
-                                    ),
-                                    upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                        &indexer_subtyping.upper,
-                                    ),
+                    for dict in inst_dicts {
+                        if matches!(dict.key.deref(), TypeInner::DefT(_, key_def) if matches!(key_def.deref(), DefTInner::NumGeneralT(_)))
+                        {
+                            subtyping_kit::rec_flow_p(
+                                cx,
+                                env,
+                                Some(trace),
+                                UseOp::Frame(
+                                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                                        PropertyCompatibilityData {
+                                            prop: None,
+                                            lower: lreason.dupe(),
+                                            upper: reason_struct.dupe(),
+                                            lower_t: flow_js_utils::type_or_type_desc_for_error(
+                                                &indexer_subtyping.lower,
+                                            ),
+                                            upper_t: flow_js_utils::type_or_type_desc_for_error(
+                                                &indexer_subtyping.upper,
+                                            ),
+                                        },
+                                    ))),
+                                    Arc::new(use_op.dupe()),
+                                ),
+                                true,
+                                polarity_lower.dupe(),
+                                polarity_upper.dupe(),
+                                &PropRef::Computed(dict.key.dupe()),
+                                &PropertyType::OrdinaryField {
+                                    type_: elemt_of_arrtype(arr),
+                                    polarity,
+                                    optional: false,
                                 },
-                            ))),
-                            Arc::new(use_op.dupe()),
-                        ),
-                        true,
-                        polarity_lower.dupe(),
-                        polarity_upper.dupe(),
-                        &PropRef::Computed(ukey.dupe()),
-                        &PropertyType::OrdinaryField {
-                            type_: elemt_of_arrtype(arr),
-                            polarity,
-                            optional: false,
-                        },
-                        &PropertyType::OrdinaryField {
-                            type_: uvalue.dupe(),
-                            polarity: *upolarity,
-                            optional: false,
-                        },
-                    )?;
+                                &PropertyType::OrdinaryField {
+                                    type_: dict.value.dupe(),
+                                    polarity: dict.dict_polarity,
+                                    optional: false,
+                                },
+                            )?;
+                        }
+                    }
+                }
+                if let TypeInner::IntersectionT(_, rep) = lower.deref() {
+                    for member in rep.members_iter() {
+                        lowers.push((member.dupe(), false, descendant_keys.dupe(), on_path.dupe()));
+                    }
+                    continue;
                 }
                 if let TypeInner::DefT(_, def_t) = lower.deref()
                     && let DefTInner::InstanceT(inst_t) = def_t.deref()
                 {
-                    if !seen.insert(inst_t.inst.class_id.dupe()) {
+                    let class_id = &inst_t.inst.class_id;
+                    if on_path.contains(class_id) {
                         continue;
                     }
-                    if !lower_indexer_checked && let Some(l_dict) = inst_t.inst.inst_dicts.first() {
-                        lower_indexer_checked = true;
-                        let lkey = &l_dict.key;
-                        let lvalue = &l_dict.value;
-                        let lpolarity = &l_dict.dict_polarity;
-                        subtyping_kit::rec_flow_p(
-                            cx,
-                            env,
-                            Some(trace),
-                            UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                                    IndexerKeyCompatibilityData {
-                                        lower: lreason.dupe(),
-                                        upper: reason_struct.dupe(),
-                                        lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                            &indexer_subtyping.lower,
-                                        ),
-                                        upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                            &indexer_subtyping.upper,
-                                        ),
-                                    },
-                                ))),
-                                Arc::new(use_op.dupe()),
-                            ),
-                            false,
-                            polarity_lower.dupe(),
-                            polarity_upper.dupe(),
-                            &PropRef::Computed(ukey.dupe()),
-                            &PropertyType::OrdinaryField {
-                                type_: lkey.dupe(),
-                                polarity: *lpolarity,
-                                optional: false,
-                            },
-                            &PropertyType::OrdinaryField {
-                                type_: ukey.dupe(),
-                                polarity: *upolarity,
-                                optional: false,
+                    let is_shadowed = |cx: &mut Context<'cx>, keys: &[Type], k: &Type| -> bool {
+                        keys.iter().any(|desc_key| {
+                            flow_typing_flow_common::concrete_type_eq::eq_with_env(
+                                cx, env, desc_key, k,
+                            )
+                        })
+                    };
+                    let inst_type_args: Rc<[Type]> = inst_t
+                        .inst
+                        .type_args
+                        .iter()
+                        .map(|(_, _, t, _)| t.dupe())
+                        .collect();
+                    let inst_dicts_rc: Rc<[DictType]> =
+                        inst_t.inst.inst_dicts.iter().duped().collect();
+                    let entries = seen_shadowed.entry(class_id.dupe()).or_default();
+                    let existing_idx = entries.iter().position(|(prev_targs, prev_dicts, _)| {
+                        prev_targs.len() == inst_type_args.len()
+                            && prev_dicts.len() == inst_dicts_rc.len()
+                            && prev_targs.iter().zip(inst_type_args.iter()).all(|(a, b)| {
+                                flow_typing_flow_common::concrete_type_eq::eq_with_env(
+                                    cx, env, a, b,
+                                )
+                            })
+                            && prev_dicts.iter().zip(inst_dicts_rc.iter()).all(|(a, b)| {
+                                a.dict_polarity == b.dict_polarity
+                                    && flow_typing_flow_common::concrete_type_eq::eq_with_env(
+                                        cx, env, &a.key, &b.key,
+                                    )
+                                    && flow_typing_flow_common::concrete_type_eq::eq_with_env(
+                                        cx, env, &a.value, &b.value,
+                                    )
+                            })
+                    });
+                    let effective_shadowed: Option<Vec<Type>> = match existing_idx {
+                        None => {
+                            let shadowed = descendant_keys.to_vec();
+                            for l_dict in inst_t.inst.inst_dicts.iter() {
+                                if !is_shadowed(cx, &shadowed, &l_dict.key) {
+                                    collected_lower_dicts.push(l_dict.dupe());
+                                }
+                            }
+                            entries.push((inst_type_args, inst_dicts_rc, shadowed.clone()));
+                            Some(shadowed)
+                        }
+                        Some(idx) => {
+                            let prev_shadowed = entries[idx].2.clone();
+                            let narrowed: Vec<Type> = prev_shadowed
+                                .iter()
+                                .filter(|pk| is_shadowed(cx, &descendant_keys, pk))
+                                .duped()
+                                .collect();
+                            if narrowed.len() == prev_shadowed.len() {
+                                None
+                            } else {
+                                for l_dict in inst_t.inst.inst_dicts.iter() {
+                                    if is_shadowed(cx, &prev_shadowed, &l_dict.key)
+                                        && !is_shadowed(cx, &narrowed, &l_dict.key)
+                                    {
+                                        collected_lower_dicts.push(l_dict.dupe());
+                                    }
+                                }
+                                entries[idx].2 = narrowed.clone();
+                                Some(narrowed)
+                            }
+                        }
+                    };
+                    if check_own_props && seen_own_props.insert(inst_t.inst.own_props.dupe()) {
+                        let lower_props = cx.find_props(inst_t.inst.own_props.dupe());
+                        let matching_props = lower_props.iter().try_fold(
+                            BTreeMap::new(),
+                            |mut matching_props, (name, prop)| {
+                                let key_type = flow_js_utils::type_of_key_name_with_env(
+                                    env,
+                                    name.dupe(),
+                                    lreason,
+                                );
+                                for dict in inst_dicts {
+                                    if helpers::speculative_subtyping_succeeds(
+                                        cx, env, &key_type, &dict.key,
+                                    )? {
+                                        matching_props.insert(name.dupe(), prop.dupe());
+                                        break;
+                                    }
+                                }
+                                Ok::<_, FlowJsException>(matching_props)
                             },
                         )?;
-                        subtyping_kit::rec_flow_p(
+                        let lower_props = properties::PropertiesMap::from_btree_map(matching_props);
+                        indexer_subtyping.flow_props_to_indexers(
                             cx,
-                            env,
-                            Some(trace),
-                            UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                                    PropertyCompatibilityData {
-                                        prop: None,
-                                        lower: lreason.dupe(),
-                                        upper: reason_struct.dupe(),
-                                        lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                            &indexer_subtyping.lower,
-                                        ),
-                                        upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                            &indexer_subtyping.upper,
-                                        ),
-                                    },
-                                ))),
-                                Arc::new(use_op.dupe()),
-                            ),
-                            true,
-                            polarity_lower.dupe(),
-                            polarity_upper.dupe(),
-                            &PropRef::Computed(uvalue.dupe()),
-                            &PropertyType::OrdinaryField {
-                                type_: lvalue.dupe(),
-                                polarity: *lpolarity,
-                                optional: false,
-                            },
-                            &PropertyType::OrdinaryField {
-                                type_: uvalue.dupe(),
-                                polarity: *upolarity,
-                                optional: false,
-                            },
+                            &lower_props,
+                            &[&own_props, &proto_props],
+                            inst_dicts,
                         )?;
                     }
-                    let lower_props = cx.find_props(inst_t.inst.own_props.dupe());
-                    let matching_props = lower_props.iter().try_fold(
-                        BTreeMap::new(),
-                        |mut matching_props, (name, prop)| {
-                            let key_type =
-                                flow_js_utils::type_of_key_name_with_env(env, name.dupe(), lreason);
-                            if helpers::speculative_subtyping_succeeds(
-                                cx, env, &key_type, &dict.key,
-                            )? {
-                                matching_props.insert(name.dupe(), prop.dupe());
-                            }
-                            Ok::<_, FlowJsException>(matching_props)
-                        },
-                    )?;
-                    let lower_props = properties::PropertiesMap::from_btree_map(matching_props);
-                    indexer_subtyping.flow_props_to_indexers(
-                        cx,
-                        &lower_props,
-                        &[&own_props, &proto_props],
-                        std::slice::from_ref(dict),
-                    )?;
-                    lowers.push(inst_t.super_.dupe());
+                    if let Some(shadowed) = effective_shadowed {
+                        let next_descendant_keys: Rc<[Type]> = shadowed
+                            .into_iter()
+                            .chain(inst_t.inst.inst_dicts.iter().map(|d| d.key.dupe()))
+                            .collect();
+                        let next_on_path: Rc<[ALocId]> = on_path
+                            .iter()
+                            .duped()
+                            .chain(std::iter::once(class_id.dupe()))
+                            .collect();
+                        lowers.push((
+                            inst_t.super_.dupe(),
+                            check_own_props,
+                            next_descendant_keys,
+                            next_on_path,
+                        ));
+                    }
                 }
             }
+        }
+        if !collected_lower_dicts.is_empty() {
+            subtyping_kit::DictsSubtypingContext {
+                env,
+                trace,
+                use_op: use_op.dupe(),
+                lower: lower.dupe(),
+                upper: upper.dupe(),
+                strictness_kind,
+                lit: false,
+                check_extra_lower_dicts: false,
+                allow_flow_covariant_sub_dicts: !strictness_kind.is_typescript_loose(),
+                lower_upper_subtyping_obj_ts: None,
+            }
+            .check_dicts(cx, &collected_lower_dicts, inst_dicts)?;
         }
     }
     for (name, p) in own_props.iter() {
@@ -458,9 +507,35 @@ pub(super) fn inst_structural_subtype<'cx>(
                 let reason = reason_struct.dupe().replace_desc(None);
                 let propref = mk_named_prop(reason.dupe(), false, name.dupe());
                 let polarity = if lit { Polarity::Positive } else { fd.polarity };
-                let nonstrict_returning = inst_dicts
-                    .first()
-                    .map(|d| (d.value.dupe(), LookupDefaultResult::Unify(t.dupe())));
+                let nonstrict_returning = match inst_dicts {
+                    [] => None,
+                    [d] => Some((d.value.dupe(), LookupDefaultResult::Unify(t.dupe()))),
+                    dicts => {
+                        let key_type =
+                            flow_js_utils::type_of_key_name_with_env(env, name.dupe(), &reason);
+                        let mut matching = Vec::new();
+                        for d in dicts {
+                            if helpers::speculative_subtyping_succeeds(cx, env, &key_type, &d.key)?
+                            {
+                                matching.push(d);
+                            }
+                        }
+                        let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                            helpers::speculative_subtyping_succeeds(cx, env, a, b)
+                        })?;
+                        if specific.is_empty() {
+                            None
+                        } else {
+                            let val = flow_js_utils::get_prop_t_kit::intersect_unique_types(
+                                cx,
+                                env,
+                                &reason,
+                                specific.iter().map(|d| d.value.dupe()).collect(),
+                            );
+                            Some((val, LookupDefaultResult::Unify(t.dupe())))
+                        }
+                    }
+                };
                 rec_flow(
                     cx,
                     env,
