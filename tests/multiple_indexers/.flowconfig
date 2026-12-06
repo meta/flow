@@ -1,5 +1,6 @@
 [declarations]
 .*/lookup_defs\.js
+.*/subtyping_defs\.js
 
 [options]
 all=true
