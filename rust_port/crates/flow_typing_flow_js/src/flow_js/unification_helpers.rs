@@ -500,97 +500,16 @@ fn __unify_inner<'cx>(
                         )?;
                     }
                     // ensure the keys and values are compatible with each other.
-                    let ldict = obj_type::get_dicts(&lflags.obj_kind).first();
-                    let udict = obj_type::get_dicts(&uflags.obj_kind).first();
-                    match (ldict, udict) {
-                        (Some(ldict_t), Some(udict_t)) => {
-                            rec_unify(
-                                cx,
-                                env,
-                                trace,
-                                UseOp::Frame(
-                                    Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                                        IndexerKeyCompatibilityData {
-                                            lower: lreason.dupe(),
-                                            upper: ureason.dupe(),
-                                            lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
-                                            upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
-                                        },
-                                    ))),
-                                    Arc::new(use_op.dupe()),
-                                ),
-                                UnifyCause::Uncategorized,
-                                None,
-                                &ldict_t.key,
-                                &udict_t.key,
-                            )?;
-                            rec_unify(
-                                cx,
-                                env,
-                                trace,
-                                UseOp::Frame(
-                                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                                        PropertyCompatibilityData {
-                                            prop: None,
-                                            lower: lreason.dupe(),
-                                            upper: ureason.dupe(),
-                                            lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
-                                            upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
-                                        },
-                                    ))),
-                                    Arc::new(use_op.dupe()),
-                                ),
-                                UnifyCause::Uncategorized,
-                                None,
-                                &ldict_t.value,
-                                &udict_t.value,
-                            )?;
-                        }
-                        (Some(_), None) => {
-                            add_output_with_env(
-                                cx,
-                                env,
-                                ErrorMessage::EPropNotFoundInSubtyping(Box::new(
-                                    EPropNotFoundInSubtypingData {
-                                        prop_name: None,
-                                        lower: flow_js_utils::type_reference_with_reason_for_error(
-                                            t2,
-                                            ureason.dupe(),
-                                        ),
-                                        upper: flow_js_utils::type_reference_with_reason_for_error(
-                                            t1,
-                                            lreason.dupe(),
-                                        ),
-                                        use_op: use_op.dupe(),
-                                        suggestion: None,
-                                    },
-                                )),
-                            )?;
-                        }
-                        (None, Some(_)) => {
-                            let flipped_use_op = unify_flip(use_op.dupe());
-                            add_output_with_env(
-                                cx,
-                                env,
-                                ErrorMessage::EPropNotFoundInSubtyping(Box::new(
-                                    EPropNotFoundInSubtypingData {
-                                        prop_name: None,
-                                        lower: flow_js_utils::type_reference_with_reason_for_error(
-                                            t1,
-                                            lreason.dupe(),
-                                        ),
-                                        upper: flow_js_utils::type_reference_with_reason_for_error(
-                                            t2,
-                                            ureason.dupe(),
-                                        ),
-                                        use_op: flipped_use_op,
-                                        suggestion: None,
-                                    },
-                                )),
-                            )?;
-                        }
-                        (None, None) => {}
-                    }
+                    let ldicts = obj_type::get_dicts(&lflags.obj_kind);
+                    let udicts = obj_type::get_dicts(&uflags.obj_kind);
+                    unify_dicts(
+                        cx,
+                        env,
+                        trace,
+                        &use_op,
+                        (t1, lreason, ldicts),
+                        (t2, ureason, udicts),
+                    )?;
 
                     let lpmap = cx.find_props(lflds);
                     let upmap = cx.find_props(uflds);
@@ -628,7 +547,7 @@ fn __unify_inner<'cx>(
                                         )?;
                                     }
                                     (Some(p1), None) => {
-                                        unify_prop_with_dict(
+                                        unify_prop_with_dicts(
                                             cx,
                                             env,
                                             trace,
@@ -637,12 +556,12 @@ fn __unify_inner<'cx>(
                                             p1,
                                             t1,
                                             t2,
-                                            udict,
+                                            udicts,
                                             l_obj.strictness_kind.join(u_obj.strictness_kind),
                                         )?;
                                     }
                                     (None, Some(p2)) => {
-                                        unify_prop_with_dict(
+                                        unify_prop_with_dicts(
                                             cx,
                                             env,
                                             trace,
@@ -651,7 +570,7 @@ fn __unify_inner<'cx>(
                                             p2,
                                             t2,
                                             t1,
-                                            ldict,
+                                            ldicts,
                                             l_obj.strictness_kind.join(u_obj.strictness_kind),
                                         )?;
                                     }
@@ -915,9 +834,274 @@ pub(super) fn unify_props<'cx>(
     }
 }
 
+fn unify_dicts<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    (t1, lreason, ldicts): (&Type, &Reason, &[DictType]),
+    (t2, ureason, udicts): (&Type, &Reason, &[DictType]),
+) -> Result<(), FlowJsException> {
+    let report_missing = |cx: &mut Context<'cx>,
+                          lower: (&Type, &Reason),
+                          upper: (&Type, &Reason),
+                          use_op: UseOp|
+     -> Result<(), FlowJsException> {
+        add_output_with_env(
+            cx,
+            env,
+            ErrorMessage::EPropNotFoundInSubtyping(Box::new(EPropNotFoundInSubtypingData {
+                prop_name: None,
+                lower: flow_js_utils::type_reference_with_reason_for_error(lower.0, lower.1.dupe()),
+                upper: flow_js_utils::type_reference_with_reason_for_error(upper.0, upper.1.dupe()),
+                use_op,
+                suggestion: None,
+            })),
+        )
+    };
+    let unify_pair =
+        |cx: &mut Context<'cx>, ld: &DictType, ud: &DictType| -> Result<(), FlowJsException> {
+            let lower_t = flow_js_utils::type_or_type_desc_for_error(t1);
+            let upper_t = flow_js_utils::type_or_type_desc_for_error(t2);
+            rec_unify(
+                cx,
+                env,
+                trace,
+                UseOp::Frame(
+                    Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                        IndexerKeyCompatibilityData {
+                            lower: lreason.dupe(),
+                            upper: ureason.dupe(),
+                            lower_t: lower_t.clone(),
+                            upper_t: upper_t.clone(),
+                        },
+                    ))),
+                    Arc::new(use_op.dupe()),
+                ),
+                UnifyCause::Uncategorized,
+                None,
+                &ld.key,
+                &ud.key,
+            )?;
+            rec_unify(
+                cx,
+                env,
+                trace,
+                UseOp::Frame(
+                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                        PropertyCompatibilityData {
+                            prop: None,
+                            lower: lreason.dupe(),
+                            upper: ureason.dupe(),
+                            lower_t,
+                            upper_t,
+                        },
+                    ))),
+                    Arc::new(use_op.dupe()),
+                ),
+                UnifyCause::Uncategorized,
+                None,
+                &ld.value,
+                &ud.value,
+            )
+        };
+    match (ldicts, udicts) {
+        ([], []) => return Ok(()),
+        ([ld], [ud]) => return unify_pair(cx, ld, ud),
+        ([_, ..], []) => return report_missing(cx, (t2, ureason), (t1, lreason), use_op.dupe()),
+        ([], [_, ..]) => {
+            return report_missing(cx, (t1, lreason), (t2, ureason), unify_flip(use_op.dupe()));
+        }
+        _ => {}
+    }
+    let mut matched_l = vec![false; ldicts.len()];
+    let mut matched_u = vec![false; udicts.len()];
+    let classify_one =
+        |cx: &mut Context<'cx>, d: &DictType| -> Result<(bool, bool), FlowJsException> {
+            let unresolved = flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &d.key);
+            let is_any = !unresolved
+                && flow_js_utils::is_any_indexer_key(&d.key, |a, b| {
+                    helpers::speculative_subtyping_succeeds(cx, env, a, b)
+                })?;
+            Ok((unresolved, is_any))
+        };
+    let mut l_info = Vec::with_capacity(ldicts.len());
+    for d in ldicts {
+        l_info.push(classify_one(cx, d)?);
+    }
+    let mut u_info = Vec::with_capacity(udicts.len());
+    for d in udicts {
+        u_info.push(classify_one(cx, d)?);
+    }
+    let exact_keys_eq = |cx: &mut Context<'cx>,
+                         lk: &Type,
+                         la: bool,
+                         uk: &Type,
+                         ua: bool|
+     -> Result<bool, FlowJsException> {
+        if la != ua {
+            return Ok(false);
+        }
+        Ok((la && ua)
+            || (helpers::speculative_subtyping_succeeds(cx, env, lk, uk)?
+                && helpers::speculative_subtyping_succeeds(cx, env, uk, lk)?))
+    };
+    // Pair indexers one at a time, reclassifying previously-unresolved keys after each
+    // `unify_pair` so tvars bound during an earlier pair immediately qualify for Pass 1.
+    let vals_compat =
+        |cx: &mut Context<'cx>, v1: &Type, v2: &Type| -> Result<bool, FlowJsException> {
+            Ok(!flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, v1)
+                && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, v2)
+                && helpers::speculative_subtyping_succeeds(cx, env, v1, v2)?
+                && helpers::speculative_subtyping_succeeds(cx, env, v2, v1)?)
+        };
+    loop {
+        let mut next_pair: Option<(usize, usize)> = None;
+        // Pass 1: exact resolved keys with matching `any`-ness (without `number -> string`
+        // coercion, matching `rec_unify`).
+        'exact: for (i, ld) in ldicts.iter().enumerate() {
+            let (lu, la) = l_info[i];
+            if matched_l[i] || lu {
+                continue;
+            }
+            for (j, ud) in udicts.iter().enumerate() {
+                let (uu, ua) = u_info[j];
+                if matched_u[j] || uu {
+                    continue;
+                }
+                if exact_keys_eq(cx, &ld.key, la, &ud.key, ua)? {
+                    next_pair = Some((i, j));
+                    break 'exact;
+                }
+            }
+        }
+        // Pass 2: flexible keys (`any` or unresolved tvar on either side), preferring resolved
+        // mutually compatible values (non-`any` before `any`), then declaration order.
+        if next_pair.is_none() {
+            'val_compat: for require_non_any_value in [true, false] {
+                for (i, ld) in ldicts.iter().enumerate() {
+                    if matched_l[i] {
+                        continue;
+                    }
+                    let l_val_any = matches!(ld.value.deref(), TypeInner::AnyT(_, _));
+                    for (j, ud) in udicts.iter().enumerate() {
+                        let flexible = l_info[i].0 || l_info[i].1 || u_info[j].0 || u_info[j].1;
+                        if matched_u[j] || !flexible {
+                            continue;
+                        }
+                        let u_val_any = matches!(ud.value.deref(), TypeInner::AnyT(_, _));
+                        if require_non_any_value && (l_val_any || u_val_any) {
+                            continue;
+                        }
+                        if vals_compat(cx, &ld.value, &ud.value)? {
+                            next_pair = Some((i, j));
+                            break 'val_compat;
+                        }
+                    }
+                }
+            }
+        }
+        if next_pair.is_none() {
+            'fallback: for i in 0..ldicts.len() {
+                if matched_l[i] {
+                    continue;
+                }
+                for j in 0..udicts.len() {
+                    let flexible = l_info[i].0 || l_info[i].1 || u_info[j].0 || u_info[j].1;
+                    if !matched_u[j] && flexible {
+                        next_pair = Some((i, j));
+                        break 'fallback;
+                    }
+                }
+            }
+        }
+        let Some((i, j)) = next_pair else {
+            break;
+        };
+        matched_l[i] = true;
+        matched_u[j] = true;
+        unify_pair(cx, &ldicts[i], &udicts[j])?;
+        for (k, d) in ldicts.iter().enumerate() {
+            if !matched_l[k] && l_info[k].0 {
+                l_info[k] = classify_one(cx, d)?;
+            }
+        }
+        for (k, d) in udicts.iter().enumerate() {
+            if !matched_u[k] && u_info[k].0 {
+                u_info[k] = classify_one(cx, d)?;
+            }
+        }
+    }
+    // Duplicate identical-key indexers (e.g. from generic instantiation `{[K]: V, [string]: V}`
+    // with `K = string`, resolved or still unresolved) unify against an already-matched partner.
+    for (i, ld) in ldicts.iter().enumerate() {
+        if matched_l[i] {
+            continue;
+        }
+        let mut partner = None;
+        if l_info[i].0 {
+            for ud in udicts {
+                if vals_compat(cx, &ld.value, &ud.value)? {
+                    partner = Some(ud);
+                    break;
+                }
+            }
+            if partner.is_none() {
+                partner = udicts.first();
+            }
+        } else {
+            for (j, ud) in udicts.iter().enumerate() {
+                if !u_info[j].0 && exact_keys_eq(cx, &ld.key, l_info[i].1, &ud.key, u_info[j].1)? {
+                    partner = Some(ud);
+                    break;
+                }
+            }
+        }
+        if let Some(ud) = partner {
+            matched_l[i] = true;
+            unify_pair(cx, ld, ud)?;
+        }
+    }
+    for (j, ud) in udicts.iter().enumerate() {
+        if matched_u[j] {
+            continue;
+        }
+        let mut partner = None;
+        if u_info[j].0 {
+            for ld in ldicts {
+                if vals_compat(cx, &ld.value, &ud.value)? {
+                    partner = Some(ld);
+                    break;
+                }
+            }
+            if partner.is_none() {
+                partner = ldicts.first();
+            }
+        } else {
+            for (i, ld) in ldicts.iter().enumerate() {
+                if !l_info[i].0 && exact_keys_eq(cx, &ld.key, l_info[i].1, &ud.key, u_info[j].1)? {
+                    partner = Some(ld);
+                    break;
+                }
+            }
+        }
+        if let Some(ld) = partner {
+            matched_u[j] = true;
+            unify_pair(cx, ld, ud)?;
+        }
+    }
+    if matched_l.iter().any(|&m| !m) {
+        report_missing(cx, (t2, ureason), (t1, lreason), use_op.dupe())?;
+    }
+    if matched_u.iter().any(|&m| !m) {
+        report_missing(cx, (t1, lreason), (t2, ureason), unify_flip(use_op.dupe()))?;
+    }
+    Ok(())
+}
+
 // If some property `x` exists in one object but not another, ensure the
 // property is compatible with a dictionary, or error if none.
-pub(super) fn unify_prop_with_dict<'cx>(
+pub(super) fn unify_prop_with_dicts<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -926,7 +1110,7 @@ pub(super) fn unify_prop_with_dict<'cx>(
     p: &Property,
     prop_obj: &Type,
     dict_obj: &Type,
-    dict: Option<&DictType>,
+    dicts: &[DictType],
     strictness_kind: TypeStrictnessKind,
 ) -> Result<(), FlowJsException> {
     // prop_obj: the object containing the prop
@@ -937,25 +1121,29 @@ pub(super) fn unify_prop_with_dict<'cx>(
     let prop_reason = prop_obj_reason
         .dupe()
         .replace_desc(VirtualReasonDesc::RProperty(Some(x.dupe())));
-    match dict {
-        Some(dict_t) => {
+    let key_t = || match x.as_smol_str_opt() {
+        Some(s) => flow_js_utils::string_key(s.dupe(), &prop_reason),
+        None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),
+    };
+    let mk_indexer_use_op = || {
+        UseOp::Frame(
+            Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                IndexerKeyCompatibilityData {
+                    lower: dict_reason.dupe(),
+                    upper: prop_obj_reason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
+                },
+            ))),
+            Arc::new(use_op.dupe()),
+        )
+    };
+    match dicts {
+        [dict_t] => {
             // A symbol-typed key must be checked against the dict key as a
             // `unique symbol` type, not as a `SingletonStrT` placeholder.
-            let key_t = match x.as_smol_str_opt() {
-                Some(s) => flow_js_utils::string_key(s.dupe(), &prop_reason),
-                None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),
-            };
-            let indexer_use_op = UseOp::Frame(
-                Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                    IndexerKeyCompatibilityData {
-                        lower: dict_reason.dupe(),
-                        upper: prop_obj_reason.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
-                    },
-                ))),
-                Arc::new(use_op.dupe()),
-            );
+            let key_t = key_t();
+            let indexer_use_op = mk_indexer_use_op();
             rec_flow(
                 cx,
                 env,
@@ -985,7 +1173,7 @@ pub(super) fn unify_prop_with_dict<'cx>(
                 strictness_kind,
             )
         }
-        None => add_output_with_env(
+        [] => add_output_with_env(
             cx,
             env,
             ErrorMessage::EPropNotFoundInSubtyping(Box::new(EPropNotFoundInSubtypingData {
@@ -1002,6 +1190,161 @@ pub(super) fn unify_prop_with_dict<'cx>(
                 suggestion: None,
             })),
         ),
+        dicts => {
+            // Preserve `NumericStrKeyT` for string names so numeric property names like `0`
+            // route to `[index: number]`, while using `type_of_key_name_with_env` for symbol
+            // keys so they route as `unique symbol`.
+            let routing_key = match x.as_smol_str_opt() {
+                Some(_) => flow_js_utils::type_of_key_name(x.dupe(), &prop_reason),
+                None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),
+            };
+            let mut matching = Vec::new();
+            let mut unresolved = Vec::new();
+            for d in dicts {
+                if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &d.key) {
+                    unresolved.push(d);
+                } else if helpers::speculative_subtyping_succeeds(cx, env, &routing_key, &d.key)? {
+                    matching.push(d);
+                }
+            }
+            if !matching.is_empty() {
+                let mut concrete_non_any = Vec::new();
+                for &d in &matching {
+                    if !flow_js_utils::is_any_indexer_key(&d.key, |a, b| {
+                        helpers::speculative_subtyping_succeeds(cx, env, a, b)
+                    })? {
+                        concrete_non_any.push(d);
+                    }
+                }
+                let candidates = if concrete_non_any.is_empty() {
+                    matching
+                } else {
+                    concrete_non_any
+                };
+                let specific = flow_js_utils::most_specific_dicts(candidates, |a, b| {
+                    helpers::speculative_subtyping_succeeds(cx, env, a, b)
+                })?;
+                let p2 = flow_js_utils::get_prop_t_kit::property_of_dicts(
+                    cx,
+                    env,
+                    &prop_reason,
+                    &specific,
+                    |t| t,
+                );
+                unify_props(
+                    cx,
+                    env,
+                    trace,
+                    use_op,
+                    x,
+                    prop_obj,
+                    dict_obj,
+                    p,
+                    &p2,
+                    strictness_kind,
+                )
+            } else if !unresolved.is_empty() {
+                let key_t = key_t();
+                let expected = if let [d] = unresolved.as_slice() {
+                    d.key.dupe()
+                } else {
+                    let unresolved_dicts: Vec<DictType> =
+                        unresolved.iter().map(|d| (*d).dupe()).collect();
+                    flow_js_utils::union_of_dict_keys(dict_reason.dupe(), &unresolved_dicts)
+                };
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        &key_t,
+                        &UseT::new(UseTInner::UseT(mk_indexer_use_op(), expected)),
+                    ),
+                )?;
+                if let [d] = unresolved.as_slice() {
+                    let p2 = flow_js_utils::get_prop_t_kit::property_of_dicts(
+                        cx,
+                        env,
+                        &prop_reason,
+                        &[d],
+                        |t| t,
+                    );
+                    unify_props(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        x,
+                        prop_obj,
+                        dict_obj,
+                        p,
+                        &p2,
+                        strictness_kind,
+                    )
+                } else {
+                    // With multiple unresolved-key indexers, `p` must match at least one of them:
+                    // check its read type against the union of their values and the intersection
+                    // of their values against its write type.
+                    let prop_use_op = UseOp::Frame(
+                        Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                            PropertyCompatibilityData {
+                                prop: Some(x.dupe()),
+                                lower: prop_obj_reason.dupe(),
+                                upper: dict_reason.dupe(),
+                                lower_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
+                                upper_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
+                            },
+                        ))),
+                        Arc::new(use_op.dupe()),
+                    );
+                    if let Some(rt) = property::read_t(p) {
+                        let vals: Vec<Type> = unresolved.iter().map(|d| d.value.dupe()).collect();
+                        let union_vals = type_util::union_of_ts(dict_reason.dupe(), vals, None);
+                        rec_flow(
+                            cx,
+                            env,
+                            trace,
+                            (
+                                &rt,
+                                &UseT::new(UseTInner::UseT(prop_use_op.dupe(), union_vals)),
+                            ),
+                        )?;
+                    }
+                    if let Some(wt) = property::write_t(p)
+                        && let [d0, d1, rest @ ..] = unresolved.as_slice()
+                    {
+                        let inter_vals = Type::new(TypeInner::IntersectionT(
+                            dict_reason.dupe(),
+                            inter_rep::make(
+                                d0.value.dupe(),
+                                d1.value.dupe(),
+                                rest.iter().map(|d| d.value.dupe()).collect(),
+                            ),
+                        ));
+                        rec_flow(
+                            cx,
+                            env,
+                            trace,
+                            (&inter_vals, &UseT::new(UseTInner::UseT(prop_use_op, wt))),
+                        )?;
+                    }
+                    Ok(())
+                }
+            } else {
+                let key_t = key_t();
+                let expected = flow_js_utils::union_of_dict_keys(dict_reason.dupe(), dicts);
+                let indexer_use_op = mk_indexer_use_op();
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        &key_t,
+                        &UseT::new(UseTInner::UseT(indexer_use_op, expected)),
+                    ),
+                )
+            }
+        }
     }
 }
 

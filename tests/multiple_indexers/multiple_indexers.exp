@@ -932,5 +932,295 @@ References:
                     ^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------------------- unification.js:17:3
 
-Found 56 errors
+Cannot cast `arr` to `Array<BoolStr>` because in array element: `NumStr` [1] is not exactly the same as `BoolStr` [2].
+[incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<NumStr>` [3] and `Array<BoolStr>` [4] exactly the same
+- Or make `Array<BoolStr>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:17:3
+   17|   arr as Array<BoolStr>; // ERROR: number vs boolean on [number] indexer
+         ^^^
+
+References:
+   unification.js:15:28
+   15|   declare const arr: Array<NumStr>;
+                                  ^^^^^^ [1]
+   unification.js:17:16
+   17|   arr as Array<BoolStr>; // ERROR: number vs boolean on [number] indexer
+                      ^^^^^^^ [2]
+   unification.js:15:22
+   15|   declare const arr: Array<NumStr>;
+                            ^^^^^^^^^^^^^ [3]
+   unification.js:17:10
+   17|   arr as Array<BoolStr>; // ERROR: number vs boolean on [number] indexer
+                ^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:18:3
+
+Cannot cast `arr` to `Array<{[index: number]: number}>` because in array element: `NumStr` [1] is not exactly the same
+as `{[index: number]: number}` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<NumStr>` [3] and `Array<{[index: number]: number}>` [4] exactly the same
+- Or make `Array<{[index: number]: number}>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:18:3
+   18|   arr as Array<{[index: number]: number}>; // ERROR: unmatched [string] indexer
+         ^^^
+
+References:
+   unification.js:15:28
+   15|   declare const arr: Array<NumStr>;
+                                  ^^^^^^ [1]
+   unification.js:18:16
+   18|   arr as Array<{[index: number]: number}>; // ERROR: unmatched [string] indexer
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:15:22
+   15|   declare const arr: Array<NumStr>;
+                            ^^^^^^^^^^^^^ [3]
+   unification.js:18:10
+   18|   arr as Array<{[index: number]: number}>; // ERROR: unmatched [string] indexer
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:19:3
+
+Cannot cast `arr` to `Array<{[key: string]: string}>` because in array element: `NumStr` [1] is not exactly the same as
+`{[key: string]: string}` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<NumStr>` [3] and `Array<{[key: string]: string}>` [4] exactly the same
+- Or make `Array<{[key: string]: string}>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:19:3
+   19|   arr as Array<{[key: string]: string}>; // ERROR: unmatched [number] indexer
+         ^^^
+
+References:
+   unification.js:15:28
+   15|   declare const arr: Array<NumStr>;
+                                  ^^^^^^ [1]
+   unification.js:19:16
+   19|   arr as Array<{[key: string]: string}>; // ERROR: unmatched [number] indexer
+                      ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:15:22
+   15|   declare const arr: Array<NumStr>;
+                            ^^^^^^^^^^^^^ [3]
+   unification.js:19:10
+   19|   arr as Array<{[key: string]: string}>; // ERROR: unmatched [number] indexer
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:32:3
+
+Cannot cast `withBadNamed` to `Array<NumStr>` because in array element: `NumStrWithBadNamed` [1] is not exactly the same
+as `NumStr` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<NumStrWithBadNamed>` [3] and `Array<NumStr>` [4] exactly the same
+- Or make `Array<NumStr>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:32:3
+   32|   withBadNamed as Array<NumStr>; // ERROR: '0': string vs [number]: number
+         ^^^^^^^^^^^^
+
+References:
+   unification.js:31:37
+   31|   declare const withBadNamed: Array<NumStrWithBadNamed>;
+                                           ^^^^^^^^^^^^^^^^^^ [1]
+   unification.js:32:25
+   32|   withBadNamed as Array<NumStr>; // ERROR: '0': string vs [number]: number
+                               ^^^^^^ [2]
+   unification.js:31:31
+   31|   declare const withBadNamed: Array<NumStrWithBadNamed>;
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   unification.js:32:19
+   32|   withBadNamed as Array<NumStr>; // ERROR: '0': string vs [number]: number
+                         ^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:36:3
+
+Cannot cast `plainArr` to `Array<NumStr>` because in array element: `{a: number}` [1] is not exactly the same as
+`NumStr` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<{a: number}>` [3] and `Array<NumStr>` [4] exactly the same
+- Or make `Array<NumStr>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:36:3
+   36|   plainArr as Array<NumStr>; // ERROR: missing indexers
+         ^^^^^^^^
+
+References:
+   unification.js:35:33
+   35|   declare const plainArr: Array<{a: number}>;
+                                       ^^^^^^^^^^^ [1]
+   unification.js:36:21
+   36|   plainArr as Array<NumStr>; // ERROR: missing indexers
+                           ^^^^^^ [2]
+   unification.js:35:27
+   35|   declare const plainArr: Array<{a: number}>;
+                                 ^^^^^^^^^^^^^^^^^^ [3]
+   unification.js:36:15
+   36|   plainArr as Array<NumStr>; // ERROR: missing indexers
+                     ^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:37:3
+
+Cannot cast `arr` to `Array<{a: number}>` because in array element: `NumStr` [1] is not exactly the same as
+`{a: number}` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<NumStr>` [3] and `Array<{a: number}>` [4] exactly the same
+- Or make `Array<{a: number}>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:37:3
+   37|   arr as Array<{a: number}>; // ERROR: missing indexers
+         ^^^
+
+References:
+   unification.js:15:28
+   15|   declare const arr: Array<NumStr>;
+                                  ^^^^^^ [1]
+   unification.js:37:16
+   37|   arr as Array<{a: number}>; // ERROR: missing indexers
+                      ^^^^^^^^^^^ [2]
+   unification.js:15:22
+   15|   declare const arr: Array<NumStr>;
+                            ^^^^^^^^^^^^^ [3]
+   unification.js:37:10
+   37|   arr as Array<{a: number}>; // ERROR: missing indexers
+                ^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:42:3
+
+Cannot cast `singleArr` to `Array<{[key: string]: string}>` because in array element: `{[key: string]: number}` [1] is
+not exactly the same as `{[key: string]: string}` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<{[key: string]: number}>` [3] and `Array<{[key: string]: string}>` [4] exactly the same
+- Or make `Array<{[key: string]: string}>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:42:3
+   42|   singleArr as Array<{[key: string]: string}>; // ERROR: number vs string
+         ^^^^^^^^^
+
+References:
+   unification.js:40:34
+   40|   declare const singleArr: Array<{[key: string]: number}>;
+                                        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   unification.js:42:22
+   42|   singleArr as Array<{[key: string]: string}>; // ERROR: number vs string
+                            ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:40:28
+   40|   declare const singleArr: Array<{[key: string]: number}>;
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   unification.js:42:16
+   42|   singleArr as Array<{[key: string]: string}>; // ERROR: number vs string
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------- unification.js:57:23
+
+Cannot call `unifyTwo` with `boolStrBox` bound to `b` because in property `v`: `BoolStr` [1] is not exactly the same as
+`NumStr` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `v` is invariantly typed. To fix the error,
+- Either make `{v: BoolStr}` [3] and `{v: NumStr}` [4] exactly the same
+- Or make property `v` in `{v: NumStr}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   unification.js:57:23
+   57|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
+                             ^^^^^^^^^^
+
+References:
+   unification.js:50:33
+   50|   declare const boolStrBox: {v: BoolStr};
+                                       ^^^^^^^ [1]
+   unification.js:57:3
+   57|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:50:29
+   50|   declare const boolStrBox: {v: BoolStr};
+                                   ^^^^^^^^^^^^ [3]
+   unification.js:47:46
+   47|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
+                                                    ^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------- unification.js:60:29
+
+Cannot call `unifyTwo` with `numStrBox` bound to `b` because in property `v`: `NumStr` [1] is not exactly the same as
+`NumStrWithBadNamed` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `v` is invariantly typed. To fix the error,
+- Either make `{v: NumStr}` [3] and `{v: NumStrWithBadNamed}` [4] exactly the same
+- Or make property `v` in `{v: NumStrWithBadNamed}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   unification.js:60:29
+   60|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
+                                   ^^^^^^^^^
+
+References:
+   unification.js:48:32
+   48|   declare const numStrBox: {v: NumStr};
+                                      ^^^^^^ [1]
+   unification.js:60:3
+   60|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:48:28
+   48|   declare const numStrBox: {v: NumStr};
+                                  ^^^^^^^^^^^ [3]
+   unification.js:47:46
+   47|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
+                                                    ^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------- unification.js:67:3
+
+Cannot cast `box` to `{v: BoolStr}` because in property `v`: `NumStr` [1] is not exactly the same as `BoolStr` [2].
+[incompatible-type]
+
+The above-mentioned two types must be the same because property `v` is invariantly typed. To fix the error,
+- Either make `{v: NumStr}` [3] and `{v: BoolStr}` [4] exactly the same
+- Or make property `v` in `{v: BoolStr}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   unification.js:67:3
+   67|   box as {v: BoolStr}; // ERROR
+         ^^^
+
+References:
+   unification.js:65:26
+   65|   declare const box: {v: NumStr};
+                                ^^^^^^ [1]
+   unification.js:67:14
+   67|   box as {v: BoolStr}; // ERROR
+                    ^^^^^^^ [2]
+   unification.js:65:22
+   65|   declare const box: {v: NumStr};
+                            ^^^^^^^^^^^ [3]
+   unification.js:67:10
+   67|   box as {v: BoolStr}; // ERROR
+                ^^^^^^^^^^^^ [4]
+
+
+
+Found 66 errors
