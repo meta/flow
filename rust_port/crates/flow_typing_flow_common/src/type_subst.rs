@@ -225,6 +225,11 @@ struct FreeVarVisitor {
     /// The type parameters free in each polymorphic type already visited, by address (holding
     /// the `DefT` alive for the walk), or `None` while being visited.
     seen_polys: BTreeMap<usize, (DefT, Option<Rc<[SubstName]>>)>,
+    /// Whether to reuse and populate `cx.property_map_free_vars` across nested property maps.
+    use_cx_cache: bool,
+    /// Whether this walk encountered an in-progress `PolyT` cycle; once set, nested property maps
+    /// may have incomplete free-var sets and are kept in `seen_props` rather than persisted to `cx`.
+    hit_poly_cycle: bool,
 }
 
 impl TypeVisitor<FvAcc> for FreeVarVisitor {
@@ -273,7 +278,10 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                             free_vars.iter().for_each(|name| acc.add_free(name));
                             acc
                         }
-                        None if self.seen_polys.contains_key(&key) => acc,
+                        None if self.seen_polys.contains_key(&key) => {
+                            self.hit_poly_cycle = true;
+                            acc
+                        }
                         None => {
                             self.seen_polys.insert(key, (def_t.dupe(), None));
                             let mut poly_acc = FvAcc::default();
@@ -317,22 +325,7 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
         mut acc: FvAcc,
         props_id: properties::Id,
     ) -> FvAcc {
-        let free_vars = match self.seen_props.get(&props_id) {
-            Some(free_vars) => free_vars.dupe(),
-            None => {
-                let free_vars: Rc<[SubstName]> = flow_typing_visitors::type_visitor::props_default(
-                    self,
-                    cx,
-                    pole,
-                    FvAcc::default(),
-                    props_id.dupe(),
-                )
-                .free
-                .into();
-                self.seen_props.insert(props_id, free_vars.dupe());
-                free_vars
-            }
-        };
+        let free_vars = self.props_fvs(cx, pole, props_id);
         free_vars.iter().for_each(|name| acc.add_free(name));
         acc
     }
@@ -394,6 +387,37 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
 }
 
 impl FreeVarVisitor {
+    fn props_fvs(
+        &mut self,
+        cx: &mut Context<'_>,
+        pole: Polarity,
+        props_id: properties::Id,
+    ) -> Rc<[SubstName]> {
+        if self.use_cx_cache
+            && let Some(free_vars) = cx.property_map_free_vars(&props_id)
+        {
+            return free_vars;
+        }
+        if let Some(free_vars) = self.seen_props.get(&props_id) {
+            return free_vars.dupe();
+        }
+        let free_vars: Rc<[SubstName]> = flow_typing_visitors::type_visitor::props_default(
+            self,
+            cx,
+            pole,
+            FvAcc::default(),
+            props_id.dupe(),
+        )
+        .free
+        .into();
+        if self.use_cx_cache && !self.hit_poly_cycle {
+            cx.set_property_map_free_vars(props_id, free_vars.dupe());
+        } else {
+            self.seen_props.insert(props_id, free_vars.dupe());
+        }
+        free_vars
+    }
+
     fn with_distributive_tparam_name<F>(
         &mut self,
         mut acc: FvAcc,
@@ -442,12 +466,14 @@ fn props_free_vars(cx: &mut Context<'_>, id: &properties::Id) -> Rc<[SubstName]>
     if let Some(free_vars) = cx.property_map_free_vars(id) {
         return free_vars;
     }
-    let mut visitor = FreeVarVisitor::default();
-    let free_vars: Rc<[SubstName]> = visitor
-        .props(cx, Polarity::Positive, FvAcc::default(), id.dupe())
-        .free
-        .into();
-    cx.set_property_map_free_vars(id.dupe(), free_vars.dupe());
+    let mut visitor = FreeVarVisitor {
+        use_cx_cache: true,
+        ..Default::default()
+    };
+    let free_vars = visitor.props_fvs(cx, Polarity::Positive, id.dupe());
+    if visitor.hit_poly_cycle {
+        cx.set_property_map_free_vars(id.dupe(), free_vars.dupe());
+    }
     free_vars
 }
 
@@ -651,10 +677,6 @@ struct Substituter {
     cached_fvs: Option<(ReplacementMap, FlowOrdSet<SubstName>)>,
     /// How many polymorphic types the substitution is inside of.
     poly_depth: usize,
-    /// Finds the type parameters free in the property maps the substitution reaches, visiting
-    /// each map once. Many properties can reach the same map, such as the source object of a
-    /// mapped type, which each property's type refers to.
-    free_var_visitor: FreeVarVisitor,
     /// The objects substituted without a `use_op`, as under a polymorphic type, by address, with
     /// the map, the result, and whether it changes the id of an enclosing polymorphic type. The
     /// polymorphic type of each property of a mapped type refers to the whole source object, which
@@ -672,30 +694,9 @@ impl Substituter {
             obj_reachable_targs: None,
             cached_fvs: None,
             poly_depth: 0,
-            free_var_visitor: FreeVarVisitor::default(),
             obj_memo: BTreeMap::new(),
             poly_memo: BTreeMap::new(),
         }
-    }
-
-    /// Whether `map` replaces a type parameter free in the property map `id`. The saved free type
-    /// parameters of the map can include more than it has now, so only a `false` from them is
-    /// checked against the map itself.
-    fn substitutes_in_props(
-        &mut self,
-        cx: &mut Context<'_>,
-        map: &ReplacementMap,
-        id: &properties::Id,
-    ) -> bool {
-        props_free_vars(cx, id)
-            .iter()
-            .any(|name| map.contains_key(name))
-            || self
-                .free_var_visitor
-                .props(cx, Polarity::Positive, FvAcc::default(), id.dupe())
-                .free
-                .iter()
-                .any(|name| map.contains_key(name))
     }
 
     /// The property map `id` with the substitution applied to each property when it is read.
@@ -710,13 +711,10 @@ impl Substituter {
         cx: &mut Context<'_>,
         map_cx: &MapCx,
         id: &properties::Id,
+        free_vars: &[SubstName],
     ) -> Option<properties::Id> {
         let (map, _, placeholder_no_infer, _, _) = map_cx;
         if self.poly_depth > 0 || self.obj_reachable_targs.is_some() || *placeholder_no_infer {
-            return None;
-        }
-        let free_vars = props_free_vars(cx, id);
-        if !free_vars.iter().any(|name| map.contains_key(name)) {
             return None;
         }
         if free_vars
@@ -847,11 +845,14 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
     ) -> properties::Id {
         let (map, _, _, _, _) = map_cx;
         if map.is_empty() {
-            id
-        } else if let Some(new_id) = self.lazy_props(cx, map_cx, &id) {
+            return id;
+        }
+        let free_vars = props_free_vars(cx, &id);
+        if !free_vars.iter().any(|name| map.contains_key(name)) {
+            return id;
+        }
+        if let Some(new_id) = self.lazy_props(cx, map_cx, &id, &free_vars) {
             new_id
-        } else if !self.substitutes_in_props(cx, map, &id) {
-            id
         } else {
             props(self, cx, map_cx, id)
         }
