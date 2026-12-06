@@ -440,11 +440,11 @@ pub(super) fn inst_structural_subtype<'cx>(
                         },
                     )?;
                     let lower_props = properties::PropertiesMap::from_btree_map(matching_props);
-                    indexer_subtyping.flow_props_to_indexer(
+                    indexer_subtyping.flow_props_to_indexers(
                         cx,
                         &lower_props,
                         &[&own_props, &proto_props],
-                        dict,
+                        std::slice::from_ref(dict),
                     )?;
                     lowers.push(inst_t.super_.dupe());
                 }

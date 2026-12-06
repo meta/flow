@@ -1858,13 +1858,16 @@ pub(super) struct PropsToIndexerContext<'a> {
 }
 
 impl PropsToIndexerContext<'_> {
-    pub(super) fn flow_props_to_indexer<'cx>(
+    pub(crate) fn flow_props_to_indexers<'cx>(
         &self,
         cx: &mut Context<'cx>,
         lower_props: &properties::PropertiesMap,
         upper_props: &[&properties::PropertiesMap],
-        upper_dict: &DictType,
+        upper_dicts: &[DictType],
     ) -> Result<(), FlowJsException> {
+        let [first_dict, rest_dicts @ ..] = upper_dicts else {
+            return Ok(());
+        };
         let env = self.env;
         let trace = self.trace;
         let use_op = &self.use_op;
@@ -1872,137 +1875,175 @@ impl PropsToIndexerContext<'_> {
         let ureason = type_util::reason_of_t(&self.upper);
         let strictness_kind = self.strictness_kind;
         let lit = self.lit;
-        let DictType {
-            key,
-            value,
-            dict_polarity,
-            ..
-        } = upper_dict;
-        let flow_prop_to_indexer =
-            |cx: &mut Context<'cx>, lp: &Property, name: &Name| -> Result<(), FlowJsException> {
-                let use_op = VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                        PropertyCompatibilityData {
-                            prop: Some(name.dupe()),
-                            lower: lreason.dupe(),
-                            upper: ureason.dupe(),
-                            lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
-                            upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
-                );
-                let lp_type = match lp.deref() {
-                    PropertyInner::Field(
-                        deref!(FieldData {
-                            type_: lt,
-                            polarity,
-                            ..
-                        }),
-                    ) => PropertyType::OrdinaryField {
-                        type_: lt.dupe(),
-                        polarity: *polarity,
-                        optional: false,
+        let flow_prop_to_indexer = |cx: &mut Context<'cx>,
+                                    lp: &Property,
+                                    name: &Name,
+                                    upper_dict: &DictType|
+         -> Result<(), FlowJsException> {
+            let DictType {
+                value,
+                dict_polarity,
+                ..
+            } = upper_dict;
+            let use_op = VirtualUseOp::Frame(
+                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                    PropertyCompatibilityData {
+                        prop: Some(name.dupe()),
+                        lower: lreason.dupe(),
+                        upper: ureason.dupe(),
+                        lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
+                        upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
                     },
-                    _ => property_type_for_subtyping(lp, strictness_kind),
-                };
-                let up_type = PropertyType::OrdinaryField {
-                    type_: value.dupe(),
-                    polarity: *dict_polarity,
+                ))),
+                Arc::new(use_op.dupe()),
+            );
+            let lp_type = match lp.deref() {
+                PropertyInner::Field(
+                    deref!(FieldData {
+                        type_: lt,
+                        polarity,
+                        ..
+                    }),
+                ) => PropertyType::OrdinaryField {
+                    type_: lt.dupe(),
+                    polarity: *polarity,
                     optional: false,
-                };
-                if lit {
-                    match (
-                        property::read_t_of_property_type(&lp_type),
-                        property::read_t_of_property_type(&up_type),
-                    ) {
-                        (Some(lt), Some(ut)) => {
-                            FlowJs::rec_flow_with_env(
-                                cx,
-                                env,
-                                trace,
-                                &lt,
-                                &UseT::new(UseT(use_op.dupe(), ut)),
-                            )?;
-                        }
-                        _ => {}
-                    }
-                } else {
-                    let propref = type_util::mk_named_prop(
-                        lreason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
-                        false,
-                        name.dupe(),
-                    );
-                    let lower_upper_subtyping_obj_ts = self
-                        .lower_upper_subtyping_obj_ts
-                        .as_ref()
-                        .map(|(lower, upper)| (lower, upper));
-                    let errs = rec_flow_p_inner(
-                        cx,
-                        env,
-                        Some(trace),
-                        use_op.dupe(),
-                        None,
-                        lower_upper_subtyping_obj_ts,
-                        strictness_kind,
-                        true,
-                        &propref,
-                        &lp_type,
-                        &up_type,
-                    )?;
-                    add_output_prop_polarity_mismatch(
-                        cx,
-                        env,
-                        use_op,
-                        PropPolarityMismatchObject::Type(&self.lower),
-                        PropPolarityMismatchObject::Type(&self.upper),
-                        errs,
-                        strictness_kind,
-                    )?;
-                }
-                Ok(())
+                },
+                _ => property_type_for_subtyping(lp, strictness_kind),
             };
+            let up_type = PropertyType::OrdinaryField {
+                type_: value.dupe(),
+                polarity: *dict_polarity,
+                optional: false,
+            };
+            if lit {
+                match (
+                    property::read_t_of_property_type(&lp_type),
+                    property::read_t_of_property_type(&up_type),
+                ) {
+                    (Some(lt), Some(ut)) => {
+                        FlowJs::rec_flow_with_env(
+                            cx,
+                            env,
+                            trace,
+                            &lt,
+                            &UseT::new(UseT(use_op.dupe(), ut)),
+                        )?;
+                    }
+                    _ => {}
+                }
+            } else {
+                let propref = type_util::mk_named_prop(
+                    lreason
+                        .dupe()
+                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                    false,
+                    name.dupe(),
+                );
+                let lower_upper_subtyping_obj_ts = self
+                    .lower_upper_subtyping_obj_ts
+                    .as_ref()
+                    .map(|(lower, upper)| (lower, upper));
+                let errs = rec_flow_p_inner(
+                    cx,
+                    env,
+                    Some(trace),
+                    use_op.dupe(),
+                    None,
+                    lower_upper_subtyping_obj_ts,
+                    strictness_kind,
+                    true,
+                    &propref,
+                    &lp_type,
+                    &up_type,
+                )?;
+                add_output_prop_polarity_mismatch(
+                    cx,
+                    env,
+                    use_op,
+                    PropPolarityMismatchObject::Type(&self.lower),
+                    PropPolarityMismatchObject::Type(&self.upper),
+                    errs,
+                    strictness_kind,
+                )?;
+            }
+            Ok(())
+        };
         if !env.in_implicit_instantiation() {
             for (name, lp) in lower_props.iter() {
                 if upper_props.iter().any(|props| props.contains_key(name)) {
                     continue;
                 }
                 let key_type = flow_js_utils::type_of_key_name_with_env(env, name.dupe(), lreason);
-                if FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &key_type, key)?
-                {
-                    flow_prop_to_indexer(cx, lp, name)?;
-                } else if self.upper_strictness_kind.is_typescript_loose() {
+                if rest_dicts.is_empty() {
+                    if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        cx,
+                        env,
+                        &key_type,
+                        &first_dict.key,
+                    )? {
+                        flow_prop_to_indexer(cx, lp, name, first_dict)?;
+                        continue;
+                    }
+                } else {
+                    let mut matching = Vec::new();
+                    for ud in upper_dicts {
+                        if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                            cx, env, &key_type, &ud.key,
+                        )? {
+                            matching.push(ud);
+                        }
+                    }
+                    if !matching.is_empty() {
+                        let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+                        })?;
+                        for ud in specific {
+                            flow_prop_to_indexer(cx, lp, name, ud)?;
+                        }
+                        continue;
+                    }
+                }
+                if self.upper_strictness_kind.is_typescript_loose() {
                     // A TypeScript index signature only constrains the properties whose key it
                     // applies to.
                     continue;
-                } else {
-                    // Without object types (`inst_structural_subtype`), the caller only passes
-                    // props whose key already passed this check.
-                    let Some((lower_obj_t, upper_obj_t)) = &self.lower_upper_subtyping_obj_ts
-                    else {
-                        continue;
-                    };
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EIndexerCheckFailed(Box::new(EIndexerCheckFailedData {
-                            prop_name: name.dupe(),
-                            lower: flow_js_utils::type_reference_with_reason_for_error(
-                                upper_obj_t,
-                                ureason.dupe(),
-                            ),
-                            upper: flow_js_utils::type_reference_with_reason_for_error(
-                                lower_obj_t,
-                                lreason.dupe(),
-                            ),
-                            indexer_loc: type_util::ref_loc_of_t(key).dupe(),
-                            indexer_desc: flow_js_utils::type_or_type_desc_for_error(key),
-                            use_op: use_op.dupe(),
-                        })),
-                    )?;
                 }
+                // Without object types (`inst_structural_subtype`), the caller only passes
+                // props whose key already passed this check.
+                let Some((lower_obj_t, upper_obj_t)) = &self.lower_upper_subtyping_obj_ts else {
+                    continue;
+                };
+                let (indexer_loc, indexer_desc) = if rest_dicts.is_empty() {
+                    (
+                        type_util::ref_loc_of_t(&first_dict.key).dupe(),
+                        flow_js_utils::type_or_type_desc_for_error(&first_dict.key),
+                    )
+                } else {
+                    let expected = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
+                    (
+                        type_util::ref_loc_of_t(&first_dict.key).dupe(),
+                        flow_js_utils::type_or_type_desc_for_error(&expected),
+                    )
+                };
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EIndexerCheckFailed(Box::new(EIndexerCheckFailedData {
+                        prop_name: name.dupe(),
+                        lower: flow_js_utils::type_reference_with_reason_for_error(
+                            upper_obj_t,
+                            ureason.dupe(),
+                        ),
+                        upper: flow_js_utils::type_reference_with_reason_for_error(
+                            lower_obj_t,
+                            lreason.dupe(),
+                        ),
+                        indexer_loc,
+                        indexer_desc,
+                        use_op: use_op.dupe(),
+                    })),
+                )?;
             }
         } else {
             let mut keys_list = Vec::new();
@@ -2010,14 +2051,56 @@ impl PropsToIndexerContext<'_> {
                 if upper_props.iter().any(|props| props.contains_key(name)) {
                     continue;
                 }
-                flow_prop_to_indexer(cx, lp, name)?;
-                keys_list.push(flow_js_utils::type_of_key_name_with_env(
-                    env,
-                    name.dupe(),
-                    lreason,
-                ));
+                let key_type = flow_js_utils::type_of_key_name_with_env(env, name.dupe(), lreason);
+                if rest_dicts.is_empty() {
+                    flow_prop_to_indexer(cx, lp, name, first_dict)?;
+                    keys_list.push(key_type);
+                } else {
+                    // Use `type_of_key_name` (which keeps `NumericStrKeyT`) when routing a prop
+                    // among multiple indexers so numeric keys match `[index: number]` even during
+                    // implicit instantiation.
+                    let routing_key = flow_js_utils::type_of_key_name(name.dupe(), lreason);
+                    let mut matching = Vec::new();
+                    let mut unresolved = Vec::new();
+                    for ud in upper_dicts {
+                        if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &ud.key) {
+                            unresolved.push(ud);
+                        } else if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                            cx,
+                            env,
+                            &routing_key,
+                            &ud.key,
+                        )? {
+                            matching.push(ud);
+                        }
+                    }
+                    let matched_concrete = !matching.is_empty();
+                    let targets = if matching.is_empty() {
+                        // Only constrain unresolved-key indexers; concrete disjoint indexers
+                        // already fail via the union key check below without spurious value errors.
+                        unresolved
+                    } else {
+                        flow_js_utils::most_specific_dicts(matching, |a, b| {
+                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+                        })?
+                    };
+                    for ud in targets {
+                        flow_prop_to_indexer(cx, lp, name, ud)?;
+                    }
+                    // Props already covered by a concrete indexer are checked above and do not
+                    // need to flow into `target_key` again; omitting them prevents both
+                    // `NumericStrKeyT` leakage and spurious constraints on unresolved key tvars.
+                    if !matched_concrete {
+                        keys_list.push(key_type);
+                    }
+                }
             }
             let keys = type_util::union_of_ts(lreason.dupe(), keys_list, None);
+            let target_key = if rest_dicts.is_empty() {
+                first_dict.key.dupe()
+            } else {
+                flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts)
+            };
             FlowJs::rec_flow_with_env(
                 cx,
                 env,
@@ -2035,7 +2118,7 @@ impl PropsToIndexerContext<'_> {
                         ))),
                         Arc::new(use_op.dupe()),
                     ),
-                    key.dupe(),
+                    target_key,
                 )),
             )?;
         }
@@ -2517,8 +2600,6 @@ fn flow_obj_to_obj<'cx>(
     // with each other.
     let ldicts = obj_type::get_dicts(&lflags.obj_kind);
     let udicts = obj_type::get_dicts(&rflags.obj_kind);
-    let ldict = ldicts.first();
-    let udict = udicts.first();
 
     if !ldicts.is_empty() && !udicts.is_empty() {
         let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
@@ -2681,7 +2762,7 @@ fn flow_obj_to_obj<'cx>(
                     Arc::new(use_op.dupe()),
                 )
             };
-            match (cx.get_prop(lflds.dupe(), name), &ldict) {
+            match (cx.get_prop(lflds.dupe(), name), ldicts) {
                 (Some(lp), _) => {
                     if lit {
                         // prop from unaliased LB: check <:
@@ -2822,20 +2903,11 @@ fn flow_obj_to_obj<'cx>(
                 }
                 // TypeScript never checks a source index signature against an optional target
                 // property that the source does not declare.
-                (None, Some(_))
-                    if ustrictness_kind.is_typescript_loose() && property::is_optional(up) => {}
-                (None, Some(dict)) if !flow_js_utils::is_dictionary_exempt(name) => {
-                    let DictType {
-                        key,
-                        value,
-                        dict_polarity,
-                        ..
-                    } = *dict;
-                    let lp_for_idx = PropertyType::OrdinaryField {
-                        type_: value.dupe(),
-                        polarity: *dict_polarity,
-                        optional: false,
-                    };
+                (None, _)
+                    if !ldicts.is_empty()
+                        && ustrictness_kind.is_typescript_loose()
+                        && property::is_optional(up) => {}
+                (None, _) if !ldicts.is_empty() && !flow_js_utils::is_dictionary_exempt(name) => {
                     let up_for_idx = match up.deref() {
                         PropertyInner::Field(
                             deref!(FieldData {
@@ -2852,8 +2924,14 @@ fn flow_obj_to_obj<'cx>(
                     };
                     let subtype_against_indexer =
                         |cx: &mut Context<'cx>,
+                         dict: &DictType,
                          polarity_mismatch_errs: &mut PolMismatchErrs|
                          -> Result<(), FlowJsException> {
+                            let lp_for_idx = PropertyType::OrdinaryField {
+                                type_: dict.value.dupe(),
+                                polarity: dict.dict_polarity,
+                                optional: false,
+                            };
                             if lit {
                                 match (
                                     property::read_t_of_property_type(&lp_for_idx),
@@ -2892,12 +2970,22 @@ fn flow_obj_to_obj<'cx>(
                             }
                             Ok(())
                         };
-                    match up.deref() {
+                    let key_type = flow_js_utils::type_of_key_name_with_env(
+                        env,
+                        name.dupe(),
+                        &ureason
+                            .dupe()
+                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                    );
+                    let is_optional_readonly = matches!(
+                        up.deref(),
                         PropertyInner::Field(fd)
                             if fd.optional
                                 && (lit || fd.polarity == Polarity::Positive)
-                                && !env.in_implicit_instantiation() =>
-                        {
+                                && !env.in_implicit_instantiation()
+                    );
+                    if let [dict] = ldicts {
+                        if is_optional_readonly {
                             // If the upper property is optional and readonly (or this is a lit check)
                             // then we only need to check the lower indexer type against the upper
                             // property type if the upper property key is covered by the lower property's
@@ -2907,27 +2995,12 @@ fn flow_obj_to_obj<'cx>(
                             //
                             // We only do this outside of implicit instantiation to avoid accidentally
                             // underconstraining tvars by avoiding flows.
-                            let key_type = flow_js_utils::type_of_key_name_with_env(
-                                env,
-                                name.dupe(),
-                                &ureason
-                                    .dupe()
-                                    .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
-                            );
                             if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                                cx, env, &key_type, key,
+                                cx, env, &key_type, &dict.key,
                             )? {
-                                subtype_against_indexer(cx, &mut polarity_mismatch_errs)?;
+                                subtype_against_indexer(cx, dict, &mut polarity_mismatch_errs)?;
                             }
-                        }
-                        _ => {
-                            let key_type = flow_js_utils::type_of_key_name_with_env(
-                                env,
-                                name.dupe(),
-                                &ureason
-                                    .dupe()
-                                    .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
-                            );
+                        } else {
                             FlowJs::rec_flow_with_env(
                                 cx,
                                 env,
@@ -2949,10 +3022,155 @@ fn flow_obj_to_obj<'cx>(
                                         )),
                                         Arc::new(use_op.dupe()),
                                     ),
-                                    key.dupe(),
+                                    dict.key.dupe(),
                                 )),
                             )?;
-                            subtype_against_indexer(cx, &mut polarity_mismatch_errs)?;
+                            subtype_against_indexer(cx, dict, &mut polarity_mismatch_errs)?;
+                        }
+                    } else {
+                        let routing_key = flow_js_utils::type_of_key_name(
+                            name.dupe(),
+                            &ureason
+                                .dupe()
+                                .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                        );
+                        let mut matching = Vec::new();
+                        let mut unresolved = Vec::new();
+                        for ld in ldicts {
+                            if !is_optional_readonly
+                                && flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &ld.key)
+                            {
+                                unresolved.push(ld);
+                            } else if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                                cx,
+                                env,
+                                &routing_key,
+                                &ld.key,
+                            )? {
+                                matching.push(ld);
+                            }
+                        }
+                        if !matching.is_empty() {
+                            let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                                FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                                    cx, env, a, b,
+                                )
+                            })?;
+                            if let [ld] = specific.as_slice() {
+                                subtype_against_indexer(cx, ld, &mut polarity_mismatch_errs)?;
+                            } else {
+                                let combined_prop =
+                                    flow_js_utils::get_prop_t_kit::property_of_dicts(
+                                        cx,
+                                        env,
+                                        lreason,
+                                        &specific,
+                                        |t| t,
+                                    );
+                                let lp_for_idx = property::property_type(&combined_prop);
+                                if lit {
+                                    match (
+                                        property::read_t_of_property_type(&lp_for_idx),
+                                        property::read_t_of_property_type(&up_for_idx),
+                                    ) {
+                                        (Some(lt), Some(ut)) => {
+                                            FlowJs::rec_flow_with_env(
+                                                cx,
+                                                env,
+                                                trace,
+                                                &lt,
+                                                &UseT::new(UseT(mk_use_op(), ut)),
+                                            )?;
+                                        }
+                                        _ => {}
+                                    }
+                                } else {
+                                    let l_t = Type::new(DefT(
+                                        lreason.dupe(),
+                                        DefT::new(ObjT(l_obj.dupe())),
+                                    ));
+                                    let u_t = Type::new(DefT(
+                                        ureason.dupe(),
+                                        DefT::new(ObjT(u_obj.dupe())),
+                                    ));
+                                    let additional = rec_flow_p_inner(
+                                        cx,
+                                        env,
+                                        Some(trace),
+                                        mk_use_op(),
+                                        None,
+                                        Some((&l_t, &u_t)),
+                                        strictness_kind,
+                                        true,
+                                        &mk_propref(),
+                                        &lp_for_idx,
+                                        &up_for_idx,
+                                    )?;
+                                    polarity_mismatch_errs.extend(additional);
+                                }
+                            }
+                        } else if !unresolved.is_empty() {
+                            let expected = if let [ld] = unresolved.as_slice() {
+                                ld.key.dupe()
+                            } else {
+                                let unresolved_dicts: Vec<DictType> =
+                                    unresolved.iter().map(|d| (*d).dupe()).collect();
+                                flow_js_utils::union_of_dict_keys(lreason.dupe(), &unresolved_dicts)
+                            };
+                            FlowJs::rec_flow_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &key_type,
+                                &UseT::new(UseT(
+                                    VirtualUseOp::Frame(
+                                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(
+                                            Box::new(IndexerKeyCompatibilityData {
+                                                lower: lreason.dupe(),
+                                                upper: ureason.dupe(),
+                                                lower_t: flow_js_utils::type_or_type_desc_for_error(
+                                                    l,
+                                                ),
+                                                upper_t: flow_js_utils::type_or_type_desc_for_error(
+                                                    u,
+                                                ),
+                                            }),
+                                        )),
+                                        Arc::new(use_op.dupe()),
+                                    ),
+                                    expected,
+                                )),
+                            )?;
+                            for ld in &unresolved {
+                                subtype_against_indexer(cx, ld, &mut polarity_mismatch_errs)?;
+                            }
+                        } else if !is_optional_readonly {
+                            let expected =
+                                flow_js_utils::union_of_dict_keys(lreason.dupe(), ldicts);
+                            FlowJs::rec_flow_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &key_type,
+                                &UseT::new(UseT(
+                                    VirtualUseOp::Frame(
+                                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(
+                                            Box::new(IndexerKeyCompatibilityData {
+                                                lower: lreason.dupe(),
+                                                upper: ureason.dupe(),
+                                                lower_t: flow_js_utils::type_or_type_desc_for_error(
+                                                    l,
+                                                ),
+                                                upper_t: flow_js_utils::type_or_type_desc_for_error(
+                                                    u,
+                                                ),
+                                            }),
+                                        )),
+                                        Arc::new(use_op.dupe()),
+                                    ),
+                                    expected,
+                                )),
+                            )?;
                         }
                     }
                 }
@@ -2995,16 +3213,17 @@ fn flow_obj_to_obj<'cx>(
                                 }))),
                             )?;
                         }
-                        _ => match &ldict {
-                            None if property_is_missing_from_lookup_terminal(lproto, name) => {
+                        _ => match ldicts.is_empty() {
+                            true if property_is_missing_from_lookup_terminal(lproto, name) => {
                                 lhs_missing_props.push((name.dupe(), up.dupe()));
                             }
                             _ => {
-                                let lookup_kind = match &ldict {
-                                    None => LookupKind::Strict(l.dupe()),
-                                    _ => LookupKind::NonstrictReturning(Box::new(
+                                let lookup_kind = if ldicts.is_empty() {
+                                    LookupKind::Strict(l.dupe())
+                                } else {
+                                    LookupKind::NonstrictReturning(Box::new(
                                         NonstrictReturningData(None, None),
-                                    )),
+                                    ))
                                 };
                                 let propref = mk_propref();
                                 FlowJs::rec_flow_with_env(
@@ -3243,118 +3462,136 @@ fn flow_obj_to_obj<'cx>(
     )?;
 
     // Any properties in l but not u must match indexer
-    match &udict {
-        None => {}
-        Some(ud) => {
-            let lower = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
-            let upper = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
-            let lower_props = cx.find_props(lflds.dupe());
-            let upper_props = cx.find_props(uflds.dupe());
-            PropsToIndexerContext {
-                env,
-                trace,
-                use_op: use_op.dupe(),
-                lower: l.dupe(),
-                upper: u.dupe(),
-                strictness_kind,
-                upper_strictness_kind: *ustrictness_kind,
-                lit,
-                lower_upper_subtyping_obj_ts: Some((lower, upper)),
-            }
-            .flow_props_to_indexer(cx, &lower_props, &[&upper_props], ud)?;
-            // If the left is inexact and the right is indexed, Flow mixed to the indexer
-            // value. Mixed represents the possibly unknown properties on the inexact object
-            match &lflags.obj_kind {
-                ObjKind::Inexact => {
-                    let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
-                    let mixed = mixed_t::make_with_source(
-                        r,
-                        flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
-                    );
+    if !udicts.is_empty() {
+        let lower = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
+        let upper = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
+        let lower_props = cx.find_props(lflds.dupe());
+        let upper_props = cx.find_props(uflds.dupe());
+        PropsToIndexerContext {
+            env,
+            trace,
+            use_op: use_op.dupe(),
+            lower: l.dupe(),
+            upper: u.dupe(),
+            strictness_kind,
+            upper_strictness_kind: *ustrictness_kind,
+            lit,
+            lower_upper_subtyping_obj_ts: Some((lower, upper)),
+        }
+        .flow_props_to_indexers(cx, &lower_props, &[&upper_props], udicts)?;
+        // If the left is inexact and the right is indexed, Flow mixed to the indexer
+        // value. Mixed represents the possibly unknown properties on the inexact object
+        match &lflags.obj_kind {
+            ObjKind::Inexact => {
+                let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
+                let mixed = mixed_t::make_with_source(
+                    r,
+                    flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
+                );
+                for ud in udicts {
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &mixed, &ud.value)?;
                 }
-                _ => {}
             }
-            // Previously, call properties were stored in the props map, and were
-            // checked against dictionary upper bounds. This is wrong, but useful for
-            // distinguishing between thunk-like types found in graphql-js.
-            //
-            // Now that call properties are stored separately, it is particularly
-            // egregious to emit this constraint. This only serves to maintain buggy
-            // behavior, which should be fixed, and this code removed.
-            match (lcall, ucall) {
-                (Some(lcall_id), None) => {
-                    let name = Name::new("$call");
-                    let use_op = VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                            PropertyCompatibilityData {
-                                prop: Some(name.dupe()),
-                                lower: lreason.dupe(),
-                                upper: ureason.dupe(),
-                                lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                                upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                            },
-                        ))),
-                        Arc::new(use_op.dupe()),
-                    );
-                    let lp_type = PropertyType::OrdinaryField {
-                        type_: cx.find_call(*lcall_id),
-                        polarity: Polarity::Positive,
-                        optional: false,
-                    };
-                    let up_type = PropertyType::OrdinaryField {
-                        type_: ud.value.dupe(),
-                        polarity: ud.dict_polarity,
-                        optional: false,
-                    };
-                    if lit {
-                        match (
-                            property::read_t_of_property_type(&lp_type),
-                            property::read_t_of_property_type(&up_type),
-                        ) {
-                            (Some(lt), Some(ut)) => {
-                                FlowJs::rec_flow_with_env(
-                                    cx,
-                                    env,
-                                    trace,
-                                    &lt,
-                                    &UseT::new(UseT(use_op, ut)),
-                                )?;
-                            }
-                            _ => {}
-                        }
-                    } else {
-                        let reason_prop = lreason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
-                        let propref = type_util::mk_named_prop(reason_prop, false, name);
-                        let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
-                        let u_t = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
-                        let errs = rec_flow_p_inner(
-                            cx,
-                            env,
-                            Some(trace),
-                            use_op.dupe(),
-                            None,
-                            Some((&l_t, &u_t)),
-                            strictness_kind,
-                            true,
-                            &propref,
-                            &lp_type,
-                            &up_type,
-                        )?;
-                        add_output_prop_polarity_mismatch(
-                            cx,
-                            env,
-                            use_op,
-                            PropPolarityMismatchObject::Type(l),
-                            PropPolarityMismatchObject::Type(u),
-                            errs,
-                            l_obj.strictness_kind.join(u_obj.strictness_kind),
-                        )?;
+            _ => {}
+        }
+        // Previously, call properties were stored in the props map, and were
+        // checked against dictionary upper bounds. This is wrong, but useful for
+        // distinguishing between thunk-like types found in graphql-js.
+        //
+        // Now that call properties are stored separately, it is particularly
+        // egregious to emit this constraint. This only serves to maintain buggy
+        // behavior, which should be fixed, and this code removed.
+        if let (Some(lcall_id), None) = (lcall, ucall) {
+            let name = Name::new("$call");
+            let call_key_t = flow_js_utils::type_of_key_name(name.dupe(), lreason);
+            let call_targets: Vec<&DictType> = if udicts.len() == 1 {
+                udicts.iter().collect()
+            } else {
+                let mut matching = Vec::new();
+                for ud in udicts {
+                    if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        cx,
+                        env,
+                        &call_key_t,
+                        &ud.key,
+                    )? {
+                        matching.push(ud);
                     }
                 }
-                _ => {}
+                flow_js_utils::most_specific_dicts(matching, |a, b| {
+                    FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+                })?
+            };
+            for ud in call_targets {
+                let name = name.dupe();
+                let use_op = VirtualUseOp::Frame(
+                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                        PropertyCompatibilityData {
+                            prop: Some(name.dupe()),
+                            lower: lreason.dupe(),
+                            upper: ureason.dupe(),
+                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                        },
+                    ))),
+                    Arc::new(use_op.dupe()),
+                );
+                let lp_type = PropertyType::OrdinaryField {
+                    type_: cx.find_call(*lcall_id),
+                    polarity: Polarity::Positive,
+                    optional: false,
+                };
+                let up_type = PropertyType::OrdinaryField {
+                    type_: ud.value.dupe(),
+                    polarity: ud.dict_polarity,
+                    optional: false,
+                };
+                if lit {
+                    match (
+                        property::read_t_of_property_type(&lp_type),
+                        property::read_t_of_property_type(&up_type),
+                    ) {
+                        (Some(lt), Some(ut)) => {
+                            FlowJs::rec_flow_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &lt,
+                                &UseT::new(UseT(use_op, ut)),
+                            )?;
+                        }
+                        _ => {}
+                    }
+                } else {
+                    let reason_prop = lreason
+                        .dupe()
+                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let propref = type_util::mk_named_prop(reason_prop, false, name);
+                    let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
+                    let u_t = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
+                    let errs = rec_flow_p_inner(
+                        cx,
+                        env,
+                        Some(trace),
+                        use_op.dupe(),
+                        None,
+                        Some((&l_t, &u_t)),
+                        strictness_kind,
+                        true,
+                        &propref,
+                        &lp_type,
+                        &up_type,
+                    )?;
+                    add_output_prop_polarity_mismatch(
+                        cx,
+                        env,
+                        use_op,
+                        PropPolarityMismatchObject::Type(l),
+                        PropPolarityMismatchObject::Type(u),
+                        errs,
+                        l_obj.strictness_kind.join(u_obj.strictness_kind),
+                    )?;
+                }
             }
         }
     }

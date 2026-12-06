@@ -102,3 +102,8 @@ export type WriteOnlyNumSym = {
   writeonly [index: number]: number,
   writeonly [k: symbol]: boolean,
 };
+
+export type MultiWithNumAndGenericKey<K, V> = {
+  [index: number]: number,
+  [key: K]: V,
+};
