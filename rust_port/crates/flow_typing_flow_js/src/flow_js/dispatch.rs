@@ -4627,7 +4627,6 @@ fn __flow_impl<'cx>(
                     enum ResolveTo {
                         Iterable,
                         Array,
-                        Tuple,
                     }
                     let resolve_to = match &resolve_spread.rrt_resolve_to {
                         // Spreading iterables in a type context is always OK
@@ -4648,31 +4647,7 @@ fn __flow_impl<'cx>(
                                 ResolveTo::Iterable
                             }
                         }
-                        SpreadResolve::ResolveSpreadsToTupleType { .. } => ResolveTo::Tuple,
-                    };
-                    let elem_t = flow_typing_tvar::mk(cx, reason.dupe());
-                    let resolve_to_type = match resolve_to {
-                        ResolveTo::Iterable => {
-                            let targs = vec![
-                                elem_t.dupe(),
-                                unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
-                                unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
-                            ];
-                            let iterable_reason = reason.dupe().replace_desc_new(None);
-                            get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs)
-                        }
-                        ResolveTo::Array => {
-                            let arr_reason = reason.dupe().replace_desc_new(None);
-                            Type::new(DefT(
-                                arr_reason,
-                                DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                                    elem_t: elem_t.dupe(),
-                                    react_dro: None,
-                                    literal: ArrLiteral::NonLiteral,
-                                }))))),
-                            ))
-                        }
-                        ResolveTo::Tuple => {
+                        SpreadResolve::ResolveSpreadsToTupleType { .. } => {
                             flow_js_utils::add_output_with_env(
                                 cx,
                                 env,
@@ -4695,10 +4670,49 @@ fn __flow_impl<'cx>(
                             )));
                         }
                     };
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (l, &resolve_to_type))?;
-                    if !flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(cx, l) {
-                        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &elem_t);
+                    let resolve_to_type = |cx: &mut Context<'cx>, elem_t: Type| match resolve_to {
+                        ResolveTo::Iterable => {
+                            let targs = vec![
+                                elem_t,
+                                unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
+                                unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
+                            ];
+                            let iterable_reason = reason.dupe().replace_desc_new(None);
+                            get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs)
+                        }
+                        ResolveTo::Array => {
+                            let arr_reason = reason.dupe().replace_desc_new(None);
+                            Type::new(DefT(
+                                arr_reason,
+                                DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
+                                    elem_t,
+                                    react_dro: None,
+                                    literal: ArrLiteral::NonLiteral,
+                                }))))),
+                            ))
+                        }
+                    };
+                    // The element type is the union of the lower bounds the walk finds for it.
+                    let bounds = implicit_instantiation::bounds_of_subtyping(
+                        cx,
+                        env,
+                        reason,
+                        1,
+                        |cx, markers| (l.dupe(), resolve_to_type(cx, markers[0].dupe())),
+                    )?;
+                    let collector = type_collector::TypeCollector::create();
+                    for t in (bounds.into_iter())
+                        .flat_map(implicit_instantiation::MarkerBounds::into_lowers)
+                    {
+                        collector.add(t);
                     }
+                    let elem_t = tvar_resolver::mk_fully_resolved_of_collector(
+                        cx,
+                        reason.dupe(),
+                        &collector,
+                    );
+                    let resolve_to_type = resolve_to_type(cx, elem_t.dupe());
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (l, &resolve_to_type))?;
                     ArrayAT(Box::new(ArrayATData {
                         elem_t,
                         tuple_view: None,
@@ -8398,7 +8412,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(NumGeneralT(_) | SingletonNumT { .. })),
             ElemT(
                 deref!(ElemTData {
-                    use_op,
+                    use_op: _,
                     reason,
                     obj: obj @ deref!(DefT(_, deref!(InstanceT(inst)))),
                     action:
@@ -8410,19 +8424,25 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if inst.inst.inst_dicts.is_empty() => {
+            // What the walk finds for the marker in place of `T`: the lower bounds a tvar in its
+            // place would get.
             let iterable_reason = reason.dupe().replace_desc_new(None);
-            let elem_t =
-                tvar_resolver::mk_tvar_and_fully_resolve_where(cx, reason.dupe(), |cx, elem_t| {
+            let bounds =
+                implicit_instantiation::bounds_of_subtyping(cx, env, reason, 1, |cx, markers| {
                     let targs = vec![
-                        elem_t.dupe(),
+                        markers[0].dupe(),
                         unsoundness::unresolved_any(reason.dupe()),
                         unsoundness::unresolved_any(reason.dupe()),
                     ];
                     let iterable =
                         get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (obj, &iterable))
+                    (obj.dupe(), iterable)
                 })?;
-            tout.add(elem_t);
+            for t in
+                (bounds.into_iter()).flat_map(implicit_instantiation::MarkerBounds::into_lowers)
+            {
+                tout.add(t);
+            }
         }
         (
             _,

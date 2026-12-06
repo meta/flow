@@ -49,7 +49,7 @@ Missing an annotation on this parameter. [missing-local-annot]
 Error ----------------------------------------------------------------------------------------------------- call.js:12:8
 
 Cannot call `f` because property `[iterator]` is missing in `{...}` [1] but exists in
-`{[iterator](this: Iterable<any, any, any>): Iterator<any, any, any>, ...}` [2]. [incompatible-type]
+`{[iterator](this: Iterable<empty, any, any>): Iterator<empty, any, any>, ...}` [2]. [incompatible-type]
 
    call.js:12:8
     12| }, ...((x) => 3));

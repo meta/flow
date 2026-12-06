@@ -401,7 +401,7 @@ An annotation on this parameter is required because Flow cannot infer its type f
 Error -------------------------------------------------------------------------- encountered_placeholder_failure.js:27:8
 
 Property `[iterator]` is missing in `{...}` [1] but exists in
-`{[iterator](this: Iterable<any, any, any>): Iterator<any, any, any>, ...}` [2]. [incompatible-type]
+`{[iterator](this: Iterable<empty, any, any>): Iterator<empty, any, any>, ...}` [2]. [incompatible-type]
 
    encountered_placeholder_failure.js:27:8
     27| id([...(item) => 1]); // error

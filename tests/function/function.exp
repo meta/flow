@@ -1,7 +1,7 @@
 Error ------------------------------------------------------------------------------------------ apply-array-like.js:5:1
 
 Cannot call `test.apply` because `string` [1], a primitive, cannot be used as a subtype of
-`Iterable<empty, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
+`Iterable<string, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
    apply-array-like.js:5:1
@@ -385,8 +385,25 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- apply.js:22:1
 
+Cannot call `test.apply` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   apply.js:22:1
+    22| test.apply("", "not array"); // error: string ~> object
+        ^^^^
+
+References:
+   <BUILTINS>/lib.es2015.iterable.js:272:41
+   272|     [Symbol.iterator](): StringIterator<string>;
+                                                ^^^^^^ [1]
+   apply.js:1:52
+     1| function test(this: number | string, a: string, b: number): number {
+                                                           ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- apply.js:22:1
+
 Cannot call `test.apply` because `string` [1], a primitive, cannot be used as a subtype of
-`Iterable<empty, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
+`Iterable<string, any, any>` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it
 as a subtype of an interface. [incompatible-type]
 
    apply.js:22:1
@@ -1267,4 +1284,4 @@ References:
 
 
 
-Found 79 errors
+Found 80 errors
