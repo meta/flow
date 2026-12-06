@@ -6379,6 +6379,9 @@ pub enum LookupKind {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IndexerFallbackData {
     pub property: Property,
+    /// The matched indexers that produced `property`, used to compare specificity
+    /// when merging candidates along an inheritance chain.
+    pub dicts: Rc<[DictType]>,
     /// The instance the indexer was declared on.
     pub obj: Type,
     /// The language of that instance.

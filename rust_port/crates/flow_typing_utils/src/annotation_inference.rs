@@ -2301,6 +2301,8 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                                     &trace,
                                     use_op,
                                     true,
+                                    indexer_fallback.is_some(),
+                                    false,
                                     &inst_t.inst,
                                     propref,
                                     reason_op,
@@ -2325,17 +2327,30 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                                     // Annotation inference is never speculative
                                     .unwrap()
                                 }
-                                // A candidate found closer to the access wins.
-                                None => cg_lookup_(
-                                    cx,
-                                    use_op,
-                                    inst_t.super_.dupe(),
-                                    reason_op,
-                                    propref,
-                                    objt,
-                                    indexer_fallback.clone().or(candidate),
-                                    *strictness_kind,
-                                ),
+                                None => {
+                                    let merged_fallback =
+                                        flow_js_utils::get_prop_t_kit::merge_indexer_fallbacks::<
+                                            AnnotGetPropHelper,
+                                        >(
+                                            cx,
+                                            &FlowJsEnv::entry(),
+                                            reason_op,
+                                            indexer_fallback.clone(),
+                                            candidate,
+                                        )
+                                        // Annotation inference is never speculative
+                                        .unwrap();
+                                    cg_lookup_(
+                                        cx,
+                                        use_op,
+                                        inst_t.super_.dupe(),
+                                        reason_op,
+                                        propref,
+                                        objt,
+                                        merged_fallback,
+                                        *strictness_kind,
+                                    )
+                                }
                             }
                         }
                         type_::PropRef::Computed(_) => error_unsupported(cx, &t, &op),

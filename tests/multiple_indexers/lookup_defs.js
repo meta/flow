@@ -76,3 +76,13 @@ export type MultiExhaustiveDisjoint = {
   [index: number]: 'num',
   [key: symbol]: 'sym',
 };
+
+export interface BaseWithUnresolvedMultiIndexer<T> {
+  [index: number]: number;
+  [key: T]: boolean;
+}
+
+export interface DerivedWithStringIndexer<T>
+  extends BaseWithUnresolvedMultiIndexer<T> {
+  [name: string]: string;
+}

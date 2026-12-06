@@ -8876,12 +8876,14 @@ pub mod get_prop_t_kit {
     }
 
     /// Builtin array indexers describe positions, not named non-index properties.
-    fn instance_dict_for_prop<'a, 'cx>(
+    fn instance_dicts_for_prop<'a, 'cx>(
         cx: &mut Context<'cx>,
         inst: &'a InstType,
         propref: &PropRef,
-    ) -> Option<&'a DictType> {
-        let dict = inst.inst_dicts.first()?;
+    ) -> &'a [DictType] {
+        if inst.inst_dicts.is_empty() {
+            return &[];
+        }
         if let PropRef::Named {
             name: Name::Str(name),
             ..
@@ -8890,9 +8892,9 @@ pub mod get_prop_t_kit {
             && (super::is_builtin_class_id("Array", inst.class_id.dupe(), cx)
                 || super::is_builtin_class_id("ReadonlyArray", inst.class_id.dupe(), cx))
         {
-            None
+            &[]
         } else {
-            Some(dict)
+            &inst.inst_dicts
         }
     }
 
@@ -9302,6 +9304,76 @@ pub mod get_prop_t_kit {
         }
     }
 
+    /// Merge two deferred indexer fallbacks encountered along an inheritance chain.
+    /// More specific indexer keys win regardless of inheritance order; equal keys keep the
+    /// closer (`existing`) candidate; incomparable overlapping keys intersect.
+    pub fn merge_indexer_fallbacks<'cx, F: GetPropHelper>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason_op: &Reason,
+        existing: Option<Box<IndexerFallbackData>>,
+        candidate: Option<Box<IndexerFallbackData>>,
+    ) -> Result<Option<Box<IndexerFallbackData>>, FlowJsException> {
+        let (existing, candidate) = match (existing, candidate) {
+            (Some(e), Some(c)) => (e, c),
+            (e, c) => return Ok(e.or(c)),
+        };
+        if existing.dicts.is_empty() || candidate.dicts.is_empty() {
+            return Ok(Some(existing));
+        }
+        // Build combined list, omitting candidate dicts whose key is equivalent to an existing
+        // (closer) dict's key so a derived interface overrides a base interface's same-key dict.
+        let mut combined: Vec<DictType> = existing.dicts.to_vec();
+        let prev_len = combined.len();
+        let mut is_sub = |a: &Type, b: &Type| -> Result<bool, FlowJsException> {
+            match F::key_overlaps_with_indexer() {
+                Some(check) => Ok(check(cx, env, a, b)?),
+                None => Ok(super::annot_key_subtype(a, b)),
+            }
+        };
+        for cand_d in candidate.dicts.iter() {
+            let mut shadowed_same_key = false;
+            for exist_d in &combined[..prev_len] {
+                if super::indexer_key_subtype(&cand_d.key, &exist_d.key, &mut is_sub)?
+                    && super::indexer_key_subtype(&exist_d.key, &cand_d.key, &mut is_sub)?
+                {
+                    shadowed_same_key = true;
+                    break;
+                }
+            }
+            if !shadowed_same_key {
+                combined.push(cand_d.dupe());
+            }
+        }
+        let refs: Vec<&DictType> = combined.iter().collect();
+        let specific: Vec<DictType> = super::most_specific_dicts(refs, &mut is_sub)?
+            .into_iter()
+            .duped()
+            .collect();
+        let any_from_existing = specific
+            .iter()
+            .any(|d| existing.dicts.iter().any(|ed| ed == d));
+        let any_from_candidate = specific
+            .iter()
+            .any(|d| candidate.dicts.iter().any(|cd| cd == d));
+        if any_from_existing && !any_from_candidate {
+            return Ok(Some(existing));
+        }
+        if any_from_candidate && !any_from_existing {
+            return Ok(Some(candidate));
+        }
+        let specific_refs: Vec<&DictType> = specific.iter().collect();
+        let property = property_of_dicts(cx, env, reason_op, &specific_refs, |t| t);
+        Ok(Some(Box::new(IndexerFallbackData {
+            property,
+            dicts: specific.into(),
+            obj: existing.obj,
+            strictness_kind: existing.strictness_kind.join(candidate.strictness_kind),
+            suppress_missing_error: existing.suppress_missing_error
+                || candidate.suppress_missing_error,
+        })))
+    }
+
     fn error_indexer_property(reason_op: &Reason) -> Property {
         Property::new(PropertyInner::Field(Box::new(FieldData {
             preferred_def_locs: None,
@@ -9318,10 +9390,36 @@ pub mod get_prop_t_kit {
         trace: &DepthTrace,
         use_op: &UseOp,
         ignore_dicts: bool,
+        for_write: bool,
         inst: &InstType,
         propref: &PropRef,
         reason_op: &Reason,
     ) -> Result<Option<(Property, PropertySource)>, FlowJsException> {
+        Ok(get_instance_prop_with_dicts::<F>(
+            cx,
+            env,
+            trace,
+            use_op,
+            ignore_dicts,
+            for_write,
+            inst,
+            propref,
+            reason_op,
+        )?
+        .map(|(prop, source, _)| (prop, source)))
+    }
+
+    fn get_instance_prop_with_dicts<'cx, F: GetPropHelper>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: &DepthTrace,
+        use_op: &UseOp,
+        ignore_dicts: bool,
+        for_write: bool,
+        inst: &InstType,
+        propref: &PropRef,
+        reason_op: &Reason,
+    ) -> Result<Option<(Property, PropertySource, Vec<DictType>)>, FlowJsException> {
         let named_prop = match propref {
             PropRef::Named { name, .. } => match &inst.inst_kind {
                 // A class's `constructor` method is its constructor, not a member.
@@ -9337,98 +9435,264 @@ pub mod get_prop_t_kit {
             PropRef::Constructor(_) => super::instance_constructor(cx, inst),
             PropRef::Computed(_) => None,
         };
-        let dict = if named_prop.is_none() {
-            instance_dict_for_prop(cx, inst, propref)
-        } else {
-            None
-        };
-        match (&named_prop, propref, dict) {
-            (Some(prop), _, _) => Ok(Some((prop.dupe(), PropertySource::PropertyMapProperty))),
+        if let Some(prop) = named_prop {
+            return Ok(Some((
+                prop,
+                PropertySource::PropertyMapProperty,
+                Vec::new(),
+            )));
+        }
+        let dicts = instance_dicts_for_prop(cx, inst, propref);
+        match (propref, dicts) {
+            (_, []) => Ok(None),
             (
-                None,
                 PropRef::Named {
                     name,
                     from_indexed_access: true,
                     ..
                 },
-                Some(DictType {
-                    key,
-                    value,
-                    dict_polarity,
-                    ..
-                }),
+                [dict],
             ) if !ignore_dicts => {
                 F::dict_read_check(
                     cx,
                     env,
                     *trace,
                     use_op,
-                    (&type_of_key_name_with_env(env, name.dupe(), reason_op), key),
+                    (
+                        &type_of_key_name_with_env(env, name.dupe(), reason_op),
+                        &dict.key,
+                    ),
                 )?;
                 Ok(Some((
                     Property::new(PropertyInner::Field(Box::new(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
-                        type_: value.dupe(),
-                        polarity: *dict_polarity,
+                        type_: dict.value.dupe(),
+                        polarity: dict.dict_polarity,
                         optional: false,
                     }))),
                     PropertySource::IndexerProperty,
+                    vec![dict.dupe()],
                 )))
             }
             (
-                None,
+                PropRef::Named {
+                    name,
+                    from_indexed_access: true,
+                    ..
+                },
+                dicts,
+            ) if !ignore_dicts => {
+                let key_t = type_of_key_name_with_env(env, name.dupe(), reason_op);
+                match match_dicts_for_key::<F>(cx, env, dicts, &key_t)? {
+                    MatchedDicts::NoMatch => {
+                        let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
+                        F::dict_read_check(cx, env, *trace, use_op, (&key_t, &expected))?;
+                        Ok(Some((
+                            error_indexer_property(reason_op),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                    MatchedDicts::Specific(matched) => Ok(Some((
+                        property_of_dicts(cx, env, reason_op, &matched, |t| t),
+                        PropertySource::IndexerProperty,
+                        matched.into_iter().duped().collect(),
+                    ))),
+                    MatchedDicts::AnyKey => {
+                        let all: Vec<&DictType> = dicts.iter().collect();
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &all,
+                                false,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                    MatchedDicts::Unresolved(candidates)
+                    | MatchedDicts::CoveredByUnion(candidates) => {
+                        let expected = type_util::union_of_ts(
+                            reason_op.dupe(),
+                            candidates.iter().map(|d| d.key.dupe()).collect(),
+                            None,
+                        );
+                        F::dict_read_check(cx, env, *trace, use_op, (&key_t, &expected))?;
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &candidates,
+                                true,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                }
+            }
+            (
                 PropRef::Named {
                     name,
                     from_indexed_access: false,
                     ..
                 },
-                Some(DictType {
-                    key,
-                    value,
-                    dict_polarity,
-                    ..
-                }),
+                [dict],
             ) => {
                 // Unlike an object indexer, this does not answer the access here: an
                 // indexer declared on an earlier `extends` branch must not shadow a
                 // property declared on a later one, so the candidate is held back until
                 // the whole chain has been searched. See `IndexerFallbackData`.
-                if !named_prop_matches_indexer::<F>(cx, env, trace, use_op, name, reason_op, key)? {
+                if !named_prop_matches_indexer::<F>(
+                    cx, env, trace, use_op, name, reason_op, &dict.key,
+                )? {
                     return Ok(None);
                 }
                 Ok(Some((
                     Property::new(PropertyInner::Field(Box::new(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
-                        type_: value.dupe(),
-                        polarity: *dict_polarity,
+                        type_: dict.value.dupe(),
+                        polarity: dict.dict_polarity,
                         optional: false,
                     }))),
                     PropertySource::IndexerProperty,
+                    vec![dict.dupe()],
                 )))
             }
             (
-                None,
-                PropRef::Computed(k),
-                Some(DictType {
-                    key,
-                    value,
-                    dict_polarity,
+                PropRef::Named {
+                    name,
+                    from_indexed_access: false,
                     ..
-                }),
-            ) if !ignore_dicts => {
-                F::dict_read_check(cx, env, *trace, use_op, (k, key))?;
+                },
+                dicts,
+            ) => {
+                let key_t = type_of_key_name_with_env(env, name.dupe(), reason_op);
+                match match_dicts_for_key::<F>(cx, env, dicts, &key_t)? {
+                    MatchedDicts::NoMatch => Ok(None),
+                    MatchedDicts::Specific(matched) => Ok(Some((
+                        property_of_dicts(cx, env, reason_op, &matched, |t| t),
+                        PropertySource::IndexerProperty,
+                        matched.into_iter().duped().collect(),
+                    ))),
+                    MatchedDicts::AnyKey => {
+                        let all: Vec<&DictType> = dicts.iter().collect();
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &all,
+                                false,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                    MatchedDicts::Unresolved(candidates)
+                    | MatchedDicts::CoveredByUnion(candidates) => {
+                        let expected = type_util::union_of_ts(
+                            reason_op.dupe(),
+                            candidates.iter().map(|d| d.key.dupe()).collect(),
+                            None,
+                        );
+                        F::dict_read_check(cx, env, *trace, use_op, (&key_t, &expected))?;
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &candidates,
+                                true,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                }
+            }
+            (PropRef::Computed(k), [dict]) if !ignore_dicts => {
+                F::dict_read_check(cx, env, *trace, use_op, (k, &dict.key))?;
                 Ok(Some((
                     Property::new(PropertyInner::Field(Box::new(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
-                        type_: value.dupe(),
-                        polarity: *dict_polarity,
+                        type_: dict.value.dupe(),
+                        polarity: dict.dict_polarity,
                         optional: false,
                     }))),
                     PropertySource::IndexerProperty,
+                    vec![dict.dupe()],
                 )))
+            }
+            (PropRef::Computed(k), dicts) if !ignore_dicts => {
+                match match_dicts_for_key::<F>(cx, env, dicts, k)? {
+                    MatchedDicts::NoMatch => {
+                        let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
+                        F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                        Ok(Some((
+                            error_indexer_property(reason_op),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                    MatchedDicts::Specific(matched) => Ok(Some((
+                        property_of_dicts(cx, env, reason_op, &matched, |t| t),
+                        PropertySource::IndexerProperty,
+                        matched.into_iter().duped().collect(),
+                    ))),
+                    MatchedDicts::AnyKey => {
+                        let all: Vec<&DictType> = dicts.iter().collect();
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &all,
+                                false,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                    MatchedDicts::Unresolved(candidates)
+                    | MatchedDicts::CoveredByUnion(candidates) => {
+                        let expected = type_util::union_of_ts(
+                            reason_op.dupe(),
+                            candidates.iter().map(|d| d.key.dupe()).collect(),
+                            None,
+                        );
+                        F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &candidates,
+                                true,
+                                for_write,
+                                |t| t,
+                            ),
+                            PropertySource::IndexerProperty,
+                            Vec::new(),
+                        )))
+                    }
+                }
             }
             _ => Ok(None),
         }
@@ -9454,6 +9718,8 @@ pub mod get_prop_t_kit {
         trace: &DepthTrace,
         use_op: &UseOp,
         ignore_dicts: bool,
+        has_existing_fallback: bool,
+        for_write: bool,
         inst: &InstType,
         propref: &PropRef,
         reason_op: &Reason,
@@ -9477,55 +9743,153 @@ pub mod get_prop_t_kit {
                 } | PropRef::Computed(_)
             )
         );
-        let mut property = get_instance_prop::<F>(
+        let mut property = get_instance_prop_with_dicts::<F>(
             cx,
             env,
             trace,
             use_op,
             ignore_dicts || defer_indexed_access,
+            for_write,
             inst,
             propref,
             reason_op,
         )?;
-        if property.is_none()
-            && defer_indexed_access
-            && let Some(DictType {
-                key,
-                value,
-                dict_polarity,
-                ..
-            }) = instance_dict_for_prop(cx, inst, propref)
-        {
-            let matches_indexer = match propref {
-                PropRef::Named { name, .. } => {
-                    named_prop_matches_indexer::<F>(cx, env, trace, use_op, name, reason_op, key)?
+        if property.is_none() && defer_indexed_access {
+            let dicts = instance_dicts_for_prop(cx, inst, propref);
+            match dicts {
+                [] => {}
+                [dict] => {
+                    let matches_indexer = match propref {
+                        PropRef::Named { name, .. } => named_prop_matches_indexer::<F>(
+                            cx, env, trace, use_op, name, reason_op, &dict.key,
+                        )?,
+                        PropRef::Computed(prop) => computed_prop_matches_indexer::<F>(
+                            cx, env, trace, use_op, prop, &dict.key,
+                        )?,
+                        PropRef::Constructor(_) => false,
+                    };
+                    if matches_indexer {
+                        property = Some((
+                            Property::new(PropertyInner::Field(Box::new(FieldData {
+                                preferred_def_locs: None,
+                                key_loc: None,
+                                type_: dict.value.dupe(),
+                                polarity: dict.dict_polarity,
+                                optional: false,
+                            }))),
+                            PropertySource::IndexerProperty,
+                            vec![dict.dupe()],
+                        ));
+                    } else if !ignore_dicts {
+                        let property = get_instance_prop::<F>(
+                            cx, env, trace, use_op, false, for_write, inst, propref, reason_op,
+                        )?;
+                        return Ok((property, None));
+                    }
                 }
-                PropRef::Computed(prop) => {
-                    computed_prop_matches_indexer::<F>(cx, env, trace, use_op, prop, key)?
+                dicts => {
+                    let key_t = match propref {
+                        PropRef::Named { name, .. } => {
+                            Some(type_of_key_name_with_env(env, name.dupe(), reason_op))
+                        }
+                        PropRef::Computed(prop) => Some(prop.dupe()),
+                        PropRef::Constructor(_) => None,
+                    };
+                    let matched = match &key_t {
+                        Some(k) => match_dicts_for_key::<F>(cx, env, dicts, k)?,
+                        None => MatchedDicts::NoMatch,
+                    };
+                    match matched {
+                        MatchedDicts::Specific(matched) => {
+                            property = Some((
+                                property_of_dicts(cx, env, reason_op, &matched, |t| t),
+                                PropertySource::IndexerProperty,
+                                matched.into_iter().duped().collect(),
+                            ));
+                        }
+                        MatchedDicts::AnyKey => {
+                            if !has_existing_fallback {
+                                let all: Vec<&DictType> = dicts.iter().collect();
+                                property = Some((
+                                    union_property_of_dicts(
+                                        cx,
+                                        env,
+                                        reason_op,
+                                        &all,
+                                        false,
+                                        for_write,
+                                        |t| t,
+                                    ),
+                                    PropertySource::IndexerProperty,
+                                    Vec::new(),
+                                ));
+                            }
+                        }
+                        MatchedDicts::CoveredByUnion(candidates) => {
+                            if !has_existing_fallback {
+                                property = Some((
+                                    union_property_of_dicts(
+                                        cx,
+                                        env,
+                                        reason_op,
+                                        &candidates,
+                                        true,
+                                        for_write,
+                                        |t| t,
+                                    ),
+                                    PropertySource::IndexerProperty,
+                                    Vec::new(),
+                                ));
+                            }
+                        }
+                        MatchedDicts::Unresolved(candidates) => {
+                            if !ignore_dicts {
+                                let property = get_instance_prop::<F>(
+                                    cx, env, trace, use_op, false, for_write, inst, propref,
+                                    reason_op,
+                                )?;
+                                return Ok((property, None));
+                            }
+                            if !has_existing_fallback {
+                                if let Some(k) = &key_t {
+                                    let expected = type_util::union_of_ts(
+                                        reason_op.dupe(),
+                                        candidates.iter().map(|d| d.key.dupe()).collect(),
+                                        None,
+                                    );
+                                    F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                                }
+                                property = Some((
+                                    union_property_of_dicts(
+                                        cx,
+                                        env,
+                                        reason_op,
+                                        &candidates,
+                                        true,
+                                        for_write,
+                                        |t| t,
+                                    ),
+                                    PropertySource::IndexerProperty,
+                                    Vec::new(),
+                                ));
+                            }
+                        }
+                        MatchedDicts::NoMatch => {
+                            if !ignore_dicts {
+                                let property = get_instance_prop::<F>(
+                                    cx, env, trace, use_op, false, for_write, inst, propref,
+                                    reason_op,
+                                )?;
+                                return Ok((property, None));
+                            }
+                        }
+                    }
                 }
-                PropRef::Constructor(_) => false,
-            };
-            if matches_indexer {
-                property = Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: None,
-                        key_loc: None,
-                        type_: value.dupe(),
-                        polarity: *dict_polarity,
-                        optional: false,
-                    }))),
-                    PropertySource::IndexerProperty,
-                ));
-            } else if !ignore_dicts {
-                let property = get_instance_prop::<F>(
-                    cx, env, trace, use_op, false, inst, propref, reason_op,
-                )?;
-                return Ok((property, None));
             }
         }
 
-        let Some((property, PropertySource::IndexerProperty)) = property else {
-            return Ok((property, None));
+        let Some((property, PropertySource::IndexerProperty, matched_dicts)) = property else {
+            return Ok((property.map(|(p, s, _)| (p, s)), None));
         };
         let defer_property_access = matches!(
             (indexer_fallback_mode, propref),
@@ -9557,6 +9921,7 @@ pub mod get_prop_t_kit {
             None,
             Some(Box::new(IndexerFallbackData {
                 property,
+                dicts: matched_dicts.into(),
                 obj: obj.dupe(),
                 strictness_kind: inst.strictness_kind,
                 // The access is TS-related when either side is: the interface was declared
@@ -9592,6 +9957,8 @@ pub mod get_prop_t_kit {
             trace,
             use_op,
             true,
+            false,
+            false,
             inst,
             propref,
             reason_op,

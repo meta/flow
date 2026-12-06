@@ -7245,7 +7245,9 @@ fn __flow_impl<'cx>(
                         env,
                         &trace,
                         &use_op,
-                        *ignore_dicts,
+                        *ignore_dicts || indexer_fallback.is_some(),
+                        indexer_fallback.is_some(),
+                        flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
                         inst,
                         propref,
                         reason_op,
@@ -7253,9 +7255,14 @@ fn __flow_impl<'cx>(
                         l,
                         access_strictness_kind,
                     )?;
-                // A candidate found closer to the access wins: it is the one an
-                // inherited declared property would have to beat.
-                indexer_fallback = indexer_fallback.or(candidate);
+                // Merge indexer candidates across the inheritance chain by key specificity.
+                indexer_fallback = flow_js_utils::get_prop_t_kit::merge_indexer_fallbacks::<FlowJs>(
+                    cx,
+                    env,
+                    reason_op,
+                    indexer_fallback,
+                    candidate,
+                )?;
                 if (property.is_some() || indexer_fallback.is_some())
                     && let LookupKind::NonstrictReturning(
                         deref!(NonstrictReturningData(_, Some((id, _)),)),
