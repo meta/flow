@@ -101,57 +101,83 @@ References:
                                           ^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:63:10
+Error ---------------------------------------------------------------------------------------------------- test.js:57:23
+
+Cannot cast `any_` to `Array<number>` because in array element: `number | undefined` [1] is not exactly the same as
+`number` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<number | undefined>` [3] and `Array<number>` [4] exactly the same
+- Or make `Array<number>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   test.js:57:23
+   57| any_ as Partial<Array<number>> as Array<number>; // ERROR
+                             ^^^^^^ [1]
+
+References:
+   test.js:57:41
+   57| any_ as Partial<Array<number>> as Array<number>; // ERROR
+                                               ^^^^^^ [2]
+   test.js:57:17
+   57| any_ as Partial<Array<number>> as Array<number>; // ERROR
+                       ^^^^^^^^^^^^^ [3]
+   test.js:57:35
+   57| any_ as Partial<Array<number>> as Array<number>; // ERROR
+                                         ^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:67:10
 
 Cannot return `x` because: [incompatible-type]
  - Either `{a?: number}` [1] is incompatible with `null` [2].
  - Or `{a?: number}` [1] is incompatible with `void` [3].
 
-   test.js:63:10
-   63|   return x; // ERROR: may be `{a?: number}`
+   test.js:67:10
+   67|   return x; // ERROR: may be `{a?: number}`
                 ^
 
 References:
-   test.js:62:65
-   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+   test.js:66:65
+   66| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
                                                                        ^ [1]
-   test.js:62:70
-   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+   test.js:66:70
+   66| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
                                                                             ^^^^ [2]
-   test.js:62:77
-   62| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
+   test.js:66:77
+   66| function bound<T extends Values<{s?: ?{a: number}}>>(x: Partial<T>): null | void {
                                                                                    ^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:67:18
+Error ---------------------------------------------------------------------------------------------------- test.js:71:18
 
 Cannot make this type read-only because `string` [1] is not an object, array, or tuple. [not-an-object]
 
-   67| any_ as Readonly<string & {_b: 1}>; // ERROR
+   71| any_ as Readonly<string & {_b: 1}>; // ERROR
                         ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:70:14
+Error ---------------------------------------------------------------------------------------------------- test.js:74:14
 
 Cannot instantiate `Pick` because `string` [1] is not an object. [not-an-object]
 
-   70| any_ as Pick<string, 'length'> as string; // ERROR
+   74| any_ as Pick<string, 'length'> as string; // ERROR
                     ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:70:22
+Error ---------------------------------------------------------------------------------------------------- test.js:74:22
 
 Cannot instantiate `Pick` because in type argument `K`: property `length` is missing in `string` [1]. [incompatible-use]
 
-   test.js:70:22
-   70| any_ as Pick<string, 'length'> as string; // ERROR
+   test.js:74:22
+   74| any_ as Pick<string, 'length'> as string; // ERROR
                             ^^^^^^^^
 
 References:
-   test.js:70:14
-   70| any_ as Pick<string, 'length'> as string; // ERROR
+   test.js:74:14
+   74| any_ as Pick<string, 'length'> as string; // ERROR
                     ^^^^^^ [1]
 
 
 
-Found 11 errors
+Found 12 errors

@@ -2800,6 +2800,64 @@ fn resolve_with_env<'cx, A>(
                         )),
                     );
                 }
+                // `Partial` and `Required` map the element of an array as TypeScript's homomorphic
+                // mapped types do: an element may be `undefined` under `Partial`, and is not under
+                // `Required`, since reading an array element is implicitly optional.
+                ArrType::ArrayAT(
+                    deref!(ArrayATData {
+                        elem_t,
+                        react_dro,
+                        ..
+                    }),
+                )
+                | ArrType::ROArrayAT(
+                    deref!(ROArrayATData {
+                        elem_t,
+                        react_dro,
+                        ..
+                    }),
+                ) if matches!(tool, object::Tool::Partial | object::Tool::Required) => {
+                    let elem_t = if matches!(tool, object::Tool::Partial) {
+                        type_util::union_of_ts(
+                            type_util::reason_of_t(elem_t).dupe(),
+                            vec![
+                                elem_t.dupe(),
+                                void::why(type_util::reason_of_t(elem_t).dupe()),
+                            ],
+                            None,
+                        )
+                    } else {
+                        crate::flow_js::filter_optional_with_env(cx, env, reason, elem_t)?
+                    };
+                    let arrtype = match arr.deref() {
+                        ArrType::ArrayAT(
+                            deref!(ArrayATData {
+                                strictness_kind,
+                                ..
+                            }),
+                        ) => ArrType::ArrayAT(Box::new(ArrayATData {
+                            elem_t,
+                            tuple_view: None,
+                            react_dro: react_dro.clone(),
+                            strictness_kind: *strictness_kind,
+                            literal: arr.literal(),
+                            fresh: arr.fresh(),
+                        })),
+                        _ => ArrType::ROArrayAT(Box::new(ROArrayATData {
+                            elem_t,
+                            react_dro: react_dro.clone(),
+                            literal: arr.literal(),
+                        })),
+                    };
+                    return return_(
+                        cx,
+                        use_op,
+                        Type::new(TypeInner::DefT(
+                            r.dupe(),
+                            DefT::new(DefTInner::ArrT(Rc::new(arrtype))),
+                        )),
+                    );
+                }
                 ArrType::TupleAT(
                     deref!(TupleATData {
                         elem_t,

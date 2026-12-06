@@ -49,10 +49,14 @@ function deferred<T extends string>(t: T): ToNumber<T> {
   return t; // ERROR: `T` may be a branded string, which is mapped as an object
 }
 
-// Arrays and tuples are mapped element-wise, as before.
+// Arrays and tuples are mapped element-wise.
 any_ as Readonly<Array<number>> as ReadonlyArray<number>; // OK
 any_ as Readonly<Array<number>> as Array<number>; // ERROR
 any_ as Partial<[number, string]> as [a?: number, b?: string]; // OK
+any_ as Partial<Array<number>> as Array<number | undefined>; // OK
+any_ as Partial<Array<number>> as Array<number>; // ERROR
+any_ as Partial<ReadonlyArray<number>> as ReadonlyArray<number | undefined>; // OK
+any_ as Required<Array<number | undefined>> as Array<number>; // OK
 
 // Unions distribute.
 any_ as Readonly<string | {a: number}> as string | {readonly a: number}; // OK
