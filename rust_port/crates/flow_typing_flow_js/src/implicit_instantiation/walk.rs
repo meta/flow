@@ -35,7 +35,6 @@
 
 use std::sync::Arc;
 
-use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::reason::Name;
@@ -2082,8 +2081,8 @@ impl<'e> Walker<'e> {
                     }
                     self.restore(snapshot);
                 }
-                let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
-                self.walk_props(cx, &lp, None, &up, ud.as_ref(), false, false)
+                let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
+                self.walk_props(cx, &lp, &[], &up, &ud, false, false)
             }
             // Any other intersection meets the other type through its first member that fits it
             // with the markers open and whose evidence agrees, as in speculation. A bare marker
@@ -2477,10 +2476,10 @@ impl<'e> Walker<'e> {
                 let (li, uo) = (li.dupe(), uo.dupe());
                 self.nested(cx, key, depths, move |this, cx| {
                     let lp = this.inst_props(cx, &li);
-                    let ld = this.inst_dict(cx, &li);
+                    let ld = this.inst_dicts(cx, &li);
                     let up = cx.find_props(uo.props_tmap.dupe());
-                    let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
-                    this.walk_props(cx, &lp, ld.as_ref(), &up, ud.as_ref(), false, false)
+                    let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
+                    this.walk_props(cx, &lp, &ld, &up, &ud, false, false)
                 })
             }
             // As subtyping compares an object with an interface as with the object type of the
@@ -2493,18 +2492,10 @@ impl<'e> Walker<'e> {
                 let (lo, ui) = (lo.dupe(), ui.dupe());
                 self.nested(cx, key, depths, move |this, cx| {
                     let lp = cx.find_props(lo.props_tmap.dupe());
-                    let ld = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
+                    let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
                     let up = this.inst_props(cx, &ui);
-                    let ud = this.inst_dict(cx, &ui);
-                    this.walk_props(
-                        cx,
-                        &lp,
-                        ld.as_ref(),
-                        &up,
-                        ud.as_ref(),
-                        true,
-                        lo.literal.is_literal(),
-                    )?;
+                    let ud = this.inst_dicts(cx, &ui);
+                    this.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
                     let ucall = this
                         .ancestors(cx, &ui)
                         .into_iter()
@@ -3479,7 +3470,7 @@ impl<'e> Walker<'e> {
             return Ok(());
         };
         let lp = cx.find_props(lo.props_tmap.dupe());
-        let dict = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
+        let dicts = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
         // As with arguments, generic values go after the other props.
         let (generic_values, others): (BTreeMap<_, _>, BTreeMap<_, _>) = lp
             .iter()
@@ -3490,9 +3481,9 @@ impl<'e> Walker<'e> {
         self.walk_props(
             cx,
             &others,
-            dict.as_ref(),
+            &dicts,
             props,
-            None,
+            &[],
             true,
             lo.literal.is_literal(),
         )?;
@@ -3500,9 +3491,9 @@ impl<'e> Walker<'e> {
         self.walk_props(
             cx,
             &generic_values,
-            None,
+            &[],
             props,
-            None,
+            &[],
             true,
             lo.literal.is_literal(),
         )?;
@@ -4026,13 +4017,31 @@ impl<'e> Walker<'e> {
         }
     }
 
+    fn dict_key_subtype<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        a: &Type,
+        b: &Type,
+    ) -> Result<bool, FlowJsException> {
+        if self.mentions(cx, a) || self.mentions(cx, b) {
+            return Ok(false);
+        }
+        let env = self.env;
+        let preserve = self.preserve;
+        flow_js_utils::indexer_key_subtype(a, b, |x, y| {
+            Ok(sandbox(cx, env, preserve, |cx| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
+            })? == Some(true))
+        })
+    }
+
     fn walk_props<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
         lp: &properties::PropertiesMap,
-        ld: Option<&DictType>,
+        ld: &[DictType],
         up: &properties::PropertiesMap,
-        ud: Option<&DictType>,
+        ud: &[DictType],
         lower_is_object: bool,
         lower_is_literal: bool,
     ) -> Result<(), FlowJsException> {
@@ -4056,10 +4065,125 @@ impl<'e> Walker<'e> {
         };
         // The key and the value of indexers are compared as fields, before the properties, as
         // subtyping does.
-        if let (Some(ld), Some(ud)) = (ld, ud) {
-            let (lpole, upole) = (ld.dict_polarity, ud.dict_polarity);
-            self.walk_field(cx, &ld.key, lpole, &ud.key, upole, lower_is_literal)?;
-            self.walk_field(cx, &ld.value, lpole, &ud.value, upole, lower_is_literal)?;
+        match (ld, ud) {
+            ([l], [u]) => {
+                let (lpole, upole) = (l.dict_polarity, u.dict_polarity);
+                self.walk_field(cx, &l.key, lpole, &u.key, upole, lower_is_literal)?;
+                self.walk_field(cx, &l.value, lpole, &u.value, upole, lower_is_literal)?;
+            }
+            (ld, ud) if !ld.is_empty() && !ud.is_empty() => {
+                for (u_idx, u) in ud.iter().enumerate() {
+                    if self.mentions(cx, &u.key) {
+                        for l in ld {
+                            // Skip lower dicts already exact-matched by another concrete upper
+                            // dict so a marker-bearing `[k: K]: V` does not absorb unrelated
+                            // concrete indexers like `[k: symbol]: boolean`.
+                            let mut claimed = false;
+                            if !self.mentions(cx, &l.key) {
+                                for (other_idx, other_u) in ud.iter().enumerate() {
+                                    if other_idx == u_idx || self.mentions(cx, &other_u.key) {
+                                        continue;
+                                    }
+                                    if self.dict_key_subtype(cx, &l.key, &other_u.key)?
+                                        && self.dict_key_subtype(cx, &other_u.key, &l.key)?
+                                    {
+                                        claimed = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if claimed {
+                                continue;
+                            }
+                            let (lpole, upole) = (l.dict_polarity, u.dict_polarity);
+                            self.walk_field(cx, &l.key, lpole, &u.key, upole, lower_is_literal)?;
+                            self.walk_field(
+                                cx,
+                                &l.value,
+                                lpole,
+                                &u.value,
+                                upole,
+                                lower_is_literal,
+                            )?;
+                        }
+                        continue;
+                    }
+                    let mut covering = Vec::new();
+                    let mut strictly_more_specific = Vec::new();
+                    let mut with_markers = Vec::new();
+                    for l in ld {
+                        if self.mentions(cx, &l.key) {
+                            with_markers.push(l);
+                        } else if self.dict_key_subtype(cx, &u.key, &l.key)? {
+                            covering.push(l);
+                        } else if self.dict_key_subtype(cx, &l.key, &u.key)? {
+                            strictly_more_specific.push(l);
+                        }
+                    }
+                    let mut exact_concrete_match = false;
+                    if !covering.is_empty() {
+                        let specific = flow_js_utils::most_specific_dicts(covering, |a, b| {
+                            self.dict_key_subtype(cx, a, b)
+                        })?;
+                        for l in &specific {
+                            if self.dict_key_subtype(cx, &l.key, &u.key)? {
+                                exact_concrete_match = true;
+                            }
+                            self.walk_field(
+                                cx,
+                                &l.value,
+                                l.dict_polarity,
+                                &u.value,
+                                u.dict_polarity,
+                                lower_is_literal,
+                            )?;
+                        }
+                    }
+                    for l in strictly_more_specific {
+                        let mut shadowed = false;
+                        for (other_idx, other_u) in ud.iter().enumerate() {
+                            if other_idx == u_idx {
+                                continue;
+                            }
+                            if self.dict_key_subtype(cx, &other_u.key, &u.key)?
+                                && !self.dict_key_subtype(cx, &u.key, &other_u.key)?
+                                && self.dict_key_subtype(cx, &l.key, &other_u.key)?
+                            {
+                                shadowed = true;
+                                break;
+                            }
+                        }
+                        if !shadowed {
+                            self.walk_field(
+                                cx,
+                                &l.value,
+                                l.dict_polarity,
+                                &u.value,
+                                u.dict_polarity,
+                                lower_is_literal,
+                            )?;
+                        }
+                    }
+                    // Walk marker-bearing lower dicts unless `u` already has an exact concrete
+                    // key match (otherwise e.g. `[k: string]` covering `[k: number]` would hide
+                    // `[k: K]: V` from `[k: number]: number`).
+                    if !exact_concrete_match {
+                        for l in with_markers {
+                            let (lpole, upole) = (l.dict_polarity, u.dict_polarity);
+                            self.walk_field(cx, &l.key, lpole, &u.key, upole, lower_is_literal)?;
+                            self.walk_field(
+                                cx,
+                                &l.value,
+                                lpole,
+                                &u.value,
+                                upole,
+                                lower_is_literal,
+                            )?;
+                        }
+                    }
+                }
+            }
+            _ => {}
         }
         for (name, uprop) in others.into_iter().chain(generic_values) {
             match lp.get(name) {
@@ -4067,16 +4191,42 @@ impl<'e> Walker<'e> {
                 // The indexer of `l` against the property, as two fields, as in subtyping, if the
                 // name of the property fits its key: otherwise the key check of subtyping fails.
                 None => {
-                    if let Some(ld) = ld
-                        && self.key_fits(cx, name, ld)?
-                    {
-                        let lfield = PropertyType::OrdinaryField {
-                            type_: ld.value.dupe(),
-                            polarity: ld.dict_polarity,
-                            optional: false,
-                        };
+                    let specific: Vec<&DictType> = if let [l] = ld {
+                        if self.key_fits(cx, name, l, false)? {
+                            vec![l]
+                        } else {
+                            vec![]
+                        }
+                    } else {
+                        let mut matching = Vec::new();
+                        let mut unresolved = Vec::new();
+                        for l in ld {
+                            if self.mentions(cx, &l.key) {
+                                unresolved.push(l);
+                            } else if self.key_fits(cx, name, l, true)? {
+                                matching.push(l);
+                            }
+                        }
+                        if matching.is_empty() {
+                            unresolved
+                        } else if matching.len() > 1 {
+                            flow_js_utils::most_specific_dicts(matching, |a, b| {
+                                self.dict_key_subtype(cx, a, b)
+                            })?
+                        } else {
+                            matching
+                        }
+                    };
+                    if !specific.is_empty() {
                         let ufield = field_for_indexer(uprop);
-                        self.walk_property_type(cx, &lfield, &ufield, lower_is_literal)?;
+                        for l in specific {
+                            let lfield = PropertyType::OrdinaryField {
+                                type_: l.value.dupe(),
+                                polarity: l.dict_polarity,
+                                optional: false,
+                            };
+                            self.walk_property_type(cx, &lfield, &ufield, lower_is_literal)?;
+                        }
                     } else {
                         // `l` lacks the property.
                         for t in [property::read_t(uprop), property::write_t(uprop)]
@@ -4089,21 +4239,53 @@ impl<'e> Walker<'e> {
                 }
             }
         }
-        if let Some(ud) = ud {
-            for (name, lprop) in lp.iter().filter(|_| lower_is_object) {
+        if !ud.is_empty() && lower_is_object {
+            for (name, lprop) in lp.iter() {
                 if !up.contains_key(name) {
-                    // The property against the indexer of `u`, as two fields, as in subtyping.
-                    let ufield = PropertyType::OrdinaryField {
-                        type_: ud.value.dupe(),
-                        polarity: ud.dict_polarity,
-                        optional: false,
-                    };
                     let lfield = field_for_indexer(lprop);
-                    self.walk_property_type(cx, &lfield, &ufield, lower_is_literal)?;
-                    let reason = type_util::reason_of_t(&ud.key).dupe();
-                    let key_t =
-                        flow_js_utils::type_of_key_name_with_env(self.env, name.dupe(), &reason);
-                    self.walk(cx, &key_t, &ud.key)?;
+                    let (targets, walk_key): (Vec<&DictType>, bool) = if let [u] = ud {
+                        (vec![u], true)
+                    } else {
+                        let mut matching = Vec::new();
+                        let mut unresolved = Vec::new();
+                        for u in ud {
+                            if self.mentions(cx, &u.key) {
+                                unresolved.push(u);
+                            } else if self.key_fits(cx, name, u, true)? {
+                                matching.push(u);
+                            }
+                        }
+                        if matching.is_empty() {
+                            (unresolved, true)
+                        } else if matching.len() > 1 {
+                            (
+                                flow_js_utils::most_specific_dicts(matching, |a, b| {
+                                    self.dict_key_subtype(cx, a, b)
+                                })?,
+                                false,
+                            )
+                        } else {
+                            (matching, false)
+                        }
+                    };
+                    for u in targets {
+                        // The property against the indexer of `u`, as two fields, as in subtyping.
+                        let ufield = PropertyType::OrdinaryField {
+                            type_: u.value.dupe(),
+                            polarity: u.dict_polarity,
+                            optional: false,
+                        };
+                        self.walk_property_type(cx, &lfield, &ufield, lower_is_literal)?;
+                        if walk_key {
+                            let reason = type_util::reason_of_t(&u.key).dupe();
+                            let key_t = flow_js_utils::type_of_key_name_with_env(
+                                self.env,
+                                name.dupe(),
+                                &reason,
+                            );
+                            self.walk(cx, &key_t, &u.key)?;
+                        }
+                    }
                 }
             }
         }
@@ -4119,11 +4301,11 @@ impl<'e> Walker<'e> {
     ) -> Result<(), FlowJsException> {
         let mut lp = cx.find_props(lo.props_tmap.dupe());
         let up = cx.find_props(uo.props_tmap.dupe());
-        let ld = obj_type::get_dicts(&lo.flags.obj_kind).first().duped();
-        let ud = obj_type::get_dicts(&uo.flags.obj_kind).first().duped();
+        let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
+        let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
         // What `l` does not have, subtyping looks up in its prototype: the statics of a class
         // inherit those of its superclass.
-        if ld.is_none() {
+        if ld.is_empty() {
             let missing: Vec<Name> = (up.iter())
                 .filter(|(name, _)| !lp.contains_key(name))
                 .map(|(name, _)| name.dupe())
@@ -4134,35 +4316,26 @@ impl<'e> Walker<'e> {
                 }
             }
         }
-        self.walk_props(
-            cx,
-            &lp,
-            ld.as_ref(),
-            &up,
-            ud.as_ref(),
-            true,
-            lo.literal.is_literal(),
-        )?;
+        self.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
         // As subtyping flows `mixed`, the unknown properties of an inexact object, to the indexer of
         // the other.
-        if matches!(lo.flags.obj_kind, ObjKind::Inexact)
-            && let Some(ud) = &ud
-        {
+        if matches!(lo.flags.obj_kind, ObjKind::Inexact) && !ud.is_empty() {
             let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
             let mixed = flow_typing_type::type_::mixed_t::make_with_source(
                 r,
                 flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
             );
-            self.walk(cx, &mixed, &ud.value)?;
+            for u in &ud {
+                self.walk(cx, &mixed, &u.value)?;
+            }
         }
         // The keys of an object without an indexer go to the indexer of the other, as their union:
         // `empty` when it has none besides the other's props.
-        if ld.is_none()
-            && let Some(ud) = &ud
-            && lp.iter().all(|(name, _)| up.contains_key(name))
-        {
+        if ld.is_empty() && !ud.is_empty() && lp.iter().all(|(name, _)| up.contains_key(name)) {
             let keys = type_util::union_of_ts(lreason.dupe(), Vec::new(), None);
-            self.walk(cx, &keys, &ud.key)?;
+            for u in &ud {
+                self.walk(cx, &keys, &u.key)?;
+            }
         }
         if let (Some(lc), Some(uc)) = (lo.call_t, uo.call_t) {
             let lc = cx.find_call(lc);
@@ -4476,11 +4649,26 @@ impl<'e> Walker<'e> {
         })
     }
 
-    /// The indexer of an instance, its own or an inherited one.
-    fn inst_dict<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Option<DictType> {
-        self.ancestors(cx, inst)
-            .into_iter()
-            .find_map(|i| i.inst.inst_dicts.first().duped())
+    /// The indexers of an instance, its own and inherited ones (closer ancestors override
+    /// ancestors with the same key).
+    fn inst_dicts<'cx>(&self, cx: &mut Context<'cx>, inst: &InstanceT) -> Vec<DictType> {
+        let mut result: Vec<DictType> = Vec::new();
+        for i in self.ancestors(cx, inst) {
+            let prev_len = result.len();
+            for d in i.inst.inst_dicts.iter() {
+                if !result[..prev_len].iter().any(|existing| {
+                    flow_typing_flow_common::concrete_type_eq::eq_with_env(
+                        cx,
+                        self.env,
+                        &existing.key,
+                        &d.key,
+                    )
+                }) {
+                    result.push(d.dupe());
+                }
+            }
+        }
+        result
     }
 
     /// Two type applications, by their expansions.
@@ -4623,9 +4811,9 @@ impl<'e> Walker<'e> {
             }
             let lp = self.inst_props(cx, li);
             let up = self.inst_props(cx, ui);
-            let ld = self.inst_dict(cx, li);
-            let ud = self.inst_dict(cx, ui);
-            if up.is_empty() && ud.is_none() {
+            let ld = self.inst_dicts(cx, li);
+            let ud = self.inst_dicts(cx, ui);
+            if up.is_empty() && ud.is_empty() {
                 if signatures {
                     return Ok(());
                 }
@@ -4635,7 +4823,7 @@ impl<'e> Walker<'e> {
                 ));
                 return self.give_up(cx, "interface without members", &l, u);
             }
-            return self.walk_props(cx, &lp, ld.as_ref(), &up, ud.as_ref(), false, false);
+            return self.walk_props(cx, &lp, &ld, &up, &ud, false, false);
         }
         Ok(())
     }
@@ -5187,13 +5375,21 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         name: &Name,
         dict: &DictType,
+        preserve_numeric: bool,
     ) -> Result<bool, FlowJsException> {
         if self.mentions(cx, &dict.key) {
             return Ok(true);
         }
         let env = self.env;
         let reason = type_util::reason_of_t(&dict.key).dupe();
-        let key_t = flow_js_utils::type_of_key_name_with_env(env, name.dupe(), &reason);
+        // When routing among multiple indexers, keep `NumericStrKeyT` so numeric property names
+        // like `0` match `[index: number]`; preserve `type_of_key_name_with_env` for a single dict
+        // so the walk mirrors single-dict subtyping.
+        let key_t = if preserve_numeric {
+            flow_js_utils::type_of_key_name(name.dupe(), &reason)
+        } else {
+            flow_js_utils::type_of_key_name_with_env(env, name.dupe(), &reason)
+        };
         let ok = sandbox(cx, env, self.preserve, |cx| {
             FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &key_t, &dict.key)
         })?;
