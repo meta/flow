@@ -340,71 +340,92 @@ fn compute_name_remap<'cx>(
         );
         all_substituted.push(substituted);
     }
-    let (source_indexer, indexer_substituted_opt) = match (selected_keys, &flags.obj_kind) {
-        (None, ObjKind::Indexed(dicts)) => {
-            let dict_t = dicts.first();
-            let substituted = substitute_name_for_t(cx, dict_t.key.dupe());
-            let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx,
-                env,
-                reason,
-                &substituted,
-            )?;
-            let all_empty = possible.iter().all(|t| match t.deref() {
-                TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::EmptyT),
-                _ => false,
-            });
-            if all_empty {
-                (
-                    Some(slice_utils::SourceIndexerRemap::DropSourceIndexer),
-                    Some(substituted),
-                )
-            } else {
-                (
-                    Some(slice_utils::SourceIndexerRemap::KeepSourceIndexerKey(
-                        substituted.dupe(),
-                    )),
-                    Some(substituted),
-                )
+    let (source_indexers, indexer_substituted): (Vec<slice_utils::SourceIndexerRemap>, Vec<Type>) =
+        match (selected_keys, &flags.obj_kind) {
+            (None, ObjKind::Indexed(dicts)) => {
+                let mut remaps = Vec::with_capacity(dicts.len());
+                let mut subs = Vec::with_capacity(dicts.len());
+                for dict_t in dicts.iter() {
+                    let substituted = substitute_name_for_t(cx, dict_t.key.dupe());
+                    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
+                        cx,
+                        env,
+                        reason,
+                        &substituted,
+                    )?;
+                    let non_empty: Vec<Type> = possible
+                        .into_iter()
+                        .filter(|t| {
+                            !matches!(
+                                t.deref(),
+                                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+                            )
+                        })
+                        .collect();
+                    if non_empty.is_empty() {
+                        remaps.push(slice_utils::SourceIndexerRemap::DropSourceIndexer);
+                    } else {
+                        let resolved_key = if dicts.len() > 1 {
+                            type_util::union_of_ts(reason.dupe(), non_empty, None)
+                        } else {
+                            substituted.dupe()
+                        };
+                        remaps.push(slice_utils::SourceIndexerRemap::KeepSourceIndexerKey(
+                            resolved_key,
+                        ));
+                    }
+                    subs.push(substituted);
+                }
+                (remaps, subs)
             }
-        }
-        _ => (None, None),
-    };
+            _ => (vec![], vec![]),
+        };
     /* For semi-homomorphic mapped types, the selected_keys.xs entries are non-literal indexer
      * sources (e.g. `string` from `K = 'a' | string`). Substitute name_type over each xs entry to
      * produce destination indexer keys. Filter out entries that substitute to empty. */
-    let (selected_xs_keys, xs_substituted_for_check): (Vec<Type>, Vec<Type>) = match selected_keys {
-        Some((_, xs)) => {
-            let mut keys: Vec<Type> = Vec::new();
-            let mut all: Vec<Type> = Vec::new();
-            for xs_t in xs {
-                let substituted = substitute_name_for_t(cx, xs_t.dupe());
-                let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx,
-                    env,
-                    reason,
-                    &substituted,
-                )?;
-                let all_empty = possible.iter().all(|t| match t.deref() {
-                    TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::EmptyT),
-                    _ => false,
-                });
-                if all_empty {
-                    all.push(substituted);
-                } else {
-                    keys.push(substituted.dupe());
-                    all.push(substituted);
+    let (selected_xs_keys, xs_substituted_for_check): (Vec<(Type, Type)>, Vec<Type>) =
+        match selected_keys {
+            Some((_, xs)) => {
+                let mut keys: Vec<(Type, Type)> = Vec::new();
+                let mut all: Vec<Type> = Vec::new();
+                let multi_source =
+                    matches!(&flags.obj_kind, ObjKind::Indexed(dicts) if dicts.len() > 1);
+                for xs_t in xs {
+                    let substituted = substitute_name_for_t(cx, xs_t.dupe());
+                    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
+                        cx,
+                        env,
+                        reason,
+                        &substituted,
+                    )?;
+                    let non_empty: Vec<Type> = possible
+                        .into_iter()
+                        .filter(|t| {
+                            !matches!(
+                                t.deref(),
+                                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+                            )
+                        })
+                        .collect();
+                    if non_empty.is_empty() {
+                        all.push(substituted);
+                    } else {
+                        let resolved_key = if multi_source {
+                            type_util::union_of_ts(reason.dupe(), non_empty, None)
+                        } else {
+                            substituted.dupe()
+                        };
+                        keys.push((xs_t.dupe(), resolved_key));
+                        all.push(substituted);
+                    }
                 }
+                (keys, all)
             }
-            (keys, all)
-        }
-        None => (vec![], vec![]),
-    };
+            None => (vec![], vec![]),
+        };
     let all_substituted = {
         let mut acc = all_substituted;
-        if let Some(t) = indexer_substituted_opt {
-            acc.push(t);
-        }
+        acc.extend(indexer_substituted);
         let mut combined = xs_substituted_for_check;
         combined.append(&mut acc);
         combined
@@ -430,13 +451,14 @@ fn compute_name_remap<'cx>(
     }
     Ok(slice_utils::NameRemap {
         per_source,
-        source_indexer,
+        source_indexers,
         selected_xs_keys,
     })
 }
 
 /// The object that a mapped type over a union of keys maps: one property per
-/// key and one indexer per non-literal key type.
+/// key and one indexer per broad key domain (`any`, `number`, `string`, `symbol`)
+/// plus one combined indexer for any remaining non-literal keys.
 pub fn slice_of_keys(
     reason: &Reason,
     strictness_kind: TypeStrictnessKind,
@@ -462,30 +484,17 @@ pub fn slice_of_keys(
         .map(|(key, key_reason)| (key.dupe(), mixed_prop_t(key_reason)))
         .collect();
     let generics = flow_typing_generics::spread_empty();
-    let obj_kind = match indexers {
-        [] => ObjKind::Exact,
-        [t1, ts @ ..] => {
-            let key_t = match ts {
-                [] => t1.dupe(),
-                [t2, rest @ ..] => Type::new(TypeInner::UnionT(
-                    reason.dupe(),
-                    union_rep::make(
-                        None,
-                        union_rep::UnionKind::UnknownKind,
-                        t1.dupe(),
-                        t2.dupe(),
-                        rest.iter().duped().collect::<Rc<[_]>>(),
-                    ),
-                )),
-            };
-            ObjKind::indexed(DictType {
-                dict_name: None,
-                key: key_t,
-                value: mixed.dupe(),
-                dict_polarity: Polarity::Neutral,
-            })
-        }
-    };
+    let grouped = slice_utils::group_mapped_type_indexer_keys(reason, indexers);
+    let dicts: Vec<DictType> = grouped
+        .into_iter()
+        .map(|key| DictType {
+            dict_name: None,
+            key,
+            value: mixed.dupe(),
+            dict_polarity: Polarity::Neutral,
+        })
+        .collect();
+    let obj_kind = obj_type::obj_kind_from_dicts(dicts, ObjKind::Exact);
     let flags = Flags {
         obj_kind,
         react_dro: None,
