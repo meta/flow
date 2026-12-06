@@ -30,3 +30,13 @@ for (const div of divs) {
 }
 element.align as number; // ERROR
 promise as Promise<string>; // ERROR
+
+const form: HTMLFormElement = document.createElement('form');
+const firstFormControl: Element = form[0];
+firstFormControl.tagName as string;
+form[0] as number; // ERROR
+form['namedInput'];
+form.action as string;
+const formControls: Array<Element> = Array.from(form);
+formControls[0].tagName as string;
+Array.from(form) as Array<number>; // ERROR

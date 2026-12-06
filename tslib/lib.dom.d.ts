@@ -14161,8 +14161,7 @@ interface HTMLFormElement extends HTMLElement {
     removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLFormElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
     removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
     [index: number]: Element;
-    // TODO(T288283222) SHAMEFUL HACK: Add it back once we support multiple indexers
-    // [name: string]: any;
+    [name: string]: any;
 }
 
 declare var HTMLFormElement: {

@@ -71,5 +71,51 @@ References:
                            ^^^^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:37:1
 
-Found 4 errors
+Cannot cast `form[0]` to `number` because `Element` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:37:1
+      37| form[0] as number; // ERROR
+          ^^^^^^^
+
+References:
+   <BUILTINS>/lib.dom.d.ts:14163:22
+   14163|     [index: number]: Element;
+                               ^^^^^^^ [1]
+   test.js:37:12
+      37| form[0] as number; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:42:1
+
+Cannot cast `Array.from(...)` to `Array<number>` because in array element: `Element` [1] is not exactly the same as
+`number` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<Element>` [3] and `Array<number>` [4] exactly the same
+- Or make `Array<number>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   test.js:42:1
+     42| Array.from(form) as Array<number>; // ERROR
+         ^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.dom.iterable.d.ts:177:40
+    177|     [Symbol.iterator](): ArrayIterator<Element>;
+                                                ^^^^^^^ [1]
+   test.js:42:27
+     42| Array.from(form) as Array<number>; // ERROR
+                                   ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1490:59
+   1490|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+                                                                   ^^^^^^^^ [3]
+   test.js:42:21
+     42| Array.from(form) as Array<number>; // ERROR
+                             ^^^^^^^^^^^^^ [4]
+
+
+
+Found 6 errors
