@@ -42,6 +42,7 @@ use flow_common::reason::VirtualReasonDesc;
 use flow_common::subst_name::SubstNameInner;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_errors::intermediate_error_types::ExpectedModulePurpose;
+use flow_typing_generics::GenericSatResult;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
@@ -2148,6 +2149,12 @@ impl<'e> Walker<'e> {
                 })));
                 let class_t = Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::ClassT(generic))));
                 self.walk(cx, &class_t, &u)
+            }
+            // As in subtyping, a rigid type parameter against itself compares their bounds.
+            (TypeInner::GenericT(g1), TypeInner::GenericT(g2))
+                if matches!(g1.id.satisfies(&|_| {}, &g2.id), GenericSatResult::Satisfied) =>
+            {
+                self.walk(cx, &g1.bound, &g2.bound)
             }
             (TypeInner::GenericT(deref!(GenericTData { bound, .. })), _) => self.walk(cx, bound, &u),
             (TypeInner::TypeAppT(a), TypeInner::TypeAppT(b)) => {
@@ -8744,6 +8751,7 @@ pub(super) fn bounds_of_subtyping<'cx>(
     walk_subtyping(cx, env, reason, n, true, speculative, mk, |_, bounds, _| {
         Ok(MarkerBounds {
             lower: types(&bounds.lower).duped().collect(),
+            upper: types(&bounds.upper).duped().collect(),
             exact: bounds.exact.clone(),
         })
     })

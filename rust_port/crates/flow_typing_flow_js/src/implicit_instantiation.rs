@@ -1093,10 +1093,11 @@ pub fn empty_array_element<'cx>(
     walk::solve_empty_array_element(cx, env, reason, t)
 }
 
-/// The bounds the walk records for a marker: the types it must be a supertype of or equal to, in
-/// the order the walk met them.
+/// The bounds the walk records for a marker: the types it must be a supertype of, a subtype of,
+/// or equal to, in the order the walk met them.
 pub struct MarkerBounds {
     pub lower: Vec<Type>,
+    pub upper: Vec<Type>,
     pub exact: Vec<Type>,
 }
 
@@ -1105,6 +1106,12 @@ impl MarkerBounds {
     /// the lower ones.
     pub fn into_lowers(self) -> impl Iterator<Item = Type> {
         self.exact.into_iter().chain(self.lower)
+    }
+
+    /// The upper bounds a type variable in place of the marker would have: the exact bounds and
+    /// the upper ones.
+    pub fn into_uppers(self) -> impl Iterator<Item = Type> {
+        self.exact.into_iter().chain(self.upper)
     }
 }
 

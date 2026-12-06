@@ -191,3 +191,7 @@ function unannotated_generator(text: string) {
     return yield* delegate_to(identity(text)); // ok
   });
 }
+
+function *array_iterator(): ArrayIterator<number> {
+  yield 1; // ok
+}

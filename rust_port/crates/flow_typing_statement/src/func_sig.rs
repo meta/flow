@@ -30,7 +30,9 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js;
+use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::tvar_resolver;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_loc_env::func_class_sig_types::ConfigTypes;
 use flow_typing_loc_env::func_class_sig_types::func::Func;
 use flow_typing_loc_env::func_class_sig_types::func::Kind;
@@ -40,6 +42,7 @@ use flow_typing_type::type_::AnnotatedOrInferred;
 use flow_typing_type::type_::PolyTKind;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_util;
 use flow_typing_utils::abnormal::CheckExprError;
 use flow_typing_utils::type_env;
@@ -532,20 +535,30 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     // What the function returns at its end: its generator's return type, or its return type.
     let (yield_t, next_t, end_t) = match kind {
         Kind::Generator { return_loc } | Kind::AsyncGenerator { return_loc } => {
-            let yield_t = flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None));
-            let next_t = match return_t {
-                AnnotatedOrInferred::Annotated(_) => {
-                    flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None))
+            let async_ = matches!(kind, Kind::AsyncGenerator { .. });
+            // A generator without a return annotation takes the `TNext` inferred from its body.
+            let inferred_next = |cx: &mut Context| {
+                type_env::find_write(
+                    cx,
+                    DefLocType::OrdinaryNameLoc,
+                    reason::mk_reason(None, return_loc.dupe()),
+                )
+            };
+            let (yield_t, next_t, return_targ) = match return_t {
+                AnnotatedOrInferred::Annotated(t) => {
+                    annotated_generator_targs(cx, &reason, async_, t)?
                 }
-                AnnotatedOrInferred::Inferred(_) | AnnotatedOrInferred::Hinted(_) => {
-                    type_env::find_write(
-                        cx,
-                        DefLocType::OrdinaryNameLoc,
-                        reason::mk_reason(None, return_loc.dupe()),
-                    )
+                AnnotatedOrInferred::Hinted(t) => {
+                    let (yield_t, _, return_targ) =
+                        annotated_generator_targs(cx, &reason, async_, t)?;
+                    (yield_t, inferred_next(cx), return_targ)
+                }
+                AnnotatedOrInferred::Inferred(_) => {
+                    let yield_t = flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None));
+                    let return_targ = flow_typing_tvar::mk(cx, reason.dupe());
+                    (yield_t, inferred_next(cx), return_targ)
                 }
             };
-            let return_targ = flow_typing_tvar::mk(cx, reason.dupe());
             let (iterable, generator) = match kind {
                 Kind::Generator { .. } => ("Iterable", "Generator"),
                 Kind::AsyncGenerator { .. } => ("AsyncIterable", "AsyncGenerator"),
@@ -921,6 +934,68 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     type_env::set_scope_kind(cx, prev_scope_kind);
 
     Ok((params_ast, body_ast, init_ast))
+}
+
+/// The yield, next and return types of a generator annotated with `annot`, an async generator if
+/// `async_`, as the walk finds them. `Yield` is the intersection of its upper bounds (`mixed`
+/// without any) and `Next` the union of its lower bounds for `Generator<Yield, Return, Next>` to be
+/// a subtype of `annot`. `Return` is the union of its lower bounds for `annot` to be a subtype of
+/// `Iterable<Yield, Return, Next>`.
+pub fn annotated_generator_targs(
+    cx: &mut Context,
+    reason: &Reason,
+    async_: bool,
+    annot: &Type,
+) -> Result<(Type, Type, Type), JobError> {
+    let (iterable, generator) = if async_ {
+        ("AsyncIterable", "AsyncGenerator")
+    } else {
+        ("Iterable", "Generator")
+    };
+    let env = &FlowJsEnv::entry();
+    let bounds = |cx: &mut Context, name: &str, annot_is_lower: bool| {
+        flow_js_utils::flow_js_result_to_job_error(implicit_instantiation::bounds_of_subtyping(
+            cx,
+            env,
+            reason,
+            3,
+            |cx, markers| {
+                let t =
+                    flow_js::FlowJs::get_builtin_typeapp(cx, reason, None, name, markers.to_vec());
+                if annot_is_lower {
+                    (annot.dupe(), t)
+                } else {
+                    (t, annot.dupe())
+                }
+            },
+        ))
+    };
+    let mut of_generator = bounds(cx, generator, false)?.into_iter();
+    let mut yield_uppers = (of_generator.next().expect("bounds of `Yield`")).into_uppers();
+    let next_lowers = (of_generator.nth(1).expect("bounds of `Next`")).into_lowers();
+    let return_lowers = (bounds(cx, iterable, true)?.into_iter().nth(1))
+        .expect("bounds of `Return`")
+        .into_lowers();
+    let yield_t = match (yield_uppers.next(), yield_uppers.next()) {
+        (None, _) => type_::mixed_t::why(reason.dupe().replace_desc(None)),
+        (Some(t), None) => t,
+        (Some(t0), Some(t1)) => Type::new(type_::TypeInner::IntersectionT(
+            reason.dupe().replace_desc(None),
+            type_::inter_rep::make(t0, t1, yield_uppers.collect()),
+        )),
+    };
+    let next = TypeCollector::create();
+    for t in next_lowers {
+        next.add(t);
+    }
+    let next_t =
+        tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe().replace_desc(None), &next);
+    let return_ = TypeCollector::create();
+    for t in return_lowers {
+        return_.add(t);
+    }
+    let return_targ = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &return_);
+    Ok((yield_t, next_t, return_targ))
 }
 
 /// As in TypeScript, a function may end without a `return` statement when what it returns at its

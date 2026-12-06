@@ -1710,7 +1710,7 @@ Cannot declare a type guard on a(n) generator function. [function-predicate]
 
 Error ------------------------------------------------------------------------------------------------- invalid.js:19:34
 
-`Generator<empty, empty, empty>` [1] is incompatible with `boolean` [2]. [incompatible-type]
+`Generator<unknown, empty, empty>` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
    invalid.js:19:34
     19| function *generator(x: unknown): x is number { // error
@@ -1724,7 +1724,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- invalid.js:19:34
 
-`boolean` [1], a primitive, cannot be used as a subtype of `Iterable<empty, empty, empty>` [2]. You can wrap it in
+`boolean` [1], a primitive, cannot be used as a subtype of `Iterable<unknown, empty, empty>` [2]. You can wrap it in
 `new Boolean(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
 
    invalid.js:19:34
@@ -1739,7 +1739,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- invalid.js:20:10
 
-Cannot return `(typeof x) == "number"` because `Generator<empty, boolean, empty>` [1] is incompatible with
+Cannot return `(typeof x) == "number"` because `Generator<unknown, boolean, empty>` [1] is incompatible with
 `boolean` [2]. [incompatible-type]
 
    invalid.js:20:10

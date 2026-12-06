@@ -3003,30 +3003,30 @@ fn resolve_generator_next<'cx>(
             } else {
                 "Generator"
             };
-            flow_typing_tvar::mk_where(cx, reason.dupe(), |cx, next| {
-                let yield_reason = reason.dupe().replace_desc(None);
-                let return_reason = reason.dupe().replace_desc(None);
-                let yield_t = type_::placeholder_t::why(
-                    yield_reason.dupe(),
-                    type_::mixed_t::why(yield_reason),
-                );
-                let return_targ = type_::placeholder_t::why(
-                    return_reason.dupe(),
-                    type_::mixed_t::why(return_reason),
-                );
-                let t = flow_js::FlowJs::get_builtin_typeapp(
-                    cx,
-                    &reason,
-                    None,
-                    gen_name,
-                    vec![yield_t, return_targ, next.dupe()],
-                );
-                let return_t_reason = type_util::reason_of_t(&return_t);
-                let return_t_loc = return_t_reason.loc().dupe();
-                let t = flow_js::reposition_non_speculating(cx, return_t_loc, t)?;
-                flow_js::flow_t_non_speculating(cx, (&t, &return_t))?;
-                Ok(())
-            })
+            let (_, next, _) = flow_typing_statement::func_sig::annotated_generator_targs(
+                cx,
+                &reason,
+                gen_info.async_,
+                &return_t,
+            )?;
+            let yield_reason = reason.dupe().replace_desc(None);
+            let return_reason = reason.dupe().replace_desc(None);
+            let yield_t =
+                type_::placeholder_t::why(yield_reason.dupe(), type_::mixed_t::why(yield_reason));
+            let return_targ =
+                type_::placeholder_t::why(return_reason.dupe(), type_::mixed_t::why(return_reason));
+            let t = flow_js::FlowJs::get_builtin_typeapp(
+                cx,
+                &reason,
+                None,
+                gen_name,
+                vec![yield_t, return_targ, next.dupe()],
+            );
+            let return_t_reason = type_util::reason_of_t(&return_t);
+            let return_t_loc = return_t_reason.loc().dupe();
+            let t = flow_js::reposition_non_speculating(cx, return_t_loc, t)?;
+            flow_js::flow_t_non_speculating(cx, (&t, &return_t))?;
+            Ok(next)
         }
     }
 }

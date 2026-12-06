@@ -31,8 +31,13 @@ use flow_server_env::server_prot::response::FuncParamResult;
 use flow_services_autocomplete::find_documentation;
 use flow_services_get_def::get_def_js::GetDefResult;
 use flow_typing_context::Context;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::implicit_instantiation;
+use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
+use flow_typing_flow_js::tvar_resolver;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::DefTInner;
@@ -589,22 +594,34 @@ pub mod callee_finder {
                     > {
                         let desc = type_util::desc_of_t(&class_t).cloned();
                         let ctor_reason = reason::mk_reason(desc, callee_loc_owned);
-                        let instance = flow_typing_tvar::mk_where::<
-                            flow_utils_concurrency::job_error::JobError,
-                        >(
+                        let class_def = |instance: &Type| {
+                            Type::new(TypeInner::DefT(
+                                ctor_reason.dupe(),
+                                flow_typing_type::type_::DefT::new(DefTInner::ClassT(
+                                    instance.dupe(),
+                                )),
+                            ))
+                        };
+                        // The instance is the union of the lower bounds the walk finds for it.
+                        let bounds = flow_js_utils::flow_js_result_to_job_error(
+                            implicit_instantiation::bounds_of_subtyping(
+                                cx,
+                                &FlowJsEnv::entry(),
+                                &ctor_reason,
+                                1,
+                                |_, markers| (class_t.dupe(), class_def(&markers[0])),
+                            ),
+                        )?;
+                        let instances = TypeCollector::create();
+                        for t in bounds.into_iter().flat_map(MarkerBounds::into_lowers) {
+                            instances.add(t);
+                        }
+                        let instance = tvar_resolver::mk_fully_resolved_of_collector(
                             cx,
                             ctor_reason.dupe(),
-                            |cx, instance| {
-                                let class_def = Type::new(TypeInner::DefT(
-                                    ctor_reason.dupe(),
-                                    flow_typing_type::type_::DefT::new(DefTInner::ClassT(
-                                        instance.dupe(),
-                                    )),
-                                ));
-                                flow_js::flow_t_non_speculating(cx, (&class_t, &class_def))?;
-                                Ok(())
-                            },
-                        )?;
+                            &instances,
+                        );
+                        flow_js::flow_t_non_speculating(cx, (&class_t, &class_def(&instance)))?;
                         let propref = PropRef::Constructor(ctor_reason.dupe());
                         let collector = TypeCollector::create();
                         let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {

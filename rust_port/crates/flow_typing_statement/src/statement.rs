@@ -115,6 +115,8 @@ use flow_typing_flow_common::obj_type;
 use flow_typing_flow_common::ts_enum;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::implicit_instantiation;
+use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
 use flow_typing_flow_js::natural_inference;
 use flow_typing_flow_js::natural_inference::SyntacticFlags;
 use flow_typing_flow_js::template_literal_type;
@@ -13456,31 +13458,40 @@ pub fn jsx_mk_props<'a>(
                 },
             ))));
             let elem_reason = mk_reason(None, attr_loc.dupe());
-            let atype_clone = atype.dupe();
-            let use_op_clone = use_op.dupe();
-            let shorthand_arr_reason_clone = shorthand_arr_reason;
-            let elem_t = flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where::<
-                JobError,
-            >(cx, elem_reason, |cx, elem_t| {
-                let arr_t = Type::new(TypeInner::DefT(
-                    shorthand_arr_reason_clone,
+            let arr_t = |elem_t: Type| {
+                Type::new(TypeInner::DefT(
+                    shorthand_arr_reason.dupe(),
                     DefT::new(DefTInner::ArrT(Rc::new(type_::ArrType::ROArrayAT(
                         Box::new(ROArrayATData {
-                            elem_t: elem_t.dupe(),
+                            elem_t,
                             react_dro: None,
                             literal: type_::ArrLiteral::NonLiteral,
                         }),
                     )))),
-                ));
-                flow_js::flow_non_speculating(
+                ))
+            };
+            // The element type is the union of the lower bounds the walk finds for it.
+            let bounds = flow_js_utils::flow_js_result_to_job_error(
+                implicit_instantiation::bounds_of_subtyping(
                     cx,
-                    (
-                        &atype_clone,
-                        &UseT::new(UseTInner::UseT(use_op_clone, arr_t)),
-                    ),
-                )?;
-                Ok(())
-            })?;
+                    &FlowJsEnv::entry(),
+                    &elem_reason,
+                    1,
+                    |_, markers| (atype.dupe(), arr_t(markers[0].dupe())),
+                ),
+            )?;
+            let elems = TypeCollector::create();
+            for t in bounds.into_iter().flat_map(MarkerBounds::into_lowers) {
+                elems.add(t);
+            }
+            let elem_t = tvar_resolver::mk_fully_resolved_of_collector(cx, elem_reason, &elems);
+            flow_js::flow_non_speculating(
+                cx,
+                (
+                    &atype,
+                    &UseT::new(UseTInner::UseT(use_op.dupe(), arr_t(elem_t.dupe()))),
+                ),
+            )?;
             // Call stylex.props(elem) to check element types and get the return type
             let call_reason = mk_reason(
                 VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
