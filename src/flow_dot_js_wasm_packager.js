@@ -92,25 +92,32 @@ function compressedWasmLoader(wasmPath) {
     }
     return flowDotJsCompressedWasmBinaryPromise;
   }
-  // emcc 3.1.44 -O1 output has no Module.instantiateWasm hook, and its
+  // emcc -O1 output has no Module.instantiateWasm hook, and its
   // createWasm runs synchronously at load time -- too early for an async inflate
   // to set wasmBinary first. But createWasm delegates to the (hoisted, global)
   // instantiateAsync, which this prefix can reassign before createWasm runs. So
   // we wrap instantiateAsync to ignore its fetch path and instead feed the
   // inflated bytes, awaiting the (async) decompression first. This works in Node
   // (zlib.inflateSync) and browsers (DecompressionStream) alike -- no vendored
-  // inflater, no sidecar fetch, single self-contained file.
+  // inflater, no sidecar fetch, single self-contained file. Emscripten 3 uses
+  // a callback here; Emscripten 4 awaits the returned instantiation result.
   var flowDotJsWasmBinaryPromise = flowDotJsGetCompressedWasmBinary();
   instantiateAsync = function(binary, binaryFile, imports, callback) {
-    flowDotJsWasmBinaryPromise
+    return flowDotJsWasmBinaryPromise
       .then(function(realBinary) {
         return WebAssembly.instantiate(realBinary, imports);
       })
       .then(
         function(result) {
-          callback({instance: result.instance, module: result.module});
+          if (typeof callback === 'function') {
+            callback({instance: result.instance, module: result.module});
+          }
+          return result;
         },
         function(error) {
+          if (typeof callback !== 'function') {
+            throw error;
+          }
           setTimeout(function() {
             throw error;
           }, 0);
