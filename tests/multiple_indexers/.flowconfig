@@ -1,9 +1,5 @@
-[declarations]
-.*/lookup_defs\.js
-.*/subtyping_defs\.js
-.*/unification_defs\.js
-.*/spread_rest_defs\.js
-.*/intersection_defs\.js
+[libs]
+libs/defs.d.ts
 
 [options]
 all=true
