@@ -173,6 +173,7 @@ pub struct FrozenMetadata {
     pub assert_operator: AssertOperator,
     pub automatic_require_default: bool,
     pub babel_loose_array_spread: bool,
+    pub ban_literal_dictionary_keys: bool,
     pub ban_spread_key_props: bool,
     pub component_syntax: bool,
     pub async_component_syntax: bool,
@@ -232,6 +233,7 @@ impl Default for FrozenMetadata {
             assert_operator: AssertOperator::Disabled,
             automatic_require_default: false,
             babel_loose_array_spread: false,
+            ban_literal_dictionary_keys: false,
             ban_spread_key_props: false,
             component_syntax: true,
             async_component_syntax: false,
@@ -1017,6 +1019,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             assert_operator: options.assert_operator,
             type_expansion_recursion_limit: options.type_expansion_recursion_limit,
             use_unknown_in_catch_variables: options.use_unknown_in_catch_variables,
+            ban_literal_dictionary_keys: options.ban_literal_dictionary_keys,
             ban_spread_key_props: options.ban_spread_key_props,
         }),
     }
@@ -1448,6 +1451,10 @@ impl<'a> Context<'a> {
 
     pub fn component_syntax(&self) -> bool {
         self.inner().metadata.frozen.component_syntax || self.is_global_lib_context()
+    }
+
+    pub fn ban_literal_dictionary_keys(&self) -> bool {
+        self.inner().metadata.frozen.ban_literal_dictionary_keys
     }
 
     pub fn async_component_syntax(&self) -> bool {

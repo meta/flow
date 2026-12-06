@@ -8621,6 +8621,9 @@ where
                 code("[key: Type]"),
                 text("."),
             ]),
+            MessageLiteralDictionaryKey => friendly::Message(vec![text(
+                "An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type instead.",
+            )]),
             MessageMissingReturnAnnotation => friendly::Message(vec![
                 text("Missing an annotation on "),
                 text("return"),

@@ -3127,6 +3127,9 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::EMissingDictionaryKeyLabel(loc) => {
             format!("EMissingDictionaryKeyLabel ({})", string_of_aloc(None, loc))
         }
+        ErrorMessage::ELiteralDictionaryKey(loc) => {
+            format!("ELiteralDictionaryKey ({})", string_of_aloc(None, loc))
+        }
         ErrorMessage::EMissingParameterAnnotation {
             loc,
             hint_available,

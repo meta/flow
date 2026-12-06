@@ -3751,6 +3751,8 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EMissingDictionaryKeyLabel(L),
 
+    ELiteralDictionaryKey(L),
+
     EMissingParameterAnnotation {
         loc: L,
         hint_available: bool,
@@ -5770,6 +5772,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             EMissingFunctionTypeParamName(loc) => EMissingFunctionTypeParamName(f(loc)),
 
             EMissingDictionaryKeyLabel(loc) => EMissingDictionaryKeyLabel(f(loc)),
+
+            ELiteralDictionaryKey(loc) => ELiteralDictionaryKey(f(loc)),
 
             EMissingParameterAnnotation {
                 loc,
@@ -9355,6 +9359,8 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
 
             Self::EMissingDictionaryKeyLabel(loc) => Some(loc.dupe()),
 
+            Self::ELiteralDictionaryKey(loc) => Some(loc.dupe()),
+
             Self::EMissingParameterAnnotation { loc, .. } => Some(loc.dupe()),
 
             Self::ESketchyNumberLint(_, value) => Some(value.loc.dupe()),
@@ -12407,6 +12413,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 Normal(Message::MessageMissingDictionaryKeyLabel)
             }
 
+            ErrorMessage::ELiteralDictionaryKey(_) => Normal(Message::MessageLiteralDictionaryKey),
+
             ErrorMessage::EMissingParameterAnnotation { hint_available, .. } => {
                 if hint_available {
                     Normal(Message::MessageMissingParameterAnnotationDueToContextualTypingFailure)
@@ -13372,6 +13380,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             | Self::ENonstrictImport(_)
             | Self::EUnclearType(_)
             | Self::EMissingDictionaryKeyLabel(_)
+            | Self::ELiteralDictionaryKey(_)
             | Self::EDeprecatedBool(_)
             | Self::EInternalType(_, _)
             | Self::EUnsafeGettersSetters(_)
@@ -13822,6 +13831,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EMissingThisAnnotation(_) => Some(MissingThisAnnot),
             ErrorMessage::EMissingFunctionTypeParamName(_) => Some(MissingFunctionTypeParamName),
             ErrorMessage::EMissingDictionaryKeyLabel(_) => Some(MissingDictionaryKeyLabel),
+            ErrorMessage::ELiteralDictionaryKey(_) => Some(LiteralDictionaryKey),
             ErrorMessage::EMissingTypeArgs(deref!(EMissingTypeArgsData { .. })) => {
                 Some(MissingTypeArg)
             }

@@ -708,6 +708,170 @@ fn error_on_unlabeled_dictionary_key<'a>(
     );
 }
 
+#[derive(Default)]
+struct DictKeyAcc {
+    has_any: bool,
+    has_top: bool,
+    has_str: bool,
+    has_num: bool,
+    has_bool: bool,
+    has_bigint: bool,
+    has_symbol: bool,
+    has_str_lit: bool,
+    has_num_lit: bool,
+    has_num_str_key: bool,
+    has_bool_lit: bool,
+    has_true_lit: bool,
+    has_false_lit: bool,
+    has_bigint_lit: bool,
+    has_unique_sym: bool,
+}
+
+impl DictKeyAcc {
+    fn has_unsubsumed_literal(&self) -> bool {
+        if self.has_top {
+            return false;
+        }
+        (self.has_str_lit && !self.has_str)
+            || (self.has_num_lit && !self.has_num)
+            || (self.has_num_str_key && !(self.has_str || self.has_num))
+            || ((self.has_bool_lit || self.has_true_lit != self.has_false_lit) && !self.has_bool)
+            || (self.has_bigint_lit && !self.has_bigint)
+            || (self.has_unique_sym && !self.has_symbol)
+    }
+
+    fn merge_intersection_arm(&mut self, arm: &Self) {
+        if arm.has_top {
+            return;
+        }
+        if arm.has_str_lit && !arm.has_str {
+            self.has_str_lit = true;
+        }
+        if arm.has_num_lit && !arm.has_num {
+            self.has_num_lit = true;
+        }
+        if arm.has_num_str_key && !(arm.has_str || arm.has_num) {
+            self.has_num_str_key = true;
+        }
+        if (arm.has_bool_lit || arm.has_true_lit != arm.has_false_lit) && !arm.has_bool {
+            self.has_bool_lit = true;
+        }
+        if arm.has_bigint_lit && !arm.has_bigint {
+            self.has_bigint_lit = true;
+        }
+        if arm.has_unique_sym && !arm.has_symbol {
+            self.has_unique_sym = true;
+        }
+    }
+}
+
+fn collect_dict_key_acc<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    depth: usize,
+    acc: &mut DictKeyAcc,
+) -> Result<(), JobError> {
+    if depth >= 32 || acc.has_any {
+        return Ok(());
+    }
+    let concrete = match cx.with_suppressed_errors(|cx| {
+        FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
+    }) {
+        Ok(c) => c,
+        Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => return Err(JobError::DebugThrow { loc }),
+        Err(_) => return Ok(()),
+    };
+    for c in concrete {
+        match c.deref() {
+            FlowTypeInner::AnyT(..) => {
+                acc.has_any = true;
+                acc.has_top = true;
+                return Ok(());
+            }
+            FlowTypeInner::DefT(_, def) => match def.deref() {
+                type_::DefTInner::MixedT(
+                    type_::MixedFlavor::MixedEverything
+                    | type_::MixedFlavor::MixedNonMaybe
+                    | type_::MixedFlavor::MixedNonNull
+                    | type_::MixedFlavor::MixedNonVoid,
+                    _,
+                ) => {
+                    acc.has_top = true;
+                }
+                type_::DefTInner::StrGeneralT(_) => acc.has_str = true,
+                type_::DefTInner::NumGeneralT(_) => acc.has_num = true,
+                type_::DefTInner::BoolGeneralT => acc.has_bool = true,
+                type_::DefTInner::BigIntGeneralT(_) => acc.has_bigint = true,
+                type_::DefTInner::SymbolT => acc.has_symbol = true,
+                type_::DefTInner::SingletonStrT { .. } => acc.has_str_lit = true,
+                type_::DefTInner::SingletonNumT { .. } => acc.has_num_lit = true,
+                type_::DefTInner::NumericStrKeyT(_) => acc.has_num_str_key = true,
+                type_::DefTInner::SingletonBoolT { value: true, .. } => acc.has_true_lit = true,
+                type_::DefTInner::SingletonBoolT { value: false, .. } => acc.has_false_lit = true,
+                type_::DefTInner::SingletonBigIntT { .. } => acc.has_bigint_lit = true,
+                type_::DefTInner::UniqueSymbolT(_) => acc.has_unique_sym = true,
+                _ => {}
+            },
+            FlowTypeInner::IntersectionT(_, rep) => {
+                for m in rep.members_iter() {
+                    let mut arm = DictKeyAcc::default();
+                    collect_dict_key_acc(cx, m, depth + 1, &mut arm)?;
+                    if arm.has_any {
+                        acc.has_any = true;
+                        acc.has_top = true;
+                        return Ok(());
+                    }
+                    acc.merge_intersection_arm(&arm);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn check_literal_dictionary_key<'a>(cx: &mut Context<'a>, key_loc: ALoc, key_t: &Type) {
+    if !cx.ban_literal_dictionary_keys() {
+        return;
+    }
+    let is_trivial_non_literal = matches!(
+        key_t.deref(),
+        FlowTypeInner::AnyT(..) | FlowTypeInner::GenericT(..)
+    ) || matches!(
+        key_t.deref(),
+        FlowTypeInner::DefT(_, def) if matches!(
+            def.deref(),
+            type_::DefTInner::StrGeneralT(_)
+                | type_::DefTInner::NumGeneralT(_)
+                | type_::DefTInner::BoolGeneralT
+                | type_::DefTInner::BigIntGeneralT(_)
+                | type_::DefTInner::SymbolT
+                | type_::DefTInner::MixedT(..)
+                | type_::DefTInner::EmptyT
+                | type_::DefTInner::NullT
+                | type_::DefTInner::VoidT(_)
+                | type_::DefTInner::TsVoidT
+        )
+    );
+    if is_trivial_non_literal {
+        return;
+    }
+    let key_t = key_t.dupe();
+    cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+        let mut acc = DictKeyAcc::default();
+        collect_dict_key_acc(cx, &key_t, 0, &mut acc)?;
+        if acc.has_unsubsumed_literal() {
+            flow_js_utils::add_output_non_speculating(
+                cx,
+                ErrorMessage::ELiteralDictionaryKey(key_loc.dupe()),
+            );
+        }
+        Ok(())
+    }));
+}
+
 /// Whether an annotation is the type of a position that binds exactly one
 /// value. That is the only kind of position where a bare `unique symbol` may be
 /// written: the annotation *is* the identity of one symbol, so anywhere one
@@ -5608,13 +5772,15 @@ fn convert_object<'a>(
                         });
                     }
                     None => {
+                        let key_t = key_ast.loc().1.dupe();
                         let d = DictType {
                             dict_name: indexer.id.as_ref().map(ident_name),
-                            key: key_ast.loc().1.dupe(),
+                            key: key_t.dupe(),
                             value: type_util::slot_value_t(&value_t, indexer.optional),
                             dict_polarity,
                         };
                         acc.add_dict(d);
+                        check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &key_t);
                     }
                 }
                 prop_asts.push(Property::Indexer(ast::types::object::Indexer {
@@ -7446,6 +7612,7 @@ fn convert_indexer_internal(
         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
         indexer.variance.as_ref(),
     );
+    check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &k);
     let dict = type_::DictType {
         dict_name: indexer.id.as_ref().map(|id| id.name.dupe()),
         key: k,
@@ -7806,6 +7973,7 @@ fn add_interface_properties<'a>(
                         );
                     }
                     None => {
+                        check_literal_dictionary_key(cx, idx.key.loc().dupe(), &key_t);
                         let dict = type_::DictType {
                             dict_name: idx.id.as_ref().map(|id| id.name.dupe()),
                             key: key_t,

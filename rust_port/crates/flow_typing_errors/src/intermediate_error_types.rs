@@ -2620,6 +2620,7 @@ pub enum Message<L: Dupe> {
     MessageMissingThisAnnotation,
     MessageMissingFunctionTypeParamName,
     MessageMissingDictionaryKeyLabel,
+    MessageLiteralDictionaryKey,
     MessageMissingReturnAnnotation,
     MessageMissingReturnAnnotationForGenericFunction,
     MessageMissingParameterAnnotation,
