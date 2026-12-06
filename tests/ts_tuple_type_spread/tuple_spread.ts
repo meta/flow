@@ -17,15 +17,15 @@ const optionalAfterOk: Array<string | boolean | undefined> = optionalAfter; // O
 type Elems<T extends ReadonlyArray<unknown>> = T;
 
 // Spreads of type parameters are not merged, since what they are is not known yet.
-type ConcatOfGenerics<A extends ReadonlyArray<string>, B extends ReadonlyArray<number>> = Elems<[...A, ...B]>; // ERROR (TypeScript accepts)
+type ConcatOfGenerics<A extends ReadonlyArray<string>, B extends ReadonlyArray<number>> = Elems<[...A, ...B]>; // OK
 function concatOfGenerics<A extends unknown[], B extends unknown[]>(): [...A, ...B] {
-  return ['x']; // ERROR at the type (TypeScript errors here)
+  return ['x']; // ERROR
 }
 function arrayThenGeneric<A extends unknown[]>(): [...string[], ...A] {
-  return ['x']; // ERROR at the type (TypeScript errors here)
+  return ['x']; // ERROR
 }
 function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
-  return ['x']; // ERROR at the type (TypeScript errors here)
+  return ['x']; // ERROR
 }
 
 // The rest element of a tuple type with no other elements is a TypeScript array, as the tuple type is.

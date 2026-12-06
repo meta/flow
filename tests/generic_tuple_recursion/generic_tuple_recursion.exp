@@ -64,46 +64,208 @@ References:
           ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- generic_tuple.ts:8:60
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:28:30
 
-Cannot spread non-tuple (`S` [1]) into tuple type. [tuple-invalid-type-spread]
+Cannot assign `x` to `a4` because in index `1`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   generic_tuple.ts:8:60
-   8| type BeforeElement<S extends ReadonlyArray<number>> = Nums<[...S, number]>; // ERROR (TypeScript accepts)
-                                                                 ^^^^^^^^^^^^^^
-
-References:
-   generic_tuple.ts:8:64
-   8| type BeforeElement<S extends ReadonlyArray<number>> = Nums<[...S, number]>; // ERROR (TypeScript accepts)
-                                                                     ^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- generic_tuple.ts:9:92
-
-Cannot spread non-tuple (`S` [1]) into tuple type. [tuple-invalid-type-spread]
-
-   generic_tuple.ts:9:92
-   9| type BeforeSpread<S extends ReadonlyArray<number>, U extends ReadonlyArray<number>> = Nums<[...S, ...U]>; // ERROR (TypeScript accepts)
-                                                                                                 ^^^^^^^^^^^^
+   generic_tuple.ts:28:30
+   28|   const a4: [...S, string] = x; // ERROR
+                                    ^
 
 References:
-   generic_tuple.ts:9:96
-   9| type BeforeSpread<S extends ReadonlyArray<number>, U extends ReadonlyArray<number>> = Nums<[...S, ...U]>; // ERROR (TypeScript accepts)
-                                                                                                     ^ [1]
+   generic_tuple.ts:21:13
+   21|   x: [...S, number],
+                   ^^^^^^ [1]
+   generic_tuple.ts:28:20
+   28|   const a4: [...S, string] = x; // ERROR
+                          ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- generic_tuple.ts:15:9
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:29:30
 
-Cannot spread non-tuple (`S` [1]) into tuple type. [tuple-invalid-type-spread]
+Cannot assign `u` to `a5` because `ReadonlyArray<string>` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   generic_tuple.ts:15:9
-   15|       ? [...S, ...Collect<Parents>] // ERROR (TypeScript accepts)
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   generic_tuple.ts:29:30
+   29|   const a5: [...S, number] = u; // ERROR
+                                    ^
 
 References:
-   generic_tuple.ts:15:13
-   15|       ? [...S, ...Collect<Parents>] // ERROR (TypeScript accepts)
+   generic_tuple.ts:23:10
+   23|   u: [...U, number],
+                ^ [1]
+   generic_tuple.ts:29:17
+   29|   const a5: [...S, number] = u; // ERROR
+                       ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:30:17
+
+Cannot assign `x` to `a6` because `Array<S[number] | number>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   generic_tuple.ts:30:17
+   30|   const a6: S = x; // ERROR
+                       ^
+
+References:
+   generic_tuple.ts:21:6
+   21|   x: [...S, number],
+            ^^^^^^^^^^^^^^ [1]
+   generic_tuple.ts:30:13
+   30|   const a6: S = x; // ERROR
+                   ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:31:24
+
+Cannot assign `x` to `a7` because `Array<S[number] | number>` [1] has an unknown number of elements, so is incompatible
+with `[number]` [2]. [invalid-tuple-arity]
+
+   generic_tuple.ts:31:24
+   31|   const a7: [number] = x; // ERROR
+                              ^
+
+References:
+   generic_tuple.ts:21:6
+   21|   x: [...S, number],
+            ^^^^^^^^^^^^^^ [1]
+   generic_tuple.ts:31:13
+   31|   const a7: [number] = x; // ERROR
+                   ^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:33:22
+
+Cannot assign `x[0]` to `a9` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple.ts:33:22
+   33|   const a9: string = x[0]; // ERROR
+                            ^^^^
+
+References:
+   generic_tuple.ts:21:10
+   21|   x: [...S, number],
+                ^ [1]
+   generic_tuple.ts:33:13
+   33|   const a9: string = x[0]; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:33:22
+
+Cannot assign `x[0]` to `a9` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple.ts:33:22
+   33|   const a9: string = x[0]; // ERROR
+                            ^^^^
+
+References:
+   generic_tuple.ts:21:13
+   21|   x: [...S, number],
+                   ^^^^^^ [1]
+   generic_tuple.ts:33:13
+   33|   const a9: string = x[0]; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:44:29
+
+Cannot assign `c` to `b4` because in array element: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generic_tuple.ts:44:29
+   44|   const b4: Array<number> = c; // ERROR
+                                   ^
+
+References:
+   generic_tuple.ts:39:22
+   39|   c: [...S, ...Array<string>, 1],
+                            ^^^^^^ [1]
+   generic_tuple.ts:44:19
+   44|   const b4: Array<number> = c; // ERROR
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:52:40
+
+Cannot assign `x` to `c2` because in index `1`: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generic_tuple.ts:52:40
+   52|   const c2: [...S, ...Array<number>] = x; // ERROR
+                                              ^
+
+References:
+   generic_tuple.ts:48:22
+   48|   x: [...S, ...Array<string>],
+                            ^^^^^^ [1]
+   generic_tuple.ts:52:29
+   52|   const c2: [...S, ...Array<number>] = x; // ERROR
+                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:54:40
+
+Cannot assign `y` to `c4` because in index `1`: `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple.ts:54:40
+   54|   const c4: [...S, ...Array<string>] = y; // ERROR
+                                              ^
+
+References:
+   generic_tuple.ts:49:13
+   49|   y: [...S, 1, 2],
                    ^ [1]
+   generic_tuple.ts:54:29
+   54|   const c4: [...S, ...Array<string>] = y; // ERROR
+                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:54:40
+
+Cannot assign `y` to `c4` because in index `2`: `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple.ts:54:40
+   54|   const c4: [...S, ...Array<string>] = y; // ERROR
+                                              ^
+
+References:
+   generic_tuple.ts:49:16
+   49|   y: [...S, 1, 2],
+                      ^ [1]
+   generic_tuple.ts:54:29
+   54|   const c4: [...S, ...Array<string>] = y; // ERROR
+                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:62:40
+
+Cannot assign `r` to `d1` because `ReadonlyArray<number>` [1] is incompatible with `Array<number>` [2].
+[incompatible-type]
+
+   generic_tuple.ts:62:40
+   62|   const d1: [...U, ...Array<number>] = r; // ERROR
+                                              ^
+
+References:
+   generic_tuple.ts:59:16
+   59|   r: [...U, ...R],
+                      ^ [1]
+   generic_tuple.ts:62:29
+   62|   const d1: [...U, ...Array<number>] = r; // ERROR
+                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- generic_tuple.ts:69:20
+
+Cannot assign array literal to `y3` because array literal [1] has 1 element but `[1, number]` [2] has 2 elements.
+[invalid-tuple-arity]
+
+   generic_tuple.ts:69:20
+   69| const y3: Y<[1]> = [1]; // ERROR
+                          ^^^ [1]
+
+References:
+   generic_tuple.ts:69:11
+   69| const y3: Y<[1]> = [1]; // ERROR
+                 ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- infer_capture.ts:9:5
@@ -150,4 +312,4 @@ References:
 
 
 
-Found 9 errors
+Found 18 errors

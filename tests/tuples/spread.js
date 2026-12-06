@@ -103,17 +103,17 @@ function unionLast<S extends [0], T extends [1] | [2, 3]>(
   return x; // OK
 }
 function unionNotLast<S extends [0], T extends [1] | [2, 3]>(x: [...S, ...T, 4]) {
-  x as ReadonlyArray<unknown>; // ERROR at the type (TypeScript accepts)
+  x as ReadonlyArray<unknown>; // OK
 }
 type Big = [1] | [2] | [3] | [4] | [5] | [6] | [7] | [8] | [9] | [10] | [11] | [12] | [13] | [14] | [15] | [16] | [17] | [18] | [19] | [20];
 function manySpreads<T extends Big>(x: [...T, ...T, ...T, ...T]) {
-  x as ReadonlyArray<unknown>; // ERROR at the type, at the spreads of `T` before others (TypeScript accepts)
+  x as ReadonlyArray<unknown>; // OK
 }
 function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [...T, ...T] {
-  return t; // ERROR at the type (TypeScript errors here)
+  return t; // ERROR
 }
 function intersectionOrder2<T extends [number] & ReadonlyArray<number>>(t: T): [...T, ...T] {
-  return t; // ERROR at the type (TypeScript errors here)
+  return t; // ERROR
 }
 // TypeScript accepts this.
 type B6<T> = T extends [infer H] ? (H extends 1 ? [0, ...B6<H>] : [1]) : [];

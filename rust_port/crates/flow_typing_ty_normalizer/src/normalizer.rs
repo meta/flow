@@ -3211,6 +3211,40 @@ mod type_converter {
                 },
             );
         }
+        if let K::StuckEvalForSpreadTupleType(items) = kind {
+            use nominal::GenericTupleElement as G;
+            let elements = items
+                .iter()
+                .zip(args)
+                .map(|(item, t)| {
+                    let t = type__::<I>(env, state, None, t)?;
+                    Ok(match item {
+                        G::Element {
+                            name,
+                            optional,
+                            polarity,
+                        } => ty::TupleElement::TupleElement {
+                            name: name.clone(),
+                            t,
+                            polarity: type_polarity(*polarity),
+                            optional: *optional,
+                        },
+                        G::Rest => ty::TupleElement::TupleSpread {
+                            name: None,
+                            t: Arc::new(ty::Ty::Arr(ty::ArrT {
+                                arr_readonly: false,
+                                arr_elt_t: t,
+                            })),
+                        },
+                        G::Variadic => ty::TupleElement::TupleSpread { name: None, t },
+                    })
+                })
+                .collect::<Result<Vec<_>, Error>>()?;
+            return Ok(Arc::new(ty::Ty::Tup {
+                elements: elements.into(),
+                inexact: false,
+            }));
+        }
         let (input, destructor) = match (kind, args.as_slice()) {
             (K::StuckEvalForNonMaybeType, [t]) => (*t, D::NonMaybeType),
             (K::StuckEvalForExactType, [t]) => (*t, D::ExactType),
@@ -3714,6 +3748,10 @@ mod type_converter {
                         _ => ty::AnyKind::Placeholder,
                     };
                     let t = Arc::new(ty::Ty::Any(kind));
+                    head.push(ty::TupleElement::TupleSpread { name: None, t });
+                }
+                ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                    let t = type__::<I>(env, state, None, t)?;
                     head.push(ty::TupleElement::TupleSpread { name: None, t });
                 }
             }

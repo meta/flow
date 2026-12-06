@@ -2229,74 +2229,48 @@ References:
                                              ^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- spread.js:105:65
+Error ------------------------------------------------------------------------------------------------- spread.js:113:10
 
-Cannot spread non-tuple (`T` [1]) into tuple type. [tuple-invalid-type-spread]
+Cannot return `t` because: [incompatible-type]
+ - Either `ReadonlyArray<number>` [1] is incompatible with `[...T, ...T]` [2].
+ - Or `[number]` [3] is incompatible with `[...T, ...T]` [2].
 
-   spread.js:105:65
-   105| function unionNotLast<S extends [0], T extends [1] | [2, 3]>(x: [...S, ...T, 4]) {
-                                                                        ^^^^^^^^^^^^^^^
-
-References:
-   spread.js:105:75
-   105| function unionNotLast<S extends [0], T extends [1] | [2, 3]>(x: [...S, ...T, 4]) {
-                                                                                  ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- spread.js:109:40
-
-Cannot spread non-tuple (`Big` [1]) into tuple type. [tuple-invalid-type-spread]
-
-   spread.js:109:40
-   109| function manySpreads<T extends Big>(x: [...T, ...T, ...T, ...T]) {
-                                               ^^^^^^^^^^^^^^^^^^^^^^^^
+   spread.js:113:10
+   113|   return t; // ERROR
+                 ^
 
 References:
-   spread.js:109:50
-   109| function manySpreads<T extends Big>(x: [...T, ...T, ...T, ...T]) {
-                                                         ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- spread.js:109:40
-
-Cannot spread non-tuple (`Big` [1]) into tuple type. [tuple-invalid-type-spread]
-
-   spread.js:109:40
-   109| function manySpreads<T extends Big>(x: [...T, ...T, ...T, ...T]) {
-                                               ^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   spread.js:109:56
-   109| function manySpreads<T extends Big>(x: [...T, ...T, ...T, ...T]) {
-                                                               ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- spread.js:112:80
-
-Cannot spread non-tuple (`T` [1]) into tuple type. [tuple-invalid-type-spread]
-
+   spread.js:112:39
+   112| function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [...T, ...T] {
+                                              ^^^^^^^^^^^^^^^^^^^^^ [1]
    spread.js:112:80
    112| function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [...T, ...T] {
-                                                                                       ^^^^^^^^^^^^
+                                                                                       ^^^^^^^^^^^^ [2]
+   spread.js:112:63
+   112| function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [...T, ...T] {
+                                                                      ^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------- spread.js:116:10
+
+Cannot return `t` because: [incompatible-type]
+ - Either `[number]` [1] is incompatible with `[...T, ...T]` [2].
+ - Or `ReadonlyArray<number>` [3] is incompatible with `[...T, ...T]` [2].
+
+   spread.js:116:10
+   116|   return t; // ERROR
+                 ^
 
 References:
-   spread.js:112:84
-   112| function intersectionOrder1<T extends ReadonlyArray<number> & [number]>(t: T): [...T, ...T] {
-                                                                                           ^ [1]
-
-
-Error ------------------------------------------------------------------------------------------------- spread.js:115:80
-
-Cannot spread non-tuple (`T` [1]) into tuple type. [tuple-invalid-type-spread]
-
+   spread.js:115:39
+   115| function intersectionOrder2<T extends [number] & ReadonlyArray<number>>(t: T): [...T, ...T] {
+                                              ^^^^^^^^ [1]
    spread.js:115:80
    115| function intersectionOrder2<T extends [number] & ReadonlyArray<number>>(t: T): [...T, ...T] {
-                                                                                       ^^^^^^^^^^^^
-
-References:
-   spread.js:115:84
+                                                                                       ^^^^^^^^^^^^ [2]
+   spread.js:115:50
    115| function intersectionOrder2<T extends [number] & ReadonlyArray<number>>(t: T): [...T, ...T] {
-                                                                                           ^ [1]
+                                                         ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------------- spread.js:134:3
@@ -3190,4 +3164,4 @@ References:
 
 
 
-Found 200 errors
+Found 197 errors

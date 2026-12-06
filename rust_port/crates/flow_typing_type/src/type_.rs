@@ -7384,6 +7384,10 @@ pub enum ResolvedParam {
     ResolvedSpreadArg(Box<ResolvedSpreadArgData>),
     /// A spread of `any` or of a placeholder, which is the type held.
     ResolvedAnySpreadArg(Type),
+    /// A spread in a tuple type of a type of unknown length known only through its bound, which
+    /// other elements follow or which follows a spread of unknown length, which is the type held.
+    /// The tuple type is generic until the type is known.
+    ResolvedVariadicSpreadArg(Type),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -8539,6 +8543,22 @@ pub mod nominal {
         /// runs: a recursive type refers to itself. Its upper bound is that evaluation, which is
         /// read once the evaluation is over.
         StuckEvalForRunningEvaluation(Rc<(super::eval::Id, Destructor)>),
+        StuckEvalForSpreadTupleType(Rc<Vec<GenericTupleElement>>),
+    }
+
+    /// A tuple type with a spread of a type known only through its bound that cannot be its rest
+    /// element is a generic tuple type, a stuck evaluation whose type arguments are its elements.
+    /// This is what each one is: an element, a rest element of the type argument, or the spread
+    /// of the type argument.
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub enum GenericTupleElement {
+        Element {
+            name: Option<FlowSmolStr>,
+            optional: bool,
+            polarity: Polarity,
+        },
+        Rest,
+        Variadic,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -8601,6 +8621,9 @@ pub mod nominal {
                     StuckEvalKind::StuckEvalForEnumType => write!(f, "StuckEvalForEnumType"),
                     StuckEvalKind::StuckEvalForRunningEvaluation(evaluation) => {
                         write!(f, "StuckEvalForRunningEvaluation {}", evaluation.0.debug_string())
+                    }
+                    StuckEvalKind::StuckEvalForSpreadTupleType(_) => {
+                        write!(f, "StuckEvalForSpreadTupleType")
                     }
                 },
             }

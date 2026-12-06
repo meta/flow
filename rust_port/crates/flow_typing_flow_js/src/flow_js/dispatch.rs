@@ -74,6 +74,7 @@ use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
+use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetElemTData;
@@ -4406,6 +4407,72 @@ fn __flow_impl<'cx>(
                 SpreadResolve::ResolveSpreadsToTupleType { inexact, .. } => Some(*inexact),
                 _ => None,
             };
+            let continue_with = |cx: &mut Context<'cx>, spread: Vec<ResolvedParam>| {
+                let mut rrt_resolved = resolve_spread.rrt_resolved.dupe();
+                spread
+                    .into_iter()
+                    .for_each(|param| rrt_resolved.push_front(param));
+                resolve_spread_list_rec(
+                    cx,
+                    env,
+                    Some(trace),
+                    use_op.dupe(),
+                    reason_op,
+                    rrt_resolved,
+                    resolve_spread.rrt_unresolved.dupe(),
+                    resolve_spread.rrt_resolve_to.clone(),
+                )?;
+                Ok(None)
+            };
+            // A spread in a tuple type of a type of unknown length known only through its bound,
+            // which other elements follow or which follows a spread of unknown length, is kept: the
+            // tuple type is generic until the type is known.
+            let spread_variadic = |cx: &mut Context<'cx>| {
+                continue_with(cx, vec![ResolvedParam::ResolvedVariadicSpreadArg(l.dupe())])
+            };
+            // A generic tuple type spreads its elements.
+            if let Some(false) = tuple_type_inexact
+                && let NominalT { nominal_type, .. } = l.deref()
+                && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
+                    items,
+                )) = &nominal_type.nominal_id
+            {
+                let spread = items
+                    .iter()
+                    .zip(nominal_type.nominal_type_args.iter())
+                    .map(|(item, (_, reason, t, _))| match item {
+                        nominal::GenericTupleElement::Element {
+                            name,
+                            optional,
+                            polarity,
+                        } => ResolvedParam::ResolvedArg(Box::new(ResolvedArgData(
+                            TupleElement {
+                                reason: reason.dupe(),
+                                name: name.dupe(),
+                                t: t.dupe(),
+                                polarity: *polarity,
+                                optional: *optional,
+                            },
+                            None,
+                        ))),
+                        nominal::GenericTupleElement::Rest => {
+                            ResolvedParam::ResolvedSpreadArg(Box::new(ResolvedSpreadArgData(
+                                reason.dupe(),
+                                ROArrayAT(Box::new(ROArrayATData {
+                                    elem_t: t.dupe(),
+                                    react_dro: None,
+                                    literal: ArrLiteral::NonLiteral,
+                                })),
+                                None,
+                            )))
+                        }
+                        nominal::GenericTupleElement::Variadic => {
+                            ResolvedParam::ResolvedVariadicSpreadArg(t.dupe())
+                        }
+                    })
+                    .collect();
+                return continue_with(cx, spread);
+            }
             // A type known only through its bound. A spread in a tuple type must be an array or a
             // tuple, so a nominal type there, such as a stuck evaluation, is seen as its upper
             // bound.
@@ -4430,29 +4497,11 @@ fn __flow_impl<'cx>(
                 }
                 _ => (l.dupe(), None, false),
             };
-            // In a tuple type written in TypeScript, an earlier spread of an unknown number of
-            // elements waits to be merged into the rest element with what follows it, which can
-            // only be arrays that are known.
-            if bounded && tuple_type_inexact.is_some() {
-                // The resolved elements are in reverse order.
-                let mut resolved: Vec<&ResolvedParam> =
-                    resolve_spread.rrt_resolved.iter().collect();
-                resolved.reverse();
-                if let Some(i) = resolved.iter().position(|param| is_rest_spread(param)) {
-                    let next_loc = match resolved.get(i + 1) {
-                        Some(next) => type_util::reason_of_resolved_param(next).loc().dupe(),
-                        None => reason.loc().dupe(),
-                    };
-                    if let Some(error) = rest_spread_error(reason_op, resolved[i], next_loc) {
-                        flow_js_utils::add_output_with_env(cx, env, error)?;
-                        // Continue as if `any` was spread, which makes the tuple type `any`.
-                        return Ok(Some(TailCall::RecFlow(
-                            any_t::error(reason.dupe()),
-                            u.dupe(),
-                            DepthTrace::rec_trace(trace),
-                        )));
-                    }
-                }
+            if bounded
+                && tuple_type_inexact.is_some()
+                && resolve_spread.rrt_resolved.iter().any(is_rest_spread)
+            {
+                return spread_variadic(cx);
             }
             let arrtype = match lt.deref() {
                 DefT(_, deref!(ArrT(arrtype))) => {
@@ -4476,10 +4525,12 @@ fn __flow_impl<'cx>(
                             || (!resolve_spread.rrt_unresolved.is_empty()
                                 && (*strictness_kind == TypeStrictnessKind::Flow || bounded)) =>
                         {
+                            if bounded && !*inexact {
+                                return spread_variadic(cx);
+                            }
                             // Only the last spread of a tuple type written in Flow can have an
                             // unknown number of elements, which become its rest element. One
-                            // written in TypeScript is checked once its spreads are resolved,
-                            // unless the spread is known only through its bound.
+                            // written in TypeScript is checked once its spreads are resolved.
                             let error = match arrtype.as_ref() {
                                 TupleAT(_) => {
                                     let loc = match resolve_spread.rrt_unresolved.first() {
@@ -4519,6 +4570,9 @@ fn __flow_impl<'cx>(
                 // array type, such as a union of arrays or the branches of a stuck conditional
                 // type, is an array of the operand's element type. The bound is not taken apart.
                 _ if bounded && let Some(inexact) = tuple_type_inexact => {
+                    if !inexact && !resolve_spread.rrt_unresolved.is_empty() {
+                        return spread_variadic(cx);
+                    }
                     let arr_t = Type::new(DefT(
                         reason.dupe().replace_desc_new(None),
                         DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
@@ -4527,10 +4581,8 @@ fn __flow_impl<'cx>(
                             literal: ArrLiteral::NonLiteral,
                         }))))),
                     ));
-                    // Only the last spread of a tuple type can have an unknown number of
-                    // elements, which become its rest element.
+                    // An inexact tuple type cannot have a rest element.
                     let spreadable = !inexact
-                        && resolve_spread.rrt_unresolved.is_empty()
                         && match speculation_kit::try_singleton_throw_on_failure(
                             cx,
                             env,
@@ -4563,17 +4615,7 @@ fn __flow_impl<'cx>(
                             DepthTrace::rec_trace(trace),
                         )));
                     }
-                    let elem_t = flow_cache::eval::id(
-                        cx,
-                        l.dupe(),
-                        TypeDestructorT::new(TypeDestructorTInner(
-                            use_op.dupe(),
-                            reason.dupe(),
-                            Rc::new(Destructor::ElementType {
-                                index_type: num_module_t::why(reason.dupe()),
-                            }),
-                        )),
-                    );
+                    let elem_t = spread_element_type(cx, use_op.dupe(), l);
                     ROArrayAT(Box::new(ROArrayATData {
                         elem_t,
                         react_dro: None,

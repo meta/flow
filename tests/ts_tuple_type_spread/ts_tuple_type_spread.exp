@@ -52,60 +52,48 @@ References:
                                                     ^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:20:97
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:22:10
 
-Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+Cannot return array literal because array literal [1] is incompatible with `[...A, ...B]` [2]. [incompatible-type]
 
-   tuple_spread.ts:20:97
-   20| type ConcatOfGenerics<A extends ReadonlyArray<string>, B extends ReadonlyArray<number>> = Elems<[...A, ...B]>; // ERROR (TypeScript accepts)
-                                                                                                       ^^^^^^^^^^^^
+   tuple_spread.ts:22:10
+   22|   return ['x']; // ERROR
+                ^^^^^ [1]
 
 References:
-   tuple_spread.ts:20:101
-   20| type ConcatOfGenerics<A extends ReadonlyArray<string>, B extends ReadonlyArray<number>> = Elems<[...A, ...B]>; // ERROR (TypeScript accepts)
-                                                                                                           ^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:21:72
-
-Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
-
    tuple_spread.ts:21:72
    21| function concatOfGenerics<A extends unknown[], B extends unknown[]>(): [...A, ...B] {
-                                                                              ^^^^^^^^^^^^
+                                                                              ^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:25:10
+
+Cannot return array literal because array literal [1] is incompatible with `[...Array<string>, ...A]` [2].
+[incompatible-type]
+
+   tuple_spread.ts:25:10
+   25|   return ['x']; // ERROR
+                ^^^^^ [1]
 
 References:
-   tuple_spread.ts:21:76
-   21| function concatOfGenerics<A extends unknown[], B extends unknown[]>(): [...A, ...B] {
-                                                                                  ^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:24:51
-
-Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
-
    tuple_spread.ts:24:51
    24| function arrayThenGeneric<A extends unknown[]>(): [...string[], ...A] {
-                                                         ^^^^^^^^^^^^^^^^^^^
+                                                         ^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:28:10
+
+Cannot return array literal because array literal [1] is incompatible with `[...A, ...Array<string>]` [2].
+[incompatible-type]
+
+   tuple_spread.ts:28:10
+   28|   return ['x']; // ERROR
+                ^^^^^ [1]
 
 References:
-   tuple_spread.ts:24:55
-   24| function arrayThenGeneric<A extends unknown[]>(): [...string[], ...A] {
-                                                             ^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:27:51
-
-Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
-
    tuple_spread.ts:27:51
    27| function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
-                                                         ^^^^^^^^^^^^^^^^^^^
-
-References:
-   tuple_spread.ts:27:55
-   27| function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
-                                                             ^ [1]
+                                                         ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:35:50
@@ -137,4 +125,4 @@ References:
 
 
 
-Found 9 errors
+Found 8 errors

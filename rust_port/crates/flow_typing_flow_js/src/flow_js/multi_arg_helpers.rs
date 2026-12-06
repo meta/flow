@@ -536,6 +536,7 @@ pub(super) fn is_rest_spread(param: &ResolvedParam) -> bool {
             }
         }
         ResolvedParam::ResolvedArg(_) | ResolvedParam::ResolvedAnySpreadArg(_) => false,
+        ResolvedParam::ResolvedVariadicSpreadArg(_) => true,
     }
 }
 
@@ -588,6 +589,22 @@ pub(super) fn rest_spread_error(
             }))
         }
     })
+}
+
+/// The type of the elements of `t`, a type known only through its bound that a tuple type spreads.
+pub(super) fn spread_element_type<'cx>(cx: &mut Context<'cx>, use_op: UseOp, t: &Type) -> Type {
+    let reason = reason_of_t(t);
+    flow_cache::eval::id(
+        cx,
+        t.dupe(),
+        TypeDestructorT::new(TypeDestructorTInner(
+            use_op,
+            reason.dupe(),
+            Rc::new(Destructor::ElementType {
+                index_type: num_module_t::why(reason.dupe()),
+            }),
+        )),
+    )
 }
 
 // Now that everything is resolved, we can construct whatever type we're trying to resolve to.
@@ -798,7 +815,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                         };
                         Ok((args, spread_after_opt, seen_opt, inexact_spread))
                     }
-                    ResolvedParam::ResolvedAnySpreadArg(_) => {
+                    ResolvedParam::ResolvedAnySpreadArg(_)
+                    | ResolvedParam::ResolvedVariadicSpreadArg(_) => {
                         args.push(arg.clone());
                         Ok((args, spread_after_opt, seen_opt, inexact_spread))
                     }
@@ -821,7 +839,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         resolved.iter().find_map(|arg| match arg {
             ResolvedParam::ResolvedAnySpreadArg(any) => Some(any),
             ResolvedParam::ResolvedArg(deref!(ResolvedArgData(_, _)))
-            | ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, _, _))) => None,
+            | ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, _, _)))
+            | ResolvedParam::ResolvedVariadicSpreadArg(_) => None,
         })
     }
 
@@ -865,7 +884,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     (inexact || elements.iter().any(|elem| !elem.optional))
                         .then(|| reason.loc().dupe())
                 }
-                ResolvedParam::ResolvedAnySpreadArg(_) => None,
+                ResolvedParam::ResolvedAnySpreadArg(_)
+                | ResolvedParam::ResolvedVariadicSpreadArg(_) => None,
             }
         }
         let params: Vec<&ResolvedParam> = resolved.iter().collect();
@@ -880,6 +900,176 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         };
         flow_js_utils::add_output_with_env(cx, env, error)?;
         Ok(true)
+    }
+
+    // A tuple type with a spread of a type known only through its bound that cannot be its rest
+    // element is a generic tuple type, as in TypeScript: a stuck evaluation whose type arguments
+    // are its elements, where tuples spread their elements and arrays give rest elements. It is
+    // seen as its elements before the first spread and a rest element of the union of the others.
+    fn generic_tuple_type<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        use_op: &UseOp,
+        reason_op: &Reason,
+        resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
+        strictness_kind: TypeStrictnessKind,
+    ) -> Result<Type, FlowJsException> {
+        use flow_common::subst_name::SubstName;
+        use flow_typing_type::type_::nominal;
+        use flow_typing_type::type_::nominal::GenericTupleElement;
+        use flow_typing_type::type_util::slot_value_t;
+        use flow_typing_type::type_util::union_of_ts;
+
+        enum Item {
+            Element(TupleElement),
+            Rest(Type),
+            Variadic(Type),
+        }
+
+        let (elems, _, inexact_spread) = flatten_spread_args(cx, env, resolved)?;
+        // An element after an inexact spread was reported by `flatten_spread_args`.
+        if inexact_spread {
+            return Ok(any_t::error(reason_op.dupe()));
+        }
+        let items: Vec<Item> = elems
+            .iter()
+            .filter_map(|elem| match elem {
+                ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => {
+                    Some(Item::Element(elem.clone()))
+                }
+                // Spreads of empty tuples: `flatten_spread_args` spread the others.
+                ResolvedParam::ResolvedSpreadArg(
+                    deref!(ResolvedSpreadArgData(
+                        _,
+                        ArrType::TupleAT(_)
+                            | ArrType::ArrayAT(deref!(ArrayATData {
+                                tuple_view: Some(_),
+                                ..
+                            })),
+                        _,
+                    )),
+                ) => None,
+                ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, arrtype, _))) => {
+                    Some(Item::Rest(propagate_dro(
+                        cx,
+                        elemt_of_arrtype(arrtype),
+                        arrtype,
+                    )))
+                }
+                ResolvedParam::ResolvedAnySpreadArg(t) => Some(Item::Rest(t.dupe())),
+                ResolvedParam::ResolvedVariadicSpreadArg(t) => Some(Item::Variadic(t.dupe())),
+            })
+            .collect();
+
+        let num_elements = items
+            .iter()
+            .position(|item| !matches!(item, Item::Element(_)))
+            .unwrap_or(items.len());
+        let elements: Vec<TupleElement> = items[..num_elements]
+            .iter()
+            .filter_map(|item| match item {
+                Item::Element(elem) => Some(elem.clone()),
+                Item::Rest(_) | Item::Variadic(_) => None,
+            })
+            .collect();
+        let (valid, (num_required, _)) =
+            flow_js_utils::validate_tuple_elements(cx, env, reason_op, true, &elements)?;
+        if !valid {
+            return Ok(any_t::error(reason_op.dupe()));
+        }
+        let rest_ts = items[num_elements..]
+            .iter()
+            .map(|item| match item {
+                Item::Element(TupleElement { t, optional, .. }) => slot_value_t(t, *optional),
+                Item::Rest(t) => t.dupe(),
+                Item::Variadic(t) => spread_element_type(cx, use_op.dupe(), t),
+            })
+            .collect();
+        let rest_t = union_of_ts(reason_op.dupe(), rest_ts, None);
+        let elem_t = union_of_ts(
+            reason_op.dupe().replace_desc_new(None),
+            elements
+                .iter()
+                .map(|elem| slot_value_t(&elem.t, elem.optional))
+                .chain([rest_t.dupe()])
+                .collect(),
+            None,
+        );
+        let arrtype = if elements.is_empty() {
+            ArrType::ArrayAT(Box::new(ArrayATData {
+                elem_t,
+                tuple_view: None,
+                react_dro: None,
+                strictness_kind,
+                literal: ArrLiteral::NonLiteral,
+                fresh: false,
+            }))
+        } else {
+            ArrType::TupleAT(Box::new(TupleATData {
+                elem_t,
+                arity: (num_required as i32, elements.len() as i32),
+                elements: elements.into(),
+                inexact: false,
+                rest: Some(TupleElement {
+                    reason: reason_op.dupe(),
+                    name: None,
+                    t: rest_t,
+                    polarity: Polarity::Neutral,
+                    optional: false,
+                }),
+                react_dro: None,
+                strictness_kind,
+                literal: ArrLiteral::NonLiteral,
+                fresh: false,
+            }))
+        };
+        let (kinds, nominal_type_args): (Vec<GenericTupleElement>, Vec<_>) = items
+            .into_iter()
+            .enumerate()
+            .map(|(i, item)| {
+                let (kind, t, polarity) = match item {
+                    Item::Element(TupleElement {
+                        name,
+                        optional,
+                        polarity,
+                        t,
+                        ..
+                    }) => (
+                        GenericTupleElement::Element {
+                            name,
+                            optional,
+                            polarity,
+                        },
+                        t,
+                        polarity,
+                    ),
+                    Item::Rest(t) => (GenericTupleElement::Rest, t, Polarity::Neutral),
+                    Item::Variadic(t) => (GenericTupleElement::Variadic, t, Polarity::Neutral),
+                };
+                let arg = (
+                    SubstName::synthetic(i.to_string().into(), None, vec![]),
+                    reason_of_t(&t).dupe(),
+                    t,
+                    Some(polarity),
+                );
+                (kind, arg)
+            })
+            .unzip();
+        Ok(Type::new(TypeInner::NominalT {
+            reason: reason_op.dupe(),
+            nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+                nominal_id: nominal::Id::StuckEval(
+                    nominal::StuckEvalKind::StuckEvalForSpreadTupleType(Rc::new(kinds)),
+                ),
+                underlying_t: nominal::UnderlyingT::FullyOpaque,
+                lower_t: None,
+                upper_t: Some(Type::new(TypeInner::DefT(
+                    reason_op.dupe(),
+                    DefT::new(DefTInner::ArrT(Rc::new(arrtype))),
+                ))),
+                nominal_type_args: nominal_type_args.into(),
+            })),
+        }))
     }
 
     fn finish_array<'cx>(
@@ -898,11 +1088,14 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             | SpreadArrayResolveTo::ResolveToArray { literal, fresh } => (literal, fresh),
             SpreadArrayResolveTo::ResolveToTupleType { .. } => (ArrLiteral::NonLiteral, false),
         };
+        let generic_tuple = resolved
+            .iter()
+            .any(|param| matches!(param, ResolvedParam::ResolvedVariadicSpreadArg(_)));
         let required_after_rest = match resolve_to {
             SpreadArrayResolveTo::ResolveToTupleType {
                 strictness_kind: TypeStrictnessKind::TypeScriptLoose,
                 ..
-            } if spread_resolved_to_any(resolved).is_none() => {
+            } if spread_resolved_to_any(resolved).is_none() && !generic_tuple => {
                 report_required_after_rest(cx, env, reason_op, resolved)?
             }
             SpreadArrayResolveTo::ResolveToTupleType { .. }
@@ -937,6 +1130,13 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     flow_js_utils::any_result(any, reason_op.dupe())
                 }
             },
+            None if let SpreadArrayResolveTo::ResolveToTupleType {
+                strictness_kind, ..
+            } = resolve_to
+                && generic_tuple =>
+            {
+                generic_tuple_type(cx, env, &use_op, reason_op, resolved, strictness_kind)?
+            }
             None if required_after_rest => any_t::error(reason_op.dupe()),
             None => {
                 let (elems, spread_after_opt, inexact_spread) =
@@ -1051,7 +1251,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                             ) => Some(type_util::slot_value_t(t, *optional)),
                                             // Spreads of empty tuples
                                             ResolvedParam::ResolvedSpreadArg(_)
-                                            | ResolvedParam::ResolvedAnySpreadArg(_) => None,
+                                            | ResolvedParam::ResolvedAnySpreadArg(_)
+                                            | ResolvedParam::ResolvedVariadicSpreadArg(_) => None,
                                         })
                                         .collect();
                                     rest = Some(TupleElement {
@@ -1117,7 +1318,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 }
                                 ResolvedParam::ResolvedSpreadArg(
                                     deref!(ResolvedSpreadArgData(_, _, _,)),
-                                ) => {
+                                )
+                                | ResolvedParam::ResolvedVariadicSpreadArg(_) => {
                                     early_break = true;
                                     break;
                                 }
@@ -1180,7 +1382,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 generic.as_ref(),
                                 array_spread::RoStatus::NonROSpread,
                             ),
-                            ResolvedParam::ResolvedAnySpreadArg(_) => {
+                            ResolvedParam::ResolvedAnySpreadArg(_)
+                            | ResolvedParam::ResolvedVariadicSpreadArg(_) => {
                                 panic!("Should not be hit")
                             }
                         };
@@ -1581,7 +1784,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                         ResolvedParam::ResolvedSpreadArg(
                             deref!(ResolvedSpreadArgData(_, _, _)),
                         )
-                        | ResolvedParam::ResolvedAnySpreadArg(_) => {
+                        | ResolvedParam::ResolvedAnySpreadArg(_)
+                        | ResolvedParam::ResolvedVariadicSpreadArg(_) => {
                             // We weren't able to flatten the call argument list to remove all
                             // spreads. This means we need to build a spread argument, with
                             // unknown arity.
@@ -1640,7 +1844,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 rest,
                             )
                         }
-                        ResolvedParam::ResolvedAnySpreadArg(any) => {
+                        ResolvedParam::ResolvedAnySpreadArg(any)
+                        | ResolvedParam::ResolvedVariadicSpreadArg(any) => {
                             type_ex_set::add(
                                 flow_js_utils::any_result(any, reason_of_t(any).dupe()),
                                 &mut tset,

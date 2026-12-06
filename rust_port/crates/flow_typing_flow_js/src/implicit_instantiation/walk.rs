@@ -7994,7 +7994,8 @@ fn spread_tuple_items(d: &DestructorSpreadTupleTypeData, spread: &Type) -> Optio
                     DefT::new(DefTInner::ArrT(Rc::new(arr.clone()))),
                 ))))
             }
-            ResolvedParam::ResolvedAnySpreadArg(..) => None,
+            ResolvedParam::ResolvedAnySpreadArg(..)
+            | ResolvedParam::ResolvedVariadicSpreadArg(..) => None,
         })
         .collect::<Option<Vec<_>>>()?;
     items.reverse();

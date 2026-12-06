@@ -143,6 +143,7 @@ use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::mk_functiontype;
 use flow_typing_type::type_::name_of_propref;
 use flow_typing_type::type_::nominal;
+use flow_typing_type::type_::nominal::GenericTupleElement;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;
@@ -3425,6 +3426,156 @@ impl TupleElementCompat<'_> {
     }
 }
 
+/// The elements of `t`, a generic tuple type, and its strictness.
+fn generic_tuple_elements(
+    t: &Type,
+) -> Option<(Vec<(GenericTupleElement, Type)>, TypeStrictnessKind)> {
+    let NominalT { nominal_type, .. } = t.deref() else {
+        return None;
+    };
+    let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(items)) =
+        &nominal_type.nominal_id
+    else {
+        return None;
+    };
+    let strictness_kind = match nominal_type.upper_t.as_deref() {
+        Some(DefT(
+            _,
+            deref!(ArrT(deref!(TupleAT(deref!(TupleATData {
+                strictness_kind,
+                ..
+            }))))),
+        ))
+        | Some(DefT(
+            _,
+            deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
+                strictness_kind,
+                ..
+            }))))),
+        )) => *strictness_kind,
+        _ => TypeStrictnessKind::Flow,
+    };
+    let elements = items
+        .iter()
+        .cloned()
+        .zip(
+            nominal_type
+                .nominal_type_args
+                .iter()
+                .map(|(_, _, t, _)| t.dupe()),
+        )
+        .collect();
+    Some((elements, strictness_kind))
+}
+
+/// `l`, a generic tuple type, flows into `u`, as in TypeScript. An element is checked against the
+/// one at the same position in `u`, counted from the end after the elements of `u` before its rest
+/// element. A variadic element only against a variadic element, or against the rest element as the
+/// array of its elements.
+fn generic_tuple_subtype<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    (l, lower): (&Type, &[(GenericTupleElement, Type)]),
+    (u, upper): (&Type, &[(GenericTupleElement, Type)]),
+    strictness_kind: TypeStrictnessKind,
+) -> Result<(), FlowJsException> {
+    use GenericTupleElement as G;
+    let incompatible = |cx: &mut Context<'cx>| {
+        flow_js_utils::add_output_with_env(
+            cx,
+            env,
+            flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
+        )
+    };
+    let is_rest = |item: &G| matches!(item, G::Rest);
+    let is_required = |item: &G| {
+        matches!(
+            item,
+            G::Element {
+                optional: false,
+                ..
+            }
+        )
+    };
+    let slot = |item: &G| match item {
+        G::Element {
+            polarity, optional, ..
+        } => Some((*polarity, *optional)),
+        G::Rest => Some((Polarity::Neutral, false)),
+        G::Variadic => None,
+    };
+    let lower_rest = lower.iter().any(|(item, _)| is_rest(item));
+    let upper_variable = upper
+        .iter()
+        .any(|(item, _)| slot(item).is_none() || is_rest(item));
+    let upper_min_length = upper
+        .iter()
+        .filter(|(item, _)| slot(item).is_none() || is_required(item))
+        .count();
+    if !((lower_rest || lower.len() >= upper_min_length)
+        && (upper_variable || (!lower_rest && lower.len() <= upper.len())))
+    {
+        return incompatible(cx);
+    }
+    let num_start = upper
+        .iter()
+        .position(|(item, _)| is_rest(item))
+        .unwrap_or(upper.len());
+    let num_end = upper.len()
+        - upper
+            .iter()
+            .rposition(|(item, _)| is_rest(item))
+            .map_or(0, |i| i + 1);
+    let compat = TupleElementCompat {
+        lower: (l, type_util::reason_of_t(l)),
+        upper: (u, type_util::reason_of_t(u)),
+        use_op: &use_op,
+        literal: false,
+        strictness_kind,
+    };
+    for (n, (lower_item, t1)) in lower.iter().enumerate() {
+        let position = if upper_variable && n >= num_start {
+            (upper.len() - 1).checked_sub((lower.len() - 1 - n).min(num_end))
+        } else {
+            Some(n)
+        };
+        let Some((upper_item, t2)) = position.and_then(|i| upper.get(i)) else {
+            return incompatible(cx);
+        };
+        match (slot(lower_item), slot(upper_item)) {
+            _ if is_required(upper_item) && !is_required(lower_item) => return incompatible(cx),
+            (Some((p1, optional1)), Some((p2, optional2))) => compat.check(
+                cx,
+                env,
+                trace,
+                n as i32,
+                (t1, p1, optional1),
+                (t2, p2, optional2),
+                false,
+            )?,
+            (None, None) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t1, t2)?,
+            (None, Some(_)) if is_rest(upper_item) => {
+                let arr = Type::new(DefT(
+                    type_util::reason_of_t(t2).dupe(),
+                    DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
+                        elem_t: t2.dupe(),
+                        tuple_view: None,
+                        react_dro: None,
+                        strictness_kind,
+                        literal: ArrLiteral::NonLiteral,
+                        fresh: false,
+                    }))))),
+                ));
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t1, &arr)?
+            }
+            (None, Some(_)) | (Some(_), None) => return incompatible(cx),
+        }
+    }
+    Ok(())
+}
+
 pub fn union_to_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3791,6 +3942,14 @@ pub fn rec_sub_t<'cx>(
         //    opaque types
         // *********************
 
+        // A generic tuple type flows into a generic tuple type element by element.
+        (NominalT { .. }, NominalT { .. })
+            if let Some((lower, lower_strictness)) = generic_tuple_elements(l)
+                && let Some((upper, upper_strictness)) = generic_tuple_elements(u) =>
+        {
+            let strictness_kind = lower_strictness.join(upper_strictness);
+            generic_tuple_subtype(cx, env, trace, use_op, (l, &lower), (u, &upper), strictness_kind)
+        }
         // Two occurrences of the same nominal type are compared like two occurrences of the same
         // generic: their type arguments, and their upper bounds, which refinements narrow.
         (
