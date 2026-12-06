@@ -71,8 +71,12 @@ labeled.a as number; // OK via the indexer
 labeled.a as string; // ERROR: number is not string
 const emptyLabeled: Labeled = {}; // OK, an index signature requires nothing
 
-// Two index signatures are still unsupported.
-type TwoIndexers = {[key: string]: number, [index: number]: string}; // ERROR: multiple indexers
+// Multiple index signatures are supported.
+type TwoIndexers = {[key: string]: number, [index: number]: string};
+declare const twoIndexers: TwoIndexers;
+twoIndexers[0] as string; // OK
+twoIndexers.foo as number; // OK
+twoIndexers[0] as number; // ERROR: string is not number
 
 // A literal key and a plain property of the same name resolve by source order,
 // last in source winning, as duplicate properties do.

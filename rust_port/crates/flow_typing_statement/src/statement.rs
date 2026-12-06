@@ -18315,33 +18315,15 @@ pub fn mk_class_sig<'a>(
                                 }));
                             } else {
                                 let static_ = indexer.static_;
-                                if class_sig::has_indexer(static_, &class_sig) {
-                                    flow_js_utils::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::MultipleIndexers,
-                                        ))),
-                                    );
-                                    let elem_c = elem.clone();
-                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                        let Ok(v) = polymorphic_ast_mapper::class_element(
-                                            &mut typed_ast_utils::ErrorMapper,
-                                            &elem_c,
-                                        );
-                                        Ok(v)
-                                    }));
-                                } else {
-                                    let (dict, indexer_ast) = type_annotation::convert_indexer(
-                                        cx,
-                                        &tparams_map_with_this,
-                                        indexer,
-                                    )?;
-                                    class_sig::add_indexer(static_, dict, &mut class_sig);
-                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                        Ok(BodyElement::IndexSignature(indexer_ast))
-                                    }));
-                                }
+                                let (dict, indexer_ast) = type_annotation::convert_indexer(
+                                    cx,
+                                    &tparams_map_with_this,
+                                    indexer,
+                                )?;
+                                class_sig::add_indexer(static_, dict, &mut class_sig);
+                                rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
+                                    Ok(BodyElement::IndexSignature(indexer_ast))
+                                }));
                             }
                         }
                     }

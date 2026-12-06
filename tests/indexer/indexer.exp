@@ -161,14 +161,6 @@ References:
                       ^^^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------------- multiple.js:5:7
-
-Multiple indexers are not supported. [unsupported-syntax]
-
-   5|       [k2: number]: number, // error: not supported (yet)
-            ^^^^^^^^^^^^^^^^^^^^
-
-
 Error ------------------------------------------------------------------------------------------------------ test.js:4:8
 
 Cannot assign object literal to `o1` because in property `bar`: `""` [1] is incompatible with `number` [2].
@@ -262,4 +254,4 @@ References:
 
 
 
-Found 14 errors
+Found 13 errors

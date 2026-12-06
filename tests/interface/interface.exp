@@ -586,14 +586,6 @@ References:
                 ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- indexer.js:8:3
-
-Multiple indexers are not supported. [unsupported-syntax]
-
-   8|   [k2: number]: number; // ERROR
-        ^^^^^^^^^^^^^^^^^^^^
-
-
 Error -------------------------------------------------------------------------------------------------- indexer.js:40:3
 
 Cannot get `x['xxx']` because `"xxx"` [1] is incompatible with `Keys` [2]. [incompatible-type]
@@ -2267,4 +2259,4 @@ References:
 
 
 
-Found 130 errors
+Found 129 errors

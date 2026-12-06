@@ -414,10 +414,6 @@ pub fn add_indexer<C: ConfigTypes>(static_: bool, dict: DictType, x: &mut class_
     );
 }
 
-pub fn has_indexer<C: ConfigTypes>(static_: bool, x: &class_types::Class<C>) -> bool {
-    with_sig(static_, |s| !s.dicts.is_empty(), x)
-}
-
 pub fn add_name_field<C: ConfigTypes>(x: &mut class_types::Class<C>) {
     let r = x.instance.reason.dupe().replace_desc(None);
     let t = str_module_t::why(r);

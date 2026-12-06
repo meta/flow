@@ -10107,9 +10107,6 @@ where
                         code("{| ... |}"),
                         text(" is unsupported."),
                     ]),
-                    MultipleIndexers => {
-                        friendly::Message(vec![text("Multiple indexers are not supported.")])
-                    }
                     MultipleProtos => {
                         friendly::Message(vec![text("Multiple prototypes specified.")])
                     }

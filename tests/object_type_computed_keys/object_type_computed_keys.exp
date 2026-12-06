@@ -1325,79 +1325,88 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:75:44
+Error --------------------------------------------------------------------------------------------------- within.js:79:1
 
-Multiple indexers are not supported. [unsupported-syntax]
+Cannot cast `twoIndexers[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   75| type TwoIndexers = {[key: string]: number, [index: number]: string}; // ERROR: multiple indexers
-                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+   within.js:79:1
+   79| twoIndexers[0] as number; // ERROR: string is not number
+       ^^^^^^^^^^^^^^
+
+References:
+   within.js:75:61
+   75| type TwoIndexers = {[key: string]: number, [index: number]: string};
+                                                                   ^^^^^^ [1]
+   within.js:79:19
+   79| twoIndexers[0] as number; // ERROR: string is not number
+                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- within.js:82:1
+Error --------------------------------------------------------------------------------------------------- within.js:86:1
 
 Cannot cast `plainWins.a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   within.js:82:1
-   82| plainWins.a as number; // ERROR: string is not number
+   within.js:86:1
+   86| plainWins.a as number; // ERROR: string is not number
        ^^^^^^^^^^^
 
 References:
-   within.js:79:37
-   79| type PlainWins = {['a']: number, a: string};
+   within.js:83:37
+   83| type PlainWins = {['a']: number, a: string};
                                            ^^^^^^ [1]
-   within.js:82:16
-   82| plainWins.a as number; // ERROR: string is not number
+   within.js:86:16
+   86| plainWins.a as number; // ERROR: string is not number
                       ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- within.js:87:1
+Error --------------------------------------------------------------------------------------------------- within.js:91:1
 
 Cannot cast `literalWins.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   within.js:87:1
-   87| literalWins.a as string; // ERROR: number is not string
+   within.js:91:1
+   91| literalWins.a as string; // ERROR: number is not string
        ^^^^^^^^^^^^^
 
 References:
-   within.js:84:39
-   84| type LiteralWins = {a: string, ['a']: number};
+   within.js:88:39
+   88| type LiteralWins = {a: string, ['a']: number};
                                              ^^^^^^ [1]
-   within.js:87:18
-   87| literalWins.a as string; // ERROR: number is not string
+   within.js:91:18
+   91| literalWins.a as string; // ERROR: number is not string
                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- within.js:95:1
+Error --------------------------------------------------------------------------------------------------- within.js:99:1
 
 Cannot cast `spreadOver.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   within.js:95:1
-   95| spreadOver.a as string; // ERROR: number is not string
+   within.js:99:1
+   99| spreadOver.a as string; // ERROR: number is not string
        ^^^^^^^^^^^^
 
 References:
-   within.js:91:17
-   91| type Base = {a: number};
-                       ^^^^^^ [1]
    within.js:95:17
-   95| spreadOver.a as string; // ERROR: number is not string
+   95| type Base = {a: number};
+                       ^^^^^^ [1]
+   within.js:99:17
+   99| spreadOver.a as string; // ERROR: number is not string
                        ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:101:1
+Error -------------------------------------------------------------------------------------------------- within.js:105:1
 
 Cannot cast `litOver.a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   within.js:101:1
-   101| litOver.a as number; // ERROR: string is not number
+   within.js:105:1
+   105| litOver.a as number; // ERROR: string is not number
         ^^^^^^^^^
 
 References:
-   within.js:98:48
-    98| type LiteralOverridesSpread = {...Base, ['a']: string};
+   within.js:102:48
+   102| type LiteralOverridesSpread = {...Base, ['a']: string};
                                                        ^^^^^^ [1]
-   within.js:101:14
-   101| litOver.a as number; // ERROR: string is not number
+   within.js:105:14
+   105| litOver.a as number; // ERROR: string is not number
                      ^^^^^^ [2]
 
 

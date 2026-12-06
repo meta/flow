@@ -4722,14 +4722,14 @@ fn convert_object<'a>(
     enum AccElement {
         Spread(Type),
         Slice {
-            dict: Option<DictType>,
+            dicts: Vec<DictType>,
             pmap: type_::properties::PropertiesMap,
         },
     }
 
     #[derive(Clone)]
     struct Acc {
-        dict: Option<DictType>,
+        dicts: Vec<DictType>,
         pmap: type_::properties::PropertiesMap,
         tail: Vec<AccElement>,
         proto: Option<Type>,
@@ -4739,7 +4739,7 @@ fn convert_object<'a>(
     impl Acc {
         fn empty() -> Self {
             Self {
-                dict: None,
+                dicts: Vec::new(),
                 pmap: type_::properties::PropertiesMap::new(),
                 tail: Vec::new(),
                 proto: None,
@@ -4748,11 +4748,11 @@ fn convert_object<'a>(
         }
 
         fn head_slice(&self) -> Option<AccElement> {
-            if self.dict.is_none() && self.pmap.is_empty() {
+            if self.dicts.is_empty() && self.pmap.is_empty() {
                 None
             } else {
                 Some(AccElement::Slice {
-                    dict: self.dict.clone(),
+                    dicts: self.dicts.clone(),
                     pmap: self.pmap.dupe(),
                 })
             }
@@ -4766,15 +4766,8 @@ fn convert_object<'a>(
             Ok(())
         }
 
-        fn add_dict(
-            &mut self,
-            d: DictType,
-        ) -> Result<(), intermediate_error_types::UnsupportedSyntax> {
-            if self.dict.is_some() {
-                return Err(intermediate_error_types::UnsupportedSyntax::MultipleIndexers);
-            }
-            self.dict = Some(d);
-            Ok(())
+        fn add_dict(&mut self, d: DictType) {
+            self.dicts.push(d);
         }
 
         fn add_prop(&mut self, f: impl FnOnce(&mut type_::properties::PropertiesMap)) {
@@ -4801,7 +4794,7 @@ fn convert_object<'a>(
                 tail.push(slice);
             }
             tail.push(AccElement::Spread(t));
-            self.dict = None;
+            self.dicts.clear();
             self.pmap = type_::properties::PropertiesMap::new();
             self.tail = tail;
         }
@@ -4816,7 +4809,7 @@ fn convert_object<'a>(
                     0 => (
                         Vec::new(),
                         AccElement::Slice {
-                            dict: None,
+                            dicts: Vec::new(),
                             pmap: type_::properties::PropertiesMap::new(),
                         },
                     ),
@@ -4845,7 +4838,7 @@ fn convert_object<'a>(
         src_loc: bool,
         exact: bool,
         call: Option<Type>,
-        dict: Option<DictType>,
+        dicts: Vec<DictType>,
         pmap: type_::properties::PropertiesMap,
         proto: Type,
     ) -> (Reason, ObjType) {
@@ -4857,16 +4850,14 @@ fn convert_object<'a>(
             cx.generate_property_map(pmap_props)
         };
         let call_id = call.map(|c| cx.make_call_prop(c));
-        let obj_kind = match dict {
-            Some(d) => ObjKind::indexed(d),
-            None => {
-                if exact {
-                    ObjKind::Exact
-                } else {
-                    ObjKind::Inexact
-                }
-            }
-        };
+        let obj_kind = ObjKind::from_dicts(
+            dicts,
+            if exact {
+                ObjKind::Exact
+            } else {
+                ObjKind::Inexact
+            },
+        );
         let flags = Flags {
             obj_kind,
             react_dro: None,
@@ -4889,18 +4880,18 @@ fn convert_object<'a>(
         loc: ALoc,
         exact: bool,
         call: Option<Type>,
-        dict: &Option<DictType>,
+        dicts: &[DictType],
         pmap: &type_::properties::PropertiesMap,
         proto: &Type,
     ) -> Type {
-        let exact = exact && dict.is_none();
+        let exact = exact && dicts.is_empty();
         let (reason_obj, obj_t) = mk_object(
             cx,
             loc.dupe(),
             true,
             exact,
             call,
-            dict.clone(),
+            dicts.to_vec(),
             pmap.clone(),
             proto.dupe(),
         );
@@ -5623,15 +5614,7 @@ fn convert_object<'a>(
                             value: type_util::slot_value_t(&value_t, indexer.optional),
                             dict_polarity,
                         };
-                        if let Err(err) = acc.add_dict(d) {
-                            flow_js_utils::add_output_non_speculating(
-                                cx,
-                                ErrorMessage::EUnsupportedSyntax(Box::new((
-                                    indexer.loc.dupe(),
-                                    err,
-                                ))),
-                            );
-                        }
+                        acc.add_dict(d);
                     }
                 }
                 prop_asts.push(Property::Indexer(ast::types::object::Indexer {
@@ -5727,13 +5710,13 @@ fn convert_object<'a>(
 
     let (tail, head) = acc.elements_rev();
     let t = match (&head, tail.len()) {
-        (AccElement::Slice { dict, pmap }, 0) => {
+        (AccElement::Slice { dicts, pmap }, 0) => {
             let ts: Vec<Type> = calls
                 .into_iter()
-                .map(|call| mk_object_annot(cx, loc.dupe(), exact, Some(call), dict, pmap, &proto))
+                .map(|call| mk_object_annot(cx, loc.dupe(), exact, Some(call), dicts, pmap, &proto))
                 .collect();
             match ts.len() {
-                0 => mk_object_annot(cx, loc.dupe(), exact, None, dict, pmap, &proto),
+                0 => mk_object_annot(cx, loc.dupe(), exact, None, dicts, pmap, &proto),
                 1 => ts.into_iter().next().unwrap(),
                 _ => {
                     let mut iter = ts.into_iter();
@@ -5756,11 +5739,11 @@ fn convert_object<'a>(
             fn acc_element_to_operand(el: &AccElement, reason: &Reason) -> object::spread::Operand {
                 match el {
                     AccElement::Spread(t) => object::spread::Operand::Type(t.dupe()),
-                    AccElement::Slice { dict, pmap } => object::spread::Operand::Slice(
+                    AccElement::Slice { dicts, pmap } => object::spread::Operand::Slice(
                         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                             reason: reason.dupe(),
                             prop_map: pmap.dupe(),
-                            dicts: dict.iter().map(Dupe::dupe).collect::<Vec<_>>().into(),
+                            dicts: dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
                             reachable_targs: Rc::from([]),
                         }),
@@ -5790,7 +5773,7 @@ fn convert_object<'a>(
                 }
                 (
                     AccElement::Slice {
-                        dict: head_dict,
+                        dicts: head_dicts,
                         pmap: head_pmap,
                     },
                     rest,
@@ -5802,7 +5785,7 @@ fn convert_object<'a>(
                         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                             reason: reason.dupe(),
                             prop_map: head_pmap.dupe(),
-                            dicts: head_dict.iter().map(Dupe::dupe).collect::<Vec<_>>().into(),
+                            dicts: head_dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
                             reachable_targs: Rc::from([]),
                         });
@@ -7709,21 +7692,6 @@ fn add_interface_properties<'a>(
                 let is_index_signature = matches!(key_form, InterfaceKeyForm::IndexSignature);
                 if is_index_signature {
                     error_on_unlabeled_dictionary_key(cx, idx);
-                }
-                if is_index_signature && class_sig::has_indexer(idx.static_, &s) {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                            idx.loc.dupe(),
-                            intermediate_error_types::UnsupportedSyntax::MultipleIndexers,
-                        ))),
-                    );
-                    let Ok(error_prop) = polymorphic_ast_mapper::object_type_property(
-                        &mut typed_ast_utils::ErrorMapper,
-                        prop,
-                    );
-                    prop_asts.push(error_prop);
-                    continue;
                 }
                 if is_index_signature && idx.optional && !cx.ts_syntax() {
                     flow_js_utils::add_output_non_speculating(

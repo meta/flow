@@ -16,8 +16,7 @@ class Impl implements One {
 }
 class NotImpl implements One {} // ERROR: property `a` is missing
 
-// Several literal keys coexist as named properties, where two index signatures
-// cannot.
+// Several literal keys coexist as named properties.
 interface Multi {
   ['a']: number,
   ['b']: string,
@@ -28,8 +27,12 @@ multi.b as string; // OK
 
 interface TwoIndexers {
   [key: string]: number,
-  [key: number]: string, // ERROR: multiple indexers are still unsupported
+  [key: number]: string, // OK
 }
+declare const twoIndexers: TwoIndexers;
+twoIndexers[0] as string; // OK
+twoIndexers['foo'] as number; // OK
+twoIndexers[0] as number; // ERROR: string is not number
 
 // A safe-integer number literal is the named property "42".
 interface Num {

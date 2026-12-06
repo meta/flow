@@ -1267,232 +1267,241 @@ References:
                                 ^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- within.js:31:3
+Error --------------------------------------------------------------------------------------------------- within.js:35:1
 
-Multiple indexers are not supported. [unsupported-syntax]
+Cannot cast `twoIndexers[0]` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   31|   [key: number]: string, // ERROR: multiple indexers are still unsupported
-         ^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:41:5
-
-Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missing]
-
-   within.js:41:5
-   41| num[99]; // ERROR: property `99` is missing (a named key, not a number indexer)
-           ^^
-
-References:
-   within.js:38:20
-   38| declare const num: Num;
-                          ^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:54:1
-
-Cannot cast `mixed.bar` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:54:1
-   54| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
-       ^^^^^^^^^
-
-References:
-   within.js:48:12
-   48|   ['bar']: boolean,
-                  ^^^^^^^ [1]
-   within.js:54:14
-   54| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
-                    ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:56:7
-
-Cannot get `mixed.other` because property `other` is missing in `Mixed` [1]. [prop-missing]
-
-   within.js:56:7
-   56| mixed.other; // ERROR: an interface index signature answers no named read
-             ^^^^^
-
-References:
-   within.js:51:22
-   51| declare const mixed: Mixed;
-                            ^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:66:1
-
-Cannot cast `opt.a` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:66:1
-   66| opt.a as number; // ERROR: the property is optional, so `void` is not a number
-       ^^^^^
-
-References:
-   within.js:62:11
-   62|   ['a']?: number,
-                 ^^^^^^ [1]
-   within.js:66:10
-   66| opt.a as number; // ERROR: the property is optional, so `void` is not a number
-                ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:69:3
-
-Optional indexer (`?:`) is not enabled. [unsupported-syntax]
-
-   69|   [key: string]?: number, // ERROR: an optional index signature is still rejected
-         ^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:79:1
-
-Cannot cast `labeled['a']` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:79:1
-   79| labeled['a'] as string; // ERROR: number is not string
-       ^^^^^^^^^^^^
-
-References:
-   within.js:75:17
-   75|   [label: 'a']: number,
-                       ^^^^^^ [1]
-   within.js:79:17
-   79| labeled['a'] as string; // ERROR: number is not string
-                       ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:80:9
-
-Cannot get `labeled.a` because property `a` is missing in `Labeled` [1]. [prop-missing]
-
-   within.js:80:9
-   80| labeled.a; // ERROR: unlike the literal key above, this key names no property
-               ^
-
-References:
-   within.js:77:24
-   77| declare const labeled: Labeled;
-                              ^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:86:1
-
-Cannot cast `inlineIface.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:86:1
-   86| inlineIface.a as string; // ERROR: number is not string
-       ^^^^^^^^^^^^^
-
-References:
-   within.js:84:46
-   84| declare const inlineIface: interface {['a']: number};
-                                                    ^^^^^^ [1]
-   within.js:86:18
-   86| inlineIface.a as string; // ERROR: number is not string
-                        ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- within.js:95:1
-
-Cannot cast `(new Holder()).a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   within.js:95:1
-   95| new Holder().a as string; // ERROR: number is not string
+   within.js:35:1
+   35| twoIndexers[0] as number; // ERROR: string is not number
        ^^^^^^^^^^^^^^
 
 References:
-   within.js:91:10
-   91|   ['a']: number,
-                ^^^^^^ [1]
-   within.js:95:19
-   95| new Holder().a as string; // ERROR: number is not string
+   within.js:30:18
+   30|   [key: number]: string, // OK
+                        ^^^^^^ [1]
+   within.js:35:19
+   35| twoIndexers[0] as number; // ERROR: string is not number
                          ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- within.js:97:8
+Error --------------------------------------------------------------------------------------------------- within.js:44:5
 
-Cannot get `Holder.a` because property `a` is missing in `{b: string, name: string, ...}` [1]. [prop-missing]
+Cannot get `num[99]` because property `99` is missing in `Num` [1]. [prop-missing]
 
-   within.js:97:8
-   97| Holder.a; // ERROR: `a` is an instance property, not a static one
-              ^
-
-References:
-   within.js:90:15
-   90| declare class Holder {
-                     ^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:98:14
-
-Cannot get `(new Holder()).b` because property `b` is missing in `Holder` [1]. [prop-missing]
-
-   within.js:98:14
-   98| new Holder().b; // ERROR: `b` is a static property, not an instance one
-                    ^
+   within.js:44:5
+   44| num[99]; // ERROR: property `99` is missing (a named key, not a number indexer)
+           ^^
 
 References:
-   within.js:98:1
-   98| new Holder().b; // ERROR: `b` is a static property, not an instance one
-       ^^^^^^^^^^^^ [1]
+   within.js:41:20
+   41| declare const num: Num;
+                          ^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- within.js:109:15
+Error --------------------------------------------------------------------------------------------------- within.js:57:1
 
-Cannot get `accessorSplit.a` because property `a` is not readable. [cannot-read]
+Cannot cast `mixed.bar` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   109| accessorSplit.a; // ERROR: property `a` is not readable
-                      ^
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:120:1
-
-Cannot cast `plainWins.a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   within.js:120:1
-   120| plainWins.a as number; // ERROR: string is not number
-        ^^^^^^^^^^^
+   within.js:57:1
+   57| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
+       ^^^^^^^^^
 
 References:
-   within.js:116:6
-   116|   a: string,
-             ^^^^^^ [1]
-   within.js:120:16
-   120| plainWins.a as number; // ERROR: string is not number
+   within.js:51:12
+   51|   ['bar']: boolean,
+                  ^^^^^^^ [1]
+   within.js:57:14
+   57| mixed.bar as number; // ERROR: boolean is not number, so this is not the indexer
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:59:7
+
+Cannot get `mixed.other` because property `other` is missing in `Mixed` [1]. [prop-missing]
+
+   within.js:59:7
+   59| mixed.other; // ERROR: an interface index signature answers no named read
+             ^^^^^
+
+References:
+   within.js:54:22
+   54| declare const mixed: Mixed;
+                            ^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:69:1
+
+Cannot cast `opt.a` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   within.js:69:1
+   69| opt.a as number; // ERROR: the property is optional, so `void` is not a number
+       ^^^^^
+
+References:
+   within.js:65:11
+   65|   ['a']?: number,
+                 ^^^^^^ [1]
+   within.js:69:10
+   69| opt.a as number; // ERROR: the property is optional, so `void` is not a number
+                ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:72:3
+
+Optional indexer (`?:`) is not enabled. [unsupported-syntax]
+
+   72|   [key: string]?: number, // ERROR: an optional index signature is still rejected
+         ^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:82:1
+
+Cannot cast `labeled['a']` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   within.js:82:1
+   82| labeled['a'] as string; // ERROR: number is not string
+       ^^^^^^^^^^^^
+
+References:
+   within.js:78:17
+   78|   [label: 'a']: number,
+                       ^^^^^^ [1]
+   within.js:82:17
+   82| labeled['a'] as string; // ERROR: number is not string
                        ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:128:1
+Error --------------------------------------------------------------------------------------------------- within.js:83:9
 
-Cannot cast `literalWins.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot get `labeled.a` because property `a` is missing in `Labeled` [1]. [prop-missing]
 
-   within.js:128:1
-   128| literalWins.a as string; // ERROR: number is not string
-        ^^^^^^^^^^^^^
+   within.js:83:9
+   83| labeled.a; // ERROR: unlike the literal key above, this key names no property
+               ^
 
 References:
-   within.js:124:10
-   124|   ['a']: number,
-                 ^^^^^^ [1]
-   within.js:128:18
-   128| literalWins.a as string; // ERROR: number is not string
+   within.js:80:24
+   80| declare const labeled: Labeled;
+                              ^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:89:1
+
+Cannot cast `inlineIface.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   within.js:89:1
+   89| inlineIface.a as string; // ERROR: number is not string
+       ^^^^^^^^^^^^^
+
+References:
+   within.js:87:46
+   87| declare const inlineIface: interface {['a']: number};
+                                                    ^^^^^^ [1]
+   within.js:89:18
+   89| inlineIface.a as string; // ERROR: number is not string
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- within.js:98:1
+
+Cannot cast `(new Holder()).a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   within.js:98:1
+   98| new Holder().a as string; // ERROR: number is not string
+       ^^^^^^^^^^^^^^
+
+References:
+   within.js:94:10
+   94|   ['a']: number,
+                ^^^^^^ [1]
+   within.js:98:19
+   98| new Holder().a as string; // ERROR: number is not string
                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- within.js:136:13
+Error -------------------------------------------------------------------------------------------------- within.js:100:8
+
+Cannot get `Holder.a` because property `a` is missing in `{b: string, name: string, ...}` [1]. [prop-missing]
+
+   within.js:100:8
+   100| Holder.a; // ERROR: `a` is an instance property, not a static one
+               ^
+
+References:
+   within.js:93:15
+    93| declare class Holder {
+                      ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- within.js:101:14
+
+Cannot get `(new Holder()).b` because property `b` is missing in `Holder` [1]. [prop-missing]
+
+   within.js:101:14
+   101| new Holder().b; // ERROR: `b` is a static property, not an instance one
+                     ^
+
+References:
+   within.js:101:1
+   101| new Holder().b; // ERROR: `b` is a static property, not an instance one
+        ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- within.js:112:15
+
+Cannot get `accessorSplit.a` because property `a` is not readable. [cannot-read]
+
+   112| accessorSplit.a; // ERROR: property `a` is not readable
+                      ^
+
+
+Error -------------------------------------------------------------------------------------------------- within.js:123:1
+
+Cannot cast `plainWins.a` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   within.js:123:1
+   123| plainWins.a as number; // ERROR: string is not number
+        ^^^^^^^^^^^
+
+References:
+   within.js:119:6
+   119|   a: string,
+             ^^^^^^ [1]
+   within.js:123:16
+   123| plainWins.a as number; // ERROR: string is not number
+                       ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- within.js:131:1
+
+Cannot cast `literalWins.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   within.js:131:1
+   131| literalWins.a as string; // ERROR: number is not string
+        ^^^^^^^^^^^^^
+
+References:
+   within.js:127:10
+   127|   ['a']: number,
+                 ^^^^^^ [1]
+   within.js:131:18
+   131| literalWins.a as string; // ERROR: number is not string
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- within.js:139:13
 
 Cannot assign `1` to `readOnlyKey.a` because property `a` is not writable. [cannot-write]
 
-   136| readOnlyKey.a = 1; // ERROR: property `a` is not writable
+   139| readOnlyKey.a = 1; // ERROR: property `a` is not writable
                     ^
 
 
-Error ------------------------------------------------------------------------------------------------- within.js:142:14
+Error ------------------------------------------------------------------------------------------------- within.js:145:14
 
 Cannot get `writeOnlyKey.a` because property `a` is not readable. [cannot-read]
 
-   142| writeOnlyKey.a as number; // ERROR: property `a` is not readable
+   145| writeOnlyKey.a as number; // ERROR: property `a` is not readable
                      ^
 
 

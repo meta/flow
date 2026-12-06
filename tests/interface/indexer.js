@@ -1,11 +1,11 @@
-// Duplicate indexers
+// Multiple indexers
 interface Ok {
   [key: string]: string;
 }
 
-interface Bad {
+interface Multi {
   [k1: string]: string;
-  [k2: number]: number; // ERROR
+  [k2: number]: number; // OK
 }
 
 // Access with string literal type
