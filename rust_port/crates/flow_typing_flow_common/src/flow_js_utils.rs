@@ -1982,7 +1982,7 @@ pub mod tvar_visitors {
         props_id: properties::Id,
     ) -> Result<Seen, TvarVisitorResult> {
         let mut seen = acc?;
-        if !seen.props.insert(props_id.dupe()) {
+        if cx.is_property_map_fully_resolved(&props_id) || !seen.props.insert(props_id.dupe()) {
             return Ok(seen);
         }
         props_default(visitor, cx, pole, Ok(seen), props_id)
@@ -2021,11 +2021,9 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
             let (root_id, constraints) = cx.find_constraints(id);
-            if seen.tvars.contains(&root_id) {
+            if !seen.tvars.insert(root_id) {
                 return Ok(seen);
             }
-
-            seen.tvars.insert(root_id);
             match constraints {
                 Constraints::FullyResolved(_) => Ok(seen),
                 Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
@@ -2135,10 +2133,9 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
             let (root_id, constraints) = cx.find_constraints(id);
-            if seen.tvars.contains(&root_id) {
+            if !seen.tvars.insert(root_id) {
                 Ok(seen)
             } else {
-                seen.tvars.insert(root_id);
                 match constraints {
                     Constraints::FullyResolved(_) => Ok(seen),
                     Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
@@ -2223,10 +2220,9 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
             let (root_id, constraints) = cx.find_constraints(id);
-            if seen.tvars.contains(&root_id) {
+            if !seen.tvars.insert(root_id) {
                 Ok(seen)
             } else {
-                seen.tvars.insert(root_id);
                 match constraints {
                     Constraints::FullyResolved(_) => Ok(seen),
                     Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
