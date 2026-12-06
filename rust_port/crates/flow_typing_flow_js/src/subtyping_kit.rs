@@ -4110,7 +4110,21 @@ fn generic_tuple_subtype<'cx>(
         lower: (l, type_util::reason_of_t(l)),
         upper: (u, type_util::reason_of_t(u)),
         use_op: &use_op,
-        literal: false,
+        // A generic tuple type of arguments or of an array literal is a literal.
+        literal: matches!(
+            l.deref(),
+            NominalT { nominal_type, .. }
+                if matches!(
+                    nominal_type.upper_t.as_deref(),
+                    Some(DefT(
+                        _,
+                        deref!(ArrT(
+                            deref!(TupleAT(deref!(TupleATData { literal, .. })))
+                                | deref!(ArrayAT(deref!(ArrayATData { literal, .. })))
+                        ))
+                    )) if literal.is_literal()
+                )
+        ),
         strictness_kind,
     };
     for (n, (lower_item, t1)) in lower.iter().enumerate() {

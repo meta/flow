@@ -4430,8 +4430,9 @@ fn __flow_impl<'cx>(
             let spread_variadic = |cx: &mut Context<'cx>| {
                 continue_with(cx, vec![ResolvedParam::ResolvedVariadicSpreadArg(l.dupe())])
             };
-            // A generic tuple type spreads its elements.
-            if let Some(false) = tuple_type_inexact
+            // A generic tuple type spreads its elements, in a tuple type, an array literal or an
+            // argument list, as in TypeScript.
+            if tuple_type_inexact != Some(true)
                 && let NominalT { nominal_type, .. } = l.deref()
                 && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
                     items,

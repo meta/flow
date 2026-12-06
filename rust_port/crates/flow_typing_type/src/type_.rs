@@ -5973,6 +5973,8 @@ pub enum TupleViewKind {
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ArrayLiteralKind {
     Mutable,
+    /// A mutable array literal whose contextual type is a tuple type.
+    Tuple,
     Const,
     RestArguments,
 }

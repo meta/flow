@@ -268,6 +268,82 @@ References:
                  ^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------- generic_tuple_args.js:42:11
+
+Cannot call `l` because in index `1`: `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple_args.js:42:11
+   42|   l(...a, 1); // ERROR
+                 ^ [1]
+
+References:
+   generic_tuple_args.js:12:68
+   12| type Listener<A extends ReadonlyArray<unknown>> = (...args: [...A, string]) => void;
+                                                                          ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- generic_tuple_args.js:47:10
+
+Cannot return `f` because in index `1`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple_args.js:47:10
+   47|   return f; // ERROR
+                ^
+
+References:
+   generic_tuple_args.js:45:20
+   45|   f: (...a: [...A, number]) => void,
+                          ^^^^^^ [1]
+   generic_tuple_args.js:46:18
+   46| ): (...a: [...A, string]) => void {
+                        ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- generic_tuple_args.ts:40:11
+
+Cannot call `l` because in index `1`: `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple_args.ts:40:11
+   40|   l(...a, 1); // ERROR
+                 ^ [1]
+
+References:
+   generic_tuple_args.ts:11:55
+   11| type Listener<A extends unknown[]> = (...args: [...A, string]) => void;
+                                                             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- generic_tuple_args.ts:43:17
+
+Cannot return array literal because in index `1`: `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple_args.ts:43:17
+   43|   return [...a, 1]; // ERROR
+                       ^ [1]
+
+References:
+   generic_tuple_args.ts:42:59
+   42| export function litBad<A extends unknown[]>(a: A): [...A, string] {
+                                                                 ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- generic_tuple_args.ts:48:10
+
+Cannot return `f` because in index `1`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generic_tuple_args.ts:48:10
+   48|   return f; // ERROR
+                ^
+
+References:
+   generic_tuple_args.ts:46:20
+   46|   f: (...a: [...A, number]) => void,
+                          ^^^^^^ [1]
+   generic_tuple_args.ts:47:18
+   47| ): (...a: [...A, string]) => void {
+                        ^^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------- infer_capture.ts:9:5
 
 `Readonly<[]>` [1] is not an object. [not-an-object]
@@ -312,4 +388,4 @@ References:
 
 
 
-Found 18 errors
+Found 23 errors

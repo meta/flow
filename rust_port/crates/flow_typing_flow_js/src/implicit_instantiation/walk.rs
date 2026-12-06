@@ -4947,6 +4947,14 @@ impl<'e> Walker<'e> {
         let resolved = self.resolve(cx, &t);
         let bound = match resolved.deref() {
             TypeInner::GenericT(generic) => generic.bound.dupe(),
+            // A generic tuple type is an array through its upper bound, and its spread keeps it, as
+            // the call's spread does.
+            TypeInner::NominalT { nominal_type, .. }
+                if is_generic_tuple_type(&resolved)
+                    && let Some(upper) = &nominal_type.upper_t =>
+            {
+                upper.dupe()
+            }
             _ => resolved.dupe(),
         };
         if self.rest_is_array(cx, &bound)
@@ -6971,6 +6979,20 @@ impl<'e> Walker<'e> {
         lower: bool,
     ) -> Result<(), FlowJsException> {
         let other = self.resolve(cx, if lower { u } else { l });
+        // A generic tuple type gives its elements through its upper bound, as subtyping reads it
+        // against a tuple type that is not generic.
+        let other = match other.deref() {
+            TypeInner::NominalT { nominal_type, .. }
+                if !lower
+                    && let nominal::Id::StuckEval(
+                        nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_),
+                    ) = &nominal_type.nominal_id
+                    && let Some(upper) = &nominal_type.upper_t =>
+            {
+                self.resolve(cx, upper)
+            }
+            _ => other,
+        };
         if !lower {
             self.spread_tuple_pairs.push((l.dupe(), u.dupe()));
         }
@@ -8164,6 +8186,18 @@ fn tuple_rest(t: &Type) -> Option<Type> {
 }
 
 /// The element types of a tuple, or of an array literal with a tuple view.
+/// Whether `t` is a generic tuple type.
+fn is_generic_tuple_type(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::NominalT { nominal_type, .. }
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+            )
+    )
+}
+
 fn tuple_elements(t: &Type) -> Option<Vec<Type>> {
     let TypeInner::DefT(_, d) = t.deref() else {
         return None;

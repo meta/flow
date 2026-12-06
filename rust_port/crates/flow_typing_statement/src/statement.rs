@@ -7294,6 +7294,26 @@ fn expression_<'a>(
                     let reason = mk_reason(None, loc.dupe());
                     let (elem_spread_list, elements) =
                         array_elements(cx, as_const, has_hint, &inner.elements)?;
+                    // Only a literal that spreads a type known only through its bound can be a
+                    // generic tuple, so only its contextual type is read.
+                    let mut spreads_generic = false;
+                    for param in elem_spread_list.iter() {
+                        if let type_::UnresolvedParam::UnresolvedSpreadArg(t) = param
+                            && flow_js_utils::flow_js_result_to_job_error(
+                                FlowJs::possible_concrete_types_for_inspection(
+                                    cx,
+                                    reason_of_t(t),
+                                    t,
+                                ),
+                            )?
+                            .iter()
+                            .any(is_generic_spread_operand)
+                        {
+                            spreads_generic = true;
+                            break;
+                        }
+                    }
+                    let tuple_context = spreads_generic && in_tuple_context(cx, &loc, &reason)?;
                     let reason_clone = reason.dupe();
                     let t = tvar_resolver::mk_tvar_and_fully_resolve_where(
                         cx,
@@ -7312,6 +7332,8 @@ fn expression_<'a>(
                                 id: mk_id() as i32,
                                 kind: if as_const {
                                     ArrayLiteralKind::Const
+                                } else if tuple_context {
+                                    ArrayLiteralKind::Tuple
                                 } else {
                                     ArrayLiteralKind::Mutable
                                 },
@@ -19758,6 +19780,55 @@ pub fn mk_component_sig<'a>(
 /// checked the function body. In OCaml this runs inside `reconstruct_ast`, but
 /// in Rust `Reconstruct` is `'static` and cannot capture `Context<'a>`.
 pub type DeferredTypeGuardCheck = flow_typing_loc_env::node_cache::DeferredTypeGuardCheck<Cx>;
+
+/// Whether a spread of `t` is a spread of a type known only through its bound: a type parameter or
+/// a generic tuple type.
+fn is_generic_spread_operand(t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::GenericT(_) => true,
+        TypeInner::NominalT { nominal_type, .. } => matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+        ),
+        _ => false,
+    }
+}
+
+/// Whether the array literal at `loc` is in a tuple context: its contextual type is a tuple type,
+/// as TypeScript decides when a literal with a spread is a tuple. As TypeScript's contextual types,
+/// only expected-type hints count.
+fn in_tuple_context<'a>(
+    cx: &mut Context<'a>,
+    loc: &ALoc,
+    reason: &Reason,
+) -> Result<bool, JobError> {
+    let type_::LazyHintT(has_hint, lazy_hint) = type_env::get_hint(cx, loc.dupe());
+    if !has_hint {
+        return Ok(false);
+    }
+    let (_, (tuple_context, _)) = cx.run_in_synthesis_mode_with_errors(None, |cx| {
+        let type_::HintEvalResult::HintAvailable(hint, _) =
+            lazy_hint(cx, true, false, None, reason.dupe())?
+        else {
+            return Ok(false);
+        };
+        let ts = flow_js_utils::flow_js_result_to_job_error(
+            FlowJs::possible_concrete_types_for_inspection(cx, reason, &hint),
+        )?;
+        Ok(ts.iter().any(|t| match t.deref() {
+            TypeInner::DefT(_, d) => matches!(
+                d.deref(),
+                DefTInner::ArrT(arrtype) if matches!(arrtype.deref(), type_::ArrType::TupleAT(_))
+            ),
+            TypeInner::NominalT { nominal_type, .. } => matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+            ),
+            _ => false,
+        }))
+    });
+    tuple_context
+}
 
 /// Whether the contextual return type of a function, whose missing return annotation is at
 /// `loc`, admits `undefined`. TypeScript then infers `undefined` rather than `void` for a

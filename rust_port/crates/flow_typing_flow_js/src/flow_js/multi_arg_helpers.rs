@@ -540,6 +540,75 @@ pub(super) fn is_rest_spread(param: &ResolvedParam) -> bool {
     }
 }
 
+/// Whether `t` is a generic tuple type.
+fn is_generic_tuple_type(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::NominalT { nominal_type, .. }
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+            )
+    )
+}
+
+/// Whether `param` is a spread of an inexact tuple, which a generic tuple type cannot hold.
+fn is_inexact_spread(param: &ResolvedParam) -> bool {
+    match param {
+        ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, arrtype, _))) => {
+            match arrtype {
+                ArrType::TupleAT(deref!(TupleATData { inexact, .. })) => *inexact,
+                ArrType::ArrayAT(
+                    deref!(ArrayATData {
+                        tuple_view: Some(TupleView { inexact, .. }),
+                        ..
+                    }),
+                ) => *inexact,
+                ArrType::ArrayAT(_) | ArrType::ROArrayAT(_) => false,
+            }
+        }
+        ResolvedParam::ResolvedArg(_)
+        | ResolvedParam::ResolvedAnySpreadArg(_)
+        | ResolvedParam::ResolvedVariadicSpreadArg(_) => false,
+    }
+}
+
+/// Whether `param` is a spread of an unknown number of elements of a type known only through its
+/// bound.
+fn is_generic_spread(param: &ResolvedParam) -> bool {
+    match param {
+        ResolvedParam::ResolvedVariadicSpreadArg(_) => true,
+        ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, _, Some(_)))) => {
+            is_rest_spread(param)
+        }
+        ResolvedParam::ResolvedSpreadArg(_)
+        | ResolvedParam::ResolvedArg(_)
+        | ResolvedParam::ResolvedAnySpreadArg(_) => false,
+    }
+}
+
+/// `param`, with a spread of an unknown number of elements of a generic as a variadic element of a
+/// generic tuple type.
+fn as_variadic(param: &ResolvedParam) -> ResolvedParam {
+    match param {
+        ResolvedParam::ResolvedSpreadArg(
+            deref!(ResolvedSpreadArgData(reason, arrtype, Some(id),)),
+        ) if is_rest_spread(param) => ResolvedParam::ResolvedVariadicSpreadArg(Type::new(
+            TypeInner::GenericT(Box::new(GenericTData {
+                id: id.clone(),
+                bound: Type::new(TypeInner::DefT(
+                    reason.dupe(),
+                    DefT::new(DefTInner::ArrT(Rc::new(arrtype.clone()))),
+                )),
+                reason: reason.dupe(),
+                name: id.subst_name(),
+                no_infer: false,
+            })),
+        )),
+        _ => param.clone(),
+    }
+}
+
 /// The error for `param`, a spread of an unknown number of elements in the tuple type of
 /// `reason_op`, followed by an element at `next_loc`, as it is reported when the spread is
 /// resolved.
@@ -913,6 +982,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         reason_op: &Reason,
         resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
         strictness_kind: TypeStrictnessKind,
+        literal: ArrLiteral,
     ) -> Result<Type, FlowJsException> {
         use flow_common::subst_name::SubstName;
         use flow_typing_type::type_::nominal;
@@ -961,6 +1031,11 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             })
             .collect();
 
+        // `[...T]` is `T`.
+        if let [Item::Variadic(t)] = items.as_slice() {
+            return Ok(t.dupe());
+        }
+
         let num_elements = items
             .iter()
             .position(|item| !matches!(item, Item::Element(_)))
@@ -972,8 +1047,13 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 Item::Rest(_) | Item::Variadic(_) => None,
             })
             .collect();
-        let (valid, (num_required, _)) =
-            flow_js_utils::validate_tuple_elements(cx, env, reason_op, true, &elements)?;
+        let (valid, (num_required, _)) = flow_js_utils::validate_tuple_elements(
+            cx,
+            env,
+            reason_op,
+            literal == ArrLiteral::NonLiteral,
+            &elements,
+        )?;
         if !valid {
             return Ok(any_t::error(reason_op.dupe()));
         }
@@ -1001,7 +1081,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 tuple_view: None,
                 react_dro: None,
                 strictness_kind,
-                literal: ArrLiteral::NonLiteral,
+                literal,
                 fresh: false,
             }))
         } else {
@@ -1019,7 +1099,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 }),
                 react_dro: None,
                 strictness_kind,
-                literal: ArrLiteral::NonLiteral,
+                literal,
                 fresh: false,
             }))
         };
@@ -1135,7 +1215,15 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             } = resolve_to
                 && generic_tuple =>
             {
-                generic_tuple_type(cx, env, &use_op, reason_op, resolved, strictness_kind)?
+                generic_tuple_type(
+                    cx,
+                    env,
+                    &use_op,
+                    reason_op,
+                    resolved,
+                    strictness_kind,
+                    ArrLiteral::NonLiteral,
+                )?
             }
             None if required_after_rest => any_t::error(reason_op.dupe()),
             None => {
@@ -1290,6 +1378,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                         SpreadArrayResolveTo::ResolveToTupleType { .. }
                                             | SpreadArrayResolveTo::ResolveToArrayLiteral {
                                                 kind: ArrayLiteralKind::Mutable
+                                                    | ArrayLiteralKind::Tuple
                                                     | ArrayLiteralKind::RestArguments,
                                                 ..
                                             }
@@ -1382,8 +1471,12 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 generic.as_ref(),
                                 array_spread::RoStatus::NonROSpread,
                             ),
-                            ResolvedParam::ResolvedAnySpreadArg(_)
-                            | ResolvedParam::ResolvedVariadicSpreadArg(_) => {
+                            ResolvedParam::ResolvedVariadicSpreadArg(t) => (
+                                spread_element_type(cx, use_op.dupe(), t),
+                                None,
+                                array_spread::RoStatus::NonROSpread,
+                            ),
+                            ResolvedParam::ResolvedAnySpreadArg(_) => {
                                 panic!("Should not be hit")
                             }
                         };
@@ -1543,7 +1636,9 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     (
                         SpreadArrayResolveTo::ResolveToArrayLiteral {
                             kind:
-                                kind @ (ArrayLiteralKind::Mutable | ArrayLiteralKind::RestArguments),
+                                kind @ (ArrayLiteralKind::Mutable
+                                | ArrayLiteralKind::Tuple
+                                | ArrayLiteralKind::RestArguments),
                             ..
                         },
                         Some(elements),
@@ -1633,6 +1728,28 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     None => t,
                 }
             }
+        };
+        // An array literal in a tuple context with a spread of a type known only through its bound
+        // is the generic tuple type of its elements, as in TypeScript.
+        let result = match resolve_to {
+            SpreadArrayResolveTo::ResolveToArrayLiteral {
+                kind: ArrayLiteralKind::Tuple,
+                ..
+            } if resolved.iter().any(is_generic_spread)
+                && !resolved.iter().any(is_inexact_spread) =>
+            {
+                let items = resolved.iter().map(as_variadic).collect();
+                generic_tuple_type(
+                    cx,
+                    env,
+                    &use_op,
+                    reason_op,
+                    &items,
+                    cx.type_strictness_kind(),
+                    literal,
+                )?
+            }
+            _ => result,
         };
         flow_opt_t(cx, env, use_op, trace, (&result, tout))
     }
@@ -1844,8 +1961,19 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 rest,
                             )
                         }
-                        ResolvedParam::ResolvedAnySpreadArg(any)
-                        | ResolvedParam::ResolvedVariadicSpreadArg(any) => {
+                        ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                            type_ex_set::add(spread_element_type(cx, unknown_use(), t), &mut tset);
+                            let mut rest = resolved.dupe();
+                            rest.drop_first();
+                            (
+                                tset,
+                                last_inexact_tuple,
+                                None,
+                                array_spread::RoStatus::NonROSpread,
+                                rest,
+                            )
+                        }
+                        ResolvedParam::ResolvedAnySpreadArg(any) => {
                             type_ex_set::add(
                                 flow_js_utils::any_result(any, reason_of_t(any).dupe()),
                                 &mut tset,
@@ -1944,11 +2072,75 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         // Multiflows always come out of a flow
         let trace = trace.expect("All multiflows show have a trace");
         let def_reason = &ft.def_reason;
-        let (args, spread_arg) = flatten_call_arg(cx, env, use_op.dupe(), reason_op, resolved)?;
         let (parlist, rest_param) =
             subtyping_kit::subtyping_params(cx, &ft.params, ft.rest_param.as_ref(), |cx, t| {
                 possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
             })?;
+        // A rest parameter of a generic tuple type, or of a type still to be inferred, receives
+        // the generic tuple type of the arguments after the other parameters, as in TypeScript.
+        if let Some(FunRestParam(_, _, rest_t)) = &rest_param
+            && let rest_t_concrete =
+                possible_concrete_types_for_inspection(cx, env, reason_of_t(rest_t), rest_t)?
+            && match rest_t_concrete.as_slice() {
+                [] => true,
+                [t] => is_generic_tuple_type(t),
+                _ => false,
+            }
+            && resolved
+                .iter()
+                .take(parlist.len())
+                .all(|param| matches!(param, ResolvedParam::ResolvedArg(_)))
+            && resolved.iter().skip(parlist.len()).any(is_generic_spread)
+            && !resolved.iter().any(is_inexact_spread)
+        {
+            let fixed = resolved.iter().take(parlist.len()).cloned().collect();
+            let rest = resolved
+                .iter()
+                .skip(parlist.len())
+                .map(as_variadic)
+                .collect();
+            let (args, _) = flatten_call_arg(cx, env, use_op.dupe(), reason_op, fixed)?;
+            multiflow_full(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                reason_op,
+                false,
+                def_reason,
+                ft,
+                &None,
+                &None,
+                args,
+                parlist,
+            )?;
+            let rest_args = generic_tuple_type(
+                cx,
+                env,
+                &use_op,
+                reason_op,
+                &rest,
+                ft.strictness_kind,
+                ArrLiteral::Literal,
+            )?;
+            let use_op = VirtualUseOp::Frame(
+                Arc::new(VirtualFrameUseOp::FunRestParam {
+                    lower: reason_of_t(&rest_args).dupe(),
+                    upper: reason_of_t(rest_t).dupe(),
+                }),
+                Arc::new(use_op),
+            );
+            return rec_flow(
+                cx,
+                env,
+                trace,
+                (
+                    &rest_args,
+                    &UseT::new(UseTInner::UseT(use_op, rest_t.dupe())),
+                ),
+            );
+        }
+        let (args, spread_arg) = flatten_call_arg(cx, env, use_op.dupe(), reason_op, resolved)?;
         multiflow_full(
             cx,
             env,

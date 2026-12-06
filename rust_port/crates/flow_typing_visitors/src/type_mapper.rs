@@ -1470,8 +1470,14 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                                 generic.clone(),
                             )))
                         }
-                        ResolvedParam::ResolvedAnySpreadArg(_)
-                        | ResolvedParam::ResolvedVariadicSpreadArg(_) => el.clone(),
+                        ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                            let t_prime = mapper.type_(cx, map_cx, t.dupe());
+                            if !t.ptr_eq(&t_prime) {
+                                resolved_changed = true;
+                            }
+                            ResolvedParam::ResolvedVariadicSpreadArg(t_prime)
+                        }
+                        ResolvedParam::ResolvedAnySpreadArg(_) => el.clone(),
                     })
                     .collect();
             if !unresolved_changed && !resolved_changed {
