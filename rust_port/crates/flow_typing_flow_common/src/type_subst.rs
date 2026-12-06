@@ -57,6 +57,7 @@ use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::unknown_use;
+use flow_typing_type::type_util::is_atomic_leaf_type;
 use flow_typing_type::type_util::mod_reason_of_t;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_type::type_util::union_of_ts;
@@ -100,6 +101,9 @@ struct FreeVarVisitor {
     /// the same map, such as the source object of a mapped type, which each property's type
     /// refers to.
     seen_props: BTreeMap<properties::Id, Rc<[SubstName]>>,
+    /// The type parameters free in each polymorphic type already visited, by address (holding
+    /// the `DefT` alive for the walk), or `None` while being visited.
+    seen_polys: BTreeMap<usize, (DefT, Option<Rc<[SubstName]>>)>,
 }
 
 impl TypeVisitor<FvAcc> for FreeVarVisitor {
@@ -110,6 +114,9 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
         mut acc: FvAcc,
         t: &Type,
     ) -> FvAcc {
+        if is_atomic_leaf_type(t) {
+            return acc;
+        }
         match t.deref() {
             TypeInner::PlaceholderT(_) => acc,
             // Only an intersection without free type params is normalized.
@@ -138,14 +145,29 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                     }),
                 ) = def_t.deref()
                 {
-                    let depth = acc.bound.len();
-                    for tp in xs.iter() {
-                        acc.bound.push(tp.name.dupe());
-                        acc = self.type_param(cx, pole, acc, tp);
+                    let key = def_t.as_ptr() as usize;
+                    match self.seen_polys.get(&key).and_then(|(_, fvs)| fvs.as_ref()) {
+                        Some(free_vars) => {
+                            let free_vars = free_vars.dupe();
+                            free_vars.iter().for_each(|name| acc.add_free(name));
+                            acc
+                        }
+                        None if self.seen_polys.contains_key(&key) => acc,
+                        None => {
+                            self.seen_polys.insert(key, (def_t.dupe(), None));
+                            let mut poly_acc = FvAcc::default();
+                            for tp in xs.iter() {
+                                poly_acc.bound.push(tp.name.dupe());
+                                poly_acc = self.type_param(cx, pole, poly_acc, tp);
+                            }
+                            poly_acc = self.type_(cx, pole, poly_acc, inner);
+                            let free_vars: Rc<[SubstName]> = poly_acc.free.into();
+                            self.seen_polys
+                                .insert(key, (def_t.dupe(), Some(free_vars.dupe())));
+                            free_vars.iter().for_each(|name| acc.add_free(name));
+                            acc
+                        }
                     }
-                    acc = self.type_(cx, pole, acc, inner);
-                    acc.bound.truncate(depth);
-                    acc
                 } else {
                     flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
                 }
@@ -275,6 +297,9 @@ pub fn free_var_finder<'cx>(
     bound: Option<FlowOrdSet<SubstName>>,
     t: &Type,
 ) -> FlowOrdSet<SubstName> {
+    if is_atomic_leaf_type(t) {
+        return FlowOrdSet::new();
+    }
     let bound = bound
         .map(|bound| bound.iter().map(Dupe::dupe).collect())
         .unwrap_or_default();

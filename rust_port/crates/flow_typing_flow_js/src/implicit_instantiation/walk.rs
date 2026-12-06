@@ -815,15 +815,20 @@ impl MarkerVisitor<'_> {
 
 impl TypeVisitor<()> for MarkerVisitor<'_> {
     fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), t: &Type) {
+        if type_util::is_atomic_leaf_type(t) {
+            return;
+        }
         // A marker of an undone walk is no longer one.
         if let Some((_, markers)) = self.cache.get(&addr(t)) {
-            let names = self.names;
-            self.found.extend(
-                markers
-                    .iter()
-                    .filter(|name| names.contains_key(*name))
-                    .duped(),
-            );
+            if !markers.is_empty() {
+                let names = self.names;
+                self.found.extend(
+                    markers
+                        .iter()
+                        .filter(|name| names.contains_key(*name))
+                        .duped(),
+                );
+            }
             return;
         }
         let outer = std::mem::take(&mut self.found);
@@ -874,7 +879,9 @@ impl TypeVisitor<()> for MarkerVisitor<'_> {
             _ => type_visitor::type_default(self, cx, pole, (), t),
         }
         let markers = std::mem::replace(&mut self.found, outer);
-        self.found.extend(markers.iter().duped());
+        if !markers.is_empty() {
+            self.found.extend(markers.iter().duped());
+        }
         self.cache.insert(addr(t), (t.dupe(), markers));
     }
 }

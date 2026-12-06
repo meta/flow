@@ -3456,3 +3456,35 @@ pub fn const_fold_type_key(t: &Type) -> crate::type_::ConstFoldTypeKey {
         kind: const_fold_type_kind(t, true),
     }
 }
+
+/// Whether `t` is a leaf type containing no nested types, type variables, placeholders, or free
+/// type parameters.
+pub fn is_atomic_leaf_type(t: &Type) -> bool {
+    use crate::type_::DefTInner;
+    matches!(
+        t.deref(),
+        TypeInner::DefT(
+            _,
+            deref!(
+                DefTInner::NumGeneralT(_)
+                    | DefTInner::StrGeneralT(_)
+                    | DefTInner::BoolGeneralT
+                    | DefTInner::BigIntGeneralT(_)
+                    | DefTInner::EmptyT
+                    | DefTInner::MixedT(_, _)
+                    | DefTInner::NullT
+                    | DefTInner::VoidT(_)
+                    | DefTInner::TsVoidT
+                    | DefTInner::SymbolT
+                    | DefTInner::UniqueSymbolT(_)
+                    | DefTInner::SingletonStrT { .. }
+                    | DefTInner::SingletonNumT { .. }
+                    | DefTInner::SingletonBoolT { .. }
+                    | DefTInner::SingletonBigIntT { .. }
+                    | DefTInner::NumericStrKeyT(_)
+            ),
+        ) | TypeInner::FunProtoT(_)
+            | TypeInner::ObjProtoT(_)
+            | TypeInner::NullProtoT(_)
+    )
+}

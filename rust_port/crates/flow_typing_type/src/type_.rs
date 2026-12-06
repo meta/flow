@@ -610,6 +610,10 @@ impl DefT {
     pub fn ptr_eq(&self, other: &DefT) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
+
+    pub fn as_ptr(&self) -> *const DefTInner {
+        Rc::as_ptr(&self.0)
+    }
 }
 
 /// A syntactic render type "renders T" uses an EvalT to be translated into a canonical form.

@@ -1932,7 +1932,10 @@ pub mod tvar_visitors {
 
     use dupe::Dupe;
     use flow_common::polarity::Polarity;
+    use flow_data_structure_wrapper::int_map::IntHashSet;
     use flow_typing_context::Context;
+    use flow_typing_type::type_::DefT;
+    use flow_typing_type::type_::DefTInner;
     use flow_typing_type::type_::Destructor;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
@@ -1941,6 +1944,7 @@ pub mod tvar_visitors {
     use flow_typing_type::type_::properties;
     use flow_typing_type::type_util;
     use flow_typing_visitors::type_visitor::TypeVisitor;
+    use flow_typing_visitors::type_visitor::def_type_default;
     use flow_typing_visitors::type_visitor::eval_id_default;
     use flow_typing_visitors::type_visitor::props_default;
     use flow_typing_visitors::type_visitor::type_default;
@@ -1950,12 +1954,14 @@ pub mod tvar_visitors {
         EncounteredUnresolvedTvar,
     }
 
-    /// The tvars and the property maps already visited. Many properties can reach the same map,
-    /// such as the source object of a mapped type, which each property's type refers to.
+    /// The tvars, property maps, and polymorphic types already visited. Many properties can reach
+    /// the same map or polymorphic type, such as in a mapped type.
     #[derive(Default)]
     struct Seen {
-        tvars: BTreeSet<i32>,
+        tvars: IntHashSet<i32>,
         props: BTreeSet<properties::Id>,
+        polys: BTreeSet<usize>,
+        poly_keepalive: Vec<DefT>,
     }
 
     fn props_once<'cx, V: TypeVisitor<Result<Seen, TvarVisitorResult>>>(
@@ -1970,6 +1976,24 @@ pub mod tvar_visitors {
             return Ok(seen);
         }
         props_default(visitor, cx, pole, Ok(seen), props_id)
+    }
+
+    fn def_type_once<'cx, V: TypeVisitor<Result<Seen, TvarVisitorResult>>>(
+        visitor: &mut V,
+        cx: &mut Context<'cx>,
+        pole: Polarity,
+        acc: Result<Seen, TvarVisitorResult>,
+        def_t: &DefT,
+    ) -> Result<Seen, TvarVisitorResult> {
+        if matches!(def_t.deref(), DefTInner::PolyT(_)) {
+            let mut seen = acc?;
+            if !seen.polys.insert(def_t.as_ptr() as usize) {
+                return Ok(seen);
+            }
+            seen.poly_keepalive.push(def_t.dupe());
+            return def_type_default(visitor, cx, pole, Ok(seen), def_t);
+        }
+        def_type_default(visitor, cx, pole, acc, def_t)
     }
 
     struct HasPlaceholdersVisitor {
@@ -2013,6 +2037,9 @@ pub mod tvar_visitors {
             acc: Result<Seen, TvarVisitorResult>,
             t: &Type,
         ) -> Result<Seen, TvarVisitorResult> {
+            if type_util::is_atomic_leaf_type(t) {
+                return acc;
+            }
             let seen = acc?;
             match t.deref() {
                 TypeInner::PlaceholderT(data) if !self.reached_only || data.reached => {
@@ -2046,9 +2073,22 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             props_once(self, cx, pole, acc, props_id)
         }
+
+        fn def_type<'cx>(
+            &mut self,
+            cx: &mut Context<'cx>,
+            pole: Polarity,
+            acc: Result<Seen, TvarVisitorResult>,
+            def_t: &DefT,
+        ) -> Result<Seen, TvarVisitorResult> {
+            def_type_once(self, cx, pole, acc, def_t)
+        }
     }
 
     pub fn has_placeholders(cx: &mut Context<'_>, t: &Type) -> bool {
+        if type_util::is_atomic_leaf_type(t) {
+            return false;
+        }
         let mut visitor = HasPlaceholdersVisitor {
             reached_only: false,
         };
@@ -2061,6 +2101,9 @@ pub mod tvar_visitors {
     /// Whether `t` has a placeholder for a reached type parameter (see
     /// `PlaceholderTData::reached`).
     pub fn has_reached_placeholders(cx: &mut Context<'_>, t: &Type) -> bool {
+        if type_util::is_atomic_leaf_type(t) {
+            return false;
+        }
         let mut visitor = HasPlaceholdersVisitor { reached_only: true };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
@@ -2103,6 +2146,9 @@ pub mod tvar_visitors {
             acc: Result<Seen, TvarVisitorResult>,
             t: &Type,
         ) -> Result<Seen, TvarVisitorResult> {
+            if type_util::is_atomic_leaf_type(t) {
+                return acc;
+            }
             match type_util::constraint_node_id(t) {
                 Some(node) => self.constraint_node(cx, pole, acc, node.id()),
                 None => type_default(self, cx, pole, acc, t),
@@ -2143,6 +2189,16 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             props_once(self, cx, pole, acc, props_id)
         }
+
+        fn def_type<'cx>(
+            &mut self,
+            cx: &mut Context<'cx>,
+            pole: Polarity,
+            acc: Result<Seen, TvarVisitorResult>,
+            def_t: &DefT,
+        ) -> Result<Seen, TvarVisitorResult> {
+            def_type_once(self, cx, pole, acc, def_t)
+        }
     }
 
     struct HasUnresolvedTvarsOrPlaceholdersVisitor;
@@ -2178,6 +2234,9 @@ pub mod tvar_visitors {
             acc: Result<Seen, TvarVisitorResult>,
             t: &Type,
         ) -> Result<Seen, TvarVisitorResult> {
+            if type_util::is_atomic_leaf_type(t) {
+                return acc;
+            }
             let seen = acc?;
             match t.deref() {
                 TypeInner::PlaceholderT(_) => Err(TvarVisitorResult::EncounteredPlaceholderType),
@@ -2208,9 +2267,22 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             props_once(self, cx, pole, acc, props_id)
         }
+
+        fn def_type<'cx>(
+            &mut self,
+            cx: &mut Context<'cx>,
+            pole: Polarity,
+            acc: Result<Seen, TvarVisitorResult>,
+            def_t: &DefT,
+        ) -> Result<Seen, TvarVisitorResult> {
+            def_type_once(self, cx, pole, acc, def_t)
+        }
     }
 
     pub fn has_unresolved_tvars_or_placeholders<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+        if type_util::is_atomic_leaf_type(t) {
+            return false;
+        }
         let mut visitor = HasUnresolvedTvarsOrPlaceholdersVisitor;
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredUnresolvedTvar) => true,
@@ -2235,6 +2307,9 @@ pub mod tvar_visitors {
         visit_eval_cache: bool,
     ) -> bool {
         let mut visitor = HasUnresolvedTvarsVisitor { visit_eval_cache };
+        if type_util::is_atomic_leaf_type(t) {
+            return false;
+        }
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredUnresolvedTvar) => true,
             _ => false,
