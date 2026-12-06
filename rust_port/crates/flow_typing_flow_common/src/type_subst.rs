@@ -80,6 +80,127 @@ pub enum Replacement {
     AlphaRename(SubstName),
 }
 
+/// Substitution map kept as a sorted shared slice rather than a persistent B-tree: almost every
+/// substitution binds only a handful of type parameters, so a flat slice avoids allocating a
+/// 64-entry B-tree node per substitution.
+#[derive(Debug, Clone, Dupe)]
+struct ReplacementMap(Rc<[(SubstName, Replacement)]>);
+
+impl ReplacementMap {
+    fn empty() -> Self {
+        Self(Rc::from([]))
+    }
+
+    fn from_ord_map(map: &FlowOrdMap<SubstName, Type>) -> Self {
+        let entries: Rc<[(SubstName, Replacement)]> = map
+            .iter()
+            .map(|(k, v)| (k.dupe(), Self::mk_type_subst(v.dupe())))
+            .collect();
+        Self(entries)
+    }
+
+    fn from_entries(entries: &[(SubstName, Type)]) -> Self {
+        let mut pairs: Vec<(SubstName, Replacement)> = entries
+            .iter()
+            .map(|(k, v)| (k.dupe(), Self::mk_type_subst(v.dupe())))
+            .collect();
+        if pairs.len() > 1 {
+            pairs.sort_by(|(a, _), (b, _)| a.cmp(b));
+            // Preserve last-wins semantics for duplicate keys, matching `FlowOrdMap::insert`.
+            let mut write = 0;
+            for read in 1..pairs.len() {
+                if pairs[write].0 == pairs[read].0 {
+                    pairs.swap(write, read);
+                } else {
+                    write += 1;
+                    if write != read {
+                        pairs.swap(write, read);
+                    }
+                }
+            }
+            pairs.truncate(write + 1);
+        }
+        Self(pairs.into())
+    }
+
+    fn single(name: SubstName, v: Type) -> Self {
+        Self(Rc::from([(name, Self::mk_type_subst(v))]))
+    }
+
+    fn mk_type_subst(v: Type) -> Replacement {
+        let v_c = v.dupe();
+        Replacement::TypeSubst(
+            v,
+            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                free_var_finder(cx, None, &v_c)
+            })),
+        )
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn ptr_eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+
+    fn get(&self, name: &SubstName) -> Option<&Replacement> {
+        let slice = &self.0;
+        if slice.len() <= 8 {
+            slice.iter().find(|(k, _)| k == name).map(|(_, v)| v)
+        } else {
+            slice
+                .binary_search_by(|(k, _)| k.cmp(name))
+                .ok()
+                .map(|i| &slice[i].1)
+        }
+    }
+
+    fn contains_key(&self, name: &SubstName) -> bool {
+        self.get(name).is_some()
+    }
+
+    fn keys(&self) -> impl Iterator<Item = &SubstName> {
+        self.0.iter().map(|(k, _)| k)
+    }
+
+    fn values(&self) -> impl Iterator<Item = &Replacement> {
+        self.0.iter().map(|(_, v)| v)
+    }
+
+    fn insert(&self, name: SubstName, value: Replacement) -> Self {
+        let slice = &self.0;
+        let mut entries = Vec::with_capacity(slice.len() + 1);
+        match slice.binary_search_by(|(k, _)| k.cmp(&name)) {
+            Ok(idx) => {
+                entries.extend_from_slice(&slice[..idx]);
+                entries.push((name, value));
+                entries.extend_from_slice(&slice[idx + 1..]);
+            }
+            Err(idx) => {
+                entries.extend_from_slice(&slice[..idx]);
+                entries.push((name, value));
+                entries.extend_from_slice(&slice[idx..]);
+            }
+        }
+        Self(entries.into())
+    }
+
+    fn remove(&self, name: &SubstName) -> Self {
+        let slice = &self.0;
+        match slice.binary_search_by(|(k, _)| k.cmp(name)) {
+            Ok(idx) => {
+                let mut entries = Vec::with_capacity(slice.len() - 1);
+                entries.extend_from_slice(&slice[..idx]);
+                entries.extend_from_slice(&slice[idx + 1..]);
+                Self(entries.into())
+            }
+            Err(_) => self.dupe(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct FvAcc {
     /// The type parameters bound where the visitor is, innermost last.
@@ -352,10 +473,7 @@ pub fn free_var_finder_in_destructor<'cx>(
 
 // Substitute bound type variables with associated types in a type.
 
-fn fvs_of_map<'cx>(
-    cx: &mut Context<'cx>,
-    map: &FlowOrdMap<SubstName, Replacement>,
-) -> FlowOrdSet<SubstName> {
+fn fvs_of_map<'cx>(cx: &mut Context<'cx>, map: &ReplacementMap) -> FlowOrdSet<SubstName> {
     let mut acc = FlowOrdSet::new();
     for replacement in map.values() {
         match replacement {
@@ -428,13 +546,7 @@ pub enum Purpose {
     ConditionalTypeAnySubst,
 }
 
-type MapCx = (
-    FlowOrdMap<SubstName, Replacement>,
-    bool,
-    bool,
-    Purpose,
-    Option<UseOp>,
-);
+type MapCx = (ReplacementMap, bool, bool, Purpose, Option<UseOp>);
 
 pub fn call_prop<'cx, MapCx, M: TypeMapper<'cx, MapCx>>(
     mapper: &mut M,
@@ -509,10 +621,34 @@ pub fn exports<'cx, MapCx, M: TypeMapper<'cx, MapCx>>(
     }
 }
 
+fn opt_use_op_ptr_eq(a: &Option<UseOp>, b: &Option<UseOp>) -> bool {
+    use flow_typing_type::type_::VirtualUseOp;
+    match (a, b) {
+        (None, None) => true,
+        (Some(VirtualUseOp::Op(r1)), Some(VirtualUseOp::Op(r2))) => std::sync::Arc::ptr_eq(r1, r2),
+        (Some(VirtualUseOp::Frame(f1, i1)), Some(VirtualUseOp::Frame(f2, i2))) => {
+            std::sync::Arc::ptr_eq(f1, f2) && std::sync::Arc::ptr_eq(i1, i2)
+        }
+        _ => false,
+    }
+}
+
+struct PolyMemoEntry {
+    _orig: DefT,
+    map: ReplacementMap,
+    force: bool,
+    purpose: Purpose,
+    use_op: Option<UseOp>,
+    has_targs: bool,
+    result: DefT,
+    change_id: bool,
+    reachable_targs: Vec<(Type, Polarity)>,
+}
+
 struct Substituter {
     change_id: bool,
     obj_reachable_targs: Option<Vec<(Type, Polarity)>>,
-    cached_fvs: Option<(FlowOrdMap<SubstName, Replacement>, FlowOrdSet<SubstName>)>,
+    cached_fvs: Option<(ReplacementMap, FlowOrdSet<SubstName>)>,
     /// How many polymorphic types the substitution is inside of.
     poly_depth: usize,
     /// Finds the type parameters free in the property maps the substitution reaches, visiting
@@ -523,15 +659,10 @@ struct Substituter {
     /// the map, the result, and whether it changes the id of an enclosing polymorphic type. The
     /// polymorphic type of each property of a mapped type refers to the whole source object, which
     /// is then substituted once instead of once per property.
-    obj_memo: BTreeMap<
-        usize,
-        (
-            Rc<ObjType>,
-            FlowOrdMap<SubstName, Replacement>,
-            Rc<ObjType>,
-            bool,
-        ),
-    >,
+    obj_memo: BTreeMap<usize, (Rc<ObjType>, ReplacementMap, Rc<ObjType>, bool)>,
+    /// The polymorphic types substituted with `cached_fvs = None`, by address, so every property
+    /// of a mapped type reuses the same substituted polymorphic type and its single `poly::Id`.
+    poly_memo: BTreeMap<usize, PolyMemoEntry>,
 }
 
 impl Substituter {
@@ -543,6 +674,7 @@ impl Substituter {
             poly_depth: 0,
             free_var_visitor: FreeVarVisitor::default(),
             obj_memo: BTreeMap::new(),
+            poly_memo: BTreeMap::new(),
         }
     }
 
@@ -552,7 +684,7 @@ impl Substituter {
     fn substitutes_in_props(
         &mut self,
         cx: &mut Context<'_>,
-        map: &FlowOrdMap<SubstName, Replacement>,
+        map: &ReplacementMap,
         id: &properties::Id,
     ) -> bool {
         props_free_vars(cx, id)
@@ -621,10 +753,10 @@ impl Substituter {
     fn get_fvs_of_map(
         &mut self,
         cx: &mut Context<'_>,
-        map: &FlowOrdMap<SubstName, Replacement>,
+        map: &ReplacementMap,
     ) -> FlowOrdSet<SubstName> {
         match &self.cached_fvs {
-            Some((cached_map, fvs)) if cached_map.as_inner().ptr_eq(map.as_inner()) => fvs.dupe(),
+            Some((cached_map, fvs)) if cached_map.ptr_eq(map) => fvs.dupe(),
             _ => {
                 let fvs = fvs_of_map(cx, map);
                 self.cached_fvs = Some((map.dupe(), fvs.dupe()));
@@ -636,13 +768,11 @@ impl Substituter {
     fn name_in_fvs_of_map(
         &self,
         cx: &mut Context<'_>,
-        map: &FlowOrdMap<SubstName, Replacement>,
+        map: &ReplacementMap,
         name: &SubstName,
     ) -> bool {
         match &self.cached_fvs {
-            Some((cached_map, fvs)) if cached_map.as_inner().ptr_eq(map.as_inner()) => {
-                fvs.contains(name)
-            }
+            Some((cached_map, fvs)) if cached_map.ptr_eq(map) => fvs.contains(name),
             _ => map.values().any(|replacement| match replacement {
                 Replacement::TypeSubst(_, fvs) => fvs.get_forced(cx).contains(name),
                 Replacement::AlphaRename(_) => false,
@@ -653,27 +783,23 @@ impl Substituter {
     fn avoid_capture(
         &mut self,
         cx: &mut Context<'_>,
-        map: FlowOrdMap<SubstName, Replacement>,
+        map: ReplacementMap,
         name: SubstName,
-    ) -> (SubstName, FlowOrdMap<SubstName, Replacement>) {
+    ) -> (SubstName, ReplacementMap) {
         if self.name_in_fvs_of_map(cx, &map, &name) {
             let fvs = self.get_fvs_of_map(cx, &map);
             let mut used_names = fvs.dupe();
             used_names.extend(map.keys().map(Dupe::dupe));
             let new_name_val = alpha_rename::subst_name(&name, &used_names);
-            let mut new_map = map;
-            new_map.insert(name, Replacement::AlphaRename(new_name_val.dupe()));
+            let new_map = map.insert(name, Replacement::AlphaRename(new_name_val.dupe()));
             self.cached_fvs = Some((new_map.dupe(), fvs));
             (new_name_val, new_map)
         } else if map.contains_key(&name) {
             let cached_fvs = match &self.cached_fvs {
-                Some((cached_map, fvs)) if cached_map.as_inner().ptr_eq(map.as_inner()) => {
-                    Some(fvs.dupe())
-                }
+                Some((cached_map, fvs)) if cached_map.ptr_eq(&map) => Some(fvs.dupe()),
                 _ => None,
             };
-            let mut new_map = map;
-            new_map.remove(&name);
+            let new_map = map.remove(&name);
             if let Some(fvs) = cached_fvs {
                 self.cached_fvs = Some((new_map.dupe(), fvs));
             }
@@ -687,8 +813,8 @@ impl Substituter {
         &mut self,
         cx: &mut Context<'_>,
         name: &Option<SubstName>,
-        map: FlowOrdMap<SubstName, Replacement>,
-    ) -> (Option<SubstName>, FlowOrdMap<SubstName, Replacement>) {
+        map: ReplacementMap,
+    ) -> (Option<SubstName>, ReplacementMap) {
         match name {
             None => (None, map),
             Some(name) => {
@@ -835,61 +961,103 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                     }),
                 ) = def_t.deref()
                 {
-                    let prev_change_id = self.change_id;
-                    self.change_id = false;
-                    self.poly_depth += 1;
-                    let mut xs_new: Option<Vec<TypeParam>> = None;
-                    let mut current_map = map.dupe();
-                    let mut changed = false;
+                    let memoize = !placeholder_no_infer && self.cached_fvs.is_none();
+                    let key = def_t.as_ptr() as usize;
+                    let has_targs = self.obj_reachable_targs.is_some();
+                    if memoize
+                        && let Some(entry) = self.poly_memo.get(&key)
+                        && entry.map.ptr_eq(map)
+                        && entry.force == *force
+                        && entry.purpose == *purpose
+                        && opt_use_op_ptr_eq(&entry.use_op, use_op)
+                        && entry.has_targs == has_targs
+                    {
+                        if let Some(targs) = &mut self.obj_reachable_targs {
+                            targs.extend(entry.reachable_targs.iter().map(|(t, p)| (t.dupe(), *p)));
+                        }
+                        self.change_id |= entry.change_id;
+                        if entry.result.ptr_eq(def_t) {
+                            t.dupe()
+                        } else {
+                            Type::new(TypeInner::DefT(reason.dupe(), entry.result.dupe()))
+                        }
+                    } else {
+                        let prev_change_id = self.change_id;
+                        self.change_id = false;
+                        self.poly_depth += 1;
+                        let outer_targs = if memoize && has_targs {
+                            self.obj_reachable_targs.replace(Vec::new())
+                        } else {
+                            None
+                        };
+                        let mut xs_new: Option<Vec<TypeParam>> = None;
+                        let mut current_map = map.dupe();
+                        let mut changed = false;
 
-                    for (i, typeparam) in xs.iter().enumerate() {
-                        let bound = self.type_(
-                            cx,
-                            &(
-                                current_map.dupe(),
-                                *force,
-                                *placeholder_no_infer,
-                                *purpose,
-                                use_op.dupe(),
-                            ),
-                            typeparam.bound.dupe(),
-                        );
-                        let default = match &typeparam.default {
-                            None => None,
-                            Some(default) => {
-                                let default_prime = self.type_(
-                                    cx,
-                                    &(
-                                        current_map.dupe(),
-                                        *force,
-                                        *placeholder_no_infer,
-                                        *purpose,
-                                        use_op.dupe(),
-                                    ),
-                                    default.dupe(),
-                                );
-                                if default.ptr_eq(&default_prime) {
-                                    typeparam.default.dupe()
-                                } else {
-                                    Some(default_prime)
+                        for (i, typeparam) in xs.iter().enumerate() {
+                            let bound = self.type_(
+                                cx,
+                                &(
+                                    current_map.dupe(),
+                                    *force,
+                                    *placeholder_no_infer,
+                                    *purpose,
+                                    use_op.dupe(),
+                                ),
+                                typeparam.bound.dupe(),
+                            );
+                            let default = match &typeparam.default {
+                                None => None,
+                                Some(default) => {
+                                    let default_prime = self.type_(
+                                        cx,
+                                        &(
+                                            current_map.dupe(),
+                                            *force,
+                                            *placeholder_no_infer,
+                                            *purpose,
+                                            use_op.dupe(),
+                                        ),
+                                        default.dupe(),
+                                    );
+                                    if default.ptr_eq(&default_prime) {
+                                        typeparam.default.dupe()
+                                    } else {
+                                        Some(default_prime)
+                                    }
                                 }
-                            }
-                        };
-                        let (name, new_map) =
-                            self.avoid_capture(cx, current_map, typeparam.name.dupe());
-                        current_map = new_map;
-                        let bound_changed = !typeparam.bound.ptr_eq(&bound);
-                        let name_changed = name != typeparam.name;
-                        let default_changed = match (&typeparam.default, &default) {
-                            (None, None) => false,
-                            (Some(a), Some(b)) => !a.ptr_eq(b),
-                            _ => true,
-                        };
-                        changed = changed || bound_changed || default_changed;
-                        let tparam_changed = name_changed || bound_changed || default_changed;
-                        if let Some(xs_new) = xs_new.as_mut() {
-                            if tparam_changed {
-                                xs_new.push(TypeParam::new(TypeParamInner {
+                            };
+                            let (name, new_map) =
+                                self.avoid_capture(cx, current_map, typeparam.name.dupe());
+                            current_map = new_map;
+                            let bound_changed = !typeparam.bound.ptr_eq(&bound);
+                            let name_changed = name != typeparam.name;
+                            let default_changed = match (&typeparam.default, &default) {
+                                (None, None) => false,
+                                (Some(a), Some(b)) => !a.ptr_eq(b),
+                                _ => true,
+                            };
+                            changed = changed || bound_changed || default_changed;
+                            let tparam_changed = name_changed || bound_changed || default_changed;
+                            if let Some(xs_new) = xs_new.as_mut() {
+                                if tparam_changed {
+                                    xs_new.push(TypeParam::new(TypeParamInner {
+                                        reason: typeparam.reason.dupe(),
+                                        name,
+                                        bound,
+                                        polarity: typeparam.polarity,
+                                        default,
+                                        is_this: typeparam.is_this,
+                                        is_const: typeparam.is_const,
+                                        recursive: typeparam.recursive,
+                                    }));
+                                } else {
+                                    xs_new.push(typeparam.dupe());
+                                }
+                            } else if tparam_changed {
+                                let mut new_xs = Vec::with_capacity(xs.len());
+                                new_xs.extend(xs[..i].iter().map(Dupe::dupe));
+                                new_xs.push(TypeParam::new(TypeParamInner {
                                     reason: typeparam.reason.dupe(),
                                     name,
                                     bound,
@@ -899,42 +1067,37 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                                     is_const: typeparam.is_const,
                                     recursive: typeparam.recursive,
                                 }));
-                            } else {
-                                xs_new.push(typeparam.dupe());
+                                xs_new = Some(new_xs);
                             }
-                        } else if tparam_changed {
-                            let mut new_xs = Vec::with_capacity(xs.len());
-                            new_xs.extend(xs[..i].iter().map(Dupe::dupe));
-                            new_xs.push(TypeParam::new(TypeParamInner {
-                                reason: typeparam.reason.dupe(),
-                                name,
-                                bound,
-                                polarity: typeparam.polarity,
-                                default,
-                                is_this: typeparam.is_this,
-                                is_const: typeparam.is_const,
-                                recursive: typeparam.recursive,
-                            }));
-                            xs_new = Some(new_xs);
                         }
-                    }
 
-                    let inner_prime = self.type_(
-                        cx,
-                        &(current_map, false, *placeholder_no_infer, *purpose, None),
-                        inner.dupe(),
-                    );
-                    self.poly_depth -= 1;
-                    let changed = changed || !inner.ptr_eq(&inner_prime);
-                    let new_id = if self.change_id {
-                        poly::Id::generate_id()
-                    } else {
-                        poly_id.dupe()
-                    };
-                    self.change_id = prev_change_id || self.change_id;
-                    if changed {
-                        Type::new(TypeInner::DefT(
-                            reason.dupe(),
+                        let inner_prime = self.type_(
+                            cx,
+                            &(current_map, false, *placeholder_no_infer, *purpose, None),
+                            inner.dupe(),
+                        );
+                        self.poly_depth -= 1;
+                        let changed = changed || !inner.ptr_eq(&inner_prime);
+                        let poly_change_id = self.change_id;
+                        let new_id = if poly_change_id {
+                            poly::Id::generate_id()
+                        } else {
+                            poly_id.dupe()
+                        };
+                        self.change_id = prev_change_id || poly_change_id;
+                        let poly_targs = match outer_targs {
+                            Some(mut outer) => {
+                                let collected = self
+                                    .obj_reachable_targs
+                                    .take()
+                                    .expect("reachable targs present");
+                                outer.extend(collected.iter().map(|(t, p)| (t.dupe(), *p)));
+                                self.obj_reachable_targs = Some(outer);
+                                collected
+                            }
+                            None => Vec::new(),
+                        };
+                        let new_def_t = if changed {
                             DefT::new(DefTInner::PolyT(Box::new(PolyTData {
                                 kind: *poly_kind,
                                 tparams_loc: tparams_loc.dupe(),
@@ -942,10 +1105,31 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                                 t_out: inner_prime,
                                 id: new_id,
                                 strictness_kind: *strictness_kind,
-                            }))),
-                        ))
-                    } else {
-                        t.dupe()
+                            })))
+                        } else {
+                            def_t.dupe()
+                        };
+                        if memoize && self.cached_fvs.is_none() {
+                            self.poly_memo.insert(
+                                key,
+                                PolyMemoEntry {
+                                    _orig: def_t.dupe(),
+                                    map: map.dupe(),
+                                    force: *force,
+                                    purpose: *purpose,
+                                    use_op: use_op.dupe(),
+                                    has_targs,
+                                    result: new_def_t.dupe(),
+                                    change_id: poly_change_id,
+                                    reachable_targs: poly_targs,
+                                },
+                            );
+                        }
+                        if changed {
+                            Type::new(TypeInner::DefT(reason.dupe(), new_def_t))
+                        } else {
+                            t.dupe()
+                        }
                     }
                 } else {
                     type_mapper::type_default(self, cx, map_cx, t.dupe())
@@ -1150,7 +1334,7 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
         let key = Rc::as_ptr(&t) as usize;
         if memoize
             && let Some((_, memo_map, t_prime, change_id)) = self.obj_memo.get(&key)
-            && memo_map.as_inner().ptr_eq(map.as_inner())
+            && memo_map.ptr_eq(map)
         {
             let (t_prime, change_id) = (t_prime.dupe(), *change_id);
             if let Some(targs) = &mut self.obj_reachable_targs {
@@ -1399,23 +1583,60 @@ pub fn subst<'cx>(
         return t;
     }
 
-    let replacement_map: FlowOrdMap<SubstName, Replacement> = map
-        .iter()
-        .map(|(k, v)| {
-            let v = v.dupe();
-            let v_c = v.dupe();
-            (
-                k.dupe(),
-                Replacement::TypeSubst(
-                    v,
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        free_var_finder(cx, None, &v_c)
-                    })),
-                ),
-            )
-        })
-        .collect();
+    let replacement_map = ReplacementMap::from_ord_map(map);
+    let mut substituter = Substituter::new();
+    substituter.type_(
+        cx,
+        &(
+            replacement_map,
+            force,
+            placeholder_no_infer,
+            purpose,
+            use_op,
+        ),
+        t,
+    )
+}
 
+pub fn subst_entries<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: Option<UseOp>,
+    force: bool,
+    placeholder_no_infer: bool,
+    purpose: Purpose,
+    entries: &[(SubstName, Type)],
+    t: Type,
+) -> Type {
+    if entries.is_empty() {
+        return t;
+    }
+
+    let replacement_map = ReplacementMap::from_entries(entries);
+    let mut substituter = Substituter::new();
+    substituter.type_(
+        cx,
+        &(
+            replacement_map,
+            force,
+            placeholder_no_infer,
+            purpose,
+            use_op,
+        ),
+        t,
+    )
+}
+
+pub fn subst_single<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: Option<UseOp>,
+    force: bool,
+    placeholder_no_infer: bool,
+    purpose: Purpose,
+    name: SubstName,
+    replacement: Type,
+    t: Type,
+) -> Type {
+    let replacement_map = ReplacementMap::single(name, replacement);
     let mut substituter = Substituter::new();
     substituter.type_(
         cx,
@@ -1431,7 +1652,7 @@ pub fn subst<'cx>(
 }
 
 /// Instantiates `t_out`, the body of the polymorphic type `id`, for a type application written
-/// with `strictness_kind` that applies it to the type arguments in `map`.
+/// with `strictness_kind` that applies it to the type arguments in `entries`.
 ///
 /// A type application is an operation, like a spread or an intersection: the types it produces
 /// join the strictness of its inputs, the type alias and the code that writes the application. So
@@ -1442,7 +1663,7 @@ pub fn subst_type_app<'cx>(
     cx: &mut Context<'cx>,
     use_op: Option<UseOp>,
     placeholder_no_infer: bool,
-    map: &FlowOrdMap<SubstName, Type>,
+    entries: &[(SubstName, Type)],
     id: &poly::Id,
     t_out: Type,
     strictness_kind: TypeStrictnessKind,
@@ -1453,13 +1674,13 @@ pub fn subst_type_app<'cx>(
     } else {
         t_out
     };
-    subst(
+    subst_entries(
         cx,
         use_op,
         true,
         placeholder_no_infer,
         Purpose::Normal,
-        map,
+        entries,
         t_out,
     )
 }
@@ -1713,23 +1934,7 @@ pub fn subst_destructor<'cx>(
         return destructor;
     }
 
-    let replacement_map: FlowOrdMap<SubstName, Replacement> = map
-        .iter()
-        .map(|(k, v)| {
-            let v = v.dupe();
-            let v_c = v.dupe();
-            (
-                k.dupe(),
-                Replacement::TypeSubst(
-                    v,
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        free_var_finder(cx, None, &v_c)
-                    })),
-                ),
-            )
-        })
-        .collect();
-
+    let replacement_map = ReplacementMap::from_ord_map(map);
     let mut substituter = Substituter::new();
     substituter.destructor(
         cx,
@@ -1773,7 +1978,7 @@ pub fn rename_infer_tparams_apart<'cx>(
     let mut used_names = fvs.dupe();
     used_names.insert(distributive_tparam_name.dupe());
     used_names.extend(c.infer_tparams.iter().map(|tp| tp.name.dupe()));
-    let mut map = FlowOrdMap::new();
+    let mut map = ReplacementMap::empty();
     let mut substituter = Substituter::new();
     let mut infer_tparams = Vec::with_capacity(c.infer_tparams.len());
     for tp in c.infer_tparams.iter() {
@@ -1785,7 +1990,7 @@ pub fn rename_infer_tparams_apart<'cx>(
         let name = if fvs.contains(&tp.name) {
             let name = alpha_rename::subst_name(&tp.name, &used_names);
             used_names.insert(name.dupe());
-            map.insert(tp.name.dupe(), Replacement::AlphaRename(name.dupe()));
+            map = map.insert(tp.name.dupe(), Replacement::AlphaRename(name.dupe()));
             name
         } else {
             tp.name.dupe()
@@ -1820,23 +2025,7 @@ pub fn subst_instance_type<'cx>(
         return instance.dupe();
     }
 
-    let replacement_map: FlowOrdMap<SubstName, Replacement> = map
-        .iter()
-        .map(|(k, v)| {
-            let v = v.dupe();
-            let v_c = v.dupe();
-            (
-                k.dupe(),
-                Replacement::TypeSubst(
-                    v,
-                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        free_var_finder(cx, None, &v_c)
-                    })),
-                ),
-            )
-        })
-        .collect();
-
+    let replacement_map = ReplacementMap::from_ord_map(map);
     let mut substituter = Substituter::new();
     substituter.instance_type(
         cx,

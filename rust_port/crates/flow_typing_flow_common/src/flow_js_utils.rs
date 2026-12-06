@@ -4721,7 +4721,6 @@ pub trait InstantiationHelper {
 }
 
 pub mod instantiation_kit {
-    use std::collections::VecDeque;
     use std::rc::Rc;
     use std::sync::Arc;
 
@@ -4730,7 +4729,6 @@ pub mod instantiation_kit {
     use flow_aloc::ALoc;
     use flow_common::reason::Reason;
     use flow_common::subst_name::SubstName;
-    use flow_data_structure_wrapper::ord_map::FlowOrdMap;
     use flow_typing_context::Context;
     use flow_typing_errors::error_message::ETooFewTypeArgsData;
     use flow_typing_errors::error_message::ETooManyTypeArgsData;
@@ -4749,7 +4747,7 @@ pub mod instantiation_kit {
     use super::add_output_with_env;
     use super::poly_minimum_arity;
     use crate::type_subst::Purpose;
-    use crate::type_subst::subst;
+    use crate::type_subst::subst_entries;
     use crate::type_subst::subst_type_app;
     use crate::type_subst::type_app_join;
 
@@ -4811,7 +4809,7 @@ pub mod instantiation_kit {
                 t,
                 strictness_kind,
             ),
-            TypeArgCheck::Bounds | TypeArgCheck::Subtype | TypeArgCheck::Unify => subst(
+            TypeArgCheck::Bounds | TypeArgCheck::Subtype | TypeArgCheck::Unify => subst_entries(
                 cx,
                 Some(use_op),
                 true,
@@ -4900,43 +4898,47 @@ pub mod instantiation_kit {
         reason_op: &Reason,
         xs: &Vec1<TypeParam>,
         ts: Vec<Type>,
-    ) -> (FlowOrdMap<SubstName, Type>, Vec<(Type, SubstName)>) {
+    ) -> (Vec<(SubstName, Type)>, Vec<(Type, SubstName)>) {
         use flow_typing_type::type_::AnySource;
 
-        let mut map: FlowOrdMap<SubstName, Type> = FlowOrdMap::default();
-        let mut remaining_ts = VecDeque::from(ts);
-        let mut all_ts: Vec<(Type, SubstName)> = Vec::new();
+        let mut map: Vec<(SubstName, Type)> = Vec::with_capacity(xs.len());
+        let mut remaining_ts = ts.into_iter();
+        let mut all_ts: Vec<(Type, SubstName)> = Vec::with_capacity(xs.len());
 
         for typeparam in xs.iter() {
-            let (t_val, new_all_ts_entry) =
-                match (typeparam.default.as_ref(), remaining_ts.pop_front()) {
-                    (Some(default), None) => {
-                        // fewer arguments than params and we have a default
-                        let substituted = subst(
-                            cx,
-                            Some(use_op.dupe()),
-                            true,
-                            false,
-                            Purpose::Normal,
-                            &map,
-                            default.dupe(),
-                        );
-                        (substituted, Some((default.dupe(), typeparam.name.dupe())))
-                    }
-                    (None, None) => {
-                        // fewer arguments than params but no default
-                        let any_t =
-                            Type::new(TypeInner::AnyT(reason_op.dupe(), AnySource::AnyError(None)));
-                        (any_t, None)
-                    }
-                    (_, Some(t_arg)) => (t_arg.dupe(), Some((t_arg, typeparam.name.dupe()))),
-                };
+            let (t_val, new_all_ts_entry) = match (typeparam.default.as_ref(), remaining_ts.next())
+            {
+                (Some(default), None) => {
+                    // fewer arguments than params and we have a default
+                    let substituted = subst_entries(
+                        cx,
+                        Some(use_op.dupe()),
+                        true,
+                        false,
+                        Purpose::Normal,
+                        &map,
+                        default.dupe(),
+                    );
+                    (substituted, Some((default.dupe(), typeparam.name.dupe())))
+                }
+                (None, None) => {
+                    // fewer arguments than params but no default
+                    let any_t =
+                        Type::new(TypeInner::AnyT(reason_op.dupe(), AnySource::AnyError(None)));
+                    (any_t, None)
+                }
+                (_, Some(t_arg)) => (t_arg.dupe(), Some((t_arg, typeparam.name.dupe()))),
+            };
 
             if let Some(entry) = new_all_ts_entry {
                 all_ts.push(entry);
             }
 
-            map.insert(typeparam.name.dupe(), t_val);
+            if let Some((_, slot)) = map.iter_mut().find(|(k, _)| k == &typeparam.name) {
+                *slot = t_val;
+            } else {
+                map.push((typeparam.name.dupe(), t_val));
+            }
         }
 
         (map, all_ts)
@@ -4949,7 +4951,7 @@ pub mod instantiation_kit {
         use_op: &UseOp,
         check: &TypeArgCheck,
         xs: &Vec1<TypeParam>,
-        map: &FlowOrdMap<SubstName, Type>,
+        map: &[(SubstName, Type)],
     ) -> Result<(), FlowJsException> {
         use flow_typing_type::type_::VirtualFrameUseOp;
 
@@ -4963,16 +4965,17 @@ pub mod instantiation_kit {
         }
         for typeparam in xs.iter() {
             let t_val = map
-                .get(&typeparam.name)
-                .expect("every type parameter should have a type argument")
-                .dupe();
+                .iter()
+                .find(|(k, _)| k == &typeparam.name)
+                .map(|(_, v)| v.dupe())
+                .expect("every type parameter should have a type argument");
             let frame = UseOp::Frame(
                 Arc::new(VirtualFrameUseOp::TypeParamBound {
                     name: typeparam.name.dupe(),
                 }),
                 Arc::new(use_op.dupe()),
             );
-            let bound_subst = subst(
+            let bound_subst = subst_entries(
                 cx,
                 Some(use_op.dupe()),
                 true,
@@ -5122,45 +5125,44 @@ pub mod instantiation_kit {
     }
 }
 
+pub fn mk_distributive_tparam_replacement<'cx>(cx: &mut Context<'cx>, distributed_t: Type) -> Type {
+    use flow_typing_type::type_util::reason_of_t;
+    use tvar_visitors::has_unresolved_tvars;
+
+    use crate::type_subst::free_var_finder;
+
+    if type_util::is_atomic_leaf_type(&distributed_t) {
+        flow_typing_tvar::mk_fully_resolved(cx, reason_of_t(&distributed_t).dupe(), distributed_t)
+    } else if type_util::constraint_node_id(&distributed_t).is_some()
+        || !free_var_finder(cx, None, &distributed_t).is_empty()
+        || has_unresolved_tvars(cx, &distributed_t)
+    {
+        distributed_t
+    } else {
+        flow_typing_tvar::mk_fully_resolved(cx, reason_of_t(&distributed_t).dupe(), distributed_t)
+    }
+}
+
 pub fn mk_distributive_tparam_subst_fn<'cx>(
     cx: &mut Context<'cx>,
     use_op: Option<UseOp>,
     name: flow_common::subst_name::SubstName,
     distributed_t: Type,
 ) -> impl Fn(&mut Context<'_>, Type) -> Type + use<> {
-    use flow_data_structure_wrapper::ord_map::FlowOrdMap;
-    use flow_typing_type::type_util::reason_of_t;
-    use tvar_visitors::has_unresolved_tvars;
-
     use crate::type_subst::Purpose;
-    use crate::type_subst::free_var_finder;
-    use crate::type_subst::subst;
+    use crate::type_subst::subst_single;
 
-    let distributed_t = match distributed_t.deref() {
-        _ if type_util::constraint_node_id(&distributed_t).is_some() => distributed_t.dupe(),
-        _ if !free_var_finder(cx, None, &distributed_t).is_empty()
-            || has_unresolved_tvars(cx, &distributed_t) =>
-        {
-            distributed_t.dupe()
-        }
-        _ => flow_typing_tvar::mk_fully_resolved(
-            cx,
-            reason_of_t(&distributed_t).dupe(),
-            distributed_t.dupe(),
-        ),
-    };
-
-    let subst_map: FlowOrdMap<flow_common::subst_name::SubstName, Type> =
-        std::iter::once((name, distributed_t)).collect();
+    let distributed_t = mk_distributive_tparam_replacement(cx, distributed_t);
 
     move |cx: &mut Context<'_>, t: Type| -> Type {
-        subst(
+        subst_single(
             cx,
             use_op.dupe(),
             true,
             false,
             Purpose::Normal,
-            &subst_map,
+            name.dupe(),
+            distributed_t.dupe(),
             t,
         )
     }

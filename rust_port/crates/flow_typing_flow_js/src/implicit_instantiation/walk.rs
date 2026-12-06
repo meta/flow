@@ -6154,15 +6154,18 @@ impl<'e> Walker<'e> {
         // use of the application, as in subtyping, and its strictness, as in
         // `instantiation_kit::mk_typeapp_of_poly_with_env`. A class is nominal.
         let body = match strictness_kind {
-            Some(strictness_kind) => type_subst::subst_type_app(
-                cx,
-                use_op,
-                true,
-                &map,
-                &p.id,
-                p.t_out.dupe(),
-                strictness_kind,
-            ),
+            Some(strictness_kind) => {
+                let entries: Vec<_> = map.iter().map(|(k, v)| (k.dupe(), v.dupe())).collect();
+                type_subst::subst_type_app(
+                    cx,
+                    use_op,
+                    true,
+                    &entries,
+                    &p.id,
+                    p.t_out.dupe(),
+                    strictness_kind,
+                )
+            }
             None => subst_markers_with_use_op(cx, use_op, &map, &p.t_out),
         };
         let body = self.resolve(cx, &body);
