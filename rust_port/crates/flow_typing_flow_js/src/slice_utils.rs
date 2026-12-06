@@ -487,6 +487,67 @@ pub fn object_slice<'cx>(
     }
 }
 
+/// Key sub-domain check for ObjectKit slices.
+pub(crate) fn slice_key_sub(a: &Type, b: &Type) -> bool {
+    let Ok(ok) = flow_js_utils::indexer_key_subtype::<std::convert::Infallible>(a, b, |x, y| {
+        Ok(flow_js_utils::annot_key_subtype(x, y))
+    });
+    ok
+}
+
+pub(crate) fn slice_keys_overlap(k1: &Type, k2: &Type) -> bool {
+    let Ok(ok) =
+        flow_js_utils::indexer_keys_may_overlap::<std::convert::Infallible>(k1, k2, |x, y| {
+            Ok(flow_js_utils::annot_key_subtype(x, y))
+        });
+    ok
+}
+
+pub(crate) fn matching_dicts_for_name<'a>(
+    r: &Reason,
+    key: &Name,
+    dicts: &'a [DictType],
+) -> Vec<&'a DictType> {
+    let key_t = flow_js_utils::type_of_key_name(key.dupe(), r);
+    let mut matching: Vec<&DictType> = dicts
+        .iter()
+        .filter(|d| flow_js_utils::annot_key_subtype(&key_t, &d.key))
+        .collect();
+    if matching.is_empty() {
+        // Fall back to conservative overlap so unresolved key wrappers (`OpenT`/`AnnotT`/`EvalT`)
+        // are not dropped while genuinely disjoint indexers (e.g. `[number]` for `"foo"`) are still
+        // skipped.
+        matching = dicts
+            .iter()
+            .filter(|d| slice_keys_overlap(&key_t, &d.key))
+            .collect();
+    }
+    let Ok(specific) =
+        flow_js_utils::most_specific_dicts::<std::convert::Infallible>(matching, |a, b| {
+            Ok(flow_js_utils::annot_key_subtype(a, b))
+        });
+    specific
+}
+
+/// Whether `ds1[i]` and `ds2[j]` overlap without either side being shadowed on the other's key
+/// by a strictly more specific sibling indexer.
+fn dicts_interact(ds1: &[DictType], i: usize, ds2: &[DictType], j: usize) -> bool {
+    let (k1, k2) = (&ds1[i].key, &ds2[j].key);
+    if !slice_keys_overlap(k1, k2) {
+        return false;
+    }
+    let shadowed = |ds: &[DictType], idx: usize, target: &Type| {
+        let dk = &ds[idx].key;
+        ds.iter().enumerate().any(|(other_idx, other)| {
+            other_idx != idx
+                && slice_key_sub(&other.key, dk)
+                && !slice_key_sub(dk, &other.key)
+                && slice_key_sub(target, &other.key)
+        })
+    };
+    !shadowed(ds1, i, k2) && !shadowed(ds2, j, k1)
+}
+
 // Treat dictionaries as optional, own properties. Dictionary reads should
 // be exact. TODO: Forbid writes to indexers through the photo chain.
 // Property accesses which read from dictionaries normally result in a
@@ -494,19 +555,43 @@ pub fn object_slice<'cx>(
 // example, `p` in `{...{|p:T|},...{[]:U}` should `T|U`, not `U`.
 pub fn get_prop<'a>(
     r: &Reason,
+    key: &Name,
     p: Option<&'a Property>,
-    dict: Option<&DictType>,
+    dicts: &[DictType],
 ) -> Option<Cow<'a, Property>> {
-    match (p, dict) {
+    match (p, dicts) {
         (Some(p), _) => Some(Cow::Borrowed(p)),
-        (None, Some(d)) => Some(Cow::Owned(mk_slice_prop(
+        (None, []) => None,
+        (None, [d]) => Some(Cow::Owned(mk_slice_prop(
             Some(type_util::loc_of_t(&d.key).dupe()),
             read_dict(r, d),
             Polarity::Neutral,
             false,
             true,
         ))),
-        (None, None) => None,
+        (None, dicts) => {
+            let specific = matching_dicts_for_name(r, key, dicts);
+            let first = *specific.first()?;
+            let value = match specific.as_slice() {
+                [d] => read_dict(r, d),
+                [d0, d1, rest @ ..] => Type::new(TypeInner::IntersectionT(
+                    r.dupe(),
+                    inter_rep::make(
+                        read_dict(r, d0),
+                        read_dict(r, d1),
+                        rest.iter().map(|d| read_dict(r, d)).collect(),
+                    ),
+                )),
+                [] => return None,
+            };
+            Some(Cow::Owned(mk_slice_prop(
+                Some(type_util::loc_of_t(&first.key).dupe()),
+                value,
+                Polarity::Neutral,
+                false,
+                true,
+            )))
+        }
     }
 }
 
@@ -569,12 +654,7 @@ where
 }
 
 fn spread2<'cx>(
-    dict_check: &dyn Fn(
-        &mut Context<'cx>,
-        UseOp,
-        &DictType,
-        &DictType,
-    ) -> Result<(), FlowJsException>,
+    subt_check: &dyn Fn(&mut Context<'cx>, UseOp, &Type, &Type) -> Result<(), FlowJsException>,
     cx: &mut Context<'cx>,
     use_op: &UseOp,
     reason: &Reason,
@@ -617,17 +697,33 @@ fn spread2<'cx>(
     let exact2 = obj_type::is_exact(&flags2.obj_kind);
     let allow_inexact1 = allow_inexact || strictness_kind1.is_typescript_loose();
     let allow_inexact2 = allow_inexact || strictness_kind2.is_typescript_loose();
-    let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
-    let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
-    let dict = match (dict1, dict2) {
-        (None, Some(d2)) if *inline2 => Ok(Some(d2.clone())),
-        (None, Some(d2)) if props1.is_empty() && exact1 => Ok(Some(d2.clone())),
-        (Some(d1), Some(d2)) if props1.is_empty() => {
-            dict_check(cx, use_op.dupe(), d1, d2)?;
+    let dicts1 = obj_type::get_dicts(&flags1.obj_kind);
+    let dicts2 = obj_type::get_dicts(&flags2.obj_kind);
+    let dicts = match (dicts1, dicts2) {
+        ([], []) => Ok(vec![]),
+        ([], ds2) if *inline2 => Ok(ds2.to_vec()),
+        ([], ds2) if props1.is_empty() && exact1 => Ok(ds2.to_vec()),
+        ([d1], [d2]) if props1.is_empty() => {
+            subt_check(cx, use_op.dupe(), &d2.key, &d1.key)?;
+            subt_check(cx, use_op.dupe(), &d2.value, &d1.value)?;
             // We take dict1 because we want to use the key from d1
-            Ok(Some(d1.clone()))
+            Ok(vec![d1.dupe()])
         }
-        (_, Some(d2)) => Err(Box::new(ErrorMessage::ECannotSpreadIndexerOnRight(
+        (ds1, ds2) if !ds1.is_empty() && !ds2.is_empty() && props1.is_empty() => {
+            let union_lkeys = flow_js_utils::union_of_dict_keys(r1.dupe(), ds1);
+            for (d2_idx, d2) in ds2.iter().enumerate() {
+                if !slice_key_sub(&d2.key, &union_lkeys) {
+                    subt_check(cx, use_op.dupe(), &d2.key, &union_lkeys)?;
+                }
+                for (d1_idx, d1) in ds1.iter().enumerate() {
+                    if dicts_interact(ds1, d1_idx, ds2, d2_idx) {
+                        subt_check(cx, use_op.dupe(), &d2.value, &d1.value)?;
+                    }
+                }
+            }
+            Ok(ds1.to_vec())
+        }
+        (_, [d2, ..]) => Err(Box::new(ErrorMessage::ECannotSpreadIndexerOnRight(
             Box::new(ECannotSpreadIndexerOnRightData {
                 spread_loc: reason.loc().dupe(),
                 object: flow_js_utils::type_reference_with_reason_for_error(
@@ -639,7 +735,7 @@ fn spread2<'cx>(
                 use_op: use_op.dupe(),
             }),
         ))),
-        (Some(d1), _) if !(exact2 || *inline2 || allow_inexact) => Err(Box::new(
+        ([d1, ..], []) if !(exact2 || *inline2 || allow_inexact) => Err(Box::new(
             ErrorMessage::EInexactMayOverwriteIndexer(Box::new(EInexactMayOverwriteIndexerData {
                 spread_loc: reason.loc().dupe(),
                 key_loc: type_util::ref_loc_of_t(&d1.key).dupe(),
@@ -653,9 +749,9 @@ fn spread2<'cx>(
                 use_op: use_op.dupe(),
             })),
         )),
-        (d1, _) => Ok(d1.cloned()),
+        (ds1, []) => Ok(ds1.to_vec()),
     };
-    let dict = dict.map_err(|e| FlowJsException::Speculative(SpeculativeError(e)))?;
+    let dicts = dicts.map_err(|e| FlowJsException::Speculative(SpeculativeError(e)))?;
     let union = |t1: Type, t2: Type| -> Type {
         Type::new(TypeInner::UnionT(
             reason.dupe(),
@@ -780,16 +876,14 @@ fn spread2<'cx>(
         }
         Ok(result.into())
     };
-    let obj_kind = match &dict {
-        Some(d) => ObjKind::indexed(d.dupe()),
-        None => {
-            if obj_type::is_exact(&flags1.obj_kind) && obj_type::is_exact(&flags2.obj_kind) {
-                ObjKind::Exact
-            } else {
-                ObjKind::Inexact
-            }
-        }
-    };
+    let obj_kind = obj_type::obj_kind_from_dicts(
+        dicts,
+        if obj_type::is_exact(&flags1.obj_kind) && obj_type::is_exact(&flags2.obj_kind) {
+            ObjKind::Exact
+        } else {
+            ObjKind::Inexact
+        },
+    );
     let exact_object_type = matches!(obj_kind, ObjKind::Inexact)
         && (exact1 || *exact_object_type1)
         && (exact2 || *exact_object_type2);
@@ -837,12 +931,7 @@ fn spread2<'cx>(
 }
 
 pub fn spread<'cx>(
-    dict_check: &dyn Fn(
-        &mut Context<'cx>,
-        UseOp,
-        &DictType,
-        &DictType,
-    ) -> Result<(), FlowJsException>,
+    subt_check: &dyn Fn(&mut Context<'cx>, UseOp, &Type, &Type) -> Result<(), FlowJsException>,
     cx: &mut Context<'cx>,
     use_op: &UseOp,
     reason: &Reason,
@@ -902,7 +991,7 @@ pub fn spread<'cx>(
         let mut rest = xs.dupe();
         rest.drop_first();
         merge_result(
-            |a, b| spread2(dict_check, cx, use_op, reason, allow_inexact, literal, a, b),
+            |a, b| spread2(subt_check, cx, use_op, reason, allow_inexact, literal, a, b),
             resolved_of_acc_element,
             x,
             (x1, rest),
@@ -1024,12 +1113,7 @@ pub fn spread_mk_object<'cx>(
 }
 
 pub fn object_spread<'cx, A>(
-    dict_check: &dyn Fn(
-        &mut Context<'cx>,
-        UseOp,
-        &DictType,
-        &DictType,
-    ) -> Result<(), FlowJsException>,
+    subt_check: &dyn Fn(&mut Context<'cx>, UseOp, &Type, &Type) -> Result<(), FlowJsException>,
     add_output: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
@@ -1053,7 +1137,7 @@ pub fn object_spread<'cx, A>(
     x: Vec1<object::Slice>,
 ) -> Result<A, FlowJsException> {
     object_spread_with_env::<A>(
-        dict_check,
+        subt_check,
         add_output,
         return_,
         recurse,
@@ -1068,12 +1152,7 @@ pub fn object_spread<'cx, A>(
 }
 
 pub fn object_spread_with_env<'cx, A>(
-    dict_check: &dyn Fn(
-        &mut Context<'cx>,
-        UseOp,
-        &DictType,
-        &DictType,
-    ) -> Result<(), FlowJsException>,
+    subt_check: &dyn Fn(&mut Context<'cx>, UseOp, &Type, &Type) -> Result<(), FlowJsException>,
     add_output: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
@@ -1210,7 +1289,7 @@ pub fn object_spread_with_env<'cx, A>(
     }
 
     let t = match spread(
-        dict_check,
+        subt_check,
         cx,
         &use_op,
         &reason,
@@ -1464,12 +1543,12 @@ pub fn object_rest_with_env<'cx, A>(
                     exact_object_type: _,
                 }: &object::Slice|
      -> Result<Type, FlowJsException> {
-        let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
-        let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
+        let dicts1 = obj_type::get_dicts(&flags1.obj_kind);
+        let dicts2 = obj_type::get_dicts(&flags2.obj_kind);
         let mut props = properties::PropertiesMap::new();
         for (k, p1, p2) in props1.iter_union(props2) {
-            let gp1 = get_prop(r1, p1, dict1);
-            let gp2 = get_prop(r2, p2, dict2);
+            let gp1 = get_prop(r1, k, p1, dicts1);
+            let gp2 = get_prop(r2, k, p2, dicts2);
             let gp1 = gp1.as_deref();
             let gp2 = gp2.as_deref();
             let exact2 = obj_type::is_exact(&flags2.obj_kind);
@@ -1502,27 +1581,39 @@ pub fn object_rest_with_env<'cx, A>(
                 props.insert(k.dupe(), prop);
             }
         }
-        let dict = match (dict1, dict2) {
-            (None, None) => None,
-            (Some(dict), None) => Some(dict.clone()),
-            (None, Some(_)) => None,
-            // If our first and second objects have a dictionary then we use our first
-            // dictionary, but we make the value optional since any set of keys may have
-            // been removed.
-            (Some(dict1_v), Some(dict2_v)) => {
-                subt_check(use_op.dupe(), cx, (&dict1_v.value, &dict2_v.value))?;
-                Some(DictType {
-                    dict_name: None,
-                    key: dict1_v.key.dupe(),
-                    value: type_util::slot_value_t(&dict1_v.value, true),
-                    dict_polarity: Polarity::Neutral,
-                })
+        let dicts: Vec<DictType> = match (dicts1, dicts2) {
+            ([], _) => vec![],
+            (ds1, []) => ds1.to_vec(),
+            (ds1, ds2) => {
+                let mut out = Vec::with_capacity(ds1.len());
+                for (d1_idx, d1) in ds1.iter().enumerate() {
+                    let mut overlapped = false;
+                    for (d2_idx, d2) in ds2.iter().enumerate() {
+                        if slice_keys_overlap(&d1.key, &d2.key) {
+                            overlapped = true;
+                            if dicts_interact(ds1, d1_idx, ds2, d2_idx) {
+                                subt_check(use_op.dupe(), cx, (&d1.value, &d2.value))?;
+                            }
+                        }
+                    }
+                    if overlapped {
+                        out.push(DictType {
+                            dict_name: None,
+                            key: d1.key.dupe(),
+                            value: type_util::slot_value_t(&d1.value, true),
+                            dict_polarity: Polarity::Neutral,
+                        });
+                    } else {
+                        out.push(d1.dupe());
+                    }
+                }
+                out
             }
         };
-        let obj_kind = match (&flags1.obj_kind, &dict, merge_mode) {
-            (ObjKind::Exact, _, _) => ObjKind::Exact,
-            (ObjKind::Indexed(_), Some(d), _) => ObjKind::indexed(d.dupe()),
-            (ObjKind::Inexact, _, object::rest::MergeMode::Omit) => ObjKind::Exact,
+        let obj_kind = match (&flags1.obj_kind, merge_mode) {
+            (ObjKind::Exact, _) => ObjKind::Exact,
+            (ObjKind::Indexed(_), _) => obj_type::obj_kind_from_dicts(dicts, ObjKind::Inexact),
+            (ObjKind::Inexact, object::rest::MergeMode::Omit) => ObjKind::Exact,
             _ => ObjKind::Inexact,
         };
         let flags = Flags {

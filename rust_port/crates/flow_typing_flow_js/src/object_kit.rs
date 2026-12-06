@@ -595,13 +595,12 @@ pub(super) fn run_with_env<'cx>(
                          x: Vec1<object::Slice>,
                          tout: &TypeCollector| {
         let env = &env.pop_to_parts_marker(state.spread_id);
-        let dict_check = |cx: &mut Context<'cx>,
+        let subt_check = |cx: &mut Context<'cx>,
                           use_op: UseOp,
-                          d1: &DictType,
-                          d2: &DictType|
+                          lower: &Type,
+                          upper: &Type|
          -> Result<(), FlowJsException> {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &d2.key, &d1.key)?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &d2.value, &d1.value)?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, lower, upper)?;
             Ok(())
         };
         let return_ = |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| {
@@ -632,7 +631,7 @@ pub(super) fn run_with_env<'cx>(
             Ok(())
         };
         slice_utils::object_spread_with_env(
-            &dict_check,
+            &subt_check,
             &flow_js_utils::add_output_with_env,
             &return_,
             &recurse,
@@ -916,9 +915,12 @@ pub(super) fn run_with_env<'cx>(
                                 true,
                             )))
                         }
-                        _ => {
-                            slice_utils::get_prop(config_reason, config_props.get(key), config_dict)
-                        }
+                        _ => slice_utils::get_prop(
+                            config_reason,
+                            key,
+                            config_props.get(key),
+                            obj_type::get_dicts(&config_flags.obj_kind),
+                        ),
                     }
                 }
             };
@@ -955,8 +957,9 @@ pub(super) fn run_with_env<'cx>(
                         let p1 = config_prop(key);
                         let p2 = slice_utils::get_prop(
                             defaults_reason,
+                            key,
                             defaults_props.get(key),
-                            defaults_dict,
+                            obj_type::get_dicts(&defaults_flags.obj_kind),
                         );
                         let result = match (p1.as_deref(), p2.as_deref()) {
                             (None, None) => None,

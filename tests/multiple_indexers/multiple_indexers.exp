@@ -586,6 +586,125 @@ References:
                          ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- spread_rest.js:20:3
+
+Cannot cast `ok[0]` to `string` because `Elem` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   spread_rest.js:20:3
+   20|   ok[0] as string; // ERROR: Elem ~> string
+         ^^^^^
+
+References:
+   spread_rest_defs.js:4:20
+    4|   [index: number]: Elem,
+                          ^^^^ [1]
+   spread_rest.js:20:12
+   20|   ok[0] as string; // ERROR: Elem ~> string
+                  ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- spread_rest.js:22:15
+
+Cannot spread object literal because `number` [1] is incompatible with `Elem` [2]. [incompatible-type]
+
+   spread_rest.js:22:15
+   22|   const bad = {...left, ...rightBad}; // ERROR: number ~> Elem
+                     ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   spread_rest_defs.js:14:20
+   14|   [index: number]: number,
+                          ^^^^^^ [1]
+   spread_rest_defs.js:4:20
+    4|   [index: number]: Elem,
+                          ^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- spread_rest.js:41:15
+
+Cannot spread object literal because `string` [1] is incompatible with `Elem` [2]. [incompatible-type]
+
+   spread_rest.js:41:15
+   41|     const c = {...a, ...b}; // ERROR: K <: string overlaps number, string ~> Elem
+                     ^^^^^^^^^^^^
+
+References:
+   spread_rest.js:39:17
+   39|     b: {[k: K]: string},
+                       ^^^^^^ [1]
+   spread_rest_defs.js:4:20
+    4|   [index: number]: Elem,
+                          ^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- spread_rest.js:51:20
+
+Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   spread_rest.js:51:20
+   51|   const badBrand = {...numStr, ...branded}; // ERROR: boolean ~> number
+                          ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   spread_rest.js:48:48
+   48|   declare const branded: {[k: string & {...}]: boolean};
+                                                      ^^^^^^^ [1]
+   spread_rest_defs.js:24:20
+   24|   [index: number]: number,
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- spread_rest.js:52:19
+
+Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   spread_rest.js:52:19
+   52|   const badTmpl = {...numStr, ...tmpl}; // ERROR: boolean ~> number
+                         ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   spread_rest.js:49:43
+   49|   declare const tmpl: {[k: `1${string}`]: boolean};
+                                                 ^^^^^^^ [1]
+   spread_rest_defs.js:24:20
+   24|   [index: number]: number,
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- spread_rest.js:53:18
+
+Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   spread_rest.js:53:18
+   53|   const badNan = {...numStr, ...nanKey}; // ERROR: boolean ~> number
+                        ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   spread_rest.js:50:38
+   50|   declare const nanKey: {[k: 'NaN']: boolean};
+                                            ^^^^^^^ [1]
+   spread_rest_defs.js:24:20
+   24|   [index: number]: number,
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- spread_rest.js:67:3
+
+Cannot cast `rest[1]` to `string` because `Elem` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   spread_rest.js:67:3
+   67|   rest[1] as string; // ERROR: Elem ~> string
+         ^^^^^^^
+
+References:
+   spread_rest_defs.js:4:20
+    4|   [index: number]: Elem,
+                          ^^^^ [1]
+   spread_rest.js:67:14
+   67|   rest[1] as string; // ERROR: Elem ~> string
+                    ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------ subtyping.js:35:3
 
 Cannot cast `numStr` to `{[k: any]: number}` because in the indexer property: `string` [1] is not exactly the same as
@@ -1223,4 +1342,4 @@ References:
 
 
 
-Found 66 errors
+Found 73 errors

@@ -8544,23 +8544,70 @@ pub fn annot_key_subtype(a: &Type, b: &Type) -> bool {
     use dupe::Dupe;
     use flow_typing_type::type_::DefT;
     use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_::Literal;
     use flow_typing_type::type_::NumberLiteral;
     use flow_typing_type::type_util;
 
+    // `quick_subtype` ignores `Literal` flavors on `StrGeneralT`/`NumGeneralT`, so guard
+    // general (`AnyLiteral`) against truthy (`Truthy`) before falling through to `quick_subtype`.
+    match (a.deref(), b.deref()) {
+        (_, TypeInner::AnyT(_, _)) => return true,
+        (TypeInner::AnyT(_, _), _) => return false,
+        (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2))
+            if matches!(
+                (d1.deref(), d2.deref()),
+                (
+                    DefTInner::StrGeneralT(Literal::AnyLiteral),
+                    DefTInner::StrGeneralT(Literal::Truthy),
+                ) | (
+                    DefTInner::NumGeneralT(Literal::AnyLiteral),
+                    DefTInner::NumGeneralT(Literal::Truthy),
+                )
+            ) =>
+        {
+            return false;
+        }
+        _ => {}
+    }
     if type_util::quick_subtype(None::<&mut fn(&Type)>, a, b) {
         return true;
     }
     match (a.deref(), b.deref()) {
-        (TypeInner::AnyT(_, _), _) | (_, TypeInner::AnyT(_, _)) => true,
         (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::EmptyT) => true,
-        (TypeInner::UnionT(_, rep), _) => rep.members_iter().all(|m| annot_key_subtype(m, b)),
-        (_, TypeInner::UnionT(_, rep)) => rep.members_iter().any(|m| annot_key_subtype(a, m)),
-        (TypeInner::IntersectionT(_, rep), _) => {
-            rep.members_iter().any(|m| annot_key_subtype(m, b))
+        (TypeInner::GenericT(g), _) => annot_key_subtype(&g.bound, b),
+        (TypeInner::NominalT { nominal_type, .. }, _) => nominal_type
+            .upper_t
+            .as_ref()
+            .is_some_and(|u| annot_key_subtype(u, b)),
+        (TypeInner::StringMappingT { .. }, TypeInner::DefT(_, d))
+            if matches!(d.deref(), DefTInner::StrGeneralT(Literal::AnyLiteral)) =>
+        {
+            true
         }
+        (TypeInner::DefT(_, d), TypeInner::TemplateLiteralT { quasis, types, .. })
+            if matches!(
+                d.deref(),
+                DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }
+            ) && quasis.len() == 2
+                && quasis[0].is_empty()
+                && quasis[1].is_empty()
+                && types.len() == 1
+                && matches!(types[0].deref(), TypeInner::DefT(_, td) if matches!(td.deref(), DefTInner::NumGeneralT(_))) =>
+        {
+            true
+        }
+        (TypeInner::UnionT(_, rep), _) => rep.members_iter().all(|m| annot_key_subtype(m, b)),
         (_, TypeInner::IntersectionT(_, rep)) => {
             rep.members_iter().all(|m| annot_key_subtype(a, m))
         }
+        (TypeInner::IntersectionT(_, rep), TypeInner::UnionT(_, urep)) => {
+            rep.members_iter().any(|m| annot_key_subtype(m, b))
+                || urep.members_iter().any(|m| annot_key_subtype(a, m))
+        }
+        (TypeInner::IntersectionT(_, rep), _) => {
+            rep.members_iter().any(|m| annot_key_subtype(m, b))
+        }
+        (_, TypeInner::UnionT(_, rep)) => rep.members_iter().any(|m| annot_key_subtype(a, m)),
         (TypeInner::DefT(r, d), _) if let DefTInner::NumericStrKeyT(num_lit) = d.deref() => {
             let as_num = Type::new(TypeInner::DefT(
                 r.dupe(),
@@ -8642,37 +8689,191 @@ pub fn indexer_key_subtype<E>(
 pub fn indexer_keys_overlap<E>(
     k1: &Type,
     k2: &Type,
+    is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<bool, E> {
+    indexer_keys_overlap_impl(k1, k2, false, is_sub)
+}
+
+/// Sound over-approximation of [`indexer_keys_overlap`] for callers without speculative
+/// subtyping (such as `ObjectKit` slice helpers): treats opaque/unresolved key wrappers
+/// (`OpenT`, `AnnotT`, `EvalT`, etc.) as potentially overlapping.
+pub fn indexer_keys_may_overlap<E>(
+    k1: &Type,
+    k2: &Type,
+    is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
+) -> Result<bool, E> {
+    indexer_keys_overlap_impl(k1, k2, true, is_sub)
+}
+
+fn indexer_keys_overlap_impl<E>(
+    k1: &Type,
+    k2: &Type,
+    conservative_unknown: bool,
     mut is_sub: impl FnMut(&Type, &Type) -> Result<bool, E>,
 ) -> Result<bool, E> {
     fn inner<E>(
         k1: &Type,
         k2: &Type,
+        conservative_unknown: bool,
         is_sub: &mut dyn FnMut(&Type, &Type) -> Result<bool, E>,
     ) -> Result<bool, E> {
         use std::ops::Deref;
 
+        use dupe::Dupe;
+        use flow_typing_type::type_::DefT;
+        use flow_typing_type::type_::DefTInner;
+        use flow_typing_type::type_::NumberLiteral;
+
+        if matches!(k1.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT))
+            || matches!(k2.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT))
+        {
+            return Ok(false);
+        }
+        if let TypeInner::UnionT(_, rep) = k1.deref() {
+            for m in rep.members_iter() {
+                if inner(m, k2, conservative_unknown, is_sub)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
+        if let TypeInner::UnionT(_, rep) = k2.deref() {
+            for m in rep.members_iter() {
+                if inner(k1, m, conservative_unknown, is_sub)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
         if indexer_key_subtype(k1, k2, |a, b| is_sub(a, b))?
             || indexer_key_subtype(k2, k1, |a, b| is_sub(a, b))?
         {
             return Ok(true);
         }
-        if let TypeInner::UnionT(_, rep) = k1.deref() {
-            for m in rep.members_iter() {
-                if inner(m, k2, is_sub)? {
-                    return Ok(true);
-                }
+        match (k1.deref(), k2.deref()) {
+            (TypeInner::GenericT(g), _) => {
+                return inner(&g.bound, k2, conservative_unknown, is_sub);
             }
+            (_, TypeInner::GenericT(g)) => {
+                return inner(k1, &g.bound, conservative_unknown, is_sub);
+            }
+            (TypeInner::NominalT { nominal_type, .. }, _) => {
+                return match &nominal_type.upper_t {
+                    Some(u) => inner(u, k2, conservative_unknown, is_sub),
+                    None => Ok(true),
+                };
+            }
+            (_, TypeInner::NominalT { nominal_type, .. }) => {
+                return match &nominal_type.upper_t {
+                    Some(u) => inner(k1, u, conservative_unknown, is_sub),
+                    None => Ok(true),
+                };
+            }
+            (TypeInner::IntersectionT(_, rep), _) => {
+                for m in rep.members_iter() {
+                    if !inner(m, k2, conservative_unknown, is_sub)? {
+                        return Ok(false);
+                    }
+                }
+                return Ok(true);
+            }
+            (_, TypeInner::IntersectionT(_, rep)) => {
+                for m in rep.members_iter() {
+                    if !inner(k1, m, conservative_unknown, is_sub)? {
+                        return Ok(false);
+                    }
+                }
+                return Ok(true);
+            }
+            _ => {}
         }
-        if let TypeInner::UnionT(_, rep) = k2.deref() {
-            for m in rep.members_iter() {
-                if inner(k1, m, is_sub)? {
-                    return Ok(true);
-                }
-            }
+        let is_symbol_key = |t: &Type| {
+            matches!(
+                t.deref(),
+                TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SymbolT | DefTInner::UniqueSymbolT(_))
+            )
+        };
+        let is_brand_or_non_key = |t: &Type| {
+            matches!(
+                t.deref(),
+                TypeInner::DefT(_, d)
+                    if matches!(
+                        d.deref(),
+                        DefTInner::ObjT(_) | DefTInner::InstanceT(_) | DefTInner::MixedT(_, _)
+                    )
+            )
+        };
+        if is_brand_or_non_key(k1) || is_brand_or_non_key(k2) {
+            return Ok(true);
+        }
+        let is_known_primitive_key = |t: &Type| {
+            matches!(
+                t.deref(),
+                TypeInner::DefT(_, d)
+                    if matches!(
+                        d.deref(),
+                        DefTInner::SymbolT
+                            | DefTInner::UniqueSymbolT(_)
+                            | DefTInner::NumGeneralT(_)
+                            | DefTInner::SingletonNumT { .. }
+                            | DefTInner::NumericStrKeyT(_)
+                            | DefTInner::StrGeneralT(_)
+                            | DefTInner::SingletonStrT { .. }
+                    )
+            ) || matches!(
+                t.deref(),
+                TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }
+            )
+        };
+        if conservative_unknown && (!is_known_primitive_key(k1) || !is_known_primitive_key(k2)) {
+            return Ok(true);
+        }
+        if matches!(
+            k1.deref(),
+            TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }
+        ) {
+            return Ok(!is_symbol_key(k2));
+        }
+        if matches!(
+            k2.deref(),
+            TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }
+        ) {
+            return Ok(!is_symbol_key(k1));
+        }
+        let numeric_str_as_num = |k: &Type| -> Option<Type> {
+            let TypeInner::DefT(r, d) = k.deref() else {
+                return None;
+            };
+            let DefTInner::SingletonStrT { value, .. } = d.deref() else {
+                return None;
+            };
+            let n = match value.as_str() {
+                "NaN" => f64::NAN,
+                "Infinity" => f64::INFINITY,
+                "-Infinity" => f64::NEG_INFINITY,
+                _ => flow_common::js_number::canonical_numeric_property_value(value)?,
+            };
+            Some(Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::SingletonNumT {
+                    from_annot: false,
+                    value: NumberLiteral(n, value.dupe()),
+                }),
+            )))
+        };
+        if let Some(as_num) = numeric_str_as_num(k1)
+            && indexer_key_subtype(&as_num, k2, |a, b| is_sub(a, b))?
+        {
+            return Ok(true);
+        }
+        if let Some(as_num) = numeric_str_as_num(k2)
+            && indexer_key_subtype(&as_num, k1, |a, b| is_sub(a, b))?
+        {
+            return Ok(true);
         }
         Ok(false)
     }
-    inner(k1, k2, &mut is_sub)
+    inner(k1, k2, conservative_unknown, &mut is_sub)
 }
 
 /// Given a list of matching indexers, retain only the minimal (most specific) ones under

@@ -2,6 +2,7 @@
 .*/lookup_defs\.js
 .*/subtyping_defs\.js
 .*/unification_defs\.js
+.*/spread_rest_defs\.js
 
 [options]
 all=true
