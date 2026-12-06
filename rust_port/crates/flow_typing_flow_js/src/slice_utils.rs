@@ -548,6 +548,34 @@ fn dicts_interact(ds1: &[DictType], i: usize, ds2: &[DictType], j: usize) -> boo
     !shadowed(ds1, i, k2) && !shadowed(ds2, j, k1)
 }
 
+pub(crate) fn most_specific_covering<'a>(
+    cx: &mut Context<'_>,
+    env: &FlowJsEnv,
+    key: &Type,
+    ds: &'a [DictType],
+) -> Vec<&'a DictType> {
+    let cov: Vec<&DictType> = ds
+        .iter()
+        .filter(|d| slice_keys_equiv(cx, env, key, &d.key) || slice_key_sub(key, &d.key))
+        .collect();
+    let Ok(spec) = flow_js_utils::most_specific_dicts::<std::convert::Infallible>(cov, |a, b| {
+        Ok(slice_key_sub(a, b))
+    });
+    spec
+}
+
+/// Check whether two indexer keys are equivalent in `ObjectKit` (without `number -> string`
+/// coercion so `string | number` is not conflated with `string`).
+pub(crate) fn slice_keys_equiv(
+    cx: &mut Context<'_>,
+    env: &FlowJsEnv,
+    k1: &Type,
+    k2: &Type,
+) -> bool {
+    flow_typing_flow_common::concrete_type_eq::eq_with_env(cx, env, k1, k2)
+        || (flow_js_utils::annot_key_subtype(k1, k2) && flow_js_utils::annot_key_subtype(k2, k1))
+}
+
 // Treat dictionaries as optional, own properties. Dictionary reads should
 // be exact. TODO: Forbid writes to indexers through the photo chain.
 // Property accesses which read from dictionaries normally result in a
@@ -1955,6 +1983,8 @@ pub fn object_update_optionality<'cx>(
 
 /// How [`intersect_slices`] combines what two slices share.
 pub(crate) trait SliceIntersection {
+    /// The flow environment used to compare indexer keys for equality.
+    fn env(&self) -> &FlowJsEnv;
     /// The type of a prop or indexer present in both slices.
     fn intersect(&self, cx: &mut Context<'_>, left: Type, right: Type) -> Type;
     /// The polarity of an indexer, merged or read for a named prop.
@@ -1975,6 +2005,10 @@ struct ObjectKitIntersection<'a> {
 }
 
 impl SliceIntersection for ObjectKitIntersection<'_> {
+    fn env(&self) -> &FlowJsEnv {
+        self.env
+    }
+
     fn intersect(&self, cx: &mut Context<'_>, left: Type, right: Type) -> Type {
         if flow_typing_flow_common::concrete_type_eq::eq_with_env(cx, self.env, &left, &right) {
             left
@@ -2006,6 +2040,10 @@ impl SliceIntersection for ObjectKitIntersection<'_> {
 struct ObjectKitInheritance<'a>(ObjectKitIntersection<'a>);
 
 impl SliceIntersection for ObjectKitInheritance<'_> {
+    fn env(&self) -> &FlowJsEnv {
+        self.0.env()
+    }
+
     fn intersect(&self, cx: &mut Context<'_>, left: Type, right: Type) -> Type {
         self.0.intersect(cx, left, right)
     }
@@ -2077,13 +2115,14 @@ fn intersect_slice_contents<'cx>(
     object::GenericSpreadId,
     Rc<[(Type, Polarity)]>,
 ) {
-    let dict1 = obj_type::get_dicts(&flags1.obj_kind).first();
-    let dict2 = obj_type::get_dicts(&flags2.obj_kind).first();
-    let (other_dict1, other_dict2) = if policy.indexer_types_other_props() {
-        (dict1, dict2)
-    } else {
-        (None, None)
-    };
+    let dicts1 = obj_type::get_dicts(&flags1.obj_kind);
+    let dicts2 = obj_type::get_dicts(&flags2.obj_kind);
+    let (other_dicts1, other_dicts2): (&[DictType], &[DictType]) =
+        if policy.indexer_types_other_props() {
+            (dicts1, dicts2)
+        } else {
+            (&[], &[])
+        };
     let mut merge_props = |q1: &Property, q2: &Property| -> Property {
         let m1 = property::is_method(q1);
         let m2 = property::is_method(q2);
@@ -2126,38 +2165,156 @@ fn intersect_slice_contents<'cx>(
         let result = match (p1, p2) {
             (None, None) => None,
             (Some(p1), Some(p2)) => Some(merge_props(p1, p2)),
-            (Some(p1), None) => match other_dict2 {
-                Some(d2) => Some(merge_props(
-                    p1,
-                    &read_dict_prop(r2, d2, property::is_optional(p1)),
-                )),
-                None => Some(p1.clone()),
-            },
-            (None, Some(p2)) => match other_dict1 {
-                Some(d1) => Some(merge_props(
-                    &read_dict_prop(r1, d1, property::is_optional(p2)),
-                    p2,
-                )),
-                None => Some(p2.clone()),
-            },
+            (Some(p1), None) => {
+                let opt = property::is_optional(p1);
+                let mut acc = p1.dupe();
+                let targets = match other_dicts2 {
+                    [d] => vec![d],
+                    ds => matching_dicts_for_name(r2, k, ds),
+                };
+                for d2 in targets {
+                    acc = merge_props(&acc, &read_dict_prop(r2, d2, opt));
+                }
+                Some(acc)
+            }
+            (None, Some(p2)) => {
+                let opt = property::is_optional(p2);
+                let mut acc = p2.dupe();
+                let targets = match other_dicts1 {
+                    [d] => vec![d],
+                    ds => matching_dicts_for_name(r1, k, ds),
+                };
+                for d1 in targets {
+                    acc = merge_props(&read_dict_prop(r1, d1, opt), &acc);
+                }
+                Some(acc)
+            }
         };
         if let Some(prop) = result {
             props.insert(k.dupe(), prop);
         }
     }
-    let dict = match (dict1, dict2) {
-        (Some(d1), Some(d2)) => Some(DictType {
-            dict_name: None,
-            key: policy.intersect(cx, d1.key.dupe(), d2.key.dupe()),
-            value: policy.intersect(cx, read_dict(r1, d1), read_dict(r2, d2)),
-            dict_polarity: policy
-                .dict_polarity(intersect_polarity(d1.dict_polarity, d2.dict_polarity)),
-        }),
-        (Some(d), None) | (None, Some(d)) => Some(d.clone()),
-        (None, None) => None,
+    let dicts: Vec<DictType> = match (dicts1, dicts2) {
+        ([], []) => vec![],
+        (ds, []) | ([], ds) => ds.to_vec(),
+        (ds1, ds2) => {
+            // When `policy.indexer_types_other_props()` is true (object intersection /
+            // normalization), only key domains covered by both sides survive; when false
+            // (interface/class inheritance), indexers from either side are additive.
+            let restrict_to_overlap = policy.indexer_types_other_props();
+            let intersect_dicts = |cx: &mut Context<'cx>,
+                                   key: Type,
+                                   left: &[&DictType],
+                                   right: &[&DictType]|
+             -> Option<DictType> {
+                let mut iter = left
+                    .iter()
+                    .map(|d| (read_dict(r1, d), d.dict_polarity))
+                    .chain(right.iter().map(|d| (read_dict(r2, d), d.dict_polarity)));
+                let (mut value, mut pol) = iter.next()?;
+                for (v, p) in iter {
+                    value = policy.intersect(cx, value, v);
+                    pol = intersect_polarity(pol, p);
+                }
+                Some(DictType {
+                    dict_name: None,
+                    key,
+                    value,
+                    dict_polarity: policy.dict_polarity(pol),
+                })
+            };
+            let mut merged = Vec::with_capacity(ds1.len() + ds2.len());
+            let mut emitted1 = vec![false; ds1.len()];
+            let mut emitted2 = vec![false; ds2.len()];
+            for (i, d1) in ds1.iter().enumerate() {
+                let cov2 = most_specific_covering(cx, policy.env(), &d1.key, ds2);
+                if !cov2.is_empty() || !restrict_to_overlap {
+                    if let Some(d) = intersect_dicts(cx, d1.key.dupe(), &[d1], &cov2) {
+                        emitted1[i] = true;
+                        for (j, d2) in ds2.iter().enumerate() {
+                            if slice_keys_equiv(cx, policy.env(), &d1.key, &d2.key) {
+                                emitted2[j] = true;
+                            }
+                        }
+                        merged.push(d);
+                    }
+                }
+            }
+            for (j, d2) in ds2.iter().enumerate() {
+                if emitted2[j] {
+                    continue;
+                }
+                let cov1 = most_specific_covering(cx, policy.env(), &d2.key, ds1);
+                if !cov1.is_empty() || !restrict_to_overlap {
+                    if let Some(d) = intersect_dicts(cx, d2.key.dupe(), &cov1, &[d2]) {
+                        emitted2[j] = true;
+                        merged.push(d);
+                    }
+                }
+            }
+            // Incomparable overlapping pairs for object intersection (e.g. `['a'|'b'] & ['b'|'c']`),
+            // skipping pairs where both sides were already emitted (preserving `A & A` idempotence).
+            if restrict_to_overlap {
+                for (i, d1) in ds1.iter().enumerate() {
+                    for (j, d2) in ds2.iter().enumerate() {
+                        if (emitted1[i] && emitted2[j])
+                            || slice_keys_equiv(cx, policy.env(), &d1.key, &d2.key)
+                            || slice_key_sub(&d1.key, &d2.key)
+                            || slice_key_sub(&d2.key, &d1.key)
+                            || !slice_keys_overlap(&d1.key, &d2.key)
+                        {
+                            continue;
+                        }
+                        let key = policy.intersect(cx, d1.key.dupe(), d2.key.dupe());
+                        if matches!(
+                            key.deref(),
+                            TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
+                        ) {
+                            continue;
+                        }
+                        let cov1 = most_specific_covering(cx, policy.env(), &key, ds1);
+                        let cov2 = most_specific_covering(cx, policy.env(), &key, ds2);
+                        if let Some(d) = intersect_dicts(cx, key, &cov1, &cov2) {
+                            merged.push(d);
+                        }
+                    }
+                }
+            }
+            if restrict_to_overlap && merged.is_empty() {
+                let k1 = flow_js_utils::union_of_dict_keys(r1.dupe(), ds1);
+                let k2 = flow_js_utils::union_of_dict_keys(r2.dupe(), ds2);
+                let v1 = type_util::union_of_ts(
+                    r1.dupe(),
+                    ds1.iter().map(|d| read_dict(r1, d)).collect(),
+                    None,
+                );
+                let v2 = type_util::union_of_ts(
+                    r2.dupe(),
+                    ds2.iter().map(|d| read_dict(r2, d)).collect(),
+                    None,
+                );
+                let p1 = ds1
+                    .iter()
+                    .map(|d| d.dict_polarity)
+                    .reduce(intersect_polarity)
+                    .unwrap_or(Polarity::Neutral);
+                let p2 = ds2
+                    .iter()
+                    .map(|d| d.dict_polarity)
+                    .reduce(intersect_polarity)
+                    .unwrap_or(Polarity::Neutral);
+                merged.push(DictType {
+                    dict_name: None,
+                    key: policy.intersect(cx, k1, k2),
+                    value: policy.intersect(cx, v1, v2),
+                    dict_polarity: policy.dict_polarity(intersect_polarity(p1, p2)),
+                });
+            }
+            merged
+        }
     };
     let obj_kind = obj_type::obj_kind_from_dicts(
-        dict.into_iter().collect(),
+        dicts,
         // TODO(jmbrown): Audit this condition. Should this be a conjunction?
         if obj_type::is_exact(&flags1.obj_kind) || obj_type::is_exact(&flags2.obj_kind) {
             ObjKind::Exact

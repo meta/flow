@@ -74,6 +74,74 @@ References:
                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------- intersection_react.js:23:3
+
+Cannot cast `ab[0].c` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   intersection_react.js:23:3
+   23|   ab[0].c as string; // ERROR: boolean ~> string
+         ^^^^^^^
+
+References:
+   intersection_defs.js:7:24
+    7|   [index: number]: {c: boolean, ...},
+                              ^^^^^^^ [1]
+   intersection_react.js:23:14
+   23|   ab[0].c as string; // ERROR: boolean ~> string
+                    ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- intersection_react.js:31:11
+
+Cannot get `partial['a']` because property `a` is missing in
+`{["b" | "c"]: {a: number, ...} & {b: string, ...}, [("a" | "b") & ("b" | "c")]: {x: boolean, ...} & ...` [1].
+[prop-missing]
+
+   intersection_react.js:31:11
+   31|   partial['a']; // ERROR: property `a` missing
+                 ^^^
+
+References:
+   intersection_react.js:26:26
+   26|   declare const partial: {...(PartialL & PartialR)};
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- intersection_react.js:46:3
+
+Cannot cast `ab['foo'].a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   intersection_react.js:46:3
+   46|   ab['foo'].a as string; // ERROR: number ~> string
+         ^^^^^^^^^^^
+
+References:
+   intersection_defs.js:27:23
+   27|   [name: string]: {a: number, ...};
+                             ^^^^^^ [1]
+   intersection_react.js:46:18
+   46|   ab['foo'].a as string; // ERROR: number ~> string
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- intersection_react.js:59:4
+
+Cannot create `CompBad` element because in the indexer property: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   intersection_react.js:59:4
+   59|   <CompBad {...cfg} />; // ERROR: number from defaultProps [index: number] ~> string
+          ^^^^^^^
+
+References:
+   intersection_defs.js:45:20
+   45|   [index: number]: number,
+                          ^^^^^^ [1]
+   intersection_defs.js:56:28
+   56|   readonly [name: string]: string,
+                                  ^^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- lookup.js:18:3
 
 Cannot cast `o.named` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -1342,4 +1410,4 @@ References:
 
 
 
-Found 73 errors
+Found 77 errors

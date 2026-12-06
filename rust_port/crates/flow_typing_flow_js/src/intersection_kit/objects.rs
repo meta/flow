@@ -256,6 +256,10 @@ fn supported_dicts<'cx>(
 /// Unlike object kit, whose result is a fresh writable copy, normalization
 /// keeps indexer polarity and normalizes the intersection of shared types.
 impl SliceIntersection for Normalizer<'_> {
+    fn env(&self) -> &flow_typing_flow_js_env::FlowJsEnv {
+        self.env
+    }
+
     fn intersect(&self, cx: &mut Context<'_>, left: Type, right: Type) -> Type {
         if concrete_type_eq::eq_with_env(cx, self.env, &left, &right) {
             left

@@ -896,7 +896,7 @@ pub(super) fn run_with_env<'cx>(
                 literal: _,
                 exact_object_type: _,
             } = config;
-            let config_dict = obj_type::get_dicts(&config_flags.obj_kind).first();
+            let config_dicts = obj_type::get_dicts(&config_flags.obj_kind);
             let key_name = Name::new("key");
             let ref_name = Name::new("ref");
             let config_prop = |key: &Name| -> Option<Cow<'_, Property>> {
@@ -919,7 +919,7 @@ pub(super) fn run_with_env<'cx>(
                             config_reason,
                             key,
                             config_props.get(key),
-                            obj_type::get_dicts(&config_flags.obj_kind),
+                            config_dicts,
                         ),
                     }
                 }
@@ -949,7 +949,7 @@ pub(super) fn run_with_env<'cx>(
                         literal: _,
                         exact_object_type: _,
                     } = defaults_slice;
-                    let defaults_dict = obj_type::get_dicts(&defaults_flags.obj_kind).first();
+                    let defaults_dicts = obj_type::get_dicts(&defaults_flags.obj_kind);
                     //  Merge our props and default props.
                     let mut merged_props = defaults_props
                         .ident_map(|prop| property::with_polarity(prop, prop_polarity));
@@ -959,7 +959,7 @@ pub(super) fn run_with_env<'cx>(
                             defaults_reason,
                             key,
                             defaults_props.get(key),
-                            obj_type::get_dicts(&defaults_flags.obj_kind),
+                            defaults_dicts,
                         );
                         let result = match (p1.as_deref(), p2.as_deref()) {
                             (None, None) => None,
@@ -1028,9 +1028,10 @@ pub(super) fn run_with_env<'cx>(
                     ) {
                         merge_key(&ref_name)?;
                     }
-                    // Merge the dictionary from our config with the defaults dictionary.
-                    let dict: Option<DictType> = match (config_dict, defaults_dict) {
-                        (Some(d1), Some(d2)) => Some(DictType {
+                    // Merge the dictionaries from our config with the defaults dictionaries.
+                    let dicts: Vec<DictType> = match (config_dicts, defaults_dicts) {
+                        (ds, []) | ([], ds) => ds.to_vec(),
+                        ([d1], [d2]) => vec![DictType {
                             dict_name: None,
                             key: Type::new(TypeInner::UnionT(
                                 reason.dupe(),
@@ -1053,25 +1054,69 @@ pub(super) fn run_with_env<'cx>(
                                 ),
                             )),
                             dict_polarity: prop_polarity,
-                        }),
-                        (Some(d), None) | (None, Some(d)) => Some(d.clone()),
-                        (None, None) => None,
+                        }],
+                        (ds1, ds2) => {
+                            let merge_one = |cx: &mut Context<'cx>,
+                                             d: &DictType,
+                                             r_self: &Reason,
+                                             others: &[DictType],
+                                             r_other: &Reason|
+                             -> DictType {
+                                let mut vals = vec![slice_utils::read_dict(r_self, d)];
+                                vals.extend(
+                                    slice_utils::most_specific_covering(cx, env, &d.key, others)
+                                        .into_iter()
+                                        .map(|o| slice_utils::read_dict(r_other, o)),
+                                );
+                                for o in others {
+                                    if !slice_utils::slice_keys_equiv(cx, env, &d.key, &o.key)
+                                        && !slice_utils::slice_key_sub(&d.key, &o.key)
+                                        && !slice_utils::slice_key_sub(&o.key, &d.key)
+                                        && slice_utils::slice_keys_overlap(&d.key, &o.key)
+                                    {
+                                        vals.push(slice_utils::read_dict(r_other, o));
+                                    }
+                                }
+                                DictType {
+                                    dict_name: None,
+                                    key: d.key.dupe(),
+                                    value: type_util::union_of_ts(reason.dupe(), vals, None),
+                                    dict_polarity: prop_polarity,
+                                }
+                            };
+                            let mut merged: Vec<DictType> = ds1
+                                .iter()
+                                .map(|d1| merge_one(cx, d1, config_reason, ds2, defaults_reason))
+                                .collect();
+                            for d2 in ds2 {
+                                if !ds1.iter().any(|d1| {
+                                    slice_utils::slice_keys_equiv(cx, env, &d1.key, &d2.key)
+                                }) {
+                                    merged.push(merge_one(
+                                        cx,
+                                        d2,
+                                        defaults_reason,
+                                        ds1,
+                                        config_reason,
+                                    ));
+                                }
+                            }
+                            merged
+                        }
                     };
                     // React freezes the config so we set the frozen flag to true. The
                     // final object is only exact if both the config and defaults objects
                     // are exact.
-                    let obj_kind = match dict {
-                        Some(d) => ObjKind::indexed(d),
-                        None => {
-                            if obj_type::is_exact(&config_flags.obj_kind)
-                                && obj_type::is_exact(&defaults_flags.obj_kind)
-                            {
-                                ObjKind::Exact
-                            } else {
-                                ObjKind::Inexact
-                            }
-                        }
-                    };
+                    let obj_kind = obj_type::obj_kind_from_dicts(
+                        dicts,
+                        if obj_type::is_exact(&config_flags.obj_kind)
+                            && obj_type::is_exact(&defaults_flags.obj_kind)
+                        {
+                            ObjKind::Exact
+                        } else {
+                            ObjKind::Inexact
+                        },
+                    );
                     let flags = Flags {
                         obj_kind,
                         react_dro: None,
@@ -1110,16 +1155,19 @@ pub(super) fn run_with_env<'cx>(
                             );
                         }
                     }
-                    // Create a new dictionary from our config's dictionary with a
+                    // Create new dictionaries from our config's dictionaries with a
                     // positive polarity.
-                    let dict = config_dict.map(|d| DictType {
-                        dict_name: None,
-                        key: d.key.dupe(),
-                        value: d.value.dupe(),
-                        dict_polarity: prop_polarity,
-                    });
+                    let dicts: Vec<DictType> = config_dicts
+                        .iter()
+                        .map(|d| DictType {
+                            dict_name: None,
+                            key: d.key.dupe(),
+                            value: d.value.dupe(),
+                            dict_polarity: prop_polarity,
+                        })
+                        .collect();
                     let obj_kind = obj_type::obj_kind_from_dicts(
-                        dict.into_iter().collect(),
+                        dicts,
                         if obj_type::is_exact(&config_flags.obj_kind) {
                             ObjKind::Exact
                         } else {
