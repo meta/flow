@@ -158,6 +158,14 @@ Property `x` has no initializer and is not definitely assigned in the constructo
          ^
 
 
+Error --------------------------------------------------------------------------------------------- field_types.js:23:37
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   23| declare opaque type Nested<T> super Nested<Array<T>> | T;
+                                           ^^^^^^
+
+
 Error ---------------------------------------------------------------------------------------------- field_types.js:27:3
 
 Property `text` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
@@ -608,4 +616,4 @@ Property `value` has no initializer and is not definitely assigned in the constr
 
 
 
-Found 76 errors
+Found 77 errors

@@ -1515,7 +1515,9 @@ pub mod invalid_cyclic_type_validation {
     use flow_typing_context::Context;
     use flow_typing_context::Cx;
     use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_::PolyTData;
     use flow_typing_type::type_::Type;
+    use flow_typing_type::type_::TypeAppTData;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::constraint::Constraints;
     use flow_typing_type::type_::constraint::forcing_state::ForcingState;
@@ -1566,7 +1568,12 @@ pub mod invalid_cyclic_type_validation {
 
         fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, acc: Acc, t: &Type) -> Acc {
             match t.deref() {
-                TypeInner::TypeAppT(..) | TypeInner::ThisTypeAppT(..) => acc,
+                // A type application is looked into through what it applies. Its type arguments
+                // are deferred.
+                TypeInner::TypeAppT(deref!(TypeAppTData { type_, .. })) => {
+                    self.type_(cx, pole, acc, type_)
+                }
+                TypeInner::ThisTypeAppT(..) => acc,
                 TypeInner::ThisInstanceT(..) => acc,
                 TypeInner::EvalT { id, .. } => {
                     let evaluated = cx.evaluated();
@@ -1603,12 +1610,15 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::SingletonBoolT { .. }
                         | DefTInner::SingletonBigIntT { .. }
                         | DefTInner::ClassT(_)
-                        | DefTInner::TypeT(_, _)
-                        | DefTInner::PolyT(_) => type_default(self, cx, pole, acc, t),
+                        | DefTInner::TypeT(_, _) => type_default(self, cx, pole, acc, t),
+                        // Type parameters, and their bounds, are deferred.
+                        DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => {
+                            self.type_(cx, pole, acc, t_out)
+                        }
                     }
                 }
-                TypeInner::GenericT(..)
-                | TypeInner::AnyT(_, _)
+                TypeInner::GenericT(..) => acc,
+                TypeInner::AnyT(_, _)
                 | TypeInner::FunProtoT(_)
                 | TypeInner::ObjProtoT(_)
                 | TypeInner::NullProtoT(_)

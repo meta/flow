@@ -2627,6 +2627,30 @@ References:
                                                   ^^^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------- refining.js:380:21
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   380|   type Growing<X> = Growing<Array<X>> & {b: 1};
+                            ^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------- refining.js:383:27
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   383|   type GrowingUnion<X> = (GrowingUnion<Array<X>> & {b: 1}) | null;
+                                  ^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------- refining.js:388:32
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   388|   declare opaque type RecO<X>: RecO<Array<X>> & {b: 1};
+                                       ^^^^
+
+
 Error ----------------------------------------------------------------------------------------------- refining.js:403:11
 
 Cannot compare `"b"` [1] to `"a"` [2], because `"b"` [3] is not a subtype of `"a"` [2] and `"a"` [2] is not a subtype of
@@ -3036,4 +3060,4 @@ References:
 
 
 
-Found 222 errors
+Found 225 errors

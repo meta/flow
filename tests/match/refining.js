@@ -379,11 +379,11 @@
   // Recursive intersection aliases terminate cleanly
   type Growing<X> = Growing<Array<X>> & {b: 1};
   declare const g: Growing<number>;
-  match (g) {}
+  match (g) { _ => {} }
   type GrowingUnion<X> = (GrowingUnion<Array<X>> & {b: 1}) | null;
   declare const gu: GrowingUnion<number>;
   match (gu) {
-    null => {}
+    null => {}, _ => {}
   }
   declare opaque type RecO<X>: RecO<Array<X>> & {b: 1};
   declare const ro: RecO<number>;

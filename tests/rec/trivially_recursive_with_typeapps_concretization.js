@@ -1,12 +1,12 @@
-type T1<X> = T1<X>
-type T2<X> = ?T2<X>
+type T1<X> = T1<X> // error: cyclic
+type T2<X> = ?T2<X> // error: cyclic
 type A<X> = B<X>
-type B<X> = A<X>
-type I<X> = I<X> & I<X>
+type B<X> = A<X> // error: cyclic
+type I<X> = I<X> & I<X> // error: cyclic
 
 function conditionTest(t1: T1<string>, t2: T2<number>, a: A<string>, i: I<string>) {
     if (t1) {} // ok
-    if (t2) {} // only the null and void members are concretized
+    if (t2) {} // ok
     if (a) {} // ok
     if (i) {} // ok
 }

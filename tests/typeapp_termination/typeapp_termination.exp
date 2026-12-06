@@ -151,5 +151,13 @@ References:
                   ^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------------ union_expansion.js:1:13
 
-Found 8 errors
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   1| type C<T> = C<T | number> | null;
+                  ^
+
+
+
+Found 9 errors

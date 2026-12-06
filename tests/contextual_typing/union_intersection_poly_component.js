@@ -14,14 +14,15 @@ declare const I: typeof Poly & typeof Mono;
 // A member that refers back to the intersection is not instantiated again.
 declare component C(f: (v: string) => void);
 type R<X> = typeof C & R<X>;
+declare const RI: R<number>;
+<RI f={v => {}} />;
 type RU<X> = typeof C | (typeof C & RU<X>);
+declare const RUI: RU<number>;
+<RUI f={v => {}} />;
 type A<X> = typeof C & B<X>;
 type B<X> = typeof C | A<X>;
-function recursiveMembers<X>(RI: R<X>, RUI: RU<X>, AI: A<X>) {
-  <RI f={v => {}} />;
-  <RUI f={v => {}} />;
-  <AI f={v => {}} />;
-}
+declare const AI: A<number>;
+<AI f={v => {}} />;
 
 type Id<X> = X;
 declare const IdU: Id<typeof Poly | typeof Mono>;

@@ -32,7 +32,7 @@ function generic<K extends string>(x: {[P in On<K>]: number}) {
 
 // A template that only expands through another template, such as a recursive
 // alias, stays an indexer.
-type Rec<T extends string> = T | `x${Rec<T>}`;
+type Rec<T extends string> = T extends string ? T | `x${Rec<T>}` : empty;
 type Recursive = {[K in Rec<'a'>]: number};
 declare const r: Recursive;
 r.a as number; // OK

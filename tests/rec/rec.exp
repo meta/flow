@@ -230,6 +230,14 @@ Cannot resolve name `DoesntMatter`. [cannot-resolve-name]
                  ^^^^^^^^^^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:3:21
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   3| type Pstar<X> = X | Pstar<P<X>>; // error: cyclic
+                          ^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------------ test.js:6:1
 
 Cannot cast `p.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -245,57 +253,6 @@ References:
    test.js:6:8
    6| p.x as string; // error
              ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------------ test.js:9:1
-
-Cannot cast `pstar` to `number` because `P<P<P<number>>>` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   test.js:9:1
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-      ^^^^^
-
-References:
-   test.js:8:12
-   8| var pstar: Pstar<number> = 0; // OK
-                 ^^^^^^^^^^^^^ [1]
-   test.js:9:10
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-               ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------------ test.js:9:1
-
-Cannot cast `pstar` to `number` because `P<P<number>>` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   test.js:9:1
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-      ^^^^^
-
-References:
-   test.js:8:12
-   8| var pstar: Pstar<number> = 0; // OK
-                 ^^^^^^^^^^^^^ [1]
-   test.js:9:10
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-               ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------------ test.js:9:1
-
-Cannot cast `pstar` to `number` because `P<number>` [1] is incompatible with `number` [2]. [incompatible-type]
-
-   test.js:9:1
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-      ^^^^^
-
-References:
-   test.js:8:12
-   8| var pstar: Pstar<number> = 0; // OK
-                 ^^^^^^^^^^^^^ [1]
-   test.js:9:10
-   9| pstar as number; // error, but limit potentially unbounded number of errors!
-               ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:13:1
@@ -330,6 +287,30 @@ References:
    test.js:16:12
    16| pstar.x as string; // error
                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test10.js:2:24
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   2| type X<T> = Array<T> | X<Array<T>>;
+                             ^
+
+
+Error --------------------------------------------------------------------------------------------------- test10.js:6:32
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   6| type Y<T> = ReadonlyArray<T> | Y<ReadonlyArray<T>>;
+                                     ^
+
+
+Error -------------------------------------------------------------------------------------------------- test10.js:10:19
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   10| type Z<T> = [T] | Z<[T]>;
+                         ^
 
 
 Error ---------------------------------------------------------------------------------------------------- test2.js:4:12
@@ -431,15 +412,85 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:9:9
+Error ------------------------------------------------------------------------ trivially_recursive_with_typeapps.js:1:14
 
-This condition is likely falsy.
-[WARNING]: Flow's type inference may be incorrect that it could be null at runtime (due to `any` annotations,
-out-of-bounds array accesses, etc.). If the check is valid, you might want to make the type of this expression nullable
-(`T` -> `?T`). [constant-condition]
+Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   9|     if (t2) {} // only the null and void members are concretized
-              ^^
+   1| type T1<X> = T1<X> // error: cyclic
+                   ^^
+
+
+Error ------------------------------------------------------------------------ trivially_recursive_with_typeapps.js:2:15
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   2| type T2<X> = ?T2<X> // error: cyclic
+                    ^^
+
+
+Error ------------------------------------------------------------------------ trivially_recursive_with_typeapps.js:3:33
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   3| type T3<X> = string | (string & T3<X>); // error: cyclic
+                                      ^^
+
+
+Error ------------------------------------------------------------------------ trivially_recursive_with_typeapps.js:5:23
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   5| type T5<X> = string | T4<X>; // error: cyclic
+                            ^^
+
+
+Error ----------------------------------------------------------------------- trivially_recursive_with_typeapps.js:19:18
+
+Using `:` for type parameter bounds is deprecated. Use `extends` instead (e.g., `<T extends Bound>`).
+[unsupported-syntax]
+
+   19| type Bounded = (<T: Bounded>(x: T) => void) | null; // ok: bounds are deferred
+                        ^^^^^^^^^^
+
+
+Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:1:14
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   1| type T1<X> = T1<X> // error: cyclic
+                   ^^
+
+
+Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:2:15
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   2| type T2<X> = ?T2<X> // error: cyclic
+                    ^^
+
+
+Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:4:13
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   4| type B<X> = A<X> // error: cyclic
+                  ^
+
+
+Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:5:13
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   5| type I<X> = I<X> & I<X> // error: cyclic
+                  ^
+
+
+Error --------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:5:20
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   5| type I<X> = I<X> & I<X> // error: cyclic
+                         ^
 
 
 Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:19:13
@@ -491,4 +542,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 34 errors
+Found 44 errors

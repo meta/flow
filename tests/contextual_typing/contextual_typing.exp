@@ -1227,6 +1227,30 @@ An annotation on this parameter is required because Flow cannot infer its type f
           ^
 
 
+Error ----------------------------------------------------------------------- union_intersection_poly_component.js:16:24
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   16| type R<X> = typeof C & R<X>;
+                              ^
+
+
+Error ----------------------------------------------------------------------- union_intersection_poly_component.js:19:37
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   19| type RU<X> = typeof C | (typeof C & RU<X>);
+                                           ^^
+
+
+Error ----------------------------------------------------------------------- union_intersection_poly_component.js:23:24
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   23| type B<X> = typeof C | A<X>;
+                              ^
+
+
 Error --------------------------------------------------------------------------------------------------- unions.js:4:56
 
 Cannot assign object literal to `x` because property `42` is missing in `{[key: "A" | "B"]: (x: number) => number}` [1]
@@ -1403,4 +1427,4 @@ References:
 
 
 
-Found 95 errors
+Found 98 errors

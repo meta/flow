@@ -1127,6 +1127,14 @@ References:
                        ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------- optional_slot.js:98:19
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   98| type Rec<T> = T | Rec<T>;
+                         ^^^
+
+
 Error ------------------------------------------------------------------------------------------- optional_slot.js:106:1
 
 Cannot cast `fromRwProp` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -1416,6 +1424,14 @@ References:
    readonly_instance.js:20:22
    20| loadable as Loadable<number>; // error
                             ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------ recursive_alias_union.js:2:13
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   2| type F<T> = F<Array<T>>;
+                  ^
 
 
 Error ------------------------------------------------------------------------------------- recursive_alias_union.js:6:1
@@ -1811,4 +1827,4 @@ References:
 
 
 
-Found 98 errors
+Found 100 errors

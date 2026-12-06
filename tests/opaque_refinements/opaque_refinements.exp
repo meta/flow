@@ -58,6 +58,14 @@ References:
              ^ [3]
 
 
+Error --------------------------------------------------------------------------------------------- lower_bound.js:31:32
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   31| declare opaque type R<X> super R<X> | null extends ?string;
+                                      ^
+
+
 Error ---------------------------------------------------------------------------------------------- lower_bound.js:35:7
 
 Cannot assign `null` to `p` because `null` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -174,21 +182,12 @@ References:
                 ^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:65:5
+Error ---------------------------------------------------------------------------------------------------- test.js:61:29
 
-Cannot cast `d` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   test.js:65:5
-   65|     d as empty; // error
-           ^
-
-References:
-   test.js:62:20
-   62|   declare const d: D<string>;
-                          ^^^^^^^^^ [1]
-   test.js:65:10
-   65|     d as empty; // error
-                ^^^^^ [2]
+   61|   declare opaque type D<X>: D<X> | null;
+                                   ^
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:76:5
@@ -244,4 +243,4 @@ References:
 
 
 
-Found 13 errors
+Found 14 errors
