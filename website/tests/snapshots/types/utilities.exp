@@ -973,7 +973,7 @@ Found 1 error
 === block 57 ===
 Error ----------------------------------------------------------------------------- -:8:1
 
-Cannot cast `'onclick'` to `EventName` because `"click"` [1] is incompatible with `"Change" | "Click"` [2].
+Cannot cast `'onclick'` to `EventName` because `"click"` [1] is incompatible with `"Click" | "Change"` [2].
 [incompatible-type]
 
    -:8:1

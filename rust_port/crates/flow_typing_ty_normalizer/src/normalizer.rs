@@ -1284,13 +1284,6 @@ mod reason_utils {
         reason: &Reason,
     ) -> Result<ALocSymbol, Error> {
         match reason.desc(false) {
-            Some(
-                ReasonDesc::RNamedImportedType(_, name)
-                | ReasonDesc::RDefaultImportedType(name, _)
-                | ReasonDesc::RImportStarType(name)
-                | ReasonDesc::RImportStarTypeOf(name)
-                | ReasonDesc::RImportStar(name),
-            ) => symbol_from_reason(env, reason, name.dupe()),
             Some(ReasonDesc::RType(name)) => symbol_from_reason(env, reason, name.dupe()),
             _ => Err(terr(
                 ErrorKind::BadTypeAlias,
@@ -1305,7 +1298,6 @@ mod reason_utils {
         reason: &Reason,
     ) -> Result<ALocSymbol, Error> {
         match reason.desc(false) {
-            Some(ReasonDesc::ROpaqueType(name)) => symbol_from_reason(env, reason, name.dupe()),
             Some(ReasonDesc::RType(name)) => symbol_from_reason(env, reason, name.dupe()),
             _ => Err(terr(
                 ErrorKind::BadTypeAlias,
@@ -1356,7 +1348,7 @@ mod reason_utils {
                 reason,
                 FlowSmolStr::new(name.display()),
             )?)),
-            Some(ReasonDesc::RExports) => Ok(None),
+            None => Ok(None),
             _ => Err(terr(
                 ErrorKind::UnsupportedTypeCtor,
                 Some("could not extract module name from reason"),

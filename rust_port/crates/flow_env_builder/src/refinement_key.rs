@@ -231,7 +231,9 @@ impl<L: Dupe> RefinementKey<L> {
             // Get the last projection
             match self.lookup.projections.last() {
                 Some(Proj::Prop(x)) => VirtualReasonDesc::RProperty(Some(Name::new(x.dupe()))),
-                Some(Proj::PrivateField(x)) => VirtualReasonDesc::RPrivateProperty(x.dupe()),
+                Some(Proj::PrivateField(x)) => {
+                    VirtualReasonDesc::RProperty(Some(Name::new(format!("#{x}"))))
+                }
                 Some(Proj::Elem(_)) => VirtualReasonDesc::RProperty(None),
                 None => {
                     // This shouldn't happen since we checked is_empty()

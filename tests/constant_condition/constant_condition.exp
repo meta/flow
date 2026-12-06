@@ -1300,8 +1300,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------- typed_check.js:162:3
 
-Cannot compare `?T` [1] to `"foox"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"foox"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 

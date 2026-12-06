@@ -284,7 +284,7 @@ fn compute_name_remap<'cx>(
         };
         let key_str = key_str.dupe();
         Type::new(TypeInner::DefT(
-            flow_common::reason::mk_reason(VirtualReasonDesc::RStringLit(key_str.dupe()), key_loc),
+            flow_common::reason::mk_reason(None, key_loc),
             flow_typing_type::type_::DefT::new(DefTInner::SingletonStrT {
                 from_annot: true,
                 value: key_str,

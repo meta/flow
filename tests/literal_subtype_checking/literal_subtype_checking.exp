@@ -1,7 +1,7 @@
 Error ------------------------------------------------------------------------------------------- non_refinements.js:5:1
 
-Cannot compare `?T` [1] to `"foox"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"foox"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -20,8 +20,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------- non_refinements.js:7:1
 
-Cannot compare `?T` [1] to `"foox"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"foox"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -40,8 +40,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------ non_refinements.js:7:17
 
-Cannot compare `?T` [1] to `"barx"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"barx"` [2] and `"barx"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"barx"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"barx"` [2] and `"barx"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -60,8 +60,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------- non_refinements.js:9:1
 
-Cannot compare `?T` [1] to `"foox"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"foox"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -80,8 +80,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------ non_refinements.js:11:9
 
-Cannot compare `?T` [1] to `"foox"` [2], because `?"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
-is not a subtype of `?"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `?T` [1] to `"foox"` [2], because `?"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2]
+is not a subtype of `?"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -100,8 +100,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------- non_refinements.js:13:15
 
-Cannot compare `T` [1] to `"foox"` [2], because `"bar" | "foo"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2] is
-not a subtype of `"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
+Cannot compare `T` [1] to `"foox"` [2], because `"foo" | "bar"` [1] is not a subtype of `"foox"` [2] and `"foox"` [2] is
+not a subtype of `"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
 relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -120,8 +120,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------- non_refinements.js:13:31
 
-Cannot compare `T` [1] to `"barx"` [2], because `"bar" | "foo"` [1] is not a subtype of `"barx"` [2] and `"barx"` [2] is
-not a subtype of `"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
+Cannot compare `T` [1] to `"barx"` [2], because `"foo" | "bar"` [1] is not a subtype of `"barx"` [2] and `"barx"` [2] is
+not a subtype of `"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
 relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 

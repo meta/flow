@@ -1,7 +1,7 @@
 Error -------------------------------------------------------------------------------------------- disjoint_union.js:8:7
 
-Cannot compare `"circle" | "rectangle"` [1] to `"square"` [2], because `"circle" | "rectangle"` [1] is not a subtype of
-`"square"` [2] and `"square"` [2] is not a subtype of `"circle" | "rectangle"` [1]. In **rare** cases, these types may
+Cannot compare `"rectangle" | "circle"` [1] to `"square"` [2], because `"rectangle" | "circle"` [1] is not a subtype of
+`"square"` [2] and `"square"` [2] is not a subtype of `"rectangle" | "circle"` [1]. In **rare** cases, these types may
 have overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both
 types to pass the flow check.  [invalid-compare]
 
@@ -20,8 +20,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------- disjoint_union.js:21:7
 
-Cannot compare `"circle" | "rectangle"` [1] to `"square"` [2], because `"circle" | "rectangle"` [1] is not a subtype of
-`"square"` [2] and `"square"` [2] is not a subtype of `"circle" | "rectangle"` [1]. In **rare** cases, these types may
+Cannot compare `"rectangle" | "circle"` [1] to `"square"` [2], because `"rectangle" | "circle"` [1] is not a subtype of
+`"square"` [2] and `"square"` [2] is not a subtype of `"rectangle" | "circle"` [1]. In **rare** cases, these types may
 have overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both
 types to pass the flow check.  [invalid-compare]
 
@@ -40,8 +40,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------- disjoint_union.js:34:7
 
-Cannot compare `"circle" | "rectangle"` [1] to `"square"` [2], because `"circle" | "rectangle"` [1] is not a subtype of
-`"square"` [2] and `"square"` [2] is not a subtype of `"circle" | "rectangle"` [1]. In **rare** cases, these types may
+Cannot compare `"rectangle" | "circle"` [1] to `"square"` [2], because `"rectangle" | "circle"` [1] is not a subtype of
+`"square"` [2] and `"square"` [2] is not a subtype of `"rectangle" | "circle"` [1]. In **rare** cases, these types may
 have overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both
 types to pass the flow check.  [invalid-compare]
 
@@ -702,8 +702,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- generics.js:12:7
 
-Cannot compare `"p" | "s"` [1] to `"q"` [2], because `"p" | "s"` [1] is not a subtype of `"q"` [2] and `"q"` [2] is not
-a subtype of `"p" | "s"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
+Cannot compare `"s" | "p"` [1] to `"q"` [2], because `"s" | "p"` [1] is not a subtype of `"q"` [2] and `"q"` [2] is not
+a subtype of `"s" | "p"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
 relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 

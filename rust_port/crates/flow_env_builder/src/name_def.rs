@@ -2087,7 +2087,7 @@ impl<'a> DefFinder<'a> {
                     ast::pattern::Pattern::Identifier { inner, .. } => {
                         let name = &inner.name.name;
                         mk_reason(
-                            VirtualReasonDesc::RParameter(Some(name.dupe())),
+                            VirtualReasonDesc::RIdentifier(name.dupe()),
                             param_loc.dupe(),
                         )
                     }
@@ -2343,7 +2343,7 @@ impl<'a> DefFinder<'a> {
                     ast::pattern::Pattern::Identifier { inner, .. } => {
                         let name = &inner.name.name;
                         mk_reason(
-                            VirtualReasonDesc::RParameter(Some(name.dupe())),
+                            VirtualReasonDesc::RIdentifier(name.dupe()),
                             param_loc.dupe(),
                         )
                     }
@@ -2452,7 +2452,7 @@ impl<'a> DefFinder<'a> {
                     ast::pattern::Pattern::Identifier { inner, .. } => {
                         let name = &inner.name.name;
                         mk_reason(
-                            VirtualReasonDesc::RParameter(Some(name.dupe())),
+                            VirtualReasonDesc::RIdentifier(name.dupe()),
                             param_loc.dupe(),
                         )
                     }
@@ -6711,7 +6711,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
         self.add_ordinary_binding(
             id_loc.dupe(),
-            mk_reason(VirtualReasonDesc::ROpaqueType(name.dupe()), id_loc.dupe()),
+            mk_reason(VirtualReasonDesc::RType(name.dupe()), id_loc.dupe()),
             Def::OpaqueType(loc.dupe(), otype.clone()),
         );
 
@@ -6910,8 +6910,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         let import_kind = decl.import_kind;
         let (source_loc, source_lit) = &decl.source;
         let source = &source_lit.value;
-        let source_userland =
-            flow_common::flow_import_specifier::Userland::from_smol_str(source.dupe());
         let specifiers = &decl.specifiers;
         let default = &decl.default;
 
@@ -6930,13 +6928,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
                     self.add_ordinary_binding(
                         id_loc.dupe(),
-                        mk_reason(
-                            VirtualReasonDesc::RNamedImportedType(
-                                source_userland.dupe(),
-                                name.dupe(),
-                            ),
-                            rem_id_loc.dupe(),
-                        ),
+                        mk_reason(VirtualReasonDesc::RType(name.dupe()), rem_id_loc.dupe()),
                         Def::Import(Box::new(ImportData {
                             import_kind,
                             source: source.dupe(),
@@ -6958,15 +6950,11 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 let name = &id.name;
 
                 let import_reason_desc = match import_kind {
-                    ast::statement::ImportKind::ImportType => {
-                        VirtualReasonDesc::RImportStarType(name.dupe())
-                    }
                     ast::statement::ImportKind::ImportTypeof => {
-                        VirtualReasonDesc::RImportStarTypeOf(name.dupe())
+                        Some(VirtualReasonDesc::RType(name.dupe()))
                     }
-                    ast::statement::ImportKind::ImportValue => {
-                        VirtualReasonDesc::RImportStar(name.dupe())
-                    }
+                    ast::statement::ImportKind::ImportType
+                    | ast::statement::ImportKind::ImportValue => None,
                 };
 
                 self.add_ordinary_binding(
@@ -6989,10 +6977,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
             self.add_ordinary_binding(
                 id_loc.dupe(),
-                mk_reason(
-                    VirtualReasonDesc::RDefaultImportedType(name.dupe(), source_userland.dupe()),
-                    id_loc.dupe(),
-                ),
+                mk_reason(VirtualReasonDesc::RType(name.dupe()), id_loc.dupe()),
                 Def::Import(Box::new(ImportData {
                     import_kind,
                     source: source.dupe(),
@@ -7020,13 +7005,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 source_lit,
             ) => {
                 let source = &source_lit.value;
-                let import_reason = mk_reason(
-                    VirtualReasonDesc::RDefaultImportedType(
-                        local_name.dupe(),
-                        flow_common::flow_import_specifier::Userland::from_smol_str(source.dupe()),
-                    ),
-                    id_loc.dupe(),
-                );
+                let import_reason =
+                    mk_reason(VirtualReasonDesc::RType(local_name.dupe()), id_loc.dupe());
                 self.add_ordinary_binding(
                     id_loc.dupe(),
                     import_reason,

@@ -198,7 +198,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- concretization.js:27:1
 
-Cannot cast `'BAZ'` to `IA2` because `"BAZ"` [1] is incompatible with `"BAR" | "FOO"` [2]. [incompatible-type]
+Cannot cast `'BAZ'` to `IA2` because `"BAZ"` [1] is incompatible with `"FOO" | "BAR"` [2]. [incompatible-type]
 
    concretization.js:27:1
    27| 'BAZ' as IA2; // ERROR

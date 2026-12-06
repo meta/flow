@@ -78,10 +78,10 @@ References:
 Error ------------------------------------------------------------------------------------------- object_entries.js:29:1
 
 Cannot cast `Object.entries(...)` to `Array<[string, empty]>` because in array element:
-`[key: string | "a", value: unknown]` [1] is not exactly the same as `[string, empty]` [2]. [incompatible-type]
+`[key: "a" | string, value: unknown]` [1] is not exactly the same as `[string, empty]` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
-- Either make `Array<[key: string | "a", value: unknown]>` [1] and `Array<[string, empty]>` [3] exactly the same
+- Either make `Array<[key: "a" | string, value: unknown]>` [1] and `Array<[string, empty]>` [3] exactly the same
 - Or make `Array<[string, empty]>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 

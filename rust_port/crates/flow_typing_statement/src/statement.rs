@@ -388,10 +388,7 @@ pub mod object_expression_acc {
                                     Name::Str(prop_str) => {
                                         let prop_str = prop_str.dupe();
                                         Type::new(TypeInner::DefT(
-                                            mk_reason(
-                                                VirtualReasonDesc::RStringLit(prop_str.dupe()),
-                                                key_loc.dupe(),
-                                            ),
+                                            mk_reason(None, key_loc.dupe()),
                                             DefT::new(DefTInner::SingletonStrT {
                                                 from_annot: false,
                                                 value: prop_str,
@@ -1494,7 +1491,7 @@ fn string_literal_value<'a>(
             let hint = (lazy_hint.1)(cx, false, true, None, reason)?;
             type_hint::with_hint(|t| t, || empty_t::at(loc.dupe()), hint)
         } else if as_const || frozen == FrozenKind::FrozenProp {
-            let reason = mk_annot_reason(VirtualReasonDesc::RStringLit(value.dupe()), loc);
+            let reason = mk_annot_reason(None, loc);
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::SingletonStrT {
@@ -1504,7 +1501,7 @@ fn string_literal_value<'a>(
             ))
         } else {
             let precise = |_: &mut Context<'_>| {
-                let reason = mk_reason(VirtualReasonDesc::RStringLit(value.dupe()), loc.dupe());
+                let reason = mk_reason(None, loc.dupe());
                 Type::new(TypeInner::DefT(
                     reason,
                     DefT::new(DefTInner::SingletonStrT {
@@ -1884,7 +1881,7 @@ pub fn opaque_type<'a>(
                 nominal_type_args: nominal_type_args.into(),
             });
             let nominal_t = Type::new(TypeInner::NominalT {
-                reason: mk_reason(VirtualReasonDesc::ROpaqueType(name.dupe()), name_loc.dupe()),
+                reason: mk_reason(VirtualReasonDesc::RType(name.dupe()), name_loc.dupe()),
                 nominal_type: Rc::new(nominal_type),
             });
             let type_ = poly_type_of_tparams(
@@ -4274,10 +4271,7 @@ fn statement_<'a>(
                                         None => remote_name,
                                     };
                                     let import_reason = mk_reason(
-                                        VirtualReasonDesc::RNamedImportedType(
-                                            module_name.dupe(),
-                                            local_name.dupe(),
-                                        ),
+                                        VirtualReasonDesc::RType(local_name.dupe()),
                                         remote_name_loc.dupe(),
                                     );
                                     let spec_import_kind = spec.kind.unwrap_or(inner.import_kind);
@@ -4342,15 +4336,11 @@ fn statement_<'a>(
                             let local_loc = local_id.loc.dupe();
                             let local_name = &local_id.name;
                             let import_reason_desc = match inner.import_kind {
-                                statement::ImportKind::ImportType => {
-                                    VirtualReasonDesc::RImportStarType(local_name.dupe())
-                                }
                                 statement::ImportKind::ImportTypeof => {
-                                    VirtualReasonDesc::RImportStarTypeOf(local_name.dupe())
+                                    Some(VirtualReasonDesc::RType(local_name.dupe()))
                                 }
-                                statement::ImportKind::ImportValue => {
-                                    VirtualReasonDesc::RImportStar(local_name.dupe())
-                                }
+                                statement::ImportKind::ImportType
+                                | statement::ImportKind::ImportValue => None,
                             };
                             let import_reason = mk_reason(import_reason_desc, local_loc.dupe());
                             let t = match flow_js_utils::import_export_utils::import_namespace_specifier_type(
@@ -4391,10 +4381,7 @@ fn statement_<'a>(
                     let id_loc = id.loc.dupe();
                     let local_name = &id.name;
                     let import_reason = mk_reason(
-                        VirtualReasonDesc::RDefaultImportedType(
-                            local_name.dupe(),
-                            module_name.dupe(),
-                        ),
+                        VirtualReasonDesc::RType(local_name.dupe()),
                         id_loc.dupe(),
                     );
                     let (remote_default_name_def_loc, imported_t) =
@@ -4508,11 +4495,7 @@ fn statement_<'a>(
                             source_module;
                         let local_name = &id_ident.name;
                         let import_reason = mk_reason(
-                            
-                                VirtualReasonDesc::RDefaultImportedType(
-                                    local_name.dupe(),
-                                    module_name.dupe(),
-                                ),
+                            VirtualReasonDesc::RType(local_name.dupe()),
                             id_loc.dupe(),
                         );
                         let (_remote_default_name_def_loc, imported_t) =
@@ -7888,10 +7871,7 @@ fn expression_<'a>(
                     let source_module = source_module_rc;
                     if cx.relay_integration_esmodules() {
                         let import_reason = mk_reason(
-                            VirtualReasonDesc::RDefaultImportedType(
-                                module_name_smol.dupe(),
-                                module_name_userland.dupe(),
-                            ),
+                            VirtualReasonDesc::RType(module_name_smol.dupe()),
                             loc.dupe(),
                         );
                         let (_def_loc, t) =
@@ -10116,7 +10096,7 @@ pub fn optional_chain<'a>(
             let _object = &inner.object;
             let comments = &inner.comments;
             let name = &pn.name;
-            let expr_reason = mk_reason(RPrivateProperty(name.dupe()), loc.dupe());
+            let expr_reason = mk_reason(RProperty(Some(Name::new(format!("#{name}")))), loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
                 mk_expression_reason(ex),
             )));
@@ -11975,7 +11955,10 @@ fn assign_member<'a>(
                 let reason = mk_reason(None, lhs_loc.dupe());
                 // flow type to object property itself
                 let class_entries = type_env::get_class_entries(cx);
-                let prop_reason = mk_reason(RPrivateProperty(name.dupe()), prop_loc.dupe());
+                let prop_reason = mk_reason(
+                    RProperty(Some(Name::new(format!("#{name}")))),
+                    prop_loc.dupe(),
+                );
                 tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     prop_reason,
@@ -12986,7 +12969,6 @@ fn jsx_title<'a>(
                     flow_common::options::JsxMode::JsxReact => mk_reason(
                         VirtualReasonDesc::RReactElement {
                             name_opt: Some(Name::new(id_name.dupe())),
-                            from_component_syntax: false,
                         },
                         loc_element.dupe(),
                     ),
@@ -13085,7 +13067,6 @@ fn jsx_title<'a>(
             let reason = mk_reason(
                 VirtualReasonDesc::RReactElement {
                     name_opt: Some(Name::new(FlowSmolStr::from(el_name.as_str()))),
-                    from_component_syntax: false,
                 },
                 loc_element.dupe(),
             );
@@ -13735,7 +13716,6 @@ fn react_jsx_desugar<'a>(
     let reason = mk_reason(
         VirtualReasonDesc::RReactElement {
             name_opt: Some(Name::new(name.dupe())),
-            from_component_syntax: false,
         },
         loc_element.dupe(),
     );
@@ -17474,7 +17454,7 @@ pub fn mk_class_sig<'a>(
                             }
                             check_definite_assignment_assertion(cx, loc, definite);
                             let field_reason = mk_reason(
-                                VirtualReasonDesc::RPrivateProperty(name.dupe()),
+                                VirtualReasonDesc::RProperty(Some(Name::new(format!("#{name}")))),
                                 loc.dupe(),
                             );
                             let polarity = type_annotation::polarity(
@@ -19502,7 +19482,7 @@ pub fn mk_component_sig<'a>(
             ast::pattern::Pattern::Identifier { inner: id, .. } => {
                 let ploc_clone = ploc.dupe();
                 let (t, typed_id) = id_param(cx, tparams_map, id, move |name| {
-                    mk_reason(VirtualReasonDesc::RParameter(Some(name)), ploc_clone)
+                    mk_reason(VirtualReasonDesc::RIdentifier(name), ploc_clone)
                 })?;
                 (t, declaration_param_config::Pattern::Id(typed_id))
             }
@@ -19568,7 +19548,7 @@ pub fn mk_component_sig<'a>(
             ast::pattern::Pattern::Identifier { inner: id, .. } => {
                 let ploc_clone = ploc.dupe();
                 let (t, typed_id) = id_param(cx, tparams_map, id, move |name| {
-                    mk_reason(VirtualReasonDesc::RParameter(Some(name)), ploc_clone)
+                    mk_reason(VirtualReasonDesc::RIdentifier(name), ploc_clone)
                 })?;
                 Ok(declaration_param_config::Rest {
                     t,
@@ -20003,7 +19983,7 @@ pub fn mk_func_sig<'a>(
                 Ok(func_stmt_config_types::Param {
                     t: any_t::make(
                         type_::AnySource::AnyError(None),
-                        mk_reason(VirtualReasonDesc::RParameter(None), loc.dupe()),
+                        mk_reason(None, loc.dupe()),
                     ),
                     loc: loc.dupe(),
                     ploc: loc,
@@ -20033,7 +20013,7 @@ pub fn mk_func_sig<'a>(
                     ast::pattern::Pattern::Identifier { inner: id, .. } => {
                         let ploc_clone = ploc.dupe();
                         let (t, typed_id) = id_param(cx, tparams_map, id, move |name| {
-                            mk_reason(VirtualReasonDesc::RParameter(Some(name)), ploc_clone)
+                            mk_reason(VirtualReasonDesc::RIdentifier(name), ploc_clone)
                         })?;
                         if has_param_anno {
                             type_env::record_param_type_view(

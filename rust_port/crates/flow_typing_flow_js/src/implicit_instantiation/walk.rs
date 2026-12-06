@@ -38,7 +38,6 @@ use std::sync::Arc;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::reason::Name;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::subst_name::SubstNameInner;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_errors::intermediate_error_types::ExpectedModulePurpose;
@@ -2356,9 +2355,7 @@ impl<'e> Walker<'e> {
                 if lt.is_empty() {
                     let value: FlowSmolStr =
                         lq.iter().map(|q| q.as_str()).collect::<String>().into();
-                    let r = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RStringLit(value.dupe()));
+                    let r = reason.dupe().replace_desc(None);
                     let lit = Type::new(TypeInner::DefT(
                         r,
                         DefT::new(DefTInner::SingletonStrT {

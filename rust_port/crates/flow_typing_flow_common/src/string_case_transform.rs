@@ -150,7 +150,7 @@ pub fn transform_quasis(kind: StringMappingKind, quasis: Vec<FlowSmolStr>) -> Ve
 }
 
 fn mk_singleton_str(loc: ALoc, s: String) -> Type {
-    let r = reason::mk_annot_reason(VirtualReasonDesc::RStringLit(s.as_str().into()), loc);
+    let r = reason::mk_annot_reason(None, loc);
     Type::new(TypeInner::DefT(
         r,
         DefT::new(DefTInner::SingletonStrT {

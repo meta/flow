@@ -678,7 +678,6 @@ pub fn not_undefined<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
 }
 
 pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> FilterResult {
-    let expected_desc = VirtualReasonDesc::RStringLit(expected.dupe());
     match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::SingletonStrT { from_annot, value } => {
@@ -686,7 +685,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
                     unchanged_result(t)
                 } else {
                     changed_result(Type::new(TypeInner::DefT(
-                        mk_reason(expected_desc, expected_loc),
+                        mk_reason(None, expected_loc),
                         DefT::new(DefTInner::SingletonStrT {
                             from_annot: *from_annot,
                             value: expected,
@@ -696,7 +695,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             }
             DefTInner::StrGeneralT(Literal::Truthy) if expected.as_str() != "" => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: false,
                         value: expected,
@@ -705,7 +704,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             }
             DefTInner::StrGeneralT(Literal::AnyLiteral) | DefTInner::MixedT(_, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                    reason_of_t(&t).dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: false,
                         value: expected,
@@ -727,7 +726,7 @@ pub fn string_literal(expected_loc: ALoc, expected: FlowSmolStr, t: Type) -> Fil
             ) {
                 template_literal_type::MatchResult::Match(_) => {
                     changed_result(Type::new(TypeInner::DefT(
-                        reason_of_t(&t).dupe().replace_desc_new(expected_desc),
+                        reason_of_t(&t).dupe().replace_desc_new(None),
                         DefT::new(DefTInner::SingletonStrT {
                             from_annot: false,
                             value: expected,

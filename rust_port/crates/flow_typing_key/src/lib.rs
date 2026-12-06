@@ -88,7 +88,7 @@ impl Key {
             (Base::Super, []) => None,
             (_, projs) => Some(match projs.last().unwrap() {
                 Proj::Prop(x) => RProperty(Some(Name::new(x.dupe()))),
-                Proj::PrivateField(x) => RPrivateProperty(x.dupe()),
+                Proj::PrivateField(x) => RProperty(Some(Name::new(format!("#{x}")))),
                 Proj::Elem(_) => RProperty(None),
             }),
         }

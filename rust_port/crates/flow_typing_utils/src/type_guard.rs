@@ -103,7 +103,7 @@ fn check_type_guard_consistency<'cx>(
     let param_reason = if name.as_str() == "this" {
         mk_reason(RThis, param_loc.dupe())
     } else {
-        mk_reason(RParameter(Some(name.dupe())), param_loc.dupe())
+        mk_reason(RIdentifier(name.dupe()), param_loc.dupe())
     };
     match type_guard_consistency_maps.get(name_loc) {
         // Entry missing when function does not return. Error raised in Func_sig.
@@ -235,7 +235,7 @@ fn check_assertion_consistency<'cx>(
     let param_reason = if is_this {
         mk_reason(RThis, param_loc.dupe())
     } else {
-        mk_reason(RParameter(Some(name.dupe())), param_loc.dupe())
+        mk_reason(RIdentifier(name.dupe()), param_loc.dupe())
     };
     if let Some(havoced_loc_set) = havoced {
         flow_js::add_output_non_speculating(
@@ -532,7 +532,7 @@ where
     let write_locs = &read.write_locs;
     let param_loc = &name.loc;
     let pname = &name.name;
-    let param_reason = mk_reason(RParameter(Some(pname.dupe())), param_loc.dupe());
+    let param_reason = mk_reason(RIdentifier(pname.dupe()), param_loc.dupe());
 
     let mk_guard = |tg: Type, kind: TypeGuardKind| -> TypeGuard {
         TypeGuard::new(TypeGuardInner {

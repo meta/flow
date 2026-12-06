@@ -162,7 +162,7 @@
     "path":"test.js",
     "reasons":[],
     "start":18,
-    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonStr\",\"value\":\"number\"},\"kind\":\"Def\",\"reason\":\"test.js:6:18-25: string literal `number`\"}}"
+    "type":"{\"expression_type\":{\"def\":{\"from_annot\":false,\"kind\":\"SingletonStr\",\"value\":\"number\"},\"kind\":\"Def\",\"reason\":\"test.js:6:18-25\"}}"
   },
   {
     "end":3,

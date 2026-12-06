@@ -1,7 +1,7 @@
 Error ------------------------------------------------------------------------------------------------------ test.js:8:5
 
-Cannot compare `Enum` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `"qux"` [2] and
-`"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values
+Cannot compare `Enum` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `"qux"` [2] and
+`"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values
 but lack a subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow
 check.  [invalid-compare]
 
@@ -20,8 +20,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:5
 
-Cannot compare `Enum` [1] to `3` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `3` [2] and `3` [2] is not
-a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a
+Cannot compare `Enum` [1] to `3` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `3` [2] and `3` [2] is not
+a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values but lack a
 subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -40,8 +40,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:30:5
 
-Cannot compare `Enum` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `"qux"` [2] and
-`"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values
+Cannot compare `Enum` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `"qux"` [2] and
+`"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values
 but lack a subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow
 check.  [invalid-compare]
 
@@ -137,8 +137,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:77:5
 
-Cannot compare `"bar" | "baz" | "foo"` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of
-`"qux"` [2] and `"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have
+Cannot compare `"foo" | "bar" | "baz"` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of
+`"qux"` [2] and `"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have
 overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both types
 to pass the flow check.  [invalid-compare]
 
@@ -175,8 +175,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:89:5
 
-Cannot compare `"bar" | "baz" | "foo"` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of
-`"qux"` [2] and `"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have
+Cannot compare `"foo" | "bar" | "baz"` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of
+`"qux"` [2] and `"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have
 overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both types
 to pass the flow check.  [invalid-compare]
 
@@ -195,8 +195,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:101:5
 
-Cannot compare `"bar" | "baz" | "foo"` [1] to `3` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `3` [2]
-and `3` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values
+Cannot compare `"foo" | "bar" | "baz"` [1] to `3` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `3` [2]
+and `3` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values
 but lack a subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow
 check.  [invalid-compare]
 
@@ -464,8 +464,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:132:7
 
-Cannot compare `"bar" | "baz" | "foo"` [1] to `"err"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of
-`"err"` [3] and `"err"` [3] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have
+Cannot compare `"foo" | "bar" | "baz"` [1] to `"err"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of
+`"err"` [3] and `"err"` [3] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have
 overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both types
 to pass the flow check.  [invalid-compare]
 
@@ -487,8 +487,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:133:7
 
-Cannot compare `"err"` [1] to `"bar" | "baz" | "foo"` [2], because `"err"` [3] is not a subtype of
-`"bar" | "baz" | "foo"` [2] and `"bar" | "baz" | "foo"` [2] is not a subtype of `"err"` [3]. In **rare** cases, these
+Cannot compare `"err"` [1] to `"foo" | "bar" | "baz"` [2], because `"err"` [3] is not a subtype of
+`"foo" | "bar" | "baz"` [2] and `"foo" | "bar" | "baz"` [2] is not a subtype of `"err"` [3]. In **rare** cases, these
 types may have overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union
 of both types to pass the flow check.  [invalid-compare]
 
@@ -510,8 +510,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:140:5
 
-Cannot compare `"bar" | "baz" | "foo"` [1] to `"err"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of
-`"err"` [3] and `"err"` [3] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have
+Cannot compare `"foo" | "bar" | "baz"` [1] to `"err"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of
+`"err"` [3] and `"err"` [3] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have
 overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both types
 to pass the flow check.  [invalid-compare]
 

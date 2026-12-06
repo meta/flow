@@ -148,7 +148,7 @@ fn array_element<'a>(
 
 fn array_rest_element(acc: &State, i: i32, loc: ALoc) -> State {
     let default_val = &acc.default;
-    let reason = mk_reason(VirtualReasonDesc::RArrayPatternRestProp, loc.dupe());
+    let reason = mk_reason(None, loc.dupe());
     let new_default = default_val
         .as_ref()
         .map(|d| default::arr_rest(i, reason, d.clone()));
@@ -249,7 +249,7 @@ fn object_computed_property<'a>(
 
 fn object_rest_property(acc: &State, xs: &[FlowSmolStr], loc: ALoc) -> State {
     let default_val = &acc.default;
-    let reason = mk_reason(VirtualReasonDesc::RObjectPatternRestProp, loc.dupe());
+    let reason = mk_reason(None, loc.dupe());
     let new_default = default_val
         .as_ref()
         .map(|d| default::obj_rest(xs, reason, d.clone()));
@@ -386,16 +386,9 @@ fn identifier<'a>(
     let reason = mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), name_loc.dupe());
     let write_t = type_env::find_write(cx, DefLocType::OrdinaryNameLoc, reason.dupe());
     let current = type_util::mod_reason_of_t(
-        &|r: Reason| {
-            let desc = r.desc(false);
-            let new_desc = match desc {
-                Some(
-                    VirtualReasonDesc::RArrayPatternRestProp
-                    | VirtualReasonDesc::RObjectPatternRestProp,
-                ) => Some(VirtualReasonDesc::RIdentifier(name.dupe())),
-                _ => desc.cloned(),
-            };
-            r.replace_desc(new_desc)
+        &|r: Reason| match r.desc(false) {
+            None => r.replace_desc(VirtualReasonDesc::RIdentifier(name.dupe())),
+            Some(_) => r,
         },
         &write_t,
     );

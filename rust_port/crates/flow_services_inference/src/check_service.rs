@@ -24,7 +24,6 @@ use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::options::Options;
 use flow_common::reason;
-use flow_common::reason::VirtualReasonDesc::*;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parse::TypedParse;
@@ -454,7 +453,7 @@ pub fn mk_check_file(
             source: Some(file_key.dupe()),
             ..LOC_NONE
         });
-        let reason = reason::mk_reason(RExports, file_loc);
+        let reason = reason::mk_reason(None, file_loc);
 
         let file_id = dependency_arena(cx, dependencies).add_sig_file(|file_id| {
             let reason_for_forcing = reason.dupe();

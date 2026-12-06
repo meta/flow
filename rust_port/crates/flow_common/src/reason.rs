@@ -283,48 +283,23 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RNull,
     RVoidedNull,
     RUniqueSymbol,
-    RExports,
     RNullOrVoid,
     RObjectType,
     RFunctionType,
     RThis,
     RThisType,
-    RObjectPatternRestProp,
-    RArrayPatternRestProp,
-    RStringLit(FlowSmolStr),
     RFunction(ReasonDescFunction),
-    REnum {
-        name: Option<FlowSmolStr>,
-    },
-    REnumMember {
-        enum_desc: Arc<VirtualReasonDesc<L>>,
-        member_name: FlowSmolStr,
-    },
+    REnum { name: Option<FlowSmolStr> },
     RRecordType(FlowSmolStr),
     RType(FlowSmolStr),
     RTypeAlias(Box<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
-    ROpaqueType(FlowSmolStr),
     RTypeParam(Box<(SubstName, L, L)>),
-    RParameter(Option<FlowSmolStr>),
     RIdentifier(FlowSmolStr),
     RProperty(Option<Name>),
-    RPrivateProperty(FlowSmolStr),
-    RMember {
-        object_: FlowSmolStr,
-        property: FlowSmolStr,
-    },
-    RNamedImportedType(Userland, FlowSmolStr),
-    RImportStarType(FlowSmolStr),
-    RImportStarTypeOf(FlowSmolStr),
-    RImportStar(FlowSmolStr),
-    RDefaultImportedType(FlowSmolStr, Userland),
     RCode(FlowSmolStr),
     RModule(Userland),
     // TODO React element names should not allow internal names
-    RReactElement {
-        name_opt: Option<Name>,
-        from_component_syntax: bool,
-    },
+    RReactElement { name_opt: Option<Name> },
     RComponent(FlowSmolStr),
 }
 
@@ -345,9 +320,7 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RNull => RNull,
             RVoidedNull => RVoidedNull,
             RUniqueSymbol => RUniqueSymbol,
-            RExports => RExports,
             RNullOrVoid => RNullOrVoid,
-            RStringLit(n) => RStringLit(n.dupe()),
             RObjectType => RObjectType,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
@@ -357,30 +330,12 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RThisType => RThisType,
             RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
-            RParameter(opt) => RParameter(opt.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
             RProperty(opt) => RProperty(opt.dupe()),
-            RPrivateProperty(s) => RPrivateProperty(s.dupe()),
-            RMember { object_, property } => RMember {
-                object_: object_.dupe(),
-                property: property.dupe(),
-            },
-            RNamedImportedType(u, s) => RNamedImportedType(u.clone(), s.dupe()),
-            RImportStarType(s) => RImportStarType(s.dupe()),
-            RImportStarTypeOf(s) => RImportStarTypeOf(s.dupe()),
-            RImportStar(s) => RImportStar(s.dupe()),
-            RDefaultImportedType(s, u) => RDefaultImportedType(s.dupe(), u.clone()),
             RCode(s) => RCode(s.dupe()),
-            ROpaqueType(s) => ROpaqueType(s.dupe()),
-            RObjectPatternRestProp => RObjectPatternRestProp,
-            RArrayPatternRestProp => RArrayPatternRestProp,
             RModule(u) => RModule(u.clone()),
-            RReactElement {
-                name_opt,
-                from_component_syntax,
-            } => RReactElement {
+            RReactElement { name_opt } => RReactElement {
                 name_opt: name_opt.dupe(),
-                from_component_syntax: *from_component_syntax,
             },
 
             // Recursive variants
@@ -390,13 +345,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
                 d.as_ref().map(|d| Arc::new(d.map_locs(f))),
             ))),
             RTypeParam(deref!((s, l1, l2))) => RTypeParam(Box::new((s.clone(), f(l1), f(l2)))),
-            REnumMember {
-                enum_desc,
-                member_name,
-            } => REnumMember {
-                enum_desc: Arc::new(enum_desc.map_locs(f)),
-                member_name: member_name.dupe(),
-            },
         }
     }
 }
@@ -416,11 +364,9 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(RNumber | RString | RUniqueSymbol | RBoolean | RStringLit(_)) => Scalar,
+            Some(RNumber | RString | RUniqueSymbol | RBoolean) => Scalar,
 
             Some(RVoid | RTsVoid | RNull | RVoidedNull | RNullOrVoid) => Nullish,
-
-            Some(RArrayPatternRestProp) => Array,
 
             _ => Unclassified,
         }
@@ -1034,11 +980,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RVoidedNull => "undefined (result of null short-circuiting an optional chain)".to_string(),
         RNullOrVoid => "null or undefined".to_string(),
         RUniqueSymbol => "unique symbol".to_string(),
-        RExports => "exports".to_string(),
-
-        // String literals
-        RStringLit(name) if name.as_str().is_empty() => "empty string".to_string(),
-        RStringLit(name) => format!("string literal `{}`", name.as_str()),
 
         // Objects
         RObjectType => "object type".to_string(),
@@ -1052,16 +993,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
             Some(n) => format!("enum `{}`", n),
             None => "enum".to_string(),
         },
-        REnumMember {
-            enum_desc,
-            member_name,
-        } => {
-            format!(
-                "member {} of enum {}",
-                member_name,
-                string_of_desc(enum_desc)
-            )
-        }
 
         // This and types
         RThis => "this".to_string(),
@@ -1073,46 +1004,27 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         // Type aliases and params
         RType(x) => format!("`{}`", prettify_react_util(x.as_str())),
         RTypeAlias(deref!((x, _, _))) => format!("`{}`", prettify_react_util(x)),
-        ROpaqueType(x) => format!("`{}`", prettify_react_util(x)),
         RTypeParam(deref!((x, _, _))) => x.formatted_string_of_subst_name(),
 
-        // Parameters
-        RParameter(Some(x)) => format!("`{}`", x),
-        RParameter(None) => "parameter".to_string(),
+        // Identifiers
         RIdentifier(x) => format!("`{}`", prettify_react_util(x.as_str())),
 
         // Properties
         RProperty(Some(x)) => format!("property `{}`", x),
         RProperty(None) => "computed property".to_string(),
-        RPrivateProperty(x) => format!("property `#{}`", x),
-        RMember { object_, property } => code_span(&format!("{}{}", object_, property)),
 
-        // Imports
-        RNamedImportedType(module_name, _) => {
-            format!("Named import from module `{}`", module_name.display())
-        }
-        RImportStarType(n) => format!("import type * as {}", n),
-        RImportStarTypeOf(n) => format!("import typeof * as {}", n),
-        RImportStar(n) => format!("import * as {}", n),
-        RDefaultImportedType(_, module_name) => {
-            format!("Default import from `{}`", module_name.display())
-        }
         RCode(x) => code_span(x),
-
-        // Pattern rest props
-        RObjectPatternRestProp => "rest of object pattern".to_string(),
-        RArrayPatternRestProp => "rest of array pattern".to_string(),
 
         // Modules and namespaces
         RModule(module_name) => format!("module `{}`", module_name.display()),
 
         // React
-        RReactElement { name_opt, .. } => match name_opt {
+        RReactElement { name_opt } => match name_opt {
             Some(name) => format!("`{}` element", name),
             None => "React element".to_string(),
         },
 
-        // Type guards and components
+        // Components
         RComponent(name) => format!("component {}", name.as_str()),
     }
 }
@@ -1639,18 +1551,6 @@ pub fn mk_expression_reason<M: Dupe + PartialEq, T: Dupe + PartialEq>(
             };
             mk_reason(desc, loc.dupe())
         }
-        ExpressionInner::StringLiteral { loc, inner } if inner.value.is_empty() => {
-            mk_reason(VirtualReasonDesc::RStringLit("".into()), loc.dupe())
-        }
-        ExpressionInner::Member { loc, inner } => {
-            let object_ = code_desc_of_expression(true, &inner.object).into();
-            let property = code_desc_of_property(
-                ast::expression::OptionalMemberKind::NonOptional,
-                &inner.property,
-            )
-            .into();
-            mk_reason(VirtualReasonDesc::RMember { object_, property }, loc.dupe())
-        }
         _ => {
             let code = code_desc_of_expression(false, expr).into();
             let loc = expr.loc();
@@ -1727,21 +1627,6 @@ pub fn mk_typed_expression_reason<M: Dupe + PartialEq, T: Dupe>(
             };
             mk_reason(desc, loc.0.dupe())
         }
-        ExpressionInner::StringLiteral { loc, inner } if inner.value.is_empty() => {
-            mk_reason(VirtualReasonDesc::RStringLit("".into()), loc.0.dupe())
-        }
-        ExpressionInner::Member { loc, inner } => {
-            let object_ = code_desc_of_expression(true, &inner.object).into();
-            let property = code_desc_of_property(
-                ast::expression::OptionalMemberKind::NonOptional,
-                &inner.property,
-            )
-            .into();
-            mk_reason(
-                VirtualReasonDesc::RMember { object_, property },
-                loc.0.dupe(),
-            )
-        }
         _ => {
             let code = code_desc_of_expression(false, expr).into();
             let loc = &expr.loc().0;
@@ -1784,14 +1669,11 @@ pub fn mk_pattern_reason<M: Dupe, T: Dupe>(patt: &ast::pattern::Pattern<M, T>) -
 /// - `Scalar`: The type *cannot* recursively hold any other types. For example,
 ///   number is a scalar but an object like {p: number} is not.
 /// - `Nullish`: The type is null or undefined. Nullish types are also `Scalar`.
-/// - `Array`: The type is an array. This depends on Flow's custom implementation
-///   of arrays and tuples.
 /// - `Unclassified`: Everything else which hasn't been classified yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReasonClassification {
     Scalar,
     Nullish,
-    Array,
     Unclassified,
 }
 

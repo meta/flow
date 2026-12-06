@@ -70,7 +70,7 @@ fn add_bind_ident_from_imports<'a>(
 ) -> Result<Vec<(FlowSmolStr, ALoc, ImportMode, Type)>, JobError> {
     let (source_loc, module_name, source_module) = source;
     let import_reason = reason::mk_reason(
-        reason::VirtualReasonDesc::RNamedImportedType(module_name.dupe(), local_name.dupe()),
+        reason::VirtualReasonDesc::RType(local_name.dupe()),
         source_loc.dupe(),
     );
     let import_kind = import_mode_to_import_kind(import_mode);

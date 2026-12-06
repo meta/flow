@@ -760,9 +760,7 @@ pub fn string_literals_of_template_literal(
             .into_iter()
             .map(|s| {
                 Type::new(TypeInner::DefT(
-                    reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RStringLit(s.dupe())),
+                    reason.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot,
                         value: s,
@@ -940,7 +938,7 @@ pub fn resolve<'cx>(
     validate_placeholders(cx, &loc, &types);
     if types.is_empty() {
         let s: FlowSmolStr = quasis.iter().map(|s| s.as_str()).collect::<String>().into();
-        let reason = reason::mk_annot_reason(VirtualReasonDesc::RStringLit(s.dupe()), loc.dupe());
+        let reason = reason::mk_annot_reason(None, loc.dupe());
         return Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {
@@ -979,7 +977,7 @@ pub fn resolve<'cx>(
         return unresolved();
     };
     let mk_str = |s: &FlowSmolStr| {
-        let r = reason::mk_annot_reason(VirtualReasonDesc::RStringLit(s.dupe()), loc.dupe());
+        let r = reason::mk_annot_reason(None, loc.dupe());
         Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1025,7 +1023,7 @@ pub fn resolve_for_value<'cx>(
     };
     if types.is_empty() {
         let s: FlowSmolStr = quasis.iter().map(|s| s.as_str()).collect::<String>().into();
-        let reason = reason::mk_annot_reason(VirtualReasonDesc::RStringLit(s.dupe()), loc.dupe());
+        let reason = reason::mk_annot_reason(None, loc.dupe());
         return Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {
@@ -1044,7 +1042,7 @@ pub fn resolve_for_value<'cx>(
         return unresolved();
     };
     let mk_str = |s: &FlowSmolStr| {
-        let r = reason::mk_annot_reason(VirtualReasonDesc::RStringLit(s.dupe()), loc.dupe());
+        let r = reason::mk_annot_reason(None, loc.dupe());
         Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1092,9 +1090,7 @@ pub fn concretize_placeholders<'cx>(
     let union_reason = type_util::reason_of_t(upper).dupe();
     let union_aloc = cx.make_aloc_id(union_reason.loc());
     let mk_str = |s: &FlowSmolStr| {
-        let r = union_reason
-            .dupe()
-            .replace_desc(VirtualReasonDesc::RStringLit(s.dupe()));
+        let r = union_reason.dupe().replace_desc(None);
         Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1223,7 +1219,7 @@ pub(crate) fn matched_string_part<'cx>(
 ) -> Result<Type, FlowJsException> {
     let reason = |desc: Option<VirtualReasonDesc<ALoc>>| lower_reason.dupe().replace_desc(desc);
     let str_t = Type::new(TypeInner::DefT(
-        reason(Some(VirtualReasonDesc::RStringLit(part.dupe()))),
+        reason(None),
         DefT::new(DefTInner::SingletonStrT {
             from_annot: true,
             value: part.dupe(),
@@ -1307,9 +1303,7 @@ pub fn subtype_template_into_union<'cx>(
 ) -> Result<(), FlowJsException> {
     let strings = try_resolve_to_strings(quasis, types, true).unwrap_or_default();
     for s in strings {
-        let r = type_util::reason_of_t(lower)
-            .dupe()
-            .replace_desc(VirtualReasonDesc::RStringLit(s.dupe()));
+        let r = type_util::reason_of_t(lower).dupe().replace_desc(None);
         let str_t = Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1386,9 +1380,7 @@ pub(crate) fn template_of_placeholder<'cx>(
 ) -> Result<Type, FlowJsException> {
     let string_literal = |s: &FlowSmolStr| {
         Type::new(TypeInner::DefT(
-            l_reason
-                .dupe()
-                .replace_desc(VirtualReasonDesc::RStringLit(s.dupe())),
+            l_reason.dupe().replace_desc(None),
             DefT::new(DefTInner::SingletonStrT {
                 from_annot: l_from_annot,
                 value: s.dupe(),
@@ -1577,9 +1569,7 @@ pub fn try_subtype_template_to_template<'cx>(
             }
             [concrete] if let Some([s]) = extract_strings(concrete).as_deref() => {
                 lt_concrete.push(Type::new(TypeInner::DefT(
-                    reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RStringLit(s.dupe())),
+                    reason.dupe().replace_desc(None),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: true,
                         value: s.dupe(),
@@ -1601,9 +1591,7 @@ pub fn try_subtype_template_to_template<'cx>(
     if let [s] = lq.as_slice()
         && lt.is_empty()
     {
-        let r = l_reason
-            .dupe()
-            .replace_desc(VirtualReasonDesc::RStringLit(s.dupe()));
+        let r = l_reason.dupe().replace_desc(None);
         let lower = Type::new(TypeInner::DefT(
             r,
             DefT::new(DefTInner::SingletonStrT {
@@ -1743,9 +1731,7 @@ pub fn subtype_template_to_other<'cx>(
     )? {
         Some(strings) => {
             let mk_str = |s: &FlowSmolStr| {
-                let r = reason
-                    .dupe()
-                    .replace_desc(VirtualReasonDesc::RStringLit(s.dupe()));
+                let r = reason.dupe().replace_desc(None);
                 Type::new(TypeInner::DefT(
                     r,
                     DefT::new(DefTInner::SingletonStrT {

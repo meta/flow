@@ -1391,7 +1391,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- tuple.js:16:8
 
-Cannot create `Tuple` element because in property `children`: `[Array<true | 42 | "foo">, Array<true | 42 | "foo">]` [1]
+Cannot create `Tuple` element because in property `children`: `[Array<true | "foo" | 42>, Array<true | "foo" | 42>]` [1]
 has 2 elements but `[boolean, string, number]` [2] has 3 elements. [invalid-tuple-arity]
 
    tuple.js:16:8

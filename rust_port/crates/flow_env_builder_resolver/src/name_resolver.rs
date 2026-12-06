@@ -6593,11 +6593,13 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
         let reason = match pattern {
             Pattern::Identifier { inner, .. } => {
-                let name = Some(inner.name.name.dupe());
                 if is_rest {
                     VirtualReason::new(None, ploc.dupe())
                 } else {
-                    VirtualReason::new(VirtualReasonDesc::RParameter(name), ploc.dupe())
+                    VirtualReason::new(
+                        VirtualReasonDesc::RIdentifier(inner.name.name.dupe()),
+                        ploc.dupe(),
+                    )
                 }
             }
             _ => VirtualReason::new(None, ploc.dupe()),

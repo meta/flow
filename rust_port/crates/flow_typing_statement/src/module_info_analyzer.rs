@@ -17,7 +17,6 @@ use flow_common::flow_symbol::Symbol;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
@@ -1323,7 +1322,7 @@ pub fn analyze_program<'a>(
         source: Some(cx.file().dupe()),
         ..Loc::default()
     });
-    let exports_reason = mk_reason(VirtualReasonDesc::RExports, file_loc);
+    let exports_reason = mk_reason(None, file_loc);
     let module_t = mk_module_type(cx, &info, self_reason, exports_reason)?;
     Ok((module_sig_loc, module_t))
 }

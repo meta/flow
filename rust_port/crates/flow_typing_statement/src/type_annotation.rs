@@ -6802,7 +6802,7 @@ fn indexed_access_type(
 
 fn mk_singleton_string(loc: ALoc, key: &str) -> Type {
     let key = FlowSmolStr::new(key);
-    let reason = reason::mk_annot_reason(reason::VirtualReasonDesc::RStringLit(key.dupe()), loc);
+    let reason = reason::mk_annot_reason(None, loc);
     Type::new(type_::TypeInner::DefT(
         reason,
         type_::DefT::new(type_::DefTInner::SingletonStrT {

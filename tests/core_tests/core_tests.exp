@@ -26,10 +26,10 @@ Error --------------------------------------------------------------------------
 Cannot call `Map` because: [incompatible-type]
  - Either 
     - array literal [1] is incompatible with `Iterable` [2]
-       - in property `[iterator]`: `ArrayIterator<123 | "foo">` [3] is incompatible with
+       - in property `[iterator]`: `ArrayIterator<"foo" | 123>` [3] is incompatible with
          `Iterator<Readonly<[any, any]>, any, any>` [4]
-          - in the return value > type argument `T` [5]: `123` [6] is incompatible with `Readonly<[any, any]>` [7]
- - Or in array element: `123` [6] is incompatible with `Readonly<[any, any]>` [8].
+          - in the return value > type argument `T` [5]: `"foo"` [6] is incompatible with `Readonly<[any, any]>` [7]
+ - Or in array element: `"foo"` [6] is incompatible with `Readonly<[any, any]>` [8].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -54,9 +54,9 @@ References:
    <BUILTINS>/misc.js:268:24
    268| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
-   map.js:28:29
+   map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
-                                    ^^^ [6]
+                             ^^^^^ [6]
    <BUILTINS>/lib.es2015.iterable.js:183:45
    183|     new <K, V>(iterable?: Iterable<readonly [K, V]> | null): Map<K, V>;
                                                     ^^^^^^ [7]

@@ -1105,8 +1105,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------- eq.js:20:9
 
-Cannot compare `"bar" | "foo"` [1] to `123` [2], because `"bar" | "foo"` [1] is not a subtype of `123` [2] and `123` [2]
-is not a subtype of `"bar" | "foo"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
+Cannot compare `"foo" | "bar"` [1] to `123` [2], because `"foo" | "bar"` [1] is not a subtype of `123` [2] and `123` [2]
+is not a subtype of `"foo" | "bar"` [1]. In **rare** cases, these types may have overlapping values but lack a subtyping
 relationship. If that happens, you can cast one side to the union of both types to pass the flow check. 
 [invalid-compare]
 
@@ -13713,20 +13713,19 @@ References:
 
 Error --------------------------------------------------------------------------------------------- tagged_union.js:35:8
 
-Cannot cast `x.raw` to `"No"` because in at least one member of `"Maybe" | "No"` [1]: `"Maybe"` [2] is incompatible with
-`"No"` [3]. [incompatible-type]
+Cannot cast `x.raw` to `"No"` because `"Maybe"` [1] is incompatible with `"No"` [2]. [incompatible-type]
 
    tagged_union.js:35:8
    35|   else x.raw as 'No'; // error, Carrot.raw = Maybe
-              ^^^^^ [1]
+              ^^^^^
 
 References:
    tagged_union.js:29:50
    29| type Carrot = { kind: 'Veg', taste: 'Good', raw: 'Maybe', ... }
-                                                        ^^^^^^^ [2]
+                                                        ^^^^^^^ [1]
    tagged_union.js:35:17
    35|   else x.raw as 'No'; // error, Carrot.raw = Maybe
-                       ^^^^ [3]
+                       ^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- tagged_union.js:40:5

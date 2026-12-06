@@ -3977,10 +3977,7 @@ pub fn map_object<'cx>(
             Name::Str(key_str) => {
                 let key_str = key_str.dupe();
                 Type::new(TypeInner::DefT(
-                    flow_common::reason::mk_reason(
-                        VirtualReasonDesc::RStringLit(key_str.dupe()),
-                        key_loc.dupe(),
-                    ),
+                    flow_common::reason::mk_reason(None, key_loc.dupe()),
                     DefT::new(DefTInner::SingletonStrT {
                         from_annot: true,
                         value: key_str,

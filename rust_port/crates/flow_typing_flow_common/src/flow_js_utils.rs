@@ -2805,13 +2805,9 @@ pub fn type_reference_at_loc_for_error(t: &Type, loc: ALoc) -> ErrorTypeReferenc
 /// Extracts a user-written name for error messages without retaining its reason.
 pub fn description_name_for_error(reason: &Reason) -> Option<FlowSmolStr> {
     match reason.desc(false) {
-        Some(
-            VirtualReasonDesc::RIdentifier(name)
-            | VirtualReasonDesc::RType(name)
-            | VirtualReasonDesc::REnumMember {
-                member_name: name, ..
-            },
-        ) => Some(name.dupe()),
+        Some(VirtualReasonDesc::RIdentifier(name) | VirtualReasonDesc::RType(name)) => {
+            Some(name.dupe())
+        }
         _ => None,
     }
 }
@@ -2819,13 +2815,9 @@ pub fn description_name_for_error(reason: &Reason) -> Option<FlowSmolStr> {
 /// Captures the source-level construct used as a type without retaining its reason.
 pub fn value_as_type_reference_for_error(reason: &Reason) -> Option<ValueAsTypeReference> {
     match reason.desc(false) {
-        Some(
-            VirtualReasonDesc::RIdentifier(name)
-            | VirtualReasonDesc::RType(name)
-            | VirtualReasonDesc::REnumMember {
-                member_name: name, ..
-            },
-        ) => Some(ValueAsTypeReference::Name(name.dupe())),
+        Some(VirtualReasonDesc::RIdentifier(name) | VirtualReasonDesc::RType(name)) => {
+            Some(ValueAsTypeReference::Name(name.dupe()))
+        }
         Some(VirtualReasonDesc::RModule(module)) => {
             Some(ValueAsTypeReference::ImportType(module.dupe()))
         }
@@ -2912,9 +2904,7 @@ pub fn expression_reference_for_error<M: Dupe, T: Dupe>(
 pub fn type_name_for_error(reason: &Reason) -> Option<FlowSmolStr> {
     match reason.desc(false) {
         Some(
-            VirtualReasonDesc::RType(name)
-            | VirtualReasonDesc::ROpaqueType(name)
-            | VirtualReasonDesc::RTypeAlias(deref!((name, _, _))),
+            VirtualReasonDesc::RType(name) | VirtualReasonDesc::RTypeAlias(deref!((name, _, _))),
         ) => Some(name.dupe()),
         _ => None,
     }
@@ -4310,9 +4300,7 @@ pub fn obj_key_mirror<'cx>(
             }
             Name::Str(key_str) => {
                 let key_str = key_str.dupe();
-                let reason = reason_op
-                    .dupe()
-                    .update_desc(|_| Some(VirtualReasonDesc::RStringLit(key_str.dupe())));
+                let reason = reason_op.dupe().replace_desc(None);
                 Type::new(TypeInner::DefT(
                     reason,
                     DefT::new(DefTInner::SingletonStrT {
@@ -11145,9 +11133,7 @@ pub fn keylist_of_props(
             continue;
         };
         let name = name.dupe();
-        let reason = reason_op
-            .dupe()
-            .replace_desc_new(VirtualReasonDesc::RStringLit(name.dupe()));
+        let reason = reason_op.dupe().replace_desc_new(None);
         acc.push(Type::new(TypeInner::DefT(
             reason,
             DefT::new(DefTInner::SingletonStrT {

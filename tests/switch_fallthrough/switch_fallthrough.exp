@@ -1,6 +1,6 @@
 Error ------------------------------------------------------------------------------------------------------ test.js:9:3
 
-Cannot cast `x` to `"bar"` because in at least one member of `"baz" | "foo"` [1]: `"baz"` [2] is incompatible with
+Cannot cast `x` to `"bar"` because in at least one member of `"foo" | "baz"` [1]: `"foo"` [2] is incompatible with
 `"bar"` [3]. [incompatible-type]
 
    test.js:9:3
@@ -18,8 +18,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:18:5
 
-Cannot compare `Enum` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `"qux"` [2] and
-`"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values
+Cannot compare `Enum` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `"qux"` [2] and
+`"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values
 but lack a subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow
 check.  [invalid-compare]
 
@@ -38,8 +38,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:29:5
 
-Cannot compare `Enum` [1] to `"qux"` [2], because `"bar" | "baz" | "foo"` [1] is not a subtype of `"qux"` [2] and
-`"qux"` [2] is not a subtype of `"bar" | "baz" | "foo"` [1]. In **rare** cases, these types may have overlapping values
+Cannot compare `Enum` [1] to `"qux"` [2], because `"foo" | "bar" | "baz"` [1] is not a subtype of `"qux"` [2] and
+`"qux"` [2] is not a subtype of `"foo" | "bar" | "baz"` [1]. In **rare** cases, these types may have overlapping values
 but lack a subtyping relationship. If that happens, you can cast one side to the union of both types to pass the flow
 check.  [invalid-compare]
 
@@ -58,20 +58,19 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:40:3
 
-Cannot cast `x` to `"foo"` because in at least one member of `"baz" | "foo"` [1]: `"baz"` [2] is incompatible with
-`"foo"` [3]. [incompatible-type]
+Cannot cast `x` to `"foo"` because `"baz"` [1] is incompatible with `"foo"` [2]. [incompatible-type]
 
    test.js:40:3
    40|   x as 'foo'; // error
-         ^ [1]
+         ^
 
 References:
    test.js:35:18
    35|   declare let x: Enum;
-                        ^^^^ [2]
+                        ^^^^ [1]
    test.js:40:8
    40|   x as 'foo'; // error
-              ^^^^^ [3]
+              ^^^^^ [2]
 
 
 

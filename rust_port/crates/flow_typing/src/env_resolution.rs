@@ -398,7 +398,7 @@ fn mk_selector_reason_has_default<'cx>(
         ),
         Selector::ArrRest(n) => (
             type_::Selector::ArrRest(*n as i32),
-            reason::mk_reason(reason::VirtualReasonDesc::RArrayPatternRestProp, loc.dupe()),
+            reason::mk_reason(None, loc.dupe()),
             false,
         ),
         Selector::ObjRest {
@@ -408,10 +408,7 @@ fn mk_selector_reason_has_default<'cx>(
             // TODO: eveyrthing after a computed prop should be optional
             (
                 type_::Selector::ObjRest(used_props.to_vec().into()),
-                reason::mk_reason(
-                    reason::VirtualReasonDesc::RObjectPatternRestProp,
-                    loc.dupe(),
-                ),
+                reason::mk_reason(None, loc.dupe()),
                 false,
             )
         }

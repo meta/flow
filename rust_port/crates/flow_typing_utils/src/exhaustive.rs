@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::ops::Deref;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -708,12 +707,9 @@ pub mod pattern_union_builder {
                     );
                     keys_order.push(key);
                 }
-                let rest_reason = rest.as_ref().map(|r| {
-                    flow_common::reason::mk_reason(
-                        flow_common::reason::VirtualReasonDesc::RArrayPatternRestProp,
-                        r.loc.dupe(),
-                    )
-                });
+                let rest_reason = rest
+                    .as_ref()
+                    .map(|r| flow_common::reason::mk_reason(None, r.loc.dupe()));
                 keys_order.sort_by(|key_a, key_b| {
                     let prop_a = props.get(key_a).unwrap();
                     let prop_b = props.get(key_b).unwrap();
@@ -864,12 +860,9 @@ pub mod pattern_union_builder {
             let prop_b = props.get(key_b).unwrap();
             prop_a.cmp(prop_b)
         });
-        let rest_reason = rest.as_ref().map(|r| {
-            flow_common::reason::mk_reason(
-                flow_common::reason::VirtualReasonDesc::RObjectPatternRestProp,
-                r.loc.dupe(),
-            )
-        });
+        let rest_reason = rest
+            .as_ref()
+            .map(|r| flow_common::reason::mk_reason(None, r.loc.dupe()));
         let obj: pattern_object::WithIndex = (
             next_i,
             pattern_object::PatternObject(
@@ -1039,15 +1032,8 @@ mod value_union_builder {
                             let has_unknown_members = enum_info.has_unknown_members;
                             let mut enum_leafs: LeafSet = FlowOrdSet::default();
                             for (member_name, member_loc) in members.iter() {
-                                let reason = flow_common::reason::mk_reason(
-                                    enum_reason.desc(true).cloned().map(|enum_desc| {
-                                        flow_common::reason::VirtualReasonDesc::REnumMember {
-                                            enum_desc: Arc::new(enum_desc),
-                                            member_name: member_name.dupe(),
-                                        }
-                                    }),
-                                    member_loc.dupe(),
-                                );
+                                let reason =
+                                    flow_common::reason::mk_reason(None, member_loc.dupe());
                                 enum_leafs.insert(leaf::Leaf(
                                     reason,
                                     leaf::LeafCtor::EnumMemberC(leaf::EnumMember {

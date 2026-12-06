@@ -1284,7 +1284,6 @@ pub(super) fn run_with_env<'cx>(
                         .dupe()
                         .replace_desc(VirtualReasonDesc::RReactElement {
                             name_opt: react_elem_origin.0.as_ref().map(|n| Name::new(n.dupe())),
-                            from_component_syntax: react_elem_origin.0.is_some(),
                         });
                 FlowJs::get_builtin_react_type_with_env(
                     cx,

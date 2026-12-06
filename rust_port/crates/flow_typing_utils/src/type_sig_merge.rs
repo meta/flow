@@ -172,7 +172,6 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
     module: &packed_type_sig::Module<Loc>,
     roots: BTreeMap<L, packed_type_sig::TargetedRoot<Loc>>,
 ) -> TargetedMergeResult<L> {
-    use flow_common::reason::VirtualReasonDesc::RExports;
     use packed_type_sig::TargetedRoot;
 
     let file_id = cx.add_sig_file(|file_id| {
@@ -304,7 +303,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
         SigFile {
             dependencies,
             exports: Rc::new(|_cx: &mut Context<'_>| {
-                Err(type_::any_t::annot(reason::locationless_reason(RExports)))
+                Err(type_::any_t::annot(reason::locationless_reason(None)))
             }),
             local_defs,
             remote_refs,
@@ -1037,7 +1036,7 @@ pub fn merge_pattern<'cx>(
                 let __rc = file.patterns.get(*def).dupe();
                 __rc.get_forced(cx).dupe()
             };
-            let reason = reason::mk_reason(RObjectPatternRestProp, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             annotation_inference::obj_rest(
                 cx,
                 reason,
@@ -1076,7 +1075,7 @@ pub fn merge_pattern<'cx>(
                 let __rc = file.patterns.get(*def).dupe();
                 __rc.get_forced(cx).dupe()
             };
-            let reason = reason::mk_reason(RArrayPatternRestProp, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::arr_rest(cx, use_op, reason, *i as i32, t)
@@ -2476,7 +2475,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::SingletonString(deref!((loc, str))) => {
-            let reason = reason::mk_annot_reason(RStringLit(str.dupe()), loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::SingletonStrT {
@@ -3629,7 +3628,7 @@ fn merge_value<'cx>(
         }
         Value::StringLit(deref!((loc, lit))) => {
             if as_const || const_decl {
-                let reason = reason::mk_annot_reason(RStringLit(lit.dupe()), loc.dupe());
+                let reason = reason::mk_annot_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonStrT {
@@ -5891,9 +5890,7 @@ fn merge_opaque_type<'cx>(
     let t = move |cx: &mut Context<'cx>,
                   env: &MergeEnv,
                   targs: Vec<(SubstName, Reason, Type, Option<Polarity>)>| {
-        let opaque_reason = reason_clone
-            .dupe()
-            .replace_desc(ROpaqueType(name_owned.dupe()));
+        let opaque_reason = reason_clone.dupe().replace_desc(RType(name_owned.dupe()));
         let lower_t = lower_bound.map(|t| merge_impl(env, cx, file, t, false, false));
         let upper_t = upper_bound.map(|t| merge_impl(env, cx, file, t, false, false));
         let underlying_t = match body {
@@ -6765,7 +6762,7 @@ pub fn merge_resource_module_t<'cx>(
         source: Some(file_key),
         ..LOC_NONE
     });
-    let reason = reason::mk_reason(RExports, file_loc);
+    let reason = reason::mk_reason(None, file_loc);
     (
         reason.dupe(),
         mk_commonjs_module_t(cx, reason, cx.is_strict(), None, None, exports_t),
@@ -7024,8 +7021,7 @@ pub fn merge_builtins(
               module_loc: ALoc,
               module_kind: &Pack::ModuleKind<Index<Loc>>|
               -> flow_typing_builtins::LazyModule<Cx> {
-            use flow_common::reason::VirtualReasonDesc::*;
-            let reason = reason::mk_reason(RExports, module_loc);
+            let reason = reason::mk_reason(None, module_loc);
 
             let aloc_fn = aloc.dupe();
             let module_kind = module_kind.clone();
@@ -7234,9 +7230,8 @@ pub fn merge_builtins(
             }
         };
 
-        use flow_common::reason::VirtualReasonDesc::*;
         let exports: ModuleTypeThunk = Rc::new(|_cx: &mut Context<'_>| {
-            Err(type_::any_t::annot(reason::locationless_reason(RExports)))
+            Err(type_::any_t::annot(reason::locationless_reason(None)))
         });
 
         SigFile {
