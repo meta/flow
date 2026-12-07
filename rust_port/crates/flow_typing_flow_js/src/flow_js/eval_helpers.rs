@@ -50,7 +50,6 @@ pub(super) fn eval_selector<'cx>(
     tout: &TypeCollector,
     id: i32,
 ) -> Result<(), FlowJsException> {
-    use flow_common::reason::VirtualReasonDesc;
     use flow_data_structure_wrapper::ord_set::FlowOrdSet;
     use flow_typing_flow_common::obj_type;
     use flow_typing_type::type_::DefTInner;
@@ -71,7 +70,7 @@ pub(super) fn eval_selector<'cx>(
                     tout: tout.dupe(),
                 }));
                 let default_tout = LookupDefaultResult::Collect(tout.dupe());
-                let void_reason = reason.dupe().replace_desc(VirtualReasonDesc::RVoid);
+                let void_reason = reason.dupe().replace_desc(None);
                 let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
                     Some((
                         flow_typing_type::type_::void::make(void_reason),

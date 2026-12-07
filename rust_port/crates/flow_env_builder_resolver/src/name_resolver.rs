@@ -7102,10 +7102,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     }
 
     fn delete(&mut self, loc: ALoc, argument: &Expression<ALoc, ALoc>) {
-        use flow_common::reason::VirtualReasonDesc;
         use flow_common::reason::mk_reason;
 
-        let undefined_reason = mk_reason(VirtualReasonDesc::RVoid, loc.dupe());
+        let undefined_reason = mk_reason(None, loc.dupe());
         let undefined = flow_env_builder::ssa_val::undefined(
             &mut *self.cache.borrow_mut(),
             undefined_reason.dupe(),

@@ -952,7 +952,7 @@ mod tests {
     #[test]
     fn obj_prop_union_some_without_prop() {
         mk_eval_hint_test(
-            "number | string | undefined",
+            "undefined | number | string",
             "{foo: number} | {[string]: string} | {bar: string}",
             vec![DecompObjProp(FlowSmolStr::from("foo"))],
         );

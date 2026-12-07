@@ -16,7 +16,6 @@ use flow_aloc::ALoc;
 use flow_analysis::scope_api::ScopeInfo;
 use flow_check_cache::CheckContentsCache;
 use flow_common::options::Options;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common_errors::error_codes::ErrorCode;
 use flow_common_ty::ty::Elt;
 use flow_common_ty::ty::Ty;
@@ -2396,14 +2395,6 @@ pub fn ast_transforms_of_error(
                     ..
                 }),
             ) => match &lower_desc {
-                ErrorTypeDesc::ReasonDesc(
-                    r @ (VirtualReasonDesc::RVoid
-                    | VirtualReasonDesc::RTsVoid
-                    | VirtualReasonDesc::RNull),
-                ) => optional_chaining_actions(
-                    error_loc,
-                    &flow_common::reason::string_of_desc::<Loc>(r),
-                ),
                 ErrorTypeDesc::Normalized(Elt::Type(lower_ty)) => match lower_ty.as_ref() {
                     Ty::Void | Ty::Undefined => optional_chaining_actions(error_loc, "undefined"),
                     Ty::TsVoid => optional_chaining_actions(error_loc, "void"),

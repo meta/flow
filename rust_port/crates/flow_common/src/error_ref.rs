@@ -84,6 +84,8 @@ pub enum ExpressionReferenceKind {
     Function(ExpressionFunctionKind),
     EmptyString,
     TemplateString,
+    Undefined,
+    Void,
     Expression,
 }
 

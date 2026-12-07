@@ -5322,6 +5322,8 @@ where
             },
             ExpressionReferenceKind::EmptyString => "empty string".to_string(),
             ExpressionReferenceKind::TemplateString => "template string".to_string(),
+            ExpressionReferenceKind::Undefined => "undefined".to_string(),
+            ExpressionReferenceKind::Void => "void".to_string(),
             ExpressionReferenceKind::Expression => "expression".to_string(),
         }
     }

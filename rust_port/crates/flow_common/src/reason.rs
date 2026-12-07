@@ -278,9 +278,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RNumber,
     RString,
     RBoolean,
-    RVoid,
-    RTsVoid,
-    RNull,
     RUniqueSymbol,
     RObjectType,
     RFunctionType,
@@ -313,9 +310,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RNumber => RNumber,
             RString => RString,
             RBoolean => RBoolean,
-            RVoid => RVoid,
-            RTsVoid => RTsVoid,
-            RNull => RNull,
             RUniqueSymbol => RUniqueSymbol,
             RObjectType => RObjectType,
             RFunction(func) => RFunction(*func),
@@ -362,16 +356,13 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         match self.unwrap() {
             Some(RNumber | RString | RUniqueSymbol | RBoolean) => Scalar,
 
-            Some(RVoid | RTsVoid | RNull) => Nullish,
-
             _ => Unclassified,
         }
     }
 
     /// Check if this reason description is scalar
     pub fn is_scalar(&self) -> bool {
-        let c = self.classify();
-        c == ReasonClassification::Scalar || c == ReasonClassification::Nullish
+        self.classify() == ReasonClassification::Scalar
     }
 
     /// Invalidate RTypeAlias by removing the reliable def_loc
@@ -970,9 +961,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RNumber => "number".to_string(),
         RString => "string".to_string(),
         RBoolean => "boolean".to_string(),
-        RVoid => "undefined".to_string(),
-        RTsVoid => "void".to_string(),
-        RNull => "null".to_string(),
         RUniqueSymbol => "unique symbol".to_string(),
 
         // Objects
@@ -1662,12 +1650,10 @@ pub fn mk_pattern_reason<M: Dupe, T: Dupe>(patt: &ast::pattern::Pattern<M, T>) -
 ///
 /// - `Scalar`: The type *cannot* recursively hold any other types. For example,
 ///   number is a scalar but an object like {p: number} is not.
-/// - `Nullish`: The type is null or undefined. Nullish types are also `Scalar`.
 /// - `Unclassified`: Everything else which hasn't been classified yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReasonClassification {
     Scalar,
-    Nullish,
     Unclassified,
 }
 

@@ -9271,7 +9271,7 @@ fn optional_indexed_access<'a>(
         }
         Err(err) => panic!("Should not be under speculation: {:?}", err),
     };
-    let void_reason = lhs_reason.replace_desc(reason::VirtualReasonDesc::RVoid);
+    let void_reason = lhs_reason.replace_desc(None);
     let result_t = match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
         cx,
         type_::unknown_use(),

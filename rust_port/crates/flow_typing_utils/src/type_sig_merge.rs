@@ -2743,7 +2743,7 @@ fn merge_annot<'cx>(
                 void_loc,
             } = inner.as_ref();
             let reason = reason::mk_reason(None, loc.dupe());
-            let void_reason = reason::mk_reason(RVoid, void_loc.dupe());
+            let void_reason = reason::mk_reason(None, void_loc.dupe());
             let non_maybe_result_type = merge_impl(env, cx, file, non_maybe_result, false, false);
             Type::new(type_::TypeInner::EvalT {
                 type_: non_maybe_result_type,

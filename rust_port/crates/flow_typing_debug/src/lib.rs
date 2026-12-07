@@ -443,6 +443,8 @@ fn dump_expression_reference(reference: &ExpressionReferenceData<ALoc>) -> Strin
         },
         ExpressionReferenceKind::EmptyString => "RStringLit(\"\")".to_string(),
         ExpressionReferenceKind::TemplateString => "RTemplateString".to_string(),
+        ExpressionReferenceKind::Undefined => "RVoid".to_string(),
+        ExpressionReferenceKind::Void => "RTsVoid".to_string(),
         ExpressionReferenceKind::Expression => "expression".to_string(),
     };
     format!("{} {description}", string_of_aloc(None, &reference.loc))

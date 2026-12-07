@@ -2949,17 +2949,6 @@ pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
         {
             TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::NullOrVoid)
         }
-        TypeInner::DefT(_, def_t)
-            if let Some(desc) = reason.desc(false)
-                && matches!(
-                    def_t.deref(),
-                    DefTInner::NullT(_)
-                        | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal)
-                        | DefTInner::TsVoidT
-                ) =>
-        {
-            TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
-        }
         _ => type_or_type_desc_for_error(t),
     };
     ErrorMessage::EInstanceofRHS(Box::new(EInstanceofRHSData {
@@ -10594,9 +10583,7 @@ pub mod get_prop_t_kit {
                             if obj_type::is_exact(&o.flags.obj_kind) =>
                         {
                             let lookup_default = {
-                                let r = reason_op
-                                    .dupe()
-                                    .replace_desc(flow_common::reason::VirtualReasonDesc::RVoid);
+                                let r = reason_op.dupe().replace_desc(None);
                                 Some((
                                     flow_typing_type::type_::void::make(r),
                                     lookup_default_tout.clone(),

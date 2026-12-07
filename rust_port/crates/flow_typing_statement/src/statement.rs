@@ -6193,8 +6193,13 @@ fn variable<'a>(
         }
         (_, None, None) => {
             let ploc = id.loc().dupe();
-            let t = type_::void::at(ploc);
-            let init = type_::AssignVarInit::Reason(reason_of_t(&t).dupe());
+            let t = type_::void::at(ploc.dupe());
+            let init = type_::AssignVarInit::Expression(Box::new(
+                flow_common::error_ref::ExpressionReferenceData {
+                    loc: ploc,
+                    kind: ExpressionReferenceKind::Undefined,
+                },
+            ));
             (Some((t, init)), None)
         }
     };
@@ -6408,7 +6413,7 @@ fn array_elements<'a>(
                     )
                 }
                 ArrayElement::Hole(loc) => {
-                    let t = type_::void::make(mk_reason(VirtualReasonDesc::RVoid, loc.dupe()));
+                    let t = type_::void::make(mk_reason(None, loc.dupe()));
                     let reason = mk_reason(None, loc.dupe());
                     let elem = mk_tuple_element(reason, t, None, false, Polarity::Neutral);
                     (
@@ -6789,7 +6794,7 @@ fn expression_<'a>(
             if inner.name.as_str() == "undefined"
                 && type_env::is_global_var(cx, inner.loc.dupe()) =>
         {
-            let t = type_::void::make(mk_reason(VirtualReasonDesc::RVoid, loc.dupe()));
+            let t = type_::void::make(mk_reason(None, loc.dupe()));
             expression::Expression::new(ExpressionInner::Identifier {
                 loc: (loc, t.dupe()),
                 inner: ast::Identifier::new(ast::IdentifierInner {
@@ -7526,8 +7531,11 @@ fn expression_<'a>(
                         UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
                             op: reason.dupe(),
                             fn_: type_::ValueReference::Reason(reason_of_t(&id_t).dupe()),
-                            args: vec![type_::ValueReference::Reason(reason_of_t(&arg_t).dupe())]
-                                .into(),
+                            args: inner
+                                .arguments
+                                .as_ref()
+                                .map(initial_argument_references)
+                                .unwrap_or_default(),
                             implicit_instantiation_reference:
                                 ImplicitInstantiationReferenceKind::Constructor(Some(n.dupe())),
                             local: true,
@@ -8253,7 +8261,12 @@ fn expression_<'a>(
                     Some(expr) => {
                         type_::ValueReference::Expression(Box::new(mk_expression_reference(expr)))
                     }
-                    None => type_::ValueReference::Reason(reason_of_t(&t).dupe()),
+                    None => type_::ValueReference::Expression(Box::new(
+                        flow_common::error_ref::ExpressionReferenceData {
+                            loc: loc.dupe(),
+                            kind: ExpressionReferenceKind::Undefined,
+                        },
+                    )),
                 },
             }));
             // widen yield with the element type of the delegated-to iterable

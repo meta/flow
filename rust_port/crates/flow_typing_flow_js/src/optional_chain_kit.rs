@@ -8,7 +8,6 @@
 use std::ops::Deref;
 
 use dupe::Dupe;
-use flow_common::reason::VirtualReasonDesc;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_errors::intermediate_error_types::ExpressionReferenceData;
@@ -67,15 +66,12 @@ fn run_on_concretized<'cx>(
                         flow_typing_type::type_::VoidSource::Maybe,
                     )
                 }
-                flow_typing_type::type_::NullSource::Normal => match r.desc(true) {
-                    Some(VirtualReasonDesc::RNull) => {
-                        flow_typing_type::type_::void::make_with_source(
-                            r.dupe(),
-                            flow_typing_type::type_::VoidSource::VoidedNull,
-                        )
-                    }
-                    _ => flow_typing_type::type_::void::make(r.dupe()),
-                },
+                flow_typing_type::type_::NullSource::Normal => {
+                    flow_typing_type::type_::void::make_with_source(
+                        r.dupe(),
+                        flow_typing_type::type_::VoidSource::VoidedNull,
+                    )
+                }
             };
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {

@@ -858,7 +858,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "TsVoid"
                 },
                 "kind": "Def",
-                "reason": "calls.js:1:15-18: void"
+                "reason": "calls.js:1:15-18"
               },
               "3": {
                 "def": {
@@ -875,7 +875,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "TsVoid"
                 },
                 "kind": "Def",
-                "reason": "calls.js:3:7-10: void"
+                "reason": "calls.js:3:7-10"
               },
               "5": {
                 "def": {
@@ -1155,7 +1155,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Void"
                 },
                 "kind": "Def",
-                "reason": "calls.js:2:15: undefined"
+                "reason": "calls.js:2:15"
               },
               "22": {
                 "def": {

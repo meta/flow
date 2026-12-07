@@ -11268,14 +11268,11 @@ pub mod constraint {
             fn invalid_self_recursive() {
                 let s: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
                 let s_clone = s.clone();
-                let state = ForcingState::of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| {
-                        let s_ref = s_clone.borrow();
-                        let inner_state = s_ref.as_ref().unwrap();
-                        inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                    },
-                );
+                let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
+                    let s_ref = s_clone.borrow();
+                    let inner_state = s_ref.as_ref().unwrap();
+                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                });
                 *s.borrow_mut() = Some(state);
                 let s_ref = s.borrow();
                 let state = s_ref.as_ref().unwrap();
@@ -11288,24 +11285,18 @@ pub mod constraint {
                 let s2: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
 
                 let s2_for_s1 = s2.clone();
-                let state1 = ForcingState::of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| {
-                        let s2_ref = s2_for_s1.borrow();
-                        let inner_state = s2_ref.as_ref().unwrap();
-                        inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                    },
-                );
+                let state1 = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
+                    let s2_ref = s2_for_s1.borrow();
+                    let inner_state = s2_ref.as_ref().unwrap();
+                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                });
 
                 let s1_for_s2 = s1.clone();
-                let state2 = ForcingState::of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| {
-                        let s1_ref = s1_for_s2.borrow();
-                        let inner_state = s1_ref.as_ref().unwrap();
-                        inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                    },
-                );
+                let state2 = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
+                    let s1_ref = s1_for_s2.borrow();
+                    let inner_state = s1_ref.as_ref().unwrap();
+                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                });
 
                 *s1.borrow_mut() = Some(state1);
                 *s2.borrow_mut() = Some(state2);
@@ -11320,14 +11311,11 @@ pub mod constraint {
             fn invalid_self_recursive_mapped() {
                 let s: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
                 let s_clone = s.clone();
-                let state = ForcingState::of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| {
-                        let s_ref = s_clone.borrow();
-                        let inner_state = s_ref.as_ref().unwrap();
-                        inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                    },
-                );
+                let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
+                    let s_ref = s_clone.borrow();
+                    let inner_state = s_ref.as_ref().unwrap();
+                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                });
                 *s.borrow_mut() = Some(state);
 
                 let s_ref = s.borrow();
@@ -11342,15 +11330,12 @@ pub mod constraint {
             fn invalid_self_recursive_force_twice() {
                 let s: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
                 let s_clone = s.clone();
-                let state = ForcingState::of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| {
-                        let s_ref = s_clone.borrow();
-                        let inner_state = s_ref.as_ref().unwrap();
-                        let _ = inner_state.force(&mut (), |_, r| any_t::error(r.dupe()));
-                        inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                    },
-                );
+                let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
+                    let s_ref = s_clone.borrow();
+                    let inner_state = s_ref.as_ref().unwrap();
+                    let _ = inner_state.force(&mut (), |_, r| any_t::error(r.dupe()));
+                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                });
                 *s.borrow_mut() = Some(state);
 
                 let s_ref = s.borrow();
@@ -11363,10 +11348,10 @@ pub mod constraint {
 
             #[test]
             fn lazy_result_ok_caches_via_try_force() {
-                let state: ForcingState = ForcingState::try_of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| Ok(any_t::error(locationless_reason(VirtualReasonDesc::RNull))),
-                );
+                let state: ForcingState =
+                    ForcingState::try_of_lazy_t(locationless_reason(None), move |_cx| {
+                        Ok(any_t::error(locationless_reason(None)))
+                    });
                 let r1 = state.try_force(&mut (), |_, r| any_t::error(r.dupe()));
                 let r2 = state.try_force(&mut (), |_, r| any_t::error(r.dupe()));
                 assert!(r1.is_ok());
@@ -11378,10 +11363,10 @@ pub mod constraint {
                 use flow_utils_concurrency::job_error::JobError;
                 use flow_utils_concurrency::worker_cancel::WorkerCanceled;
 
-                let state: ForcingState = ForcingState::try_of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| Err(JobError::Canceled(WorkerCanceled)),
-                );
+                let state: ForcingState =
+                    ForcingState::try_of_lazy_t(locationless_reason(None), move |_cx| {
+                        Err(JobError::Canceled(WorkerCanceled))
+                    });
                 let r1 = state.try_force(&mut (), |_, r| any_t::error(r.dupe()));
                 assert!(matches!(r1, Err(JobError::Canceled(_))));
                 // Second call returns the cached error.
@@ -11394,10 +11379,10 @@ pub mod constraint {
                 use flow_utils_concurrency::job_error::JobError;
                 use flow_utils_concurrency::worker_cancel::WorkerCanceled;
 
-                let state: ForcingState = ForcingState::try_of_lazy_t(
-                    locationless_reason(VirtualReasonDesc::RNull),
-                    move |_cx| Err(JobError::Canceled(WorkerCanceled)),
-                );
+                let state: ForcingState =
+                    ForcingState::try_of_lazy_t(locationless_reason(None), move |_cx| {
+                        Err(JobError::Canceled(WorkerCanceled))
+                    });
                 // Old API: caller observes only the fallback A.
                 let fallback = state.force(&mut (), |_, r| any_t::error(r.dupe()));
                 match &*fallback {
@@ -12643,10 +12628,6 @@ pub mod unsoundness {
 pub mod void {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RVoid
-    }
-
     pub fn make(reason: Reason) -> Type {
         make_with_source(reason, VoidSource::Normal)
     }
@@ -12656,12 +12637,12 @@ pub mod void {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 }
@@ -12674,23 +12655,16 @@ pub mod ts_void {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        make(flow_common::reason::mk_annot_reason(
-            flow_common::reason::VirtualReasonDesc::RTsVoid,
-            tok,
-        ))
+        make(flow_common::reason::mk_annot_reason(None, tok))
     }
 
     pub fn why(reason: Reason) -> Type {
-        make(reason.replace_desc(flow_common::reason::VirtualReasonDesc::RTsVoid))
+        make(reason.replace_desc(None))
     }
 }
 
 pub mod null {
     use super::*;
-
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RNull
-    }
 
     pub fn make(reason: Reason) -> Type {
         make_with_source(reason, NullSource::Normal)
@@ -12701,17 +12675,17 @@ pub mod null {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12742,26 +12716,22 @@ pub mod obj_proto {
 pub mod null_proto {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RNull
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::NullProtoT(reason))
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12826,7 +12796,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason = flow_common::reason::locationless_reason(super::super::void::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::void::make(reason)
         }
     }
@@ -12835,7 +12805,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason = flow_common::reason::locationless_reason(super::super::null::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::null::make(reason)
         }
     }

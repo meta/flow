@@ -124,7 +124,12 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
                         &untyped_expr,
                     )))
                 }
-                None => type_::ValueReference::Reason(type_util::reason_of_t(t).dupe()),
+                None => type_::ValueReference::Expression(Box::new(
+                    flow_common::error_ref::ExpressionReferenceData {
+                        loc: type_util::loc_of_t(t).dupe(),
+                        kind: flow_common::error_ref::ExpressionReferenceKind::Undefined,
+                    },
+                )),
             },
         }));
         flow_js::flow_non_speculating(
@@ -184,10 +189,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
                 flow_js::flow_t_non_speculating(
                     self.cx,
                     (
-                        &type_::void::make(reason::mk_reason(
-                            reason::VirtualReasonDesc::RVoid,
-                            self.body_loc.dupe(),
-                        )),
+                        &type_::void::make(reason::mk_reason(None, self.body_loc.dupe())),
                         self.yield_t,
                     ),
                 )?;
@@ -259,7 +261,16 @@ impl FuncScopeVisitor<'_, '_, '_> {
                         &untyped_expr,
                     )))
                 }
-                None => type_::ValueReference::Reason(type_util::reason_of_t(&t).dupe()),
+                None => type_::ValueReference::Expression(Box::new(
+                    flow_common::error_ref::ExpressionReferenceData {
+                        loc: type_util::loc_of_t(&t).dupe(),
+                        kind: if self.returns_ts_void {
+                            flow_common::error_ref::ExpressionReferenceKind::Void
+                        } else {
+                            flow_common::error_ref::ExpressionReferenceKind::Undefined
+                        },
+                    },
+                )),
             },
         }));
         if !self.has_return_annot {

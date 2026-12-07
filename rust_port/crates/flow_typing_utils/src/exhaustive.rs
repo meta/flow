@@ -1714,7 +1714,7 @@ fn filter_values_by_patterns<'cx>(
     // to remove it in unsafe situations that could arise due to Flow's unsoundness.
     if let Some(found) = pattern_leafs
         .get_prev(&leaf::Leaf(
-            flow_common::reason::locationless_reason(flow_common::reason::VirtualReasonDesc::RVoid),
+            flow_common::reason::locationless_reason(None),
             leaf::LeafCtor::VoidC,
         ))
         .filter(|l| l.1 == leaf::LeafCtor::VoidC)

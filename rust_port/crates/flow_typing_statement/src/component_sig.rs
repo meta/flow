@@ -130,7 +130,12 @@ pub mod component_declaration_body {
                             reason::mk_expression_reference(&untyped_expr),
                         ))
                     }
-                    None => type_::ValueReference::Reason(type_util::reason_of_t(t).dupe()),
+                    None => type_::ValueReference::Expression(Box::new(
+                        flow_common::error_ref::ExpressionReferenceData {
+                            loc: type_util::loc_of_t(t).dupe(),
+                            kind: flow_common::error_ref::ExpressionReferenceKind::Undefined,
+                        },
+                    )),
                 },
             }));
             self.cx

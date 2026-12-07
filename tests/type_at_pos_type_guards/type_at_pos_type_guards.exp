@@ -295,7 +295,7 @@ inferred.js:36:7,36:9
 
 inferred.js:38:7
 Flags:
-const no5: (x: null | 1 | 2) => boolean | null
+const no5: (x: null | 1 | 2) => null | boolean
 inferred.js:38:7,38:9
 
 inferred.js:40:7

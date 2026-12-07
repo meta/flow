@@ -6568,9 +6568,7 @@ fn __flow_impl<'cx>(
             u_inner.add(any);
         }
         (DefT(_, deref!(NullT(_))), ObjTestProtoT(reason_op, u_inner)) => {
-            let null_proto = Type::new(NullProtoT(
-                reason_op.dupe().replace_desc(VirtualReasonDesc::RNull),
-            ));
+            let null_proto = Type::new(NullProtoT(reason_op.dupe().replace_desc(None)));
             u_inner.add(null_proto);
         }
         (_, ObjTestProtoT(reason_op, u_inner)) => {
@@ -10499,7 +10497,7 @@ fn __flow_impl<'cx>(
             let test_info = Some((*id, (reason_prop.dupe(), l.dupe())));
             let lookup_default = match l.deref() {
                 DefT(_, deref!(ObjT(obj))) if obj_type::is_exact(&obj.flags.obj_kind) => {
-                    let r = reason_op.dupe().replace_desc(VirtualReasonDesc::RVoid);
+                    let r = reason_op.dupe().replace_desc(None);
                     Some((void::make(r), lookup_default))
                 }
                 _ => {

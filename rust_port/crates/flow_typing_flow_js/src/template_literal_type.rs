@@ -1274,8 +1274,8 @@ pub(crate) fn matched_string_part<'cx>(
         }
         _ => None,
     };
-    let null = (s == "null").then(|| null::why(reason(Some(VirtualReasonDesc::RNull))));
-    let undefined = (s == "undefined").then(|| void::why(reason(Some(VirtualReasonDesc::RVoid))));
+    let null = (s == "null").then(|| null::why(reason(None)));
+    let undefined = (s == "undefined").then(|| void::why(reason(None)));
     for candidate in [number, bigint, boolean, undefined, null]
         .into_iter()
         .flatten()
