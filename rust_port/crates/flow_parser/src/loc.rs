@@ -118,10 +118,12 @@ impl Default for Loc {
 }
 
 impl Loc {
+    #[inline]
     pub fn is_none(&self) -> bool {
         self == &LOC_NONE
     }
 
+    #[inline]
     pub fn is_none_ignore_source(&self) -> bool {
         self.start == LOC_NONE.start && self.end == LOC_NONE.end
     }

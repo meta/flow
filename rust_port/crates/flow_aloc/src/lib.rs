@@ -351,6 +351,7 @@ impl ALoc {
         }
     }
 
+    #[inline]
     pub fn quick_compare(&self, other: &Self) -> std::cmp::Ordering {
         use std::cmp::Ordering::*;
         // String comparisons are expensive, so we should only evaluate this lambda if
