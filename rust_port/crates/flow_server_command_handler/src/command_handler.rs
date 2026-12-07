@@ -3023,19 +3023,21 @@ fn refinement_info_on_hover(client_id: lsp_prot::ClientId) -> bool {
         .unwrap_or(false)
 }
 
-fn rank_autoimports_by_usage(options: &Options, client_id: lsp_prot::ClientId) -> bool {
-    match persistent_connection::get_client(client_id)
-        .map(|client| persistent_connection::client_config(&client))
-    {
-        Some(config) => match config.rank_autoimports_by_usage {
+fn rank_autoimports_by_usage_opt(options: &Options, client_id: lsp_prot::ClientId) -> Option<bool> {
+    let client = persistent_connection::get_client(client_id)?;
+    Some(
+        match persistent_connection::client_config(&client).rank_autoimports_by_usage {
             persistent_connection::client_config::ClientToggle::True => true,
             persistent_connection::client_config::ClientToggle::False => false,
             persistent_connection::client_config::ClientToggle::Default => {
                 options.autoimports_ranked_by_usage
             }
         },
-        None => options.autoimports_ranked_by_usage,
-    }
+    )
+}
+
+fn rank_autoimports_by_usage(options: &Options, client_id: lsp_prot::ClientId) -> bool {
+    rank_autoimports_by_usage_opt(options, client_id).unwrap_or(options.autoimports_ranked_by_usage)
 }
 
 fn handle_apply_code_action(
@@ -6363,10 +6365,40 @@ fn handle_persistent_ping(
     (lsp_prot::Response::LspFromServer(Some(response)), metadata)
 }
 
+fn execute_command_metadata(
+    params: &lsp_types::ExecuteCommandParams,
+    metadata: lsp_prot::Metadata,
+    rank_autoimports_by_usage: impl FnOnce() -> Option<bool>,
+) -> lsp_prot::Metadata {
+    let extra_data = Some(serde_json::json!({
+        "command": params.command,
+        "arguments": params.arguments,
+    }));
+    let metadata = with_data(extra_data, metadata);
+    if params.command == "log"
+        && matches!(
+            params.arguments.first(),
+            Some(serde_json::Value::String(s)) if s == "textDocument/completion"
+        )
+    {
+        // add extra metadata to completion logs that we don't want to have to include
+        // on every result.
+        let extra_data = rank_autoimports_by_usage().map(|rank| {
+            serde_json::json!({
+                "rank_autoimports_by_usage": rank,
+            })
+        });
+        with_data(extra_data, metadata)
+    } else {
+        metadata
+    }
+}
+
 fn handle_persistent_log_command(
     id: lsp_prot::LspId,
     metadata: lsp_prot::Metadata,
 ) -> (lsp_prot::Response, lsp_prot::Metadata) {
+    // don't need to do anything, since everything we need to log is already in `metadata`
     let response = LspMessage::ResponseMessage(id, LspResult::ExecuteCommandResult(()));
     (lsp_prot::Response::LspFromServer(Some(response)), metadata)
 }
@@ -7814,7 +7846,9 @@ fn get_persistent_handler(
             LspRequest::ExecuteCommandRequest(params),
         )) => {
             let id = id.clone();
-            let metadata = metadata.clone();
+            let metadata = execute_command_metadata(params, metadata.clone(), || {
+                rank_autoimports_by_usage_opt(options, client_id)
+            });
             match params.command.as_str() {
                 "log" => {
                     PersistentCommandHandler::HandlePersistentImmediately(Box::new(move || {
@@ -8280,9 +8314,16 @@ fn mk_nonparallelizable_persistent_workload(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
+    use flow_server_env::lsp_prot;
     use flow_server_env::server_prot::request::QueryField;
+    use lsp_types::ExecuteCommandParams;
+    use lsp_types::NumberOrString;
 
     use super::build_file_entry;
+    use super::execute_command_metadata;
+    use super::handle_persistent_log_command;
 
     #[test]
     fn build_file_entry_shapes_by_field_count() {
@@ -8316,5 +8357,91 @@ mod tests {
             build_file_entry(&[QueryField::Exists, QueryField::New], "a.js", None).expect("entry");
         assert_eq!(entry["exists"], true);
         assert_eq!(entry["new"], true);
+    }
+
+    #[test]
+    fn execute_command_metadata_logs_code_action() {
+        let params = ExecuteCommandParams {
+            command: "log".to_string(),
+            arguments: vec![
+                serde_json::json!("textDocument/codeAction"),
+                serde_json::json!("import"),
+                serde_json::json!("Import from Foo"),
+            ],
+            ..Default::default()
+        };
+        let metadata = execute_command_metadata(&params, lsp_prot::empty_metadata(), || {
+            panic!("rank_autoimports_by_usage should only be queried for completion logs")
+        });
+        let (_response, returned_metadata) =
+            handle_persistent_log_command(NumberOrString::Number(1), metadata);
+        let data: BTreeMap<_, _> = returned_metadata.extra_data.into_iter().collect();
+        assert_eq!(data.get("command"), Some(&serde_json::json!("log")));
+        assert_eq!(
+            data.get("arguments"),
+            Some(&serde_json::json!([
+                "textDocument/codeAction",
+                "import",
+                "Import from Foo",
+            ]))
+        );
+        assert_eq!(data.get("rank_autoimports_by_usage"), None);
+    }
+
+    #[test]
+    fn execute_command_metadata_logs_completion_ranking_when_client_present() {
+        let params = ExecuteCommandParams {
+            command: "log".to_string(),
+            arguments: vec![
+                serde_json::json!("textDocument/completion"),
+                serde_json::json!("autoimport"),
+                serde_json::json!({"ac_type": "Acid"}),
+            ],
+            ..Default::default()
+        };
+
+        let with_client =
+            execute_command_metadata(&params, lsp_prot::empty_metadata(), || Some(true));
+        let data: BTreeMap<_, _> = with_client.extra_data.into_iter().collect();
+        assert_eq!(data.get("command"), Some(&serde_json::json!("log")));
+        assert_eq!(
+            data.get("arguments"),
+            Some(&serde_json::json!([
+                "textDocument/completion",
+                "autoimport",
+                {"ac_type": "Acid"},
+            ]))
+        );
+        assert_eq!(
+            data.get("rank_autoimports_by_usage"),
+            Some(&serde_json::json!(true))
+        );
+
+        let without_client = execute_command_metadata(&params, lsp_prot::empty_metadata(), || None);
+        let data: BTreeMap<_, _> = without_client.extra_data.into_iter().collect();
+        assert_eq!(data.get("command"), Some(&serde_json::json!("log")));
+        assert_eq!(data.get("rank_autoimports_by_usage"), None);
+    }
+
+    #[test]
+    fn execute_command_metadata_logs_non_log_commands() {
+        let params = ExecuteCommandParams {
+            command: "source.organizeImports".to_string(),
+            arguments: vec![serde_json::json!({"uri": "file:///tmp/a.js"})],
+            ..Default::default()
+        };
+        let metadata = execute_command_metadata(&params, lsp_prot::empty_metadata(), || {
+            panic!("rank_autoimports_by_usage should only be queried for log commands")
+        });
+        let data: BTreeMap<_, _> = metadata.extra_data.into_iter().collect();
+        assert_eq!(
+            data.get("command"),
+            Some(&serde_json::json!("source.organizeImports"))
+        );
+        assert_eq!(
+            data.get("arguments"),
+            Some(&serde_json::json!([{"uri": "file:///tmp/a.js"}]))
+        );
+        assert_eq!(data.get("rank_autoimports_by_usage"), None);
     }
 }
