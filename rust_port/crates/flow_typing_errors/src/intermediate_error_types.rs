@@ -2336,12 +2336,12 @@ pub enum Message<L: Dupe> {
     MessageCannotUseTypeWithoutExactlyNTypeArgs(i32),
 
     MessageCannotUseTypeWithTooFewTypeArgs {
-        reason_arity: VirtualReason<L>,
+        target: flow_common::error_ref::TypeArgArityTarget<L>,
         n: i32,
     },
 
     MessageCannotUseTypeWithTooManyTypeArgs {
-        reason_arity: VirtualReason<L>,
+        target: flow_common::error_ref::TypeArgArityTarget<L>,
         n: i32,
     },
 

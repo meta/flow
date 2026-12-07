@@ -3023,6 +3023,7 @@ pub(super) fn type_app_variance_check<'cx>(
     use_op: UseOp,
     reason_op: &Reason,
     reason_tapp: &Reason,
+    t_out: Option<&Type>,
     targs: Vec<(Type, Type)>,
     tparams_loc: ALoc,
     tparams: &Vec1<TypeParam>,
@@ -3036,7 +3037,10 @@ pub(super) fn type_app_variance_check<'cx>(
             cx,
             env,
             ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                reason_tapp: reason_tapp.to_error_reference(),
+                reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                    reason_tapp,
+                    t_out,
+                ),
                 arity_loc,
                 maximum_arity: maximum_arity as i32,
             })),
@@ -3109,7 +3113,10 @@ pub(super) fn type_app_variance_check<'cx>(
                         cx,
                         env,
                         ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
-                            reason_tapp: reason_tapp.to_error_reference(),
+                            reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                                reason_tapp,
+                                t_out,
+                            ),
                             arity_loc: arity_loc.dupe(),
                             minimum_arity: minimum_arity as i32,
                         })),

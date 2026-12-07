@@ -1660,10 +1660,8 @@ mod type_converter {
                             renders_name,
                             ..
                         } => {
-                            let renders_reason = flow_common::reason::mk_reason(
-                                ReasonDesc::RComponent(renders_name.dupe()),
-                                renders_id.0.dupe(),
-                            );
+                            let renders_reason =
+                                flow_common::reason::mk_reason(None, renders_id.0.dupe());
                             let symbol =
                                 reason_utils::component_symbol(env, renders_name, &renders_reason)?;
                             Ok(Arc::new(ty::Ty::Generic(Box::new((

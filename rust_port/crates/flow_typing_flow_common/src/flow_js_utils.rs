@@ -4797,6 +4797,7 @@ pub mod instantiation_kit {
                 cx,
                 env,
                 &reason_tapp.dupe().reposition(reason_op.loc().dupe()),
+                Some(&t),
                 tparams_loc,
                 xs,
                 ts.len(),
@@ -4836,6 +4837,48 @@ pub mod instantiation_kit {
         Ok((repositioned, all_ts))
     }
 
+    pub fn type_arg_arity_target(
+        reason_tapp: &Reason,
+        t_out: Option<&Type>,
+    ) -> flow_common::error_ref::TypeArgArityTarget<ALoc> {
+        use std::ops::Deref;
+
+        use flow_common::error_ref::ErrorReference;
+        use flow_common::error_ref::TypeArgArityTarget;
+        use flow_typing_type::type_::ComponentKind;
+        use flow_typing_type::type_::DefTInner;
+        use flow_typing_type::type_util;
+
+        if let Some(t_out) = t_out
+            && let TypeInner::DefT(_, def_t) = t_out.deref()
+            && let DefTInner::ReactAbstractComponentT(c) = def_t.deref()
+        {
+            let name = match &c.component_kind {
+                ComponentKind::Nominal(_, name, _) => Some(name.dupe()),
+                ComponentKind::Structural => None,
+            };
+            return TypeArgArityTarget::Component(reason_tapp.loc().dupe(), name);
+        }
+        if reason_tapp.desc(false).is_some() {
+            return TypeArgArityTarget::Reference(reason_tapp.to_error_reference());
+        }
+        if let Some(t_out) = t_out {
+            if let TypeInner::DefT(_, def_t) = t_out.deref()
+                && matches!(def_t.deref(), DefTInner::FunT(..))
+            {
+                return TypeArgArityTarget::FunctionType(reason_tapp.loc().dupe());
+            }
+            if let Some(desc) = type_util::reason_of_t(t_out).desc(false) {
+                return TypeArgArityTarget::Reference(ErrorReference::new(
+                    reason_tapp.loc().dupe(),
+                    Some(desc.clone()),
+                ));
+            }
+            return TypeArgArityTarget::Type(reason_tapp.loc().dupe());
+        }
+        TypeArgArityTarget::FunctionType(reason_tapp.loc().dupe())
+    }
+
     /// Checks the type arguments of a type application where it is written: their number, and
     /// each one against the bound of its type parameter.
     pub fn validate_type_args<'cx, H: InstantiationHelper>(
@@ -4845,11 +4888,21 @@ pub mod instantiation_kit {
         use_op: UseOp,
         reason_op: &Reason,
         reason_tapp: &Reason,
+        t_out: Option<&Type>,
         tparams_loc: ALoc,
         xs: &Vec1<TypeParam>,
         ts: Vec<Type>,
     ) -> Result<(), FlowJsException> {
-        check_type_arg_count(cx, env, reason_tapp, tparams_loc, xs, ts.len(), false)?;
+        check_type_arg_count(
+            cx,
+            env,
+            reason_tapp,
+            t_out,
+            tparams_loc,
+            xs,
+            ts.len(),
+            false,
+        )?;
         let (map, _) = type_arg_map(cx, &use_op, reason_op, xs, ts);
         check_bounds::<H>(cx, env, trace, &use_op, &TypeArgCheck::Subtype, xs, &map)
     }
@@ -4860,6 +4913,7 @@ pub mod instantiation_kit {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         reason_tapp: &Reason,
+        t_out: Option<&Type>,
         tparams_loc: ALoc,
         xs: &Vec1<TypeParam>,
         num_targs: usize,
@@ -4872,7 +4926,7 @@ pub mod instantiation_kit {
                 cx,
                 env,
                 ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                    reason_tapp: reason_tapp.to_error_reference(),
+                    reason_tapp: type_arg_arity_target(reason_tapp, t_out),
                     arity_loc: tparams_loc,
                     maximum_arity: xs.len() as i32,
                 })),
@@ -4887,7 +4941,7 @@ pub mod instantiation_kit {
                 cx,
                 env,
                 ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
-                    reason_tapp: reason_tapp.to_error_reference(),
+                    reason_tapp: type_arg_arity_target(reason_tapp, t_out),
                     arity_loc: tparams_loc,
                     minimum_arity: poly_minimum_arity(xs) as i32,
                 })),

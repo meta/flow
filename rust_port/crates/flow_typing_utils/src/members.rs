@@ -15,7 +15,6 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::locationless_reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
@@ -152,7 +151,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                             }
                         };
                         let tout = merge_type(cx, (ft1.return_t.dupe(), ft2.return_t.dupe()));
-                        let reason = locationless_reason(VirtualReasonDesc::RFunctionType);
+                        let reason = locationless_reason(None);
                         // TODO merging type guards would require aligning param names as well
                         let type_guard = None;
                         let static_t = flow_typing_type::type_::dummy_static(reason.dupe());

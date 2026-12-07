@@ -19,7 +19,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- apply.js:11:7
 
 Cannot call `apply` with `noRest1` bound to `fn` because `(x: "hi", y: 123) => true` [1] requires another argument from
-function type [2]. [incompatible-type]
+call of `apply` [2]. [incompatible-type]
 
    apply.js:11:7
    11| apply(noRest1, ['hi']); // Error - too few args
@@ -55,7 +55,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- apply.js:18:7
 
 Cannot call `apply` with `withRest1` bound to `fn` because `(...rest: ["hi", 123]) => true` [1] requires another
-argument from function type [2]. [incompatible-type]
+argument from call of `apply` [2]. [incompatible-type]
 
    apply.js:18:7
    18| apply(withRest1, ['hi']); // Error - too few args
@@ -91,7 +91,7 @@ References:
 Error --------------------------------------------------------------------------------------------------- apply.js:30:11
 
 Cannot call `applyType` with `noRest2` bound to `fn` because `(x: "hi", y: 123) => true` [1] requires another argument
-from function type [2]. [incompatible-type]
+from call of `applyType` [2]. [incompatible-type]
 
    apply.js:30:11
    30| applyType(noRest2, ['hi']); // Error - too few args
@@ -127,7 +127,7 @@ References:
 Error --------------------------------------------------------------------------------------------------- apply.js:37:11
 
 Cannot call `applyType` with `withRest2` bound to `fn` because `(...rest: ["hi", 123]) => true` [1] requires another
-argument from function type [2]. [incompatible-type]
+argument from call of `applyType` [2]. [incompatible-type]
 
    apply.js:37:11
    37| applyType(withRest2, ['hi']); // Error - too few args

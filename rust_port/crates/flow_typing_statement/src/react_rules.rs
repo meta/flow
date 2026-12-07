@@ -16,7 +16,6 @@ use flow_aloc::ALocFuzzySet;
 use flow_aloc::ALocMap;
 use flow_aloc::ALocSet;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_env_builder::env_api;
 use flow_env_builder::env_api::RefinementKind;
 use flow_env_builder::name_def_types;
@@ -1571,10 +1570,7 @@ impl<'b, 'cx, 't> WholeAstVisitor<'b, 'cx, 't> {
                         None => false,
                         Some(hint_loc) => {
                             let lazy_hint = type_env::get_hint(cx, hint_loc.dupe());
-                            let reason = flow_common::reason::mk_reason(
-                                VirtualReasonDesc::RFunctionType,
-                                hint_loc.dupe(),
-                            );
+                            let reason = flow_common::reason::mk_reason(None, hint_loc.dupe());
                             match (lazy_hint.1)(cx, true, true, Some(true), reason.dupe())? {
                                     type_::HintEvalResult::NoHint
                                     | type_::HintEvalResult::EncounteredPlaceholder(_)

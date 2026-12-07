@@ -353,10 +353,8 @@ pub fn def_reason<T>(def: &Def<ALoc, T>) -> Reason {
         Def::FunBinding(inner) => {
             reason::func_reason(inner.async_, inner.generator, inner.fn_loc.dupe())
         }
-        Def::DeclareFun(_) => reason::mk_reason(RFunctionType, def.id_loc()),
-        Def::ComponentBinding(inner) => {
-            reason::mk_reason(RComponent(inner.name.dupe()), inner.fn_loc.dupe())
-        }
+        Def::DeclareFun(_) => reason::mk_reason(None, def.id_loc()),
+        Def::ComponentBinding(inner) => reason::mk_reason(None, inner.fn_loc.dupe()),
         Def::DisabledComponentBinding(inner) => {
             reason::mk_reason(RIdentifier(inner.name.dupe()), inner.id_loc.dupe())
         }
@@ -3129,7 +3127,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::FunAnnot(deref!((loc, def))) | Annot::MethodAnnot(deref!((loc, _, def))) => {
-            let reason = reason::mk_annot_reason(RFunctionType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let statics = merge_fun_statics(
                 env,
                 cx,
@@ -4255,7 +4253,6 @@ fn merge_obj_annot_prop<'cx>(
     file: &SigFile,
     prop: &ObjAnnotProp<ALoc, Pack::Packed<ALoc>>,
 ) -> type_::Property {
-    use flow_common::reason::VirtualReasonDesc::*;
     match prop {
         ObjAnnotProp::ObjAnnotField(deref!((id_loc, t, polarity))) => {
             let (type_, optional) = merge_slot(env, cx, file, t);
@@ -4275,7 +4272,7 @@ fn merge_obj_annot_prop<'cx>(
                 def,
             }),
         ) => {
-            let reason = reason::mk_annot_reason(RFunctionType, fn_loc.dupe());
+            let reason = reason::mk_annot_reason(None, fn_loc.dupe());
             let statics = merge_fun_statics(
                 env,
                 cx,
@@ -4320,7 +4317,6 @@ fn merge_interface_prop<'cx>(
     prop: &InterfaceProp<ALoc, Pack::Packed<ALoc>>,
     is_static: bool,
 ) -> type_::Property {
-    use flow_common::reason::VirtualReasonDesc::*;
     match prop {
         InterfaceProp::InterfaceField(deref!((id_loc, t, polarity))) => {
             let (t, optional) = merge_slot(env, cx, file, t);
@@ -4335,7 +4331,7 @@ fn merge_interface_prop<'cx>(
         InterfaceProp::InterfaceAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         InterfaceProp::InterfaceMethod(deref!(ms)) => {
             let merge_one = |(_, fn_loc, def): &(ALoc, ALoc, FunSig<ALoc, Pack::Packed<ALoc>>)| {
-                let reason = reason::mk_reason(RFunctionType, fn_loc.dupe());
+                let reason = reason::mk_reason(None, fn_loc.dupe());
                 let statics = type_::dummy_static(reason.dupe());
                 merge_fun(
                     env,
@@ -6242,7 +6238,6 @@ fn merge_declare_fun<'cx>(
     statics: &BTreeMap<FlowSmolStr, (ALoc, Pack::Packed<ALoc>, Polarity)>,
     namespace_types: &BTreeMap<FlowSmolStr, (ALoc, Pack::Packed<ALoc>)>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
     // Overloads can be declared in several library files.
     let strictness_kind = defs
         .iter()
@@ -6263,7 +6258,7 @@ fn merge_declare_fun<'cx>(
     let ts: Vec<Type> = defs
         .iter()
         .map(|(_, fn_loc, def)| {
-            let reason = reason::mk_reason(RFunctionType, fn_loc.dupe());
+            let reason = reason::mk_reason(None, fn_loc.dupe());
             merge_fun(
                 &env,
                 cx,

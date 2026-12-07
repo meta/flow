@@ -2934,12 +2934,9 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
             }),
         ) => {
             format!(
-                "ETooManyTypeArgs ({}, {}, {})",
-                format_args!(
-                    "{} {:?}",
-                    string_of_aloc(None, &reason_tapp.loc),
-                    reason_tapp.desc
-                ),
+                "ETooManyTypeArgs ({} {:?}, {}, {})",
+                string_of_aloc(None, reason_tapp.loc()),
+                reason_tapp,
                 string_of_aloc(None, arity_loc),
                 maximum_arity
             )
@@ -2952,12 +2949,9 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
             }),
         ) => {
             format!(
-                "ETooFewTypeArgs ({}, {}, {})",
-                format_args!(
-                    "{} {:?}",
-                    string_of_aloc(None, &reason_tapp.loc),
-                    reason_tapp.desc
-                ),
+                "ETooFewTypeArgs ({} {:?}, {}, {})",
+                string_of_aloc(None, reason_tapp.loc()),
+                reason_tapp,
                 string_of_aloc(None, arity_loc),
                 minimum_arity
             )

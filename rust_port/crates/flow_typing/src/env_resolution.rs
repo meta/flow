@@ -1199,10 +1199,7 @@ fn resolve_declared_function<'cx>(
         .expect("declared function definitions should be non-empty");
     let statics_t = resolve_function_statics(
         cx,
-        reason::mk_annot_reason(
-            reason::VirtualReasonDesc::RFunctionType,
-            first_decl.0.dupe(),
-        ),
+        reason::mk_annot_reason(None, first_decl.0.dupe()),
         statics,
     );
     let mut types = declarations

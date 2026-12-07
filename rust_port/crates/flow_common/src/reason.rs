@@ -291,7 +291,6 @@ impl ReasonDescFunction {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    RFunctionType,
     RThis,
     RThisType,
     RFunction(ReasonDescFunction),
@@ -306,7 +305,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RModule(Userland),
     // TODO React element names should not allow internal names
     RReactElement { name_opt: Option<Name> },
-    RComponent(FlowSmolStr),
 }
 
 impl<A: Dupe> VirtualReasonDesc<A> {
@@ -319,8 +317,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
             RFunction(func) => RFunction(*func),
-            RFunctionType => RFunctionType,
-            RComponent(n) => RComponent(n.dupe()),
             REnum { name } => REnum { name: name.dupe() },
             RThis => RThis,
             RThisType => RThisType,
@@ -948,7 +944,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     match desc {
         // Functions
         RFunction(func) => format!("{}function", func.prefix()),
-        RFunctionType => "function type".to_string(),
 
         // Enums
         REnum { name } => match name {
@@ -985,9 +980,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
             Some(name) => format!("`{}` element", name),
             None => "React element".to_string(),
         },
-
-        // Components
-        RComponent(name) => format!("component {}", name.as_str()),
     }
 }
 

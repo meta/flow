@@ -284,7 +284,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- apply.js:15:1
 
 Cannot call `test.apply` because `(this: number | string, a: string, b: number) => number` [1] requires another argument
-from function type [2]. [incompatible-type]
+from call of method `apply` [2]. [incompatible-type]
 
    apply.js:15:1
     15| test.apply("", [""]); // error: void ~> number
@@ -628,7 +628,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- call.js:12:1
 
 Cannot call `test.call` because `(this: number | string, a: string, b: number) => number` [1] requires another argument
-from function type [2]. [incompatible-type]
+from call of method `call` [2]. [incompatible-type]
 
    call.js:12:1
     12| test.call("", ""); // error: void ~> number

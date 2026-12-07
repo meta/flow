@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
-use flow_common::error_ref::ErrorReference;
+use flow_common::error_ref::TypeArgArityTarget;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
@@ -1925,7 +1925,7 @@ pub struct EInvalidExactObjectIntersectionData<L: Dupe + PartialOrd + Ord + Part
     serde::Deserialize
 )]
 pub struct ETooManyTypeArgsData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
-    pub reason_tapp: ErrorReference<L>,
+    pub reason_tapp: TypeArgArityTarget<L>,
     pub arity_loc: L,
     pub maximum_arity: i32,
 }
@@ -1942,7 +1942,7 @@ pub struct ETooManyTypeArgsData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     serde::Deserialize
 )]
 pub struct ETooFewTypeArgsData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
-    pub reason_tapp: ErrorReference<L>,
+    pub reason_tapp: TypeArgArityTarget<L>,
     pub arity_loc: L,
     pub minimum_arity: i32,
 }
@@ -4665,8 +4665,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
         let map_use_op =
             |use_op: VirtualUseOp<L>| -> VirtualUseOp<M> { mod_loc_of_virtual_use_op(&f, use_op) };
-        let map_error_ref =
-            |r: ErrorReference<L>| -> ErrorReference<M> { r.map_locs(&|l: &L| f(l.dupe())) };
         let map_enum_ref = |r: EnumReferenceData<L>| -> EnumReferenceData<M> {
             EnumReferenceData {
                 loc: f(r.loc),
@@ -5511,7 +5509,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     maximum_arity,
                 }),
             ) => ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                reason_tapp: map_error_ref(reason_tapp),
+                reason_tapp: reason_tapp.map_locs(&|l: &L| f(l.dupe())),
                 arity_loc: f(arity_loc),
                 maximum_arity,
             })),
@@ -5523,7 +5521,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     minimum_arity,
                 }),
             ) => ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
-                reason_tapp: map_error_ref(reason_tapp),
+                reason_tapp: reason_tapp.map_locs(&|l: &L| f(l.dupe())),
                 arity_loc: f(arity_loc),
                 minimum_arity,
             })),
@@ -9445,7 +9443,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
 
             Self::ETooFewTypeArgs(deref!(ETooFewTypeArgsData { reason_tapp, .. }))
             | Self::ETooManyTypeArgs(deref!(ETooManyTypeArgsData { reason_tapp, .. })) => {
-                Some(reason_tapp.loc.dupe())
+                Some(reason_tapp.loc().dupe())
             }
 
             Self::EComparison(deref!(EComparisonData { r1, loc_opt, .. })) => {
@@ -11880,7 +11878,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     maximum_arity,
                 }),
             ) => Normal(Message::MessageCannotUseTypeWithTooManyTypeArgs {
-                reason_arity: VirtualReason::new(reason_tapp.desc, arity_loc),
+                target: reason_tapp.with_loc(arity_loc),
                 n: maximum_arity,
             }),
 
@@ -11891,7 +11889,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     minimum_arity,
                 }),
             ) => Normal(Message::MessageCannotUseTypeWithTooFewTypeArgs {
-                reason_arity: VirtualReason::new(reason_tapp.desc, arity_loc),
+                target: reason_tapp.with_loc(arity_loc),
                 n: minimum_arity,
             }),
 

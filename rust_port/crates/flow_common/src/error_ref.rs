@@ -45,6 +45,55 @@ impl<L: Dupe> ErrorReference<L> {
     }
 }
 
+/// What a polymorphic type application refers to in type-argument arity errors.
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub enum TypeArgArityTarget<L: Dupe> {
+    Reference(ErrorReference<L>),
+    Component(L, Option<FlowSmolStr>),
+    FunctionType(L),
+    Type(L),
+}
+
+impl<L: Dupe> TypeArgArityTarget<L> {
+    pub fn loc(&self) -> &L {
+        match self {
+            Self::Reference(r) => &r.loc,
+            Self::Component(loc, _) | Self::FunctionType(loc) | Self::Type(loc) => loc,
+        }
+    }
+
+    pub fn with_loc(self, loc: L) -> Self {
+        match self {
+            Self::Reference(r) => Self::Reference(ErrorReference::new(loc, r.desc)),
+            Self::Component(_, name) => Self::Component(loc, name),
+            Self::FunctionType(_) => Self::FunctionType(loc),
+            Self::Type(_) => Self::Type(loc),
+        }
+    }
+
+    pub fn map_locs<M: Dupe, F>(&self, f: &F) -> TypeArgArityTarget<M>
+    where
+        F: Fn(&L) -> M,
+    {
+        match self {
+            Self::Reference(r) => TypeArgArityTarget::Reference(r.map_locs(f)),
+            Self::Component(loc, name) => TypeArgArityTarget::Component(f(loc), name.dupe()),
+            Self::FunctionType(loc) => TypeArgArityTarget::FunctionType(f(loc)),
+            Self::Type(loc) => TypeArgArityTarget::Type(f(loc)),
+        }
+    }
+}
+
 #[derive(
     Debug,
     Clone,

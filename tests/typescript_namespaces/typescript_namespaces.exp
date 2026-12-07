@@ -15,7 +15,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- lib/merged_member_value.js:3:20
 
-Cannot instantiate function type because `() => void` [1] is not a polymorphic type. [incompatible-use]
+Cannot instantiate type because `() => void` [1] is not a polymorphic type. [incompatible-use]
 
    lib/merged_member_value.js:3:20
    3|   type UsesValue = make<string>; // ERROR: `make` is the function declared in the other block

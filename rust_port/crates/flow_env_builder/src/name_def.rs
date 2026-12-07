@@ -2230,8 +2230,7 @@ impl<'a> DefFinder<'a> {
 
         self.in_new_tparams_env(false, |this| {
             this.visit_component(stmt)?;
-            let name = &id.name;
-            let reason = mk_reason(VirtualReasonDesc::RComponent(name.dupe()), sig_loc.dupe());
+            let reason = mk_reason(None, sig_loc.dupe());
             let def = def_of_component(this.tparams.clone(), loc.dupe(), stmt.clone());
             let id_loc = id.loc.dupe();
             this.add_ordinary_binding(id_loc, reason, def);
@@ -6438,11 +6437,10 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         decl: &ast::statement::DeclareComponent<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let id_loc = decl.id.loc.dupe();
-        let name = &decl.id.name;
 
         self.add_ordinary_binding(
             id_loc,
-            mk_reason(VirtualReasonDesc::RComponent(name.dupe()), loc.dupe()),
+            mk_reason(None, loc.dupe()),
             Def::DeclaredComponent(loc.dupe(), decl.clone()),
         );
         ast_visitor::declare_component_default(self, loc, decl)

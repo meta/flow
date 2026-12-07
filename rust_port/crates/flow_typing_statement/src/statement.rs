@@ -3374,7 +3374,7 @@ fn statement_<'a>(
                         );
                     }
                 }
-                let reason = mk_reason(VirtualReasonDesc::RComponent(name.dupe()), loc.dupe());
+                let reason = mk_reason(None, loc.dupe());
                 match (&inner.body, cx.under_declaration_context()) {
                     (None, false) => {
                         flow_js::add_output_non_speculating(
@@ -3626,7 +3626,10 @@ fn statement_<'a>(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     loc.dupe(),
                 )))),
-                init: type_::AssignVarInit::Reason(reason_of_t(&t).dupe()),
+                init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
+                    loc: loc_of_t(&t).dupe(),
+                    type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
+                })),
             }));
             type_env::init_var(cx, &use_op, &t, name_loc)?;
             statement::Statement::new(StatementInner::DeclareComponent {
@@ -16741,7 +16744,7 @@ pub fn mk_class_sig<'a>(
                         None => func_class_sig_types::func::Kind::Ordinary,
                         Some(g) => func_class_sig_types::func::Kind::TypeGuard(g),
                     };
-                    let reason = mk_annot_reason(VirtualReasonDesc::RFunctionType, loc.dupe());
+                    let reason = mk_annot_reason(None, loc.dupe());
                     let ret_annot_loc = loc_of_t(&return_t).dupe();
                     let func_sig = func_class_sig_types::func::Func {
                         reason,

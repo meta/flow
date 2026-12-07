@@ -157,8 +157,8 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- rejected.js:12:1
 
-Cannot call `o.m.call` because `(this: {x: number, ...}, y: number) => void` [1] requires another argument from function
-type [2]. [incompatible-type]
+Cannot call `o.m.call` because `(this: {x: number, ...}, y: number) => void` [1] requires another argument from call of
+method `call` [2]. [incompatible-type]
 
    rejected.js:12:1
     12| o.m.call(); // error: no first argument

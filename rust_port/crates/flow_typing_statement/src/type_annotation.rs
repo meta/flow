@@ -3431,8 +3431,7 @@ fn convert_inner<'a>(
                     )
                 }
             };
-            let reason =
-                reason::mk_annot_reason(reason::VirtualReasonDesc::RFunctionType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let (rest_param, rest_param_ast) = match rest {
                 Some(rp) => {
                     let rest_loc = &rp.loc;
@@ -6644,7 +6643,7 @@ fn mk_method_func_sig<'a>(
         None => func_class_sig_types::func::Kind::Ordinary,
         Some(g) => func_class_sig_types::func::Kind::TypeGuard(g),
     };
-    let reason = reason::mk_annot_reason(reason::VirtualReasonDesc::RFunctionType, loc.dupe());
+    let reason = reason::mk_annot_reason(None, loc.dupe());
     // Methods can't be hooks
     let effect_flag = type_::ReactEffectType::ArbitraryEffect;
     let ret_annot_loc = type_util::loc_of_t(&return_t).dupe();
@@ -9639,10 +9638,7 @@ pub fn mk_declare_component_sig<'a>(
     let id_loc = &component.id.loc;
     let id_name = &*component.id;
     let name = &id_name.name;
-    let reason = reason::mk_reason(
-        reason::VirtualReasonDesc::RComponent(name.dupe()),
-        loc.dupe(),
-    );
+    let reason = reason::mk_reason(None, loc.dupe());
     let mut env = ConvertEnv::new(None, None, None, FlowOrdMap::new(), BindsSingleValue::No);
     let (tparams, tparam_asts) = mk_type_param_declarations_inner(
         cx,

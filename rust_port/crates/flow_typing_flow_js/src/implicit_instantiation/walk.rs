@@ -8899,7 +8899,10 @@ fn solve_targs_in_snapshot<'cx>(
             cx,
             env,
             ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                reason_tapp: reason_tapp.to_error_reference(),
+                reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                    &reason_tapp,
+                    Some(poly_body),
+                ),
                 arity_loc: tparams_loc.dupe(),
                 maximum_arity: tparams.len() as i32,
             })),

@@ -799,7 +799,7 @@ fn check_instantiation<'cx>(
 ) -> Result<Option<Type>, FlowJsException> {
     let (ref use_op, ref reason_op, ref op) = check.operation;
     let reason_tapp = type_util::reason_of_t(&check.lhs);
-    let (ref tparams_loc, ref tparams, _, _) = check.poly_t;
+    let (ref tparams_loc, ref tparams, ref t_out, _) = check.poly_t;
 
     let merge_targs = |cx: &mut Context<'cx>,
                        explicit_targs: Option<&[Targ]>|
@@ -811,7 +811,10 @@ fn check_instantiation<'cx>(
                 cx,
                 env,
                 ErrorMessage::ETooManyTypeArgs(Box::new(ETooManyTypeArgsData {
-                    reason_tapp: reason_tapp.to_error_reference(),
+                    reason_tapp: flow_js_utils::instantiation_kit::type_arg_arity_target(
+                        reason_tapp,
+                        Some(t_out),
+                    ),
                     arity_loc: tparams_loc.dupe(),
                     maximum_arity: tparams.len() as i32,
                 })),
@@ -826,7 +829,11 @@ fn check_instantiation<'cx>(
                             cx,
                             env,
                             ErrorMessage::ETooFewTypeArgs(Box::new(ETooFewTypeArgsData {
-                                reason_tapp: reason_tapp.to_error_reference(),
+                                reason_tapp:
+                                    flow_js_utils::instantiation_kit::type_arg_arity_target(
+                                        reason_tapp,
+                                        Some(t_out),
+                                    ),
                                 arity_loc: tparams_loc.dupe(),
                                 minimum_arity: flow_js_utils::poly_minimum_arity(tparams) as i32,
                             })),
@@ -1969,7 +1976,7 @@ pub mod kit {
     ) -> Result<(Type, Vec<(Type, subst_name::SubstName)>), FlowJsException> {
         // Explicit type arguments are written at the operation, so a wrong number of them is
         // reported there. Missing ones are inferred, like `_`, and the solve ignores extra ones.
-        let (ref tparams_loc, ref tparams, _, _) = check.poly_t;
+        let (ref tparams_loc, ref tparams, ref t_out, _) = check.poly_t;
         let explicit_targs = match &check.operation.2 {
             Operation::Call(call) => call.call_targs.as_deref(),
             Operation::Constructor(targs, _) | Operation::ReactJSX { targs, .. } => {
@@ -1982,6 +1989,7 @@ pub mod kit {
                 cx,
                 env,
                 &reason_tapp.dupe().reposition(reason_op.loc().dupe()),
+                Some(t_out),
                 tparams_loc.dupe(),
                 tparams,
                 targs.len(),

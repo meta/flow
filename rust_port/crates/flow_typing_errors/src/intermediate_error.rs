@@ -5701,7 +5701,10 @@ where
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot instantiate "),
-                        friendly::desc_of_reason_desc(type_.as_ref()),
+                        match type_.as_ref() {
+                            Some(desc) => friendly::desc_of_reason_desc(Some(desc)),
+                            None => text("type"),
+                        },
                     ]),
                 ),
                 RootMessage::RootCannotInstantiateTypeof(name) => (
@@ -7233,20 +7236,60 @@ where
                     text(&format!("{} type {}.", n, suffix)),
                 ])
             }
-            MessageCannotUseTypeWithTooFewTypeArgs { reason_arity, n } => {
+            MessageCannotUseTypeWithTooFewTypeArgs { target, n } => {
                 let suffix = if *n == 1 { "argument" } else { "arguments" };
+                let target_ref = match target {
+                    flow_common::error_ref::TypeArgArityTarget::Reference(r) => {
+                        ref_(&VirtualReason::new(r.desc.clone(), r.loc.dupe()))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Component(loc, Some(name)) => {
+                        friendly::hardcoded_string_desc_ref(
+                            &format!("component {name}"),
+                            loc_of_aloc(loc),
+                        )
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Component(loc, None) => {
+                        friendly::hardcoded_string_desc_ref("component type", loc_of_aloc(loc))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::FunctionType(loc) => {
+                        friendly::hardcoded_string_desc_ref("function type", loc_of_aloc(loc))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Type(loc) => {
+                        friendly::hardcoded_string_desc_ref("type", loc_of_aloc(loc))
+                    }
+                };
                 friendly::Message(vec![
                     text("Cannot use "),
-                    ref_(reason_arity),
+                    target_ref,
                     text(" with fewer than "),
                     text(&format!("{} type {}.", n, suffix)),
                 ])
             }
-            MessageCannotUseTypeWithTooManyTypeArgs { reason_arity, n } => {
+            MessageCannotUseTypeWithTooManyTypeArgs { target, n } => {
                 let suffix = if *n == 1 { "argument" } else { "arguments" };
+                let target_ref = match target {
+                    flow_common::error_ref::TypeArgArityTarget::Reference(r) => {
+                        ref_(&VirtualReason::new(r.desc.clone(), r.loc.dupe()))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Component(loc, Some(name)) => {
+                        friendly::hardcoded_string_desc_ref(
+                            &format!("component {name}"),
+                            loc_of_aloc(loc),
+                        )
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Component(loc, None) => {
+                        friendly::hardcoded_string_desc_ref("component type", loc_of_aloc(loc))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::FunctionType(loc) => {
+                        friendly::hardcoded_string_desc_ref("function type", loc_of_aloc(loc))
+                    }
+                    flow_common::error_ref::TypeArgArityTarget::Type(loc) => {
+                        friendly::hardcoded_string_desc_ref("type", loc_of_aloc(loc))
+                    }
+                };
                 friendly::Message(vec![
                     text("Cannot use "),
-                    ref_(reason_arity),
+                    target_ref,
                     text(" with more than "),
                     text(&format!("{} type {}.", n, suffix)),
                 ])
@@ -11109,7 +11152,14 @@ where
                 Some(from) => friendly::Message(vec![
                     ref_of_type_desc(&def.loc, &def.desc),
                     text(" requires another argument from "),
-                    ref_(from),
+                    if from.desc(false).is_some() {
+                        ref_(from)
+                    } else {
+                        friendly::hardcoded_string_desc_ref(
+                            "function type",
+                            loc_of_aloc(from.annot_loc().unwrap_or(from.def_loc())),
+                        )
+                    },
                 ]),
             },
             MessageFunctionRequiresAnotherArgumentFromCall { def, call } => {

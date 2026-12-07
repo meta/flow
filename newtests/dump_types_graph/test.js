@@ -960,7 +960,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   }
                 },
                 "kind": "Def",
-                "reason": "calls.js:1:11-18: function type"
+                "reason": "calls.js:1:11-18"
               },
               "10": {
                 "kind": "FunProto"
@@ -1062,7 +1062,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   }
                 },
                 "kind": "Def",
-                "reason": "calls.js:3:3-10: function type"
+                "reason": "calls.js:3:3-10"
               },
               "16": {
                 "def": {
