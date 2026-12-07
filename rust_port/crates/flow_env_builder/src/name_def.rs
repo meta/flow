@@ -24,7 +24,6 @@ use flow_common::hint::PredicateKind;
 use flow_common::js_number;
 use flow_common::reason::VirtualReason;
 use flow_common::reason::VirtualReasonDesc;
-use flow_common::reason::func_reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
@@ -2536,8 +2535,6 @@ impl<'a> DefFinder<'a> {
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let id = &expr.id;
-        let async_ = expr.async_;
-        let generator = expr.generator;
         let sig_loc = &expr.sig_loc;
         let params = &expr.params;
         let body = &expr.body;
@@ -2600,7 +2597,7 @@ impl<'a> DefFinder<'a> {
                 } else {
                     sig_loc.dupe()
                 };
-                let reason = func_reason(async_, generator, reason_loc);
+                let reason = mk_reason(None, reason_loc);
                 let def = def_of_function(
                     &this_ref.assertion_calls,
                     this_ref.tparams.clone(),
@@ -2633,8 +2630,6 @@ impl<'a> DefFinder<'a> {
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let id = &expr.id;
-        let async_ = expr.async_;
-        let generator = expr.generator;
         let sig_loc = &expr.sig_loc;
         let params = &expr.params;
         let body = &expr.body;
@@ -2654,7 +2649,7 @@ impl<'a> DefFinder<'a> {
             }
 
             this.visit_function(&scope_kind, &vec![], &vec![], expr)?;
-            let reason = func_reason(async_, generator, sig_loc.dupe());
+            let reason = mk_reason(None, sig_loc.dupe());
             let def = def_of_function(
                 &this.assertion_calls,
                 this.tparams.clone(),
@@ -2690,7 +2685,7 @@ impl<'a> DefFinder<'a> {
         if let Some(id) = &decl.id {
             self.add_ordinary_binding(
                 id.loc.dupe(),
-                func_reason(false, false, loc.dupe()),
+                mk_reason(None, loc.dupe()),
                 def_of_declared_function(
                     declarations.to_vec(),
                     statics.clone(),
@@ -6410,7 +6405,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
             self.add_ordinary_binding_with_kind(
                 id_loc,
-                func_reason(false, false, loc.dupe()),
+                mk_reason(None, loc.dupe()),
                 DefinitionReferenceKind::Function {
                     async_: false,
                     generator: false,

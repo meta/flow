@@ -16,7 +16,6 @@ use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
@@ -1444,9 +1443,7 @@ pub fn function_(t: Type) -> FilterResult {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => map_poly(&mut function_, t),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
-                r.dupe().replace_desc_new(VirtualReasonDesc::RFunction(
-                    flow_common::reason::ReasonDescFunction::RUnknown,
-                )),
+                r.dupe().replace_desc_new(None),
                 DefT::new(DefTInner::MixedT(
                     MixedFlavor::MixedFunction,
                     flow_typing_type::type_::MixedSource::Normal,

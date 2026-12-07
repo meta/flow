@@ -4461,7 +4461,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         rhs: &flow_parser::ast::expression::Expression<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use flow_common::reason::VirtualReason;
-        use flow_common::reason::VirtualReasonDesc;
         use flow_parser::ast::expression::ExpressionInner;
 
         match lhs.deref() {
@@ -4482,12 +4481,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 );
                 match &**rhs {
                     ExpressionInner::ArrowFunction { loc: fun_loc, .. } => {
-                        let reason = VirtualReason::new(
-                            VirtualReasonDesc::RFunction(
-                                flow_common::reason::ReasonDescFunction::RNormal,
-                            ),
-                            fun_loc.dupe(),
-                        );
+                        let reason = VirtualReason::new(None, fun_loc.dupe());
                         self.env_state.write_entries.insert(
                             env_api::EnvKey::new(
                                 env_api::DefLocType::OrdinaryNameLoc,
@@ -6554,10 +6548,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let function_write_loc = match id {
             Some(id) => id.loc.dupe(),
             None => {
-                let reason = VirtualReason::new(
-                    VirtualReasonDesc::RFunction(flow_common::reason::ReasonDescFunction::RNormal),
-                    fun_loc.dupe(),
-                );
+                let reason = VirtualReason::new(None, fun_loc.dupe());
                 self.env_state.write_entries.insert(
                     env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, fun_loc.dupe()),
                     env_api::EnvEntry::AssigningWrite(reason),

@@ -15,7 +15,7 @@
           "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:3:24"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23: function"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23"}
           },
           "type_guard":null
         },
@@ -31,11 +31,11 @@
             }
           },
           "kind":"Def",
-          "reason":"test.js:3:1-23: function"
+          "reason":"test.js:3:1-23"
         }
       },
       "kind":"Def",
-      "reason":"test.js:3:1-23: function"
+      "reason":"test.js:3:1-23"
     },
     "1":{
       "def":{
@@ -52,7 +52,7 @@
           "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:3:24"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23: function"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23"}
           },
           "type_guard":null
         },
@@ -68,11 +68,11 @@
             }
           },
           "kind":"Def",
-          "reason":"test.js:3:1-23: function"
+          "reason":"test.js:3:1-23"
         }
       },
       "kind":"Def",
-      "reason":"test.js:4:1-3: function"
+      "reason":"test.js:4:1-3"
     },
     "10":{
       "kind":"Union",
@@ -111,11 +111,11 @@
             }
           },
           "kind":"Def",
-          "reason":"test.js:8:24-62: function"
+          "reason":"test.js:8:24-62"
         }
       },
       "kind":"Def",
-      "reason":"test.js:8:24-62: function"
+      "reason":"test.js:8:24-62"
     },
     "12":{
       "kind":"Union",
@@ -343,7 +343,7 @@
           "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78: function"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78"}
           },
           "type_guard":null
         },
@@ -359,11 +359,11 @@
             }
           },
           "kind":"Def",
-          "reason":"test.js:7:1-78: function"
+          "reason":"test.js:7:1-78"
         }
       },
       "kind":"Def",
-      "reason":"test.js:7:1-78: function"
+      "reason":"test.js:7:1-78"
     },
     "5":{
       "kind":"Union",
@@ -441,7 +441,7 @@
           "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79"},
           "this_t":{
             "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78: function"}
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78"}
           },
           "type_guard":null
         },
@@ -457,11 +457,11 @@
             }
           },
           "kind":"Def",
-          "reason":"test.js:7:1-78: function"
+          "reason":"test.js:7:1-78"
         }
       },
       "kind":"Def",
-      "reason":"test.js:8:1-22: function"
+      "reason":"test.js:8:1-22"
     },
     "9":{
       "kind":"Union",
@@ -1209,7 +1209,7 @@
         "static":{"$ref":4}
       },
       "kind":"Def",
-      "reason":"test.js:4:1-3: function"
+      "reason":"test.js:4:1-3"
     },
     "13":{
       "def":{"from_annot":false,"kind":"SingletonNum","number":0,"string":"0"},
@@ -1228,7 +1228,7 @@
         }
       },
       "kind":"Def",
-      "reason":"test.js:7:1-78: function"
+      "reason":"test.js:7:1-78"
     },
     "16":{"kind":"FunProto"},
     "17":{
@@ -1279,7 +1279,7 @@
       "kind":"Def",
       "reason":"test.js:7:36-77"
     },
-    "32":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78: function"},
+    "32":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78"},
     "33":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79"},
     "34":{
       "def":{
@@ -1295,7 +1295,7 @@
         "static":{"$ref":15}
       },
       "kind":"Def",
-      "reason":"test.js:7:1-78: function"
+      "reason":"test.js:7:1-78"
     },
     "35":{"kind":"FunProto"},
     "36":{
@@ -1325,7 +1325,7 @@
         }
       },
       "kind":"Def",
-      "reason":"test.js:3:1-23: function"
+      "reason":"test.js:3:1-23"
     },
     "40":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
     "41":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
@@ -1375,7 +1375,7 @@
         {"$ref":58}
       ]
     },
-    "6":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23: function"},
+    "6":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23"},
     "60":{"kind":"Any"},
     "61":{"kind":"Any"},
     "62":{"kind":"Union","members":[{"$ref":51},{"$ref":52},{"$ref":53}]},
@@ -1399,7 +1399,7 @@
         "static":{"$ref":15}
       },
       "kind":"Def",
-      "reason":"test.js:8:1-22: function"
+      "reason":"test.js:8:1-22"
     },
     "7":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:3:24"},
     "70":{"kind":"FunProto"},
@@ -1414,7 +1414,7 @@
         }
       },
       "kind":"Def",
-      "reason":"test.js:8:24-62: function"
+      "reason":"test.js:8:24-62"
     },
     "72":{
       "kind":"Union",
@@ -1450,7 +1450,7 @@
         "static":{"$ref":4}
       },
       "kind":"Def",
-      "reason":"test.js:3:1-23: function"
+      "reason":"test.js:3:1-23"
     },
     "80":{"kind":"Any"},
     "81":{"kind":"Any"},
@@ -1481,7 +1481,7 @@
         "static":{"$ref":71}
       },
       "kind":"Def",
-      "reason":"test.js:8:24-62: function"
+      "reason":"test.js:8:24-62"
     },
     "85":{
       "kind":"Union",

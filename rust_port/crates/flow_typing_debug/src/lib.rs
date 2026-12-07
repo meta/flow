@@ -392,6 +392,9 @@ fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UniqueSymbol) => {
             format!("{} UniqueSymbol", string_of_aloc(None, loc))
         }
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UnknownFunction) => {
+            format!("{} UnknownFunction", string_of_aloc(None, loc))
+        }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(desc)) => {
             format!("{desc:?} at {loc:?}")
         }

@@ -103,6 +103,7 @@ impl<L: Dupe> TypeArgArityTarget<L> {
     Hash,
     PartialOrd,
     Ord,
+    Copy,
     serde::Serialize,
     serde::Deserialize
 )]

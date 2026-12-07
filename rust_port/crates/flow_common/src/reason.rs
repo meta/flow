@@ -246,38 +246,6 @@ impl fmt::Display for Name {
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub enum ReasonDescFunction {
-    RAsync,
-    RGenerator,
-    RAsyncGenerator,
-    RNormal,
-    RUnknown,
-}
-
-impl ReasonDescFunction {
-    pub fn prefix(&self) -> &'static str {
-        match self {
-            ReasonDescFunction::RAsync => "async ",
-            ReasonDescFunction::RGenerator => "generator ",
-            ReasonDescFunction::RAsyncGenerator => "async generator ",
-            ReasonDescFunction::RNormal => "",
-            ReasonDescFunction::RUnknown => "unknown ",
-        }
-    }
-}
-
 // TODO type names should not be able to be internal names
 #[derive(
     Debug,
@@ -293,7 +261,6 @@ impl ReasonDescFunction {
 pub enum VirtualReasonDesc<L: Dupe> {
     RThis,
     RThisType,
-    RFunction(ReasonDescFunction),
     REnum { name: Option<FlowSmolStr> },
     RRecordType(FlowSmolStr),
     RType(FlowSmolStr),
@@ -316,7 +283,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
 
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
-            RFunction(func) => RFunction(*func),
             REnum { name } => REnum { name: name.dupe() },
             RThis => RThis,
             RThisType => RThisType,
@@ -919,16 +885,6 @@ pub fn locationless_reason(desc: impl Into<Option<ReasonDesc>>) -> Reason {
     mk_reason(desc, ALoc::none())
 }
 
-pub fn func_reason(async_: bool, generator: bool, loc: ALoc) -> Reason {
-    let desc = match (async_, generator) {
-        (true, true) => ReasonDescFunction::RAsyncGenerator,
-        (true, false) => ReasonDescFunction::RAsync,
-        (false, true) => ReasonDescFunction::RGenerator,
-        (false, false) => ReasonDescFunction::RNormal,
-    };
-    mk_reason(VirtualReasonDesc::RFunction(desc), loc)
-}
-
 /// Prettify React utility names (React$ -> React.)
 fn prettify_react_util(s: &str) -> String {
     if s.len() >= 6 && s.starts_with("React$") {
@@ -942,9 +898,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     use VirtualReasonDesc::*;
 
     match desc {
-        // Functions
-        RFunction(func) => format!("{}function", func.prefix()),
-
         // Enums
         REnum { name } => match name {
             Some(n) => format!("enum `{}`", n),
@@ -1483,28 +1436,6 @@ pub fn mk_expression_reason<M: Dupe + PartialEq, T: Dupe + PartialEq>(
         ExpressionInner::Object { loc, .. } | ExpressionInner::Array { loc, .. } => {
             mk_reason(None, loc.dupe())
         }
-        ExpressionInner::ArrowFunction { loc, inner } => {
-            let desc = if inner.async_ {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RAsync)
-            } else {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal)
-            };
-            mk_reason(desc, loc.dupe())
-        }
-        ExpressionInner::Function { loc, inner } => {
-            let desc = if inner.async_ {
-                if inner.generator {
-                    VirtualReasonDesc::RFunction(ReasonDescFunction::RAsyncGenerator)
-                } else {
-                    VirtualReasonDesc::RFunction(ReasonDescFunction::RAsync)
-                }
-            } else if inner.generator {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RGenerator)
-            } else {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal)
-            };
-            mk_reason(desc, loc.dupe())
-        }
         _ => {
             let code = code_desc_of_expression(false, expr).into();
             let loc = expr.loc();
@@ -1558,28 +1489,6 @@ pub fn mk_typed_expression_reason<M: Dupe + PartialEq, T: Dupe>(
         }
         ExpressionInner::Object { loc, .. } | ExpressionInner::Array { loc, .. } => {
             mk_reason(None, loc.0.dupe())
-        }
-        ExpressionInner::ArrowFunction { loc, inner } => {
-            let desc = if inner.async_ {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RAsync)
-            } else {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal)
-            };
-            mk_reason(desc, loc.0.dupe())
-        }
-        ExpressionInner::Function { loc, inner } => {
-            let desc = if inner.async_ {
-                if inner.generator {
-                    VirtualReasonDesc::RFunction(ReasonDescFunction::RAsyncGenerator)
-                } else {
-                    VirtualReasonDesc::RFunction(ReasonDescFunction::RAsync)
-                }
-            } else if inner.generator {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RGenerator)
-            } else {
-                VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal)
-            };
-            mk_reason(desc, loc.0.dupe())
         }
         _ => {
             let code = code_desc_of_expression(false, expr).into();

@@ -7455,14 +7455,16 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     }
                     VirtualRootUseOp::FunImplicitReturn(
                         deref!(FunImplicitReturnData {
-                            fn_,
+                            fn_loc,
+                            fn_kind,
                             upper,
                             upper_t,
                             type_guard,
                         }),
                     ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunImplicitReturn(Box::new(
                         FunImplicitReturnData {
-                            fn_: fn_.dupe(),
+                            fn_loc: fn_loc.dupe(),
+                            fn_kind: *fn_kind,
                             upper: upper.dupe(),
                             upper_t: f(upper_t.clone()),
                             type_guard: *type_guard,

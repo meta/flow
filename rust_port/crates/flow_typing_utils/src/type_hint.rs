@@ -1246,7 +1246,7 @@ fn type_of_hint_decomposition<'cx>(
                       return_t: Type,
                       type_guard: &Option<PredicateKind>|
      -> Type {
-        let statics_reason = flow_common::reason::func_reason(false, false, reason.loc().dupe());
+        let statics_reason = flow_common::reason::mk_reason(None, reason.loc().dupe());
         let statics = flow_typing_flow_common::obj_type::mk_with_proto(
             cx,
             statics_reason,

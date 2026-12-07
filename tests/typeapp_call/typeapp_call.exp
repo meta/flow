@@ -235,7 +235,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- call.js:54:1
 
-Cannot use function [1] with more than 1 type argument. [extra-type-arg]
+Cannot use function type [1] with more than 1 type argument. [extra-type-arg]
 
    call.js:54:1
    54| cond<number, string>(test, 0, 0); // error: more than 1 type argument
@@ -249,7 +249,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- call.js:55:1
 
-Cannot use function [1] with more than 1 type argument. [extra-type-arg]
+Cannot use function type [1] with more than 1 type argument. [extra-type-arg]
 
    call.js:55:1
    55| cond<_, string>(test, 0, 0); // error: more than 1 type argument

@@ -27,11 +27,9 @@ use flow_common::js_number::numeric_property_name;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::ReasonDescFunction;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::VirtualReasonDesc::*;
 use flow_common::reason::code_desc_of_expression;
-use flow_common::reason::func_reason;
 use flow_common::reason::mk_annot_reason;
 use flow_common::reason::mk_expression_reason;
 use flow_common::reason::mk_expression_reference;
@@ -2507,13 +2505,11 @@ fn statement_<'a>(
             .as_ref()
             .expect("unexpected anonymous function statement");
         let sig_loc = func.sig_loc.dupe();
-        let async_ = func.async_;
-        let generator = func.generator;
         let ast::IdentifierInner {
             loc: name_loc,
             ..
         } = &**id;
-        let reason = func_reason(async_, generator, sig_loc);
+        let reason = mk_reason(None, sig_loc);
         let tast_fun_type = type_env::get_var_declared_type(
             Some(type_env::LookupMode::ForValue),
             Some(is_declared_function),
@@ -4134,7 +4130,7 @@ fn statement_<'a>(
                             inner: func,
                         } if func.id.is_none() => {
                             let sig_loc = func.sig_loc.dupe();
-                            let reason = func_reason(func.async_, func.generator, sig_loc);
+                            let reason = mk_reason(None, sig_loc);
                             let (t, fn_ast) =
                                 mk_function_declaration(cx, None, reason, fn_loc.dupe(), func)?;
                             (
@@ -5512,7 +5508,7 @@ fn object_prop<'a>(
                     (acc, mapped)
                 }
                 Ok(name) => {
-                    let reason = func_reason(false, false, prop_loc.dupe());
+                    let reason = mk_reason(None, prop_loc.dupe());
                     let (t, typed_func) =
                         mk_function_expression(cx, false, reason, fn_loc.dupe(), func)?;
                     let t_clone = t.dupe();
@@ -5585,7 +5581,7 @@ fn object_prop<'a>(
                     (acc, mapped)
                 }
                 Ok(name) => {
-                    let reason = func_reason(false, false, vloc.dupe());
+                    let reason = mk_reason(None, vloc.dupe());
                     let (function_type, typed_func) =
                         mk_function_expression(cx, false, reason, vloc.dupe(), func)?;
                     let return_t = type_::extract_getter_type(&function_type);
@@ -5668,7 +5664,7 @@ fn object_prop<'a>(
                     (acc, mapped)
                 }
                 Ok(name) => {
-                    let reason = func_reason(false, false, vloc.dupe());
+                    let reason = mk_reason(None, vloc.dupe());
                     let (function_type, typed_func) =
                         mk_function_expression(cx, false, reason, vloc.dupe(), func)?;
                     let param_t = type_::extract_setter_type(&function_type);
@@ -7835,7 +7831,7 @@ fn expression_<'a>(
             })
         }
         ExpressionInner::Function { inner, .. } => {
-            let reason = func_reason(inner.async_, inner.generator, inner.sig_loc.dupe());
+            let reason = mk_reason(None, inner.sig_loc.dupe());
             let (t, func) = match &inner.id {
                 None => mk_function_expression(cx, true, reason, loc.dupe(), inner)?,
                 Some(_) => {
@@ -7854,7 +7850,7 @@ fn expression_<'a>(
             })
         }
         ExpressionInner::ArrowFunction { inner, .. } => {
-            let reason = func_reason(inner.async_, inner.generator, loc.dupe());
+            let reason = mk_reason(None, loc.dupe());
             let (t, f) = mk_arrow(cx, &BTreeMap::new(), reason, inner)?;
             expression::Expression::new(ExpressionInner::ArrowFunction {
                 loc: (loc, t),
@@ -13746,10 +13742,7 @@ fn react_jsx_desugar<'a>(
         },
         loc_element.dupe(),
     );
-    let reason_jsx = mk_reason(
-        VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal),
-        loc_element.dupe(),
-    );
+    let reason_jsx = mk_reason(None, loc_element.dupe());
     let get_custom_jsx_factory_type = |cx: &mut Context<'a>| {
         flow_js::get_builtin_type_non_speculating(
             cx,
@@ -16309,7 +16302,7 @@ pub fn mk_class_sig<'a>(
                         }
                         _ => {}
                     }
-                    let method_reason = func_reason(func.async_, func.generator, method_loc.dupe());
+                    let method_reason = mk_reason(None, method_loc.dupe());
                     let uses_this = static_
                         && matches!(kind, ast::class::MethodKind::Method)
                         && flow_parser_utils::this_finder::function_uses_this(func);
@@ -18994,8 +18987,7 @@ pub fn mk_record_sig<'a>(
                                 let static_ = method.static_;
                                 let method_comments = method.comments.dupe();
 
-                                let reason =
-                                    func_reason(func.async_, func.generator, method_loc.dupe());
+                                let reason = mk_reason(None, method_loc.dupe());
                                 // Deliberately not `method_kind_of_class_method`: a record
                                 // method is not a class method, and `this` type guards are
                                 // not supported on records. Getters and setters still need

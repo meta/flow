@@ -1441,7 +1441,7 @@ fn resolve_binding<'cx>(
                                 fn_loc: ALoc,
                                 fn_: &ast::function::Function<ALoc, ALoc>|
              -> Result<Type, CheckExprError> {
-                let reason = reason::func_reason(false, false, prop_loc);
+                let reason = reason::mk_reason(None, prop_loc);
                 resolve_annotated_function(
                     cx,
                     def_scope_kind,
@@ -1800,11 +1800,8 @@ fn resolve_binding<'cx>(
         )) => {
             let tparams_map = mk_tparams_map(cx, tparams_map);
             let sig_loc = function_.sig_loc.dupe();
-            let async_ = function_.async_;
-            let generator = function_.generator;
-            let reason_fun = reason::func_reason(
-                async_,
-                generator,
+            let reason_fun = reason::mk_reason(
+                None,
                 if *arrow {
                     function_loc.dupe()
                 } else {
@@ -1853,12 +1850,9 @@ fn resolve_binding<'cx>(
             }),
         )) => {
             let id = &function_.id;
-            let async_ = function_.async_;
-            let generator = function_.generator;
             let sig_loc = function_.sig_loc.dupe();
-            let reason_fun = reason::func_reason(
-                async_,
-                generator,
+            let reason_fun = reason::mk_reason(
+                None,
                 if *arrow {
                     function_loc.dupe()
                 } else {

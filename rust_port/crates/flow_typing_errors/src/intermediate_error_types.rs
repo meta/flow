@@ -1336,7 +1336,8 @@ pub enum RootMessage<L: Dupe> {
     RootCannotDeclareRef,
     RootCannotDeclareTypeGuard {
         type_guard_loc: L,
-        fn_: VirtualReason<L>,
+        fn_loc: L,
+        fn_kind: flow_common::error_ref::ExpressionFunctionKind,
     },
     RootCannotDefineClassMethod {
         method_: NamedReferenceData<L>,
@@ -1346,7 +1347,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotDelete(Option<VirtualReasonDesc<L>>),
     RootCannotExpectImplicitReturn {
         upper: ErrorTypeDesc<L>,
-        fn_: Option<VirtualReasonDesc<L>>,
+        fn_kind: flow_common::error_ref::ExpressionFunctionKind,
     },
     RootCannotExtendClass {
         extends: MessageTypeReferenceData<L>,

@@ -1242,13 +1242,15 @@ where
             },
             FunImplicitReturn(
                 deref!(FunImplicitReturnData {
-                    fn_,
+                    fn_loc,
+                    fn_kind,
                     upper,
                     upper_t,
                     type_guard,
                 }),
             ) => FunImplicitReturn(Box::new(FunImplicitReturnData {
-                fn_: mod_reason(fn_),
+                fn_loc: f(fn_loc),
+                fn_kind,
                 upper: mod_reason(upper),
                 upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
                 type_guard,

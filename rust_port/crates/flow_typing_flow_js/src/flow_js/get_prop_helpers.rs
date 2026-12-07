@@ -571,9 +571,7 @@ pub(super) fn write_obj_prop<'cx>(
                 prop_tout,
             ),
             PropRef::Named { reason, name, .. } if *name == Name::new("constructor") => {
-                let reason = reason.dupe().replace_desc(VirtualReasonDesc::RFunction(
-                    flow_common::reason::ReasonDescFunction::RNormal,
-                ));
+                let reason = reason.dupe().replace_desc(None);
                 let rest_param = Some(FunRestParam(
                     None,
                     reason.loc().dupe(),

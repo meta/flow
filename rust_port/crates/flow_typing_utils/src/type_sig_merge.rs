@@ -350,9 +350,7 @@ pub fn def_reason<T>(def: &Def<ALoc, T>) -> Reason {
         | Def::DisabledRecordBinding(_) => {
             type_::desc_format::instance_reason(Name::new(def.name().dupe()), def.id_loc())
         }
-        Def::FunBinding(inner) => {
-            reason::func_reason(inner.async_, inner.generator, inner.fn_loc.dupe())
-        }
+        Def::FunBinding(inner) => reason::mk_reason(None, inner.fn_loc.dupe()),
         Def::DeclareFun(_) => reason::mk_reason(None, def.id_loc()),
         Def::ComponentBinding(inner) => reason::mk_reason(None, inner.fn_loc.dupe()),
         Def::DisabledComponentBinding(inner) => {
@@ -3582,12 +3580,12 @@ fn merge_value<'cx>(
         Value::FunExpr(inner) => {
             let ValueFunExpr {
                 loc,
-                async_,
-                generator,
+                async_: _,
+                generator: _,
                 def,
                 statics,
             } = inner.as_ref();
-            let reason = reason::func_reason(*async_, *generator, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let statics_t = merge_fun_statics(
                 env,
                 cx,
@@ -4160,12 +4158,12 @@ fn merge_obj_value_prop<'cx>(
                 |ObjValueMethodData {
                      id_loc: _,
                      fn_loc,
-                     async_,
-                     generator,
+                     async_: _,
+                     generator: _,
                      uses_this: _,
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
-                    let reason = reason::func_reason(*async_, *generator, fn_loc.dupe());
+                    let reason = reason::mk_reason(None, fn_loc.dupe());
                     let statics = merge_fun_statics(
                         env,
                         cx,
@@ -4220,12 +4218,12 @@ fn merge_class_prop<'cx>(
                 |ObjValueMethodData {
                      id_loc: _,
                      fn_loc,
-                     async_,
-                     generator,
+                     async_: _,
+                     generator: _,
                      uses_this: _,
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
-                    let reason = reason::func_reason(*async_, *generator, fn_loc.dupe());
+                    let reason = reason::mk_reason(None, fn_loc.dupe());
                     let statics = type_::dummy_static(reason.dupe());
                     merge_fun(
                         env,

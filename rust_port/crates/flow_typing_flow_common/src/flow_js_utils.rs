@@ -80,7 +80,6 @@ use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
-use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NamedSymbol;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::ObjType;
@@ -2768,25 +2767,15 @@ pub fn union_representative_use_op(
 pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
     use flow_typing_type::type_util;
 
-    if let Some(desc) = type_util::reason_of_t(t).desc(true) {
-        if let Some(VirtualReasonDesc::RReactElement { name_opt, .. }) = desc.unwrap() {
-            return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(
-                name_opt
-                    .as_ref()
-                    .and_then(|n| n.as_smol_str_opt())
-                    .map(Dupe::dupe),
-            ));
-        }
-        if matches!(
-            t.deref(),
-            TypeInner::DefT(_, def_t)
-                if matches!(
-                    def_t.deref(),
-                    DefTInner::MixedT(MixedFlavor::MixedFunction, _)
-                )
-        ) {
-            return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()));
-        }
+    if let Some(desc) = type_util::reason_of_t(t).desc(true)
+        && let Some(VirtualReasonDesc::RReactElement { name_opt, .. }) = desc.unwrap()
+    {
+        return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(
+            name_opt
+                .as_ref()
+                .and_then(|n| n.as_smol_str_opt())
+                .map(Dupe::dupe),
+        ));
     }
     TypeOrTypeDescT::Type(t.dupe())
 }
@@ -3721,7 +3710,6 @@ pub fn default_this_type<'cx>(
     needs_this_param: bool,
     func: &flow_parser::ast::function::Function<ALoc, ALoc>,
 ) -> Result<Type, FlowJsException> {
-    use flow_common::reason::ReasonDescFunction;
     use flow_parser_utils::signature_utils::this_finder;
     use flow_typing_errors::error_message::ErrorMessage;
     use flow_typing_type::type_::AnyErrorKind;
@@ -3731,10 +3719,7 @@ pub fn default_this_type<'cx>(
     let env = &FlowJsEnv::entry();
     let params = &func.params;
     let body = &func.body;
-    let reason = Reason::new(
-        VirtualReasonDesc::RFunction(ReasonDescFunction::RNormal),
-        params.loc.dupe(),
-    );
+    let reason = Reason::new(None, params.loc.dupe());
     if this_finder::missing_this_annotation(needs_this_param, body, params) {
         add_output_with_env(
             cx,

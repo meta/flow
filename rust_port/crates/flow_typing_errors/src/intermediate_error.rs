@@ -370,6 +370,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 | ErrorTypeDesc::UnknownUnspecifiedProperty
                 | ErrorTypeDesc::RendersNothing
                 | ErrorTypeDesc::ReactElement(_)
+                | ErrorTypeDesc::UnknownFunction
                 | ErrorTypeDesc::Unknown,
             ) => TypeCategory::Other,
         }
@@ -950,6 +951,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::RendersNothing
         | ErrorTypeDesc::ReactElement(_)
         | ErrorTypeDesc::UniqueSymbol
+        | ErrorTypeDesc::UnknownFunction
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -2007,7 +2009,8 @@ where
                             VirtualRootUseOp::FunImplicitReturn(
                                 deref!(FunImplicitReturnData {
                                     upper,
-                                    fn_,
+                                    fn_loc,
+                                    fn_kind,
                                     type_guard: true,
                                     ..
                                 }),
@@ -2017,7 +2020,8 @@ where
                                 upper,
                                 RootMessage::RootCannotDeclareTypeGuard {
                                     type_guard_loc: upper.loc.dupe(),
-                                    fn_: fn_.dupe(),
+                                    fn_loc: fn_loc.dupe(),
+                                    fn_kind: *fn_kind,
                                 },
                                 custom_error_message,
                             ),
@@ -2026,7 +2030,7 @@ where
                                 deref!(FunImplicitReturnData {
                                     upper,
                                     upper_t,
-                                    fn_,
+                                    fn_kind,
                                     ..
                                 }),
                             ) => root(
@@ -2035,7 +2039,7 @@ where
                                 upper,
                                 RootMessage::RootCannotExpectImplicitReturn {
                                     upper: printed_type_desc(upper_t),
-                                    fn_: fn_.desc.clone(),
+                                    fn_kind: *fn_kind,
                                 },
                                 custom_error_message,
                             ),
@@ -4444,6 +4448,9 @@ where
             ErrorTypeDesc::UniqueSymbol => {
                 friendly::hardcoded_string_desc_ref("unique symbol", loc_of_aloc(loc))
             }
+            ErrorTypeDesc::UnknownFunction => {
+                friendly::hardcoded_string_desc_ref("unknown function", loc_of_aloc(loc))
+            }
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4462,7 +4469,8 @@ where
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
         | ErrorTypeDesc::ReactElement(_)
-        | ErrorTypeDesc::UniqueSymbol => {
+        | ErrorTypeDesc::UniqueSymbol
+        | ErrorTypeDesc::UnknownFunction => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4529,6 +4537,9 @@ where
         ErrorTypeDesc::UniqueSymbol => {
             friendly::MessageFeature::Inline(friendly::message_inlines_of_string("unique symbol"))
         }
+        ErrorTypeDesc::UnknownFunction => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string("unknown function"),
+        ),
         ErrorTypeDesc::Unknown => code("?"),
     };
 
@@ -5605,14 +5616,18 @@ where
                 ),
                 RootMessage::RootCannotDeclareTypeGuard {
                     type_guard_loc,
-                    fn_,
+                    fn_loc,
+                    fn_kind,
                 } => (
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot declare a "),
                         hardcoded_string_desc_ref("type guard", type_guard_loc),
                         text(" for "),
-                        ref_(fn_),
+                        hardcoded_string_desc_ref(
+                            &expression_description(&ExpressionReferenceKind::Function(*fn_kind)),
+                            fn_loc,
+                        ),
                     ]),
                 ),
                 RootMessage::RootCannotDefineClassMethod { method_, name } => (
@@ -5638,13 +5653,15 @@ where
                         friendly::desc_of_reason_desc(prop.as_ref()),
                     ]),
                 ),
-                RootMessage::RootCannotExpectImplicitReturn { upper, fn_ } => (
+                RootMessage::RootCannotExpectImplicitReturn { upper, fn_kind } => (
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot expect "),
                         desc_of_type_desc(upper),
                         text(" as the return type of "),
-                        friendly::desc_of_reason_desc(fn_.as_ref()),
+                        text(&expression_description(&ExpressionReferenceKind::Function(
+                            *fn_kind,
+                        ))),
                     ]),
                 ),
                 RootMessage::RootCannotExtendClass { extends, def } => (

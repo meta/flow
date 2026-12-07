@@ -907,7 +907,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunMissingArgData<L> {
 /// or constraints that are otherwise the same.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct FunImplicitReturnData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
-    pub fn_: VirtualReason<L>,
+    pub fn_loc: L,
+    pub fn_kind: flow_common::error_ref::ExpressionFunctionKind,
     pub upper: VirtualReason<L>,
     pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
     pub type_guard: bool,
@@ -915,7 +916,10 @@ pub struct FunImplicitReturnData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for FunImplicitReturnData<L> {
     fn eq(&self, other: &Self) -> bool {
-        self.fn_ == other.fn_ && self.upper == other.upper && self.type_guard == other.type_guard
+        self.fn_loc == other.fn_loc
+            && self.fn_kind == other.fn_kind
+            && self.upper == other.upper
+            && self.type_guard == other.type_guard
     }
 }
 
@@ -923,7 +927,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Eq for FunImplicitReturnData<L
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Hash> Hash for FunImplicitReturnData<L> {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.fn_.hash(state);
+        self.fn_loc.hash(state);
+        self.fn_kind.hash(state);
         self.upper.hash(state);
         self.type_guard.hash(state);
     }
@@ -937,8 +942,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialOrd for FunImplicitRetu
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunImplicitReturnData<L> {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.fn_
-            .cmp(&other.fn_)
+        self.fn_loc
+            .cmp(&other.fn_loc)
+            .then_with(|| self.fn_kind.cmp(&other.fn_kind))
             .then_with(|| self.upper.cmp(&other.upper))
             .then_with(|| self.type_guard.cmp(&other.type_guard))
     }
@@ -10801,6 +10807,8 @@ pub mod type_or_type_desc {
         ReactElement(Option<FlowSmolStr>),
         /// A `unique symbol` type, printed as "unique symbol".
         UniqueSymbol,
+        /// A `typeof x === 'function'` narrowed `mixed` value, printed as "unknown function".
+        UnknownFunction,
         Unknown,
     }
 
@@ -10823,6 +10831,7 @@ pub mod type_or_type_desc {
                 Self::RendersNothing => ErrorTypeDesc::RendersNothing,
                 Self::ReactElement(name) => ErrorTypeDesc::ReactElement(name),
                 Self::UniqueSymbol => ErrorTypeDesc::UniqueSymbol,
+                Self::UnknownFunction => ErrorTypeDesc::UnknownFunction,
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }
