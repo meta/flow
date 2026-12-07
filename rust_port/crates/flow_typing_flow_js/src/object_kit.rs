@@ -500,7 +500,7 @@ pub fn slice_of_keys(
         react_dro: None,
     };
     let interface = None;
-    let obj_reason = reason.dupe().replace_desc(VirtualReasonDesc::RObjectType);
+    let obj_reason = reason.dupe().replace_desc(None);
     object::Slice {
         reason: obj_reason,
         strictness_kind,

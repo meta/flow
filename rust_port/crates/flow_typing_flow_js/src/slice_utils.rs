@@ -144,7 +144,7 @@ pub fn mk_object_type<'cx>(
                 strictness_kind,
                 ..(*inst).clone()
             });
-            let reason = reason.dupe().replace_desc(VirtualReasonDesc::RObjectType);
+            let reason = reason.dupe().replace_desc(None);
             // Implemented/super interfaces are folded into the property map computed by the slice,
             // so we effectively flatten the hierarchy in the output
             Type::new(TypeInner::DefT(
@@ -2342,8 +2342,7 @@ pub fn intersect2_with_reason<'cx>(
     x1: &object::Slice,
     x2: &object::Slice,
 ) -> object::Slice {
-    let slice_reason =
-        flow_common::reason::mk_reason(VirtualReasonDesc::RObjectType, intersection_loc);
+    let slice_reason = flow_common::reason::mk_reason(None, intersection_loc);
     intersect_slices(
         cx,
         &ObjectKitIntersection { env, reason },

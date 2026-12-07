@@ -5667,7 +5667,10 @@ where
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot get rest of "),
-                        friendly::desc_of_reason_desc(op.as_ref()),
+                        match op.as_ref() {
+                            Some(desc) => friendly::desc_of_reason_desc(Some(desc)),
+                            None => text("object type"),
+                        },
                     ]),
                 ),
                 RootMessage::RootCannotImplementClass { implements, def } => (

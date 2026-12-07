@@ -3966,10 +3966,7 @@ fn convert_inner<'a>(
                         && !has_spread
                         && (flow_common::files::has_ts_ext(cx.file()) || cx.is_global_lib_context())
                     {
-                        let reason = reason::mk_annot_reason(
-                            reason::VirtualReasonDesc::RObjectType,
-                            loc.dupe(),
-                        );
+                        let reason = reason::mk_annot_reason(None, loc.dupe());
                         mk_inline_interface_type(cx, &mut env, loc, reason, Vec::new(), properties)?
                     } else {
                         convert_object(cx, &mut env, loc.dupe(), exact_type, properties)?
@@ -5026,7 +5023,7 @@ fn convert_object<'a>(
             obj_kind,
             react_dro: None,
         };
-        let reason = reason::mk_annot_reason(reason::VirtualReasonDesc::RObjectType, loc);
+        let reason = reason::mk_annot_reason(None, loc);
         let obj_t = type_::mk_objecttype_with_strictness(
             Some(flags),
             None,
@@ -5060,7 +5057,7 @@ fn convert_object<'a>(
             proto.dupe(),
         );
         if exact {
-            let reason_op = reason::mk_annot_reason(reason::VirtualReasonDesc::RObjectType, loc);
+            let reason_op = reason::mk_annot_reason(None, loc);
             type_util::make_exact_object(reason_obj, Rc::new(obj_t), &reason_op)
         } else {
             Type::new(type_::TypeInner::DefT(
@@ -5896,7 +5893,7 @@ fn convert_object<'a>(
             }
         }
         _ => {
-            let reason = reason::mk_reason(reason::VirtualReasonDesc::RObjectType, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let target = object::spread::Target::Annot {
                 make_exact: exact,
                 strictness_kind: cx.type_strictness_kind(),

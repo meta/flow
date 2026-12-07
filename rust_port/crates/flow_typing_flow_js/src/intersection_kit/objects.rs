@@ -16,7 +16,6 @@ use flow_aloc::ALocId;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_reason;
 use flow_common::subst_name::OpKind;
 use flow_typing_context::Context;
@@ -372,10 +371,7 @@ pub(super) fn normalize<'cx, E>(
     let Some(first) = slices.next() else {
         return Ok(Normalization::Unchanged);
     };
-    let slice_reason = mk_reason(
-        VirtualReasonDesc::RObjectType,
-        normalizer.reason.loc().dupe(),
-    );
+    let slice_reason = mk_reason(None, normalizer.reason.loc().dupe());
     let mut merged = slices.fold(first, |merged, slice| {
         slice_utils::intersect_slices(cx, normalizer, &slice_reason, &merged, &slice)
     });

@@ -3168,7 +3168,7 @@ fn merge_annot<'cx>(
                 proto,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(RObjectType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let obj_kind = match obj_kind {
                 type_sig::ObjKind::ExactObj => type_::ObjKind::Exact,
                 type_sig::ObjKind::InexactObj => type_::ObjKind::Inexact,
@@ -3211,7 +3211,7 @@ fn merge_annot<'cx>(
                     type_::ObjLiteral::NonLiteral,
                 );
                 if obj_kind == type_::ObjKind::Exact {
-                    let reason_op = reason::mk_annot_reason(RObjectType, loc.dupe());
+                    let reason_op = reason::mk_annot_reason(None, loc.dupe());
                     type_util::make_exact_object(reason.dupe(), Rc::new(obj_type), &reason_op)
                 } else {
                     Type::new(type_::TypeInner::DefT(
@@ -3267,7 +3267,7 @@ fn merge_annot<'cx>(
                 elems,
                 strictness_kind,
             } = inner.as_ref();
-            let reason = reason::mk_annot_reason(RObjectType, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let target = type_::object::spread::Target::Annot {
                 make_exact: *exact,
                 strictness_kind: *strictness_kind,
@@ -3476,7 +3476,7 @@ fn merge_annot<'cx>(
                 optional,
             };
             let id = eval_id_of_aloc(cx, loc.dupe());
-            let reason = reason::mk_reason(RObjectType, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             let (source_type, homomorphic) = if *inline_keyof {
                 (source_type, type_::MappedTypeHomomorphicFlag::Homomorphic)
             } else {
@@ -6739,14 +6739,12 @@ pub fn merge_resource_module_t<'cx>(
     file_key: FileKey,
     filename: &str,
 ) -> (Reason, LazyModuleType) {
-    use flow_common::reason::VirtualReasonDesc::*;
-
     let exports_t = match std::path::Path::new(filename)
         .extension()
         .and_then(|s| s.to_str())
     {
         Some("css") => {
-            let reason = reason::mk_reason(RObjectType, ALoc::none());
+            let reason = reason::mk_reason(None, ALoc::none());
             type_::any_t::make(type_::AnySource::Untyped, reason)
         }
         Some(_) => {

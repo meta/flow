@@ -291,7 +291,6 @@ impl ReasonDescFunction {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    RObjectType,
     RFunctionType,
     RThis,
     RThisType,
@@ -319,7 +318,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
 
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
-            RObjectType => RObjectType,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
             RComponent(n) => RComponent(n.dupe()),
@@ -948,9 +946,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     use VirtualReasonDesc::*;
 
     match desc {
-        // Objects
-        RObjectType => "object type".to_string(),
-
         // Functions
         RFunction(func) => format!("{}function", func.prefix()),
         RFunctionType => "function type".to_string(),

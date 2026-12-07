@@ -10,7 +10,6 @@ use std::rc::Rc;
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_typing_context::Context;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
@@ -126,7 +125,7 @@ pub fn mk_exact_object_type(
     reason: Reason,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    let upper_reason = reason.dupe().replace_desc(VirtualReasonDesc::RObjectType);
+    let upper_reason = reason.dupe().replace_desc(None);
     let upper_t = mk_with_proto_and_strictness(
         cx,
         upper_reason.dupe(),

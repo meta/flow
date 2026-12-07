@@ -59,7 +59,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   }
                 },
                 "kind": "Def",
-                "reason": "cycle.js:1:13-25: object type"
+                "reason": "cycle.js:1:13-25"
               },
               "2": {
                 "kind": "Union",
@@ -435,7 +435,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   }
                 },
                 "kind": "Def",
-                "reason": "shared.js:2:10-21: object type"
+                "reason": "shared.js:2:10-21"
               },
               "4": {
                 "def": {
@@ -851,7 +851,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   }
                 },
                 "kind": "Def",
-                "reason": "calls.js:1:10-19: object type"
+                "reason": "calls.js:1:10-19"
               },
               "2": {
                 "def": {

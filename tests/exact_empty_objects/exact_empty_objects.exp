@@ -68,16 +68,16 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- defaulting.js:13:6
 
-Cannot get `x.XXX` because property `XXX` is missing in object literal [1]. [prop-missing]
+Cannot get `x.XXX` because property `XXX` is missing in `{prop: number}` [1]. [prop-missing]
 
    defaulting.js:13:6
    13|   (x.XXX); // ERROR
             ^^^
 
 References:
-   defaulting.js:5:18
-    5|   const x = o ?? {};
-                        ^^ [1]
+   defaulting.js:1:19
+    1| declare const o: ?{prop: number};
+                         ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- defaulting.js:18:3
@@ -167,16 +167,16 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- defaulting.js:31:6
 
-Cannot get `x.XXX` because property `XXX` is missing in object literal [1]. [prop-missing]
+Cannot get `x.XXX` because property `XXX` is missing in `{prop: number}` [1]. [prop-missing]
 
    defaulting.js:31:6
    31|   (x.XXX); // ERROR
             ^^^
 
 References:
-   defaulting.js:23:18
-   23|   const x = o || {};
-                        ^^ [1]
+   defaulting.js:1:19
+    1| declare const o: ?{prop: number};
+                         ^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- defaulting.js:36:3

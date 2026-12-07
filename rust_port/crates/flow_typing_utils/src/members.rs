@@ -345,7 +345,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                                 None
                             },
                         };
-                        let reason = locationless_reason(VirtualReasonDesc::RObjectType);
+                        let reason = locationless_reason(None);
                         Type::new(mk_object_def_type(
                             reason,
                             Some(flags),

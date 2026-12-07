@@ -4363,9 +4363,7 @@ pub fn obj_key_mirror<'cx>(
         obj_kind,
         react_dro: o.flags.react_dro.clone(),
     };
-    let reason = reason_op
-        .dupe()
-        .update_desc(|_| Some(VirtualReasonDesc::RObjectType));
+    let reason = reason_op.dupe().replace_desc(None);
     Type::new(TypeInner::DefT(
         reason,
         DefT::new(DefTInner::ObjT(
