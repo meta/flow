@@ -963,12 +963,6 @@ impl<'a> HeapReader<'a> {
         entry.parse().map(|_| file.dupe())
     }
 
-    pub fn file_has_changed(&self, file: &FileKey) -> bool {
-        self.overlay
-            .as_ref()
-            .is_some_and(|overlay| overlay.files.get(file).is_some())
-    }
-
     /// The files the committed heap records other files as depending on, including files that do
     /// not exist.
     pub fn committed_file_dependencies(&self) -> impl Iterator<Item = &'a FileKey> + 'a {

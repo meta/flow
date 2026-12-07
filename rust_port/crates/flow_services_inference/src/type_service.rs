@@ -1732,8 +1732,12 @@ pub(crate) mod recheck {
 
         let dirty_direct_dependents: FlowOrdSet<FileKey> =
             with_memory_timer(options, "DirectDependentFiles", || {
-                let dirty_direct_dependents_btree =
-                    dep_service::calc_unchanged_dependents(transaction, None, changed_modules);
+                let dirty_direct_dependents_btree = dep_service::calc_unchanged_dependents(
+                    transaction,
+                    None,
+                    changed_modules,
+                    &new_or_changed_or_deleted_for_remove,
+                );
                 dirty_direct_dependents_btree.into_iter().collect()
             });
 

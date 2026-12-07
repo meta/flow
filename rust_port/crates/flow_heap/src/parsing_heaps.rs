@@ -505,10 +505,6 @@ impl Transaction {
         Some(component)
     }
 
-    pub fn file_has_changed(&self, file: &FileKey) -> bool {
-        self.latest_reader().reader().file_has_changed(file)
-    }
-
     pub fn get_alternate_file(&self, file: &FileKey) -> Option<FileKey> {
         self.latest_reader()
             .reader()

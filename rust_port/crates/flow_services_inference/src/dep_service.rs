@@ -95,21 +95,22 @@ use flow_utils_concurrency::thread_pool::ThreadPool;
 // - root_modules is the set of modules for which we'd like to calculate dependents. If we wanted to
 //   calculate the dependents of all the changed files then this would be the set of module names
 //   which have new providers.
+// - changed_files is the set of files this recheck reparsed or deleted.
 //
 // Return the subset of candidates directly dependent on root_modules / root_files.
 pub fn calc_unchanged_dependents(
     transaction: &Transaction,
     _workers: Option<Vec<()>>,
     changed_modules: ModulenameSet,
+    changed_files: &FlowOrdSet<FileKey>,
 ) -> BTreeSet<FileKey> {
     let mut acc = BTreeSet::new();
 
     let mut iter_f = |file: &FileKey| {
-        // Skip dependents which have themselves changed, since changed files will
-        // already be part of the recheck set.
-        let file_changed = || -> bool { transaction.file_has_changed(file) };
-
-        if !file_changed() {
+        // Skip dependents which this recheck reparsed or deleted, since they are already part of
+        // the recheck set. A file whose heap entry changed only because another file's parse wrote
+        // to it, as parsing `a.js.flow` writes `a.js`, is not among them.
+        if !changed_files.contains(file) {
             acc.insert(file.dupe());
         }
     };
