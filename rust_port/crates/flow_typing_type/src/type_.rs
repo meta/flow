@@ -963,8 +963,24 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunImplicitReturnData<
 )]
 pub struct SetPropertyData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lhs: VirtualReason<L>,
-    pub prop: VirtualReason<L>,
+    pub prop: ExpressionReferenceData<L>,
     pub value: ExpressionReferenceData<L>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct PropertyOpData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+    pub lhs: VirtualReason<L>,
+    pub prop: ExpressionReferenceData<L>,
 }
 
 #[derive(
@@ -1088,7 +1104,7 @@ pub struct StandaloneCallThisData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     serde::Deserialize
 )]
 pub enum FunCallMethodCallee<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
-    Reason(VirtualReason<L>),
+    Expression(Box<ExpressionReferenceData<L>>),
     Method(FlowSmolStr),
 }
 
@@ -1160,7 +1176,7 @@ pub struct JSXCreateElementData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub struct RecordCreateData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub op: VirtualReason<L>,
-    pub constructor: VirtualReason<L>,
+    pub constructor: ExpressionReferenceData<L>,
     pub properties: L,
 }
 
@@ -1887,12 +1903,9 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     DeclareComponentRef {
         op: VirtualReason<L>,
     },
-    DeleteProperty {
-        lhs: VirtualReason<L>,
-        prop: VirtualReason<L>,
-    },
+    DeleteProperty(Box<PropertyOpData<L>>),
     DeleteVar {
-        var: VirtualReason<L>,
+        var: Box<ExpressionReferenceData<L>>,
     },
     FunCall(Box<FunCallData<L>>),
     FunCallMethod(Box<FunCallMethodData<L>>),
@@ -1925,14 +1938,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
         loc: Box<L>,
     },
     SetProperty(Box<SetPropertyData<L>>),
-    UpdateProperty {
-        lhs: VirtualReason<L>,
-        prop: VirtualReason<L>,
-    },
-    RefinementCheck {
-        test: VirtualReason<L>,
-        discriminant: VirtualReason<L>,
-    },
+    UpdateProperty(Box<PropertyOpData<L>>),
     SwitchRefinementCheck(Box<SwitchRefinementCheckData<L>>),
     EvalMappedType(Box<EvalMappedTypeData<L>>),
     TypeGuardIncompatibility(Box<TypeGuardIncompatibilityData<L>>),
@@ -13042,7 +13048,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::ConformToCommonInterface(..) => "ConformToCommonInterface",
         VirtualRootUseOp::MergedDeclaration(..) => "MergedDeclaration",
         VirtualRootUseOp::DeclareComponentRef { .. } => "DeclareComponentRef",
-        VirtualRootUseOp::DeleteProperty { .. } => "DeleteProperty",
+        VirtualRootUseOp::DeleteProperty(..) => "DeleteProperty",
         VirtualRootUseOp::DeleteVar { .. } => "DeleteVar",
         VirtualRootUseOp::FunCall(..) => "FunCall",
         VirtualRootUseOp::FunCallMethod(..) => "FunCallMethod",
@@ -13061,8 +13067,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::TypeApplication { .. } => "TypeApplication",
         VirtualRootUseOp::MakeReadOnly { .. } => "MakeReadOnly",
         VirtualRootUseOp::SetProperty(..) => "SetProperty",
-        VirtualRootUseOp::UpdateProperty { .. } => "UpdateProperty",
-        VirtualRootUseOp::RefinementCheck { .. } => "RefinementCheck",
+        VirtualRootUseOp::UpdateProperty(..) => "UpdateProperty",
         VirtualRootUseOp::SwitchRefinementCheck(..) => "SwitchRefinementCheck",
         VirtualRootUseOp::EvalMappedType(..) => "EvalMappedType",
         VirtualRootUseOp::TypeGuardIncompatibility(..) => "TypeGuardIncompatibility",

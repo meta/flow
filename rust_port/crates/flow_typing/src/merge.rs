@@ -1955,10 +1955,10 @@ fn check_assert_operator<'cx>(
             expr: &'ast ast::expression::Expression<ALoc, (ALoc, Type)>,
         ) -> Result<(), JobError> {
             match expr.deref() {
-                ast::expression::ExpressionInner::Unary { loc: _, inner }
+                ast::expression::ExpressionInner::Unary { loc, inner }
                     if inner.operator == ast::expression::UnaryOperator::Nonnull =>
                 {
-                    let op_reason = reason::mk_typed_expression_reason(expr);
+                    let op_reason = reason::mk_reason(None, loc.0.dupe());
                     check(self.cx, &op_reason, &inner.argument)?;
                 }
                 ast::expression::ExpressionInner::OptionalCall { loc: _, inner }
@@ -1966,8 +1966,7 @@ fn check_assert_operator<'cx>(
                         &inner.optional =>
                 {
                     let target = &inner.call.callee;
-                    let op_reason =
-                        reason::mk_typed_expression_reason(target).reposition(assertion_loc.dupe());
+                    let op_reason = reason::mk_reason(None, assertion_loc.dupe());
                     check(self.cx, &op_reason, target)?;
                 }
                 ast::expression::ExpressionInner::OptionalMember { loc: _, inner }
@@ -1975,8 +1974,7 @@ fn check_assert_operator<'cx>(
                         &inner.optional =>
                 {
                     let target = &inner.member.object;
-                    let op_reason =
-                        reason::mk_typed_expression_reason(target).reposition(assertion_loc.dupe());
+                    let op_reason = reason::mk_reason(None, assertion_loc.dupe());
                     check(self.cx, &op_reason, target)?;
                 }
                 _ => {}

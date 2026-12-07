@@ -9442,11 +9442,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         use env_api::DefLocType;
         use env_api::EnvEntry;
         use env_api::EnvKey;
-        use flow_common::reason::mk_expression_reason;
+        use flow_common::reason::mk_reason;
 
         let loc = expr.loc();
         if self.provider_info.is_array_provider(loc) {
-            let reason = mk_expression_reason(expr);
+            let reason = mk_reason(None, expr.loc().dupe());
             let key = EnvKey::new(DefLocType::ArrayProviderLoc, loc.dupe());
             self.env_state
                 .write_entries
@@ -10376,7 +10376,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         expr: &flow_parser::ast::expression::Assignment<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use env_api::RefinementKind;
-        use flow_common::reason::mk_expression_reason;
+        use flow_common::reason::mk_reason;
         use flow_parser::ast::expression::AssignmentOperator as Operator;
         use flow_parser::ast::expression::Expression;
         use flow_parser::ast::expression::ExpressionInner;
@@ -10404,7 +10404,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             {
                 if let MemberProperty::PropertyExpression(prop_expr) = &member.property {
                     let prop_loc = prop_expr.loc().dupe();
-                    let reason = mk_expression_reason(prop_expr);
+                    let reason = mk_reason(None, prop_expr.loc().dupe());
                     self.env_state.write_entries.insert(
                         env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, prop_loc),
                         env_api::EnvEntry::AssigningWrite(reason),
@@ -10918,7 +10918,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 self.record_assertion_exit(&tg_info, Some(expr.loc().dupe()));
             }
             Some(tg_info) => {
-                let return_reason = flow_common::reason::mk_expression_reason(expr);
+                let return_reason = flow_common::reason::mk_reason(None, expr.loc().dupe());
                 self.record_type_guard_maps(&tg_info, return_reason, expr)?;
             }
             None => {
@@ -10951,7 +10951,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 }
             }
             (Some(tg_info), Some(argument)) => {
-                let return_reason = flow_common::reason::mk_expression_reason(argument);
+                let return_reason = flow_common::reason::mk_reason(None, argument.loc().dupe());
                 self.record_type_guard_maps(&tg_info, return_reason, argument)?;
             }
         }
@@ -12403,7 +12403,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         expr: &flow_parser::ast::expression::Call<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        use flow_common::reason::mk_expression_reason;
+        use flow_common::reason::mk_reason;
         use flow_common::refinement_invalidation::Reason;
 
         let ast::expression::Call {
@@ -12423,7 +12423,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                         inner: Arc::new(expr.clone()),
                     },
                 );
-                let reason = mk_expression_reason(&call_expr);
+                let reason = mk_reason(None, call_expr.loc().dupe());
                 self.env_state.write_entries.insert(
                     env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, loc.dupe()),
                     env_api::EnvEntry::AssigningWrite(reason),
@@ -12451,7 +12451,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         arg_list: &flow_parser::ast::expression::ArgList<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        use flow_common::reason::mk_expression_reason;
+        use flow_common::reason::mk_reason;
         use flow_parser::ast::expression::ExpressionOrSpread;
 
         let ast::expression::ArgList {
@@ -12466,7 +12466,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             };
             let loc = expr.loc().dupe();
             if !self.provider_info.is_array_provider(&loc) {
-                let reason = mk_expression_reason(expr);
+                let reason = mk_reason(None, expr.loc().dupe());
                 self.env_state.write_entries.insert(
                     env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, loc),
                     env_api::EnvEntry::AssigningWrite(reason),
@@ -12541,7 +12541,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         key: &flow_parser::ast::ComputedKey<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        use flow_common::reason::mk_expression_reason;
+        use flow_common::reason::mk_reason;
 
         let ast::ComputedKey {
             loc: _,
@@ -12549,7 +12549,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             comments: _,
         } = key;
         let expression_loc = expression.loc().dupe();
-        let reason = mk_expression_reason(expression);
+        let reason = mk_reason(None, expression.loc().dupe());
         self.env_state.write_entries.insert(
             env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, expression_loc),
             env_api::EnvEntry::AssigningWrite(reason),

@@ -881,7 +881,9 @@ fn method_callee_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     fn_: &FunCallMethodCallee<L>,
 ) -> CalleeDesc<L> {
     match fn_ {
-        FunCallMethodCallee::Reason(reason) => CalleeDesc::Reason(reason.desc.clone()),
+        FunCallMethodCallee::Expression(expression) => {
+            CalleeDesc::Expression(expression.kind.dupe())
+        }
         FunCallMethodCallee::Method(name) => CalleeDesc::Method(name.dupe()),
     }
 }
@@ -1692,7 +1694,7 @@ where
                                 loc,
                                 frames,
                                 op,
-                                RootMessage::RootCannotCallObjectAssign(op.desc.clone()),
+                                RootMessage::RootCannotCallObjectAssign,
                                 custom_error_message,
                             ),
 
@@ -1732,11 +1734,11 @@ where
                                 )
                             }
 
-                            VirtualRootUseOp::DeleteVar { var } => root(
+                            VirtualRootUseOp::DeleteVar { var } => root_at_loc(
                                 loc,
                                 frames,
-                                var,
-                                RootMessage::RootCannotDelete(var.desc.clone()),
+                                loc_of_aloc(&var.loc),
+                                RootMessage::RootCannotDelete(var.kind.dupe()),
                                 custom_error_message,
                             ),
 
@@ -2168,7 +2170,7 @@ where
                                     Some((
                                         root_loc,
                                         RootMessage::RootCannotCreateRecord(
-                                            constructor.desc.clone(),
+                                            constructor.kind.dupe(),
                                         ),
                                     )),
                                     custom_error_message,
@@ -2231,36 +2233,31 @@ where
                                     root_loc,
                                     RootMessage::RootCannotAssign {
                                         init: ValueDesc::Expression(value.kind.dupe()),
-                                        target: Some(AssignTargetDesc::Variable(prop.desc.clone())),
+                                        target: Some(AssignTargetDesc::Expression(
+                                            prop.kind.dupe(),
+                                        )),
                                     },
                                     custom_error_message,
                                 )
                             }
 
-                            VirtualRootUseOp::UpdateProperty { prop, lhs } => root(
+                            VirtualRootUseOp::UpdateProperty(
+                                deref!(flow_typing_type::type_::PropertyOpData { prop, lhs }),
+                            ) => root(
                                 loc,
                                 frames,
                                 lhs,
-                                RootMessage::RootCannotUpdate(prop.desc.clone()),
+                                RootMessage::RootCannotUpdate(prop.kind.dupe()),
                                 custom_error_message,
                             ),
 
-                            VirtualRootUseOp::DeleteProperty { prop, lhs } => root(
+                            VirtualRootUseOp::DeleteProperty(
+                                deref!(flow_typing_type::type_::PropertyOpData { prop, lhs }),
+                            ) => root(
                                 loc,
                                 frames,
                                 lhs,
-                                RootMessage::RootCannotDelete(prop.desc.clone()),
-                                custom_error_message,
-                            ),
-
-                            VirtualRootUseOp::RefinementCheck { test, discriminant } => root(
-                                loc,
-                                frames,
-                                test,
-                                RootMessage::RootCannotCheckAgainst {
-                                    test: test.desc.clone(),
-                                    discriminant: discriminant.dupe(),
-                                },
+                                RootMessage::RootCannotDelete(prop.kind.dupe()),
                                 custom_error_message,
                             ),
 
@@ -2576,7 +2573,7 @@ where
                                     Some((
                                         root_loc,
                                         RootMessage::RootCannotCreateRecord(
-                                            constructor.desc.clone(),
+                                            constructor.kind.dupe(),
                                         ),
                                     )),
                                     custom_error_message,
@@ -5485,6 +5482,7 @@ where
                                 AssignTargetDesc::Variable(desc) => {
                                     friendly::desc_of_reason_desc(desc.as_ref())
                                 }
+                                AssignTargetDesc::Expression(kind) => desc_of_expression(kind),
                                 AssignTargetDesc::Annotation(desc) => desc_of_type_desc(desc),
                             },
                         ]),
@@ -5524,11 +5522,11 @@ where
                         text(&format!("the {} parameter", ordinal(*n))),
                     ]),
                 ),
-                RootMessage::RootCannotCallObjectAssign(op) => (
+                RootMessage::RootCannotCallObjectAssign => (
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Incorrect arguments passed to "),
-                        friendly::desc_of_reason_desc(op.as_ref()),
+                        code("Object.assign"),
                     ]),
                 ),
                 RootMessage::RootCannotCast { lower, upper } => (
@@ -5538,15 +5536,6 @@ where
                         desc_of_expression(lower),
                         text(" to "),
                         desc_of_type_desc(upper),
-                    ]),
-                ),
-                RootMessage::RootCannotCheckAgainst { test, discriminant } => (
-                    RootKind::OperationRoot,
-                    friendly::Message(vec![
-                        text("Invalid check of "),
-                        friendly::desc_of_reason_desc(test.as_ref()),
-                        text(" against "),
-                        ref_(discriminant),
                     ]),
                 ),
                 RootMessage::RootCannotCheckAgainstSwitchDiscriminant(discriminant_loc) => (
@@ -5613,7 +5602,7 @@ where
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot create record "),
-                        friendly::desc_of_reason_desc(constructor.as_ref()),
+                        desc_of_expression(constructor),
                     ]),
                 ),
                 RootMessage::RootCannotDeclareRef => (
@@ -5659,10 +5648,7 @@ where
                 ),
                 RootMessage::RootCannotDelete(prop) => (
                     RootKind::OperationRoot,
-                    friendly::Message(vec![
-                        text("Cannot delete "),
-                        friendly::desc_of_reason_desc(prop.as_ref()),
-                    ]),
+                    friendly::Message(vec![text("Cannot delete "), desc_of_expression(prop)]),
                 ),
                 RootMessage::RootCannotExpectImplicitReturn { upper, fn_kind } => (
                     RootKind::OperationRoot,
@@ -5785,10 +5771,7 @@ where
                 ),
                 RootMessage::RootCannotUpdate(prop) => (
                     RootKind::OperationRoot,
-                    friendly::Message(vec![
-                        text("Cannot update "),
-                        friendly::desc_of_reason_desc(prop.as_ref()),
-                    ]),
+                    friendly::Message(vec![text("Cannot update "), desc_of_expression(prop)]),
                 ),
                 RootMessage::RootCannotUseInferTypeBound { infer } => (
                     RootKind::ShortExplanationRoot,

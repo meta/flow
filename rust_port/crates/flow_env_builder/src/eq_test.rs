@@ -14,7 +14,7 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::hint::SentinelRefinement;
 use flow_common::js_number::numeric_property_name;
-use flow_common::reason::mk_expression_reason;
+use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::expression::Expression;
 use flow_parser::ast::expression::ExpressionInner;
@@ -131,7 +131,7 @@ pub fn literal_check_of_expr(e: &Expression<ALoc, ALoc>) -> Option<SentinelRefin
         }
         ExpressionInner::Member { inner, .. } => {
             if Lookup::of_member(inner, false).is_some() {
-                Some(SentinelRefinement::Member(mk_expression_reason(e)))
+                Some(SentinelRefinement::Member(mk_reason(None, e.loc().dupe())))
             } else {
                 None
             }

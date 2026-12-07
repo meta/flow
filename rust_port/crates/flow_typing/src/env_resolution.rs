@@ -334,13 +334,14 @@ fn synthesizable_expression<'cx>(
             match flow_typing_statement::refinement::get(false, cx, exp, loc.dupe())? {
                 Some(t) => t,
                 None => {
-                    let expr_reason = reason::mk_expression_reason(exp);
+                    let expr_reason = reason::mk_reason(None, exp.loc().dupe());
                     let prop_reason = reason::mk_reason(None, ploc.dupe());
                     // TODO(jmbrown) This feels incorrect
-                    let use_op =
-                        type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
-                            type_::ValueReference::Reason(expr_reason.dupe()),
-                        )));
+                    let use_op = type_::VirtualUseOp::Op(Arc::new(
+                        type_::VirtualRootUseOp::GetProperty(type_::ValueReference::Expression(
+                            Box::new(reason::mk_expression_reference(exp)),
+                        )),
+                    ));
                     statement::get_prop(
                         EnclosingContext::NoContext,
                         cx,
@@ -894,7 +895,7 @@ pub fn resolve_pred_func<'cx>(
     let full = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
         let use_op = type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::FunCall(Box::new(
             type_::FunCallData {
-                op: reason::mk_expression_reason(&info.call_expr),
+                op: reason::mk_reason(None, info.call_expr.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(reason::mk_expression_reference(
                     &info.callee,
                 ))),

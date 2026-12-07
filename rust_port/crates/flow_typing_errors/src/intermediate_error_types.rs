@@ -1240,6 +1240,7 @@ pub enum Frame<L: Dupe> {
 )]
 pub enum AssignTargetDesc<L: Dupe> {
     Variable(Option<VirtualReasonDesc<L>>),
+    Expression(ExpressionReferenceKind),
     Annotation(ErrorTypeDesc<L>),
 }
 
@@ -1311,14 +1312,10 @@ pub enum RootMessage<L: Dupe> {
         lower: ValueDesc<L>,
         n: i32,
     },
-    RootCannotCallObjectAssign(Option<VirtualReasonDesc<L>>),
+    RootCannotCallObjectAssign,
     RootCannotCast {
         lower: ExpressionReferenceKind,
         upper: ErrorTypeDesc<L>,
-    },
-    RootCannotCheckAgainst {
-        test: Option<VirtualReasonDesc<L>>,
-        discriminant: VirtualReason<L>,
     },
     RootCannotCheckAgainstSwitchDiscriminant(L),
     RootCannotCoerce {
@@ -1332,7 +1329,7 @@ pub enum RootMessage<L: Dupe> {
         first_decl: MessageTypeReferenceData<L>,
     },
     RootCannotCreateElement(ValueDesc<L>),
-    RootCannotCreateRecord(Option<VirtualReasonDesc<L>>),
+    RootCannotCreateRecord(ExpressionReferenceKind),
     RootCannotDeclareRef,
     RootCannotDeclareTypeGuard {
         type_guard_loc: L,
@@ -1344,7 +1341,7 @@ pub enum RootMessage<L: Dupe> {
         name: Option<VirtualReasonDesc<L>>,
     },
     RootCannotDefineShadowedProtoProperty,
-    RootCannotDelete(Option<VirtualReasonDesc<L>>),
+    RootCannotDelete(ExpressionReferenceKind),
     RootCannotExpectImplicitReturn {
         upper: ErrorTypeDesc<L>,
         fn_kind: flow_common::error_ref::ExpressionFunctionKind,
@@ -1375,7 +1372,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotShadowProto(NamedReferenceData<L>),
     RootCannotShadowProtoProperty,
     RootCannotSpread(ValueDesc<L>),
-    RootCannotUpdate(Option<VirtualReasonDesc<L>>),
+    RootCannotUpdate(ExpressionReferenceKind),
     RootCannotUseInferTypeBound {
         infer: Option<VirtualReasonDesc<L>>,
     },

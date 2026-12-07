@@ -441,13 +441,9 @@ pub mod friendly {
     fn desc_of_reason_desc_help<L: dupe::Dupe>(
         desc: &flow_common::reason::VirtualReasonDesc<L>,
     ) -> Vec<MessageInline> {
-        use flow_common::reason::VirtualReasonDesc;
         use flow_common::reason::string_of_desc;
 
-        match desc {
-            VirtualReasonDesc::RCode(code) => vec![MessageInline::Code(code.to_string())],
-            _ => message_inlines_of_string(&string_of_desc(desc)),
-        }
+        message_inlines_of_string(&string_of_desc(desc))
     }
 
     fn desc_helper<L: dupe::Dupe>(r: &flow_common::reason::VirtualReason<L>) -> Vec<MessageInline> {

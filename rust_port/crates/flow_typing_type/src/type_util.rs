@@ -1193,12 +1193,19 @@ where
                 current_decl: mod_reason(current_decl),
             })),
             DeclareComponentRef { op } => DeclareComponentRef { op: mod_reason(op) },
-            DeleteProperty { lhs, prop } => DeleteProperty {
+            DeleteProperty(
+                deref!(crate::type_::PropertyOpData {
+                    lhs,
+                    prop: ExpressionReferenceData { loc, kind },
+                }),
+            ) => DeleteProperty(Box::new(crate::type_::PropertyOpData {
                 lhs: mod_reason(lhs),
-                prop: mod_reason(prop),
-            },
-            DeleteVar { var } => DeleteVar {
-                var: mod_reason(var),
+                prop: ExpressionReferenceData { loc: f(loc), kind },
+            })),
+            DeleteVar {
+                var: deref!(ExpressionReferenceData { loc, kind }),
+            } => DeleteVar {
+                var: Box::new(ExpressionReferenceData { loc: f(loc), kind }),
             },
             FunCall(
                 deref!(FunCallData {
@@ -1228,9 +1235,12 @@ where
                 local,
                 op: mod_reason(op),
                 fn_: match fn_ {
-                    FunCallMethodCallee::Reason(reason) => {
-                        FunCallMethodCallee::Reason(mod_reason(reason))
-                    }
+                    FunCallMethodCallee::Expression(
+                        deref!(ExpressionReferenceData { loc, kind }),
+                    ) => FunCallMethodCallee::Expression(Box::new(ExpressionReferenceData {
+                        loc: f(loc),
+                        kind,
+                    })),
                     FunCallMethodCallee::Method(name) => FunCallMethodCallee::Method(name),
                 },
                 prop: mod_reason(prop),
@@ -1305,12 +1315,12 @@ where
             RecordCreate(
                 deref!(RecordCreateData {
                     op,
-                    constructor,
+                    constructor: ExpressionReferenceData { loc, kind },
                     properties,
                 }),
             ) => RecordCreate(Box::new(RecordCreateData {
                 op: mod_reason(op),
-                constructor: mod_reason(constructor),
+                constructor: ExpressionReferenceData { loc: f(loc), kind },
                 properties: f(properties),
             })),
             Speculation(op) => {
@@ -1335,22 +1345,29 @@ where
             SetProperty(
                 deref!(SetPropertyData {
                     lhs,
-                    prop,
+                    prop: ExpressionReferenceData {
+                        loc: prop_loc,
+                        kind: prop_kind,
+                    },
                     value: ExpressionReferenceData { loc, kind },
                 }),
             ) => SetProperty(Box::new(SetPropertyData {
                 lhs: mod_reason(lhs),
-                prop: mod_reason(prop),
+                prop: ExpressionReferenceData {
+                    loc: f(prop_loc),
+                    kind: prop_kind,
+                },
                 value: ExpressionReferenceData { loc: f(loc), kind },
             })),
-            UpdateProperty { lhs, prop } => UpdateProperty {
+            UpdateProperty(
+                deref!(crate::type_::PropertyOpData {
+                    lhs,
+                    prop: ExpressionReferenceData { loc, kind },
+                }),
+            ) => UpdateProperty(Box::new(crate::type_::PropertyOpData {
                 lhs: mod_reason(lhs),
-                prop: mod_reason(prop),
-            },
-            RefinementCheck { test, discriminant } => RefinementCheck {
-                test: mod_reason(test),
-                discriminant: mod_reason(discriminant),
-            },
+                prop: ExpressionReferenceData { loc: f(loc), kind },
+            })),
             SwitchRefinementCheck(deref!(SwitchRefinementCheckData { test, discriminant })) => {
                 SwitchRefinementCheck(Box::new(SwitchRefinementCheckData {
                     test: f(test),

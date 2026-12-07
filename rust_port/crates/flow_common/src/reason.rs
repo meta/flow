@@ -57,7 +57,6 @@ use crate::error_ref::ExpressionFunctionKind;
 use crate::error_ref::ExpressionReferenceData;
 use crate::error_ref::ExpressionReferenceKind;
 use crate::flow_import_specifier::Userland;
-use crate::string_utils::code_span;
 use crate::subst_name::SubstName;
 
 static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -266,7 +265,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RTypeAlias(Box<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Box<(SubstName, L, L)>),
     RIdentifier(FlowSmolStr),
-    RCode(FlowSmolStr),
     RModule(Userland),
     // TODO React element names should not allow internal names
     RReactElement { name_opt: Option<Name> },
@@ -286,7 +284,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
-            RCode(s) => RCode(s.dupe()),
             RModule(u) => RModule(u.clone()),
             RReactElement { name_opt } => RReactElement {
                 name_opt: name_opt.dupe(),
@@ -914,8 +911,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         // Identifiers
         RIdentifier(x) => format!("`{}`", prettify_react_util(x.as_str())),
 
-        RCode(x) => code_span(x),
-
         // Modules and namespaces
         RModule(module_name) => format!("module `{}`", module_name.display()),
 
@@ -1416,26 +1411,7 @@ fn code_desc_of_property<M: Dupe, T: Dupe>(
     }
 }
 
-pub fn mk_expression_reason<M: Dupe + PartialEq, T: Dupe + PartialEq>(
-    expr: &ast::expression::Expression<M, T>,
-) -> VirtualReason<T> {
-    match expr.deref() {
-        ExpressionInner::TypeCast { loc, inner } => {
-            let inner_reason = mk_expression_reason(&inner.expression);
-            inner_reason.reposition(loc.dupe())
-        }
-        ExpressionInner::Object { loc, .. } | ExpressionInner::Array { loc, .. } => {
-            mk_reason(None, loc.dupe())
-        }
-        _ => {
-            let code = code_desc_of_expression(false, expr).into();
-            let loc = expr.loc();
-            mk_reason(VirtualReasonDesc::RCode(code), loc.dupe())
-        }
-    }
-}
-
-/// Describes an expression the way [`mk_expression_reason`] does, without a reason.
+/// Describes an expression for error messages without a reason.
 pub fn mk_expression_reference<M: Dupe, T: Dupe>(
     expr: &ast::expression::Expression<M, T>,
 ) -> ExpressionReferenceData<T> {
@@ -1469,26 +1445,6 @@ pub fn mk_expression_reference<M: Dupe, T: Dupe>(
     }
 }
 
-pub fn mk_typed_expression_reason<M: Dupe + PartialEq, T: Dupe>(
-    expr: &ast::expression::Expression<M, (M, T)>,
-) -> VirtualReason<M> {
-    // For typed expressions, we extract the M type from the (M, T) location pair
-    match expr.deref() {
-        ExpressionInner::TypeCast { loc, inner } => {
-            let inner_reason = mk_typed_expression_reason(&inner.expression);
-            inner_reason.reposition(loc.0.dupe())
-        }
-        ExpressionInner::Object { loc, .. } | ExpressionInner::Array { loc, .. } => {
-            mk_reason(None, loc.0.dupe())
-        }
-        _ => {
-            let code = code_desc_of_expression(false, expr).into();
-            let loc = &expr.loc().0;
-            mk_reason(VirtualReasonDesc::RCode(code), loc.dupe())
-        }
-    }
-}
-
 pub fn mk_initial_arguments_reference<M: Dupe, T: Dupe>(
     arg_list: &ast::expression::ArgList<M, T>,
 ) -> Vec<ExpressionReferenceData<T>> {
@@ -1508,10 +1464,13 @@ pub fn mk_initial_arguments_reference<M: Dupe, T: Dupe>(
     result
 }
 
-pub fn mk_pattern_reason<M: Dupe, T: Dupe>(patt: &ast::pattern::Pattern<M, T>) -> VirtualReason<T> {
-    let code = code_desc_of_pattern(patt).into();
-    let loc = patt.loc().dupe();
-    mk_reason(VirtualReasonDesc::RCode(code), loc)
+pub fn mk_pattern_reference<M: Dupe, T: Dupe>(
+    patt: &ast::pattern::Pattern<M, T>,
+) -> ExpressionReferenceData<T> {
+    ExpressionReferenceData {
+        loc: patt.loc().dupe(),
+        kind: ExpressionReferenceKind::Code(code_desc_of_pattern(patt).into()),
+    }
 }
 
 pub fn range_string_of_loc(strip_root: Option<&str>, loc: &Loc) -> String {

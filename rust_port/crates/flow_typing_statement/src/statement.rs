@@ -28,14 +28,12 @@ use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
-use flow_common::reason::VirtualReasonDesc::*;
 use flow_common::reason::code_desc_of_expression;
 use flow_common::reason::mk_annot_reason;
-use flow_common::reason::mk_expression_reason;
 use flow_common::reason::mk_expression_reference;
 use flow_common::reason::mk_id;
 use flow_common::reason::mk_initial_arguments_reference;
-use flow_common::reason::mk_pattern_reason;
+use flow_common::reason::mk_pattern_reference;
 use flow_common::reason::mk_reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
@@ -1247,7 +1245,7 @@ fn method_call_opt_use<'a>(
             };
             type_::OptMethodAction::OptChainM(Box::new(type_::OptChainMData {
                 exp_reason,
-                lhs_reason: mk_expression_reason(expr),
+                lhs_reason: mk_reason(None, expr.loc().dupe()),
                 lhs_expression: flow_js_utils::expression_reference_for_error(expr),
                 opt_methodcalltype,
                 voided_out_collector,
@@ -7141,8 +7139,8 @@ fn expression_<'a>(
                 ));
                 let use_op = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::RecordCreate(Box::new(
                     RecordCreateData {
-                        op: mk_expression_reason(e),
-                        constructor: mk_expression_reason(&inner.constructor),
+                        op: mk_reason(None, e.loc().dupe()),
+                        constructor: mk_expression_reference(&inner.constructor),
                         properties: props_loc.dupe(),
                     },
                 ))));
@@ -7591,7 +7589,7 @@ fn expression_<'a>(
             };
             let reason = mk_reason(None, loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                op: mk_expression_reason(e),
+                op: mk_reason(None, e.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
                     &inner.callee,
                 ))),
@@ -8006,7 +8004,7 @@ fn expression_<'a>(
                 ret.dupe(),
             );
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                op: mk_expression_reason(e),
+                op: mk_reason(None, e.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
                     &inner.tag,
                 ))),
@@ -9131,9 +9129,9 @@ pub fn optional_chain<'a>(
                         );
                         let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(
                             Box::new(FunCallMethodData {
-                                op: mk_expression_reason(ex),
-                                fn_: FunCallMethodCallee::Reason(mk_expression_reason(
-                                    &inner.callee,
+                                op: mk_reason(None, ex.loc().dupe()),
+                                fn_: FunCallMethodCallee::Expression(Box::new(
+                                    mk_expression_reference(&inner.callee),
                                 )),
                                 prop: reason_prop.dupe(),
                                 args: initial_argument_references(&inner.arguments),
@@ -9220,7 +9218,7 @@ pub fn optional_chain<'a>(
                         );
                         let use_op =
                             UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                                op: mk_expression_reason(ex),
+                                op: mk_reason(None, ex.loc().dupe()),
                                 fn_: type_::ValueReference::Expression(Box::new(
                                     mk_expression_reference(&inner.callee),
                                 )),
@@ -9356,7 +9354,9 @@ pub fn optional_chain<'a>(
                     Some(t) => t,
                     None => {
                         let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                            type_::ValueReference::Reason(mk_expression_reason(ex)),
+                            type_::ValueReference::Expression(Box::new(mk_expression_reference(
+                                ex,
+                            ))),
                         )));
                         get_prop(
                             encl_ctx.dupe(),
@@ -9678,7 +9678,7 @@ pub fn optional_chain<'a>(
                 ))
             }
             OptState::AssertChain | OptState::NewChain => {
-                let lhs_reason = mk_expression_reason(obj_);
+                let lhs_reason = mk_reason(None, obj_.loc().dupe());
                 let lhs_expression = flow_js_utils::expression_reference_for_error(obj_);
                 let (filtered_t, voided_t, object_ast) =
                     optional_chain(EnclosingContext::NoContext, cx, obj_)?;
@@ -9919,7 +9919,7 @@ pub fn optional_chain<'a>(
             let comments = &inner.comments;
             let reason = mk_reason(None, loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(mk_expression_reason(ex)),
+                type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
             )));
             // Only create an id if the property expression is a literal, which are
             // treated like named props.
@@ -10024,10 +10024,10 @@ pub fn optional_chain<'a>(
             let comments = &inner.comments;
             let ploc = &id.loc;
             let name = &id.name;
-            let expr_reason = mk_expression_reason(ex);
+            let expr_reason = mk_reason(None, ex.loc().dupe());
             let prop_reason = mk_reason(None, ploc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(expr_reason.dupe()),
+                type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
             )));
             let opt_use = get_prop_opt_use(
                 encl_ctx,
@@ -10109,7 +10109,7 @@ pub fn optional_chain<'a>(
             let name = &pn.name;
             let expr_reason = mk_reason(None, loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(mk_expression_reason(ex)),
+                type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
             )));
             let opt_use = get_private_field_opt_use(cx, expr_reason.dupe(), use_op, name);
             let get_mem_t: Box<
@@ -10187,7 +10187,7 @@ pub fn optional_chain<'a>(
             let lookup_loc = callee.loc().dupe();
 
             let (targts, typed_targs) = convert_call_targs_opt(cx, targs.as_ref())?;
-            let expr_reason = mk_expression_reason(ex);
+            let expr_reason = mk_reason(None, ex.loc().dupe());
             let specialized_callee = cx.new_specialized_callee();
 
             let (
@@ -10220,7 +10220,9 @@ pub fn optional_chain<'a>(
                     let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
-                            fn_: FunCallMethodCallee::Reason(mk_expression_reason(orig_receiver)),
+                            fn_: FunCallMethodCallee::Expression(Box::new(
+                                mk_expression_reference(orig_receiver),
+                            )),
                             prop: reason_prop.dupe(),
                             args: initial_argument_references(arguments),
                             implicit_instantiation_reference:
@@ -10314,7 +10316,7 @@ pub fn optional_chain<'a>(
                                                 } else {
                                                     (mk_reason(None, loc.dupe()), None)
                                                 };
-                                            let lhs_reason = mk_expression_reason(callee);
+                                            let lhs_reason = mk_reason(None, callee.loc().dupe());
                                             flow_js_utils::flow_js_result_to_job_error(
                                                 optional_chain::run(
                                                     cx,
@@ -10470,8 +10472,10 @@ pub fn optional_chain<'a>(
                     let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
-                            fn_: FunCallMethodCallee::Reason(mk_expression_reason(orig_receiver)),
-                            prop: mk_expression_reason(prop_expr),
+                            fn_: FunCallMethodCallee::Expression(Box::new(
+                                mk_expression_reference(orig_receiver),
+                            )),
+                            prop: mk_reason(None, prop_expr.loc().dupe()),
                             args: initial_argument_references(arguments),
                             implicit_instantiation_reference:
                                 ImplicitInstantiationReferenceKind::Method(None),
@@ -10655,7 +10659,7 @@ pub fn optional_chain<'a>(
             let comments = &inner.comments;
             let (targts, typed_targs) = convert_call_targs_opt(cx, targs.as_ref())?;
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                op: mk_expression_reason(ex),
+                op: mk_reason(None, ex.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(callee))),
                 args: initial_argument_references(arguments),
                 implicit_instantiation_reference: ImplicitInstantiationReferenceKind::Call(Some(
@@ -10734,7 +10738,7 @@ pub fn optional_chain<'a>(
             };
             let (filtered_out, voided_out, lhs_t, _, object_ast, argument_asts) =
                 handle_chaining(cx, conf, opt_state.clone(), callee, loc.dupe())?;
-            let reason_callee = mk_expression_reason(callee);
+            let reason_callee = mk_reason(None, callee.loc().dupe());
             let sig_help =
                 flow_js_utils::callee_recorder::type_for_sig_help(reason_callee, &spec_callee);
             let exp =
@@ -11194,13 +11198,12 @@ fn update<'a>(
             loc: lhs_loc,
             inner,
         } => {
-            let make_op = |lhs_r: Reason, prop: Reason| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty {
-                    lhs: lhs_r,
-                    prop,
-                }))
+            let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
+                UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty(Box::new(
+                    type_::PropertyOpData { lhs: lhs_r, prop },
+                ))))
             };
-            let lhs_prop_reason = flow_common::reason::mk_expression_reason(&expr.argument);
+            let lhs_prop_ref = mk_expression_reference(&expr.argument);
             let lhs_loc_clone = lhs_loc.dupe();
             let reconstruct_ast = |mem: expression::Member<ALoc, (ALoc, Type)>,
                                    t: Type|
@@ -11216,7 +11219,7 @@ fn update<'a>(
                 &make_op,
                 result_t.dupe(),
                 lhs_loc.dupe(),
-                lhs_prop_reason,
+                lhs_prop_ref,
                 &reconstruct_ast,
                 SetMode::Assign,
                 inner,
@@ -11802,10 +11805,10 @@ pub fn assignment_lhs<'a>(
 fn assign_member<'a>(
     cx: &mut Context<'a>,
     optional: OptState,
-    make_op: &dyn Fn(/* lhs */ Reason, /* prop */ Reason) -> UseOp,
+    make_op: &dyn Fn(/* lhs */ Reason, /* prop */ ExpressionReferenceData<ALoc>) -> UseOp,
     t: Type,
     lhs_loc: ALoc,
-    lhs_prop_reason: Reason,
+    lhs_prop_ref: ExpressionReferenceData<ALoc>,
     reconstruct_ast: &dyn Fn(
         expression::Member<ALoc, (ALoc, Type)>,
         Type,
@@ -11903,7 +11906,10 @@ fn assign_member<'a>(
                 |cx, prop_t| {
                     let use_op = make_op(
                         reason.dupe(),
-                        mk_reason(lhs_prop_reason.desc(true).cloned(), prop_loc.dupe()),
+                        ExpressionReferenceData {
+                            loc: prop_loc.dupe(),
+                            kind: lhs_prop_ref.kind.dupe(),
+                        },
                     );
                     flow_js::flow_non_speculating(
                         cx,
@@ -11954,7 +11960,7 @@ fn assign_member<'a>(
             let prop_loc: &ALoc = &pn.loc;
             let name: &FlowSmolStr = &pn.name;
             let comments = &lhs.comments;
-            let lhs_reason = mk_expression_reason(&lhs.object);
+            let lhs_reason = mk_reason(None, lhs.object.loc().dupe());
             let lhs_expression = flow_js_utils::expression_reference_for_error(&lhs.object);
             let (o, _object) = typecheck_object(cx, &lhs.object)?;
             let wr_ctx = match (_object.deref(), type_env::var_scope_kind(cx)) {
@@ -11975,7 +11981,10 @@ fn assign_member<'a>(
                     |cx, prop_t| {
                         let use_op = make_op(
                             reason.dupe(),
-                            mk_reason(lhs_prop_reason.desc(true).cloned(), prop_loc.dupe()),
+                            ExpressionReferenceData {
+                                loc: prop_loc.dupe(),
+                                kind: lhs_prop_ref.kind.dupe(),
+                            },
                         );
                         run_maybe_optional_chain(
                             cx,
@@ -12028,7 +12037,7 @@ fn assign_member<'a>(
                 ) => WriteCtx::ThisInCtor,
                 _ => WriteCtx::Normal,
             };
-            let lhs_reason = mk_expression_reason(&lhs.object);
+            let lhs_reason = mk_reason(None, lhs.object.loc().dupe());
             let lhs_expression = flow_js_utils::expression_reference_for_error(&lhs.object);
             let (o, _object) = typecheck_object(cx, &lhs.object)?;
             let prop_t = {
@@ -12042,7 +12051,10 @@ fn assign_member<'a>(
                     |cx, prop_t| {
                         let use_op = make_op(
                             reason.dupe(),
-                            mk_reason(lhs_prop_reason.desc(true).cloned(), prop_loc.dupe()),
+                            ExpressionReferenceData {
+                                loc: prop_loc.dupe(),
+                                kind: lhs_prop_ref.kind.dupe(),
+                            },
                         );
                         run_maybe_optional_chain(
                             cx,
@@ -12120,7 +12132,7 @@ fn assign_member<'a>(
             let iloc: &ALoc = index.loc();
             let comments = &lhs.comments;
             let reason = mk_reason(None, lhs_loc.dupe());
-            let lhs_reason = mk_expression_reason(&lhs.object);
+            let lhs_reason = mk_reason(None, lhs.object.loc().dupe());
             let lhs_expression = flow_js_utils::expression_reference_for_error(&lhs.object);
             let (o, _object) = typecheck_object(cx, &lhs.object)?;
             let typed_index = expression_inner(
@@ -12135,7 +12147,10 @@ fn assign_member<'a>(
             let i = typed_index.loc().1.dupe();
             let use_op = make_op(
                 reason.dupe(),
-                mk_reason(lhs_prop_reason.desc(true).cloned(), iloc.dupe()),
+                ExpressionReferenceData {
+                    loc: iloc.dupe(),
+                    kind: lhs_prop_ref.kind.dupe(),
+                },
             );
             run_maybe_optional_chain(
                 cx,
@@ -12223,8 +12238,8 @@ fn simple_assignment<'a>(
             }
             match unwrapped_expr.deref() {
                 expression::ExpressionInner::Member { inner: mem, .. } => {
-                    let lhs_prop_reason = mk_pattern_reason(lhs);
-                    let make_op = |lhs_r: Reason, prop: Reason| -> UseOp {
+                    let lhs_prop_ref = mk_pattern_reference(lhs);
+                    let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
                         UseOp::Op(Arc::new(type_::RootUseOp::SetProperty(Box::new(
                             type_::SetPropertyData {
                                 lhs: lhs_r,
@@ -12251,7 +12266,7 @@ fn simple_assignment<'a>(
                         &make_op,
                         t.dupe(),
                         lhs_loc.dupe(),
-                        lhs_prop_reason,
+                        lhs_prop_ref,
                         &reconstruct_ast_internal,
                         SetMode::Assign,
                         mem,
@@ -12344,12 +12359,11 @@ fn op_assignment<'a>(
                 inner: pat_expr,
             } => match pat_expr.deref().deref() {
                 expression::ExpressionInner::Member { inner: mem, .. } => {
-                    let lhs_prop_reason = mk_pattern_reason(lhs.as_ref());
-                    let make_op = |lhs_r: Reason, prop: Reason| -> UseOp {
-                        UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty {
-                            lhs: lhs_r,
-                            prop,
-                        }))
+                    let lhs_prop_ref = mk_pattern_reference(lhs.as_ref());
+                    let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
+                        UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty(Box::new(
+                            type_::PropertyOpData { lhs: lhs_r, prop },
+                        ))))
                     };
                     let reconstruct_ast = |mem: expression::Member<ALoc, (ALoc, Type)>,
                                            t: Type|
@@ -12368,7 +12382,7 @@ fn op_assignment<'a>(
                         &make_op,
                         result_t.dupe(),
                         lhs_loc.dupe(),
-                        lhs_prop_reason,
+                        lhs_prop_ref,
                         &reconstruct_ast,
                         SetMode::Assign,
                         mem,
@@ -12582,9 +12596,11 @@ fn delete<'a>(
             loc: lhs_loc,
             inner: mem,
         } => {
-            let lhs_prop_reason = mk_expression_reason(target);
-            let make_op = |lhs: Reason, prop: Reason| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty { lhs, prop }))
+            let lhs_prop_ref = mk_expression_reference(target);
+            let make_op = |lhs: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
+                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty(Box::new(
+                    type_::PropertyOpData { lhs, prop },
+                ))))
             };
             let lhs_loc_clone = lhs_loc.dupe();
             let reconstruct_ast =
@@ -12602,7 +12618,7 @@ fn delete<'a>(
                 &make_op,
                 void,
                 lhs_loc.dupe(),
-                lhs_prop_reason,
+                lhs_prop_ref,
                 &reconstruct_ast,
                 SetMode::Delete,
                 mem,
@@ -12618,9 +12634,11 @@ fn delete<'a>(
                 optional,
                 filtered_out,
             } = &**inner;
-            let lhs_prop_reason = mk_expression_reason(target);
-            let make_op = |lhs: Reason, prop: Reason| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty { lhs, prop }))
+            let lhs_prop_ref = mk_expression_reference(target);
+            let make_op = |lhs: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
+                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty(Box::new(
+                    type_::PropertyOpData { lhs, prop },
+                ))))
             };
             let optional_clone = optional.dupe();
             let filtered_out_loc = filtered_out.dupe();
@@ -12658,7 +12676,7 @@ fn delete<'a>(
                 &make_op,
                 void,
                 lhs_loc.dupe(),
-                lhs_prop_reason,
+                lhs_prop_ref,
                 &reconstruct_ast,
                 SetMode::Delete,
                 mem,
@@ -12668,7 +12686,7 @@ fn delete<'a>(
         expression::ExpressionInner::Identifier { loc: id_loc, inner } => {
             let name = &inner.name;
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::DeleteVar {
-                var: mk_expression_reason(target),
+                var: Box::new(mk_expression_reference(target)),
             }));
             type_env::set_var(cx, &use_op, name, &void, id_loc.dupe())?;
             Ok(expression_inner(
@@ -14384,7 +14402,7 @@ fn static_method_call_object<'a>(
     CheckExprError,
 > {
     use ast::expression::ExpressionOrSpread;
-    let reason = mk_reason(RCode(format!("Object.{}", m).into()), loc.dupe());
+    let reason = mk_reason(None, loc.dupe());
     let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
         FunCallMethodData {
             op: reason.dupe(),
@@ -14447,17 +14465,15 @@ fn static_method_call_object<'a>(
     let args_loc = args.loc.dupe();
     Ok(match (m.as_str(), targs, &**args_arguments) {
         ("assign", None, []) => {
+            let object_assign_desc = ErrorTypeDesc::ReasonDesc(VirtualReasonDesc::RIdentifier(
+                FlowSmolStr::new_inline("Object.assign"),
+            ));
             let use_op = UseOp::Frame(
                 Arc::new(FrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
                     def: reason.dupe(),
                     op: reason.dupe(),
                     n: 0,
-                    def_t: TypeOrTypeDescT::TypeDesc(
-                        reason
-                            .desc(true)
-                            .cloned()
-                            .map_or(ErrorTypeDesc::Unknown, ErrorTypeDesc::ReasonDesc),
-                    ),
+                    def_t: TypeOrTypeDescT::TypeDesc(object_assign_desc.clone()),
                 }))),
                 Arc::new(use_op),
             );
@@ -14469,18 +14485,8 @@ fn static_method_call_object<'a>(
                         lower_def_loc: reason.def_loc().dupe(),
                         upper_loc: reason.loc().dupe(),
                         upper_def_loc: reason.def_loc().dupe(),
-                        lower_desc: TypeOrTypeDescT::TypeDesc(
-                            reason
-                                .desc(true)
-                                .cloned()
-                                .map_or(ErrorTypeDesc::Unknown, ErrorTypeDesc::ReasonDesc),
-                        ),
-                        upper_desc: TypeOrTypeDescT::TypeDesc(
-                            reason
-                                .desc(true)
-                                .cloned()
-                                .map_or(ErrorTypeDesc::Unknown, ErrorTypeDesc::ReasonDesc),
-                        ),
+                        lower_desc: TypeOrTypeDescT::TypeDesc(object_assign_desc.clone()),
+                        upper_desc: TypeOrTypeDescT::TypeDesc(object_assign_desc),
                         use_op,
                         explanation: None,
                         example: None,
@@ -15526,11 +15532,36 @@ pub fn mk_class_sig<'a>(
                             let ploc = pid.loc.dupe();
                             let id = pid.clone();
                             let (t, _object_f) = super_expr(cx, &member.object)?;
-                            let expr_reason = mk_expression_reason(expr);
+                            let expr_reason = {
+                                fn qualified_member_name(
+                                    expr: &expression::Expression<ALoc, ALoc>,
+                                ) -> Option<FlowSmolStr> {
+                                    match expr.deref() {
+                                        ExpressionInner::Identifier { inner, .. } => {
+                                            Some(inner.name.dupe())
+                                        }
+                                        ExpressionInner::Member { inner, .. }
+                                            if let expression::member::Property::PropertyIdentifier(
+                                                pid,
+                                            ) = &inner.property =>
+                                        {
+                                            let base = qualified_member_name(&inner.object)?;
+                                            Some(FlowSmolStr::from(format!("{base}.{}", pid.name)))
+                                        }
+                                        _ => None,
+                                    }
+                                }
+                                mk_reason(
+                                    qualified_member_name(expr).map(VirtualReasonDesc::RType),
+                                    expr.loc().dupe(),
+                                )
+                            };
                             let prop_name = Name::new(pid.name.dupe());
                             let prop_reason = mk_reason(None, ploc.dupe());
                             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                                type_::ValueReference::Reason(expr_reason.dupe()),
+                                type_::ValueReference::Expression(Box::new(
+                                    mk_expression_reference(expr),
+                                )),
                             )));
                             let tout = crate::type_annotation_cons_gen::get_prop(
                                 cx,

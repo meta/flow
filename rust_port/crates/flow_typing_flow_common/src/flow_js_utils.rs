@@ -2631,8 +2631,8 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::MergedDeclaration(deref!(MergedDeclarationData { current_decl, .. })) => {
             Some(current_decl)
         }
-        RootUseOp::DeleteProperty { prop, .. } => Some(prop),
-        RootUseOp::DeleteVar { var } => Some(var),
+        RootUseOp::DeleteProperty(data) => return Some(mk_reason(None, data.prop.loc.dupe())),
+        RootUseOp::DeleteVar { var } => return Some(mk_reason(None, var.loc.dupe())),
         RootUseOp::FunCall(data) => Some(&data.op),
         RootUseOp::FunCallMethod(data) => Some(&data.op),
         RootUseOp::FunImplicitReturn(data) => Some(&data.upper),
@@ -2648,9 +2648,8 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::ReactCreateElementCall(data) => Some(&data.op),
         RootUseOp::RecordCreate(data) => Some(&data.op),
         RootUseOp::Speculation(use_op) => return primary_reason_of_use_op(use_op),
-        RootUseOp::SetProperty(data) => Some(&data.prop),
-        RootUseOp::UpdateProperty { prop, .. } => Some(prop),
-        RootUseOp::RefinementCheck { test, .. } => Some(test),
+        RootUseOp::SetProperty(data) => return Some(mk_reason(None, data.prop.loc.dupe())),
+        RootUseOp::UpdateProperty(data) => return Some(mk_reason(None, data.prop.loc.dupe())),
         RootUseOp::SwitchRefinementCheck(_) => None,
         RootUseOp::PositiveTypeGuardConsistency(data) => Some(&data.reason),
         RootUseOp::AssertionFunctionConsistency(data) => Some(&data.exit_reason),

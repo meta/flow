@@ -1628,7 +1628,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     VirtualRootUseOp::AssignVar { .. }
                     | VirtualRootUseOp::Coercion(_)
                     | VirtualRootUseOp::DeleteVar { .. }
-                    | VirtualRootUseOp::DeleteProperty { .. }
+                    | VirtualRootUseOp::DeleteProperty(..)
                     | VirtualRootUseOp::FunImplicitReturn(..)
                     | VirtualRootUseOp::FunReturnStatement { .. }
                     | VirtualRootUseOp::GetExport(..)
@@ -1637,7 +1637,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     | VirtualRootUseOp::InferBoundCompatibilityCheck { .. }
                     | VirtualRootUseOp::EvalMappedType(..)
                     | VirtualRootUseOp::SetProperty(..)
-                    | VirtualRootUseOp::UpdateProperty { .. }
+                    | VirtualRootUseOp::UpdateProperty(..)
                     | VirtualRootUseOp::JSXCreateElement(..)
                     | VirtualRootUseOp::ObjectAddComputedProperty { .. }
                     | VirtualRootUseOp::ObjectSpread { .. }
@@ -1648,7 +1648,6 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     | VirtualRootUseOp::Speculation(..)
                     | VirtualRootUseOp::InitField { .. } => true,
                     VirtualRootUseOp::Cast { .. }
-                    | VirtualRootUseOp::RefinementCheck { .. }
                     | VirtualRootUseOp::SwitchRefinementCheck(..)
                     | VirtualRootUseOp::ClassExtendsCheck(..)
                     | VirtualRootUseOp::ClassMethodDefinition { .. }

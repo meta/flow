@@ -3272,8 +3272,6 @@ impl<'a> DefFinder<'a> {
         use ast::expression::AssignmentOperator;
         use ast::expression::member::Property;
         use ast::pattern::Pattern;
-        use flow_common::reason::mk_expression_reason;
-        use flow_common::reason::mk_pattern_reason;
         use flow_parser::ast_utils::is_module_dot_exports;
         use flow_parser::ast_utils::unwrap_nonnull_lhs;
 
@@ -3320,7 +3318,7 @@ impl<'a> DefFinder<'a> {
                             Hint::decompose(decomp, base_hints)
                         }
                         Property::PropertyExpression(expr) => {
-                            let reason = mk_expression_reason(expr);
+                            let reason = mk_reason(None, expr.loc().dupe());
                             let decomp = HintDecomposition::new(
                                 HintDecompositionInner::DecompObjComputed(reason),
                             );
@@ -3459,7 +3457,7 @@ impl<'a> DefFinder<'a> {
 
                     self.add_ordinary_binding(
                         member_loc.dupe(),
-                        mk_pattern_reason(&left_tuple.1),
+                        mk_reason(None, left_tuple.1.loc().dupe()),
                         Def::MemberAssign(Box::new(MemberAssignData {
                             member_loc: member_loc.dupe(),
                             member: member.as_ref().clone(),
@@ -3517,7 +3515,7 @@ impl<'a> DefFinder<'a> {
                 self.visit_expression(cond, &vec![], &e_tuple.1)?;
                 self.add_ordinary_binding(
                     e.loc().dupe(),
-                    mk_pattern_reason(&left_tuple.1),
+                    mk_reason(None, left_tuple.1.loc().dupe()),
                     Def::OpAssign(Box::new(OpAssignData {
                         exp_loc: loc.dupe(),
                         lhs: left_tuple.clone(),
@@ -3552,7 +3550,6 @@ impl<'a> DefFinder<'a> {
         loc: ALoc,
         expr: &ast::expression::Call<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        use flow_common::reason::mk_expression_reason;
         use flow_parser::ast_utils::is_call_to_is_array;
         use flow_parser::ast_utils::is_call_to_object_dot_freeze;
         use flow_parser::ast_utils::is_call_to_require;
@@ -3695,12 +3692,7 @@ impl<'a> DefFinder<'a> {
                         )]
                     }
                 };
-                let call_reason = mk_expression_reason(&Expression::new(
-                    ast::expression::ExpressionInner::Call {
-                        loc: loc.dupe(),
-                        inner: Arc::new(expr.clone()),
-                    },
-                ));
+                let call_reason = mk_reason(None, loc.dupe());
                 self.visit_call_arguments(
                     &call_reason,
                     &call_arguments_hints,
@@ -3822,8 +3814,6 @@ impl<'a> DefFinder<'a> {
         loc: ALoc,
         expr: &ast::expression::New<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        use flow_common::reason::mk_expression_reason;
-
         let callee = &expr.callee;
         let targs = &expr.targs;
         let arguments = &expr.arguments;
@@ -3847,11 +3837,7 @@ impl<'a> DefFinder<'a> {
         };
         let arg_list = arguments.as_ref().unwrap_or(&default_arg_list);
 
-        let call_reason =
-            mk_expression_reason(&Expression::new(ast::expression::ExpressionInner::New {
-                loc: loc.dupe(),
-                inner: Arc::new(expr.clone()),
-            }));
+        let call_reason = mk_reason(None, loc.dupe());
         self.visit_call_arguments(
             &call_reason,
             &call_arguments_hints,
@@ -4524,7 +4510,6 @@ impl<'a> DefFinder<'a> {
         use ast::expression::object::NormalProperty;
         use ast::expression::object::Property;
         use flow_common::js_number;
-        use flow_common::reason::mk_expression_reason;
 
         let properties = &expr.properties;
 
@@ -4592,7 +4577,7 @@ impl<'a> DefFinder<'a> {
                     let expression = &computed.expression;
                     let expr_tuple = (expression.loc().dupe(), expression.clone());
                     this.visit_expression(EnclosingContext::IndexContext, &vec![], &expr_tuple.1)?;
-                    let reason = mk_expression_reason(expression);
+                    let reason = mk_reason(None, expression.loc().dupe());
                     let decomp = HintDecomposition::new(DecompObjComputed(reason));
                     Ok(Hint::decompose(decomp, object_hints.clone()))
                 }
@@ -4961,7 +4946,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         use ast::statement::Statement;
         use ast::statement::StatementInner;
         use ast::types::AnnotationOrHint;
-        use flow_common::reason::mk_pattern_reason;
         use flow_parser::ast_utils::hoist_function_and_component_declarations;
 
         // Function statics
@@ -5255,7 +5239,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                             } else {
                                 self.add_ordinary_binding(
                                     member_loc.dupe(),
-                                    mk_pattern_reason(left),
+                                    mk_reason(None, left.loc().dupe()),
                                     Def::ExpressionDef(Box::new(ExpressionDef {
                                         cond_context: EnclosingContext::NoContext,
                                         hints: vec![],
