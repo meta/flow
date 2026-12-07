@@ -4424,9 +4424,8 @@ fn __flow_impl<'cx>(
                 )?;
                 Ok(None)
             };
-            // A spread in a tuple type of a type of unknown length known only through its bound,
-            // which other elements follow or which follows a spread of unknown length, is kept: the
-            // tuple type is generic until the type is known.
+            // A spread in a tuple type of a type of unknown length known only through its bound is
+            // kept: the tuple type is generic until the type is known.
             let spread_variadic = |cx: &mut Context<'cx>| {
                 continue_with(cx, vec![ResolvedParam::ResolvedVariadicSpreadArg(l.dupe())])
             };
@@ -4523,8 +4522,9 @@ fn __flow_impl<'cx>(
                             | ROArrayAT(deref!(ROArrayATData { .. }))
                             | TupleAT(deref!(TupleATData { rest: Some(_), .. })),
                         ) if *inexact
+                            || bounded
                             || (!resolve_spread.rrt_unresolved.is_empty()
-                                && (*strictness_kind == TypeStrictnessKind::Flow || bounded)) =>
+                                && *strictness_kind == TypeStrictnessKind::Flow) =>
                         {
                             if bounded && !*inexact {
                                 return spread_variadic(cx);
@@ -4569,11 +4569,10 @@ fn __flow_impl<'cx>(
                 }
                 // A spread in a tuple type of a type known only through a bound that is not an
                 // array type, such as a union of arrays or the branches of a stuck conditional
-                // type, is an array of the operand's element type. The bound is not taken apart.
+                // type, is kept when the bound is spreadable, wherever it is in the tuple type. The
+                // bound is not taken apart. An inexact tuple type cannot have such a spread, which
+                // has an unknown number of elements.
                 _ if bounded && let Some(inexact) = tuple_type_inexact => {
-                    if !inexact && !resolve_spread.rrt_unresolved.is_empty() {
-                        return spread_variadic(cx);
-                    }
                     let arr_t = Type::new(DefT(
                         reason.dupe().replace_desc_new(None),
                         DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
@@ -4582,7 +4581,6 @@ fn __flow_impl<'cx>(
                             literal: ArrLiteral::NonLiteral,
                         }))))),
                     ));
-                    // An inexact tuple type cannot have a rest element.
                     let spreadable = !inexact
                         && match speculation_kit::try_singleton_throw_on_failure(
                             cx,
@@ -4616,12 +4614,7 @@ fn __flow_impl<'cx>(
                             DepthTrace::rec_trace(trace),
                         )));
                     }
-                    let elem_t = spread_element_type(cx, use_op.dupe(), l);
-                    ROArrayAT(Box::new(ROArrayATData {
-                        elem_t,
-                        react_dro: None,
-                        literal: ArrLiteral::NonLiteral,
-                    }))
+                    return spread_variadic(cx);
                 }
                 _ => {
                     // Non-array non-any iterables, opaque arrays, etc

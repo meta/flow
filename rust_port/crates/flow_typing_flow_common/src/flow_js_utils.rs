@@ -12076,8 +12076,6 @@ pub fn validate_tuple_elements<'cx>(
     use flow_typing_type::type_::TupleElement;
 
     let mut valid = true;
-    let mut num_req: usize = 0;
-    let mut num_opt: usize = 0;
     let mut prev_element: Option<&TupleElement> = None;
 
     for element in elements {
@@ -12085,7 +12083,6 @@ pub fn validate_tuple_elements<'cx>(
         let reason_element = &element.reason;
 
         if optional {
-            num_opt += 1;
             prev_element = Some(element);
         } else {
             valid = match prev_element {
@@ -12118,13 +12115,19 @@ pub fn validate_tuple_elements<'cx>(
                 }
                 _ => valid,
             };
-            num_req += 1;
             prev_element = Some(element);
         }
     }
 
-    let arity = (num_req, num_req + num_opt);
+    let arity = tuple_arity(elements);
     Ok((valid, arity))
+}
+
+/// The arity of a tuple type with `elements`: its number of required elements, and of all its
+/// elements.
+pub fn tuple_arity(elements: &[flow_typing_type::type_::TupleElement]) -> (usize, usize) {
+    let num_req = elements.iter().filter(|element| !element.optional).count();
+    (num_req, elements.len())
 }
 
 pub fn mk_tuple_type<'cx, F>(

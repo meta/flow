@@ -4033,20 +4033,107 @@ fn generic_tuple_elements(
     Some((elements, strictness_kind))
 }
 
-/// `l`, a generic tuple type, flows into `u`, as in TypeScript. An element is checked against the
-/// one at the same position in `u`, counted from the end after the elements of `u` before its rest
-/// element. A variadic element only against a variadic element, or against the rest element as the
-/// array of its elements.
+/// What a generic tuple type is checked against in `u`.
+enum GenericTupleTarget {
+    /// The elements of a generic tuple type, with the strictness of both.
+    Tuple(Vec<(GenericTupleElement, Type)>, TypeStrictnessKind),
+    /// The element type of an array type that tuple types flow into element by element: a
+    /// read-only array, or a mutable one that TypeScript treats covariantly.
+    Array(Reason, Type),
+}
+
+/// `u` as what a generic tuple type of strictness `lower_strictness` is checked against.
+fn generic_tuple_target(
+    u: &Type,
+    lower_strictness: TypeStrictnessKind,
+) -> Option<GenericTupleTarget> {
+    match u.deref() {
+        NominalT { .. } => generic_tuple_elements(u).map(|(upper, upper_strictness)| {
+            GenericTupleTarget::Tuple(upper, lower_strictness.join(upper_strictness))
+        }),
+        DefT(
+            r,
+            deref!(ArrT(deref!(ROArrayAT(deref!(ROArrayATData {
+                elem_t,
+                ..
+            }))))),
+        ) => Some(GenericTupleTarget::Array(r.dupe(), elem_t.dupe())),
+        DefT(
+            r,
+            deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
+                elem_t,
+                strictness_kind,
+                ..
+            }))))),
+        ) if lower_strictness
+            .join(*strictness_kind)
+            .is_typescript_loose() =>
+        {
+            Some(GenericTupleTarget::Array(r.dupe(), elem_t.dupe()))
+        }
+        _ => None,
+    }
+}
+
+/// `l`, a generic tuple type, flows into `u`, as in TypeScript. Into an array type, each element,
+/// and the elements of each rest or variadic element, flow into the array's element type. Into a
+/// generic tuple type, an element is checked against the one at the same position in `u`, counted
+/// from the end after the elements of `u` before its rest element; a variadic element only against a
+/// variadic element, or against the rest element as the array of its elements.
 fn generic_tuple_subtype<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: UseOp,
     (l, lower): (&Type, &[(GenericTupleElement, Type)]),
-    (u, upper): (&Type, &[(GenericTupleElement, Type)]),
-    strictness_kind: TypeStrictnessKind,
+    (u, target): (&Type, GenericTupleTarget),
 ) -> Result<(), FlowJsException> {
     use GenericTupleElement as G;
+    let (upper, strictness_kind) = match target {
+        GenericTupleTarget::Tuple(upper, strictness_kind) => (upper, strictness_kind),
+        GenericTupleTarget::Array(r2, elem_t) => {
+            let elem_use_op = VirtualUseOp::Frame(
+                Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+                    ArrayElementCompatibilityData {
+                        lower: type_util::reason_of_t(l).dupe(),
+                        upper: r2.dupe(),
+                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                    },
+                ))),
+                Arc::new(use_op.dupe()),
+            );
+            // The elements of a variadic element, as a read-only array of the array's element type.
+            let elems_t = Type::new(DefT(
+                r2,
+                DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
+                    elem_t: elem_t.dupe(),
+                    react_dro: None,
+                    literal: ArrLiteral::NonLiteral,
+                }))))),
+            ));
+            for (item, t) in lower {
+                match item {
+                    G::Element { optional, .. } => FlowJs::rec_flow_t_with_env(
+                        cx,
+                        env,
+                        trace,
+                        elem_use_op.dupe(),
+                        &type_util::slot_value_t(t, *optional),
+                        &elem_t,
+                    )?,
+                    G::Rest => {
+                        FlowJs::rec_flow_t_with_env(cx, env, trace, elem_use_op.dupe(), t, &elem_t)?
+                    }
+                    G::Variadic => {
+                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t, &elems_t)?
+                    }
+                }
+            }
+            return Ok(());
+        }
+    };
+    let upper = upper.as_slice();
     let incompatible = |cx: &mut Context<'cx>| {
         flow_js_utils::add_output_with_env(
             cx,
@@ -4521,13 +4608,13 @@ pub fn rec_sub_t<'cx>(
         //    opaque types
         // *********************
 
-        // A generic tuple type flows into a generic tuple type element by element.
-        (NominalT { .. }, NominalT { .. })
+        // A generic tuple type flows into a generic tuple type element by element, and into an
+        // array type as a tuple type does, its elements into the array's element type.
+        (NominalT { .. }, _)
             if let Some((lower, lower_strictness)) = generic_tuple_elements(l)
-                && let Some((upper, upper_strictness)) = generic_tuple_elements(u) =>
+                && let Some(target) = generic_tuple_target(u, lower_strictness) =>
         {
-            let strictness_kind = lower_strictness.join(upper_strictness);
-            generic_tuple_subtype(cx, env, trace, use_op, (l, &lower), (u, &upper), strictness_kind)
+            generic_tuple_subtype(cx, env, trace, use_op, (l, &lower), (u, target))
         }
         // Two occurrences of the same nominal type are compared like two occurrences of the same
         // generic: their type arguments, and their upper bounds, which refinements narrow.

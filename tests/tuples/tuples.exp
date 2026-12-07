@@ -1850,48 +1850,40 @@ References:
                 ^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- rest_element.js:106:5
-
-Cannot assign `5` to `x[1]` because tuple element at index `1` [1] is not writable. [cannot-write]
-
-   106|     x[1] = 5; // ERROR: not writable
-            ^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- rest_element.js:109:7
+Error -------------------------------------------------------------------------------------------- rest_element.js:110:7
 
 Cannot call `x.push` because property `push` is missing in `ReadonlyArray<number>` [1]. [prop-missing]
 
-   rest_element.js:109:7
-   109|     x.push(1); // ERROR: read-only array
+   rest_element.js:110:7
+   110|     x.push(1); // ERROR: read-only array
               ^^^^
 
 References:
-   rest_element.js:108:50
-   108|   function f<A extends ReadonlyArray<number>>(x: [...A]): A {
+   rest_element.js:109:50
+   109|   function f<A extends ReadonlyArray<number>>(x: [...A]): A {
                                                          ^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- rest_element.js:120:34
+Error ------------------------------------------------------------------------------------------- rest_element.js:121:34
 
 Cannot have element after spread of inexact tuple. [element-after-inexact-tuple-spread]
 
-   120|   type X = [...[string, ...], ...Array<number>]; // ERROR
+   121|   type X = [...[string, ...], ...Array<number>]; // ERROR
                                          ^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------- rest_element.js:126:43
+Error ------------------------------------------------------------------------------------------- rest_element.js:127:43
 
 Cannot use `X` [1] in an input/output position because `X` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   rest_element.js:126:43
-   126| type Covariant<out X> = [string, ...Array<X>]; // ERROR: X in an input/output position
+   rest_element.js:127:43
+   127| type Covariant<out X> = [string, ...Array<X>]; // ERROR: X in an input/output position
                                                   ^
 
 References:
-   rest_element.js:126:20
-   126| type Covariant<out X> = [string, ...Array<X>]; // ERROR: X in an input/output position
+   rest_element.js:127:20
+   127| type Covariant<out X> = [string, ...Array<X>]; // ERROR: X in an input/output position
                            ^ [1]
 
 
@@ -3164,4 +3156,4 @@ References:
 
 
 
-Found 197 errors
+Found 196 errors

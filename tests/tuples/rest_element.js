@@ -98,12 +98,13 @@ type T = [string, ...Array<number>];
   }
 }
 
-// The rest element of a spread of a generic with a read-only bound is read-only
+// A spread into a tuple type copies, so its rest element is writable, as in TypeScript; `[...A]`
+// is `A` itself
 {
   declare const r: [string, ...ReadonlyArray<number>];
   r[1] = 1; // OK
   function g<A extends ReadonlyArray<number>>(x: [string, ...A]): void {
-    x[1] = 5; // ERROR: not writable
+    x[1] = 5; // OK: the spread is a copy
   }
   function f<A extends ReadonlyArray<number>>(x: [...A]): A {
     x.push(1); // ERROR: read-only array

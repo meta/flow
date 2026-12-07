@@ -540,16 +540,16 @@ pub(super) fn is_rest_spread(param: &ResolvedParam) -> bool {
     }
 }
 
-/// Whether `t` is a generic tuple type.
-fn is_generic_tuple_type(t: &Type) -> bool {
-    matches!(
-        t.deref(),
-        TypeInner::NominalT { nominal_type, .. }
-            if matches!(
-                nominal_type.nominal_id,
-                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
-            )
-    )
+/// Whether a spread of `t` stays generic: `t` is a type parameter or a generic tuple type.
+fn is_generic_spread_operand(t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::GenericT(_) => true,
+        TypeInner::NominalT { nominal_type, .. } => matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+        ),
+        _ => false,
+    }
 }
 
 /// Whether `param` is a spread of an inexact tuple, which a generic tuple type cannot hold.
@@ -1001,63 +1001,116 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         if inexact_spread {
             return Ok(any_t::error(reason_op.dupe()));
         }
-        let items: Vec<Item> = elems
-            .iter()
-            .filter_map(|elem| match elem {
-                ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => {
-                    Some(Item::Element(elem.clone()))
-                }
-                // Spreads of empty tuples: `flatten_spread_args` spread the others.
-                ResolvedParam::ResolvedSpreadArg(
-                    deref!(ResolvedSpreadArgData(
-                        _,
-                        ArrType::TupleAT(_)
-                            | ArrType::ArrayAT(deref!(ArrayATData {
-                                tuple_view: Some(_),
-                                ..
-                            })),
-                        _,
-                    )),
-                ) => None,
-                ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, arrtype, _))) => {
-                    Some(Item::Rest(propagate_dro(
+        let items_of = |cx: &mut Context<'cx>, elems: &[ResolvedParam]| -> Vec<Item> {
+            elems
+                .iter()
+                .filter_map(|elem| match elem {
+                    ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => {
+                        Some(Item::Element(elem.clone()))
+                    }
+                    // Spreads of empty tuples: `flatten_spread_args` spread the others.
+                    ResolvedParam::ResolvedSpreadArg(
+                        deref!(ResolvedSpreadArgData(
+                            _,
+                            ArrType::TupleAT(_)
+                                | ArrType::ArrayAT(deref!(ArrayATData {
+                                    tuple_view: Some(_),
+                                    ..
+                                })),
+                            _,
+                        )),
+                    ) => None,
+                    ResolvedParam::ResolvedSpreadArg(
+                        deref!(ResolvedSpreadArgData(_, arrtype, _,)),
+                    ) => Some(Item::Rest(propagate_dro(
                         cx,
                         elemt_of_arrtype(arrtype),
                         arrtype,
-                    )))
-                }
-                ResolvedParam::ResolvedAnySpreadArg(t) => Some(Item::Rest(t.dupe())),
-                ResolvedParam::ResolvedVariadicSpreadArg(t) => Some(Item::Variadic(t.dupe())),
-            })
-            .collect();
+                    ))),
+                    ResolvedParam::ResolvedAnySpreadArg(t) => Some(Item::Rest(t.dupe())),
+                    ResolvedParam::ResolvedVariadicSpreadArg(t) => Some(Item::Variadic(t.dupe())),
+                })
+                .collect()
+        };
+        let items = items_of(cx, &elems);
 
         // `[...T]` is `T`.
         if let [Item::Variadic(t)] = items.as_slice() {
             return Ok(t.dupe());
         }
 
-        let num_elements = items
-            .iter()
-            .position(|item| !matches!(item, Item::Element(_)))
-            .unwrap_or(items.len());
-        let elements: Vec<TupleElement> = items[..num_elements]
-            .iter()
-            .filter_map(|item| match item {
-                Item::Element(elem) => Some(elem.clone()),
-                Item::Rest(_) | Item::Variadic(_) => None,
-            })
-            .collect();
-        let (valid, (num_required, _)) = flow_js_utils::validate_tuple_elements(
+        let leading_elements = |items: &[Item]| -> Vec<TupleElement> {
+            items
+                .iter()
+                .map_while(|item| match item {
+                    Item::Element(elem) => Some(elem.clone()),
+                    Item::Rest(_) | Item::Variadic(_) => None,
+                })
+                .collect()
+        };
+        let (valid, _) = flow_js_utils::validate_tuple_elements(
             cx,
             env,
             reason_op,
             literal == ArrLiteral::NonLiteral,
-            &elements,
+            &leading_elements(&items),
         )?;
         if !valid {
             return Ok(any_t::error(reason_op.dupe()));
         }
-        let rest_ts = items[num_elements..]
+        // The upper bound is the tuple with the elements each variadic element's bound is known to
+        // have in its place, as TypeScript's constraint of a generic tuple type: the bound is spread
+        // as any spread is, and a variadic element whose bound has no known elements stays.
+        let mut bound_elems = Vec::new();
+        for param in &elems {
+            let ResolvedParam::ResolvedVariadicSpreadArg(t) = param else {
+                bound_elems.push(param.clone());
+                continue;
+            };
+            let bound = match t.deref() {
+                TypeInner::GenericT(deref!(GenericTData { bound, .. })) => Some(bound.dupe()),
+                TypeInner::NominalT { nominal_type, .. } => nominal_type.upper_t.dupe(),
+                _ => None,
+            };
+            let spread = match bound {
+                Some(bound) => {
+                    match possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        reason_of_t(&bound),
+                        &bound,
+                    )?
+                    .as_slice()
+                    {
+                        [TypeInner::DefT(reason, deref!(DefTInner::ArrT(arrtype)))] => {
+                            let spread = ResolvedParam::ResolvedSpreadArg(Box::new(
+                                ResolvedSpreadArgData(reason.dupe(), (**arrtype).clone(), None),
+                            ));
+                            let (spread, _, _) =
+                                flatten_spread_args(cx, env, &[spread].into_iter().collect())?;
+                            Some(spread)
+                        }
+                        _ => None,
+                    }
+                }
+                None => None,
+            };
+            match spread {
+                Some(spread)
+                    if spread
+                        .iter()
+                        .any(|param| matches!(param, ResolvedParam::ResolvedArg(_))) =>
+                {
+                    bound_elems.extend(spread)
+                }
+                _ => bound_elems.push(param.clone()),
+            }
+        }
+        let bound_items = items_of(cx, &bound_elems);
+        let elements = leading_elements(&bound_items);
+        // The written elements were checked above; the bound only needs its arity.
+        let (num_required, _) = flow_js_utils::tuple_arity(&elements);
+        let rest_ts = bound_items[elements.len()..]
             .iter()
             .map(|item| match item {
                 Item::Element(TupleElement { t, optional, .. }) => slot_value_t(t, *optional),
@@ -2076,14 +2129,14 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             subtyping_kit::subtyping_params(cx, &ft.params, ft.rest_param.as_ref(), |cx, t| {
                 possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
             })?;
-        // A rest parameter of a generic tuple type, or of a type still to be inferred, receives
+        // A rest parameter whose spread stays generic, or of a type still to be inferred, receives
         // the generic tuple type of the arguments after the other parameters, as in TypeScript.
         if let Some(FunRestParam(_, _, rest_t)) = &rest_param
             && let rest_t_concrete =
                 possible_concrete_types_for_inspection(cx, env, reason_of_t(rest_t), rest_t)?
             && match rest_t_concrete.as_slice() {
                 [] => true,
-                [t] => is_generic_tuple_type(t),
+                [t] => is_generic_spread_operand(t),
                 _ => false,
             }
             && resolved

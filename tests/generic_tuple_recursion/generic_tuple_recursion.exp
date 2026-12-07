@@ -387,5 +387,140 @@ References:
                               ^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------ variadic_spread.js:13:6
 
-Found 23 errors
+Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   variadic_spread.js:13:6
+   13|   x: [...A, ...], // ERROR
+            ^^^^^^^^^^^
+
+References:
+   variadic_spread.js:12:33
+   12| function inexactUnion<A extends Array<number> | Array<string>>(
+                                       ^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ variadic_spread.js:13:6
+
+Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   variadic_spread.js:13:6
+   13|   x: [...A, ...], // ERROR
+            ^^^^^^^^^^^
+
+References:
+   variadic_spread.js:12:49
+   12| function inexactUnion<A extends Array<number> | Array<string>>(
+                                                       ^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ variadic_spread.js:18:6
+
+Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   variadic_spread.js:18:6
+   18|   x: [...A, ...], // ERROR
+            ^^^^^^^^^^^
+
+References:
+   variadic_spread.js:18:10
+   18|   x: [...A, ...], // ERROR
+                ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- variadic_spread.ts:13:36
+
+Cannot assign `x` to `s` because in array element: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variadic_spread.ts:13:36
+   13|   const s: ReadonlyArray<string> = x; // ERROR
+                                          ^
+
+References:
+   variadic_spread.ts:11:46
+   11| export function last<A extends ReadonlyArray<number>>(x: [string, ...A]) {
+                                                    ^^^^^^ [1]
+   variadic_spread.ts:13:26
+   13|   const s: ReadonlyArray<string> = x; // ERROR
+                                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- variadic_spread.ts:27:10
+
+Cannot return array literal because array literal [1] is incompatible with `[boolean, ...A]` [2]. [incompatible-type]
+
+   variadic_spread.ts:27:10
+   27|   return [true, 1]; // ERROR
+                ^^^^^^^^^ [1]
+
+References:
+   variadic_spread.ts:26:62
+   26| export function knownBad<A extends [number, ...string[]]>(): [boolean, ...A] {
+                                                                    ^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ variadic_spread.ts:33:3
+
+Cannot call `f` because `Array<A[number] | 2>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   variadic_spread.ts:33:3
+   33|   f(1, ...a, 2); // ERROR
+         ^
+
+References:
+   variadic_spread.ts:33:3
+   33|   f(1, ...a, 2); // ERROR
+         ^^^^^^^^^^^^^ [1]
+   variadic_spread.ts:31:66
+   31| export function call<A extends number[]>(f: (n: number, ...args: A) => void, ...a: A) {
+                                                                        ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- variadic_spread.ts:39:36
+
+Cannot assign `x` to `b` because in array element: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   variadic_spread.ts:39:36
+   39|   const b: ReadonlyArray<number> = x; // ERROR
+                                          ^
+
+References:
+   variadic_spread.ts:37:67
+   37| export function arrays<S extends ReadonlyArray<number>>(x: [...S, string]) {
+                                                                         ^^^^^^ [1]
+   variadic_spread.ts:39:26
+   39|   const b: ReadonlyArray<number> = x; // ERROR
+                                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ variadic_spread.ts:44:6
+
+Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   variadic_spread.ts:44:6
+   44|   x: [...A, string], // ERROR
+            ^^^^^^^^^^^^^^
+
+References:
+   variadic_spread.ts:44:10
+   44|   x: [...A, string], // ERROR
+                ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ variadic_spread.ts:49:6
+
+Cannot spread non-tuple (`A` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   variadic_spread.ts:49:6
+   49|   x: [string, ...A], // ERROR
+            ^^^^^^^^^^^^^^
+
+References:
+   variadic_spread.ts:49:18
+   49|   x: [string, ...A], // ERROR
+                        ^ [1]
+
+
+
+Found 32 errors
