@@ -12071,7 +12071,7 @@ pub struct TypeContext<CX: ContextFamily = ()> {
 
 #[derive(Clone)]
 pub struct FlowSet<CX: ContextFamily = ()> {
-    // Single canonical map for membership lookup. `add` is O(log N) instead
+    // Single canonical set for membership lookup. `add` is O(log N) instead
     // of O(L * log N) — no walking of separate BTreeMap layers per call.
     //
     // The original Rust port stacked one `BTreeMap<Type, BTreeSet<UseT>>`
@@ -12083,10 +12083,10 @@ pub struct FlowSet<CX: ContextFamily = ()> {
     //
     // Snapshot/restore for speculation rollback now uses a per-level log
     // of inserted (l, u) pairs: `pop_level` undoes its log entries from
-    // the canonical map, restoring the pre-snapshot state. The vast
+    // the canonical set, restoring the pre-snapshot state. The vast
     // majority of inserts succeed (entries kept) and never pay the
     // rollback cost.
-    map: BTreeMap<Type, BTreeSet<UseT<CX>>>,
+    set: BTreeSet<(Type, UseT<CX>)>,
     // Per-level rollback logs. Each entry is the (l, u) pair inserted at
     // that level. There is always one base level whose log is unused
     // (entries at the base never need to be rolled back).
@@ -12096,7 +12096,7 @@ pub struct FlowSet<CX: ContextFamily = ()> {
 impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FlowSet")
-            .field("map", &self.map)
+            .field("set", &self.set)
             .field("levels", &self.logs.len())
             .finish()
     }
@@ -12105,7 +12105,7 @@ impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
 impl<CX: ContextFamily> Default for FlowSet<CX> {
     fn default() -> Self {
         Self {
-            map: BTreeMap::new(),
+            set: BTreeSet::new(),
             logs: vec![Vec::new()],
         }
     }
@@ -12114,51 +12114,23 @@ impl<CX: ContextFamily> Default for FlowSet<CX> {
 impl<CX: ContextFamily> FlowSet<CX> {
     /// Returns whether the pair is inserted into the set.
     pub fn add(&mut self, l: Type, u: UseT<CX>) -> bool {
-        // Capture the rollback-log info up front, but only `dupe`/`clone`
-        // when we're inside an active speculation level (`logs.len() > 1`).
-        // For the non-speculation common case those dupes would be pure
-        // waste — pre-refactor `add` did neither dupe nor a log push.
-        let in_speculation = self.logs.len() > 1;
-        match self.map.entry(l) {
-            std::collections::btree_map::Entry::Occupied(mut entry) => {
-                if entry.get().contains(&u) {
-                    return false;
-                }
-                let log_entry = if in_speculation {
-                    Some((entry.key().dupe(), u.clone()))
-                } else {
-                    None
-                };
-                entry.get_mut().insert(u);
-                if let Some(e) = log_entry {
-                    self.logs.last_mut().unwrap().push(e);
-                }
-                true
-            }
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                let log_entry = if in_speculation {
-                    Some((entry.key().dupe(), u.clone()))
-                } else {
-                    None
-                };
-                let mut set = BTreeSet::new();
-                set.insert(u);
-                entry.insert(set);
-                if let Some(e) = log_entry {
-                    self.logs.last_mut().unwrap().push(e);
-                }
-                true
-            }
+        // The base level is never rolled back, so outside speculation the
+        // pair is not logged.
+        if self.logs.len() == 1 {
+            return self.set.insert((l, u));
         }
+        let inserted = self.set.insert((l.dupe(), u.dupe()));
+        if inserted {
+            self.logs.last_mut().unwrap().push((l, u));
+        }
+        inserted
     }
 
     pub fn fold<F, R>(&self, mut f: F, init: R) -> R
     where
         F: FnMut(R, (&Type, &UseT<CX>)) -> R,
     {
-        self.map.iter().fold(init, |acc, (l, us)| {
-            us.iter().fold(acc, |acc, u| f(acc, (l, u)))
-        })
+        self.set.iter().fold(init, |acc, (l, u)| f(acc, (l, u)))
     }
 
     pub fn level_count(&self) -> usize {
@@ -12203,7 +12175,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
             // speculation, destroying levels that callers still reference.
             // The target level no longer exists; the entries that were in
             // the top level's log refer to entries that may not be safe to
-            // roll back, so just drop the log (entries stay in the map).
+            // roll back, so just drop the log (entries stay in the set).
             self.logs[top_idx].clear();
             return;
         }
@@ -12212,7 +12184,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
     }
 
     /// Clear a specific level's entries without removing it from the stack.
-    /// Undoes all entries logged at that level from the canonical map.
+    /// Undoes all entries logged at that level from the canonical set.
     pub fn clear_level(&mut self, index: usize) {
         if index >= self.logs.len() {
             return;
@@ -12222,23 +12194,15 @@ impl<CX: ContextFamily> FlowSet<CX> {
     }
 
     pub fn clear(&mut self) {
-        self.map.clear();
+        self.set.clear();
         for log in &mut self.logs {
             log.clear();
         }
     }
 
     fn rollback_log(&mut self, log: Vec<(Type, UseT<CX>)>) {
-        // Process in reverse so nested adds undo in LIFO order. Sets that
-        // become empty are pruned from the map.
-        for (l, u) in log.into_iter().rev() {
-            if let std::collections::btree_map::Entry::Occupied(mut entry) = self.map.entry(l) {
-                let set = entry.get_mut();
-                set.remove(&u);
-                if set.is_empty() {
-                    entry.remove();
-                }
-            }
+        for pair in &log {
+            self.set.remove(pair);
         }
     }
 }
