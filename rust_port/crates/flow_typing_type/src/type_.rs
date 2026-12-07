@@ -604,7 +604,76 @@ unsafe impl DerefPure for DefT {}
 
 impl DefT {
     pub fn new(inner: DefTInner) -> Self {
-        Self(Rc::new(inner))
+        // Per-thread singletons for payload-free primitives; match indices must stay
+        // aligned with `PRIMITIVES`.
+        let idx = match &inner {
+            DefTInner::NumGeneralT(Literal::Truthy) => 0,
+            DefTInner::NumGeneralT(Literal::AnyLiteral) => 1,
+            DefTInner::StrGeneralT(Literal::Truthy) => 2,
+            DefTInner::StrGeneralT(Literal::AnyLiteral) => 3,
+            DefTInner::BoolGeneralT => 4,
+            DefTInner::BigIntGeneralT(Literal::Truthy) => 5,
+            DefTInner::BigIntGeneralT(Literal::AnyLiteral) => 6,
+            DefTInner::EmptyT => 7,
+            DefTInner::MixedT(MixedFlavor::MixedEverything, MixedSource::Normal) => 8,
+            DefTInner::MixedT(MixedFlavor::MixedTruthy, MixedSource::Normal) => 9,
+            DefTInner::MixedT(MixedFlavor::MixedNonMaybe, MixedSource::Normal) => 10,
+            DefTInner::MixedT(MixedFlavor::MixedNonNull, MixedSource::Normal) => 11,
+            DefTInner::MixedT(MixedFlavor::MixedNonVoid, MixedSource::Normal) => 12,
+            DefTInner::MixedT(MixedFlavor::MixedFunction, MixedSource::Normal) => 13,
+            DefTInner::NullT(NullSource::Normal) => 14,
+            DefTInner::VoidT(VoidSource::Normal) => 15,
+            DefTInner::VoidT(VoidSource::Uninitialized) => 16,
+            DefTInner::VoidT(VoidSource::PossiblyUninitialized) => 17,
+            DefTInner::TsVoidT => 18,
+            DefTInner::SymbolT => 19,
+            DefTInner::SingletonBoolT {
+                from_annot: false,
+                value: false,
+            } => 20,
+            DefTInner::SingletonBoolT {
+                from_annot: false,
+                value: true,
+            } => 21,
+            DefTInner::SingletonBoolT {
+                from_annot: true,
+                value: false,
+            } => 22,
+            DefTInner::SingletonBoolT {
+                from_annot: true,
+                value: true,
+            } => 23,
+            _ => return Self(Rc::new(inner)),
+        };
+        thread_local! {
+            static PRIMITIVES: [DefT; 24] = [
+                DefT(Rc::new(DefTInner::NumGeneralT(Literal::Truthy))),
+                DefT(Rc::new(DefTInner::NumGeneralT(Literal::AnyLiteral))),
+                DefT(Rc::new(DefTInner::StrGeneralT(Literal::Truthy))),
+                DefT(Rc::new(DefTInner::StrGeneralT(Literal::AnyLiteral))),
+                DefT(Rc::new(DefTInner::BoolGeneralT)),
+                DefT(Rc::new(DefTInner::BigIntGeneralT(Literal::Truthy))),
+                DefT(Rc::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral))),
+                DefT(Rc::new(DefTInner::EmptyT)),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedEverything, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedTruthy, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedNonNull, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedNonVoid, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::MixedT(MixedFlavor::MixedFunction, MixedSource::Normal))),
+                DefT(Rc::new(DefTInner::NullT(NullSource::Normal))),
+                DefT(Rc::new(DefTInner::VoidT(VoidSource::Normal))),
+                DefT(Rc::new(DefTInner::VoidT(VoidSource::Uninitialized))),
+                DefT(Rc::new(DefTInner::VoidT(VoidSource::PossiblyUninitialized))),
+                DefT(Rc::new(DefTInner::TsVoidT)),
+                DefT(Rc::new(DefTInner::SymbolT)),
+                DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: false, value: false })),
+                DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: false, value: true })),
+                DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: true, value: false })),
+                DefT(Rc::new(DefTInner::SingletonBoolT { from_annot: true, value: true })),
+            ];
+        }
+        PRIMITIVES.with(|p| p[idx].dupe())
     }
 
     pub fn ptr_eq(&self, other: &DefT) -> bool {
