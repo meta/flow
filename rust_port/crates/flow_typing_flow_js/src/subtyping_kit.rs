@@ -5774,11 +5774,13 @@ pub fn rec_sub_t<'cx>(
             )?;
             match ts.as_slice() {
                 [] | [_] => {
-                    // An opaque type whose upper bound is a type parameter, such as a conditional
-                    // type left undecided over `keyof` of a type parameter, is a subtype of a union
-                    // that the type parameter is a subtype of as a whole. This is tried first only
-                    // where it adds nothing to inference.
-                    if let [t @ deref!(GenericT(_))] = ts.as_slice()
+                    // An opaque type whose upper bound is a type that flows as its bound, a type
+                    // parameter or a nominal type with an upper bound, such as a conditional type
+                    // left undecided over `keyof` of a type parameter or in a branch of another one,
+                    // is a subtype of a union that its upper bound is a subtype of as a whole. This
+                    // is tried first only where it adds nothing to inference.
+                    if let [t] = ts.as_slice()
+                        && bound_to_flow_as(t).is_some()
                         && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, upper_t)
                         && !flow_js_utils::tvar_visitors::has_placeholders(cx, upper_t)
                         && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u)

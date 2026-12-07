@@ -1549,6 +1549,31 @@ References:
                                       ^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------------- nested_union.js:13:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either in at least one member of `1 | 0` [1]: `1` [2] is incompatible with `0` [3].
+ - Or in at least one member of `1 | 0` [1]: `1` [2] is incompatible with `2` [4].
+
+   nested_union.js:13:10
+   13|   return x; // error: 1 ~> 0 | 2
+                ^
+
+References:
+   nested_union.js:12:44
+   12| function nestedBad<X, Y>(x: X extends 0 ? (Y extends 1 ? 1 : 0) : 2): 0 | 2 {
+                                                  ^^^^^^^^^^^^^^^^^^^ [1]
+   nested_union.js:12:58
+   12| function nestedBad<X, Y>(x: X extends 0 ? (Y extends 1 ? 1 : 0) : 2): 0 | 2 {
+                                                                ^ [2]
+   nested_union.js:12:71
+   12| function nestedBad<X, Y>(x: X extends 0 ? (Y extends 1 ? 1 : 0) : 2): 0 | 2 {
+                                                                             ^ [3]
+   nested_union.js:12:75
+   12| function nestedBad<X, Y>(x: X extends 0 ? (Y extends 1 ? 1 : 0) : 2): 0 | 2 {
+                                                                                 ^ [4]
+
+
 Error ----------------------------------------------------------------------------------------- non_distributive.js:23:3
 
 Cannot cast `v` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2236,4 +2261,4 @@ References:
 
 
 
-Found 139 errors
+Found 140 errors
