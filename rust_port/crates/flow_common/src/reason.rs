@@ -281,7 +281,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RVoid,
     RTsVoid,
     RNull,
-    RVoidedNull,
     RUniqueSymbol,
     RNullOrVoid,
     RObjectType,
@@ -318,7 +317,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RVoid => RVoid,
             RTsVoid => RTsVoid,
             RNull => RNull,
-            RVoidedNull => RVoidedNull,
             RUniqueSymbol => RUniqueSymbol,
             RNullOrVoid => RNullOrVoid,
             RObjectType => RObjectType,
@@ -366,7 +364,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         match self.unwrap() {
             Some(RNumber | RString | RUniqueSymbol | RBoolean) => Scalar,
 
-            Some(RVoid | RTsVoid | RNull | RVoidedNull | RNullOrVoid) => Nullish,
+            Some(RVoid | RTsVoid | RNull | RNullOrVoid) => Nullish,
 
             _ => Unclassified,
         }
@@ -977,7 +975,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RVoid => "undefined".to_string(),
         RTsVoid => "void".to_string(),
         RNull => "null".to_string(),
-        RVoidedNull => "undefined (result of null short-circuiting an optional chain)".to_string(),
         RNullOrVoid => "null or undefined".to_string(),
         RUniqueSymbol => "unique symbol".to_string(),
 

@@ -60,13 +60,12 @@ fn run_on_concretized<'cx>(
         }
         TypeInner::DefT(r, def_t) if matches!(def_t.deref(), DefTInner::NullT) => {
             callee_recorder::add_callee_use(env, callee_recorder::Kind::Tast, l.dupe(), upper);
-            let void = {
-                match r.desc(true) {
-                    Some(VirtualReasonDesc::RNull) => flow_typing_type::type_::void::make(
-                        r.dupe().replace_desc(VirtualReasonDesc::RVoidedNull),
-                    ),
-                    _ => flow_typing_type::type_::void::make(r.dupe()),
-                }
+            let void = match r.desc(true) {
+                Some(VirtualReasonDesc::RNull) => flow_typing_type::type_::void::make_with_source(
+                    r.dupe(),
+                    flow_typing_type::type_::VoidSource::VoidedNull,
+                ),
+                _ => flow_typing_type::type_::void::make(r.dupe()),
             };
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {

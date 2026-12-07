@@ -5543,6 +5543,7 @@ pub enum VoidSource {
     Uninitialized,
     PossiblyUninitialized,
     TupleOutOfBoundsAccess(i32),
+    VoidedNull,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10765,6 +10766,8 @@ pub mod type_or_type_desc {
         PossiblyUninitialized,
         /// An out-of-bounds tuple access, printed as "undefined (out of bounds tuple access at index N)".
         TupleOutOfBoundsAccess(i32),
+        /// `undefined` produced by `null` short-circuiting an optional chain.
+        VoidedNull,
         /// An unknown element of an inexact tuple type, printed as "an unknown element of an inexact tuple type".
         TupleUnknownElementFromInexact,
         /// An unknown property on an inexact object type, printed as "an unknown property that may exist on the inexact object type".
@@ -10786,6 +10789,7 @@ pub mod type_or_type_desc {
                 Self::Uninitialized => ErrorTypeDesc::Uninitialized,
                 Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
                 Self::TupleOutOfBoundsAccess(i) => ErrorTypeDesc::TupleOutOfBoundsAccess(i),
+                Self::VoidedNull => ErrorTypeDesc::VoidedNull,
                 Self::TupleUnknownElementFromInexact => {
                     ErrorTypeDesc::TupleUnknownElementFromInexact
                 }

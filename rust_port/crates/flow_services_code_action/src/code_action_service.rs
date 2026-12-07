@@ -1122,19 +1122,8 @@ pub fn ast_transforms_of_error(
     loc: Option<Loc>,
     error_message: &ErrorMessage<Loc>,
 ) -> Vec<AstTransformOfError> {
-    let optional_chaining_actions = |error_loc: Loc, reason_desc: &VirtualReasonDesc<Loc>| match (
-        loc_opt_intersects(loc.dupe(), error_loc.dupe()),
-        reason_desc,
-    ) {
-        (
-            true,
-            r @ (VirtualReasonDesc::RVoid
-            | VirtualReasonDesc::RTsVoid
-            | VirtualReasonDesc::RNull
-            | VirtualReasonDesc::RVoidedNull
-            | VirtualReasonDesc::RNullOrVoid),
-        ) => {
-            let desc_str = flow_common::reason::string_of_desc::<Loc>(r);
+    let optional_chaining_actions = |error_loc: Loc, desc_str: &str| {
+        if loc_opt_intersects(loc.dupe(), error_loc.dupe()) {
             let title = format!(
                 "Add optional chaining for object that might be `{}`",
                 desc_str
@@ -1148,8 +1137,9 @@ pub fn ast_transforms_of_error(
                 target_loc: error_loc,
                 confidence: QuickfixConfidence::BestEffort,
             }]
+        } else {
+            vec![]
         }
-        _ => vec![],
     };
     let invariant_subtyping_actions = |lower_loc: Loc,
                                        upper_loc: Loc,
@@ -1446,6 +1436,9 @@ pub fn ast_transforms_of_error(
                     }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleOutOfBoundsAccess(i)) => {
                         format!("undefined (out of bounds tuple access at index {i})")
+                    }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::VoidedNull) => {
+                        "undefined (result of null short-circuiting an optional chain)".to_string()
                     }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleUnknownElementFromInexact) => {
                         "an unknown element of an inexact tuple type".to_string()
@@ -2396,23 +2389,25 @@ pub fn ast_transforms_of_error(
                 deref!(IncompatibleTypeUseData {
                     loc: error_loc,
                     upper_kind: UpperKind::IncompatibleGetPropT(..),
-                    lower_desc: ErrorTypeDesc::ReasonDesc(reason_desc),
+                    lower_desc,
                     ..
                 }),
-            ) => optional_chaining_actions(error_loc, &reason_desc),
-            FriendlyMessageRecipe::IncompatibleTypeUse(
-                deref!(IncompatibleTypeUseData {
-                    loc: error_loc,
-                    upper_kind: UpperKind::IncompatibleGetPropT(..),
-                    lower_desc: ErrorTypeDesc::Normalized(Elt::Type(lower_ty)),
-                    ..
-                }),
-            ) => match lower_ty.as_ref() {
-                Ty::Void | Ty::Undefined => {
-                    optional_chaining_actions(error_loc, &VirtualReasonDesc::RVoid)
-                }
-                Ty::TsVoid => optional_chaining_actions(error_loc, &VirtualReasonDesc::RTsVoid),
-                Ty::Null => optional_chaining_actions(error_loc, &VirtualReasonDesc::RNull),
+            ) => match &lower_desc {
+                ErrorTypeDesc::ReasonDesc(
+                    r @ (VirtualReasonDesc::RVoid
+                    | VirtualReasonDesc::RTsVoid
+                    | VirtualReasonDesc::RNull
+                    | VirtualReasonDesc::RNullOrVoid),
+                ) => optional_chaining_actions(
+                    error_loc,
+                    &flow_common::reason::string_of_desc::<Loc>(r),
+                ),
+                ErrorTypeDesc::Normalized(Elt::Type(lower_ty)) => match lower_ty.as_ref() {
+                    Ty::Void | Ty::Undefined => optional_chaining_actions(error_loc, "undefined"),
+                    Ty::TsVoid => optional_chaining_actions(error_loc, "void"),
+                    Ty::Null => optional_chaining_actions(error_loc, "null"),
+                    _ => vec![],
+                },
                 _ => vec![],
             },
             _ => vec![],

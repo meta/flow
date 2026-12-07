@@ -2931,20 +2931,27 @@ pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
     use flow_typing_type::type_util;
 
     let reason = type_util::reason_of_t(t);
-    let rhs_desc = if let Some(desc) = reason.desc(false)
-        && matches!(
-            t.deref(),
-            TypeInner::DefT(_, def_t)
-                if matches!(
+    let rhs_desc = match t.deref() {
+        TypeInner::DefT(_, def_t)
+            if matches!(
+                def_t.deref(),
+                DefTInner::VoidT(flow_typing_type::type_::VoidSource::VoidedNull)
+            ) =>
+        {
+            TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::VoidedNull)
+        }
+        TypeInner::DefT(_, def_t)
+            if let Some(desc) = reason.desc(false)
+                && matches!(
                     def_t.deref(),
                     DefTInner::NullT
                         | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal)
                         | DefTInner::TsVoidT
-                )
-        ) {
-        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
-    } else {
-        type_or_type_desc_for_error(t)
+                ) =>
+        {
+            TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()))
+        }
+        _ => type_or_type_desc_for_error(t),
     };
     ErrorMessage::EInstanceofRHS(Box::new(EInstanceofRHSData {
         loc: reason.loc().dupe(),
