@@ -260,6 +260,9 @@ pub fn type_to_desc_for_errors<'cx>(
         {
             ErrorTypeDesc::ReactElement(name_opt.dupe())
         }
+        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::UniqueSymbolT(_)) => {
+            ErrorTypeDesc::UniqueSymbol
+        }
         TypeInner::NominalT { nominal_type, .. }
             if Some(&nominal_type.nominal_id)
                 == flow_typing_flow_common::flow_js_utils::builtin_react_renders_exactly_nominal_id(

@@ -2770,7 +2770,7 @@ pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
             TypeInner::DefT(_, def_t)
                 if matches!(
                     def_t.deref(),
-                    DefTInner::MixedT(MixedFlavor::MixedFunction, _) | DefTInner::UniqueSymbolT(_)
+                    DefTInner::MixedT(MixedFlavor::MixedFunction, _)
                 )
         ) {
             return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc.clone()));
@@ -4298,9 +4298,7 @@ pub fn obj_key_mirror<'cx>(
         match key {
             // A symbol-typed key mirrors to its `unique symbol` type, not a string literal.
             Name::Symbol(_) => {
-                let r = reason_op
-                    .dupe()
-                    .update_desc(|_| Some(VirtualReasonDesc::RUniqueSymbol));
+                let r = reason_op.dupe().replace_desc(None);
                 type_of_key_name_with_env(env, key.dupe(), &r)
             }
             Name::Str(key_str) => {
@@ -8316,9 +8314,7 @@ pub fn type_of_key_name_with_env(env: &FlowJsEnv, name: Name, reason: &Reason) -
 
     let str = match &name {
         Name::Symbol(sym) => {
-            let key_reason = reason
-                .dupe()
-                .update_desc(|_| Some(VirtualReasonDesc::RUniqueSymbol));
+            let key_reason = reason.dupe().replace_desc(None);
             return Type::new(TypeInner::DefT(
                 key_reason,
                 DefT::new(DefTInner::UniqueSymbolT(UniqueSymbolTData {

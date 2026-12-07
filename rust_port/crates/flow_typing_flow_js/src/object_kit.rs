@@ -279,7 +279,7 @@ fn compute_name_remap<'cx>(
         };
         // A symbol-typed key remaps as a `unique symbol` type, not a string literal.
         let Name::Str(key_str) = k else {
-            let r = flow_common::reason::mk_reason(VirtualReasonDesc::RUniqueSymbol, key_loc);
+            let r = flow_common::reason::mk_reason(None, key_loc);
             return flow_js_utils::type_of_key_name_with_env(env, k.dupe(), &r);
         };
         let key_str = key_str.dupe();

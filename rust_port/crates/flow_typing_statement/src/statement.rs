@@ -379,10 +379,7 @@ pub mod object_expression_acc {
                                 // `unique symbol` type rather than a placeholder string.
                                 let prop_t = match prop_name {
                                     Name::Symbol(_) => {
-                                        let r = mk_reason(
-                                            VirtualReasonDesc::RUniqueSymbol,
-                                            key_loc.dupe(),
-                                        );
+                                        let r = mk_reason(None, key_loc.dupe());
                                         flow_js_utils::type_of_key_name(prop_name.dupe(), &r)
                                     }
                                     Name::Str(prop_str) => {

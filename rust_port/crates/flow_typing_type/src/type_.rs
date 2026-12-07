@@ -10785,6 +10785,8 @@ pub mod type_or_type_desc {
         RendersNothing,
         /// A React element, printed as "`Name` element" or "React element".
         ReactElement(Option<FlowSmolStr>),
+        /// A `unique symbol` type, printed as "unique symbol".
+        UniqueSymbol,
         Unknown,
     }
 
@@ -10806,6 +10808,7 @@ pub mod type_or_type_desc {
                 Self::UnknownUnspecifiedProperty => ErrorTypeDesc::UnknownUnspecifiedProperty,
                 Self::RendersNothing => ErrorTypeDesc::RendersNothing,
                 Self::ReactElement(name) => ErrorTypeDesc::ReactElement(name),
+                Self::UniqueSymbol => ErrorTypeDesc::UniqueSymbol,
                 Self::Unknown => ErrorTypeDesc::Unknown,
             }
         }
@@ -12399,10 +12402,7 @@ pub mod unique_symbol_t {
 
     fn make(id: ALocId, loc: ALoc, name: Option<FlowSmolStr>, from_annot: bool) -> Type {
         Type::new(TypeInner::DefT(
-            flow_common::reason::mk_reason(
-                flow_common::reason::VirtualReasonDesc::RUniqueSymbol,
-                loc,
-            ),
+            flow_common::reason::mk_reason(None, loc),
             DefT::new(DefTInner::UniqueSymbolT(UniqueSymbolTData {
                 symbol: SymbolID::with_name(id, name),
                 from_annot,

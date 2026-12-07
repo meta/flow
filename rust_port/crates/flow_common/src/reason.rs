@@ -278,7 +278,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RNumber,
     RString,
     RBoolean,
-    RUniqueSymbol,
     RObjectType,
     RFunctionType,
     RThis,
@@ -310,7 +309,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RNumber => RNumber,
             RString => RString,
             RBoolean => RBoolean,
-            RUniqueSymbol => RUniqueSymbol,
             RObjectType => RObjectType,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
@@ -354,7 +352,7 @@ impl<L: Dupe> VirtualReasonDesc<L> {
         use VirtualReasonDesc::*;
 
         match self.unwrap() {
-            Some(RNumber | RString | RUniqueSymbol | RBoolean) => Scalar,
+            Some(RNumber | RString | RBoolean) => Scalar,
 
             _ => Unclassified,
         }
@@ -961,7 +959,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         RNumber => "number".to_string(),
         RString => "string".to_string(),
         RBoolean => "boolean".to_string(),
-        RUniqueSymbol => "unique symbol".to_string(),
 
         // Objects
         RObjectType => "object type".to_string(),

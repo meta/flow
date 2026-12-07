@@ -3968,10 +3968,7 @@ pub fn map_object<'cx>(
         // A symbol-typed key contributes its `unique symbol` type, not a string literal.
         let key_t = match key {
             Name::Symbol(_) => {
-                let r = flow_common::reason::mk_reason(
-                    VirtualReasonDesc::RUniqueSymbol,
-                    key_loc.dupe(),
-                );
+                let r = flow_common::reason::mk_reason(None, key_loc.dupe());
                 flow_js_utils::type_of_key_name_with_env(env, key.dupe(), &r)
             }
             Name::Str(key_str) => {

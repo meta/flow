@@ -1457,6 +1457,9 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(None)) => {
                         "React element".to_string()
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UniqueSymbol) => {
+                        "unique symbol".to_string()
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Normalized(Elt::Type(ty)))
                         if matches!(ty.as_ref(), Ty::Obj(_)) =>
                     {

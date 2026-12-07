@@ -360,6 +360,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 | ErrorTypeDesc::VoidedNull
                 | ErrorTypeDesc::NullOrVoid,
             ) => TypeCategory::Nullish,
+            TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UniqueSymbol) => TypeCategory::Scalar,
             TypeOrTypeDescT::TypeDesc(
                 ErrorTypeDesc::Normalized(Elt::Decl(_))
                 | ErrorTypeDesc::ReasonDesc(_)
@@ -942,6 +943,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
         | ErrorTypeDesc::ReactElement(_)
+        | ErrorTypeDesc::UniqueSymbol
         | ErrorTypeDesc::Normalized(Elt::Decl(_))
         | ErrorTypeDesc::Unknown => desc.clone(),
     }
@@ -4431,6 +4433,9 @@ where
             ErrorTypeDesc::ReactElement(None) => {
                 friendly::hardcoded_string_desc_ref("React element", loc_of_aloc(loc))
             }
+            ErrorTypeDesc::UniqueSymbol => {
+                friendly::hardcoded_string_desc_ref("unique symbol", loc_of_aloc(loc))
+            }
             ErrorTypeDesc::Unknown => friendly::hardcoded_string_desc_ref("`?`", loc_of_aloc(loc)),
         }
     };
@@ -4448,7 +4453,8 @@ where
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
-        | ErrorTypeDesc::ReactElement(_) => {
+        | ErrorTypeDesc::ReactElement(_)
+        | ErrorTypeDesc::UniqueSymbol => {
             friendly::hardcoded_string_desc_ref("this type", loc_of_aloc(&type_.loc))
         }
         desc => ref_of_type_desc(&type_.loc, desc),
@@ -4511,6 +4517,9 @@ where
         ),
         ErrorTypeDesc::ReactElement(None) => {
             friendly::MessageFeature::Inline(friendly::message_inlines_of_string("React element"))
+        }
+        ErrorTypeDesc::UniqueSymbol => {
+            friendly::MessageFeature::Inline(friendly::message_inlines_of_string("unique symbol"))
         }
         ErrorTypeDesc::Unknown => code("?"),
     };
