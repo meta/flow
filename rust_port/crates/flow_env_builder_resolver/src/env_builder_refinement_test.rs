@@ -9849,7 +9849,7 @@ function f(this: number) {
         result,
         r#"[
   (3, 2) to (3, 6) => {
-    (2, 11) to (2, 23): (this)
+    (2, 11) to (2, 23): ()
   }]"#
     );
 }

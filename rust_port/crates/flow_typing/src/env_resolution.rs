@@ -3630,8 +3630,7 @@ fn resolve_component_type_params<'cx>(
             }
             Def::Class(_) => {
                 let name = SubstName::name(FlowSmolStr::new("this"));
-                let tp_reason =
-                    reason::mk_annot_reason(reason::VirtualReasonDesc::RThis, loc.dupe());
+                let tp_reason = reason::mk_annot_reason(None, loc.dupe());
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),
@@ -3649,8 +3648,7 @@ fn resolve_component_type_params<'cx>(
             }
             Def::Record(_) => {
                 let name = SubstName::name(FlowSmolStr::new("this"));
-                let tp_reason =
-                    reason::mk_annot_reason(reason::VirtualReasonDesc::RThis, loc.dupe());
+                let tp_reason = reason::mk_annot_reason(None, loc.dupe());
                 let tp = type_::TypeParam::new(type_::TypeParamInner {
                     reason: tp_reason.dupe(),
                     name: name.dupe(),

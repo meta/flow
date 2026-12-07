@@ -2547,7 +2547,7 @@ impl<'a> DefFinder<'a> {
         ) {
             self.add_binding(
                 EnvKey::new(DefLocType::FunctionThisLoc, function_loc.dupe()),
-                mk_reason(VirtualReasonDesc::RThis, function_loc.dupe()),
+                mk_reason(None, function_loc.dupe()),
                 Def::MissingThisAnnot,
             );
         }
@@ -2643,7 +2643,7 @@ impl<'a> DefFinder<'a> {
             ) {
                 this.add_binding(
                     EnvKey::new(DefLocType::FunctionThisLoc, loc.dupe()),
-                    mk_reason(VirtualReasonDesc::RThis, loc.dupe()),
+                    mk_reason(None, loc.dupe()),
                     Def::MissingThisAnnot,
                 );
             }
@@ -6130,7 +6130,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 
         self.add_ordinary_binding_with_kind(
             loc.dupe(),
-            mk_reason(VirtualReasonDesc::RThis, loc.dupe()),
+            mk_reason(None, loc.dupe()),
             DefinitionReferenceKind::This,
             Def::Binding(Box::new(Binding::Root(Root::Annotation(Box::new(
                 AnnotationData {

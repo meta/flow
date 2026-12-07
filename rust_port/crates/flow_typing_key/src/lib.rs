@@ -84,8 +84,7 @@ impl Key {
         let Key(base, projs) = self;
         match (base, projs.as_slice()) {
             (Base::OrdinaryIdentifier(name), []) => Some(RIdentifier(name.dupe())),
-            (Base::This, []) => Some(RThis),
-            (Base::Super, []) => None,
+            (Base::This | Base::Super, []) => None,
             (_, projs) => Some(match projs.last().unwrap() {
                 Proj::Prop(x) => RProperty(Some(Name::new(x.dupe()))),
                 Proj::PrivateField(x) => RProperty(Some(Name::new(format!("#{x}")))),

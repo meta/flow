@@ -259,7 +259,6 @@ impl fmt::Display for Name {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    RThis,
     RThisType,
     REnum { name: Option<FlowSmolStr> },
     RRecordType(FlowSmolStr),
@@ -284,7 +283,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
             REnum { name } => REnum { name: name.dupe() },
-            RThis => RThis,
             RThisType => RThisType,
             RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
@@ -905,7 +903,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
         },
 
         // This and types
-        RThis => "this".to_string(),
         RThisType => "`this` type".to_string(),
 
         // Records

@@ -101,7 +101,7 @@ fn check_type_guard_consistency<'cx>(
     };
     let (name_loc, name) = tg_param;
     let param_reason = if name.as_str() == "this" {
-        mk_reason(RThis, param_loc.dupe())
+        mk_reason(None, param_loc.dupe())
     } else {
         mk_reason(RIdentifier(name.dupe()), param_loc.dupe())
     };
@@ -233,7 +233,7 @@ fn check_assertion_consistency<'cx>(
     let (name_loc, name) = tg_param;
     let is_this = name.as_str() == "this";
     let param_reason = if is_this {
-        mk_reason(RThis, param_loc.dupe())
+        mk_reason(None, param_loc.dupe())
     } else {
         mk_reason(RIdentifier(name.dupe()), param_loc.dupe())
     };
@@ -403,11 +403,7 @@ pub fn check_type_guard<'cx>(
     if !inferred {
         let (name_loc, name) = param_name;
         let is_this_guard = name.as_str() == "this";
-        let tg_reason = if is_this_guard {
-            mk_reason(RThis, name_loc.dupe())
-        } else {
-            mk_reason(None, name_loc.dupe())
-        };
+        let tg_reason = mk_reason(None, name_loc.dupe());
         let check_consistency = |cx: &mut Context<'cx>, binding_loc: &ALoc| match (kind, type_guard)
         {
             _ if cx.type_strictness_kind().is_typescript_loose() => Ok(()),

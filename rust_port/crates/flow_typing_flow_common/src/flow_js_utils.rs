@@ -2845,7 +2845,6 @@ pub fn type_guard_reference_for_error(type_guard: &TypeGuard) -> TypeGuardRefere
         Some(VirtualReasonDesc::RIdentifier(name)) => {
             TypeGuardReferenceKind::Parameter(Some(name.dupe()))
         }
-        Some(VirtualReasonDesc::RThis) => TypeGuardReferenceKind::This,
         _ => TypeGuardReferenceKind::TypeGuard,
     };
     TypeGuardReferenceData {

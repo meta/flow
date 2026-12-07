@@ -3162,8 +3162,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     })
                 }
                 BindingsKind::ThisAnnot => {
-                    let desc = VirtualReasonDesc::RThis;
-                    let reason = VirtualReason::new(desc, loc.dupe());
+                    let reason = VirtualReason::new(None, loc.dupe());
                     self.env_state.write_entries.insert(
                         EnvKey::new(DefLocType::OrdinaryNameLoc, loc.dupe()),
                         EnvEntry::AssigningWrite(reason.dupe()),
@@ -3314,8 +3313,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     let (initial_val, havoc, writes_by_closure_provider_val) = if name.as_str()
                         == "this"
                     {
-                        let desc = VirtualReasonDesc::RThis;
-                        let reason = VirtualReason::new(desc, loc.dupe());
+                        let reason = VirtualReason::new(None, loc.dupe());
                         let v = match this_super_binding_env {
                             ThisSuperBindingEnv::FunctionEnv => {
                                 ssa_val::function_this(&mut *self.cache.borrow_mut(), reason.dupe())
@@ -6539,7 +6537,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         id: Option<&flow_parser::ast::Identifier<ALoc, ALoc>>,
     ) -> Result<(), AbruptCompletion> {
         use flow_common::reason::VirtualReason;
-        use flow_common::reason::VirtualReasonDesc;
 
         if let Some(id) = id {
             self.function_identifier(id)?;
@@ -6562,7 +6559,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             function_write_loc.dupe(),
         );
         if self.is_assigning_write(&function_write_key) && !has_this_annot {
-            let reason = VirtualReason::new(VirtualReasonDesc::RThis, fun_loc.dupe());
+            let reason = VirtualReason::new(None, fun_loc.dupe());
             self.env_state.write_entries.insert(
                 env_api::EnvKey::new(env_api::DefLocType::FunctionThisLoc, fun_loc),
                 env_api::EnvEntry::AssigningWrite(reason),
@@ -6849,10 +6846,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                     let this_loc = this_param.loc.dupe();
                                     r2.env_state.write_entries.insert(
                                         env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, this_loc.dupe()),
-                                        env_api::EnvEntry::AssigningWrite(flow_common::reason::VirtualReason::new(
-                                            flow_common::reason::VirtualReasonDesc::RThis,
-                                            this_loc.dupe(),
-                                        )),
+                                        env_api::EnvEntry::AssigningWrite(
+                                            flow_common::reason::VirtualReason::new(
+                                                None,
+                                                this_loc.dupe(),
+                                            ),
+                                        ),
                                     );
                                     bindings.add(flow_analysis::bindings::Entry {
                                         loc: this_loc,
@@ -6998,10 +6997,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         };
         if self.is_assigning_write(&env_api::EnvKey::ordinary(class_write_loc.dupe())) {
             let self_write = EnvEntry::AssigningWrite(class_self_reason);
-            let this_write = EnvEntry::AssigningWrite(VirtualReason::new(
-                VirtualReasonDesc::RThis,
-                class_loc.dupe(),
-            ));
+            let this_write = EnvEntry::AssigningWrite(VirtualReason::new(None, class_loc.dupe()));
             let super_write = EnvEntry::AssigningWrite(VirtualReason::new(None, class_loc.dupe()));
 
             self.env_state.write_entries.insert(
@@ -12247,10 +12243,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             VirtualReason::new(VirtualReasonDesc::RType(name.dupe()), name_loc.dupe());
         if self.is_assigning_write(&env_api::EnvKey::ordinary(name_loc.dupe())) {
             let self_write = env_api::EnvEntry::AssigningWrite(record_self_reason);
-            let this_write = env_api::EnvEntry::AssigningWrite(VirtualReason::new(
-                VirtualReasonDesc::RThis,
-                loc.dupe(),
-            ));
+            let this_write =
+                env_api::EnvEntry::AssigningWrite(VirtualReason::new(None, loc.dupe()));
             let super_write =
                 env_api::EnvEntry::AssigningWrite(VirtualReason::new(None, loc.dupe()));
 
