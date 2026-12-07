@@ -2526,7 +2526,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
 pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
     use dupe::OptionDupedExt;
     use flow_common::reason::mk_reason;
-    use flow_typing_type::type_::AssignVarDefaultData;
     use flow_typing_type::type_::AssignVarInit;
     use flow_typing_type::type_::AssignVarTarget;
     use flow_typing_type::type_::InitFieldData;
@@ -2535,16 +2534,30 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
     use flow_typing_type::type_::TypeApplicationTarget;
     use flow_typing_type::type_::TypeofApplicationData;
     use flow_typing_type::type_::ValueReference;
+    use flow_typing_type::type_::ValueTypeReferenceData;
     use flow_typing_type::type_::root_of_use_op;
 
     let reason = match root_of_use_op(use_op) {
         RootUseOp::FunReturnStatement { value }
         | RootUseOp::GeneratorYield { value }
-        | RootUseOp::ObjectSpread { op: value } => match value {
+        | RootUseOp::ObjectSpread { op: value }
+        | RootUseOp::ReactGetIntrinsic { literal: value } => match value {
             ValueReference::Expression(expression) => {
                 return Some(mk_reason(None, expression.loc.dupe()));
             }
             ValueReference::Reason(reason) => Some(reason),
+            ValueReference::Type(
+                deref!(ValueTypeReferenceData {
+                    type_desc: TypeOrTypeDescT::Type(t),
+                    ..
+                }),
+            ) => Some(reason_of_t(t)),
+            ValueReference::Type(
+                deref!(ValueTypeReferenceData {
+                    type_desc: TypeOrTypeDescT::TypeDesc(_),
+                    ..
+                }),
+            ) => None,
         },
         RootUseOp::ObjectAddComputedProperty { op }
         | RootUseOp::ObjectRest { op }
@@ -2553,7 +2566,6 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         | RootUseOp::GetExport(op)
         | RootUseOp::GetProperty(op)
         | RootUseOp::InitField(deref!(InitFieldData { op, .. }))
-        | RootUseOp::ReactGetIntrinsic { literal: op }
         | RootUseOp::TypeApplication {
             type_:
                 TypeApplicationTarget::Reason(op)
@@ -2572,15 +2584,15 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
                     return Some(mk_reason(None, expression.loc.dupe()));
                 }
                 AssignVarInit::Reason(reason) => Some(reason),
-                AssignVarInit::Default(
-                    deref!(AssignVarDefaultData {
-                        default: TypeOrTypeDescT::Type(t),
+                AssignVarInit::Type(
+                    deref!(ValueTypeReferenceData {
+                        type_desc: TypeOrTypeDescT::Type(t),
                         ..
                     }),
                 ) => Some(reason_of_t(t)),
-                AssignVarInit::Default(
-                    deref!(AssignVarDefaultData {
-                        default: TypeOrTypeDescT::TypeDesc(_),
+                AssignVarInit::Type(
+                    deref!(ValueTypeReferenceData {
+                        type_desc: TypeOrTypeDescT::TypeDesc(_),
                         ..
                     }),
                 ) => None,
@@ -2615,7 +2627,7 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::ClassOwnProtoCheck(_) => None,
         RootUseOp::MakeReadOnly { .. } => None,
         RootUseOp::ClassMethodDefinition(data) => Some(&data.name),
-        RootUseOp::Coercion { target, .. } => Some(target),
+        RootUseOp::Coercion(data) => return Some(mk_reason(None, data.target.dupe())),
         RootUseOp::ConformToCommonInterface(_) => None,
         RootUseOp::MergedDeclaration(deref!(MergedDeclarationData { current_decl, .. })) => {
             Some(current_decl)

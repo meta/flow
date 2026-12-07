@@ -1649,7 +1649,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- invalid.js:6:22
 
-Cannot return boolean because `boolean` [1] is incompatible with `void` [2]. [incompatible-type]
+Cannot return `boolean` because `boolean` [1] is incompatible with `void` [2]. [incompatible-type]
 
    invalid.js:6:22
    6|   constructor(x: A): x is C { // error no type guard on constructor

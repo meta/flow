@@ -183,11 +183,18 @@ fn get_intrinsic_props<'cx>(
         literal: if let TypeInner::DefT(_, def_t) = component.deref()
             && let DefTInner::SingletonStrT { value: name, .. } = def_t.deref()
         {
-            reason
-                .dupe()
-                .replace_desc(VirtualReasonDesc::RIdentifier(name.dupe()))
+            flow_typing_type::type_::ValueReference::Reason(
+                reason
+                    .dupe()
+                    .replace_desc(VirtualReasonDesc::RIdentifier(name.dupe())),
+            )
         } else {
-            reason.dupe()
+            flow_typing_type::type_::ValueReference::Type(Box::new(
+                flow_typing_type::type_::ValueTypeReferenceData {
+                    loc: reason.loc().dupe(),
+                    type_desc: flow_js_utils::type_or_type_desc_for_error(component),
+                },
+            ))
         },
     }));
     if let TypeInner::DefT(_, def_t) = component.deref()

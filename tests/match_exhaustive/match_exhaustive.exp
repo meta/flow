@@ -1352,41 +1352,41 @@ References:
 
 Error -------------------------------------------------------------------------------------------- inexhaustible.js:41:3
 
-`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `_` to match `bigint` [1],
-`number` [2], and `string` [3]. [match-not-exhaustive]
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `_` to match `number` [1],
+`string` [2], and `bigint` [3]. [match-not-exhaustive]
 
    inexhaustible.js:41:3
    41|   match (x) { // ERROR: wildcard needed
          ^^^^^
 
 References:
-   inexhaustible.js:35:38
-   35|   declare const x: number | string | bigint;
-                                            ^^^^^^ [1]
    inexhaustible.js:35:20
    35|   declare const x: number | string | bigint;
-                          ^^^^^^ [2]
+                          ^^^^^^ [1]
    inexhaustible.js:35:29
    35|   declare const x: number | string | bigint;
-                                   ^^^^^^ [3]
+                                   ^^^^^^ [2]
+   inexhaustible.js:35:38
+   35|   declare const x: number | string | bigint;
+                                            ^^^^^^ [3]
 
 
 Error -------------------------------------------------------------------------------------------- inexhaustible.js:53:3
 
-`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `_` to match `bigint` [1],
-`symbol` [2], and 2 others. [match-not-exhaustive]
+`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `_` to match `number` [1],
+`string` [2], and 2 others. [match-not-exhaustive]
 
    inexhaustible.js:53:3
    53|   match (x) { // ERROR: wildcard needed
          ^^^^^
 
 References:
-   inexhaustible.js:47:38
+   inexhaustible.js:47:20
    47|   declare const x: number | string | bigint | symbol;
-                                            ^^^^^^ [1]
-   inexhaustible.js:47:47
+                          ^^^^^^ [1]
+   inexhaustible.js:47:29
    47|   declare const x: number | string | bigint | symbol;
-                                                     ^^^^^^ [2]
+                                   ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- inexhaustible.js:75:5

@@ -29,7 +29,6 @@ use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 use flow_typing_type::type_::ArrayElementCompatibilityData;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
-use flow_typing_type::type_::AssignVarDefaultData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::AssignVarTarget;
 use flow_typing_type::type_::ClassExtendsCheckData;
@@ -74,6 +73,7 @@ use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionRepresentativeData;
 use flow_typing_type::type_::ValueReference;
+use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -895,6 +895,9 @@ fn callee_desc_of_reference<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             CalleeDesc::Expression(expression.kind.dupe()),
         ),
         ValueReference::Reason(reason) => (&reason.loc, CalleeDesc::Reason(reason.desc.clone())),
+        ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
+            (loc, CalleeDesc::Type(printed_type_desc(type_desc)))
+        }
     }
 }
 
@@ -908,6 +911,9 @@ fn value_desc_of_reference<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             ValueDesc::Expression(expression.kind.dupe()),
         ),
         ValueReference::Reason(reason) => (&reason.loc, ValueDesc::Reason(reason.desc.clone())),
+        ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
+            (loc, ValueDesc::Type(printed_type_desc(type_desc)))
+        }
     }
 }
 
@@ -1697,12 +1703,12 @@ where
                                     AssignVarInit::Reason(reason) => {
                                         (&reason.loc, ValueDesc::Reason(reason.desc.clone()))
                                     }
-                                    AssignVarInit::Default(
-                                        deref!(AssignVarDefaultData {
-                                            loc: default_loc,
-                                            default,
+                                    AssignVarInit::Type(
+                                        deref!(ValueTypeReferenceData {
+                                            loc: init_loc,
+                                            type_desc,
                                         }),
-                                    ) => (default_loc, ValueDesc::Type(printed_type_desc(default))),
+                                    ) => (init_loc, ValueDesc::Type(printed_type_desc(type_desc))),
                                 };
                                 root_at_loc(
                                     loc,
@@ -1859,13 +1865,12 @@ where
                                 ),
                             },
 
-                            VirtualRootUseOp::Coercion { from, target } => root_at_loc(
+                            VirtualRootUseOp::Coercion(data) => root_at_loc(
                                 loc,
                                 frames,
-                                loc_of_aloc(&from.loc),
+                                loc_of_aloc(&data.from.loc),
                                 RootMessage::RootCannotCoerce {
-                                    from: from.kind.dupe(),
-                                    target: target.desc.clone(),
+                                    from: data.from.kind.dupe(),
                                 },
                                 custom_error_message,
                             ),
@@ -2110,9 +2115,9 @@ where
                                 (
                                     Some((
                                         root_loc,
-                                        RootMessage::RootCannotCreateElement(
+                                        RootMessage::RootCannotCreateElement(ValueDesc::Reason(
                                             component.desc.clone(),
-                                        ),
+                                        )),
                                     )),
                                     custom_error_message,
                                     final_loc,
@@ -2121,13 +2126,16 @@ where
                                 )
                             }
 
-                            VirtualRootUseOp::ReactGetIntrinsic { literal } => root(
-                                loc,
-                                frames,
-                                literal,
-                                RootMessage::RootCannotCreateElement(literal.desc.clone()),
-                                custom_error_message,
-                            ),
+                            VirtualRootUseOp::ReactGetIntrinsic { literal } => {
+                                let (literal_loc, literal) = value_desc_of_reference(literal);
+                                root_at_loc(
+                                    loc,
+                                    frames,
+                                    loc_of_aloc(literal_loc),
+                                    RootMessage::RootCannotCreateElement(literal),
+                                    custom_error_message,
+                                )
+                            }
 
                             VirtualRootUseOp::RecordCreate(
                                 deref!(RecordCreateData {
@@ -2527,9 +2535,9 @@ where
                                 (
                                     Some((
                                         root_loc,
-                                        RootMessage::RootCannotCreateElement(
+                                        RootMessage::RootCannotCreateElement(ValueDesc::Reason(
                                             component.desc.clone(),
-                                        ),
+                                        )),
                                     )),
                                     custom_error_message,
                                     final_loc,
@@ -4541,6 +4549,7 @@ where
         CalleeDesc::Method(name) => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string(&format!("method `{name}`")),
         ),
+        CalleeDesc::Type(desc) => desc_of_type_desc(desc),
     };
 
     let desc_of_value_as_type_reference =
@@ -5525,13 +5534,12 @@ where
                         hardcoded_string_desc_ref("switch discriminant", discriminant_loc),
                     ]),
                 ),
-                RootMessage::RootCannotCoerce { from, target } => (
+                RootMessage::RootCannotCoerce { from } => (
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot coerce "),
                         desc_of_expression(from),
-                        text(" to "),
-                        friendly::desc_of_reason_desc(target.as_ref()),
+                        text(" to string"),
                     ]),
                 ),
                 RootMessage::RootCannotConformToCommonInterface {
@@ -5575,7 +5583,7 @@ where
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot create "),
-                        friendly::desc_of_reason_desc(component.as_ref()),
+                        desc_of_value_desc(component),
                         text(" element"),
                     ]),
                 ),

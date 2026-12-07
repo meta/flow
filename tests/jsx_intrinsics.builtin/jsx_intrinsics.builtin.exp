@@ -31,7 +31,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- strings.js:13:2
 
-Cannot create string element because an index signature declaring the expected key / value type is missing in
+Cannot create `string` element because an index signature declaring the expected key / value type is missing in
 `JSX.IntrinsicElements` [1]. [prop-missing]
 
    strings.js:13:2

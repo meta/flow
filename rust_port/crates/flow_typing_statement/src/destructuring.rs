@@ -34,7 +34,6 @@ use flow_typing_errors::intermediate_error_types::UnsupportedSyntax;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js::flow_js;
 use flow_typing_type::type_;
-use flow_typing_type::type_::AssignVarDefaultData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::AssignVarTarget;
 use flow_typing_type::type_::DefT;
@@ -44,6 +43,7 @@ use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_util;
 use flow_typing_utils::abnormal::CheckExprError;
@@ -105,7 +105,7 @@ fn array_element<'a>(
     let init = &acc.init;
     let default_val = &acc.default;
     let key = Type::new(TypeInner::DefT(
-        mk_reason(VirtualReasonDesc::RNumber, loc.dupe()),
+        mk_reason(None, loc.dupe()),
         DefT::new(DefTInner::SingletonNumT {
             from_annot: false,
             value: NumberLiteral(i as f64, FlowSmolStr::new(i.to_string())),
@@ -394,9 +394,9 @@ fn identifier<'a>(
     );
     let init = match (default_val, &acc.init) {
         (Some(default::Default::Expr(t)), _) => {
-            AssignVarInit::Default(Box::new(AssignVarDefaultData {
+            AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                 loc: type_util::loc_of_t(t).dupe(),
-                default: flow_js_utils::type_or_type_desc_for_error(t),
+                type_desc: flow_js_utils::type_or_type_desc_for_error(t),
             }))
         }
         (_, Some(init)) => {

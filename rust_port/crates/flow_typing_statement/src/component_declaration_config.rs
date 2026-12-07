@@ -19,11 +19,11 @@ use flow_typing_loc_env::component_sig_types::declaration_param_config::ParamAst
 use flow_typing_loc_env::component_sig_types::declaration_param_config::Pattern;
 use flow_typing_loc_env::component_sig_types::declaration_param_config::Rest;
 use flow_typing_loc_env::component_sig_types::declaration_param_config::RestAst;
-use flow_typing_type::type_::AssignVarDefaultData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::AssignVarTarget;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_util;
 use flow_typing_utils::abnormal::CheckExprError;
 use flow_typing_utils::type_env;
@@ -88,9 +88,9 @@ fn flow_default<'a>(
     let use_op = UseOp::Op(std::sync::Arc::new(
         flow_typing_type::type_::RootUseOp::AssignVar {
             var: Some(Box::new(target)),
-            init: AssignVarInit::Default(Box::new(AssignVarDefaultData {
+            init: AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                 loc: type_util::loc_of_t(default_t).dupe(),
-                default: flow_js_utils::type_or_type_desc_for_error(default_t),
+                type_desc: flow_js_utils::type_or_type_desc_for_error(default_t),
             })),
         },
     ));

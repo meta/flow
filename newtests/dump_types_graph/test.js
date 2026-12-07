@@ -388,7 +388,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "NumGeneral"
                 },
                 "kind": "Def",
-                "reason": "shared.js:1:10-15: number"
+                "reason": "shared.js:1:10-15"
               },
               "2": {
                 "def": {
@@ -1172,7 +1172,7 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "StrGeneral"
                 },
                 "kind": "Def",
-                "reason": "calls.js:2:15: string"
+                "reason": "calls.js:2:15"
               }
             },
             "schema": {

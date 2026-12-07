@@ -12734,7 +12734,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- refinements.js:51:10
 
-Cannot assign string to `x` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+Cannot assign `string` to `x` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
 All writes to `x` must be compatible with the type of its initializer [3]. Add an annotation to `x` [3] if a different
 type is desired.

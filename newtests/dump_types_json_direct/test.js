@@ -40,7 +40,7 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
               "path": "main.js",
               "reasons": [],
               "start": 1,
-              "type": "{\\"expression_type\\":{\\"def\\":{\\"kind\\":\\"NumGeneral\\"},\\"kind\\":\\"Def\\",\\"reason\\":\\"main.js:1:1: number\\"}}"
+              "type": "{\\"expression_type\\":{\\"def\\":{\\"kind\\":\\"NumGeneral\\"},\\"kind\\":\\"Def\\",\\"reason\\":\\"main.js:1:1\\"}}"
             }
           ]
         `,
@@ -90,7 +90,7 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
                       "kind": "NumGeneral"
                     },
                     "kind": "Def",
-                    "reason": "main.js:1:1: number"
+                    "reason": "main.js:1:1"
                   }
                 }
               }
@@ -140,7 +140,7 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
                 "path": "main.js",
                 "reasons": [],
                 "start": 1,
-                "type": "{\\"expression_type\\":{\\"def\\":{\\"kind\\":\\"NumGeneral\\"},\\"kind\\":\\"Def\\",\\"reason\\":\\"main.js:1:1: number\\"}}"
+                "type": "{\\"expression_type\\":{\\"def\\":{\\"kind\\":\\"NumGeneral\\"},\\"kind\\":\\"Def\\",\\"reason\\":\\"main.js:1:1\\"}}"
               }
             ]
           }
@@ -194,7 +194,7 @@ module.exports = (suite(({addFile, flowCmd, labels}) => [
                   "kind": "NumGeneral"
                 },
                 "kind": "Def",
-                "reason": "main.js:1:1: number"
+                "reason": "main.js:1:1"
               }
             },
             "schema": {

@@ -11588,7 +11588,7 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&key, t_out.as_ref()))?;
         }
         (TemplateLiteralT { reason, quasis, .. }, _) => {
-            let reason = reason.dupe().replace_desc(VirtualReasonDesc::RString);
+            let reason = reason.dupe().replace_desc(None);
             let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
                 Literal::Truthy
             } else {

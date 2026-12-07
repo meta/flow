@@ -931,7 +931,7 @@ pub(super) fn handle_bounded<'cx>(
         UseTInner::UseT(use_op, t)
             if matches!(
                 use_op,
-                VirtualUseOp::Op(root) if matches!(&**root, RootUseOp::Coercion { .. })
+                VirtualUseOp::Op(root) if matches!(&**root, RootUseOp::Coercion(_))
             ) && matches!(
                 t.deref(),
                 TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. })
@@ -1626,7 +1626,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                         *local
                     }
                     VirtualRootUseOp::AssignVar { .. }
-                    | VirtualRootUseOp::Coercion { .. }
+                    | VirtualRootUseOp::Coercion(_)
                     | VirtualRootUseOp::DeleteVar { .. }
                     | VirtualRootUseOp::DeleteProperty { .. }
                     | VirtualRootUseOp::FunImplicitReturn(..)

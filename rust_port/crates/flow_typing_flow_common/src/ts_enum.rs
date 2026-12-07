@@ -14,7 +14,6 @@ use flow_common::flow_symbol::Symbol;
 use flow_common::js_number;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_annot_reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -75,7 +74,7 @@ pub fn ts_enum_member_type(loc: ALoc, value: &TsEnumMemberValue) -> Type {
             }),
         )),
         TsEnumMemberValue::TSEnumMemberComputed => Type::new(TypeInner::DefT(
-            mk_annot_reason(VirtualReasonDesc::RNumber, loc),
+            mk_annot_reason(None, loc),
             DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
         )),
     }
@@ -125,7 +124,7 @@ pub fn mk_ts_enum_namespace_type<'cx>(
             TsEnumMemberValue::TSEnumMemberNumber(v, _) => {
                 let key = Name::new(FlowSmolStr::from(js_number::ecma_string_of_float(*v)));
                 let str_t = Type::new(TypeInner::DefT(
-                    mk_reason(VirtualReasonDesc::RString, loc.dupe()),
+                    mk_reason(None, loc.dupe()),
                     DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
                 ));
                 values_map.insert(key, mk_named_symbol(loc.dupe(), str_t));

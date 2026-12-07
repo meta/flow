@@ -1484,7 +1484,7 @@ fn string_literal_value<'a>(
     Ok(
         if type_inference_hooks_js::dispatch_literal_hook(loc.dupe()) {
             let lazy_hint = type_env::get_hint(cx, loc.dupe());
-            let reason = mk_reason(VirtualReasonDesc::RString, loc.dupe());
+            let reason = mk_reason(None, loc.dupe());
             let hint = (lazy_hint.1)(cx, false, true, None, reason)?;
             type_hint::with_hint(|t| t, || empty_t::at(loc.dupe()), hint)
         } else if as_const || frozen == FrozenKind::FrozenProp {
@@ -1508,7 +1508,7 @@ fn string_literal_value<'a>(
                 ))
             };
             let general = |_: &mut Context<'_>| {
-                let reason = mk_annot_reason(VirtualReasonDesc::RString, loc.dupe());
+                let reason = mk_annot_reason(None, loc.dupe());
                 Type::new(TypeInner::DefT(
                     reason,
                     DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -1561,7 +1561,7 @@ fn boolean_literal_inner<'a>(
             ))
         };
         let general = |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(VirtualReasonDesc::RBoolean, loc.dupe());
+            let reason = mk_annot_reason(None, loc.dupe());
             Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::BoolGeneralT)))
         };
         natural_inference::adjust_precision(cx, syntactic_flags, precise, general, &loc)
@@ -1609,7 +1609,7 @@ fn number_literal_inner<'a>(
         };
         let loc_c2 = loc.dupe();
         let general = move |_: &mut Context<'_>| {
-            let reason = mk_annot_reason(VirtualReasonDesc::RNumber, loc_c2.dupe());
+            let reason = mk_annot_reason(None, loc_c2.dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
@@ -3132,7 +3132,10 @@ fn statement_<'a>(
                             VirtualReasonDesc::RIdentifier(name_str.dupe()),
                             pat_loc.dupe(),
                         )))),
-                        init: type_::AssignVarInit::Reason(reason_of_t(&t).dupe()),
+                        init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
+                            loc: loc_of_t(&t).dupe(),
+                            type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
+                        })),
                     }));
                     type_env::set_var(cx, &use_op, name_str, &t, pat_loc.dupe())?;
                     (
@@ -3273,7 +3276,10 @@ fn statement_<'a>(
                             VirtualReasonDesc::RIdentifier(name_str.dupe()),
                             pat_loc.dupe(),
                         )))),
-                        init: type_::AssignVarInit::Reason(reason_of_t(&elem_t).dupe()),
+                        init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
+                            loc: loc_of_t(&elem_t).dupe(),
+                            type_desc: flow_js_utils::type_or_type_desc_for_error(&elem_t),
+                        })),
                     }));
                     type_env::set_var(cx, &use_op, name_str, &elem_t, pat_loc.dupe())?;
                     (
@@ -6185,7 +6191,10 @@ fn variable<'a>(
         (_, None, Some(f)) => {
             let ploc = id.loc().dupe();
             let t = f(ploc);
-            let init = type_::AssignVarInit::Reason(reason_of_t(&t).dupe());
+            let init = type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
+                loc: loc_of_t(&t).dupe(),
+                type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
+            }));
             (Some((t, init)), None)
         }
         (_, None, None) => {
@@ -8091,10 +8100,12 @@ fn expression_<'a>(
                                         )
                                 );
                                 if !is_numeric {
-                                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Coercion {
-                                        from: Box::new(mk_expression_reference(expr)),
-                                        target: reason_of_t(&t_out).dupe(),
-                                    }));
+                                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Coercion(
+                                        Box::new(type_::CoercionData {
+                                            from: mk_expression_reference(expr),
+                                            target: loc_of_t(&t_out).dupe(),
+                                        }),
+                                    )));
                                     flow_js::flow_non_speculating(
                                         cx,
                                         (ct, &UseT::new(UseTInner::UseT(use_op, t_out.dupe()))),
@@ -11180,7 +11191,10 @@ fn update<'a>(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     id_loc.dupe(),
                 )))),
-                init: type_::AssignVarInit::Reason(reason_of_t(&result_t).dupe()),
+                init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
+                    loc: loc_of_t(&result_t).dupe(),
+                    type_desc: flow_js_utils::type_or_type_desc_for_error(&result_t),
+                })),
             }));
             type_env::set_var(cx, &use_op, name, &result_t, id_loc)?;
             arg_ast
@@ -13397,7 +13411,7 @@ pub fn jsx_mk_props<'a>(
             }
             // <element name />
             None => {
-                let reason = mk_reason(VirtualReasonDesc::RBoolean, attr_loc.dupe());
+                let reason = mk_reason(None, attr_loc.dupe());
                 Ok((
                     Type::new(TypeInner::DefT(
                         reason,
@@ -20460,7 +20474,10 @@ pub fn mk_func_sig<'a>(
         (_, func::Kind::Ctor) => {
             let return_type = type_t_of_annotated_or_inferred(&return_t);
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunReturnStatement {
-                value: type_::ValueReference::Reason(reason_of_t(return_type).dupe()),
+                value: type_::ValueReference::Type(Box::new(type_::ValueTypeReferenceData {
+                    loc: loc_of_t(return_type).dupe(),
+                    type_desc: flow_js_utils::type_or_type_desc_for_error(return_type),
+                })),
             }));
             let void_reason = mk_reason(None, ret_loc.dupe());
             let void_t = type_::ts_void::make(void_reason);
@@ -21565,7 +21582,7 @@ pub fn mk_enum<'a>(
     let enum_id = cx.make_aloc_id(&name_loc);
     let representation_t = match result.rep {
         Some(enum_validate::EnumRep::BoolRep(lit)) => {
-            let reason = mk_reason(VirtualReasonDesc::RBoolean, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             let boolt = match lit {
                 Some(b) => DefTInner::SingletonBoolT {
                     value: b,
@@ -21576,7 +21593,7 @@ pub fn mk_enum<'a>(
             Type::new(TypeInner::DefT(reason, DefT::new(boolt)))
         }
         Some(enum_validate::EnumRep::NumberRep { truthy }) => {
-            let reason = mk_reason(VirtualReasonDesc::RNumber, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::NumGeneralT(if truthy {
@@ -21587,7 +21604,7 @@ pub fn mk_enum<'a>(
             ))
         }
         Some(enum_validate::EnumRep::StringRep { truthy }) => {
-            let reason = mk_reason(VirtualReasonDesc::RString, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::StrGeneralT(if truthy {
@@ -21614,7 +21631,7 @@ pub fn mk_enum<'a>(
         }
         None => {
             // Fallback for invalid enums
-            let reason = mk_reason(VirtualReasonDesc::RString, enum_reason.loc().dupe());
+            let reason = mk_reason(None, enum_reason.loc().dupe());
             Type::new(TypeInner::DefT(
                 reason,
                 DefT::new(DefTInner::StrGeneralT(Literal::Truthy)),

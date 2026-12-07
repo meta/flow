@@ -275,9 +275,6 @@ impl ReasonDescFunction {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    RNumber,
-    RString,
-    RBoolean,
     RObjectType,
     RFunctionType,
     RThis,
@@ -306,9 +303,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
 
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
-            RNumber => RNumber,
-            RString => RString,
-            RBoolean => RBoolean,
             RObjectType => RObjectType,
             RFunction(func) => RFunction(*func),
             RFunctionType => RFunctionType,
@@ -344,23 +338,6 @@ impl<L: Dupe> VirtualReasonDesc<L> {
             VirtualReasonDesc::RTypeAlias(deref!((_, _, inner))) => inner.as_deref()?.unwrap(),
             _ => Some(self),
         }
-    }
-
-    /// Classify this reason description
-    pub fn classify(&self) -> ReasonClassification {
-        use ReasonClassification::*;
-        use VirtualReasonDesc::*;
-
-        match self.unwrap() {
-            Some(RNumber | RString | RBoolean) => Scalar,
-
-            _ => Unclassified,
-        }
-    }
-
-    /// Check if this reason description is scalar
-    pub fn is_scalar(&self) -> bool {
-        self.classify() == ReasonClassification::Scalar
     }
 
     /// Invalidate RTypeAlias by removing the reliable def_loc
@@ -955,11 +932,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     use VirtualReasonDesc::*;
 
     match desc {
-        // Primitives
-        RNumber => "number".to_string(),
-        RString => "string".to_string(),
-        RBoolean => "boolean".to_string(),
-
         // Objects
         RObjectType => "object type".to_string(),
 
@@ -1637,25 +1609,6 @@ pub fn mk_pattern_reason<M: Dupe, T: Dupe>(patt: &ast::pattern::Pattern<M, T>) -
     let code = code_desc_of_pattern(patt).into();
     let loc = patt.loc().dupe();
     mk_reason(VirtualReasonDesc::RCode(code), loc)
-}
-
-/// Classifies a reason description. These classifications can be used to
-/// implement various asthetic behaviors in error messages when we would like to
-/// distinguish between different error "classes".
-///
-/// The classifications we currently support:
-///
-/// - `Scalar`: The type *cannot* recursively hold any other types. For example,
-///   number is a scalar but an object like {p: number} is not.
-/// - `Unclassified`: Everything else which hasn't been classified yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReasonClassification {
-    Scalar,
-    Unclassified,
-}
-
-pub fn is_scalar_reason_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> bool {
-    desc.is_scalar()
 }
 
 pub fn range_string_of_loc(strip_root: Option<&str>, loc: &Loc) -> String {

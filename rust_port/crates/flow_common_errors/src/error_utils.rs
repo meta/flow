@@ -444,12 +444,6 @@ pub mod friendly {
         use flow_common::reason::VirtualReasonDesc;
         use flow_common::reason::string_of_desc;
 
-        let desc = if desc.is_scalar() {
-            desc.unwrap().unwrap_or(desc)
-        } else {
-            desc
-        };
-
         match desc {
             VirtualReasonDesc::RCode(code) => vec![MessageInline::Code(code.to_string())],
             _ => message_inlines_of_string(&string_of_desc(desc)),

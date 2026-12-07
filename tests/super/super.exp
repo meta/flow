@@ -146,7 +146,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- constructor.js:136:18
 
-Cannot return `this` type because `N_` [1] is incompatible with `void` [2]. [incompatible-type]
+Cannot return `this` because `N_` [1] is incompatible with `void` [2]. [incompatible-type]
 
    constructor.js:136:18
    136|   constructor(): this { // error: this ~> void

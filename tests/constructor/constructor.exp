@@ -39,7 +39,7 @@ Cannot expect `number` as the return type of function because `number` [1] is in
 
 Error ---------------------------------------------------------------------------------------------- constructor.js:6:19
 
-Cannot return number because `number` [1] is incompatible with `void` [2]. [incompatible-type]
+Cannot return `number` because `number` [1] is incompatible with `void` [2]. [incompatible-type]
 
    constructor.js:6:19
    6|     constructor():number { }
@@ -98,7 +98,7 @@ References:
 
 Error ---------------------------------------------------------------------- exported_nonvoid_return_constructor.js:2:18
 
-Cannot return object type because `{foo: number}` [1] is incompatible with `void` [2]. [incompatible-type]
+Cannot return `{foo: number}` because `{foo: number}` [1] is incompatible with `void` [2]. [incompatible-type]
 
    exported_nonvoid_return_constructor.js:2:18
    2|   constructor(): {foo: number} { // Error: must return void

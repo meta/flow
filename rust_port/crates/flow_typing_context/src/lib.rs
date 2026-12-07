@@ -3734,7 +3734,6 @@ impl<'a> Context<'a> {
 #[cfg(test)]
 mod tests {
     use flow_aloc::ALocTable;
-    use flow_common::reason::VirtualReasonDesc;
     use flow_common::reason::locationless_reason;
     use flow_typing_type::type_::constraint::Constraints;
     use flow_utils_union_find::Node;
@@ -3765,7 +3764,7 @@ mod tests {
         let mut arena = ContextArena::new();
         let cx_id = add_context(&mut arena, "/forcing_test.js");
         let mut cx = Context::new(ContextStore::new(vec![&mut arena]), cx_id);
-        let reason = locationless_reason(VirtualReasonDesc::RNumber);
+        let reason = locationless_reason(None);
         let id = flow_common::reason::mk_id() as i32;
         // The state forces itself through the graph, which owns it.
         let active = ForcingState::of_lazy_t(reason, move |cx: &mut Context<'_>| {

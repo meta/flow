@@ -1214,11 +1214,11 @@ pub enum AssignVarTarget<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 pub enum AssignVarInit<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Expression(Box<ExpressionReferenceData<L>>),
     Reason(VirtualReason<L>),
-    Default(Box<AssignVarDefaultData<L>>),
+    Type(Box<ValueTypeReferenceData<L>>),
 }
 
-/// A value that a root use-op describes: the expression that produces it, or the reason of the
-/// value when there is no such expression, as in `return;`.
+/// A value that a root use-op describes: the expression that produces it, a type reference, or the
+/// reason of the value when there is no such expression.
 #[derive(
     Debug,
     Clone,
@@ -1233,37 +1233,38 @@ pub enum AssignVarInit<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 pub enum ValueReference<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Expression(Box<ExpressionReferenceData<L>>),
     Reason(VirtualReason<L>),
+    Type(Box<ValueTypeReferenceData<L>>),
 }
 
 /// Compared by location only: the type is what the error prints, and must not tell apart errors
 /// that are otherwise the same.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct AssignVarDefaultData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+pub struct ValueTypeReferenceData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub loc: L,
-    pub default: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub type_desc: type_or_type_desc::TypeOrTypeDescT<L>,
 }
 
-impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for AssignVarDefaultData<L> {
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for ValueTypeReferenceData<L> {
     fn eq(&self, other: &Self) -> bool {
         self.loc == other.loc
     }
 }
 
-impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Eq for AssignVarDefaultData<L> {}
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Eq for ValueTypeReferenceData<L> {}
 
-impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Hash> Hash for AssignVarDefaultData<L> {
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Hash> Hash for ValueTypeReferenceData<L> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.loc.hash(state);
     }
 }
 
-impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialOrd for AssignVarDefaultData<L> {
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialOrd for ValueTypeReferenceData<L> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for AssignVarDefaultData<L> {
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for ValueTypeReferenceData<L> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.loc.cmp(&other.loc)
     }
@@ -1373,6 +1374,22 @@ pub struct PositiveTypeGuardConsistencyData<L: Dupe + PartialEq + Eq + PartialOr
     pub guard_type_reference_loc: L,
     pub guard_type: type_or_type_desc::TypeOrTypeDescT<L>,
     pub is_return_false_statement: bool,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct CoercionData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+    pub from: ExpressionReferenceData<L>,
+    pub target: L,
 }
 
 #[derive(
@@ -1858,10 +1875,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     ClassImplementsCheck(Box<ClassImplementsCheckData<L>>),
     ClassOwnProtoCheck(Box<ClassOwnProtoCheckData<L>>),
     ClassMethodDefinition(Box<ClassMethodDefinitionData<L>>),
-    Coercion {
-        from: Box<ExpressionReferenceData<L>>,
-        target: VirtualReason<L>,
-    },
+    Coercion(Box<CoercionData<L>>),
     ConformToCommonInterface(Box<ConformToCommonInterfaceData<L>>),
     MergedDeclaration(Box<MergedDeclarationData<L>>),
     DeclareComponentRef {
@@ -1894,7 +1908,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     JSXCreateElement(Box<JSXCreateElementData<L>>),
     ReactCreateElementCall(Box<ReactCreateElementCallData<L>>),
     ReactGetIntrinsic {
-        literal: VirtualReason<L>,
+        literal: ValueReference<L>,
     },
     RecordCreate(Box<RecordCreateData<L>>),
     Speculation(Arc<VirtualUseOp<L>>),
@@ -12256,10 +12270,6 @@ pub fn open_tvar(tvar: &Type) -> &Tvar {
 pub mod num_module_t {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RNumber
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(
             reason,
@@ -12268,27 +12278,23 @@ pub mod num_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
 
 pub mod str_module_t {
     use super::*;
-
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RString
-    }
 
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(
@@ -12298,17 +12304,17 @@ pub mod str_module_t {
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12316,26 +12322,22 @@ pub mod str_module_t {
 pub mod bool_module_t {
     use super::*;
 
-    pub fn desc() -> flow_common::reason::ReasonDesc {
-        flow_common::reason::VirtualReasonDesc::RBoolean
-    }
-
     pub fn make(reason: Reason) -> Type {
         Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::BoolGeneralT)))
     }
 
     pub fn at(tok: ALoc) -> Type {
-        let reason = flow_common::reason::mk_annot_reason(desc(), tok);
+        let reason = flow_common::reason::mk_annot_reason(None, tok);
         make(reason)
     }
 
     pub fn why(reason: Reason) -> Type {
-        let reason = reason.replace_desc(desc());
+        let reason = reason.replace_desc(None);
         make(reason)
     }
 
     pub fn why_with_use_desc(use_desc: bool, r: Reason) -> Type {
-        let r = if use_desc { r } else { r.replace_desc(desc()) };
+        let r = if use_desc { r } else { r.replace_desc(None) };
         make(r)
     }
 }
@@ -12748,8 +12750,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason =
-                flow_common::reason::locationless_reason(super::super::num_module_t::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::num_module_t::make(reason)
         }
     }
@@ -12758,8 +12759,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason =
-                flow_common::reason::locationless_reason(super::super::str_module_t::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::str_module_t::make(reason)
         }
     }
@@ -12768,8 +12768,7 @@ pub mod locationless {
         use super::*;
 
         pub fn t() -> Type {
-            let reason =
-                flow_common::reason::locationless_reason(super::super::bool_module_t::desc());
+            let reason = flow_common::reason::locationless_reason(None);
             super::super::bool_module_t::make(reason)
         }
     }
@@ -13030,7 +13029,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::ClassImplementsCheck(..) => "ClassImplementsCheck",
         VirtualRootUseOp::ClassOwnProtoCheck(..) => "ClassOwnProtoCheck",
         VirtualRootUseOp::ClassMethodDefinition { .. } => "ClassMethodDefinition",
-        VirtualRootUseOp::Coercion { .. } => "Coercion",
+        VirtualRootUseOp::Coercion(_) => "Coercion",
         VirtualRootUseOp::ConformToCommonInterface(..) => "ConformToCommonInterface",
         VirtualRootUseOp::MergedDeclaration(..) => "MergedDeclaration",
         VirtualRootUseOp::DeclareComponentRef { .. } => "DeclareComponentRef",

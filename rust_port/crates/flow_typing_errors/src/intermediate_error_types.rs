@@ -1275,6 +1275,7 @@ pub enum CalleeDesc<L: Dupe> {
     Reason(Option<VirtualReasonDesc<L>>),
     Expression(ExpressionReferenceKind),
     Method(FlowSmolStr),
+    Type(ErrorTypeDesc<L>),
 }
 
 #[derive(
@@ -1322,7 +1323,6 @@ pub enum RootMessage<L: Dupe> {
     RootCannotCheckAgainstSwitchDiscriminant(L),
     RootCannotCoerce {
         from: ExpressionReferenceKind,
-        target: Option<VirtualReasonDesc<L>>,
     },
     RootCannotConformToCommonInterface {
         originate_from_import: bool,
@@ -1331,7 +1331,7 @@ pub enum RootMessage<L: Dupe> {
         conflict: MergedDeclarationConflict,
         first_decl: MessageTypeReferenceData<L>,
     },
-    RootCannotCreateElement(Option<VirtualReasonDesc<L>>),
+    RootCannotCreateElement(ValueDesc<L>),
     RootCannotCreateRecord(Option<VirtualReasonDesc<L>>),
     RootCannotDeclareRef,
     RootCannotDeclareTypeGuard {

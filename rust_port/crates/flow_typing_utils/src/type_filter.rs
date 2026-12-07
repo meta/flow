@@ -48,14 +48,12 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
-use flow_typing_type::type_::bool_module_t;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::null;
-use flow_typing_type::type_::num_module_t;
 use flow_typing_type::type_::str_module_t;
 use flow_typing_type::type_::symbol_t;
 use flow_typing_type::type_::union_rep;
@@ -962,7 +960,7 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(bool_module_t::desc()),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::SingletonBoolT {
                         from_annot: false,
                         value: true,
@@ -970,7 +968,7 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
                 )))
             }
             DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RBoolean, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::BoolGeneralT),
             ))),
             DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. } => unchanged_result(t),
@@ -1003,12 +1001,9 @@ pub fn boolean(loc: ALoc, t: Type) -> FilterResult {
             }
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
         },
-        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
-            changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RBoolean, loc),
-                DefT::new(DefTInner::BoolGeneralT),
-            )))
-        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => changed_result(Type::new(
+            TypeInner::DefT(mk_reason(None, loc), DefT::new(DefTInner::BoolGeneralT)),
+        )),
         _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
     }
 }
@@ -1057,12 +1052,12 @@ pub fn string(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(str_module_t::desc()),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::StrGeneralT(Literal::Truthy)),
                 )))
             }
             DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RString, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
             ))),
             DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. } => unchanged_result(t),
@@ -1100,7 +1095,7 @@ pub fn string(loc: ALoc, t: Type) -> FilterResult {
         }
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RString, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
             )))
         }
@@ -1183,12 +1178,12 @@ pub fn number(loc: ALoc, t: Type) -> FilterResult {
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
                 changed_result(Type::new(TypeInner::DefT(
-                    r.dupe().replace_desc_new(num_module_t::desc()),
+                    r.dupe().replace_desc_new(None),
                     DefT::new(DefTInner::NumGeneralT(Literal::Truthy)),
                 )))
             }
             DefTInner::MixedT(_, _) => changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RNumber, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
             ))),
             DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. } => unchanged_result(t),
@@ -1223,7 +1218,7 @@ pub fn number(loc: ALoc, t: Type) -> FilterResult {
         },
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
             changed_result(Type::new(TypeInner::DefT(
-                mk_reason(VirtualReasonDesc::RNumber, loc),
+                mk_reason(None, loc),
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
             )))
         }

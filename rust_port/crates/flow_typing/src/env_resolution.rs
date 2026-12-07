@@ -372,7 +372,7 @@ fn mk_selector_reason_has_default<'cx>(
             has_default,
         } => {
             let key = Type::new(TypeInner::DefT(
-                reason::mk_reason(reason::VirtualReasonDesc::RNumber, loc.dupe()),
+                reason::mk_reason(None, loc.dupe()),
                 DefT::new(DefTInner::SingletonNumT {
                     from_annot: false,
                     value: type_::NumberLiteral(*n as f64, FlowSmolStr::from(n.to_string())),

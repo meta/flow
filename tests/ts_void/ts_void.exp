@@ -122,7 +122,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- constructor.js:8:18
 
-Cannot return number because `number` [1] is incompatible with `void` [2]. [incompatible-type]
+Cannot return `number` because `number` [1] is incompatible with `void` [2]. [incompatible-type]
 
    constructor.js:8:18
    8|   constructor(): number { // ERROR

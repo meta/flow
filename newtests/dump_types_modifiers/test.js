@@ -7,7 +7,7 @@ import type {SuiteType} from '../Tester';
 const {suite, test} = require('../Tester');
 
 const graphOutput =
-  '{"$defs":{"0":{"def":{"kind":"NumGeneral"},"kind":"Def","reason":"main.js:1:1: number"}},"schema":{"graph":true,"json_direct":true},"types":[{"end":1,"endline":1,"line":1,"loc":{"end":{"column":1,"line":1,"offset":1},"source":"main.js","start":{"column":1,"line":1,"offset":0},"type":"SourceFile"},"path":"main.js","reasons":[],"start":1,"type":{"expression_type":{"$ref":0}}}]}';
+  '{"$defs":{"0":{"def":{"kind":"NumGeneral"},"kind":"Def","reason":"main.js:1:1"}},"schema":{"graph":true,"json_direct":true},"types":[{"end":1,"endline":1,"line":1,"loc":{"end":{"column":1,"line":1,"offset":1},"source":"main.js","start":{"column":1,"line":1,"offset":0},"type":"SourceFile"},"path":"main.js","reasons":[],"start":1,"type":{"expression_type":{"$ref":0}}}]}';
 
 module.exports = (suite(({addFile, flowCmd}) => [
   test('--dedup requires --for-tool and --json', [

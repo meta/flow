@@ -1127,7 +1127,7 @@ Use `symbol` instead, or `typeof` a binding declared with `unique symbol`. [unsu
 
 Error ------------------------------------------------------------------------------------------------ position.js:92:32
 
-Cannot assign `p` to `p` because `symbol` [1] is incompatible with unique symbol [2]. [incompatible-type]
+Cannot assign `symbol` to `p` because `symbol` [1] is incompatible with unique symbol [2]. [incompatible-type]
 
    position.js:92:32
    92| for (const p: unique symbol of syms) { // ERROR: loop binding, and `symbol` is not it
@@ -1144,7 +1144,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ position.js:95:12
 
-Cannot assign string to `q` because `string` [1] is incompatible with unique symbol [2]. [incompatible-type]
+Cannot assign `string` to `q` because `string` [1] is incompatible with unique symbol [2]. [incompatible-type]
 
    position.js:95:12
    95| for (const q: unique symbol in {}) { // ERROR: loop binding, and a key is a string

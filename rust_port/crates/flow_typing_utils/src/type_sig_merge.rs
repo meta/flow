@@ -900,8 +900,6 @@ fn merge_enum<'cx>(
     has_unknown_members: bool,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
-
     match member_values {
         // TS enum (from a .ts/.d.ts signature): model as an object of literal members
         // + union type. This path does not depend on the Flow-Enum representation
@@ -927,9 +925,9 @@ fn merge_enum<'cx>(
                     ))
                 };
                 let representation_t = match rep {
-                    EnumRep::BoolRep(None) => rep_t(Some(RBoolean), type_::DefTInner::BoolGeneralT),
+                    EnumRep::BoolRep(None) => rep_t(None, type_::DefTInner::BoolGeneralT),
                     EnumRep::BoolRep(Some(lit)) => rep_t(
-                        Some(RBoolean),
+                        None,
                         type_::DefTInner::SingletonBoolT {
                             value: *lit,
                             from_annot: false,
@@ -941,7 +939,7 @@ fn merge_enum<'cx>(
                         } else {
                             type_::Literal::AnyLiteral
                         };
-                        rep_t(Some(RNumber), type_::DefTInner::NumGeneralT(lit))
+                        rep_t(None, type_::DefTInner::NumGeneralT(lit))
                     }
                     EnumRep::StringRep { truthy } => {
                         let lit = if *truthy {
@@ -949,7 +947,7 @@ fn merge_enum<'cx>(
                         } else {
                             type_::Literal::AnyLiteral
                         };
-                        rep_t(Some(RString), type_::DefTInner::StrGeneralT(lit))
+                        rep_t(None, type_::DefTInner::StrGeneralT(lit))
                     }
                     EnumRep::SymbolRep => rep_t(None, type_::DefTInner::SymbolT),
                     EnumRep::BigIntRep { truthy } => {
@@ -1057,7 +1055,7 @@ pub fn merge_pattern<'cx>(
             };
             let reason = reason::mk_reason(None, loc.dupe());
             let i = {
-                let reason = reason::mk_reason(RNumber, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::SingletonNumT {
@@ -3575,7 +3573,6 @@ fn merge_value<'cx>(
     as_const: bool,
     const_decl: bool,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
     use flow_type_sig::type_sig::Value;
     match value {
         Value::ClassExpr(deref!((loc, def))) => {
@@ -3620,7 +3617,7 @@ fn merge_value<'cx>(
             )
         }
         Value::StringVal(deref!(loc)) => {
-            let reason = reason::mk_reason(RString, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::StrGeneralT(type_::Literal::AnyLiteral)),
@@ -3637,7 +3634,7 @@ fn merge_value<'cx>(
                     }),
                 ))
             } else {
-                let reason = reason::mk_reason(RString, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::StrGeneralT(type_::Literal::AnyLiteral)),
@@ -3661,7 +3658,7 @@ fn merge_value<'cx>(
                     as_const,
                 )
             } else {
-                let reason = reason::mk_reason(RString, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::StrGeneralT(type_::Literal::AnyLiteral)),
@@ -3669,7 +3666,7 @@ fn merge_value<'cx>(
             }
         }
         Value::NumberVal(deref!(loc)) => {
-            let reason = reason::mk_reason(RNumber, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::NumGeneralT(type_::Literal::AnyLiteral)),
@@ -3686,7 +3683,7 @@ fn merge_value<'cx>(
                     }),
                 ))
             } else {
-                let reason = reason::mk_reason(RNumber, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::NumGeneralT(type_::Literal::AnyLiteral)),
@@ -3719,7 +3716,7 @@ fn merge_value<'cx>(
             }
         }
         Value::BooleanVal(deref!(loc)) => {
-            let reason = reason::mk_reason(RBoolean, loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             Type::new(type_::TypeInner::DefT(
                 reason,
                 type_::DefT::new(type_::DefTInner::BoolGeneralT),
@@ -3736,7 +3733,7 @@ fn merge_value<'cx>(
                     }),
                 ))
             } else {
-                let reason = reason::mk_reason(RBoolean, loc.dupe());
+                let reason = reason::mk_reason(None, loc.dupe());
                 Type::new(type_::TypeInner::DefT(
                     reason,
                     type_::DefT::new(type_::DefTInner::BoolGeneralT),
@@ -6753,7 +6750,7 @@ pub fn merge_resource_module_t<'cx>(
             type_::any_t::make(type_::AnySource::Untyped, reason)
         }
         Some(_) => {
-            let reason = reason::mk_reason(RString, ALoc::none());
+            let reason = reason::mk_reason(None, ALoc::none());
             type_::str_module_t::why(reason)
         }
         None => panic!("How did we find a resource file without an extension?!"),

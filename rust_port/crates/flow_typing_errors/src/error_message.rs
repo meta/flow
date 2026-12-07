@@ -47,7 +47,6 @@ use flow_type_sig::signature_error::BindingValidation;
 use flow_type_sig::signature_error::SignatureError;
 use flow_typing_type::type_::ArrayElementCompatibilityData;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
-use flow_typing_type::type_::AssignVarDefaultData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::AssignVarTarget;
 use flow_typing_type::type_::ClassExtendsCheckData;
@@ -71,6 +70,8 @@ use flow_typing_type::type_::TupleElementCompatibilityData;
 use flow_typing_type::type_::TypeGuardIncompatibilityData;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionRepresentativeData;
+use flow_typing_type::type_::ValueReference;
+use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -7338,14 +7339,121 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 AssignVarInit::Expression(expression.clone())
                             }
                             AssignVarInit::Reason(reason) => AssignVarInit::Reason(reason.dupe()),
-                            AssignVarInit::Default(
-                                deref!(AssignVarDefaultData { loc, default }),
-                            ) => AssignVarInit::Default(Box::new(AssignVarDefaultData {
+                            AssignVarInit::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                                 loc: loc.dupe(),
-                                default: f(default.clone()),
+                                type_desc: f(type_desc.clone()),
                             })),
                         };
                         VirtualUseOp::Op(Arc::new(VirtualRootUseOp::AssignVar { var, init }))
+                    }
+                    VirtualRootUseOp::FunReturnStatement { value } => {
+                        let value = match value {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunReturnStatement { value }))
+                    }
+                    VirtualRootUseOp::GeneratorYield { value } => {
+                        let value = match value {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GeneratorYield { value }))
+                    }
+                    VirtualRootUseOp::ObjectSpread { op } => {
+                        let op = match op {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ObjectSpread { op }))
+                    }
+                    VirtualRootUseOp::ReactGetIntrinsic { literal } => {
+                        let literal = match literal {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ReactGetIntrinsic { literal }))
+                    }
+                    VirtualRootUseOp::FunCall(data) => {
+                        let mut map_vr = |v: &ValueReference<L>| match v {
+                            ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
+                            ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunCall(Box::new(
+                            flow_typing_type::type_::FunCallData {
+                                op: data.op.dupe(),
+                                fn_: map_vr(&data.fn_),
+                                args: data.args.iter().map(map_vr).collect(),
+                                implicit_instantiation_reference: data
+                                    .implicit_instantiation_reference
+                                    .clone(),
+                                local: data.local,
+                            },
+                        ))))
+                    }
+                    VirtualRootUseOp::FunCallMethod(data) => {
+                        let map_vr = |v: &ValueReference<L>| match v {
+                            ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
+                            ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunCallMethod(Box::new(
+                            flow_typing_type::type_::FunCallMethodData {
+                                op: data.op.dupe(),
+                                fn_: data.fn_.clone(),
+                                prop: data.prop.dupe(),
+                                args: data.args.iter().map(map_vr).collect(),
+                                implicit_instantiation_reference: data
+                                    .implicit_instantiation_reference
+                                    .clone(),
+                                local: data.local,
+                            },
+                        ))))
                     }
                     VirtualRootUseOp::FunImplicitReturn(
                         deref!(FunImplicitReturnData {
@@ -7460,7 +7568,18 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         ) => Arc::new(VirtualFrameUseOp::StandaloneCallThis(Box::new(
                             StandaloneCallThisData {
                                 op: op.dupe(),
-                                fn_: fn_.clone(),
+                                fn_: match fn_ {
+                                    ValueReference::Expression(e) => {
+                                        ValueReference::Expression(e.clone())
+                                    }
+                                    ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
+                                    ValueReference::Type(
+                                        deref!(ValueTypeReferenceData { loc, type_desc }),
+                                    ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                        loc: loc.dupe(),
+                                        type_desc: f(type_desc.clone()),
+                                    })),
+                                },
                                 receiver_loc: receiver_loc.dupe(),
                                 receiver: Box::new(f(receiver.clone())),
                             },

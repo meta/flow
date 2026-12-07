@@ -17,7 +17,6 @@ use flow_common::hint::Hint;
 use flow_common::hint::HintKind;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::VariableKind;
 use flow_typing_context::Context;
@@ -207,7 +206,7 @@ fn singleton_str_action(action: SingletonAction, t: Type, r: &Reason, value: &Fl
             }),
         )),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RString),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
         )),
     }
@@ -229,7 +228,7 @@ fn singleton_num_action(
             }),
         )),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RNumber),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
         )),
     }
@@ -246,7 +245,7 @@ fn singleton_bool_action(action: SingletonAction, t: Type, r: &Reason, value: bo
             }),
         )),
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RBoolean),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::BoolGeneralT),
         )),
     }
@@ -303,7 +302,7 @@ fn template_literal_action(action: SingletonAction, t: Type, r: &Reason) -> Type
     match action {
         SingletonAction::KeepAsIs | SingletonAction::KeepAsConst => t,
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
-            r.dupe().replace_desc(VirtualReasonDesc::RString),
+            r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
         )),
     }

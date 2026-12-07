@@ -827,7 +827,7 @@ mod tests {
     #[test]
     fn call_spread_decomp_without_rest_parameter() {
         mk_eval_hint_test(
-            "ReadonlyArray<number | string>",
+            "ReadonlyArray<string | number>",
             "(string, number) => number",
             vec![DecompCallSpread(0)],
         );

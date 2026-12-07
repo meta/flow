@@ -22,7 +22,6 @@ use flow_common::error_ref::ExpressionReferenceData;
 use flow_common::reason::Reason;
 use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 
@@ -30,7 +29,6 @@ use crate::type_::ArrLiteral;
 use crate::type_::ArrRestTData;
 use crate::type_::ArrayElementCompatibilityData;
 use crate::type_::AssertionFunctionConsistencyData;
-use crate::type_::AssignVarDefaultData;
 use crate::type_::AssignVarInit;
 use crate::type_::AssignVarTarget;
 use crate::type_::CallTData;
@@ -111,6 +109,7 @@ use crate::type_::UseT;
 use crate::type_::UseTInner;
 use crate::type_::ValueReference;
 use crate::type_::ValueToTypeReferenceTData;
+use crate::type_::ValueTypeReferenceData;
 use crate::type_::VirtualFrameUseOp;
 use crate::type_::VirtualRootUseOp;
 use crate::type_::VirtualUseOp;
@@ -1050,6 +1049,12 @@ where
                 ValueReference::Expression(Box::new(ExpressionReferenceData { loc: f(loc), kind }))
             }
             ValueReference::Reason(reason) => ValueReference::Reason(mod_reason(reason)),
+            ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
+                ValueReference::Type(Box::new(ValueTypeReferenceData {
+                    loc: f(loc),
+                    type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                }))
+            }
         };
 
         match root {
@@ -1091,10 +1096,10 @@ where
                         }))
                     }
                     AssignVarInit::Reason(reason) => AssignVarInit::Reason(mod_reason(reason)),
-                    AssignVarInit::Default(deref!(AssignVarDefaultData { loc, default })) => {
-                        AssignVarInit::Default(Box::new(AssignVarDefaultData {
+                    AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
+                        AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
-                            default: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), default),
+                            type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
                         }))
                     }
                 },
@@ -1154,13 +1159,15 @@ where
                 own_loc: own_loc.map(f),
                 proto_loc: proto_loc.map(f),
             })),
-            Coercion {
-                from: deref!(ExpressionReferenceData { loc, kind }),
-                target,
-            } => Coercion {
-                from: Box::new(ExpressionReferenceData { loc: f(loc), kind }),
-                target: mod_reason(target),
-            },
+            Coercion(
+                deref!(crate::type_::CoercionData {
+                    from: ExpressionReferenceData { loc, kind },
+                    target,
+                }),
+            ) => Coercion(Box::new(crate::type_::CoercionData {
+                from: ExpressionReferenceData { loc: f(loc), kind },
+                target: f(target),
+            })),
             ConformToCommonInterface(
                 deref!(ConformToCommonInterfaceData {
                     self_sig_loc,
@@ -1291,7 +1298,7 @@ where
                 implicit_instantiation_reference,
             })),
             ReactGetIntrinsic { literal } => ReactGetIntrinsic {
-                literal: mod_reason(literal),
+                literal: mod_value(literal),
             },
             RecordCreate(
                 deref!(RecordCreateData {
@@ -1482,6 +1489,12 @@ where
                         }))
                     }
                     ValueReference::Reason(reason) => ValueReference::Reason(mod_reason(reason)),
+                    ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
+                        ValueReference::Type(Box::new(ValueTypeReferenceData {
+                            loc: f(loc),
+                            type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                        }))
+                    }
                 },
                 receiver_loc: f(receiver_loc),
                 receiver: Box::new(type_or_type_desc::map_loc(|l: &L| f(l.dupe()), receiver)),
@@ -2936,7 +2949,7 @@ pub fn tuple_length(reason: Reason, inexact: bool, num_req: i32, num_total: i32)
     use crate::type_::TypeInner;
 
     if inexact {
-        let r = reason.replace_desc(VirtualReasonDesc::RNumber);
+        let r = reason.replace_desc(None);
         Type::new(TypeInner::DefT(
             r,
             DefT::new(D::NumGeneralT(Literal::AnyLiteral)),
