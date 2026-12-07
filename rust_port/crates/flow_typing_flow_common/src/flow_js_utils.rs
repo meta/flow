@@ -391,7 +391,7 @@ pub fn collect_construct_ts<'cx>(
             TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) | TypeInner::NullProtoT(_) => {
                 return Ok(acc);
             }
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::NullT) => {
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::NullT(_)) => {
                 return Ok(acc);
             }
             _ => {}
@@ -524,7 +524,7 @@ pub fn collect_prototype_t<'cx>(
             TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) | TypeInner::NullProtoT(_) => {
                 return Ok(None);
             }
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::NullT) => {
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::NullT(_)) => {
                 return Ok(None);
             }
             _ => {}
@@ -1599,7 +1599,7 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::BigIntGeneralT(_)
                         | DefTInner::EmptyT
                         | DefTInner::MixedT(_, _)
-                        | DefTInner::NullT
+                        | DefTInner::NullT(_)
                         | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT
                         | DefTInner::SymbolT
@@ -2341,7 +2341,7 @@ pub fn error_message_kind_of_lower(
     use flow_typing_errors::error_message::LowerKind;
     match t.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
-            DefTInner::NullT => Some(LowerKind::PossiblyNull),
+            DefTInner::NullT(_) => Some(LowerKind::PossiblyNull),
             DefTInner::VoidT(_) | DefTInner::TsVoidT => Some(LowerKind::PossiblyVoid),
             _ => None,
         },
@@ -2941,10 +2941,19 @@ pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
             TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::VoidedNull)
         }
         TypeInner::DefT(_, def_t)
+            if matches!(
+                def_t.deref(),
+                DefTInner::NullT(flow_typing_type::type_::NullSource::Maybe)
+                    | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Maybe)
+            ) =>
+        {
+            TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::NullOrVoid)
+        }
+        TypeInner::DefT(_, def_t)
             if let Some(desc) = reason.desc(false)
                 && matches!(
                     def_t.deref(),
-                    DefTInner::NullT
+                    DefTInner::NullT(_)
                         | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal)
                         | DefTInner::TsVoidT
                 ) =>
@@ -11604,8 +11613,16 @@ fn arithmetic_operand_data(t: &Type) -> EArithmeticOperandData<ALoc> {
 
 fn arithmetic_type_reference_for_error(t: &Type) -> ErrorTypeReferenceData<ALoc> {
     let reason = reason_of_t(t);
-    let type_desc = if matches!(reason.desc(true), Some(VirtualReasonDesc::RNullOrVoid)) {
-        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(VirtualReasonDesc::RNullOrVoid))
+    let type_desc = if matches!(
+        t.deref(),
+        TypeInner::DefT(_, def_t)
+            if matches!(
+                def_t.deref(),
+                DefTInner::NullT(flow_typing_type::type_::NullSource::Maybe)
+                    | DefTInner::VoidT(flow_typing_type::type_::VoidSource::Maybe)
+            )
+    ) {
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::NullOrVoid)
     } else {
         type_or_type_desc_for_error(t)
     };
@@ -12603,7 +12620,7 @@ pub mod render_types {
                 if matches!(
                     &**def_t,
                     DefTInner::SingletonBoolT { value: false, .. }
-                        | DefTInner::NullT
+                        | DefTInner::NullT(_)
                         | DefTInner::VoidT(_)
                 ) =>
             {

@@ -77,122 +77,22 @@
     "10":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        }
-      ]
-    },
-    "11":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        }
-      ]
-    },
-    "12":{
-      "def":{
-        "funtype":{
-          "effect":{"kind":"ArbitraryEffect"},
-          "params":[{"name":"f","optional":false,"type":{"$ref":4}}],
-          "rest_param":null,
-          "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79: void"},
-          "this_t":{
-            "status":{"kind":"This_Function"},
-            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78: function"}
-          },
-          "type_guard":null
-        },
-        "kind":"Fun",
-        "static":{
-          "def":{
-            "kind":"Obj",
-            "objtype":{
-              "call_t":null,
-              "flags":{"obj_kind":{"kind":"Inexact"}},
-              "props":{},
-              "proto_t":{"kind":"FunProto"}
-            }
-          },
-          "kind":"Def",
-          "reason":"test.js:7:1-78: function"
-        }
-      },
-      "kind":"Def",
-      "reason":"test.js:8:1-22: function"
-    },
-    "13":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {"kind":"Any"},
-        {"kind":"Any"}
-      ]
-    },
-    "14":{
-      "kind":"Union",
-      "members":[
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
         {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
         {"kind":"Any"},
         {"kind":"Any"}
       ]
     },
-    "15":{
+    "11":{
       "def":{
         "funtype":{
           "effect":{"kind":"ArbitraryEffect"},
-          "params":[{"name":"val","optional":false,"type":{"$ref":13}}],
+          "params":[{"name":"val","optional":false,"type":{"$ref":9}}],
           "rest_param":null,
-          "return_t":{"$ref":14},
+          "return_t":{"$ref":10},
           "this_t":{
             "status":{"kind":"This_Function"},
             "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:8:24-62"}
@@ -217,31 +117,65 @@
       "kind":"Def",
       "reason":"test.js:8:24-62: function"
     },
+    "12":{
+      "kind":"Union",
+      "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+        {"kind":"Any"},
+        {"kind":"Any"}
+      ]
+    },
+    "13":{
+      "kind":"Union",
+      "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+        {"kind":"Any"},
+        {"kind":"Any"}
+      ]
+    },
+    "14":{
+      "kind":"Union",
+      "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+        {"kind":"Any"},
+        {"kind":"Any"}
+      ]
+    },
+    "15":{
+      "kind":"Union",
+      "members":[
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
+        {"kind":"Any"},
+        {"kind":"Any"}
+      ]
+    },
     "16":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -249,28 +183,12 @@
     "17":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -278,28 +196,12 @@
     "18":{
       "kind":"Union",
       "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -307,19 +209,12 @@
     "19":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -327,35 +222,35 @@
     "2":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"kind":"Any"},
+        {"kind":"Any"},
         {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
+          "kind":"Union",
+          "members":[
+            {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+            {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+            {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"}
+          ]
         },
         {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
+          "kind":"Union",
+          "members":[
+            {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+            {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+            {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"}
+          ]
         }
       ]
     },
     "20":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -363,28 +258,10 @@
     "21":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -392,28 +269,12 @@
     "22":{
       "kind":"Union",
       "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -421,28 +282,10 @@
     "23":{
       "kind":"Union",
       "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:33-35: null or undefined"
-        },
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -450,158 +293,21 @@
     "24":{
       "kind":"Union",
       "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {"kind":"Any"},
-        {"kind":"Any"}
-      ]
-    },
-    "25":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {"kind":"Any"},
-        {"kind":"Any"}
-      ]
-    },
-    "26":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {"kind":"Any"},
-        {"kind":"Any"}
-      ]
-    },
-    "27":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:8:60-62: null or undefined"
-        },
-        {"kind":"Any"},
-        {"kind":"Any"}
-      ]
-    },
-    "28":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
         {"kind":"Any"},
         {"kind":"Any"}
       ]
     },
     "3":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        }
-      ]
-    },
-    "4":{
       "def":{
         "funtype":{
           "effect":{"kind":"ArbitraryEffect"},
-          "params":[
-            {
-              "name":null,
-              "optional":false,
-              "type":{
-                "kind":"Union",
-                "members":[{"kind":"Any"},{"kind":"Any"},{"$ref":2},{"$ref":3}]
-              }
-            }
-          ],
+          "params":[{"name":null,"optional":false,"type":{"$ref":2}}],
           "rest_param":null,
           "return_t":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77"},
           "this_t":{
@@ -628,11 +334,11 @@
       "kind":"Def",
       "reason":"test.js:7:36-77: function type"
     },
-    "5":{
+    "4":{
       "def":{
         "funtype":{
           "effect":{"kind":"ArbitraryEffect"},
-          "params":[{"name":"f","optional":false,"type":{"$ref":4}}],
+          "params":[{"name":"f","optional":false,"type":{"$ref":3}}],
           "rest_param":null,
           "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79: void"},
           "this_t":{
@@ -659,52 +365,34 @@
       "kind":"Def",
       "reason":"test.js:7:1-78: function"
     },
+    "5":{
+      "kind":"Union",
+      "members":[
+        {"kind":"Any"},
+        {"kind":"Any"},
+        {
+          "kind":"Union",
+          "members":[
+            {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+            {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+            {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"}
+          ]
+        },
+        {
+          "kind":"Union",
+          "members":[
+            {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+            {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+            {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"}
+          ]
+        }
+      ]
+    },
     "6":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        }
-      ]
-    },
-    "7":{
-      "kind":"Union",
-      "members":[
-        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        }
-      ]
-    },
-    "8":{
       "def":{
         "funtype":{
           "effect":{"kind":"ArbitraryEffect"},
-          "params":[
-            {
-              "name":null,
-              "optional":false,
-              "type":{
-                "kind":"Union",
-                "members":[{"kind":"Any"},{"kind":"Any"},{"$ref":6},{"$ref":7}]
-              }
-            }
-          ],
+          "params":[{"name":null,"optional":false,"type":{"$ref":5}}],
           "rest_param":null,
           "return_t":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77"},
           "this_t":{
@@ -731,31 +419,59 @@
       "kind":"Def",
       "reason":"test.js:7:36-77: function type"
     },
+    "7":{
+      "kind":"Union",
+      "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+        {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
+        {"kind":"Any"},
+        {"kind":"Any"}
+      ]
+    },
+    "8":{
+      "def":{
+        "funtype":{
+          "effect":{"kind":"ArbitraryEffect"},
+          "params":[{"name":"f","optional":false,"type":{"$ref":3}}],
+          "rest_param":null,
+          "return_t":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79: void"},
+          "this_t":{
+            "status":{"kind":"This_Function"},
+            "type":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:32-78: function"}
+          },
+          "type_guard":null
+        },
+        "kind":"Fun",
+        "static":{
+          "def":{
+            "kind":"Obj",
+            "objtype":{
+              "call_t":null,
+              "flags":{"obj_kind":{"kind":"Inexact"}},
+              "props":{},
+              "proto_t":{"kind":"FunProto"}
+            }
+          },
+          "kind":"Def",
+          "reason":"test.js:7:1-78: function"
+        }
+      },
+      "kind":"Def",
+      "reason":"test.js:8:1-22: function"
+    },
     "9":{
       "kind":"Union",
       "members":[
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+        {"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+        {"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
         {"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:49-55: null or undefined"
-        },
-        {
-          "def":{"kind":"Null"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
-        {
-          "def":{"kind":"Void"},
-          "kind":"Def",
-          "reason":"test.js:7:59-65: null or undefined"
-        },
         {"kind":"Any"},
         {"kind":"Any"}
       ]
@@ -940,7 +656,7 @@
       "path":"test.js",
       "reasons":[],
       "start":10,
-      "type":"{\"expression_type\":{\"$ref\":5}}"
+      "type":"{\"expression_type\":{\"$ref\":4}}"
     },
     {
       "end":33,
@@ -955,7 +671,7 @@
       "path":"test.js",
       "reasons":[],
       "start":33,
-      "type":"{\"expression_type\":{\"$ref\":8}}"
+      "type":"{\"expression_type\":{\"$ref\":6}}"
     },
     {
       "end":77,
@@ -970,7 +686,7 @@
       "path":"test.js",
       "reasons":[],
       "start":33,
-      "type":"{\"expression_type\":{\"$ref\":8}}"
+      "type":"{\"expression_type\":{\"$ref\":6}}"
     },
     {
       "end":77,
@@ -985,7 +701,7 @@
       "path":"test.js",
       "reasons":[],
       "start":36,
-      "type":"{\"expression_type\":{\"$ref\":8}}"
+      "type":"{\"expression_type\":{\"$ref\":6}}"
     },
     {
       "end":39,
@@ -1015,7 +731,7 @@
       "path":"test.js",
       "reasons":[],
       "start":37,
-      "type":"{\"expression_type\":{\"$ref\":9}}"
+      "type":"{\"expression_type\":{\"$ref\":7}}"
     },
     {
       "end":45,
@@ -1045,7 +761,7 @@
       "path":"test.js",
       "reasons":[],
       "start":49,
-      "type":"{\"expression_type\":{\"$ref\":10}}"
+      "type":"{\"expression_type\":{\"kind\":\"Union\",\"members\":[{\"def\":{\"kind\":\"Null\"},\"kind\":\"Def\",\"reason\":\"test.js:7:49-55\"},{\"def\":{\"kind\":\"Void\"},\"kind\":\"Def\",\"reason\":\"test.js:7:49-55\"},{\"def\":{\"kind\":\"StrGeneral\"},\"kind\":\"Def\",\"reason\":\"test.js:7:50-55: string\"}]}}"
     },
     {
       "end":55,
@@ -1075,7 +791,7 @@
       "path":"test.js",
       "reasons":[],
       "start":59,
-      "type":"{\"expression_type\":{\"$ref\":11}}"
+      "type":"{\"expression_type\":{\"kind\":\"Union\",\"members\":[{\"def\":{\"kind\":\"Null\"},\"kind\":\"Def\",\"reason\":\"test.js:7:59-65\"},{\"def\":{\"kind\":\"Void\"},\"kind\":\"Def\",\"reason\":\"test.js:7:59-65\"},{\"def\":{\"kind\":\"StrGeneral\"},\"kind\":\"Def\",\"reason\":\"test.js:7:60-65: string\"}]}}"
     },
     {
       "end":65,
@@ -1135,7 +851,7 @@
       "path":"test.js",
       "reasons":[],
       "start":1,
-      "type":"{\"expression_type\":{\"$ref\":12},\"provider_type\":{\"$ref\":5}}"
+      "type":"{\"expression_type\":{\"$ref\":8},\"provider_type\":{\"$ref\":4}}"
     },
     {
       "end":22,
@@ -1150,7 +866,7 @@
       "path":"test.js",
       "reasons":[],
       "start":1,
-      "type":"{\"expression_type\":{\"$ref\":12},\"provider_type\":{\"$ref\":5}}"
+      "type":"{\"expression_type\":{\"$ref\":8},\"provider_type\":{\"$ref\":4}}"
     },
     {
       "end":63,
@@ -1180,7 +896,7 @@
       "path":"test.js",
       "reasons":[],
       "start":24,
-      "type":"{\"expression_type\":{\"$ref\":15}}"
+      "type":"{\"expression_type\":{\"$ref\":11}}"
     },
     {
       "end":27,
@@ -1195,7 +911,7 @@
       "path":"test.js",
       "reasons":[],
       "start":25,
-      "type":"{\"expression_type\":{\"$ref\":16}}"
+      "type":"{\"expression_type\":{\"$ref\":12}}"
     },
     {
       "end":27,
@@ -1210,7 +926,7 @@
       "path":"test.js",
       "reasons":[],
       "start":25,
-      "type":"{\"expression_type\":{\"$ref\":17}}"
+      "type":"{\"expression_type\":{\"$ref\":13}}"
     },
     {
       "end":27,
@@ -1225,7 +941,7 @@
       "path":"test.js",
       "reasons":[],
       "start":28,
-      "type":"{\"expression_type\":{\"$ref\":18}}"
+      "type":"{\"expression_type\":{\"$ref\":14}}"
     },
     {
       "end":28,
@@ -1240,7 +956,7 @@
       "path":"test.js",
       "reasons":[],
       "start":29,
-      "type":"{\"expression_type\":{\"$ref\":19}}"
+      "type":"{\"expression_type\":{\"$ref\":15}}"
     },
     {
       "end":35,
@@ -1255,7 +971,7 @@
       "path":"test.js",
       "reasons":[],
       "start":33,
-      "type":"{\"expression_type\":{\"$ref\":21},\"provider_type\":{\"$ref\":22}}"
+      "type":"{\"expression_type\":{\"$ref\":17},\"provider_type\":{\"$ref\":18}}"
     },
     {
       "end":35,
@@ -1270,7 +986,7 @@
       "path":"test.js",
       "reasons":[],
       "start":33,
-      "type":"{\"expression_type\":{\"$ref\":23},\"provider_type\":{\"$ref\":24}}"
+      "type":"{\"expression_type\":{\"$ref\":19},\"provider_type\":{\"$ref\":20}}"
     },
     {
       "end":44,
@@ -1300,7 +1016,7 @@
       "path":"test.js",
       "reasons":[],
       "start":33,
-      "type":"{\"expression_type\":{\"$ref\":20}}"
+      "type":"{\"expression_type\":{\"$ref\":16}}"
     },
     {
       "end":44,
@@ -1360,7 +1076,7 @@
       "path":"test.js",
       "reasons":[],
       "start":60,
-      "type":"{\"expression_type\":{\"$ref\":25},\"provider_type\":{\"$ref\":26}}"
+      "type":"{\"expression_type\":{\"$ref\":21},\"provider_type\":{\"$ref\":22}}"
     },
     {
       "end":62,
@@ -1375,7 +1091,7 @@
       "path":"test.js",
       "reasons":[],
       "start":60,
-      "type":"{\"expression_type\":{\"$ref\":27},\"provider_type\":{\"$ref\":28}}"
+      "type":"{\"expression_type\":{\"$ref\":23},\"provider_type\":{\"$ref\":24}}"
     }
   ]
 }
@@ -1384,26 +1100,10 @@
     "0":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:2:24-30: string"},
     "1":{"def":{"kind":"NumGeneral"},"kind":"Def","reason":"exp.js:1: `Foo`"},
     "10":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:3:24: void"},
-    "100":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:8:33-35: null or undefined"
-    },
-    "101":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:33-35: null or undefined"
-    },
-    "102":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:8:33-35: null or undefined"
-    },
-    "103":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:33-35: null or undefined"
-    },
+    "100":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+    "101":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"},
+    "102":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
+    "103":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
     "104":{"kind":"Any"},
     "105":{"kind":"Any"},
     "106":{
@@ -1463,7 +1163,7 @@
     "111":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
     "112":{
       "kind":"Union",
-      "members":[{"$ref":88},{"$ref":89},{"$ref":91},{"$ref":92},{"$ref":93},{"$ref":94}]
+      "members":[{"$ref":88},{"$ref":89},{"$ref":90},{"$ref":91},{"$ref":93},{"$ref":94}]
     },
     "113":{
       "kind":"Union",
@@ -1480,7 +1180,7 @@
     },
     "114":{
       "kind":"Union",
-      "members":[{"$ref":88},{"$ref":89},{"$ref":91},{"$ref":92},{"$ref":93},{"$ref":94}]
+      "members":[{"$ref":88},{"$ref":89},{"$ref":90},{"$ref":91},{"$ref":93},{"$ref":94}]
     },
     "115":{
       "kind":"Union",
@@ -1552,28 +1252,12 @@
       "reason":"exp.js:0: `Foo`"
     },
     "20":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-    "21":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
-    "22":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
+    "21":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+    "22":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
     "23":{"kind":"Union","members":[{"$ref":20},{"$ref":21},{"$ref":22}]},
     "24":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-    "25":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
-    "26":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
+    "25":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+    "26":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
     "27":{"kind":"Union","members":[{"$ref":24},{"$ref":25},{"$ref":26}]},
     "28":{"kind":"Union","members":[{"$ref":18},{"$ref":19},{"$ref":23},{"$ref":27}]},
     "29":{"def":{"kind":"Mixed"},"kind":"Def","reason":""},
@@ -1643,28 +1327,12 @@
       "kind":"Def",
       "reason":"test.js:3:1-23: function"
     },
-    "40":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
-    "41":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
+    "40":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+    "41":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
     "42":{"kind":"Union","members":[{"$ref":39},{"$ref":40},{"$ref":41}]},
     "43":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-    "44":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
-    "45":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
+    "44":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+    "45":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
     "46":{"kind":"Union","members":[{"$ref":43},{"$ref":44},{"$ref":45}]},
     "47":{"kind":"Union","members":[{"$ref":37},{"$ref":38},{"$ref":42},{"$ref":46}]},
     "48":{"def":{"kind":"Mixed"},"kind":"Def","reason":""},
@@ -1686,28 +1354,12 @@
       "kind":"Def",
       "reason":"test.js:7:36-77: function type"
     },
-    "51":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-    "52":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
-    "53":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
-    "54":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:49-55: null or undefined"
-    },
-    "55":{
-      "def":{"kind":"Null"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
-    "56":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:7:59-65: null or undefined"
-    },
+    "51":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:49-55"},
+    "52":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:49-55"},
+    "53":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:7:59-65"},
+    "54":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:7:59-65"},
+    "55":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
+    "56":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
     "57":{"kind":"Any"},
     "58":{"kind":"Any"},
     "59":{
@@ -1726,9 +1378,9 @@
     "6":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:3:13-23: function"},
     "60":{"kind":"Any"},
     "61":{"kind":"Any"},
-    "62":{"kind":"Union","members":[{"$ref":51},{"$ref":53},{"$ref":54}]},
+    "62":{"kind":"Union","members":[{"$ref":51},{"$ref":52},{"$ref":55}]},
     "63":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:50-55: string"},
-    "64":{"kind":"Union","members":[{"$ref":52},{"$ref":55},{"$ref":56}]},
+    "64":{"kind":"Union","members":[{"$ref":53},{"$ref":54},{"$ref":56}]},
     "65":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:7:60-65: string"},
     "66":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:7:71-77"},
     "67":{"def":{"kind":"TsVoid"},"kind":"Def","reason":"test.js:7:79: void"},
@@ -1767,31 +1419,23 @@
     "72":{
       "kind":"Union",
       "members":[
-        {"$ref":39},
-        {"$ref":43},
         {"$ref":40},
         {"$ref":41},
         {"$ref":44},
         {"$ref":45},
+        {"$ref":39},
+        {"$ref":43},
         {"$ref":18},
         {"$ref":19}
       ]
     },
     "73":{"$ref":72},
     "74":{"def":{"kind":"Mixed"},"kind":"Def","reason":"test.js:8:24-62"},
-    "75":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-    "76":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-    "77":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
-    "78":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:60-62: null or undefined"
-    },
-    "79":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:60-62: null or undefined"
-    },
+    "75":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+    "76":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+    "77":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+    "78":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+    "79":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
     "8":{
       "def":{
         "funtype":{
@@ -1878,20 +1522,12 @@
         {"$ref":58}
       ]
     },
-    "88":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
-    "89":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+    "88":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
+    "89":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:60-62"},
     "9":{"def":{"kind":"NumGeneral"},"kind":"Def","reason":"test.js:3:17-22: number"},
-    "90":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
-    "91":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:60-62: null or undefined"
-    },
-    "92":{
-      "def":{"kind":"Void"},
-      "kind":"Def",
-      "reason":"test.js:8:60-62: null or undefined"
-    },
+    "90":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+    "91":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:60-62: string"},
+    "92":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:48-56: undefined"},
     "93":{"kind":"Any"},
     "94":{"kind":"Any"},
     "95":{
@@ -1919,8 +1555,8 @@
       ]
     },
     "97":{"def":{"kind":"BoolGeneral"},"kind":"Def","reason":"test.js:8:33-44: boolean"},
-    "98":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"},
-    "99":{"def":{"kind":"StrGeneral"},"kind":"Def","reason":"test.js:8:33-35: string"}
+    "98":{"def":{"kind":"Null"},"kind":"Def","reason":"test.js:8:33-35"},
+    "99":{"def":{"kind":"Void"},"kind":"Def","reason":"test.js:8:33-35"}
   },
   "types":[
     {

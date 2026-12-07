@@ -468,7 +468,7 @@ pub enum DefTInner {
     BigIntGeneralT(Literal),
     EmptyT,
     MixedT(MixedFlavor, MixedSource),
-    NullT,
+    NullT(NullSource),
     VoidT(VoidSource),
     /// TypeScript's `void`: it accepts `undefined` but is assignable only to
     /// `void`, `any` and `unknown`. `VoidT` is the type of the value `undefined`.
@@ -5538,8 +5538,15 @@ pub enum Literal {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum NullSource {
+    Normal,
+    Maybe,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VoidSource {
     Normal,
+    Maybe,
     Uninitialized,
     PossiblyUninitialized,
     TupleOutOfBoundsAccess(i32),
@@ -9388,7 +9395,7 @@ pub mod union_rep {
                 DefTInner::SingletonBigIntT { value, .. } => Some(UnionEnum::BigInt(value.clone())),
                 DefTInner::SingletonBoolT { value, .. } => Some(UnionEnum::Bool(*value)),
                 DefTInner::VoidT(_) => Some(UnionEnum::Void),
-                DefTInner::NullT => Some(UnionEnum::Null),
+                DefTInner::NullT(_) => Some(UnionEnum::Null),
                 _ => None,
             },
             _ => None,
@@ -9417,7 +9424,7 @@ pub mod union_rep {
                         ..
                     }
                     | DefTInner::VoidT(_)
-                    | DefTInner::NullT
+                    | DefTInner::NullT(_)
             ),
             _ => false,
         }
@@ -9439,7 +9446,7 @@ pub mod union_rep {
                 DefTInner::SingletonBoolT { .. } => Some(UnionEnumTag::SingletonBool),
                 DefTInner::BoolGeneralT => Some(UnionEnumTag::Bool),
                 DefTInner::VoidT(_) => Some(UnionEnumTag::Void),
-                DefTInner::NullT => Some(UnionEnumTag::Null),
+                DefTInner::NullT(_) => Some(UnionEnumTag::Null),
                 _ => None,
             },
             _ => None,
@@ -10768,6 +10775,8 @@ pub mod type_or_type_desc {
         TupleOutOfBoundsAccess(i32),
         /// `undefined` produced by `null` short-circuiting an optional chain.
         VoidedNull,
+        /// The `null` or `undefined` branch of a `?T` maybe type, printed as "null or undefined".
+        NullOrVoid,
         /// An unknown element of an inexact tuple type, printed as "an unknown element of an inexact tuple type".
         TupleUnknownElementFromInexact,
         /// An unknown property on an inexact object type, printed as "an unknown property that may exist on the inexact object type".
@@ -10790,6 +10799,7 @@ pub mod type_or_type_desc {
                 Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
                 Self::TupleOutOfBoundsAccess(i) => ErrorTypeDesc::TupleOutOfBoundsAccess(i),
                 Self::VoidedNull => ErrorTypeDesc::VoidedNull,
+                Self::NullOrVoid => ErrorTypeDesc::NullOrVoid,
                 Self::TupleUnknownElementFromInexact => {
                     ErrorTypeDesc::TupleUnknownElementFromInexact
                 }
@@ -12683,7 +12693,11 @@ pub mod null {
     }
 
     pub fn make(reason: Reason) -> Type {
-        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::NullT)))
+        make_with_source(reason, NullSource::Normal)
+    }
+
+    pub fn make_with_source(reason: Reason, source: NullSource) -> Type {
+        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::NullT(source))))
     }
 
     pub fn at(tok: ALoc) -> Type {
@@ -12982,7 +12996,7 @@ pub fn string_of_def_ctor(def: &DefT) -> &'static str {
         DefTInner::FunT(_, _) => "FunT",
         DefTInner::InstanceT(_) => "InstanceT",
         DefTInner::MixedT(_, _) => "MixedT",
-        DefTInner::NullT => "NullT",
+        DefTInner::NullT(_) => "NullT",
         DefTInner::NumGeneralT(_) => "NumT",
         DefTInner::ObjT(_) => "ObjT",
         DefTInner::PolyT(_) => "PolyT",

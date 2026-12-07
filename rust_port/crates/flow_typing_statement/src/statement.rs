@@ -5751,7 +5751,7 @@ fn create_computed_prop<'a>(
     let has_null = concretized_keys.iter().any(|key| {
         matches!(
             key.deref(),
-            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::NullT)
+            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::NullT(_))
         )
     });
     let has_void = concretized_keys.iter().any(|key| {
@@ -5767,7 +5767,7 @@ fn create_computed_prop<'a>(
                 key.deref(),
                 TypeInner::DefT(_, def) if matches!(
                     def.deref(),
-                    DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
+                    DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT
                 )
             )
         {

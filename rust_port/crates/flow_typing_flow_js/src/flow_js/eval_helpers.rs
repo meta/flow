@@ -106,7 +106,7 @@ pub(super) fn eval_selector<'cx>(
             };
             if *has_default {
                 match curr_t.deref() {
-                    TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::NullT) => {
+                    TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::NullT(_)) => {
                         getprop_ub()
                     }
                     TypeInner::DefT(_, def_t) => {

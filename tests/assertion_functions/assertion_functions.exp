@@ -401,7 +401,7 @@ References:
 Error -------------------------------------------------------------------------------------------- consistency.js:128:48
 
 Cannot return from assertion function at the end of its body because `value` [1] may still be falsy here: it may be
-`false | undefined` [2]. Throw an error or call another assertion function on every path where it is falsy.
+`undefined | false` [2]. Throw an error or call another assertion function on every path where it is falsy.
 [incompatible-type-guard]
 
    consistency.js:128:48

@@ -1721,7 +1721,8 @@ pub fn reasonless_cmp_inner_fast(
     use crate::type_::TypeInner::UnionT;
     match (inner1, inner2) {
         (DefT(_, d1), DefT(_, d2)) => Some(match (d1.deref(), d2.deref()) {
-            (crate::type_::DefTInner::VoidT(_), crate::type_::DefTInner::VoidT(_)) => {
+            (crate::type_::DefTInner::NullT(_), crate::type_::DefTInner::NullT(_))
+            | (crate::type_::DefTInner::VoidT(_), crate::type_::DefTInner::VoidT(_)) => {
                 std::cmp::Ordering::Equal
             }
             (crate::type_::DefTInner::MixedT(f1, _), crate::type_::DefTInner::MixedT(f2, _)) => {
@@ -1912,7 +1913,7 @@ pub fn is_falsy(t: &Type) -> bool {
     use crate::type_::EnumInfoInner;
     match t.deref() {
         TypeInner::DefT(_, def_t) => match &**def_t {
-            D::NullT | D::VoidT(_) | D::TsVoidT => true,
+            D::NullT(_) | D::VoidT(_) | D::TsVoidT => true,
             D::SingletonBoolT { value: false, .. } => true,
             D::EnumValueT(info) => match info.deref().deref() {
                 EnumInfoInner::ConcreteEnum(concrete) => match concrete.representation_t.deref() {
@@ -1974,7 +1975,7 @@ pub fn is_mixed_subtype(l: &Type, mixed_flavor: MixedFlavor) -> bool {
             true
         }
         TypeInner::DefT(_, def_t)
-            if matches!(&**def_t, D::NullT)
+            if matches!(&**def_t, D::NullT(_))
                 && matches!(mixed_flavor, MixedNonMaybe | MixedNonNull) =>
         {
             false
@@ -2057,7 +2058,7 @@ where
             true
         }
         (TypeInner::DefT(_, l_def), TypeInner::DefT(_, u_def))
-            if matches!((&**l_def, &**u_def), (D::NullT, D::NullT)) =>
+            if matches!((&**l_def, &**u_def), (D::NullT(_), D::NullT(_))) =>
         {
             true
         }
@@ -2374,15 +2375,18 @@ pub fn maybe_t(source_aloc: Option<ALocId>, reason: Reason, t: Type) -> Type {
     use crate::type_::union_rep;
     use crate::type_::void;
 
-    let null_or_void = reason.dupe().replace_desc(VirtualReasonDesc::RNullOrVoid);
+    let null_or_void = reason.dupe().replace_desc(None);
     Type::new(TypeInner::UnionT(
         reason,
         union_rep::make(
             source_aloc,
             union_rep::UnionKind::UnknownKind,
             t,
-            null::make(null_or_void.dupe()),
-            Rc::from([void::make(null_or_void)]),
+            null::make_with_source(null_or_void.dupe(), crate::type_::NullSource::Maybe),
+            Rc::from([void::make_with_source(
+                null_or_void,
+                crate::type_::VoidSource::Maybe,
+            )]),
         ),
     ))
 }
@@ -2395,7 +2399,7 @@ pub fn maybe(t: Type) -> Type {
 fn is_null_or_void(t: &Type) -> bool {
     use crate::type_::DefTInner;
 
-    matches!(t.deref(), TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT | DefTInner::VoidT(_)))
+    matches!(t.deref(), TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT(_) | DefTInner::VoidT(_)))
 }
 
 /// Whether `t` is a union with `null` and `void` members and others, as `?T` is (`maybe_t`).
@@ -2408,7 +2412,7 @@ pub fn is_maybe_union(t: &Type) -> bool {
     let (mut null, mut void, mut other) = (false, false, false);
     for m in rep.members_iter() {
         match m.deref() {
-            TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT) => null = true,
+            TypeInner::DefT(_, d) if matches!(**d, DefTInner::NullT(_)) => null = true,
             TypeInner::DefT(_, d) if matches!(**d, DefTInner::VoidT(_)) => void = true,
             _ => other = true,
         }
@@ -3214,7 +3218,7 @@ pub fn mk_possibly_generic_render_type(
                     let mut types: Vec<Type> = std::iter::once(hd).chain(tl).collect();
                     types.push(Type::new(TypeInner::DefT(
                         reason.dupe(),
-                        DefT::new(D::NullT),
+                        DefT::new(D::NullT(crate::type_::NullSource::Normal)),
                     )));
                     types.push(Type::new(TypeInner::DefT(
                         reason.dupe(),
@@ -3357,7 +3361,7 @@ fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstF
             DefTInner::BigIntGeneralT(_) => ConstFoldTypeKind::BigInt,
             DefTInner::EmptyT => ConstFoldTypeKind::Empty,
             DefTInner::MixedT(flavor, _) => ConstFoldTypeKind::Mixed(flavor.clone()),
-            DefTInner::NullT => ConstFoldTypeKind::Null,
+            DefTInner::NullT(_) => ConstFoldTypeKind::Null,
             DefTInner::VoidT(_) => ConstFoldTypeKind::Void,
             DefTInner::TsVoidT => ConstFoldTypeKind::TsVoid,
             DefTInner::SymbolT => ConstFoldTypeKind::Symbol,
@@ -3472,7 +3476,7 @@ pub fn is_atomic_leaf_type(t: &Type) -> bool {
                     | DefTInner::BigIntGeneralT(_)
                     | DefTInner::EmptyT
                     | DefTInner::MixedT(_, _)
-                    | DefTInner::NullT
+                    | DefTInner::NullT(_)
                     | DefTInner::VoidT(_)
                     | DefTInner::TsVoidT
                     | DefTInner::SymbolT

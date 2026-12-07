@@ -1440,6 +1440,9 @@ pub fn ast_transforms_of_error(
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::VoidedNull) => {
                         "undefined (result of null short-circuiting an optional chain)".to_string()
                     }
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::NullOrVoid) => {
+                        "null or undefined".to_string()
+                    }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::TupleUnknownElementFromInexact) => {
                         "an unknown element of an inexact tuple type".to_string()
                     }
@@ -2396,8 +2399,7 @@ pub fn ast_transforms_of_error(
                 ErrorTypeDesc::ReasonDesc(
                     r @ (VirtualReasonDesc::RVoid
                     | VirtualReasonDesc::RTsVoid
-                    | VirtualReasonDesc::RNull
-                    | VirtualReasonDesc::RNullOrVoid),
+                    | VirtualReasonDesc::RNull),
                 ) => optional_chaining_actions(
                     error_loc,
                     &flow_common::reason::string_of_desc::<Loc>(r),

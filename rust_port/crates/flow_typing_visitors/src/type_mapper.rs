@@ -806,7 +806,7 @@ pub fn def_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         | DefTInner::MixedT(_, _)
         | DefTInner::SymbolT
         | DefTInner::UniqueSymbolT(_)
-        | DefTInner::NullT
+        | DefTInner::NullT(_)
         | DefTInner::VoidT(_)
         | DefTInner::TsVoidT => t.dupe(),
         DefTInner::FunT(s, f) => {

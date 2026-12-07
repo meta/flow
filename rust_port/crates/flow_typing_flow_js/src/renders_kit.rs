@@ -619,7 +619,9 @@ pub fn non_renders_to_renders<'cx>(
             | CanonicalRendersForm::DefaultRenders,
         ) if matches!(
             def_t.deref(),
-            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::SingletonBoolT { value: false, .. }
+            DefTInner::NullT(_)
+                | DefTInner::VoidT(_)
+                | DefTInner::SingletonBoolT { value: false, .. }
         ) =>
         {
             return Ok(());
@@ -906,7 +908,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                             )?;
                         }
                     },
-                    DefTInner::NullT
+                    DefTInner::NullT(_)
                     | DefTInner::VoidT(_)
                     | DefTInner::SingletonBoolT { value: false, .. } => {
                         let new_variant =

@@ -48,7 +48,7 @@ pub fn extract_strings_aux(expand_generics: bool, t: &Type) -> Option<Vec<FlowSm
                 Some(vec![js_number::ecma_string_of_float(value.0).into()])
             }
             DefTInner::SingletonBoolT { value, .. } => Some(vec![value.to_string().into()]),
-            DefTInner::NullT => Some(vec![FlowSmolStr::new_inline("null")]),
+            DefTInner::NullT(_) => Some(vec![FlowSmolStr::new_inline("null")]),
             DefTInner::VoidT(_) => Some(vec![FlowSmolStr::new_inline("undefined")]),
             DefTInner::SingletonBigIntT { value, .. } => {
                 let BigIntLiteral(bigint, raw) = value;
@@ -605,7 +605,7 @@ pub fn placeholder_coerces_to_string(t: &Type) -> bool {
                 | DefTInner::SingletonBigIntT { .. }
                 | DefTInner::BoolGeneralT
                 | DefTInner::SingletonBoolT { .. }
-                | DefTInner::NullT
+                | DefTInner::NullT(_)
                 | DefTInner::VoidT(_)
         ),
         TypeInner::TemplateLiteralT { .. } => true,

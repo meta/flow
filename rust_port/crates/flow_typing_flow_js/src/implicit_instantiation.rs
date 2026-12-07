@@ -218,7 +218,7 @@ fn speculative_subtyping_succeeds<'cx>(
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::SingletonBigIntT { .. }
                 | DefTInner::VoidT(_)
-                | DefTInner::NullT
+                | DefTInner::NullT(_)
         )
     {
         let quick_mem = match u.deref() {

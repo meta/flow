@@ -214,7 +214,7 @@ impl CoverageVisitor {
                 | DefTInner::InstanceT(_)
                 | DefTInner::MixedT(_, _)
                 | DefTInner::NumGeneralT(_)
-                | DefTInner::NullT
+                | DefTInner::NullT(_)
                 | DefTInner::SymbolT
                 | DefTInner::UniqueSymbolT(_)
                 | DefTInner::ObjT(_)

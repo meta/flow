@@ -462,7 +462,7 @@ fn check_polarity_impl<'cx>(
             | DefTInner::EnumObjectT { .. }
             | DefTInner::EnumValueT(_)
             | DefTInner::MixedT(_, _)
-            | DefTInner::NullT
+            | DefTInner::NullT(_)
             | DefTInner::NumGeneralT(_)
             | DefTInner::NumericStrKeyT(_)
             | DefTInner::SingletonBoolT { .. }

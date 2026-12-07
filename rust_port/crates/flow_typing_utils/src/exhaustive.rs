@@ -467,7 +467,7 @@ pub mod pattern_union_builder {
                 DefTInner::SingletonStrT { value, .. } => {
                     return Some(leaf::Leaf(reason, leaf::LeafCtor::StrC(value.dupe())));
                 }
-                DefTInner::NullT => return Some(leaf::Leaf(reason, leaf::LeafCtor::NullC)),
+                DefTInner::NullT(_) => return Some(leaf::Leaf(reason, leaf::LeafCtor::NullC)),
                 DefTInner::VoidT(_) => return Some(leaf::Leaf(reason, leaf::LeafCtor::VoidC)),
                 _ => {}
             },
@@ -1080,7 +1080,7 @@ mod value_union_builder {
                             leaf::LeafCtor::StrC(value.dupe()),
                         ));
                     }
-                    DefTInner::NullT => {
+                    DefTInner::NullT(_) => {
                         value_union
                             .leafs
                             .insert(leaf::Leaf(enum_reason.dupe(), leaf::LeafCtor::NullC));

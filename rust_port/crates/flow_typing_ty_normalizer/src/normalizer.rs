@@ -1549,7 +1549,7 @@ mod type_converter {
                 DefTInner::MixedT(_, _) => Ok(Arc::new(ty::Ty::Top)),
                 DefTInner::VoidT(_) => Ok(Arc::new(ty::Ty::Undefined)),
                 DefTInner::TsVoidT => Ok(Arc::new(ty::Ty::TsVoid)),
-                DefTInner::NullT => Ok(Arc::new(ty::Ty::Null)),
+                DefTInner::NullT(_) => Ok(Arc::new(ty::Ty::Null)),
                 DefTInner::NumGeneralT(_) => Ok(Arc::new(ty::Ty::Num)),
                 DefTInner::StrGeneralT(_) => Ok(Arc::new(ty::Ty::Str)),
                 DefTInner::BoolGeneralT => Ok(Arc::new(ty::Ty::Bool)),
@@ -6256,7 +6256,7 @@ mod expand_literal_union {
                 }
                 DefTInner::SingletonBoolT { value, .. } => Ok(Arc::new(ty::Ty::BoolLit(*value))),
                 DefTInner::BoolGeneralT => Ok(Arc::new(ty::Ty::Bool)),
-                DefTInner::NullT => Ok(Arc::new(ty::Ty::Null)),
+                DefTInner::NullT(_) => Ok(Arc::new(ty::Ty::Null)),
                 _ => Ok(empty_type()),
             },
             _ => Ok(empty_type()),

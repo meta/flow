@@ -512,7 +512,7 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
             },
             DefTInner::EmptyT => TruthynessResult::ConstCondUnknown,
             DefTInner::MixedT(_, _) => TruthynessResult::ConstCondUnknown,
-            DefTInner::NullT | DefTInner::VoidT(_) => TruthynessResult::ConstCondFalsy {
+            DefTInner::NullT(_) | DefTInner::VoidT(_) => TruthynessResult::ConstCondFalsy {
                 constant_condition_kind: ConstantConditionKind::ConstCondGeneral,
                 reason: Some(reason.dupe()),
             },
@@ -1118,7 +1118,7 @@ fn check_strict_comparison<'cx>(
                     }))
                 }
                 (_, TypeInner::DefT(_, d))
-                    if matches!(d.deref(), DefTInner::NullT)
+                    if matches!(d.deref(), DefTInner::NullT(_))
                         && !has_null_type(cx, &left_conc_t) =>
                 {
                     Some(banned(StrictComparisonInfo::Null {
@@ -1130,7 +1130,7 @@ fn check_strict_comparison<'cx>(
                     }))
                 }
                 (TypeInner::DefT(_, d), _)
-                    if matches!(d.deref(), DefTInner::NullT)
+                    if matches!(d.deref(), DefTInner::NullT(_))
                         && !has_null_type(cx, &right_conc_t) =>
                 {
                     Some(banned(StrictComparisonInfo::Null {

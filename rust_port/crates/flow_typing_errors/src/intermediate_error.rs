@@ -317,7 +317,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
         match type_or_desc {
             TypeOrTypeDescT::Type(t) => match &**t {
                 TypeInner::DefT(_, def_t) => match &**def_t {
-                    DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
+                    DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                         TypeCategory::Nullish
                     }
                     DefTInner::NumGeneralT(_)
@@ -357,7 +357,8 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                 ErrorTypeDesc::Uninitialized
                 | ErrorTypeDesc::PossiblyUninitialized
                 | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
-                | ErrorTypeDesc::VoidedNull,
+                | ErrorTypeDesc::VoidedNull
+                | ErrorTypeDesc::NullOrVoid,
             ) => TypeCategory::Nullish,
             TypeOrTypeDescT::TypeDesc(
                 ErrorTypeDesc::Normalized(Elt::Decl(_))
@@ -936,6 +937,7 @@ fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std:
         | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::VoidedNull
+        | ErrorTypeDesc::NullOrVoid
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
@@ -4407,6 +4409,9 @@ where
                 "undefined (result of null short-circuiting an optional chain)",
                 loc_of_aloc(loc),
             ),
+            ErrorTypeDesc::NullOrVoid => {
+                friendly::hardcoded_string_desc_ref("null or undefined", loc_of_aloc(loc))
+            }
             ErrorTypeDesc::TupleUnknownElementFromInexact => friendly::hardcoded_string_desc_ref(
                 "an unknown element of an inexact tuple type",
                 loc_of_aloc(loc),
@@ -4439,6 +4444,7 @@ where
         | ErrorTypeDesc::PossiblyUninitialized
         | ErrorTypeDesc::TupleOutOfBoundsAccess(_)
         | ErrorTypeDesc::VoidedNull
+        | ErrorTypeDesc::NullOrVoid
         | ErrorTypeDesc::TupleUnknownElementFromInexact
         | ErrorTypeDesc::UnknownUnspecifiedProperty
         | ErrorTypeDesc::RendersNothing
@@ -4486,6 +4492,9 @@ where
                 "undefined (result of null short-circuiting an optional chain)",
             ))
         }
+        ErrorTypeDesc::NullOrVoid => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string("null or undefined"),
+        ),
         ErrorTypeDesc::TupleUnknownElementFromInexact => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string("an unknown element of an inexact tuple type"),
         ),

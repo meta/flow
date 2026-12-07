@@ -64,6 +64,7 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::ObjRestGuardKey;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::PolyTData;
@@ -150,7 +151,7 @@ fn upper_operation_reason_or<CX: ContextFamily>(u: &UseT<CX>, fallback: &Reason)
 
 fn is_extends_use_t_root(t: &TypeInner) -> bool {
     match t {
-        ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT)) => true,
+        ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT(_))) => true,
         _ => false,
     }
 }
@@ -463,7 +464,7 @@ pub(super) fn is_not_object<'cx>(
                     | BoolGeneralT
                     | BigIntGeneralT(_)
                     | MixedT(_, _)
-                    | NullT
+                    | NullT(_)
                     | VoidT(_)
                     | SymbolT
                     | UniqueSymbolT(_)
@@ -730,7 +731,7 @@ fn chain_next(
     if chain.contains(&link) || (alternatives_left && chain.passed(&link)) {
         alternatives_left.then(|| {
             (
-                Type::new(DefT(reason.dupe(), DefT::new(NullT))),
+                Type::new(DefT(reason.dupe(), DefT::new(NullT(NullSource::Normal)))),
                 chain.dupe(),
             )
         })
@@ -1445,7 +1446,7 @@ fn __flow_impl<'cx>(
         // * optional indexed access *
         // ***************************
         (
-            DefT(r, deref!(EmptyT | VoidT(_) | TsVoidT | NullT)),
+            DefT(r, deref!(EmptyT | VoidT(_) | TsVoidT | NullT(_))),
             OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })),
         ) => {
             tout.add(empty_t::why(r.dupe()));
@@ -2154,7 +2155,7 @@ fn __flow_impl<'cx>(
         // ***************
 
         // `FilterMaybeT` drops `null` and `undefined`.
-        (DefT(r, deref!(NullT | VoidT(_) | TsVoidT)), FilterMaybeT(_, tout)) => {
+        (DefT(r, deref!(NullT(_) | VoidT(_) | TsVoidT)), FilterMaybeT(_, tout)) => {
             tout.add(empty_t::why(r.dupe()));
         }
         (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))), FilterMaybeT(_, tout)) => {
@@ -5152,7 +5153,7 @@ fn __flow_impl<'cx>(
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
         // bound, it's the same as NullT
         (NullProtoT(reason), _) => {
-            let null_t = Type::new(DefT(reason.dupe(), DefT::new(NullT)));
+            let null_t = Type::new(DefT(reason.dupe(), DefT::new(NullT(NullSource::Normal))));
             rec_flow(cx, env, trace, (&null_t, u))?;
         }
         // ********************
@@ -6566,7 +6567,7 @@ fn __flow_impl<'cx>(
             let any = flow_js_utils::any_result(l, reason_op.dupe());
             u_inner.add(any);
         }
-        (DefT(_, deref!(NullT)), ObjTestProtoT(reason_op, u_inner)) => {
+        (DefT(_, deref!(NullT(_))), ObjTestProtoT(reason_op, u_inner)) => {
             let null_proto = Type::new(NullProtoT(
                 reason_op.dupe().replace_desc(VirtualReasonDesc::RNull),
             ));
@@ -7871,7 +7872,7 @@ fn __flow_impl<'cx>(
             );
             t.add(obj);
         }
-        (DefT(_, deref!(NullT | VoidT(_) | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
+        (DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
             let o = obj_type::mk(
                 ObjKind::Exact,
                 cx,
@@ -9302,7 +9303,7 @@ fn __flow_impl<'cx>(
         // * Enable structural subtyping for upperbounds like interfaces *
         // ***************************************************************
         (ObjProtoT(_), ImplementsT(_, _)) | (FunProtoT(_), ImplementsT(_, _)) => {}
-        (DefT(_, deref!(NullT)), ImplementsT(_, _)) => {}
+        (DefT(_, deref!(NullT(_))), ImplementsT(_, _)) => {}
         // Like TypeScript, a class declared in TypeScript can be implemented as an interface.
         (DefT(reason_inst, deref!(InstanceT(inst_t))), ImplementsT(use_op, t))
             if matches!(&inst_t.inst.inst_kind, InstanceKind::InterfaceKind { .. })
@@ -10392,7 +10393,7 @@ fn __flow_impl<'cx>(
         // result of the read cannot be used in any interesting way.
         // **************************************************************************
         (
-            DefT(_, deref!(NullT | VoidT(_) | TsVoidT)),
+            DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)),
             TestPropT(
                 deref!(TestPropTData {
                     use_op,
@@ -10928,7 +10929,7 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&fun, u))?;
         }
         (
-            DefT(_, deref!(NullT)),
+            DefT(_, deref!(NullT(_))),
             LookupT(
                 deref!(LookupTData {
                     reason: reason_op,
@@ -11034,7 +11035,7 @@ fn __flow_impl<'cx>(
         // A computed lookup never carries an `indexer_fallback`: an indexer answers a
         // computed access on the spot, so there is nothing to hold back.
         (
-            DefT(_, deref!(NullT)),
+            DefT(_, deref!(NullT(_))),
             LookupT(
                 deref!(LookupTData {
                     reason: reason_op,
@@ -11076,7 +11077,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT)),
+            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT(_))),
             LookupT(
                 deref!(LookupTData {
                     reason: reason_op,
@@ -11171,7 +11172,7 @@ fn __flow_impl<'cx>(
             }
         }
         // SuperT only involves non-strict lookups
-        (DefT(_, deref!(NullT)), SuperT(..)) => {}
+        (DefT(_, deref!(NullT(_))), SuperT(..)) => {}
         (ObjProtoT(_), SuperT(..)) => {}
         (FunProtoT(_), SuperT(..)) => {}
         // ExtendsUseT searches for a nominal superclass. The search terminates with
@@ -11184,7 +11185,7 @@ fn __flow_impl<'cx>(
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
             if !flow_js_utils::is_same_non_generic_instance_annot(cx, &obj_proto, ext_u) {
-                let null_t = Type::new(DefT(reason.dupe(), DefT::new(NullT)));
+                let null_t = Type::new(DefT(reason.dupe(), DefT::new(NullT(NullSource::Normal))));
                 rec_flow(cx, env, trace, (&null_t, u))?;
             }
         }

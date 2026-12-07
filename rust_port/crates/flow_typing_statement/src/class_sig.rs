@@ -2122,7 +2122,7 @@ fn super_has_real_extends<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
         match t.deref() {
             TypeInner::NullProtoT(_) | TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => false,
             TypeInner::DefT(_, def_t) => match def_t.deref() {
-                DefTInner::NullT | DefTInner::MixedT(_, _) => false,
+                DefTInner::NullT(_) | DefTInner::MixedT(_, _) => false,
                 _ => true,
             },
             TypeInner::IntersectionT(_, rep) => rep.members_iter().any(check),

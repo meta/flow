@@ -531,7 +531,7 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             }
             DefTInner::MixedT(MixedFlavor::MixedNonVoid, _) => changed_result(null::why(r.dupe())),
             DefTInner::MixedT(MixedFlavor::MixedNonNull, _) => changed_result(void::why(r.dupe())),
-            DefTInner::NullT => unchanged_result(t),
+            DefTInner::NullT(_) => unchanged_result(t),
             DefTInner::VoidT(_) | DefTInner::TsVoidT => unchanged_result(t),
             _ => changed_result(empty_t::why(r.dupe())),
         },
@@ -553,7 +553,7 @@ pub fn not_maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             rep.members_iter().duped().collect(),
         ),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
+            DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
                 changed_result(empty_t::why(r.dupe()))
             }
             DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => unchanged_result(t),
@@ -580,7 +580,7 @@ pub fn null_filter(t: Type) -> FilterResult {
             nominal_type,
         } => filter_opaque(&mut null_filter, reason.dupe(), nominal_type),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::NullT => unchanged_result(t),
+            DefTInner::NullT(_) => unchanged_result(t),
             DefTInner::MixedT(MixedFlavor::MixedEverything, _)
             | DefTInner::MixedT(MixedFlavor::MixedNonVoid, _) => {
                 changed_result(null::why(r.dupe()))
@@ -605,7 +605,7 @@ pub fn not_null<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             rep.members_iter().duped().collect(),
         ),
         TypeInner::DefT(r, d) => match d.deref() {
-            DefTInner::NullT => changed_result(empty_t::why(r.dupe())),
+            DefTInner::NullT(_) => changed_result(empty_t::why(r.dupe())),
             DefTInner::MixedT(MixedFlavor::MixedEverything, source) => {
                 changed_result(Type::new(TypeInner::DefT(
                     r.dupe(),
@@ -1414,7 +1414,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
             }
             DefTInner::ObjT(_)
             | DefTInner::ArrT(_)
-            | DefTInner::NullT
+            | DefTInner::NullT(_)
             | DefTInner::InstanceT(_)
             | DefTInner::EnumObjectT { .. } => unchanged_result(t),
             _ => changed_result(empty_t::why(reason_of_t(&t).dupe())),
@@ -1435,7 +1435,7 @@ pub fn not_object(t: Type) -> FilterResult {
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::ObjT(_)
             | DefTInner::ArrT(_)
-            | DefTInner::NullT
+            | DefTInner::NullT(_)
             | DefTInner::InstanceT(_)
             | DefTInner::EnumObjectT { .. } => changed_result(empty_t::why(reason_of_t(&t).dupe())),
             _ => unchanged_result(t),
@@ -1641,7 +1641,9 @@ pub fn sentinel_refinement(
                     _ => false,
                 }
             }
-            (TypeInner::DefT(_, d), UnionEnum::Null) if matches!(&**d, DefTInner::NullT) => !sense,
+            (TypeInner::DefT(_, d), UnionEnum::Null) if matches!(&**d, DefTInner::NullT(_)) => {
+                !sense
+            }
             (TypeInner::DefT(_, d), UnionEnum::Void)
                 if matches!(&**d, DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
             {
@@ -1663,7 +1665,7 @@ pub fn sentinel_refinement(
                     | DefTInner::SingletonBoolT { .. }
                     | DefTInner::BigIntGeneralT(_)
                     | DefTInner::SingletonBigIntT { .. }
-                    | DefTInner::NullT
+                    | DefTInner::NullT(_)
                     | DefTInner::VoidT(_)
                     | DefTInner::TsVoidT
             ),
@@ -1750,7 +1752,7 @@ pub fn sentinel_refinement(
                 false
             }
             (TypeInner::DefT(_, d), UnionEnumStar::One(UnionEnum::Null))
-                if matches!(d.deref(), DefTInner::NullT) =>
+                if matches!(d.deref(), DefTInner::NullT(_)) =>
             {
                 false
             }

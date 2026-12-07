@@ -850,7 +850,7 @@ fn check_literal_dictionary_key<'a>(cx: &mut Context<'a>, key_loc: ALoc, key_t: 
                 | type_::DefTInner::SymbolT
                 | type_::DefTInner::MixedT(..)
                 | type_::DefTInner::EmptyT
-                | type_::DefTInner::NullT
+                | type_::DefTInner::NullT(_)
                 | type_::DefTInner::VoidT(_)
                 | type_::DefTInner::TsVoidT
         )

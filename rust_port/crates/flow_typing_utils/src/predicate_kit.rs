@@ -1104,7 +1104,7 @@ fn call_latent_pred<'cx>(
     // dilute the positive refinement, but it keeps the negative one unrefined.
     let is_nullish = |t: &Type| {
         matches!(t.deref(), TypeInner::DefT(_, def_t)
-            if matches!(def_t.deref(), DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT))
+            if matches!(def_t.deref(), DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT))
     };
     if sense && ts.iter().any(|t| !is_nullish(t)) {
         ts.retain(|t| !is_nullish(t));
@@ -1660,7 +1660,7 @@ fn intersect_type_guard<'cx>(
 ) -> Result<GuardIntersection, JobError> {
     fn is_null(t: &ConcretizedType) -> bool {
         match t.unwrap().deref() {
-            TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::NullT),
+            TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::NullT(_)),
             _ => false,
         }
     }
@@ -3033,7 +3033,12 @@ fn instanceof_test<'cx>(
                 }
             } else {
                 let root = if sense {
-                    Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::NullT)))
+                    Type::new(TypeInner::DefT(
+                        r.dupe(),
+                        DefT::new(DefTInner::NullT(
+                            flow_typing_type::type_::NullSource::Normal,
+                        )),
+                    ))
                 } else {
                     Type::new(TypeInner::ObjProtoT(r.dupe()))
                 };
@@ -3082,7 +3087,12 @@ fn instanceof_test<'cx>(
                 }
             } else {
                 let root = if sense {
-                    Type::new(TypeInner::DefT(reason.dupe(), DefT::new(DefTInner::NullT)))
+                    Type::new(TypeInner::DefT(
+                        reason.dupe(),
+                        DefT::new(DefTInner::NullT(
+                            flow_typing_type::type_::NullSource::Normal,
+                        )),
+                    ))
                 } else {
                     Type::new(TypeInner::ObjProtoT(reason.dupe()))
                 };
@@ -3146,7 +3156,7 @@ fn instanceof_test<'cx>(
             InstanceofRhs::InternalExtendsOperand {
                 reason: r, c, a, ..
             },
-        ) if let DefTInner::NullT = def_t.deref() => {
+        ) if let DefTInner::NullT(_) = def_t.deref() => {
             // C is not a subclass of A. If A is a subclass of C it is a legitimate
             // downcast (keep A); otherwise A and C are unrelated, so from a union we
             // prune the member (else keep the guard to avoid a bare `empty`).
@@ -3450,7 +3460,7 @@ fn sentinel_prop_test_generic<'cx>(
                     Some(UnionEnumStar::One(UnionEnum::BigInt(value.clone())))
                 }
                 DefTInner::VoidT(_) => Some(UnionEnumStar::One(UnionEnum::Void)),
-                DefTInner::NullT => Some(UnionEnumStar::One(UnionEnum::Null)),
+                DefTInner::NullT(_) => Some(UnionEnumStar::One(UnionEnum::Null)),
                 _ => None,
             },
             TypeInner::UnionT(_, rep) => rep.check_enum().map(UnionEnumStar::Many),
@@ -3631,7 +3641,7 @@ fn concretize_and_run_sentinel_prop_test<'cx>(
                 value: v.clone(),
             },
             UnionEnum::Void => DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal),
-            UnionEnum::Null => DefTInner::NullT,
+            UnionEnum::Null => DefTInner::NullT(flow_typing_type::type_::NullSource::Normal),
         }
     }
 
@@ -3806,7 +3816,7 @@ fn eq_test<'cx>(
                 };
                 report_filtering_result_to_predicate_result(filtered, result_collector);
             }
-            DefTInner::NullT => {
+            DefTInner::NullT(_) => {
                 let filtered = if sense {
                     type_filter::null_filter(left.dupe())
                 } else {
@@ -3891,7 +3901,7 @@ fn is_literal_value(t: &Type) -> bool {
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::SingletonBigIntT { .. }
                 | DefTInner::VoidT(_)
-                | DefTInner::NullT
+                | DefTInner::NullT(_)
         ),
         _ => false,
     }

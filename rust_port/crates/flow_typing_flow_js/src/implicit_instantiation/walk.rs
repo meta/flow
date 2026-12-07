@@ -454,7 +454,7 @@ fn subst_markers_with_use_op<'cx>(
 /// Whether `t` is `void`, or `null` too for a maybe type.
 fn is_nullish(t: &Type, maybe: bool) -> bool {
     matches!(t.deref(), TypeInner::DefT(_, d)
-        if matches!(d.deref(), DefTInner::VoidT(_)) || (maybe && matches!(d.deref(), DefTInner::NullT)))
+        if matches!(d.deref(), DefTInner::VoidT(_)) || (maybe && matches!(d.deref(), DefTInner::NullT(_))))
 }
 
 /// Whether some members of a union are absorbed by a maybe type (or an optional slot), when
@@ -3432,7 +3432,7 @@ impl<'e> Walker<'e> {
                     objects.push(t.dupe())
                 }
                 TypeInner::DefT(_, d)
-                    if matches!(d.deref(), DefTInner::NullT | DefTInner::VoidT(_)) => {}
+                    if matches!(d.deref(), DefTInner::NullT(_) | DefTInner::VoidT(_)) => {}
                 _ => return self.walk(cx, jsx_props, &config),
             }
         }
@@ -5815,7 +5815,7 @@ impl<'e> Walker<'e> {
                 DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. } => Head::Str,
                 DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. } => Head::Bool,
                 DefTInner::BigIntGeneralT(_) | DefTInner::SingletonBigIntT { .. } => Head::BigInt,
-                DefTInner::NullT => Head::Null,
+                DefTInner::NullT(_) => Head::Null,
                 DefTInner::VoidT(_) => Head::Void,
                 DefTInner::TsVoidT => Head::TsVoid,
                 DefTInner::SymbolT | DefTInner::UniqueSymbolT(_) => Head::Symbol,
@@ -6799,7 +6799,7 @@ impl<'e> Walker<'e> {
                     if matches!(uvariant, RendersVariant::RendersNormal) {
                         let reason = reason.replace_desc(None);
                         for nothing in [
-                            DefTInner::NullT,
+                            DefTInner::NullT(flow_typing_type::type_::NullSource::Normal),
                             DefTInner::VoidT(flow_typing_type::type_::VoidSource::Normal),
                             DefTInner::SingletonBoolT {
                                 value: false,
@@ -8611,7 +8611,7 @@ fn is_atomic(d: &DefTInner) -> bool {
             | DefTInner::BigIntGeneralT(_)
             | DefTInner::EmptyT
             | DefTInner::MixedT(_, _)
-            | DefTInner::NullT
+            | DefTInner::NullT(_)
             | DefTInner::VoidT(_)
             | DefTInner::TsVoidT
             | DefTInner::SymbolT

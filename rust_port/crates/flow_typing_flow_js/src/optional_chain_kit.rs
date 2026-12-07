@@ -58,14 +58,24 @@ fn run_on_concretized<'cx>(
             }
             return Ok(());
         }
-        TypeInner::DefT(r, def_t) if matches!(def_t.deref(), DefTInner::NullT) => {
+        TypeInner::DefT(r, def_t) if let DefTInner::NullT(source) = def_t.deref() => {
             callee_recorder::add_callee_use(env, callee_recorder::Kind::Tast, l.dupe(), upper);
-            let void = match r.desc(true) {
-                Some(VirtualReasonDesc::RNull) => flow_typing_type::type_::void::make_with_source(
-                    r.dupe(),
-                    flow_typing_type::type_::VoidSource::VoidedNull,
-                ),
-                _ => flow_typing_type::type_::void::make(r.dupe()),
+            let void = match source {
+                flow_typing_type::type_::NullSource::Maybe => {
+                    flow_typing_type::type_::void::make_with_source(
+                        r.dupe(),
+                        flow_typing_type::type_::VoidSource::Maybe,
+                    )
+                }
+                flow_typing_type::type_::NullSource::Normal => match r.desc(true) {
+                    Some(VirtualReasonDesc::RNull) => {
+                        flow_typing_type::type_::void::make_with_source(
+                            r.dupe(),
+                            flow_typing_type::type_::VoidSource::VoidedNull,
+                        )
+                    }
+                    _ => flow_typing_type::type_::void::make(r.dupe()),
+                },
             };
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {

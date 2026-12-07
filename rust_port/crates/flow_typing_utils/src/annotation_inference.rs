@@ -1890,7 +1890,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         }
                         // !x when x is falsy
                         DefTInner::SingletonBoolT { value: false, .. }
-                        | DefTInner::NullT
+                        | DefTInner::NullT(_)
                         | DefTInner::VoidT(_)
                         | DefTInner::TsVoidT => {
                             let reason = reason.dupe().replace_desc(None);
@@ -2231,7 +2231,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             OpInner::AnnotObjTestProtoT(reason_op),
         ) => flow_js_utils::any_result(&t, reason_op.dupe()),
         (TypeInner::DefT(_, def_t), OpInner::AnnotObjTestProtoT(reason_op))
-            if matches!(def_t.deref(), DefTInner::NullT) =>
+            if matches!(def_t.deref(), DefTInner::NullT(_)) =>
         {
             type_::null_proto::why(reason_op.dupe())
         }
@@ -2431,7 +2431,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                     type_util::class_type(objt.dupe(), r.annot_loc().map(|a| a.dupe()))
                 }
                 TypeInner::DefT(_, def_t)
-                    if matches!(def_t.deref(), DefTInner::NullT)
+                    if matches!(def_t.deref(), DefTInner::NullT(_))
                         && let type_::PropRef::Named {
                             reason: reason_prop,
                             name,
@@ -2617,7 +2617,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 TypeInner::DefT(_, def_t)
                     if matches!(
                         def_t.deref(),
-                        DefTInner::NullT | DefTInner::VoidT(_) | DefTInner::TsVoidT
+                        DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT
                     ) =>
                 {
                     flow_typing_flow_common::obj_type::mk_with_proto_and_strictness(
@@ -3157,7 +3157,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         (TypeInner::NullProtoT(reason), _) => {
             let new_t = Type::new(TypeInner::DefT(
                 reason.dupe(),
-                type_::DefT::new(DefTInner::NullT),
+                type_::DefT::new(DefTInner::NullT(type_::NullSource::Normal)),
             ));
             elab_t(cx, Some(seen), new_t, op)
         }

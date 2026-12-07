@@ -182,7 +182,7 @@ fn can_be_empty_string(t: &Type) -> bool {
             | DefTInner::SingletonBigIntT { .. }
             | DefTInner::BoolGeneralT
             | DefTInner::SingletonBoolT { .. }
-            | DefTInner::NullT
+            | DefTInner::NullT(_)
             | DefTInner::VoidT(_)
             | DefTInner::TsVoidT => false,
             _ => true,

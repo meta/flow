@@ -160,14 +160,14 @@ module.exports = (suite(({addFile, flowCmd}) => [
                   "kind": "Null"
                 },
                 "kind": "Def",
-                "reason": "cycle.js:1:20-24: null or undefined"
+                "reason": "cycle.js:1:20-24"
               },
               "9": {
                 "def": {
                   "kind": "Void"
                 },
                 "kind": "Def",
-                "reason": "cycle.js:1:20-24: null or undefined"
+                "reason": "cycle.js:1:20-24"
               },
               "10": {
                 "kind": "Annot",

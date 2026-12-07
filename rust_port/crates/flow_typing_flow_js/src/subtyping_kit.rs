@@ -99,6 +99,7 @@ use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjType;
@@ -303,7 +304,7 @@ pub(crate) fn property_is_missing_from_lookup_terminal(terminal: &Type, name: &N
     match terminal.deref() {
         ObjProtoT(_) => !flow_js_utils::is_object_prototype_method(name),
         FunProtoT(_) => !flow_js_utils::is_function_prototype(name),
-        DefT(_, deref!(NullT)) => true,
+        DefT(_, deref!(NullT(_))) => true,
         _ => false,
     }
 }
@@ -4299,7 +4300,7 @@ pub fn rec_sub_t<'cx>(
             Ok(())
         }
         // `null` and `void` fit `?T`; `T` gets `empty`.
-        (DefT(r, deref!(NullT | VoidT(_))), UnionT(..)) if let Some(t) = type_util::maybe_inner(u) => {
+        (DefT(r, deref!(NullT(_) | VoidT(_))), UnionT(..)) if let Some(t) = type_util::maybe_inner(u) => {
             let empty = Type::new(DefT(r.dupe(), DefT::new(EmptyT)));
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &empty, &t)
         }
@@ -5404,7 +5405,7 @@ pub fn rec_sub_t<'cx>(
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::non_maybe_members(u) => {
             let r = type_util::reason_of_t(u);
             let void = void::make(r.dupe());
-            let null = Type::new(DefT(r.dupe(), DefT::new(NullT)));
+            let null = Type::new(DefT(r.dupe(), DefT::new(NullT(NullSource::Normal))));
             let mem = |cx: &mut Context<'cx>, t: &Type| {
                 union_rep::quick_mem_enum(
                     cx,
@@ -5927,7 +5928,7 @@ pub fn rec_sub_t<'cx>(
             rep,
         ),
         (NullProtoT(reason), _) => {
-            let null = Type::new(DefT(reason.dupe(), DefT::new(NullT)));
+            let null = Type::new(DefT(reason.dupe(), DefT::new(NullT(NullSource::Normal))));
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &null, u)
         }
 

@@ -1081,7 +1081,7 @@ fn optimize_spec_try_shortcut<'cx>(
                             | DefTInner::SingletonBoolT { .. }
                             | DefTInner::SingletonBigIntT { .. }
                             | DefTInner::VoidT(_)
-                            | DefTInner::NullT
+                            | DefTInner::NullT(_)
                     ) =>
                 {
                     shortcut_enum(cx, env, trace, reason_op, use_op, l, rep)?
