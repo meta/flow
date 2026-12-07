@@ -4583,11 +4583,20 @@ pub fn rec_sub_t<'cx>(
                         }),
                     ) {
                         Ok(()) => {}
+                        // A stuck evaluation that is not the same one is related through its upper
+                        // bound, as TypeScript relates a conditional type that is not the same
+                        // conditional type through its constraint.
                         Err(FlowJsException::SpeculationSingletonError) => {
-                            flow_js_utils::add_output_with_env(
-                                cx,env,
-                                flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
-                            )?;
+                            return match &lnom.upper_t {
+                                Some(upper) => {
+                                    flow_as_bound(cx, env, trace, use_op, l, lreason, upper, u)
+                                }
+                                None => flow_js_utils::add_output_with_env(
+                                    cx,
+                                    env,
+                                    flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
+                                ),
+                            };
                         }
                         Err(other) => return Err(other),
                     }

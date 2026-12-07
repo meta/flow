@@ -781,17 +781,35 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- generic.js:41:7
 
-Cannot assign `y` to `x` because `string extends S ? boolean : number` [1] is incompatible with
-`string extends T ? boolean : number` [2]. [incompatible-type]
+Cannot assign `y` to `x` because `boolean` [1] is incompatible with `string extends T ? boolean : number` [2].
+[incompatible-type]
 
    generic.js:41:7
    41|   x = y; // expected error
              ^
 
 References:
-   generic.js:38:6
+   generic.js:38:25
    38|   y: string extends S ? boolean : number,
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                               ^^^^^^^ [1]
+   generic.js:37:6
+   37|   x: string extends T ? boolean : number,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- generic.js:41:7
+
+Cannot assign `y` to `x` because `number` [1] is incompatible with `string extends T ? boolean : number` [2].
+[incompatible-type]
+
+   generic.js:41:7
+   41|   x = y; // expected error
+             ^
+
+References:
+   generic.js:38:35
+   38|   y: string extends S ? boolean : number,
+                                         ^^^^^^ [1]
    generic.js:37:6
    37|   x: string extends T ? boolean : number,
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -2120,6 +2138,82 @@ References:
                                             ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- stuck_bound.js:7:10
+
+Cannot return `x` because in at least one member of `"a" | "b"` [1]: `"a"` [1] is incompatible with
+`Z extends 1 ? Y extends 2 ? "a" : "b" : empty` [2]. [incompatible-type]
+
+   stuck_bound.js:7:10
+   7|   return x; // error: `In<Y, Z>` is not `In<Z, Y>`
+               ^
+
+References:
+   stuck_bound.js:6:39
+   6| function f2<X, Y, Z>(x: X extends 0 ? In<Y, Z> : empty): In<Z, Y> {
+                                            ^^^^^^^^ [1]
+   stuck_bound.js:6:58
+   6| function f2<X, Y, Z>(x: X extends 0 ? In<Y, Z> : empty): In<Z, Y> {
+                                                               ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- stuck_bound.js:10:10
+
+Cannot return `x` because `"c"` [1] is incompatible with `Y extends 1 ? Z extends 2 ? "a" : "b" : empty` [2].
+[incompatible-type]
+
+   stuck_bound.js:10:10
+   10|   return x; // error: 'c'
+                ^
+
+References:
+   stuck_bound.js:9:50
+    9| function f3<X, Y, Z>(x: X extends 0 ? In<Y, Z> : 'c'): In<Y, Z> {
+                                                        ^^^ [1]
+   stuck_bound.js:9:56
+    9| function f3<X, Y, Z>(x: X extends 0 ? In<Y, Z> : 'c'): In<Y, Z> {
+                                                              ^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
+
+Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `empty` [3]. [incompatible-type]
+
+   stuck_bound.js:18:10
+   18|   return x; // error
+                ^
+
+References:
+   stuck_bound.js:2:12
+    2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                  ^ [1]
+   stuck_bound.js:17:31
+   17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
+                                     ^ [2]
+   stuck_bound.js:17:42
+   17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
+                                                ^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
+
+Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `empty` [3]. [incompatible-type]
+
+   stuck_bound.js:18:10
+   18|   return x; // error
+                ^
+
+References:
+   stuck_bound.js:2:12
+    2| type In<Y, Z> = Y extends 1 ? (Z extends 2 ? 'a' : 'b') : empty;
+                  ^ [1]
+   stuck_bound.js:17:42
+   17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
+                                                ^ [2]
+   stuck_bound.js:17:31
+   17| function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
+                                     ^ [3]
+
+
 Error ----------------------------------------------------------------------------------------------------- subst.js:4:3
 
 Cannot cast `num` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -2261,4 +2355,4 @@ References:
 
 
 
-Found 140 errors
+Found 145 errors
