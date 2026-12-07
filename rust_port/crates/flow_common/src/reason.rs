@@ -62,8 +62,24 @@ use crate::subst_name::SubstName;
 
 static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+const ID_CHUNK_SIZE: usize = 1 << 15;
+
+thread_local! {
+    static LOCAL_ID: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
 pub fn mk_id() -> usize {
-    NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    LOCAL_ID.with(|cell| {
+        let (next, end) = cell.get();
+        if next < end {
+            cell.set((next + 1, end));
+            next
+        } else {
+            let start = NEXT_ID.fetch_add(ID_CHUNK_SIZE, std::sync::atomic::Ordering::Relaxed);
+            cell.set((start + 1, start + ID_CHUNK_SIZE));
+            start
+        }
+    })
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]

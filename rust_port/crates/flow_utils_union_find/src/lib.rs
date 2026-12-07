@@ -5,12 +5,15 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use std::collections::hash_map::Entry;
 use std::fmt;
 
 use flow_data_structure_wrapper::int_map::IntHashMap;
 
 pub type Ident = i32;
+
+const EMPTY_INDEX: u32 = u32::MAX;
+const MAX_DIRECT_GAP: usize = 4096;
+const MAX_DIRECT_LEN: usize = 1 << 24;
 
 #[derive(Debug, Clone)]
 pub struct TvarNotFound(pub Ident);
@@ -50,6 +53,8 @@ impl<C> Node<C> {
 
 #[derive(Debug, Clone)]
 pub struct Graph<C> {
+    base: Ident,
+    direct: Vec<u32>,
     indices: IntHashMap<Ident, u32>,
     nodes: Vec<Node<C>>,
 }
@@ -63,6 +68,8 @@ impl<C> Default for Graph<C> {
 impl<C> Graph<C> {
     pub fn new() -> Self {
         Graph {
+            base: 0,
+            direct: Vec::new(),
             indices: IntHashMap::default(),
             nodes: Vec::new(),
         }
@@ -70,7 +77,9 @@ impl<C> Graph<C> {
 
     pub fn with_capacity(capacity: usize) -> Self {
         Graph {
-            indices: IntHashMap::with_capacity_and_hasher(capacity, Default::default()),
+            base: 0,
+            direct: Vec::with_capacity(capacity.min(256)),
+            indices: IntHashMap::default(),
             nodes: Vec::with_capacity(capacity.min(256)),
         }
     }
@@ -84,21 +93,42 @@ impl<C> Graph<C> {
     }
 
     pub fn insert(&mut self, id: Ident, node: Node<C>) {
-        match self.indices.entry(id) {
-            Entry::Occupied(entry) => {
-                self.nodes[*entry.get() as usize] = node;
-            }
-            Entry::Vacant(entry) => {
-                let index =
-                    u32::try_from(self.nodes.len()).expect("graph should fit in u32 dense indices");
-                entry.insert(index);
-                self.nodes.push(node);
-            }
+        if let Some(index) = self.node_index(&id) {
+            self.nodes[index] = node;
+            return;
         }
+        self.insert_fresh(id, node);
     }
 
     pub fn insert_fresh(&mut self, id: Ident, node: Node<C>) {
         let index = u32::try_from(self.nodes.len()).expect("graph should fit in u32 dense indices");
+        if self.direct.is_empty() {
+            self.base = id;
+            self.direct.push(index);
+            self.nodes.push(node);
+            return;
+        }
+        let off = id.wrapping_sub(self.base) as u32 as usize;
+        if off < self.direct.len() {
+            let slot = &mut self.direct[off];
+            if cfg!(debug_assertions) && *slot != EMPTY_INDEX {
+                debug_assert!(false, "fresh graph id should be new");
+                self.nodes[*slot as usize] = node;
+                return;
+            }
+            *slot = index;
+            self.nodes.push(node);
+            return;
+        }
+        if off - self.direct.len() <= MAX_DIRECT_GAP
+            && off <= self.nodes.len().saturating_mul(8).saturating_add(256)
+            && off < MAX_DIRECT_LEN
+        {
+            self.direct.resize(off, EMPTY_INDEX);
+            self.direct.push(index);
+            self.nodes.push(node);
+            return;
+        }
         if cfg!(debug_assertions) {
             let old_index = self.indices.insert(id, index);
             debug_assert!(old_index.is_none(), "fresh graph id should be new");
@@ -171,8 +201,18 @@ impl<C> Graph<C> {
         Ok(constraints)
     }
 
+    #[inline]
     fn node_index(&self, id: &Ident) -> Option<usize> {
-        self.indices.get(id).map(|index| *index as usize)
+        let off = id.wrapping_sub(self.base) as u32 as usize;
+        if let Some(&idx) = self.direct.get(off)
+            && idx != EMPTY_INDEX
+        {
+            return Some(idx as usize);
+        }
+        if self.indices.is_empty() {
+            return None;
+        }
+        self.indices.get(id).map(|&index| index as usize)
     }
 }
 
