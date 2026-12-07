@@ -1353,7 +1353,7 @@ pub enum RootMessage<L: Dupe> {
         extends: MessageTypeReferenceData<L>,
         def: MessageTypeReferenceData<L>,
     },
-    RootCannotGetProp(Option<VirtualReasonDesc<L>>),
+    RootCannotGetProp(ValueDesc<L>),
     RootCannotGetRest(Option<VirtualReasonDesc<L>>),
     RootCannotImplementClass {
         implements: MessageTypeReferenceData<L>,

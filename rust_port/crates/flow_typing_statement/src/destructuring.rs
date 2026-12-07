@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
+use flow_common::error_ref::ExpressionReferenceData;
+use flow_common::error_ref::ExpressionReferenceKind;
 use flow_common::js_number::numeric_property_name;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
@@ -55,6 +57,7 @@ use crate::statement;
 pub struct State {
     has_parent: bool,
     init: Option<expression::Expression<ALoc, ALoc>>,
+    prop_init: Option<ExpressionReferenceData<ALoc>>,
     default: Option<default::Default<Type>>,
 }
 
@@ -75,6 +78,7 @@ pub fn empty(
     State {
         has_parent: false,
         init,
+        prop_init: None,
         default,
     }
 }
@@ -142,6 +146,7 @@ fn array_element<'a>(
     Ok(State {
         has_parent,
         init: new_init,
+        prop_init: None,
         default: new_default,
     })
 }
@@ -155,6 +160,7 @@ fn array_rest_element(acc: &State, i: i32, loc: ALoc) -> State {
     State {
         has_parent: true,
         init: acc.init.dupe(),
+        prop_init: None,
         default: new_default,
     }
 }
@@ -170,10 +176,7 @@ fn object_named_property<'a>(
 ) -> Result<State, flow_utils_concurrency::job_error::JobError> {
     let init = &acc.init;
     let default_val = &acc.default;
-    let reason = mk_reason(
-        VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new(x)))),
-        loc.dupe(),
-    );
+    let reason = mk_reason(None, loc.dupe());
     let new_init = init.as_ref().map(|init| {
         expression::Expression::new(expression::ExpressionInner::Member {
             loc: loc.dupe(),
@@ -210,6 +213,10 @@ fn object_named_property<'a>(
     Ok(State {
         has_parent,
         init: new_init,
+        prop_init: Some(ExpressionReferenceData {
+            loc,
+            kind: ExpressionReferenceKind::Property(Some(Name::new(x.dupe()))),
+        }),
         default: new_default,
     })
 }
@@ -223,7 +230,7 @@ fn object_computed_property<'a>(
     let default_val = &acc.default;
     let e_typed = statement::expression(None, None, None, cx, e)?;
     let (loc, t) = e_typed.loc().dupe();
-    let reason = mk_reason(VirtualReasonDesc::RProperty(None), loc.dupe());
+    let reason = mk_reason(None, loc.dupe());
     let new_init = init.as_ref().map(|init| {
         expression::Expression::new(expression::ExpressionInner::Member {
             loc: loc.dupe(),
@@ -241,6 +248,10 @@ fn object_computed_property<'a>(
         State {
             has_parent: true,
             init: new_init,
+            prop_init: Some(ExpressionReferenceData {
+                loc,
+                kind: ExpressionReferenceKind::Property(None),
+            }),
             default: new_default,
         },
         e_typed,
@@ -256,6 +267,7 @@ fn object_rest_property(acc: &State, xs: &[FlowSmolStr], loc: ALoc) -> State {
     State {
         has_parent: true,
         init: acc.init.dupe(),
+        prop_init: None,
         default: new_default,
     }
 }
@@ -367,6 +379,7 @@ fn object_property<'a>(
                 State {
                     has_parent: acc.has_parent,
                     init: acc.init.dupe(),
+                    prop_init: None,
                     default: acc.default.clone(),
                 },
                 typed_key,
@@ -392,16 +405,17 @@ fn identifier<'a>(
         },
         &write_t,
     );
-    let init = match (default_val, &acc.init) {
-        (Some(default::Default::Expr(t)), _) => {
+    let init = match (default_val, &acc.init, &acc.prop_init) {
+        (Some(default::Default::Expr(t)), _, _) => {
             AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                 loc: type_util::loc_of_t(t).dupe(),
                 type_desc: flow_js_utils::type_or_type_desc_for_error(t),
             }))
         }
-        (_, Some(init)) => {
+        (_, Some(init), _) => {
             AssignVarInit::Expression(Box::new(flow_common::reason::mk_expression_reference(init)))
         }
+        (_, None, Some(prop)) => AssignVarInit::Expression(Box::new(prop.clone())),
         _ => AssignVarInit::Reason(type_util::reason_of_t(&current).dupe()),
     };
     let use_op = UseOp::Op(Arc::new(RootUseOp::AssignVar {

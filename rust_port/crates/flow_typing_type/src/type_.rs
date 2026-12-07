@@ -1903,8 +1903,8 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     GeneratorYield {
         value: ValueReference<L>,
     },
-    GetExport(VirtualReason<L>),
-    GetProperty(VirtualReason<L>),
+    GetExport(ValueReference<L>),
+    GetProperty(ValueReference<L>),
     IndexedTypeAccess(Box<IndexedTypeAccessData<L>>),
     InitField(Box<InitFieldData<L>>),
     InferBoundCompatibilityCheck {

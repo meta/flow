@@ -8,6 +8,7 @@
 use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 
+use crate::reason::Name;
 use crate::reason::VirtualReasonDesc;
 
 /// The location and description from a reason that an error actually renders.
@@ -136,6 +137,7 @@ pub enum ExpressionReferenceKind {
     TemplateString,
     Undefined,
     Void,
+    Property(Option<Name>),
     Expression,
 }
 

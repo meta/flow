@@ -501,21 +501,20 @@ fn eval<'cx>(
     op: Op<Type>,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
     match op {
         Op::Arith(deref!((bin_op, rhs_t))) => eval_arith(cx, loc, t, rhs_t, bin_op),
         Op::Unary(unary_op) => eval_unary(cx, loc, t, unary_op),
         Op::Update => eval_update(cx, loc, t),
         Op::GetProp(deref!(name)) => {
             let name = Name::new(name);
-            let reason = reason::mk_reason(RProperty(Some(name.dupe())), loc);
+            let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::get_prop(cx, use_op, reason, None, name, t, strictness_kind)
         }
         Op::TypeofMember(deref!(name)) => {
             let name = Name::new(name);
-            let reason = reason::mk_reason(RProperty(Some(name.dupe())), loc);
+            let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::qualify_type(
@@ -531,7 +530,7 @@ fn eval<'cx>(
         }
         Op::AliasMember(deref!(name)) => {
             let name = Name::new(name);
-            let reason = reason::mk_reason(RProperty(Some(name.dupe())), loc);
+            let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::qualify_type(
@@ -546,7 +545,7 @@ fn eval<'cx>(
             )
         }
         Op::GetElem(deref!(index)) => {
-            let reason = reason::mk_reason(RProperty(None), loc);
+            let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::get_elem(cx, use_op, reason, index, t, strictness_kind)
@@ -976,7 +975,6 @@ pub fn merge_pattern<'cx>(
     file: &SigFile,
     pattern: &Pack::Pattern<ALoc>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
     match pattern {
         Pack::Pattern::PDef(i) => {
             let __rc = file.pattern_defs.get(*i).dupe();
@@ -993,7 +991,7 @@ pub fn merge_pattern<'cx>(
                 __rc.get_forced(cx).dupe()
             };
             let name = Name::new(name.dupe());
-            let reason = reason::mk_reason(RProperty(Some(name.dupe())), id_loc.dupe());
+            let reason = reason::mk_reason(None, id_loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::get_prop(cx, use_op, reason, None, name, t, *strictness_kind)
@@ -1012,7 +1010,7 @@ pub fn merge_pattern<'cx>(
                 __rc.get_forced(cx).dupe()
             };
             let loc = type_util::loc_of_t(&elem);
-            let reason = reason::mk_reason(RProperty(None), loc.dupe());
+            let reason = reason::mk_reason(None, loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
             annotation_inference::get_elem(cx, use_op, reason, elem, t, *strictness_kind)
@@ -1449,7 +1447,7 @@ fn merge_tyref<'cx, R>(
         let name = Name::new(q_name.dupe());
         let op_reason = reason::mk_reason(RType(FlowSmolStr::new(&qname)), q_loc.dupe());
         let use_op = type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
-            op_reason.dupe(),
+            type_::ValueReference::Reason(op_reason.dupe()),
         )));
         t = annotation_inference::qualify_type(
             cx,
@@ -4616,9 +4614,10 @@ fn merge_interface_extends<'cx>(
                     let name_r = Name::new(name.dupe());
                     let id_reason = reason::mk_reason(RType(name.dupe()), id_loc.dupe());
                     let op_reason = reason::mk_reason(RType(name.dupe()), loc.dupe());
-                    let use_op = type_::VirtualUseOp::Op(Arc::new(
-                        type_::VirtualRootUseOp::GetProperty(op_reason.dupe()),
-                    ));
+                    let use_op =
+                        type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
+                            type_::ValueReference::Reason(op_reason.dupe()),
+                        )));
                     annotation_inference::qualify_type(
                         cx,
                         use_op,

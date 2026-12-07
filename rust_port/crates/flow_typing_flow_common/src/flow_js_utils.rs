@@ -2540,7 +2540,9 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::FunReturnStatement { value }
         | RootUseOp::GeneratorYield { value }
         | RootUseOp::ObjectSpread { op: value }
-        | RootUseOp::ReactGetIntrinsic { literal: value } => match value {
+        | RootUseOp::ReactGetIntrinsic { literal: value }
+        | RootUseOp::GetExport(value)
+        | RootUseOp::GetProperty(value) => match value {
             ValueReference::Expression(expression) => {
                 return Some(mk_reason(None, expression.loc.dupe()));
             }
@@ -2562,8 +2564,6 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         | RootUseOp::ObjectRest { op }
         | RootUseOp::ObjectChain { op }
         | RootUseOp::DeclareComponentRef { op }
-        | RootUseOp::GetExport(op)
-        | RootUseOp::GetProperty(op)
         | RootUseOp::InitField(deref!(InitFieldData { op, .. }))
         | RootUseOp::TypeApplication {
             type_:
@@ -8397,9 +8397,7 @@ pub fn type_of_key_name_with_env(env: &FlowJsEnv, name: Name, reason: &Reason) -
     if !env.in_implicit_instantiation()
         && let Some(value) = flow_common::js_number::canonical_numeric_property_value(str)
     {
-        let key_reason = reason
-            .dupe()
-            .update_desc(|_| Some(VirtualReasonDesc::RProperty(Some(name.dupe()))));
+        let key_reason = reason.dupe().update_desc(|_| None);
         Type::new(TypeInner::DefT(
             key_reason,
             DefT::new(DefTInner::NumericStrKeyT(
@@ -11070,26 +11068,20 @@ pub fn propref_for_elem_t_with_env<'cx>(
                     if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                         update_lit_type_from_annot(cx, env, l);
                         let name = Name::new(name.dupe());
-                        let reason = reason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                        let reason = reason.dupe().replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                     if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                         if let Some(name) = numeric_property_name(value.0) {
                             update_lit_type_from_annot(cx, env, l);
                             let name = Name::new(name);
-                            let reason = reason
-                                .dupe()
-                                .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                            let reason = reason.dupe().replace_desc(None);
                             return mk_named_prop(reason, true, name);
                         }
                     }
                     if let DefTInner::UniqueSymbolT(data) = def.deref() {
                         let name = Name::symbol(data.symbol.dupe());
-                        let reason = reason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                        let reason = reason.dupe().replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                 }
@@ -11101,26 +11093,20 @@ pub fn propref_for_elem_t_with_env<'cx>(
                 if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                     update_lit_type_from_annot(cx, env, l);
                     let name = Name::new(name.dupe());
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason = reason.dupe().replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
                 if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                     if let Some(name) = numeric_property_name(value.0) {
                         update_lit_type_from_annot(cx, env, l);
                         let name = Name::new(name);
-                        let reason = reason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                        let reason = reason.dupe().replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                 }
                 if let DefTInner::UniqueSymbolT(data) = def.deref() {
                     let name = Name::symbol(data.symbol.dupe());
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason = reason.dupe().replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
             }
@@ -11130,25 +11116,19 @@ pub fn propref_for_elem_t_with_env<'cx>(
             if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                 update_lit_type_from_annot(cx, env, l);
                 let name = Name::new(name.dupe());
-                let reason = reason
-                    .dupe()
-                    .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                let reason = reason.dupe().replace_desc(None);
                 return mk_named_prop(reason, true, name);
             }
             if let DefTInner::UniqueSymbolT(data) = def.deref() {
                 let name = Name::symbol(data.symbol.dupe());
-                let reason = reason
-                    .dupe()
-                    .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                let reason = reason.dupe().replace_desc(None);
                 return mk_named_prop(reason, true, name);
             }
             if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                 if let Some(name) = numeric_property_name(value.0) {
                     update_lit_type_from_annot(cx, env, l);
                     let name = Name::new(name);
-                    let reason = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason = reason.dupe().replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
             }

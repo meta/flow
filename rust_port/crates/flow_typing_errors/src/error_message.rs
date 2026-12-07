@@ -7406,6 +7406,36 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         };
                         VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ReactGetIntrinsic { literal }))
                     }
+                    VirtualRootUseOp::GetExport(prop) => {
+                        let prop = match prop {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GetExport(prop)))
+                    }
+                    VirtualRootUseOp::GetProperty(prop) => {
+                        let prop = match prop {
+                            ValueReference::Expression(expression) => {
+                                ValueReference::Expression(expression.clone())
+                            }
+                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
+                            ValueReference::Type(
+                                deref!(ValueTypeReferenceData { loc, type_desc }),
+                            ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
+                                loc: loc.dupe(),
+                                type_desc: f(type_desc.clone()),
+                            })),
+                        };
+                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GetProperty(prop)))
+                    }
                     VirtualRootUseOp::FunCall(data) => {
                         let mut map_vr = |v: &ValueReference<L>| match v {
                             ValueReference::Expression(e) => ValueReference::Expression(e.clone()),

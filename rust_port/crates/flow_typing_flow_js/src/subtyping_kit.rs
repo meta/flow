@@ -16,7 +16,6 @@ use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
@@ -1934,13 +1933,8 @@ impl PropsToIndexerContext<'_> {
                     _ => {}
                 }
             } else {
-                let propref = type_util::mk_named_prop(
-                    lreason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
-                    false,
-                    name.dupe(),
-                );
+                let propref =
+                    type_util::mk_named_prop(lreason.dupe().replace_desc(None), false, name.dupe());
                 let lower_upper_subtyping_obj_ts = self
                     .lower_upper_subtyping_obj_ts
                     .as_ref()
@@ -2742,9 +2736,7 @@ fn flow_obj_to_obj<'cx>(
             // Lazily construct reason_prop and propref - only needed in non-literal
             // and non-invariant-subtyping branches.
             let mk_propref = || {
-                let reason_prop = ureason
-                    .dupe()
-                    .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                let reason_prop = ureason.dupe().replace_desc(None);
                 type_util::mk_named_prop(reason_prop, false, name.dupe())
             };
             // Lazily construct the Frame use_op - two Arc allocations per property.
@@ -2974,9 +2966,7 @@ fn flow_obj_to_obj<'cx>(
                     let key_type = flow_js_utils::type_of_key_name_with_env(
                         env,
                         name.dupe(),
-                        &ureason
-                            .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                        &ureason.dupe().replace_desc(None),
                     );
                     let is_optional_readonly = matches!(
                         up.deref(),
@@ -3031,9 +3021,7 @@ fn flow_obj_to_obj<'cx>(
                     } else {
                         let routing_key = flow_js_utils::type_of_key_name(
                             name.dupe(),
-                            &ureason
-                                .dupe()
-                                .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                            &ureason.dupe().replace_desc(None),
                         );
                         let mut matching = Vec::new();
                         let mut unresolved = Vec::new();
@@ -3564,9 +3552,7 @@ fn flow_obj_to_obj<'cx>(
                         _ => {}
                     }
                 } else {
-                    let reason_prop = lreason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason_prop = lreason.dupe().replace_desc(None);
                     let propref = type_util::mk_named_prop(reason_prop, false, name);
                     let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
                     let u_t = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
@@ -5058,11 +5044,11 @@ pub fn rec_sub_t<'cx>(
         // ****************************************************
         // keys
         // ****************************************************
-        (DefT(reason_s, deref!(SingletonStrT { value: x, .. })), KeysT(reason_op, o)) => {
+        (DefT(reason_s, deref!(SingletonStrT { .. })), KeysT(reason_op, o)) => {
             flow_js_utils::update_lit_type_from_annot(cx,env,  l);
             let reason_next = reason_s
                 .dupe()
-                .replace_desc_new(VirtualReasonDesc::RProperty(Some(Name::new(x.dupe()))));
+                .replace_desc_new(None);
             // check that o has key x
             let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
                 use_op: use_op.dupe(),
@@ -5080,17 +5066,11 @@ pub fn rec_sub_t<'cx>(
                 }),
             )
         }
-        (DefT(reason_s, ld @ deref!(UniqueSymbolT(_) | SymbolT)), KeysT(reason_op, o)) => {
+        (DefT(reason_s, deref!(UniqueSymbolT(_) | SymbolT)), KeysT(reason_op, o)) => {
             // A `unique symbol` names one property, so `HasOwnPropT` can find it
             // by nominal identity. A general `symbol` names none, so it holds
             // only where an indexer accepts a symbol key.
-            let desc = match ld.deref() {
-                UniqueSymbolT(data) => {
-                    VirtualReasonDesc::RProperty(Some(Name::symbol(data.symbol.dupe())))
-                }
-                _ => VirtualReasonDesc::RProperty(None),
-            };
-            let reason_next = reason_s.dupe().replace_desc_new(desc);
+            let reason_next = reason_s.dupe().replace_desc_new(None);
             // check that o has the symbol key
             let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
                 use_op: use_op.dupe(),
@@ -5111,7 +5091,7 @@ pub fn rec_sub_t<'cx>(
         (
             GenericT(deref!(GenericTData {
                 reason: reason_s,
-                bound: deref!(DefT(_, deref!(SingletonStrT { value: x, .. }))),
+                bound: deref!(DefT(_, deref!(SingletonStrT { .. }))),
                 ..
             })),
             KeysT(reason_op, o),
@@ -5119,7 +5099,7 @@ pub fn rec_sub_t<'cx>(
             flow_js_utils::update_lit_type_from_annot(cx,env,  l);
             let reason_next = reason_s
                 .dupe()
-                .replace_desc_new(VirtualReasonDesc::RProperty(Some(Name::new(x.dupe()))));
+                .replace_desc_new(None);
             // check that o has key x
             let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
                 use_op: use_op.dupe(),
@@ -5181,11 +5161,7 @@ pub fn rec_sub_t<'cx>(
             )
         }
         (DefT(reason_s, deref!(NumericStrKeyT(num_lit))), KeysT(reason_op, o)) => {
-            let reason_next = reason_s
-                .dupe()
-                .replace_desc_new(VirtualReasonDesc::RProperty(Some(Name::new(
-                    num_lit.1.as_str(),
-                ))));
+            let reason_next = reason_s.dupe().replace_desc_new(None);
             let l_new = Type::new(DefT(
                 reason_s.dupe(),
                 DefT::new(SingletonStrT {
@@ -5217,11 +5193,7 @@ pub fn rec_sub_t<'cx>(
             })),
             KeysT(reason_op, o),
         ) => {
-            let reason_next = reason_s
-                .dupe()
-                .replace_desc_new(VirtualReasonDesc::RProperty(Some(Name::new(
-                    num_lit.1.as_str(),
-                ))));
+            let reason_next = reason_s.dupe().replace_desc_new(None);
             let l_new = Type::new(DefT(
                 reason_s.dupe(),
                 DefT::new(SingletonStrT {
@@ -6780,7 +6752,7 @@ pub fn rec_sub_t<'cx>(
                     let propref = type_util::mk_named_prop(
                         ureason
                             .dupe()
-                            .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe()))),
+                            .replace_desc(None),
                         false,
                         name.dupe(),
                     );

@@ -2055,21 +2055,27 @@ where
                                 )
                             }
 
-                            VirtualRootUseOp::GetExport(prop) => root(
-                                loc,
-                                frames,
-                                prop,
-                                RootMessage::RootCannotGetProp(prop.desc.clone()),
-                                custom_error_message,
-                            ),
+                            VirtualRootUseOp::GetExport(prop) => {
+                                let (prop_loc, prop) = value_desc_of_reference(prop);
+                                root_at_loc(
+                                    loc,
+                                    frames,
+                                    loc_of_aloc(prop_loc),
+                                    RootMessage::RootCannotGetProp(prop),
+                                    custom_error_message,
+                                )
+                            }
 
-                            VirtualRootUseOp::GetProperty(prop) => root(
-                                loc,
-                                frames,
-                                prop,
-                                RootMessage::RootCannotGetProp(prop.desc.clone()),
-                                custom_error_message,
-                            ),
+                            VirtualRootUseOp::GetProperty(prop) => {
+                                let (prop_loc, prop) = value_desc_of_reference(prop);
+                                root_at_loc(
+                                    loc,
+                                    frames,
+                                    loc_of_aloc(prop_loc),
+                                    RootMessage::RootCannotGetProp(prop),
+                                    custom_error_message,
+                                )
+                            }
 
                             VirtualRootUseOp::IndexedTypeAccess(
                                 deref!(IndexedTypeAccessData {
@@ -4545,6 +4551,9 @@ where
 
     let desc_of_expression = |kind: &ExpressionReferenceKind| match kind {
         ExpressionReferenceKind::Code(c) => code(c),
+        ExpressionReferenceKind::Property(Some(name)) => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string(&format!("property `{name}`")),
+        ),
         kind => text(&expression_description(kind)),
     };
 
@@ -5353,6 +5362,8 @@ where
             ExpressionReferenceKind::TemplateString => "template string".to_string(),
             ExpressionReferenceKind::Undefined => "undefined".to_string(),
             ExpressionReferenceKind::Void => "void".to_string(),
+            ExpressionReferenceKind::Property(Some(name)) => format!("property `{name}`"),
+            ExpressionReferenceKind::Property(None) => "computed property".to_string(),
             ExpressionReferenceKind::Expression => "expression".to_string(),
         }
     }
@@ -5675,10 +5686,7 @@ where
                 ),
                 RootMessage::RootCannotGetProp(prop) => (
                     RootKind::OperationRoot,
-                    friendly::Message(vec![
-                        text("Cannot get "),
-                        friendly::desc_of_reason_desc(prop.as_ref()),
-                    ]),
+                    friendly::Message(vec![text("Cannot get "), desc_of_value_desc(prop)]),
                 ),
                 RootMessage::RootCannotGetRest(op) => (
                     RootKind::OperationRoot,

@@ -335,14 +335,12 @@ fn synthesizable_expression<'cx>(
                 Some(t) => t,
                 None => {
                     let expr_reason = reason::mk_expression_reason(exp);
-                    let prop_reason = reason::mk_reason(
-                        reason::VirtualReasonDesc::RProperty(Some(reason::Name::new(name.dupe()))),
-                        ploc.dupe(),
-                    );
+                    let prop_reason = reason::mk_reason(None, ploc.dupe());
                     // TODO(jmbrown) This feels incorrect
-                    let use_op = type_::VirtualUseOp::Op(Arc::new(
-                        type_::VirtualRootUseOp::GetProperty(expr_reason.dupe()),
-                    ));
+                    let use_op =
+                        type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
+                            type_::ValueReference::Reason(expr_reason.dupe()),
+                        )));
                     statement::get_prop(
                         EnclosingContext::NoContext,
                         cx,
@@ -390,10 +388,7 @@ fn mk_selector_reason_has_default<'cx>(
             has_default,
         } => (
             type_::Selector::Prop(prop.dupe(), *has_default),
-            reason::mk_reason(
-                reason::VirtualReasonDesc::RProperty(Some(reason::Name::new(prop.dupe()))),
-                prop_loc.dupe(),
-            ),
+            reason::mk_reason(None, prop_loc.dupe()),
             *has_default,
         ),
         Selector::ArrRest(n) => (
@@ -419,7 +414,7 @@ fn mk_selector_reason_has_default<'cx>(
             let t = expression(cx, Some(EnclosingContext::IndexContext), None, None, exp)?;
             (
                 type_::Selector::Elem(t),
-                reason::mk_reason(reason::VirtualReasonDesc::RProperty(None), loc.dupe()),
+                reason::mk_reason(None, loc.dupe()),
                 *has_default,
             )
         }
@@ -2107,11 +2102,8 @@ fn resolve_binding<'cx>(
                 Some(t) => t,
                 None => {
                     let refined_type = match selector {
-                        selector::Selector::Prop { prop, prop_loc, .. } => {
-                            let desc = reason::VirtualReasonDesc::RProperty(Some(
-                                reason::Name::new(prop.dupe()),
-                            ));
-                            type_env::get_refinement(cx, desc, prop_loc.dupe())?
+                        selector::Selector::Prop { prop_loc, .. } => {
+                            type_env::get_refinement(cx, None, prop_loc.dupe())?
                         }
                         _ => None,
                     };

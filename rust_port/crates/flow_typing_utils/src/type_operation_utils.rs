@@ -1382,9 +1382,7 @@ pub mod special_cased_functions {
                     cx.try_iter_props(mapr.dupe(), |cx, name, p| -> Result<(), FlowJsException> {
                         let reason_prop = lreason
                             .dupe()
-                            .replace_desc(flow_common::reason::VirtualReasonDesc::RProperty(Some(
-                                name.dupe(),
-                            )))
+                            .replace_desc(None)
                             .reposition(reason_op.loc().dupe());
                         match type_::property::read_t(p) {
                             Some(prop_t) => {

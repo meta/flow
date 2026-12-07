@@ -281,9 +281,7 @@ fn lookup_defaults<'cx>(
 ) -> Result<(), FlowJsException> {
     let name = Name::new("defaultProps");
     let reason_missing = type_util::reason_of_t(component).dupe().replace_desc(None);
-    let reason_prop = reason_op
-        .dupe()
-        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+    let reason_prop = reason_op.dupe().replace_desc(None);
     let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
         Some((
             flow_typing_type::type_::void::make(reason_missing),

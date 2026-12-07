@@ -1258,8 +1258,8 @@ where
             GeneratorYield { value } => GeneratorYield {
                 value: mod_value(value),
             },
-            GetExport(reason) => GetExport(mod_reason(reason)),
-            GetProperty(reason) => GetProperty(mod_reason(reason)),
+            GetExport(value) => GetExport(mod_value(value)),
+            GetProperty(value) => GetProperty(mod_value(value)),
             IndexedTypeAccess(
                 deref!(IndexedTypeAccessData {
                     index_loc,

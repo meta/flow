@@ -1112,9 +1112,7 @@ pub(super) fn eval_destructor<'cx>(
                 }
                 Destructor::PropertyType { name } => {
                     let collector = TypeCollector::create();
-                    let reason_op = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason_op = reason.dupe().replace_desc(None);
                     let u = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),

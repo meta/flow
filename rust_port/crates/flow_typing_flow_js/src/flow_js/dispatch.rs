@@ -1513,9 +1513,7 @@ fn __flow_impl<'cx>(
         ) if !matches!(l.deref(), IntersectionT(_, _)) => {
             let u_new = match index {
                 OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
-                    let reason_op = reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(Some(name.dupe())));
+                    let reason_op = reason.dupe().replace_desc(None);
                     UseT::new(GetPropT(Box::new(GetPropTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
@@ -2601,7 +2599,7 @@ fn __flow_impl<'cx>(
             ),
         ) if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule => {
             let new_u = UseT::new(GetPropT(Box::new(GetPropTData {
-                use_op: UseOp::Op(Arc::new(VirtualRootUseOp::GetExport(prop_reason.dupe()))),
+                use_op: UseOp::Op(Arc::new(VirtualRootUseOp::GetExport(prop_reason.clone()))),
                 reason: data.reason.dupe(),
                 id: data.id,
                 from_annot: data.from_annot,
@@ -6531,9 +6529,7 @@ fn __flow_impl<'cx>(
                     cx.find_call(*id)
                 }
                 _ => {
-                    let reason_prop = reason_op
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RProperty(prop_name.dupe()));
+                    let reason_prop = reason_op.dupe().replace_desc(None);
                     let error_message =
                         ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
                             prop_loc: reason_prop.loc().dupe(),
@@ -10121,6 +10117,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(EnumObjectT { .. })),
             TestPropT(
                 deref!(TestPropTData {
+                    use_op,
                     reason,
                     propref,
                     tout,
@@ -10136,9 +10133,7 @@ fn __flow_impl<'cx>(
                 (
                     l,
                     &UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GetProperty(
-                            reason.dupe(),
-                        ))),
+                        use_op: use_op.dupe(),
                         reason: reason.dupe(),
                         id: None,
                         from_annot: false,

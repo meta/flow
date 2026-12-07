@@ -984,9 +984,7 @@ pub fn elab_t<'cx>(
                 // A type destructor does not record the language of the annotation that
                 // wrote it, so the access takes the language of this context.
                 Destructor::PropertyType { name } => {
-                    let reason_op = reason.dupe().replace_desc(
-                        flow_common::reason::VirtualReasonDesc::RProperty(Some(name.dupe())),
-                    );
+                    let reason_op = reason.dupe().replace_desc(None);
                     let strictness_kind = cx.type_strictness_kind();
                     let t = elab_t(
                         cx,

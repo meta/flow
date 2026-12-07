@@ -8,7 +8,6 @@
 use std::fmt;
 
 use dupe::Dupe;
-use flow_common::reason::Name;
 use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 
@@ -84,12 +83,7 @@ impl Key {
         let Key(base, projs) = self;
         match (base, projs.as_slice()) {
             (Base::OrdinaryIdentifier(name), []) => Some(RIdentifier(name.dupe())),
-            (Base::This | Base::Super, []) => None,
-            (_, projs) => Some(match projs.last().unwrap() {
-                Proj::Prop(x) => RProperty(Some(Name::new(x.dupe()))),
-                Proj::PrivateField(x) => RProperty(Some(Name::new(format!("#{x}")))),
-                Proj::Elem(_) => RProperty(None),
-            }),
+            _ => None,
         }
     }
 }

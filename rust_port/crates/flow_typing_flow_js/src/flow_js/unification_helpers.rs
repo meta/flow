@@ -1118,9 +1118,7 @@ pub(super) fn unify_prop_with_dicts<'cx>(
     // prop_reason: reason of the prop itself
     let prop_obj_reason = reason_of_t(prop_obj);
     let dict_reason = reason_of_t(dict_obj);
-    let prop_reason = prop_obj_reason
-        .dupe()
-        .replace_desc(VirtualReasonDesc::RProperty(Some(x.dupe())));
+    let prop_reason = prop_obj_reason.dupe().replace_desc(None);
     let key_t = || match x.as_smol_str_opt() {
         Some(s) => flow_js_utils::string_key(s.dupe(), &prop_reason),
         None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),

@@ -8240,7 +8240,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     ) -> BTreeMap<Lookup, (ALoc, Refinement<ALoc>)> {
         use env_api::RefinementKind;
         use flow_common::reason::VirtualReason;
-        use flow_common::reason::VirtualReasonDesc;
         use flow_parser::ast::expression::ExpressionInner;
         use flow_parser::ast::expression::member::Property as MemberProperty;
 
@@ -8287,12 +8286,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 sentinel,
             ) {
                 (Some(refinement_key), Some(sent)) => {
-                    let reason = VirtualReason::new(
-                        VirtualReasonDesc::RProperty(Some(flow_common::reason::Name::new(
-                            prop_name,
-                        ))),
-                        ploc,
-                    );
+                    let reason = VirtualReason::new(None, ploc);
                     this.env_state.write_entries.insert(
                         env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, other_loc.dupe()),
                         env_api::EnvEntry::AssigningWrite(reason),
@@ -8352,7 +8346,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     ) -> BTreeMap<Lookup, (ALoc, Refinement<ALoc>)> {
         use env_api::RefinementKind;
         use flow_common::reason::VirtualReason;
-        use flow_common::reason::VirtualReasonDesc;
         use flow_parser::ast::expression::ExpressionInner;
         use flow_parser::ast::expression::member::Property as MemberProperty;
 
@@ -8368,12 +8361,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                          prop_name: FlowSmolStr| {
             match refinement_key::RefinementKey::of_expression(_object) {
                 Some(refinement_key) => {
-                    let reason = VirtualReason::new(
-                        VirtualReasonDesc::RProperty(Some(flow_common::reason::Name::new(
-                            prop_name.dupe(),
-                        ))),
-                        ploc,
-                    );
+                    let reason = VirtualReason::new(None, ploc);
                     this.env_state.write_entries.insert(
                         env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, other_loc.dupe()),
                         env_api::EnvEntry::AssigningWrite(reason),

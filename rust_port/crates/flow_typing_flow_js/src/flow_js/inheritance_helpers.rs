@@ -793,9 +793,7 @@ pub(super) fn inst_structural_subtype<'cx>(
 
 /// The named member `x` of a derived class or interface, to check with `check_super`.
 pub(super) fn super_prop(lreason: &Reason, x: &Name) -> PropRef {
-    let reason_prop = lreason
-        .dupe()
-        .replace_desc(VirtualReasonDesc::RProperty(Some(x.dupe())));
+    let reason_prop = lreason.dupe().replace_desc(None);
     mk_named_prop(reason_prop, false, x.dupe())
 }
 

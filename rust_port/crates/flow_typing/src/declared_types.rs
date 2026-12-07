@@ -17,7 +17,6 @@ use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::reason;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc::RProperty;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_env_builder::assertion_call_target;
 use flow_env_builder::assertion_call_target::AssertionInfo;
@@ -380,7 +379,7 @@ fn callee_type_for_classification(
     prefix: usize,
 ) -> Option<Type> {
     let root_type = cx.find_resolved(root_type)?;
-    let reason = reason::mk_reason(RProperty(None), candidate.callee_loc.dupe());
+    let reason = reason::mk_reason(None, candidate.callee_loc.dupe());
     for index in &candidate.optional_receiver_paths {
         // An import namespace is non-nullish; selecting an export consumes
         // that part of the path before navigation starts.
@@ -475,7 +474,7 @@ fn property_type<'cx>(
     let strictness_kind = cx.type_strictness_kind();
     property_path.iter().fold(root_type, |type_, property| {
         let name = Name::new(property.dupe());
-        let reason = reason::mk_reason(RProperty(Some(name.dupe())), callee_loc.dupe());
+        let reason = reason::mk_reason(None, callee_loc.dupe());
         annotation_inference::get_prop(
             cx,
             flow_typing_type::type_::unknown_use(),

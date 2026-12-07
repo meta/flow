@@ -11,7 +11,6 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use flow_common::js_number::numeric_property_name;
-use flow_common::reason::Name;
 use flow_common::reason::VirtualReasonDesc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_data_structure_wrapper::vector::FlowVector;
@@ -224,23 +223,11 @@ impl<L: Dupe> RefinementKey<L> {
         }
     }
 
-    pub fn reason_desc<DescL: Dupe>(&self) -> VirtualReasonDesc<DescL> {
+    pub fn reason_desc<DescL: Dupe>(&self) -> Option<VirtualReasonDesc<DescL>> {
         if self.lookup.projections.is_empty() {
-            VirtualReasonDesc::RIdentifier(self.lookup.base.dupe())
+            Some(VirtualReasonDesc::RIdentifier(self.lookup.base.dupe()))
         } else {
-            // Get the last projection
-            match self.lookup.projections.last() {
-                Some(Proj::Prop(x)) => VirtualReasonDesc::RProperty(Some(Name::new(x.dupe()))),
-                Some(Proj::PrivateField(x)) => {
-                    VirtualReasonDesc::RProperty(Some(Name::new(format!("#{x}"))))
-                }
-                Some(Proj::Elem(_)) => VirtualReasonDesc::RProperty(None),
-                None => {
-                    // This shouldn't happen since we checked is_empty()
-                    // but handle it gracefully by treating as identifier
-                    VirtualReasonDesc::RIdentifier(self.lookup.base.dupe())
-                }
-            }
+            None
         }
     }
 }

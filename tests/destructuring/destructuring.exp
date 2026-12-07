@@ -316,7 +316,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- defaults.js:4:8
 
-Cannot assign `q` to `q` because: [incompatible-type]
+Cannot assign property `q` to `q` because: [incompatible-type]
  - Either `true` [1] is incompatible with `number` [2].
  - Or `true` [1] is incompatible with `string` [3].
 

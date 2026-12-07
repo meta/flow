@@ -1216,7 +1216,6 @@ fn predicate_of_refinement<'cx>(
     cx: &mut Context<'cx>,
     kind: &RefinementKind<ALoc>,
 ) -> Result<Option<Predicate>, JobError> {
-    use flow_common::reason::Name;
     use flow_common::reason::mk_reason;
     use flow_env_builder::env_api::InstanceofContext;
     use flow_typing_type::type_::ArrayLengthOp;
@@ -1425,49 +1424,34 @@ fn predicate_of_refinement<'cx>(
                 }
             }
             RefinementKind::PropNullishR { propname, loc } => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(propname.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 Some(Predicate::new(PredicateInner::NotP(Predicate::new(
                     PredicateInner::PropNonMaybeP(propname.dupe(), reason),
                 ))))
             }
             RefinementKind::PropIsExactlyNullR { propname, loc } => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(propname.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 Some(Predicate::new(PredicateInner::PropIsExactlyNullP(
                     propname.dupe(),
                     reason,
                 )))
             }
             RefinementKind::PropNonVoidR { propname, loc } => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(propname.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 Some(Predicate::new(PredicateInner::PropNonVoidP(
                     propname.dupe(),
                     reason,
                 )))
             }
             RefinementKind::PropTruthyR { propname, loc } => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(propname.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 Some(Predicate::new(PredicateInner::PropTruthyP(
                     propname.dupe(),
                     reason,
                 )))
             }
             RefinementKind::PropExistsR { propname, loc } => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(propname.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 Some(Predicate::new(PredicateInner::PropExistsP {
                     propname: propname.dupe(),
                     reason,

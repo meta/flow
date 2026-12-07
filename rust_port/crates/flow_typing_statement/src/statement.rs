@@ -449,7 +449,7 @@ pub mod object_expression_acc {
                             }) => {
                                 let use_op = UseOp::Op(std::sync::Arc::new(
                                     type_::RootUseOp::ObjectAddComputedProperty {
-                                        op: mk_reason(VirtualReasonDesc::RProperty(None), key_loc),
+                                        op: mk_reason(None, key_loc),
                                     },
                                 ));
                                 if matches!(
@@ -1226,14 +1226,8 @@ fn method_call_opt_use<'a>(
 ) -> type_::OptUseT<Cx> {
     let expr_loc = expr.loc().dupe();
     let prop_name = Name::new(name.dupe());
-    let reason_prop = mk_reason(
-        VirtualReasonDesc::RProperty(Some(prop_name.dupe())),
-        prop_loc.dupe(),
-    );
-    let reason_expr = mk_reason(
-        VirtualReasonDesc::RProperty(Some(prop_name.dupe())),
-        expr_loc,
-    );
+    let reason_prop = mk_reason(None, prop_loc.dupe());
+    let reason_expr = mk_reason(None, expr_loc);
     let opt_methodcalltype = type_::mk_opt_methodcalltype(
         None,
         targts.map(|v| v.into()),
@@ -1327,14 +1321,11 @@ fn method_call<'a>(
         }
         None => {
             let name = Name::new(name.dupe());
-            let reason_prop = mk_reason(VirtualReasonDesc::RProperty(Some(name.dupe())), prop_loc);
+            let reason_prop = mk_reason(None, prop_loc);
             let specialized_callee = cx.new_specialized_callee();
             let out =
                 tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
-                    let reason_expr = mk_reason(
-                        VirtualReasonDesc::RProperty(Some(name.dupe())),
-                        expr_loc.dupe(),
-                    );
+                    let reason_expr = mk_reason(None, expr_loc.dupe());
                     let methodcalltype = type_::mk_methodcalltype(
                         targts.clone().map(|v| v.into()),
                         argts.clone().into(),
@@ -9119,8 +9110,8 @@ pub fn optional_chain<'a>(
                 let member_comments = &member.comments;
                 let reason = mk_reason(None, loc.dupe());
                 let name = Name::new(name.dupe());
-                let reason_lookup = mk_reason(RProperty(Some(name.dupe())), callee_loc.dupe());
-                let reason_prop = mk_reason(RProperty(Some(name.dupe())), ploc.dupe());
+                let reason_lookup = mk_reason(None, callee_loc.dupe());
+                let reason_prop = mk_reason(None, ploc.dupe());
                 let super_t = super_(cx, super_loc.dupe())?;
                 check_super_abstract(cx, &super_t, &name, super_loc.dupe())?;
                 let meth_generic_this = type_::empty_t::make(reason.dupe());
@@ -9359,14 +9350,13 @@ pub fn optional_chain<'a>(
                 let comments = &member.comments;
                 let super_t = super_(cx, super_loc.dupe())?;
                 check_super_abstract(cx, &super_t, &Name::new(name.dupe()), super_loc.dupe())?;
-                let prop_name = Name::new(name.dupe());
-                let expr_reason = mk_reason(RProperty(Some(prop_name.dupe())), loc.dupe());
-                let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), ploc.dupe());
+                let expr_reason = mk_reason(None, loc.dupe());
+                let prop_reason = mk_reason(None, ploc.dupe());
                 let lhs_t = match refinement::get(true, cx, ex, loc.dupe())? {
                     Some(t) => t,
                     None => {
                         let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                            mk_expression_reason(ex),
+                            type_::ValueReference::Reason(mk_expression_reason(ex)),
                         )));
                         get_prop(
                             encl_ctx.dupe(),
@@ -9927,9 +9917,9 @@ pub fn optional_chain<'a>(
         {
             let _object = &inner.object;
             let comments = &inner.comments;
-            let reason = mk_reason(RProperty(None), loc.dupe());
+            let reason = mk_reason(None, loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                mk_expression_reason(ex),
+                type_::ValueReference::Reason(mk_expression_reason(ex)),
             )));
             // Only create an id if the property expression is a literal, which are
             // treated like named props.
@@ -10035,9 +10025,10 @@ pub fn optional_chain<'a>(
             let ploc = &id.loc;
             let name = &id.name;
             let expr_reason = mk_expression_reason(ex);
-            let prop_name = Name::new(name.dupe());
-            let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), ploc.dupe());
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(expr_reason.dupe())));
+            let prop_reason = mk_reason(None, ploc.dupe());
+            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                type_::ValueReference::Reason(expr_reason.dupe()),
+            )));
             let opt_use = get_prop_opt_use(
                 encl_ctx,
                 expr_reason.dupe(),
@@ -10116,9 +10107,9 @@ pub fn optional_chain<'a>(
             let _object = &inner.object;
             let comments = &inner.comments;
             let name = &pn.name;
-            let expr_reason = mk_reason(RProperty(Some(Name::new(format!("#{name}")))), loc.dupe());
+            let expr_reason = mk_reason(None, loc.dupe());
             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                mk_expression_reason(ex),
+                type_::ValueReference::Reason(mk_expression_reason(ex)),
             )));
             let opt_use = get_private_field_opt_use(cx, expr_reason.dupe(), use_op, name);
             let get_mem_t: Box<
@@ -10225,8 +10216,7 @@ pub fn optional_chain<'a>(
                         }
                     };
                     let reason_call = mk_reason(None, loc.dupe());
-                    let prop_name = Name::new(name_str.dupe());
-                    let reason_prop = mk_reason(RProperty(Some(prop_name.dupe())), prop_loc.dupe());
+                    let reason_prop = mk_reason(None, prop_loc.dupe());
                     let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
@@ -10476,7 +10466,7 @@ pub fn optional_chain<'a>(
                 }
                 expression::member::Property::PropertyExpression(prop_expr) => {
                     let reason_call = mk_reason(None, loc.dupe());
-                    let reason_lookup = mk_reason(RProperty(None), lookup_loc.dupe());
+                    let reason_lookup = mk_reason(None, lookup_loc.dupe());
                     let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
@@ -11904,7 +11894,7 @@ fn assign_member<'a>(
             let comments = &lhs.comments;
             let reason = mk_reason(None, lhs_loc.dupe());
             let prop_name = Name::new(name.dupe());
-            let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), prop_loc.dupe());
+            let prop_reason = mk_reason(None, prop_loc.dupe());
             let super_t = super_(cx, super_loc.dupe())?;
             check_super_abstract(cx, &super_t, &prop_name, super_loc.dupe())?;
             let prop_t = tvar_resolver::collect_and_fully_resolve_where::<JobError>(
@@ -11978,10 +11968,7 @@ fn assign_member<'a>(
                 let reason = mk_reason(None, lhs_loc.dupe());
                 // flow type to object property itself
                 let class_entries = type_env::get_class_entries(cx);
-                let prop_reason = mk_reason(
-                    RProperty(Some(Name::new(format!("#{name}")))),
-                    prop_loc.dupe(),
-                );
+                let prop_reason = mk_reason(None, prop_loc.dupe());
                 tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
                     prop_reason,
@@ -12047,7 +12034,7 @@ fn assign_member<'a>(
             let prop_t = {
                 let reason = mk_reason(None, lhs_loc.dupe());
                 let prop_name = Name::new(name.dupe());
-                let prop_reason = mk_reason(RProperty(Some(prop_name.dupe())), prop_loc.dupe());
+                let prop_reason = mk_reason(None, prop_loc.dupe());
                 // flow type to object property itself
                 tvar_resolver::collect_and_fully_resolve_where::<JobError>(
                     cx,
@@ -12809,7 +12796,9 @@ fn jsx_fragment<'a>(
                 &FlowSmolStr::new_inline("React"),
                 expr_loc.dupe(),
             )?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(reason.dupe())));
+            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                type_::ValueReference::Reason(reason.dupe()),
+            )));
             get_prop(
                 EnclosingContext::NoContext,
                 cx,
@@ -13448,15 +13437,21 @@ pub fn jsx_mk_props<'a>(
                 id_loc.dupe(),
             )?;
             // Get stylex.props
-            let props_reason = mk_reason(
-                VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
-                id_loc.dupe(),
-            );
+            let props_reason = mk_reason(None, id_loc.dupe());
             let stylex_props_t = get_prop(
                 EnclosingContext::NoContext,
                 cx,
                 props_reason.dupe(),
-                UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(props_reason.dupe()))),
+                UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                    type_::ValueReference::Expression(Box::new(
+                        flow_common::error_ref::ExpressionReferenceData {
+                            loc: id_loc.dupe(),
+                            kind: flow_common::error_ref::ExpressionReferenceKind::Property(Some(
+                                Name::new(FlowSmolStr::new("props")),
+                            )),
+                        },
+                    )),
+                ))),
                 type_::hint_unavailable(),
                 stylex_t,
                 props_reason,
@@ -13465,10 +13460,7 @@ pub fn jsx_mk_props<'a>(
             // Check that the prop value is an array and extract element type.
             // This produces errors like "Cannot create `div` element because ..."
             // instead of confusing messages about spread and Iterable.
-            let shorthand_arr_reason = mk_reason(
-                VirtualReasonDesc::RProperty(Some(Name::new(prop_name.dupe()))),
-                attr_loc.dupe(),
-            );
+            let shorthand_arr_reason = mk_reason(None, attr_loc.dupe());
             let component = mk_reason(
                 VirtualReasonDesc::RIdentifier(FlowSmolStr::new(name)),
                 reason.loc().dupe(),
@@ -13519,10 +13511,7 @@ pub fn jsx_mk_props<'a>(
                 ),
             )?;
             // Call stylex.props(elem) to check element types and get the return type
-            let call_reason = mk_reason(
-                VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::new("props")))),
-                id_loc.dupe(),
-            );
+            let call_reason = mk_reason(None, id_loc.dupe());
             let stylex_props_t_clone = stylex_props_t;
             let use_op_clone2 = use_op;
             let call_reason_clone = call_reason.dupe();
@@ -13862,12 +13851,7 @@ fn react_jsx_desugar<'a>(
                 use_op.dupe(),
                 type_::hint_unavailable(),
                 react_t.dupe(),
-                mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(FlowSmolStr::from(
-                        "createElement",
-                    )))),
-                    loc_element.dupe(),
-                ),
+                mk_reason(None, loc_element.dupe()),
                 &FlowSmolStr::new("createElement"),
             )?;
             let expected = if cx.react_custom_jsx_typing() {
@@ -14405,7 +14389,7 @@ fn static_method_call_object<'a>(
         FunCallMethodData {
             op: reason.dupe(),
             fn_: FunCallMethodCallee::Method(m.dupe()),
-            prop: mk_reason(RProperty(Some(Name::new(m.dupe()))), prop_loc.dupe()),
+            prop: mk_reason(None, prop_loc.dupe()),
             args: initial_argument_references(args),
             implicit_instantiation_reference: ImplicitInstantiationReferenceKind::Method(Some(
                 m.dupe(),
@@ -14841,7 +14825,7 @@ fn static_method_call_object<'a>(
                 FunCallMethodData {
                     op: method_reason.dupe(),
                     fn_: FunCallMethodCallee::Method(m.dupe()),
-                    prop: mk_reason(RProperty(Some(Name::new(m.dupe()))), prop_loc.dupe()),
+                    prop: mk_reason(None, prop_loc.dupe()),
                     args: initial_argument_references(args),
                     implicit_instantiation_reference: ImplicitInstantiationReferenceKind::Method(
                         Some(m.dupe()),
@@ -15544,12 +15528,9 @@ pub fn mk_class_sig<'a>(
                             let (t, _object_f) = super_expr(cx, &member.object)?;
                             let expr_reason = mk_expression_reason(expr);
                             let prop_name = Name::new(pid.name.dupe());
-                            let prop_reason = mk_reason(
-                                VirtualReasonDesc::RProperty(Some(prop_name.dupe())),
-                                ploc.dupe(),
-                            );
+                            let prop_reason = mk_reason(None, ploc.dupe());
                             let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
-                                expr_reason.dupe(),
+                                type_::ValueReference::Reason(expr_reason.dupe()),
                             )));
                             let tout = crate::type_annotation_cons_gen::get_prop(
                                 cx,
@@ -17111,10 +17092,7 @@ pub fn mk_class_sig<'a>(
                                     );
                                 }
                                 check_definite_assignment_assertion(cx, loc, definite);
-                                let field_reason = mk_reason(
-                                    VirtualReasonDesc::RProperty(Some(Name::new(name.dupe()))),
-                                    loc.dupe(),
-                                );
+                                let field_reason = mk_reason(None, loc.dupe());
                                 let polarity = type_annotation::polarity(
                                         cx,
                                         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
@@ -17324,10 +17302,7 @@ pub fn mk_class_sig<'a>(
                                 };
 
                                 let id_loc = computed_key.expression.loc().dupe();
-                                let field_reason = mk_reason(
-                                    VirtualReasonDesc::RProperty(Some(name.dupe())),
-                                    loc.dupe(),
-                                );
+                                let field_reason = mk_reason(None, loc.dupe());
                                 let polarity = type_annotation::polarity(
                                         cx,
                                         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
@@ -17473,10 +17448,7 @@ pub fn mk_class_sig<'a>(
                                 );
                             }
                             check_definite_assignment_assertion(cx, loc, definite);
-                            let field_reason = mk_reason(
-                                VirtualReasonDesc::RProperty(Some(Name::new(format!("#{name}")))),
-                                loc.dupe(),
-                            );
+                            let field_reason = mk_reason(None, loc.dupe());
                             let polarity = type_annotation::polarity(
                                 cx,
                                 flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
@@ -18226,10 +18198,7 @@ pub fn mk_class_sig<'a>(
                                             flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
                                             variance.as_ref(),
                                         );
-                                        let reason = mk_reason(
-                                            RProperty(Some(Name::new(name.dupe()))),
-                                            loc.dupe(),
-                                        );
+                                        let reason = mk_reason(None, loc.dupe());
                                         let (_field, annot_t, annot_ast, _get_value) = mk_field(
                                             cx,
                                             false,
@@ -19160,10 +19129,7 @@ pub fn mk_record_sig<'a>(
                                     key,
                                 )
                                 .expect("Record property must have a valid key");
-                            let reason = mk_reason(
-                                VirtualReasonDesc::RProperty(Some(Name::new(name.dupe()))),
-                                prop_loc.dupe(),
-                            );
+                            let reason = mk_reason(None, prop_loc.dupe());
                             let (field, annot_t, annot_ast, get_value) = mk_record_field(
                                 cx,
                                 &tparams_map_with_this,
@@ -19225,10 +19191,7 @@ pub fn mk_record_sig<'a>(
                                     key,
                                 )
                                 .expect("Record static property must have a valid key");
-                            let reason = mk_reason(
-                                VirtualReasonDesc::RProperty(Some(Name::new(name.dupe()))),
-                                prop_loc.dupe(),
-                            );
+                            let reason = mk_reason(None, prop_loc.dupe());
                             let (field, annot_t, annot_ast, get_value) = mk_record_static_field(
                                 cx,
                                 &tparams_map_with_this,

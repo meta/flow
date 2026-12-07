@@ -39,7 +39,11 @@ fn data_of_prop_missing_error(
     let root = flow_typing_type::type_::root_of_use_op(&op);
     let value_loc = match root {
         VirtualRootUseOp::SetProperty(deref!(SetPropertyData { value, .. })) => &value.loc,
-        VirtualRootUseOp::GetProperty(value) => value.def_loc(),
+        VirtualRootUseOp::GetProperty(value) => match value {
+            flow_typing_type::type_::ValueReference::Expression(e) => &e.loc,
+            flow_typing_type::type_::ValueReference::Reason(r) => r.def_loc(),
+            flow_typing_type::type_::ValueReference::Type(t) => &t.loc,
+        },
         _ => return None,
     };
     let (name, object) = match msg {

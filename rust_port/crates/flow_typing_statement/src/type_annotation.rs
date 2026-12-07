@@ -2153,8 +2153,9 @@ fn convert_inner<'a>(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::new(&qid_name)),
                     qid_loc.dupe(),
                 );
-                let use_op =
-                    type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(qid_reason.dupe())));
+                let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                    type_::ValueReference::Reason(qid_reason.dupe()),
+                )));
                 let t_unapplied = crate::type_annotation_cons_gen::qualify_type(
                     cx,
                     use_op,
@@ -4296,8 +4297,9 @@ fn convert_qualification_with_lookup_mode<'a>(
             );
             let op_reason =
                 reason::mk_reason(reason::VirtualReasonDesc::RType(qname), q.loc.dupe());
-            let use_op =
-                type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(op_reason.dupe())));
+            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                type_::ValueReference::Reason(op_reason.dupe()),
+            )));
             let t = if lookup_mode == type_env::LookupMode::ForType {
                 crate::type_annotation_cons_gen::qualify_type(
                     cx,
@@ -4441,11 +4443,12 @@ pub fn convert_import_alias<'a>(
             let id_loc = q.id.loc.dupe();
             let name = &q.id.name;
             let id_reason = reason::mk_reason(None, id_loc.dupe());
-            let use_op =
-                type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(reason::mk_reason(
+            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                type_::ValueReference::Reason(reason::mk_reason(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::from(qualified_name(id))),
                     q.loc.dupe(),
-                ))));
+                )),
+            )));
             let t = crate::type_annotation_cons_gen::qualify_type(
                 cx,
                 use_op,
@@ -4592,11 +4595,12 @@ fn convert_typeof<'a>(
             let name = &id_name.name;
             let tname = typeof_name(target);
             let id_reason = reason::mk_reason(None, id_loc.dupe());
-            let use_op =
-                type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(reason::mk_reason(
+            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                type_::ValueReference::Reason(reason::mk_reason(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::new(&tname)),
                     q.loc.dupe(),
-                ))));
+                )),
+            )));
             // A property of a parameter whose type mentions type parameters is read off its type
             // as in `T['x']`, so that substituting them reaches it too.
             let t = if reads_param_type_view(cx, &q.qualification) {

@@ -219,7 +219,6 @@ pub mod type_at_pos {
     use dupe::Dupe;
     use flow_aloc::ALoc;
     use flow_common::reason;
-    use flow_common::reason::Name;
     use flow_common::reason::VirtualReasonDesc;
     use flow_common::subst_name::SubstName;
     use flow_common_ty::ty::Alias;
@@ -1111,10 +1110,7 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             let (loc, value_t) = &ident.loc;
             if self.covers_target(loc) {
-                let reason = reason::mk_reason(
-                    VirtualReasonDesc::RProperty(Some(Name::new(ident.name.dupe()))),
-                    loc.dupe(),
-                );
+                let reason = reason::mk_reason(None, loc.dupe());
                 let LazyHintT(_, lazy_hint) = type_env::get_hint(self.cx, loc.dupe());
                 let hint_result = lazy_hint(self.cx, false, true, None, reason)?;
                 // Split with_hint to avoid double &mut self borrow in closures

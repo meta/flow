@@ -451,6 +451,8 @@ fn dump_expression_reference(reference: &ExpressionReferenceData<ALoc>) -> Strin
         ExpressionReferenceKind::TemplateString => "RTemplateString".to_string(),
         ExpressionReferenceKind::Undefined => "RVoid".to_string(),
         ExpressionReferenceKind::Void => "RTsVoid".to_string(),
+        ExpressionReferenceKind::Property(Some(name)) => format!("RProperty(Some({name:?}))"),
+        ExpressionReferenceKind::Property(None) => "RProperty(None)".to_string(),
         ExpressionReferenceKind::Expression => "expression".to_string(),
     };
     format!("{} {description}", string_of_aloc(None, &reference.loc))

@@ -944,7 +944,7 @@ mod value_object_property_builder {
     use super::*;
 
     pub(super) fn of_type_prop(
-        key: &FlowSmolStr,
+        _key: &FlowSmolStr,
         p: &type_::Property,
     ) -> Option<value_object::Property<Cx>> {
         use flow_typing_type::type_::property;
@@ -954,12 +954,8 @@ mod value_object_property_builder {
                 let (t, optional) = match property::read_t(p) {
                     Some(t) => (t, property::is_optional(p)),
                     None => {
-                        let t = type_::mixed_t::make(flow_common::reason::mk_reason(
-                            flow_common::reason::VirtualReasonDesc::RProperty(Some(
-                                flow_common::reason::Name::new(key.dupe()),
-                            )),
-                            loc.dupe(),
-                        ));
+                        let t =
+                            type_::mixed_t::make(flow_common::reason::mk_reason(None, loc.dupe()));
                         let optional = property::write_t(p).is_none() || property::is_optional(p);
                         (t, optional)
                     }
@@ -1372,12 +1368,7 @@ mod value_union_builder {
             if dicts.is_empty() {
                 return Ok(PropertyLookup::Missing);
             }
-            let reason_key = flow_common::reason::mk_reason(
-                flow_common::reason::VirtualReasonDesc::RProperty(Some(
-                    flow_common::reason::Name::new(key_name.dupe()),
-                )),
-                key_loc.dupe(),
-            );
+            let reason_key = flow_common::reason::mk_reason(None, key_loc.dupe());
             let key_t = flow_typing_flow_common::flow_js_utils::type_of_key_name(
                 flow_common::reason::Name::new(key_name.dupe()),
                 &reason_key,

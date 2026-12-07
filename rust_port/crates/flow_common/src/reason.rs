@@ -266,7 +266,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RTypeAlias(Box<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Box<(SubstName, L, L)>),
     RIdentifier(FlowSmolStr),
-    RProperty(Option<Name>),
     RCode(FlowSmolStr),
     RModule(Userland),
     // TODO React element names should not allow internal names
@@ -287,7 +286,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
-            RProperty(opt) => RProperty(opt.dupe()),
             RCode(s) => RCode(s.dupe()),
             RModule(u) => RModule(u.clone()),
             RReactElement { name_opt } => RReactElement {
@@ -915,10 +913,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Identifiers
         RIdentifier(x) => format!("`{}`", prettify_react_util(x.as_str())),
-
-        // Properties
-        RProperty(Some(x)) => format!("property `{}`", x),
-        RProperty(None) => "computed property".to_string(),
 
         RCode(x) => code_span(x),
 
