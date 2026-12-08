@@ -39,7 +39,7 @@ pub mod implicit_type_argument {
         reason_tapp: &Reason,
     ) -> Reason {
         let loc_op = reason_op.loc().dupe();
-        let desc = VirtualReasonDesc::RTypeParam(Box::new((
+        let desc = VirtualReasonDesc::RTypeParam(std::sync::Arc::new((
             typeparam.name.dupe(),
             loc_op.dupe(),
             reason_tapp.def_loc().dupe(),

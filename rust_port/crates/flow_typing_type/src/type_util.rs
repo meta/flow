@@ -2512,11 +2512,11 @@ pub fn make_exact_object(
             reason_obj.update_desc(|desc| match &desc {
                 Some(RTypeAlias(deref!((_, _, inner_desc)))) => {
                     Some(flow_common::reason::VirtualReasonDesc::RTypeAlias(
-                        Box::new((n.dupe(), loc.dupe(), inner_desc.clone())),
+                        Arc::new((n.dupe(), loc.dupe(), inner_desc.dupe())),
                     ))
                 }
                 _ => Some(flow_common::reason::VirtualReasonDesc::RTypeAlias(
-                    Box::new((n.dupe(), loc.dupe(), desc.map(Arc::new))),
+                    Arc::new((n.dupe(), loc.dupe(), desc.map(Arc::new))),
                 )),
             })
         }
@@ -2793,7 +2793,7 @@ pub fn push_type_alias_reason(r: &Reason, t: Type) -> Type {
                 &|reason: Reason| {
                     reason.update_desc(|desc| {
                         Some(flow_common::reason::VirtualReasonDesc::RTypeAlias(
-                            Box::new((n.dupe(), None, desc.map(Arc::new))),
+                            Arc::new((n.dupe(), None, desc.map(Arc::new))),
                         ))
                     })
                 },

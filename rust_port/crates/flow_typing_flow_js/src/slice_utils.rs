@@ -1753,13 +1753,13 @@ pub fn object_make_exact<'cx>(
                         let loc = loc.dupe();
                         r.dupe().update_desc(|d| match &d {
                             Some(VirtualReasonDesc::RTypeAlias(deref!((_, _, desc)))) => {
-                                Some(VirtualReasonDesc::RTypeAlias(Box::new((
+                                Some(VirtualReasonDesc::RTypeAlias(Arc::new((
                                     n.dupe(),
                                     loc.dupe(),
-                                    desc.clone(),
+                                    desc.dupe(),
                                 ))))
                             }
-                            _ => Some(VirtualReasonDesc::RTypeAlias(Box::new((
+                            _ => Some(VirtualReasonDesc::RTypeAlias(Arc::new((
                                 n.dupe(),
                                 loc.dupe(),
                                 d.map(Arc::new),

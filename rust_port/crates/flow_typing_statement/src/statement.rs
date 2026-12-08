@@ -4667,7 +4667,7 @@ pub fn type_alias<'a>(
         let alias_t = mod_reason_of_t(
             &|reason: Reason| {
                 reason.update_desc(|desc| {
-                    Some(VirtualReasonDesc::RTypeAlias(Box::new((
+                    Some(VirtualReasonDesc::RTypeAlias(Arc::new((
                         name_clone.dupe(),
                         Some(name_loc_clone.dupe()),
                         desc.map(Arc::new),
@@ -4729,7 +4729,7 @@ pub fn type_alias<'a>(
                 });
                 let nominal_t = Type::new(TypeInner::NominalT {
                     reason: r.dupe().update_desc(|desc| {
-                        Some(VirtualReasonDesc::RTypeAlias(Box::new((
+                        Some(VirtualReasonDesc::RTypeAlias(Arc::new((
                             name.dupe(),
                             Some(name_loc.dupe()),
                             desc.map(Arc::new),

@@ -1311,12 +1311,10 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
             let t_out_reason = reason_of_t(&t_out);
             match t_out_reason.desc(false) {
                 Some(VirtualReasonDesc::RTypeAlias(deref!((name, Some(_), desc)))) => {
-                    let new_desc = flow_common::reason::VirtualReasonDesc::RTypeAlias(Box::new((
-                        name.dupe(),
-                        None,
-                        desc.dupe(),
-                    )));
-                    mod_reason_of_t(&|r| r.replace_desc(new_desc.clone()), &t_out)
+                    let new_desc = flow_common::reason::VirtualReasonDesc::RTypeAlias(
+                        std::sync::Arc::new((name.dupe(), None, desc.dupe())),
+                    );
+                    mod_reason_of_t(&|r| r.replace_desc(new_desc.dupe()), &t_out)
                 }
                 _ => t_out,
             }

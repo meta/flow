@@ -5794,7 +5794,7 @@ fn merge_type_alias<'cx>(
                 let name_for_alias = name_owned.dupe();
                 let id_loc_for_alias = id_loc.dupe();
                 let nominal_reason = reason_clone.dupe().update_desc(move |desc| {
-                    Some(RTypeAlias(Box::new((
+                    Some(RTypeAlias(Arc::new((
                         name_for_alias.dupe(),
                         Some(id_loc_for_alias.dupe()),
                         desc.map(Arc::new),
@@ -5835,7 +5835,7 @@ fn merge_type_alias<'cx>(
                 let t = type_util::mod_reason_of_t(
                     &move |reason: Reason| {
                         reason.update_desc(|desc| {
-                            Some(RTypeAlias(Box::new((
+                            Some(RTypeAlias(Arc::new((
                                 name_for_alias.dupe(),
                                 Some(id_loc.dupe()),
                                 desc.map(Arc::new),
