@@ -2397,16 +2397,13 @@ pub fn ast_transforms_of_error(
                 deref!(IncompatibleTypeUseData {
                     loc: error_loc,
                     upper_kind: UpperKind::IncompatibleGetPropT(..),
-                    lower_desc,
+                    lower_desc: ErrorTypeDesc::Normalized(Elt::Type(lower_ty)),
                     ..
                 }),
-            ) => match &lower_desc {
-                ErrorTypeDesc::Normalized(Elt::Type(lower_ty)) => match lower_ty.as_ref() {
-                    Ty::Void | Ty::Undefined => optional_chaining_actions(error_loc, "undefined"),
-                    Ty::TsVoid => optional_chaining_actions(error_loc, "void"),
-                    Ty::Null => optional_chaining_actions(error_loc, "null"),
-                    _ => vec![],
-                },
+            ) => match lower_ty.as_ref() {
+                Ty::Void | Ty::Undefined => optional_chaining_actions(error_loc, "undefined"),
+                Ty::TsVoid => optional_chaining_actions(error_loc, "void"),
+                Ty::Null => optional_chaining_actions(error_loc, "null"),
                 _ => vec![],
             },
             _ => vec![],
