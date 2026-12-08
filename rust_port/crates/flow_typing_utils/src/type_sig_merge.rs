@@ -700,7 +700,7 @@ fn require<'cx>(
         (m.dupe(), l.dupe())
     };
     let resolved_require = lazy_resolved.get_forced(cx).dupe();
-    let reason = reason::mk_reason(reason::VirtualReasonDesc::RModule(mref.dupe()), loc.dupe());
+    let reason = reason::mk_reason(None, loc.dupe());
     let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
     annotation_inference::cjs_require(
         cx,
@@ -1397,7 +1397,7 @@ fn merge_tyref<'cx, R>(
                 }),
             ) => {
                 let mref = file.dependencies.get(*index).0.dupe();
-                let ns_reason = reason::mk_reason(RModule(mref.dupe()), loc.dupe());
+                let ns_reason = reason::mk_reason(None, loc.dupe());
                 let name = mref.into_inner();
                 let t = import_ns(
                     cx,
@@ -1949,7 +1949,7 @@ fn merge_impl<'cx>(
             }),
         ) => {
             let mref = file.dependencies.get(*index).0.dupe();
-            let ns_reason = reason::mk_reason(RModule(mref.dupe()), loc.dupe());
+            let ns_reason = reason::mk_reason(None, loc.dupe());
             let name = mref.dupe().into_inner();
             let ns_t = import_ns(
                 cx,
@@ -1994,7 +1994,7 @@ fn merge_impl<'cx>(
             }),
         ) => {
             let mref = file.dependencies.get(*index).0.dupe();
-            let ns_reason = reason::mk_reason(RModule(mref.dupe()), loc.dupe());
+            let ns_reason = reason::mk_reason(None, loc.dupe());
             let name = mref.dupe().into_inner();
             import_ns(
                 cx,
@@ -2934,10 +2934,7 @@ fn merge_annot<'cx>(
             })
         }
         Annot::ExportsT(deref!((loc, mref, strictness_kind))) => {
-            let reason = reason::mk_annot_reason(
-                reason::VirtualReasonDesc::RModule(mref.dupe()),
-                loc.dupe(),
-            );
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
             let f: ResolvedRequire = match cx.builtin_module_opt(mref) {
                 Some((_reason, module)) => ResolvedRequire::TypedModule(
@@ -3742,7 +3739,6 @@ fn merge_value<'cx>(
                 cx,
                 file,
                 inner.loc.dupe(),
-                &inner.module_name,
                 &inner.props,
                 inner.strictness_kind,
             )
@@ -3869,13 +3865,10 @@ fn merge_declare_module_implicitly_exported_object<'cx>(
     cx: &mut Context<'cx>,
     file: &SigFile,
     loc: ALoc,
-    module_name: &flow_common::flow_import_specifier::Userland,
     props: &BTreeMap<FlowSmolStr, ObjValueProp<ALoc, Pack::Packed<ALoc>>>,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
-
-    let reason = reason::mk_reason(RModule(module_name.dupe()), loc);
+    let reason = reason::mk_reason(None, loc);
     let proto = Type::new(type_::TypeInner::ObjProtoT(reason.dupe()));
     let props_map: type_::properties::PropertiesMap = props
         .iter()

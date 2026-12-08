@@ -2816,9 +2816,6 @@ pub fn value_as_type_reference_for_error(reason: &Reason) -> Option<ValueAsTypeR
         Some(VirtualReasonDesc::RIdentifier(name) | VirtualReasonDesc::RType(name)) => {
             Some(ValueAsTypeReference::Name(name.dupe()))
         }
-        Some(VirtualReasonDesc::RModule(module)) => {
-            Some(ValueAsTypeReference::ImportType(module.dupe()))
-        }
         _ => None,
     }
 }
@@ -7718,7 +7715,7 @@ pub mod import_export_utils {
                         }
                         Err(any_t::why(
                             AnySource::Untyped,
-                            mk_reason(VirtualReasonDesc::RModule(mref.dupe()), module_def_loc),
+                            mk_reason(None, module_def_loc),
                         ))
                     }
                     ResolvedRequire::MissingModule => Err(lookup_builtin_module_error(
@@ -7885,10 +7882,7 @@ pub mod import_export_utils {
                 ))
             }
             AstImportKind::ImportValue => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RModule(module_name.dupe()),
-                    local_loc.dupe(),
-                );
+                let reason = mk_reason(None, local_loc.dupe());
                 let namespace_symbol =
                     Symbol::mk_module_symbol(FlowSmolStr::new(module_name.as_str()), local_loc);
                 get_module_namespace_type(cx, reason, namespace_symbol, source_module)
@@ -8086,10 +8080,7 @@ pub mod import_export_utils {
         let source_module = match cx.exact_builtin_module_opt("react") {
             Some((_reason, module)) => module,
             None => {
-                let reason = mk_reason(
-                    VirtualReasonDesc::RModule(react_userland.dupe()),
-                    loc.dupe(),
-                );
+                let reason = mk_reason(None, loc.dupe());
                 add_output_with_env(
                     cx,
                     env,

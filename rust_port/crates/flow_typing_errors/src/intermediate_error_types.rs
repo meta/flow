@@ -16,7 +16,6 @@ pub use flow_common::error_ref::ExpressionFunctionKind;
 pub use flow_common::error_ref::ExpressionReferenceData;
 pub use flow_common::error_ref::ExpressionReferenceKind;
 pub use flow_common::error_ref::FunctionReferenceKind;
-use flow_common::flow_import_specifier::Userland;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::VirtualReason;
@@ -1805,7 +1804,6 @@ pub struct TypeGuardReferenceData<L: Dupe> {
 )]
 pub enum ValueAsTypeReference {
     Name(FlowSmolStr),
-    ImportType(Userland),
 }
 
 #[derive(

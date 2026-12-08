@@ -1,3 +1,57 @@
+Error -------------------------------------------------------------------------------------------- module_errors.js:3:26
+
+Cannot instantiate type because
+`{readonly MyClass: typeof ExportsNS.MyClass, readonly Nested: typeof ExportsNS.Nested, readonly myIn...` [1] is not a
+polymorphic type. [incompatible-use]
+
+   module_errors.js:3:26
+   3| type ImportedModuleApp = import('./exports')<number>; // ERROR: cannot instantiate
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   exports.js
+   ^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- module_errors.js:4:29
+
+Cannot use `ExportsNS` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   4| interface ExtendsNS extends ExportsNS {} // ERROR: value-as-type
+                                  ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- module_errors.js:5:14
+
+Cannot instantiate `ExportsNS` because
+`{readonly MyClass: typeof ExportsNS.MyClass, readonly Nested: typeof ExportsNS.Nested, readonly myIn...` [1] is not a
+polymorphic type. [incompatible-use]
+
+   module_errors.js:5:14
+   5| type NSApp = ExportsNS<number>; // ERROR: cannot instantiate
+                   ^^^^^^^^^^^^^^^^^
+
+References:
+   exports.js
+   ^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- shadowed_array.js:3:5
+
+Cannot use `new` on
+`{readonly MyClass: typeof Array.MyClass, readonly Nested: typeof Array.Nested, readonly myInstance: ...` [1]. Only
+classes and interfaces with a construct signature can be constructed. [invalid-constructor]
+
+   shadowed_array.js:3:5
+   3| new Array(1); // ERROR: not a constructor
+          ^^^^^
+
+References:
+   exports.js
+   ^^^^^^^^^^ [1]
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:4:23
 
 Cannot use `import("./exports")` as a type. A name can be used as a type only if it refers to a type, interface, class,
@@ -152,4 +206,4 @@ References:
 
 
 
-Found 11 errors
+Found 15 errors

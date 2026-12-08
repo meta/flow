@@ -423,11 +423,6 @@ fn dump_value_as_type_reference(
         Some(ValueAsTypeReference::Name(name)) => {
             dump_named_type_desc(cx, loc, Some(name.as_str()), type_desc)
         }
-        Some(ValueAsTypeReference::ImportType(module)) => format!(
-            "{} ImportType({:?})",
-            string_of_aloc(None, loc),
-            module.as_str()
-        ),
         None => dump_loc_type_desc(cx, loc, type_desc),
     }
 }

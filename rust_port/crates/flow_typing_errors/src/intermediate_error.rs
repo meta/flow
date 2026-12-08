@@ -4550,9 +4550,6 @@ where
         |reference: Option<&ValueAsTypeReference>, value: &MessageTypeReferenceData<L>| {
             match reference {
                 Some(ValueAsTypeReference::Name(name)) => code(name.as_str()),
-                Some(ValueAsTypeReference::ImportType(module)) => {
-                    code(&format!("import(\"{}\")", module.as_str()))
-                }
                 None => desc_of_type_desc(&value.desc),
             }
         };

@@ -56,7 +56,6 @@ use crate::error_ref::ErrorReference;
 use crate::error_ref::ExpressionFunctionKind;
 use crate::error_ref::ExpressionReferenceData;
 use crate::error_ref::ExpressionReferenceKind;
-use crate::flow_import_specifier::Userland;
 use crate::subst_name::SubstName;
 
 static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -263,7 +262,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RTypeAlias(Arc<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Arc<(SubstName, L, L)>),
     RIdentifier(FlowSmolStr),
-    RModule(Userland),
     // TODO React element names should not allow internal names
     RReactElement { name_opt: Option<Name> },
 }
@@ -279,7 +277,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             // Simple variants with no locations - need to reconstruct for type conversion
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
-            RModule(u) => RModule(u.clone()),
             RReactElement { name_opt } => RReactElement {
                 name_opt: name_opt.dupe(),
             },
@@ -886,9 +883,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Identifiers
         RIdentifier(x) => format!("`{}`", prettify_react_util(x.as_str())),
-
-        // Modules and namespaces
-        RModule(module_name) => format!("module `{}`", module_name.display()),
 
         // React
         RReactElement { name_opt } => match name_opt {

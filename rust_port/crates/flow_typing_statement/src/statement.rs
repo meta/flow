@@ -1684,7 +1684,7 @@ pub fn module_ref_literal<'a>(
         }
         Err(err) => panic!("Should not be under speculation: {:?}", err),
     };
-    let reason = mk_reason(VirtualReasonDesc::RModule(mref.dupe()), loc.dupe());
+    let reason = mk_reason(None, loc.dupe());
     let namespace_symbol =
         flow_common::flow_symbol::Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
     let (def_loc_opt, require_t) = match flow_js_utils::import_export_utils::cjs_require_type(
@@ -3875,9 +3875,7 @@ fn statement_<'a>(
             let reason = {
                 let filename = cx.file();
                 mk_reason(
-                    VirtualReasonDesc::RModule(
-                        flow_import_specifier::Userland::from_smol_str(filename.as_str().into()),
-                    ),
+                    None,
                     flow_aloc::ALoc::of_loc(flow_parser::loc::Loc {
                         source: Some(filename.dupe()),
                         ..flow_parser::loc::Loc::none()
@@ -7520,7 +7518,9 @@ fn expression_<'a>(
                     let reason_call = mk_reason(None, loc.dupe());
                     let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                         op: reason.dupe(),
-                        fn_: type_::ValueReference::Reason(reason_of_t(&id_t).dupe()),
+                        fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
+                            &inner.callee,
+                        ))),
                         args: inner
                             .arguments
                             .as_ref()
@@ -7893,10 +7893,7 @@ fn expression_<'a>(
                             };
                         t
                     } else {
-                        let reason = mk_reason(
-                            VirtualReasonDesc::RModule(module_name_userland.dupe()),
-                            loc.dupe(),
-                        );
+                        let reason = mk_reason(None, loc.dupe());
                         let namespace_symbol = flow_common::flow_symbol::Symbol::mk_module_symbol(
                             module_name_userland.dupe().into_inner(),
                             loc.dupe(),
@@ -8350,8 +8347,7 @@ fn expression_<'a>(
                      module_name: flow_import_specifier::Userland|
              -> Result<Type, JobError> {
                 let ns_t = {
-                    let reason =
-                        mk_reason(VirtualReasonDesc::RModule(module_name.dupe()), loc.dupe());
+                    let reason = mk_reason(None, loc.dupe());
                     let source_module_rc =
                         match flow_js_utils::import_export_utils::get_module_type_or_any(
                             cx,
@@ -8915,10 +8911,7 @@ pub fn optional_chain<'a>(
                         let (def_loc_opt, require_t) =
                             match flow_js_utils::import_export_utils::cjs_require_type(
                                 cx,
-                                mk_reason(
-                                    VirtualReasonDesc::RModule(module_name.dupe()),
-                                    loc.dupe(),
-                                ),
+                                mk_reason(None, loc.dupe()),
                                 flow_js::reposition_non_speculating,
                                 flow_common::flow_symbol::Symbol::mk_module_symbol(
                                     module_name.dupe().into_inner(),
@@ -8936,11 +8929,9 @@ pub fn optional_chain<'a>(
                         let lit_exp_l = lit_exp_ast.loc().0.dupe();
                         let lit_exp_t = mod_reason_of_t(
                             &|_| match &def_loc_opt {
-                                Some(def_loc) => mk_reason(
-                                    VirtualReasonDesc::RModule(module_name.dupe()),
-                                    def_loc.dupe(),
-                                )
-                                .reposition(loc.dupe()),
+                                Some(def_loc) => {
+                                    mk_reason(None, def_loc.dupe()).reposition(loc.dupe())
+                                }
                                 None => reason_of_t(&require_t).dupe().reposition(loc.dupe()),
                             },
                             &lit_exp_ast.loc().1,

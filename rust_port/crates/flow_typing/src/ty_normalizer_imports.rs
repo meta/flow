@@ -155,10 +155,7 @@ fn add_require_bindings_from_exports_map<'a>(
     binding: &RequireBindings,
     mut acc: Vec<(FlowSmolStr, ALoc, ImportMode, Type)>,
 ) -> Vec<(FlowSmolStr, ALoc, ImportMode, Type)> {
-    let reason = reason::mk_reason(
-        reason::VirtualReasonDesc::RModule(source_name.dupe()),
-        loc.dupe(),
-    );
+    let reason = reason::mk_reason(None, loc.dupe());
     let source_module = flow_js_utils::import_export_utils::get_module_type_or_any(
         cx,
         false,

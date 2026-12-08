@@ -3004,10 +3004,7 @@ fn convert_inner<'a>(
                                         }),
                                     };
                                     let str_t = mk_singleton_string(str_loc.dupe(), value.as_str());
-                                    let module_reason = reason::mk_annot_reason(
-                                        reason::VirtualReasonDesc::RModule(import_specifier.dupe()),
-                                        loc.dupe(),
-                                    );
+                                    let module_reason = reason::mk_annot_reason(None, loc.dupe());
                                     let namespace_symbol =
                                         Symbol::mk_module_symbol(value.dupe(), loc.dupe());
                                     let (_def_loc_opt, require_t) =
@@ -4380,10 +4377,7 @@ fn convert_qualification_with_lookup_mode<'a>(
                     }
                     Err(err) => panic!("Should not be under speculation: {:?}", err),
                 };
-                let reason = reason::mk_reason(
-                    reason::VirtualReasonDesc::RModule(mref.dupe()),
-                    import.loc.dupe(),
-                );
+                let reason = reason::mk_reason(None, import.loc.dupe());
                 let namespace_symbol =
                     Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
                 let t = match flow_js_utils::import_export_utils::get_module_namespace_type(
@@ -4709,10 +4703,7 @@ fn convert_typeof<'a>(
                     }
                     Err(err) => panic!("Should not be under speculation: {:?}", err),
                 };
-                let reason = reason::mk_reason(
-                    reason::VirtualReasonDesc::RModule(mref.dupe()),
-                    import.loc.dupe(),
-                );
+                let reason = reason::mk_reason(None, import.loc.dupe());
                 let namespace_symbol =
                     Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
                 let t = match flow_js_utils::import_export_utils::get_module_namespace_type(

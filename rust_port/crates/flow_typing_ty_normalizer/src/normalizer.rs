@@ -1341,25 +1341,6 @@ mod reason_utils {
     ) -> Result<ALocSymbol, Error> {
         symbol_from_reason(env, reason, name.dupe())
     }
-
-    pub fn module_symbol_opt<'cx>(
-        env: &mut Env<'_, 'cx>,
-        reason: &Reason,
-    ) -> Result<Option<ALocSymbol>, Error> {
-        match reason.desc(true) {
-            Some(ReasonDesc::RModule(name)) => Ok(Some(symbol_from_reason(
-                env,
-                reason,
-                FlowSmolStr::new(name.display()),
-            )?)),
-            None => Ok(None),
-            _ => Err(terr(
-                ErrorKind::UnsupportedTypeCtor,
-                Some("could not extract module name from reason"),
-                None,
-            )),
-        }
-    }
 }
 
 mod type_converter {
@@ -4960,7 +4941,6 @@ pub mod element_converter {
     pub fn module_t<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
-        reason: &Reason,
         export_types: &flow_typing_type::type_::ExportTypes,
     ) -> Result<ty::Decl<ALoc>, Error> {
         use std::ops::Deref;
@@ -5021,7 +5001,6 @@ pub mod element_converter {
             Ok(result)
         }
 
-        let name = reason_utils::module_symbol_opt(env, reason)?;
         let value_exports = env.cx.find_exports(export_types.value_exports_tmap);
         let type_exports = env.cx.find_exports(export_types.type_exports_tmap);
         let mut exports_tmap = value_exports.union(type_exports);
@@ -5035,7 +5014,7 @@ pub mod element_converter {
         let exports = from_exports_tmap::<I>(env, state, &exports_tmap)?;
         let default = from_cjs_export::<I>(env, state, &export_types.cjs_export)?;
         Ok(ty::Decl::ModuleDecl(Box::new(ty::DeclModuleDeclData {
-            name,
+            name: None,
             exports: exports.into(),
             default: default.map(|t| t.dupe()),
         })))
@@ -6319,12 +6298,7 @@ impl<I: NormalizerInput> Normalizer<I> {
     ) -> Result<ALocDecl, Error> {
         let mut env = Env::init(cx, genv.clone());
         let result = run(state, |state| {
-            element_converter::module_t::<I>(
-                &mut env,
-                state,
-                &module_type.module_reason,
-                &module_type.module_export_types,
-            )
+            element_converter::module_t::<I>(&mut env, state, &module_type.module_export_types)
         });
         match result {
             Ok(decl) if env.optimize_types() => Ok(flow_common_ty::ty_utils::simplify_decl(
