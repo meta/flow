@@ -8630,7 +8630,7 @@ pub mod nominal {
         StuckEvalForOptionalIndexedAccessWithStrLitIndexNonMaybeType {
             name: Box<Name>,
         },
-        StuckEvalForGenericallyMappedObject(SubstName),
+        StuckEvalForGenericallyMappedObject(Box<flow_typing_generics::GenericId>),
         StuckEvalForReactDRO(DroType),
         /// A reference to the result of the evaluation of a destructor while that evaluation
         /// runs: a recursive type refers to itself. Its upper bound is that evaluation, which is
@@ -8706,8 +8706,8 @@ pub mod nominal {
                     StuckEvalKind::StuckEvalForConditionalType { .. } => {
                         write!(f, "StuckEvalForConditionalType")
                     }
-                    StuckEvalKind::StuckEvalForGenericallyMappedObject(n) => {
-                        write!(f, "StuckEvalForGenericMappedType {}", n)
+                    StuckEvalKind::StuckEvalForGenericallyMappedObject(id) => {
+                        write!(f, "StuckEvalForGenericMappedType {}", id.subst_name())
                     }
                     StuckEvalKind::StuckEvalForKeyMirrorType => write!(f, "StuckEvalForKeyMirrorType"),
                     StuckEvalKind::StuckEvalForReactDRO(_) => write!(f, "StuckEvalForReactDRO"),

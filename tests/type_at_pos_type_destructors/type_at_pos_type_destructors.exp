@@ -148,6 +148,38 @@ Flags:
 
 exact.js:34:15,34:15
 
+exact.js:52:3
+Flags:
+(parameter) exact: $Exact<B>
+exact.js:52:3,52:7
+
+exact.js:54:3
+Flags:
+(parameter) ro: Readonly<B>
+exact.js:54:3,54:4
+
+exact.js:56:3
+Flags:
+(parameter) partial: Partial<B>
+exact.js:56:3,56:9
+
+exact.js:58:3
+Flags:
+(parameter) req: Required<B>
+exact.js:58:3,58:5
+
+exact.js:60:3
+Flags:
+(parameter) primPartial: Partial<T>
+exact.js:60:3,60:13
+
+exact.js:62:3
+Flags:
+(parameter) roSpread: Readonly<
+  {...A, ...C, readonly a: number, readonly b: string},
+>
+exact.js:62:3,62:10
+
 react-component.js:12:6
 Flags:
 type ReactA = React.ComponentProps<typeof MyComponent>

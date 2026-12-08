@@ -3157,15 +3157,16 @@ mod type_converter {
             .iter()
             .map(|(_, _, t, _)| t)
             .collect();
-        if let (K::StuckEvalForGenericallyMappedObject(name), [bound]) = (kind, args.as_slice()) {
-            use flow_common::subst_name::OpKind;
-            use flow_common::subst_name::SubstNameInner;
-            return match name.deref() {
-                SubstNameInner::Synthetic {
-                    op_kind: Some(OpKind::MappedObject | OpKind::MappedArray),
-                    ..
-                } => type__::<I>(env, state, None, bound),
-                _ => subst_name::<I>(env, state, reason.def_loc().dupe(), bound, bound, name),
+        if let (K::StuckEvalForGenericallyMappedObject(id), [bound]) = (kind, args.as_slice()) {
+            let loc = reason.def_loc().dupe();
+            return match id.op_top_names() {
+                Some((op, top_names)) => {
+                    subst_name_op::<I>(env, state, loc, bound, bound, op, &top_names)
+                }
+                None => match id.bound_name() {
+                    Some(name) => subst_name::<I>(env, state, loc, bound, bound, name),
+                    None => subst_name::<I>(env, state, loc, bound, bound, &id.subst_name()),
+                },
             };
         }
         if let (
@@ -3271,6 +3272,76 @@ mod type_converter {
         type_destructor_unevaluated::<I>(env, state, input, &destructor)
     }
 
+    fn spread_subst_names<'cx, I: NormalizerInput>(
+        env: &mut Env<'_, 'cx>,
+        state: &mut State,
+        loc: ALoc,
+        t: &Type,
+        bound: &Type,
+        ts: &[&flow_common::subst_name::SubstName],
+    ) -> Result<ALocTy, Error> {
+        let mut obj_props: Vec<ty::Prop<ALoc>> = ts
+            .iter()
+            .map(|b| {
+                let t = subst_name::<I>(env, state, loc.clone(), t, bound, b)?;
+                Ok(ty::Prop::SpreadProp(t))
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        let ty_bound = type__::<I>(env, state, None, bound)?;
+        let obj_kind = match ty_bound.as_ref() {
+            ty::Ty::Obj(obj_t) => {
+                obj_props.extend(obj_t.obj_props.iter().cloned());
+                obj_t.obj_kind.clone()
+            }
+            _ => ty::ObjKind::ExactObj,
+        };
+        Ok(Arc::new(ty::Ty::Obj(Box::new(ty::ObjT {
+            obj_def_loc: None,
+            obj_props: obj_props.into(),
+            obj_kind,
+        }))))
+    }
+
+    fn subst_name_op<'cx, I: NormalizerInput>(
+        env: &mut Env<'_, 'cx>,
+        state: &mut State,
+        loc: ALoc,
+        t: &Type,
+        bound: &Type,
+        op: flow_common::subst_name::OpKind,
+        ts: &[&flow_common::subst_name::SubstName],
+    ) -> Result<ALocTy, Error> {
+        use flow_common::subst_name::OpKind;
+        let inner = |env: &mut Env<'_, 'cx>, state: &mut State| match ts {
+            [single] => subst_name::<I>(env, state, loc.clone(), t, bound, single),
+            _ if !ts.is_empty() => spread_subst_names::<I>(env, state, loc.clone(), t, bound, ts),
+            _ => Err(terr(ErrorKind::SyntheticBoundT, None, Some(t))),
+        };
+        match op {
+            OpKind::ReadOnly => Ok(Arc::new(ty::Ty::Utility(ty::Utility::ReadOnly(inner(
+                env, state,
+            )?)))),
+            OpKind::Partial => Ok(Arc::new(ty::Ty::Utility(ty::Utility::Partial(inner(
+                env, state,
+            )?)))),
+            OpKind::Required => Ok(Arc::new(ty::Ty::Utility(ty::Utility::Required(inner(
+                env, state,
+            )?)))),
+            OpKind::MakeExact => Ok(Arc::new(ty::Ty::Utility(ty::Utility::Exact(inner(
+                env, state,
+            )?)))),
+            OpKind::Keys => Ok(Arc::new(ty::Ty::Utility(ty::Utility::Keys(inner(
+                env, state,
+            )?)))),
+            OpKind::CheckConfig | OpKind::CreateElement | OpKind::Spread => {
+                spread_subst_names::<I>(env, state, loc, t, bound, ts)
+            }
+            OpKind::ReactConfig | OpKind::MappedObject | OpKind::MappedArray => {
+                type__::<I>(env, state, None, bound)
+            }
+        }
+    }
+
     fn subst_name<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
@@ -3279,7 +3350,6 @@ mod type_converter {
         bound: &Type,
         name: &flow_common::subst_name::SubstName,
     ) -> Result<ALocTy, Error> {
-        use flow_common::subst_name::OpKind;
         use flow_common::subst_name::SubstNameInner;
         match name.deref() {
             // When `op_kind` is None we can rely on `name`
@@ -3294,43 +3364,10 @@ mod type_converter {
                 op_kind: Some(op),
                 ts,
                 ..
-            } => match op {
-                OpKind::ReadOnly if ts.len() == 1 => {
-                    let inner = subst_name::<I>(env, state, loc, t, bound, &ts[0])?;
-                    Ok(Arc::new(ty::Ty::Utility(ty::Utility::ReadOnly(inner))))
-                }
-                OpKind::Partial if ts.len() == 1 => {
-                    let inner = subst_name::<I>(env, state, loc, t, bound, &ts[0])?;
-                    Ok(Arc::new(ty::Ty::Utility(ty::Utility::Partial(inner))))
-                }
-                OpKind::Required if ts.len() == 1 => {
-                    let inner = subst_name::<I>(env, state, loc, t, bound, &ts[0])?;
-                    Ok(Arc::new(ty::Ty::Utility(ty::Utility::Required(inner))))
-                }
-                OpKind::Spread => {
-                    let mut obj_props: Vec<ty::Prop<ALoc>> = ts
-                        .iter()
-                        .map(|b| {
-                            let t = subst_name::<I>(env, state, loc.clone(), t, bound, b)?;
-                            Ok(ty::Prop::SpreadProp(t))
-                        })
-                        .collect::<Result<Vec<_>, Error>>()?;
-                    let ty_bound = type__::<I>(env, state, None, bound)?;
-                    let obj_kind = match ty_bound.as_ref() {
-                        ty::Ty::Obj(obj_t) => {
-                            obj_props.extend(obj_t.obj_props.iter().cloned());
-                            obj_t.obj_kind.clone()
-                        }
-                        _ => ty::ObjKind::ExactObj,
-                    };
-                    Ok(Arc::new(ty::Ty::Obj(Box::new(ty::ObjT {
-                        obj_def_loc: None,
-                        obj_props: obj_props.into(),
-                        obj_kind,
-                    }))))
-                }
-                _ => Err(terr(ErrorKind::SyntheticBoundT, None, Some(t))),
-            },
+            } => {
+                let ts_refs: Vec<&flow_common::subst_name::SubstName> = ts.iter().collect();
+                subst_name_op::<I>(env, state, loc, t, bound, *op, &ts_refs)
+            }
         }
     }
 
@@ -3367,7 +3404,21 @@ mod type_converter {
             let loc = id
                 .definition_id()
                 .map_or_else(|| reason.def_loc().dupe(), |id| id.0.dupe());
-            subst_name::<I>(env, state, loc, t, bound, name)
+            match id.op_top_names() {
+                Some((op, top_names)) => {
+                    subst_name_op::<I>(env, state, loc, t, bound, op, &top_names)
+                }
+                None => {
+                    let display_name = match name.deref() {
+                        flow_common::subst_name::SubstNameInner::Synthetic {
+                            op_kind: None,
+                            ..
+                        } => id.bound_name().unwrap_or(name),
+                        _ => name,
+                    };
+                    subst_name::<I>(env, state, loc, t, bound, display_name)
+                }
+            }
         }
     }
 

@@ -222,7 +222,9 @@ fn wrap_generics(
                 reason: reason.dupe(),
                 nominal_type: Rc::new(NominalType::new(NominalTypeInner {
                     nominal_id: nominal::Id::StuckEval(
-                        nominal::StuckEvalKind::StuckEvalForGenericallyMappedObject(name.dupe()),
+                        nominal::StuckEvalKind::StuckEvalForGenericallyMappedObject(Box::new(
+                            id.clone(),
+                        )),
                     ),
                     underlying_t: nominal::UnderlyingT::FullyOpaque,
                     lower_t: None,

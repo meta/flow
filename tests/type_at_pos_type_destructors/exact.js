@@ -34,3 +34,31 @@ const d = r.response;
 function bar({d}:{d: R, ...}) {}
 //            ^
 bar({d});
+
+function chained<
+  A extends {a: number},
+  B extends A,
+  C extends {b: string},
+  S extends string,
+  T extends S,
+>(
+  exact: $Exact<B>,
+  ro: Readonly<B>,
+  partial: Partial<B>,
+  req: Required<B>,
+  primPartial: Partial<T>,
+  roSpread: Readonly<{...A, ...C}>,
+) {
+  exact;
+//^
+  ro;
+//^
+  partial;
+//^
+  req;
+//^
+  primPartial;
+//^
+  roSpread;
+//^
+}

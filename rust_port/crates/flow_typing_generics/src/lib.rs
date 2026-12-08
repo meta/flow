@@ -124,6 +124,25 @@ impl GenericId {
         }
     }
 
+    /// For a bound generic, its top-level name (excluding collapsed super-bounds).
+    pub fn bound_name(&self) -> Option<&SubstName> {
+        match self {
+            GenericId::Bound(bound) => Some(&bound.generic.name),
+            GenericId::Op(_, _) => None,
+        }
+    }
+
+    /// For an operation generic, its `OpKind` and the top-level name of each spread operand
+    /// (excluding collapsed super-bounds).
+    pub fn op_top_names(&self) -> Option<(OpKind, Vec<&SubstName>)> {
+        match self {
+            GenericId::Op(op, spread) => {
+                Some((*op, spread.iter().map(|b| &b.generic.name).collect()))
+            }
+            GenericId::Bound(_) => None,
+        }
+    }
+
     fn all_subst_names(&self) -> Vec<SubstName> {
         match self {
             GenericId::Bound(bound) => bound.all_subst_names(),
