@@ -1861,6 +1861,10 @@ pub(crate) mod recheck {
                 );
                 let checked_dependent_files =
                     filter_out_node_modules(options, &all_dependent_files);
+                if checked_dependent_files.len() != all_dependent_files.len() {
+                    // Files left unchecked can still affect their dependents.
+                    recheck_observer::notify(&all_dependent_files);
+                }
                 // Files in node_modules are not checked. The ones whose signatures can change
                 // and that are already merged are merged again, or the change never reaches the
                 // checked files that depend on it through them.

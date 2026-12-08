@@ -9,7 +9,8 @@
 //!
 //! Flow already computes both lists: files whose parse changed or was removed, and files selected
 //! for checking after the skip filter. Missed watcher updates and server reinitialization have
-//! unknown scope.
+//! unknown scope. If the check filter excludes any `node_modules` dependents, Flow also reports
+//! the dependent list before filtering.
 
 use std::sync::OnceLock;
 
