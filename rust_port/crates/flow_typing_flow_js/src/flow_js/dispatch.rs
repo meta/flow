@@ -713,6 +713,32 @@ fn specialize_constructor<'cx>(
     Ok(())
 }
 
+/// Continues a lookup ([LookupTData]) that has not found its property with the next of the types
+/// the property may be in instead, such as the next member of an intersection.
+fn lookup_in_next_alternative<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    lookup: &LookupTData,
+) -> Result<(), FlowJsException> {
+    let Some((next, rest)) = lookup.try_ts_on_failure.split_first() else {
+        return Ok(());
+    };
+    rec_flow(
+        cx,
+        env,
+        trace,
+        (
+            &next.t,
+            &UseT::new(LookupT(Box::new(LookupTData {
+                try_ts_on_failure: rest.into(),
+                chain: lookup.chain.resume(&next.chain),
+                ..lookup.clone()
+            }))),
+        ),
+    )
+}
+
 /// Where a walk up a prototype chain ([LookupTData], [ExtendsUseTData]) goes from the instance or
 /// object `link` it has just searched: up to `next`, with `link` added to the chain. A walk that
 /// has passed `link` before has gone around a cycle, and what lies beyond holds nothing it has
@@ -3774,38 +3800,6 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-        (
-            IntersectionT(_, _),
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    reason,
-                    id: _,
-                    propref,
-                    tout,
-                    hint,
-                }),
-            ),
-        ) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.clone(),
-                        hint: hint.clone(),
-                    }))),
-                ),
-            )?;
-        }
         // An element of an intersection is read key by key, so a union key such as
         // `keyof (A & B)` reads each of its keys from the members that have it.
         (
@@ -4321,8 +4315,9 @@ fn __flow_impl<'cx>(
             }
         }
         // A conditional type checks the whole intersection against its extends type: it
-        // distributes over unions only.
-        (IntersectionT(_, rep), _) if !matches!(u.deref(), ConditionalT(..)) => {
+        // distributes over unions only. A property test looks the property up in the whole
+        // intersection, as on any other type: in each member in turn (see `LookupT` above).
+        (IntersectionT(_, rep), _) if !matches!(u.deref(), ConditionalT(..) | TestPropT(..)) => {
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
             // the specific branch that was selected. Therefore, we do not record
@@ -10671,48 +10666,15 @@ fn __flow_impl<'cx>(
         // mk_strict_lookup_reason below. The failure of a strict lookup
         // to find the desired property causes an error; a non-strict one
         // does not.
-        (
-            _,
-            LookupT(
-                deref!(LookupTData {
-                    reason,
-                    lookup_kind,
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action,
-                    method_accessible,
-                    ids,
-                    chain,
-                    ignore_dicts,
-                }),
-            ),
-        ) if is_extends_use_t_root(l.deref()) && !try_ts_on_failure.is_empty() => {
+        (_, LookupT(deref!(lookup)))
+            if is_extends_use_t_root(l.deref())
+                && !lookup.try_ts_on_failure.is_empty()
+                && prop_missing_from_lookup_terminal(l, &lookup.lookup_kind, &lookup.propref) =>
+        {
             // When the property is not found, we always try to look it up in the next
             // element in the list try_ts_on_failure. (`__proto__` is a getter/setter on
             // Object.prototype.)
-            let next = &try_ts_on_failure[0];
-            let rest = try_ts_on_failure[1..].to_vec();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    &next.t,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason.dupe(),
-                        lookup_kind: lookup_kind.clone(),
-                        indexer_fallback: indexer_fallback.clone(),
-                        try_ts_on_failure: rest.into(),
-                        propref: propref.clone(),
-                        lookup_action: lookup_action.clone(),
-                        method_accessible: *method_accessible,
-                        ids: ids.dupe(),
-                        chain: chain.resume(&next.chain),
-                        ignore_dicts: *ignore_dicts,
-                    }))),
-                ),
-            )?;
+            lookup_in_next_alternative(cx, env, trace, lookup)?;
         }
         // A batched lookup reaches the end of the prototype chain with a mix of
         // properties the prototype itself provides and properties that are missing
@@ -11947,6 +11909,11 @@ fn __flow_impl<'cx>(
             )?;
             let any = any_t::make(AnySource::AnyError(None), lreason.dupe());
             rec_flow(cx, env, trace, (&any, u))?;
+        }
+        // A type with no properties to look up does not have the property either, so it is
+        // looked up in the next element of try_ts_on_failure, as at the end of a prototype chain.
+        (_, LookupT(deref!(lookup))) if !lookup.try_ts_on_failure.is_empty() => {
+            lookup_in_next_alternative(cx, env, trace, lookup)?;
         }
         (
             _,

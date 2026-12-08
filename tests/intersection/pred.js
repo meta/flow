@@ -22,3 +22,25 @@ function hasObjectMode_ok(options: DuplexStreamOptions): boolean {
     || options.readableObjectMode
     || options.writableObjectMode);
 }
+
+declare class HasA { a: number }
+declare class HasB { b: string }
+
+function testMissingInAllMembers(
+  x: HasA & HasB,
+  y: (HasA & HasB) | string,
+  z: HasA | string,
+): void {
+  if (x.c === 0) {} // error: `c` is in no member
+  if (!y || y.length === 0) {} // ok, as for `z`
+  if (!z || z.length === 0) {}
+}
+
+function testFoundInSomeMember<T>(
+  x: T & {isActive: boolean, ...},
+  f: (() => void) & {extra: number},
+): void {
+  if (x.isActive) {} // ok: `T` has no properties, so the next member is looked in
+  if (f.length) {} // ok: `Function.prototype` has `length`
+  if (f.extra) {}
+}
