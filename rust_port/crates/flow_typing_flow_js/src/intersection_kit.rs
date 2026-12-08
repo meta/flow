@@ -41,6 +41,7 @@ use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
+use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
@@ -100,13 +101,70 @@ impl<'a> Normalizer<'a> {
         let Some(members) = concretize_members(cx, self.env, reason, rep, |cx, member| {
             concretize(cx, self.reason, member)
         })?
-        else {
+        .and_then(|members| {
+            members
+                .into_iter()
+                .map(|alternatives| <[Type; 1]>::try_from(alternatives).ok().map(|[t]| t))
+                .collect::<Option<Vec<_>>>()
+        }) else {
             return Ok(Normalization::Unchanged);
         };
         if let Some(t) = scalars::normalize(cx, self, &members) {
             return Ok(Normalization::Normalized(t));
         }
         objects::normalize(cx, self, &members, &mut concretize)
+    }
+
+    /// The members of the union that the intersection `t` is: as in TypeScript, `&` distributes
+    /// over `|`, so `X & (A | B)` is `X & A | X & B`. A member that concretizes to several types,
+    /// such as a union or the keys of an object, makes the intersection such a union. Each of its
+    /// members is normalized, and the `empty` ones are dropped: `keyof {a: A, b: B} & ('a' | 'c')`
+    /// is `'a'`.
+    ///
+    /// Returns `None` when every member concretizes to exactly one type, as the intersection is then
+    /// not a union.
+    pub fn distribute<'cx, E>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        mut concretize: impl FnMut(&mut Context<'cx>, &Reason, &Type) -> Result<Vec<Type>, E>,
+    ) -> Result<Option<Vec<Type>>, E> {
+        let TypeInner::IntersectionT(reason, rep) = t.deref() else {
+            return Ok(None);
+        };
+        let Some(members) = concretize_members(cx, self.env, reason, rep, |cx, member| {
+            concretize(cx, self.reason, member)
+        })?
+        else {
+            return Ok(None);
+        };
+        if members.iter().all(|alternatives| alternatives.len() == 1) {
+            return Ok(None);
+        }
+        let mut members = members.into_iter();
+        let mut union = members.next().unwrap_or_default();
+        for alternatives in members {
+            let mut next = Vec::new();
+            for left in &union {
+                for right in &alternatives {
+                    let intersection = Type::new(TypeInner::IntersectionT(
+                        reason.dupe(),
+                        inter_rep::make(left.dupe(), right.dupe(), Rc::from([])),
+                    ));
+                    let t = match self.normalize(cx, &intersection, &mut concretize)? {
+                        Normalization::Normalized(t) | Normalization::InvalidExact(t, _) => t,
+                        Normalization::Unchanged => intersection,
+                    };
+                    match t.deref() {
+                        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {
+                        }
+                        _ => next.push(t),
+                    }
+                }
+            }
+            union = next;
+        }
+        Ok(Some(union))
     }
 }
 
@@ -134,13 +192,15 @@ fn unwrap_annot(mut t: &Type) -> &Type {
     t
 }
 
+/// The concrete types of each member, with the members of a member that is an intersection in
+/// its place. `None` when flattening the nested intersections loops.
 fn concretize_members<'cx, E>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     root_reason: &Reason,
     root_rep: &inter_rep::InterRep,
     mut concretize: impl FnMut(&mut Context<'cx>, &Type) -> Result<Vec<Type>, E>,
-) -> Result<Option<Vec<Type>>, E> {
+) -> Result<Option<Vec<Vec<Type>>>, E> {
     enum Step {
         Member(Type, FlowJsEnv),
         Exit(InterRepByPtr, Option<ALoc>),
@@ -195,7 +255,8 @@ fn concretize_members<'cx, E>(
                 };
                 let concrete = concretize(cx, &member)?;
                 let [concrete] = concrete.as_slice() else {
-                    return Ok(None);
+                    result.push(concrete);
+                    continue;
                 };
                 match concrete.deref() {
                     TypeInner::IntersectionT(nested_reason, nested_rep) => {
@@ -225,7 +286,7 @@ fn concretize_members<'cx, E>(
                             stack.push(Step::Member(nested, next_env.dupe()));
                         }
                     }
-                    _ => result.push(concrete.dupe()),
+                    _ => result.push(vec![concrete.dupe()]),
                 }
             }
         }

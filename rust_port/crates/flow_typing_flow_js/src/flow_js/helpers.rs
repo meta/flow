@@ -93,6 +93,7 @@ use super::constraint_helpers::constraint_node_id;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
+use crate::intersection_kit::Normalizer;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
@@ -574,9 +575,10 @@ fn keys_of_type_param<'cx>(
 
 /// A type that is known only through its bound `bound` and has the identity `bounded_id`, such
 /// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
-/// identity and the narrowed bound; uses that distribute over a union or intersection see the
-/// type distributed over its bound. Returns whether `u` was handled here; every other use sees
-/// the bound.
+/// identity and the narrowed bound; uses that distribute over a union see the type distributed
+/// over a union bound, or over the union an intersection bound is (`Normalizer::distribute`). As
+/// in TypeScript, an intersection bound is not distributed over its members: no member of it is
+/// the type's whole bound. Returns whether `u` was handled here; every other use sees the bound.
 pub(super) fn handle_bounded<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -646,44 +648,50 @@ pub(super) fn handle_bounded<'cx>(
             rec_flow(cx, env, trace, (&repos_bound, &seal))?;
             Ok(true)
         };
-    let distribute_union_intersection = |cx: &mut Context<'cx>,
-                                         upper: Option<&UseT<Cx>>|
-     -> Result<bool, FlowJsException> {
-        let upper = upper.unwrap_or(u);
-        match bound.deref() {
-            TypeInner::UnionT(_, rep) => {
-                let mut members = rep.members_iter();
-                let t1 = members.next().unwrap();
-                let t2 = members.next().unwrap();
-                let ts: Vec<Type> = members.duped().collect();
-                let union_of_generics = union_rep::make(
-                    None,
-                    rep.union_kind(),
-                    make_generic(t1.dupe()),
-                    make_generic(t2.dupe()),
-                    ts.into_iter().map(make_generic).collect::<Rc<[_]>>(),
-                );
-                let union_t = Type::new(TypeInner::UnionT(reason.dupe(), union_of_generics));
-                rec_flow(cx, env, trace, (&union_t, upper))?;
-                Ok(true)
+    let distribute_union =
+        |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
+            let upper = upper.unwrap_or(u);
+            match bound.deref() {
+                TypeInner::UnionT(_, rep) => {
+                    let mut members = rep.members_iter();
+                    let t1 = members.next().unwrap();
+                    let t2 = members.next().unwrap();
+                    let ts: Vec<Type> = members.duped().collect();
+                    let union_of_generics = union_rep::make(
+                        None,
+                        rep.union_kind(),
+                        make_generic(t1.dupe()),
+                        make_generic(t2.dupe()),
+                        ts.into_iter().map(make_generic).collect::<Rc<[_]>>(),
+                    );
+                    let union_t = Type::new(TypeInner::UnionT(reason.dupe(), union_of_generics));
+                    rec_flow(cx, env, trace, (&union_t, upper))?;
+                    Ok(true)
+                }
+                // Concretizing the members would add an upper bound to the placeholders of the
+                // type arguments being inferred.
+                TypeInner::IntersectionT(..) if !env.in_implicit_instantiation() => {
+                    let Some(members) = Normalizer::new(env, reason).distribute(
+                        cx,
+                        bound,
+                        |cx, member_reason, member| {
+                            possible_concrete_types_for_inspection(cx, env, member_reason, member)
+                        },
+                    )?
+                    else {
+                        return Ok(false);
+                    };
+                    let union_t = type_util::union_of_ts(
+                        reason.dupe(),
+                        members.into_iter().map(make_generic).collect(),
+                        None,
+                    );
+                    rec_flow(cx, env, trace, (&union_t, upper))?;
+                    Ok(true)
+                }
+                _ => Ok(false),
             }
-            TypeInner::IntersectionT(_, rep) => {
-                let mut members = rep.members_iter();
-                let t1 = members.next().unwrap();
-                let t2 = members.next().unwrap();
-                let ts: Vec<Type> = members.duped().collect();
-                let inter_of_generics = inter_rep::make(
-                    make_generic(t1.dupe()),
-                    make_generic(t2.dupe()),
-                    ts.into_iter().map(make_generic).collect::<Rc<[_]>>(),
-                );
-                let inter_t = Type::new(TypeInner::IntersectionT(reason.dupe(), inter_of_generics));
-                rec_flow(cx, env, trace, (&inter_t, upper))?;
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    };
+        };
 
     let update_action_meth_generic_this =
         |l: Type, action: &MethodAction<Cx>| -> MethodAction<Cx> {
@@ -816,7 +824,7 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) => {
             if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else if is_concrete(bound) {
                 Ok(false)
             } else {
@@ -853,7 +861,7 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::ReactKitT(..) => {
             if is_concrete(bound) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else {
                 wait_for_concrete_bound(cx, None)
             }
@@ -1091,7 +1099,7 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::ElemT(..) => {
             if is_concrete(bound) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else {
                 wait_for_concrete_bound(cx, None)
             }
@@ -1116,7 +1124,7 @@ pub(super) fn handle_bounded<'cx>(
             })));
             let consumed = {
                 if is_concrete(bound) {
-                    distribute_union_intersection(cx, Some(&u_prime))?
+                    distribute_union(cx, Some(&u_prime))?
                 } else {
                     wait_for_concrete_bound(cx, Some(&u_prime))?
                 }
@@ -1141,7 +1149,7 @@ pub(super) fn handle_bounded<'cx>(
             })));
             let consumed = {
                 if is_concrete(bound) {
-                    distribute_union_intersection(cx, Some(&u_prime))?
+                    distribute_union(cx, Some(&u_prime))?
                 } else {
                     wait_for_concrete_bound(cx, Some(&u_prime))?
                 }
@@ -1154,7 +1162,7 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::ObjKitT(..) => {
             if is_concrete(bound) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else {
                 wait_for_concrete_bound(cx, None)
             }
@@ -1163,7 +1171,7 @@ pub(super) fn handle_bounded<'cx>(
         // member of an intersection bound is the generic's whole bound.
         UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::IntersectionT(..)) => {
             if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else if is_concrete(bound) {
                 Ok(false)
             } else {
@@ -1185,7 +1193,7 @@ pub(super) fn handle_bounded<'cx>(
                 }
                 Ok(true)
             } else if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union_intersection(cx, None)
+                distribute_union(cx, None)
             } else if is_concrete(bound) {
                 Ok(false)
             } else {

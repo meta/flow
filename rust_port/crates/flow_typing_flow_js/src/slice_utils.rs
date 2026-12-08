@@ -187,6 +187,18 @@ pub fn mk_object_type<'cx>(
     wrap_generics(reason, kind, generics, t)
 }
 
+/// `t` with the bound of its innermost generic replaced by `bound`: `bound` seen through the
+/// generics `t` is known through, or `bound` itself when `t` is not a generic.
+fn with_innermost_bound(t: &Type, bound: Type) -> Type {
+    match t.deref() {
+        TypeInner::GenericT(data) => Type::new(TypeInner::GenericT(Box::new(GenericTData {
+            bound: with_innermost_bound(&data.bound, bound),
+            ..(**data).clone()
+        }))),
+        _ => bound,
+    }
+}
+
 /// Wraps `t`, the result of `kind`, to remember the generics spread into it.
 fn wrap_generics(
     reason: Reason,
@@ -2603,6 +2615,7 @@ fn resolve_with_env<'cx, A>(
         }
         _ => ObjLiteral::NonLiteral,
     };
+    let generic_t = t;
     let (t_generic_id, t) = {
         fn loop_generic<'cx>(
             cx: &mut Context<'cx>,
@@ -3387,10 +3400,13 @@ fn resolve_with_env<'cx, A>(
                 }
             };
         }
-        // Resolve each member of an intersection.
+        // Resolve each member of an intersection. A member of a generic's bound is resolved as
+        // seen through the generic, so that the generic's identity stays on its slices.
         TypeInner::IntersectionT(intersection_reason, rep) => {
             let intersection_loc = intersection_reason.loc().dupe();
-            let mut members = rep.members_iter().duped();
+            let mut members = rep
+                .members_iter()
+                .map(|member| with_innermost_bound(generic_t, member.dupe()));
             let t_first = members.next().unwrap();
             let todo: Vec<Type> = members.collect();
             let resolve_tool_new = object::ResolveTool::Resolve(object::Resolve::List0(
