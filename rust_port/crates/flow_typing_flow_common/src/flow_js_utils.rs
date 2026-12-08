@@ -4729,6 +4729,7 @@ pub mod instantiation_kit {
     use flow_typing_flow_js_env::FlowJsEnv;
     use flow_typing_type::type_::DepthTrace;
     use flow_typing_type::type_::Type;
+    use flow_typing_type::type_::TypeArgsKey;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::TypeParam;
     use flow_typing_type::type_::TypeStrictnessKind;
@@ -5086,7 +5087,11 @@ pub mod instantiation_kit {
         ts: Rc<[Type]>,
         strictness_kind: TypeStrictnessKind,
     ) -> Result<Type, FlowJsException> {
-        let key = (id.dupe(), ts.dupe(), type_app_join(&t, strictness_kind));
+        let key = (
+            id.dupe(),
+            TypeArgsKey::of(&ts),
+            type_app_join(&t, strictness_kind),
+        );
         if let Some(cached_t) = cx.subst_cache().get(&key).duped() {
             return Ok(cached_t);
         }

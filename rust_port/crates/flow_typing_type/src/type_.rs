@@ -12188,9 +12188,65 @@ impl<CX: ContextFamily> FlowSet<CX> {
     }
 }
 
+/// A type argument as the key of an instantiation: the type itself, but a type parameter as the
+/// parameter and its bound, whichever occurrence of it is written, so that the occurrences of a
+/// type parameter in a generic body, such as the type arguments of a recursive type alias, give
+/// one instantiation. Where it is written is its position, not part of what it is; an occurrence
+/// narrowed by a conditional type has another bound and so is another type.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TypeArgKey {
+    TypeParam {
+        id: flow_typing_generics::GenericId,
+        bound: Type,
+        no_infer: bool,
+    },
+    Type(Type),
+}
+
+impl TypeArgKey {
+    pub fn of(t: &Type) -> Self {
+        match t.deref() {
+            TypeInner::GenericT(
+                deref!(GenericTData {
+                    id,
+                    bound,
+                    no_infer,
+                    ..
+                }),
+            ) => TypeArgKey::TypeParam {
+                id: id.clone(),
+                bound: bound.dupe(),
+                no_infer: *no_infer,
+            },
+            _ => TypeArgKey::Type(t.dupe()),
+        }
+    }
+}
+
+/// The type arguments of an instantiation as its key: the type arguments themselves, or, when one
+/// of them is a type parameter, each as its `TypeArgKey`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TypeArgsKey {
+    Types(Rc<[Type]>),
+    WithTypeParams(Rc<[TypeArgKey]>),
+}
+
+impl TypeArgsKey {
+    pub fn of(ts: &Rc<[Type]>) -> Self {
+        if ts
+            .iter()
+            .any(|t| matches!(t.deref(), TypeInner::GenericT(_)))
+        {
+            TypeArgsKey::WithTypeParams(ts.iter().map(TypeArgKey::of).collect())
+        } else {
+            TypeArgsKey::Types(ts.dupe())
+        }
+    }
+}
+
 /// Instantiations of type applications, by the polymorphic type, its type arguments, and the
 /// strictness the instantiated body joins.
-pub type SubstCacheMap<T> = MultiLevelMap<(poly::Id, Rc<[Type]>, TypeStrictnessKind), T>;
+pub type SubstCacheMap<T> = MultiLevelMap<(poly::Id, TypeArgsKey, TypeStrictnessKind), T>;
 
 pub type EvalIdCacheMap = MultiLevelMap<eval::Id, Type>;
 
