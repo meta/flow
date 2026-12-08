@@ -156,11 +156,16 @@ fn multiflow_args<'cx>(
     arglist: Vec<(Type, Option<GenericId>)>,
     parlist: Vec<FunParam>,
 ) -> Result<Vec<FunParam>, FlowJsException> {
+    use flow_common::error_ref::FunctionReferenceKind;
     use flow_typing_type::type_::elemt_of_arrtype;
+
+    let is_record_constructor =
+        ft.function_reference_kind == FunctionReferenceKind::RecordConstructor;
 
     fn multiflow_non_spreads<'cx>(
         cx: &mut Context<'cx>,
         use_op: &UseOp,
+        is_record_constructor: bool,
         n: i32,
         mut arglist: VecDeque<(Type, Option<GenericId>)>,
         mut parlist: VecDeque<FunParam>,
@@ -180,7 +185,7 @@ fn multiflow_args<'cx>(
                 } = parlist.pop_front().unwrap();
 
                 let tout_use = {
-                    let use_op = VirtualUseOp::frame(
+                    let mut use_op = VirtualUseOp::frame(
                         VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                             n,
                             name: name.dupe(),
@@ -193,10 +198,19 @@ fn multiflow_args<'cx>(
                         })),
                         use_op.dupe(),
                     );
+                    if is_record_constructor {
+                        use_op = VirtualUseOp::frame(VirtualFrameUseOp::RecordConstructor, use_op);
+                    }
                     type_util::slot_use_t(use_op, tout.dupe(), optional)
                 };
-                let (mut used_pairs, unused_arglist, unused_parlist) =
-                    multiflow_non_spreads(cx, use_op, n + 1, arglist, parlist);
+                let (mut used_pairs, unused_arglist, unused_parlist) = multiflow_non_spreads(
+                    cx,
+                    use_op,
+                    is_record_constructor,
+                    n + 1,
+                    arglist,
+                    parlist,
+                );
                 let par_def_loc = reason_of_t(&tout).def_loc().dupe();
                 cx.add_missing_local_annot_lower_bound(par_def_loc, tin.dupe());
                 used_pairs.push((tin, tout_use));
@@ -210,6 +224,7 @@ fn multiflow_args<'cx>(
     let (mut used_pairs, unused_arglist, unused_parlist) = multiflow_non_spreads(
         cx,
         &use_op,
+        is_record_constructor,
         1,
         VecDeque::from(arglist),
         VecDeque::from(parlist),
@@ -222,13 +237,16 @@ fn multiflow_args<'cx>(
             let spread_arg_elemt = elemt_of_arrtype(arrtype);
             let mut all_pairs = used_pairs;
             for param in &unused_parlist {
-                let use_op = VirtualUseOp::frame(
+                let mut use_op = VirtualUseOp::frame(
                     VirtualFrameUseOp::FunRestParam {
                         lower: reason.dupe(),
                         upper: reason_of_t(&param.t).dupe(),
                     },
                     use_op.dupe(),
                 );
+                if is_record_constructor {
+                    use_op = VirtualUseOp::frame(VirtualFrameUseOp::RecordConstructor, use_op);
+                }
                 all_pairs.push((
                     spread_arg_elemt.dupe(),
                     type_util::slot_use_t(use_op, param.t.dupe(), param.optional),

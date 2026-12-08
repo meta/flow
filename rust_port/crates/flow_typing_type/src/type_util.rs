@@ -1658,6 +1658,7 @@ where
             })),
             ReactConfigCheck => ReactConfigCheck,
             ReactGetConfig { polarity } => ReactGetConfig { polarity },
+            RecordConstructor => RecordConstructor,
             TupleElementCompatibility(
                 deref!(TupleElementCompatibilityData {
                     n,

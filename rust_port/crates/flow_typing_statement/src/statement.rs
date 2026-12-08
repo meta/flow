@@ -15985,7 +15985,6 @@ pub fn mk_class_sig<'a>(
                      defaulted_props: &flow_data_structure_wrapper::ord_set::FlowOrdSet<
                         FlowSmolStr,
                     >,
-                     record_name: &FlowSmolStr,
                      name_loc: ALoc|
                      -> Result<
                         func_class_sig_types::func::Func<func_class_sig_types::StmtConfigTypes>,
@@ -16046,10 +16045,7 @@ pub fn mk_class_sig<'a>(
                                     })
                                 },
                             )?);
-                        let record_reason = mk_reason(
-                            VirtualReasonDesc::RRecordType(record_name.dupe()),
-                            name_loc.dupe(),
-                        );
+                        let record_reason = mk_reason(None, name_loc.dupe());
                         let null_proto = type_::null_proto::make(record_reason.dupe());
                         let obj_t = obj_type::mk_with_proto(
                             cx,
@@ -16081,7 +16077,7 @@ pub fn mk_class_sig<'a>(
                         Ok(func_class_sig_types::func::Func {
                             reason: mk_reason(None, name_loc.dupe()),
                             function_reference_kind:
-                                flow_common::error_ref::FunctionReferenceKind::FunctionType,
+                                flow_common::error_ref::FunctionReferenceKind::RecordConstructor,
                             kind: func_class_sig_types::func::Kind::Ctor,
                             tparams: None,
                             fparams: func_class_sig_types::param::Param {
@@ -16106,15 +16102,11 @@ pub fn mk_class_sig<'a>(
                 if extends.is_none() {
                     match inst_kind {
                         InstanceKind::RecordKind { defaulted_props } => {
-                            let record_name = class_name
-                                .as_ref()
-                                .expect("RecordKind should have class_name");
                             let func_sig = mk_record_constructor(
                                 cx,
                                 &tparams_map_with_this,
                                 elements,
                                 defaulted_props,
-                                record_name,
                                 name_loc.dupe(),
                             )?;
                             class_sig::add_constructor(None, func_sig, None, None, &mut class_sig);
@@ -18824,7 +18816,6 @@ pub fn mk_record_sig<'a>(
                      tparams_map_with_this: &FlowOrdMap<SubstName, Type>,
                      elements: &[statement::record_declaration::BodyElement<ALoc, ALoc>],
                      defaulted_props: &BTreeSet<FlowSmolStr>,
-                     record_name_str: &FlowSmolStr,
                      name_loc: ALoc|
                      -> Result<func::Func<StmtConfigTypes>, JobError> {
                         let props = properties::PropertiesMap::from_btree_map(
@@ -18864,10 +18855,7 @@ pub fn mk_record_sig<'a>(
                                 })
                             })?,
                         );
-                        let record_reason = mk_reason(
-                            VirtualReasonDesc::RRecordType(record_name_str.dupe()),
-                            name_loc.dupe(),
-                        );
+                        let record_reason = mk_reason(None, name_loc.dupe());
                         let null_proto = type_::null_proto::make(record_reason.dupe());
                         let obj_t = obj_type::mk_with_proto(
                             cx,
@@ -18899,7 +18887,7 @@ pub fn mk_record_sig<'a>(
                         Ok(func::Func {
                             reason: mk_reason(None, name_loc.dupe()),
                             function_reference_kind:
-                                flow_common::error_ref::FunctionReferenceKind::FunctionType,
+                                flow_common::error_ref::FunctionReferenceKind::RecordConstructor,
                             kind: func::Kind::Ctor,
                             tparams: None,
                             fparams: func_class_sig_types::param::Param {
@@ -18925,7 +18913,6 @@ pub fn mk_record_sig<'a>(
                     &tparams_map_with_this,
                     elements,
                     defaulted_props,
-                    record_name_str,
                     name_loc.dupe(),
                 )?;
                 class_sig::add_constructor(None, func_sig, None, None, &mut class_sig);

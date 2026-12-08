@@ -129,3 +129,29 @@
   Outer {inner: x, b: 's'}; // OK
   Outer {inner: Inner {a: 2}, b: 's'}; // OK
 }
+
+// Extra fields through opaque-bounded record constructor
+{
+  record R {
+    a: number,
+  }
+  declare opaque type RCtor: typeof R;
+  declare const C: RCtor;
+
+  C {a: 1, extra: 2}; // ERROR: extra field `extra`
+  const oExtra = {a: 1, extra: 2};
+  new C(oExtra); // ERROR: extra field `extra`
+  new R(); // ERROR: missing argument
+  declare const args: Array<{a: number, extra: number}>;
+  new R(...args); // ERROR: extra field `extra`
+  declare const r: R;
+  r.constructor(oExtra); // ERROR: extra field `extra`
+  R as interface {new (x: {a: number, extra: number}): R}; // ERROR: extra field `extra`
+  declare opaque type O: {a: number, extra: number};
+  declare const o: O;
+  new R(o); // ERROR: extra field `extra` via opaque arg
+  record R2 {
+    inner: {b: number},
+  }
+  R2 {inner: {b: 1, extra: 2}}; // ERROR: nested exact object, not record
+}

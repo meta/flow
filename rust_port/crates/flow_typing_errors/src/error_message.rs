@@ -1386,7 +1386,6 @@ pub struct EPropsExtraAgainstExactObjectData<L: Dupe + PartialOrd + Ord + Partia
     pub prop_names: Vec1<Name>,
     pub lower: ErrorTypeReferenceWithLocData<L>,
     pub upper: ErrorTypeReferenceWithLocData<L>,
-    pub upper_is_record: bool,
     pub use_op: VirtualUseOp<L>,
 }
 
@@ -4920,14 +4919,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     prop_names,
                     lower,
                     upper,
-                    upper_is_record,
                     use_op,
                 }),
             ) => EPropsExtraAgainstExactObject(Box::new(EPropsExtraAgainstExactObjectData {
                 prop_names,
                 lower: map_error_type_ref_with_reason(lower),
                 upper: map_error_type_ref_with_reason(upper),
-                upper_is_record,
                 use_op: map_use_op(use_op),
             })),
 
@@ -8062,14 +8059,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     prop_names,
                     lower,
                     upper,
-                    upper_is_record,
                     use_op,
                 }),
             ) => EPropsExtraAgainstExactObject(Box::new(EPropsExtraAgainstExactObjectData {
                 prop_names,
                 lower: map_error_type_ref_with_reason(f, lower),
                 upper: map_error_type_ref_with_reason(f, upper),
-                upper_is_record,
                 use_op: map_use_op(f, use_op),
             })),
 
@@ -10326,7 +10321,6 @@ pub struct PropsExtraAgainstExactObjectData<L: Dupe + PartialOrd + Ord + Partial
     pub loc: L,
     pub lower: MessageTypeReferenceData<L>,
     pub upper: MessageTypeReferenceData<L>,
-    pub upper_is_record: bool,
     pub use_op: VirtualUseOp<L>,
 }
 
@@ -10707,7 +10701,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     prop_names,
                     lower,
                     upper,
-                    upper_is_record,
                     use_op,
                 }),
             ) => {
@@ -10726,7 +10719,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         loc: upper.reference_loc,
                         desc: expect_type_desc(upper.type_desc),
                     },
-                    upper_is_record,
                     use_op,
                 }))
             }

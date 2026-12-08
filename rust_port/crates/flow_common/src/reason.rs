@@ -260,7 +260,6 @@ impl fmt::Display for Name {
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
     REnum { name: Option<FlowSmolStr> },
-    RRecordType(FlowSmolStr),
     RType(FlowSmolStr),
     RTypeAlias(Arc<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Arc<(SubstName, L, L)>),
@@ -280,7 +279,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
             REnum { name } => REnum { name: name.dupe() },
-            RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
             RModule(u) => RModule(u.clone()),
@@ -889,9 +887,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
             None => "enum".to_string(),
         },
 
-        // Records
-        RRecordType(name) => format!("record `{}`", name),
-
         // Type aliases and params
         RType(x) => format!("`{}`", prettify_react_util(x.as_str())),
         RTypeAlias(deref!((x, _, _))) => format!("`{}`", prettify_react_util(x)),
@@ -929,10 +924,6 @@ pub fn dump_reason(strip_root: Option<&str>, r: &Reason) -> String {
         string_of_aloc(strip_root, &r.loc),
         r.desc.as_ref().map(string_of_desc).unwrap_or_default()
     )
-}
-
-pub fn is_record_reason<L: Dupe>(r: &VirtualReason<L>) -> bool {
-    matches!(r.desc(true), Some(VirtualReasonDesc::RRecordType(_)))
 }
 
 pub fn is_lib_reason(r: &Reason) -> bool {

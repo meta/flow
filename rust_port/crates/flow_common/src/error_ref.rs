@@ -175,4 +175,5 @@ pub enum FunctionReferenceKind {
     Function,
     FunctionType,
     DefaultConstructor,
+    RecordConstructor,
 }

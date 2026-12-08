@@ -2064,6 +2064,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     ReactGetConfig {
         polarity: Polarity,
     },
+    RecordConstructor,
     TupleElementCompatibility(Box<TupleElementCompatibilityData<L>>),
     TupleAssignment,
     TypeArgCompatibility(Box<TypeArgCompatibilityData<L>>),
@@ -13122,6 +13123,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualFrameUseOp::PropertyCompatibility(..) => "PropertyCompatibility",
         VirtualFrameUseOp::ReactConfigCheck => "ReactConfigCheck",
         VirtualFrameUseOp::ReactGetConfig { .. } => "ReactGetConfig",
+        VirtualFrameUseOp::RecordConstructor => "RecordConstructor",
         VirtualFrameUseOp::TupleElementCompatibility(..) => "TupleElementCompatibility",
         VirtualFrameUseOp::TupleAssignment => "TupleAssignment",
         VirtualFrameUseOp::TypeArgCompatibility(..) => "TypeArgCompatibility",

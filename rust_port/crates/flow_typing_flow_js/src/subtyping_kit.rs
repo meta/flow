@@ -1142,6 +1142,15 @@ fn funt_to_funt_check_params_bivariant<'cx>(
     ft2: &flow_typing_type::type_::FunType,
     use_op: &UseOp,
 ) -> Result<(), FlowJsException> {
+    let is_record_constructor = ft2.function_reference_kind
+        == flow_common::error_ref::FunctionReferenceKind::RecordConstructor;
+    let wrap_record = |op: UseOp| {
+        if is_record_constructor {
+            VirtualUseOp::frame(VirtualFrameUseOp::RecordConstructor, op)
+        } else {
+            op
+        }
+    };
     let lower_t = flow_js_utils::type_or_type_desc_for_error(lower);
     let upper_t = flow_js_utils::type_or_type_desc_for_error(upper);
     let concretize = |cx: &mut Context<'cx>, t: &Type| {
@@ -1210,7 +1219,7 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                             cx,
                             env,
                             trace,
-                            inner_use_op,
+                            wrap_record(inner_use_op),
                             (&t1, false),
                             (&p2.t, p2.optional),
                         )?;
@@ -1325,7 +1334,7 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                     cx,
                     env,
                     trace,
-                    inner_use_op,
+                    wrap_record(inner_use_op),
                     (&p1.t, p1.optional),
                     (&p2.t, p2.optional),
                 )?;
@@ -2638,7 +2647,6 @@ fn flow_obj_to_obj<'cx>(
                             &u_t,
                             ureason.dupe(),
                         ),
-                        upper_is_record: flow_common::reason::is_record_reason(ureason),
                         use_op: use_op.dupe(),
                     },
                 )),

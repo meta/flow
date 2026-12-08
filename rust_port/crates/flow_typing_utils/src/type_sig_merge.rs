@@ -606,15 +606,12 @@ fn add_default_constructor<T>(
 fn add_record_constructor<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
-    name: &FlowSmolStr,
     own_props: &BTreeMap<Name, type_::Property>,
     defaulted_props: &flow_data_structure_wrapper::ord_set::FlowOrdSet<FlowSmolStr>,
     class_props: &mut BTreeMap<Name, type_::Property>,
     strictness_kind: TypeStrictnessKind,
 ) {
-    use flow_common::reason::VirtualReasonDesc::*;
-
-    let record_reason = reason.dupe().replace_desc(RRecordType(name.dupe()));
+    let record_reason = reason.dupe().replace_desc(None);
     let return_t = type_::void::why(reason.dupe());
     let statics = type_::dummy_static(reason.dupe());
     let props: type_::properties::PropertiesMap = own_props
@@ -661,7 +658,7 @@ fn add_record_constructor<'cx>(
         }],
         None,
         reason.dupe(),
-        FunctionReferenceKind::FunctionType,
+        FunctionReferenceKind::RecordConstructor,
         None,
         return_t,
     );
@@ -5319,7 +5316,6 @@ fn merge_this_class_t<'cx>(
             type_::InstanceKind::RecordKind { defaulted_props } => add_record_constructor(
                 cx,
                 reason.dupe(),
-                class_name_owned.as_ref().unwrap(),
                 &own_props_map,
                 defaulted_props,
                 &mut proto_props_map,

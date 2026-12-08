@@ -603,6 +603,142 @@ References:
               ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- expression.js:141:5
+
+Cannot create record `C` because property `extra` is extra in `{a: 1, extra: 2}` [1] but missing in
+`{readonly a: number}` [2]. Records do not accept extra props. [incompatible-type]
+
+   expression.js:141:5
+   141|   C {a: 1, extra: 2}; // ERROR: extra field `extra`
+            ^^^^^^^^^^^^^^^^ [1]
+
+References:
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- expression.js:143:9
+
+Cannot call `C` with `oExtra` bound to the first parameter because property `extra` is extra in object literal [1] but
+missing in `{readonly a: number}` [2]. Records do not accept extra props. [incompatible-type]
+
+   expression.js:143:9
+   143|   new C(oExtra); // ERROR: extra field `extra`
+                ^^^^^^
+
+References:
+   expression.js:142:18
+   142|   const oExtra = {a: 1, extra: 2};
+                         ^^^^^^^^^^^^^^^^ [1]
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- expression.js:144:7
+
+Cannot call `R` because `({readonly a: number}) => undefined` [1] requires another argument. [incompatible-type]
+
+   expression.js:144:7
+   144|   new R(); // ERROR: missing argument
+              ^
+
+References:
+   expression.js:135:10
+   135|   record R {
+                 ^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- expression.js:146:7
+
+Cannot call `R` because property `extra` is extra in `{a: number, extra: number}` [1] but missing in
+`{readonly a: number}` [2]. Records do not accept extra props. [incompatible-type]
+
+   expression.js:146:7
+   146|   new R(...args); // ERROR: extra field `extra`
+              ^
+
+References:
+   expression.js:145:29
+   145|   declare const args: Array<{a: number, extra: number}>;
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- expression.js:148:17
+
+Cannot call `r.constructor` with `oExtra` bound to the first parameter because property `extra` is extra in object
+literal [1] but missing in `{readonly a: number}` [2]. Records do not accept extra props. [incompatible-type]
+
+   expression.js:148:17
+   148|   r.constructor(oExtra); // ERROR: extra field `extra`
+                        ^^^^^^
+
+References:
+   expression.js:142:18
+   142|   const oExtra = {a: 1, extra: 2};
+                         ^^^^^^^^^^^^^^^^ [1]
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- expression.js:149:3
+
+Cannot cast `R` to `interface {new(x: {a: number, extra: number}): R}` because in the first parameter: property `extra`
+is extra in `{a: number, extra: number}` [1] but missing in `{readonly a: number}` [2]. Records do not accept extra
+props. [incompatible-type]
+
+   expression.js:149:3
+   149|   R as interface {new (x: {a: number, extra: number}): R}; // ERROR: extra field `extra`
+          ^
+
+References:
+   expression.js:149:27
+   149|   R as interface {new (x: {a: number, extra: number}): R}; // ERROR: extra field `extra`
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- expression.js:152:9
+
+Cannot call `R` with `o` bound to the first parameter because property `extra` is extra in
+`{a: number, extra: number}` [1] but missing in `{readonly a: number}` [2]. Records do not accept extra props.
+[incompatible-type]
+
+   expression.js:152:9
+   152|   new R(o); // ERROR: extra field `extra` via opaque arg
+                ^
+
+References:
+   expression.js:151:20
+   151|   declare const o: O;
+                           ^ [1]
+   expression.js:135:10
+   135|   record R {
+                 ^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- expression.js:156:14
+
+Cannot create record `R2` because in property `inner`: property `extra` is extra in object literal [1] but missing in
+`{b: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   expression.js:156:14
+   156|   R2 {inner: {b: 1, extra: 2}}; // ERROR: nested exact object, not record
+                     ^^^^^^^^^^^^^^^^ [1]
+
+References:
+   expression.js:154:12
+   154|     inner: {b: number},
+                   ^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------- imported.js:13:3
 
 Cannot cast `x` to `empty` because `RNamed` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -1091,4 +1227,4 @@ or interface methods. [function-predicate]
 
 
 
-Found 75 errors
+Found 83 errors

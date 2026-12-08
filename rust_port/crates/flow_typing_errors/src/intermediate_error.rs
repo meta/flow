@@ -264,7 +264,7 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 // ImplicitTypeParam is an internal marker use_op that doesn't get
                 // rendered in error messages. So it doesn't necessarily signal anything
                 // about the user's intent.
-                VirtualFrameUseOp::ImplicitTypeParam => 0,
+                VirtualFrameUseOp::ImplicitTypeParam | VirtualFrameUseOp::RecordConstructor => 0,
                 VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..) => 0,
                 _ => FRAME_SCORE,
             }
@@ -551,6 +551,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             upper_t: lower_t,
         })),
         ReactConfigCheck => ReactConfigCheck,
+        RecordConstructor => RecordConstructor,
         TupleElementCompatibility(
             deref!(TupleElementCompatibilityData {
                 n,
@@ -2667,6 +2668,7 @@ where
                         | VirtualFrameUseOp::ImplicitTypeParam
                         | VirtualFrameUseOp::ReactConfigCheck
                         | VirtualFrameUseOp::ReactGetConfig { .. }
+                        | VirtualFrameUseOp::RecordConstructor
                         | VirtualFrameUseOp::MappedTypeKeyCompatibility(..)
                         | VirtualFrameUseOp::TupleAssignment
                         | VirtualFrameUseOp::RendersCompatibility => loop_impl(
@@ -4114,26 +4116,50 @@ where
                     loc,
                     lower,
                     upper,
-                    upper_is_record,
                     use_op,
                 }),
             ),
-        ) => mk_use_op_error(
-            loc_of_aloc(&loc),
-            use_op,
-            None,
-            Message::MessagePropExtraAgainstExactObject(Box::new(
-                MessagePropExtraAgainstExactObjectData {
-                    lower,
-                    upper,
-                    upper_is_record,
-                    props: Vec1::try_from_vec(
-                        props.iter().map(|s| FlowSmolStr::new(s.as_str())).collect(),
-                    )
-                    .unwrap(),
-                },
-            )),
-        ),
+        ) => {
+            fn strip_transparent<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+                mut op: &VirtualUseOp<L>,
+            ) -> &VirtualUseOp<L> {
+                loop {
+                    match op.deref() {
+                        VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => {
+                            op = inner;
+                        }
+                        VirtualUseOpInner::Frame(
+                            VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
+                            | VirtualFrameUseOp::ImplicitTypeParam,
+                            inner,
+                        ) => {
+                            op = inner;
+                        }
+                        _ => return op,
+                    }
+                }
+            }
+            let upper_is_record = matches!(
+                strip_transparent(&use_op).deref(),
+                VirtualUseOpInner::Frame(VirtualFrameUseOp::RecordConstructor, _)
+            );
+            mk_use_op_error(
+                loc_of_aloc(&loc),
+                use_op,
+                None,
+                Message::MessagePropExtraAgainstExactObject(Box::new(
+                    MessagePropExtraAgainstExactObjectData {
+                        lower,
+                        upper,
+                        upper_is_record,
+                        props: Vec1::try_from_vec(
+                            props.iter().map(|s| FlowSmolStr::new(s.as_str())).collect(),
+                        )
+                        .unwrap(),
+                    },
+                )),
+            )
+        }
 
         (
             None,
@@ -5328,7 +5354,9 @@ where
     let render_function_reference = |reference: &FunctionReferenceData<L>| {
         let description = match reference.kind {
             FunctionReferenceKind::Function => "function",
-            FunctionReferenceKind::FunctionType => "function type",
+            FunctionReferenceKind::FunctionType | FunctionReferenceKind::RecordConstructor => {
+                "function type"
+            }
             FunctionReferenceKind::DefaultConstructor => "default constructor",
         };
         hardcoded_string_desc_ref(description, &reference.loc)

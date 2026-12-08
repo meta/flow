@@ -2415,7 +2415,6 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 lower,
                 upper,
                 use_op,
-                ..
             }),
         ) => {
             let names: Vec<String> = prop_names.iter().map(|n| n.to_string()).collect();
@@ -3479,7 +3478,9 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ) => {
             let function = match function_reference.kind {
                 FunctionReferenceKind::Function => "function",
-                FunctionReferenceKind::FunctionType => "function type",
+                FunctionReferenceKind::FunctionType | FunctionReferenceKind::RecordConstructor => {
+                    "function type"
+                }
                 FunctionReferenceKind::DefaultConstructor => "default constructor",
             };
             format!(
