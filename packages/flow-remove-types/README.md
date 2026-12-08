@@ -178,7 +178,7 @@ export class MyClass    extends SomeClass                          {
 Rather not have the whitespace? Pass the `--pretty` flag to remove the whitespace.
 
 ```bash
-flow-remove-types --pretty --sourcemaps source.js
+flow-remove-types --pretty --sourcemaps --out-file output.js source.js
 ```
 
 Or using the JS API:
