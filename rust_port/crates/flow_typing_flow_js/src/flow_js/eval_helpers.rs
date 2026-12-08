@@ -151,7 +151,11 @@ pub(super) fn eval_selector<'cx>(
             index: *i,
             tout: tout.dupe(),
         }))),
-        Selector::Default => UseT::new(UseTInner::FilterOptionalT(reason.dupe(), tout.dupe())),
+        Selector::Default => UseT::new(UseTInner::FilterOptionalT(
+            reason.dupe(),
+            tout.dupe(),
+            false,
+        )),
     };
     match trace {
         None => helpers::flow(cx, env, (curr_t, &use_t)),
@@ -1101,6 +1105,7 @@ pub(super) fn eval_destructor<'cx>(
                             &UseT::new(UseTInner::FilterMaybeT(
                                 tout.reason().dupe(),
                                 collector.dupe(),
+                                false,
                             )),
                         ),
                     )?;

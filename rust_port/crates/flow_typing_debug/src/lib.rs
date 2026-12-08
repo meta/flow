@@ -1435,7 +1435,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         UseTInner::GetKeysT { .. }
         | UseTInner::GetKeysDictKeyT { .. }
         | UseTInner::GetValuesT(_, _)
-        | UseTInner::GetDictValuesT(_, _) => p(cx, use_t, true, ""),
+        | UseTInner::GetDictValuesT(..) => p(cx, use_t, true, ""),
         UseTInner::GetPropT(data) => {
             let extra = format!(
                 "{}, ({})",
@@ -1619,18 +1619,12 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ValueToTypeReferenceT(
-            deref!(ValueToTypeReferenceTData {
-                use_op,
-                kind,
-                tout,
-                ..
-            }),
+            deref!(ValueToTypeReferenceTData { use_op, kind, .. }),
         ) => {
             let extra = format!(
-                "{}, reason, {}, {}",
+                "{}, reason, {}",
                 string_of_use_op(use_op),
                 type_::string_of_type_t_kind(kind),
-                tvar(tvars, tout.id() as i32)
             );
             p(cx, use_t, true, &extra)
         }

@@ -29,3 +29,11 @@ function returnsUndefined(): void {
 function returnsNothing(): void {
   return; // OK
 }
+
+// Generic bounds containing `void` still reject `?T` and optional slots.
+function genericMaybe<T extends ?string | void>(x: T): ?string {
+  return x; // ERROR
+}
+function genericOptional<T extends string | void>(x: T): {p?: string} {
+  return {p: x}; // ERROR
+}

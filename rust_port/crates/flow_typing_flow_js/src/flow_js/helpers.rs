@@ -601,19 +601,6 @@ fn keys_of_type_param<'cx>(
     )))))
 }
 
-/// Whether continuing with `cont` flows into the type variable `t`, as the narrowing of a type met
-/// again inside its own narrowing does.
-fn continues_into(cont: &Cont<Cx>, t: &Type) -> bool {
-    let (Cont::Upper(u), TypeInner::OpenT(tvar)) = (cont, t.deref()) else {
-        return false;
-    };
-    matches!(
-        u.deref().deref(),
-        UseTInner::UseT(_, target)
-            if matches!(target.deref(), TypeInner::OpenT(target) if target.id() == tvar.id())
-    )
-}
-
 /// A type that is known only through its bound `bound` and has the identity `bounded_id`, such
 /// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
 /// identity and the narrowed bound; uses that distribute over a union or intersection see the
@@ -635,9 +622,9 @@ pub(super) fn handle_bounded<'cx>(
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
-    let narrow_generic_with_continuation = |cx: &mut Context<'cx>,
-                                            mk_use_t: &dyn Fn(Tvar) -> UseT<Cx>,
-                                            cont: Cont<Cx>|
+    let narrow_generic = |cx: &mut Context<'cx>,
+                          mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
+                          cont: Cont<Cx>|
      -> Result<(), FlowJsException> {
         // An opaque type that is a member of its own upper bound, reached again inside its own
         // narrowing, goes on unnarrowed.
@@ -648,93 +635,20 @@ pub(super) fn handle_bounded<'cx>(
         };
         // The narrowing of a type by a use is the same wherever the type is met, such as in both
         // bounds of another opaque type. A narrowing in a speculation branch may miss the flows
-        // the branch defers, so it is not reused, and neither is a narrowing that the type flows
-        // back into, met again inside it.
-        let cache_key =
-            (!env.speculating()).then(|| mk_use_t(Tvar::new(reason_of_t(bound).dupe(), 0)));
-        let open_t = match &cache_key {
-            Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
-            None => None,
-        };
-        let open_t = match open_t {
-            Some(open_t) if !continues_into(&cont, &open_t) => open_t,
-            _ => {
-                let tvar_id = flow_typing_tvar::mk_no_wrap(cx, reason);
-                let t_out_prime = Tvar::new(reason.dupe(), tvar_id as u32);
-                let use_t = mk_use_t(t_out_prime.dupe());
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(cx, &bound_env, trace, (&repos_bound, &use_t))?;
-                let open_t = Type::new(TypeInner::OpenT(t_out_prime));
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &open_t);
-                if let Some(key) = cache_key {
-                    flow_cache::narrowing::add(
-                        cx,
-                        bounded_id.clone(),
-                        bound.dupe(),
-                        key,
-                        open_t.dupe(),
-                    );
-                }
-                open_t
-            }
-        };
-        let seal = UseT::new(UseTInner::SealGenericT(Box::new(SealGenericTData {
-            loc: reason.loc().dupe(),
-            bounded_id: bounded_id.clone(),
-            cont,
-        })));
-        rec_flow(cx, env, trace, (&open_t, &seal))
-    };
-    let narrow_generic_use = |cx: &mut Context<'cx>,
-                              mk_use_t: &dyn Fn(Tvar) -> UseT<Cx>,
-                              use_t_out: UseT<Cx>|
-     -> Result<(), FlowJsException> {
-        narrow_generic_with_continuation(cx, mk_use_t, Cont::Upper(Box::new(use_t_out)))
-    };
-    let narrow_generic = |cx: &mut Context<'cx>,
-                          use_op: Option<UseOp>,
-                          mk_use_t: &dyn Fn(Type) -> UseT<Cx>,
-                          t_out: &Type|
-     -> Result<(), FlowJsException> {
-        let use_op = use_op.unwrap_or_else(unknown_use);
-        let mk_use_t_wrapper = |v: Tvar| -> UseT<Cx> { mk_use_t(Type::new(TypeInner::OpenT(v))) };
-        narrow_generic_use(
-            cx,
-            &mk_use_t_wrapper,
-            UseT::new(UseTInner::UseT(use_op, t_out.dupe())),
-        )
-    };
-    let narrow_generic_collector = |cx: &mut Context<'cx>,
-                                    mk_use_t: &dyn Fn(
-        type_collector::TypeCollector,
-        bool,
-    ) -> UseT<Cx>,
-                                    collector: &type_collector::TypeCollector|
-     -> Result<(), FlowJsException> {
-        // The loop guard and the cache of `narrow_generic_with_continuation`.
-        let cont = Cont::Collect(collector.dupe());
-        let Some(bound_env) =
-            instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, bounded_id)
-        else {
-            return continue_(cx, env, trace, &make_generic(bound.dupe()), &cont);
-        };
+        // the branch defers, so it is not reused.
         let cache_key = (!env.speculating())
-            .then(|| NARROWING_KEY_COLLECTOR.with(|key| mk_use_t(key.dupe(), true)));
+            .then(|| NARROWING_KEY_COLLECTOR.with(|collector| mk_use_t(collector.dupe(), true)));
         let t = match &cache_key {
             Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
             None => None,
         };
         let t = match t {
-            Some(t) if !continues_into(&cont, &t) => t,
-            _ => {
+            Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
+            None => {
                 let narrowed = type_collector::TypeCollector::create();
+                let use_t = mk_use_t(narrowed.dupe(), false);
                 let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(
-                    cx,
-                    &bound_env,
-                    trace,
-                    (&repos_bound, &mk_use_t(narrowed.dupe(), false)),
-                )?;
+                rec_flow(cx, &bound_env, trace, (&repos_bound, &use_t))?;
                 let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
                 if let Some(key) = cache_key {
                     flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
@@ -980,19 +894,19 @@ pub(super) fn handle_bounded<'cx>(
         } => {
             let orig_t = orig_t.dupe();
             let to_string_reason = to_string_reason.dupe();
-            narrow_generic_use(
+            narrow_generic(
                 cx,
-                &|t_out_prime: Tvar| -> UseT<Cx> {
+                &|narrowed, _| -> UseT<Cx> {
                     UseT::new(UseTInner::ToStringT {
                         orig_t: orig_t.dupe(),
                         reason: to_string_reason.dupe(),
-                        t_out: Box::new(UseT::new(UseTInner::UseT(
-                            unknown_use(),
-                            Type::new(TypeInner::OpenT(t_out_prime)),
-                        ))),
+                        t_out: Box::new(type_util::collect_lower_bounds_use_t(
+                            to_string_reason.dupe(),
+                            narrowed,
+                        )),
                     })
                 },
-                t_out.as_ref().dupe(),
+                Cont::Upper(Box::new(t_out.as_ref().dupe())),
             )?;
             Ok(true)
         }
@@ -1005,52 +919,52 @@ pub(super) fn handle_bounded<'cx>(
         } => {
             let keys_reason = keys_reason.dupe();
             let include_symbols = *include_symbols;
-            narrow_generic_use(
+            narrow_generic(
                 cx,
-                &|t_out_prime: Tvar| -> UseT<Cx> {
+                &|narrowed, _| -> UseT<Cx> {
                     UseT::new(UseTInner::GetKeysDictKeyT {
                         reason: keys_reason.dupe(),
-                        t_out: Box::new(UseT::new(UseTInner::UseT(
-                            unknown_use(),
-                            Type::new(TypeInner::OpenT(t_out_prime)),
-                        ))),
+                        t_out: Box::new(type_util::collect_lower_bounds_use_t(
+                            keys_reason.dupe(),
+                            narrowed,
+                        )),
                         include_symbols,
                     })
                 },
-                t_out.as_ref().dupe(),
+                Cont::Upper(Box::new(t_out.as_ref().dupe())),
             )?;
             Ok(true)
         }
         UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::non_maybe_members(t) => {
-            let use_op_cloned = use_op.dupe();
-            let r = type_util::reason_of_t(t).dupe();
             narrow_generic(
                 cx,
-                Some(use_op.dupe()),
-                &|t_out_prime: Type| -> UseT<Cx> {
-                    UseT::new(UseTInner::UseT(
-                        use_op_cloned.dupe(),
-                        type_util::maybe_t(None, r.dupe(), t_out_prime),
+                &|narrowed, _| {
+                    UseT::new(UseTInner::FilterMaybeT(
+                        type_util::reason_of_t(t).dupe(),
+                        narrowed,
+                        true,
                     ))
                 },
-                &t_out,
+                Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
             )?;
             Ok(true)
         }
         UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::optional_slot_type(t) => {
-            let use_op = use_op.dupe();
             narrow_generic(
                 cx,
-                Some(use_op.dupe()),
-                &|t_out_prime: Type| -> UseT<Cx> {
-                    type_util::slot_use_t(use_op.dupe(), t_out_prime, true)
+                &|narrowed, _| {
+                    UseT::new(UseTInner::FilterOptionalT(
+                        type_util::reason_of_t(t).dupe(),
+                        narrowed,
+                        true,
+                    ))
                 },
-                &t_out,
+                Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
             )?;
             Ok(true)
         }
         UseTInner::DeepReadOnlyT(_, collector, dro) => {
-            narrow_generic_collector(
+            narrow_generic(
                 cx,
                 &|narrowed, _| {
                     UseT::new(UseTInner::DeepReadOnlyT(
@@ -1059,31 +973,35 @@ pub(super) fn handle_bounded<'cx>(
                         dro.clone(),
                     ))
                 },
-                collector,
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
         UseTInner::HooklikeT(_, collector) => {
-            narrow_generic_collector(
+            narrow_generic(
                 cx,
                 &|narrowed, _| UseT::new(UseTInner::HooklikeT(reason.dupe(), narrowed)),
-                collector,
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
-        UseTInner::FilterMaybeT(r, collector) => {
-            narrow_generic_collector(
+        UseTInner::FilterMaybeT(r, collector, keep_ts_void) => {
+            let keep_ts_void = *keep_ts_void;
+            narrow_generic(
                 cx,
-                &|narrowed, _| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed)),
-                collector,
+                &|narrowed, _| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed, keep_ts_void)),
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
-        UseTInner::FilterOptionalT(r, collector) => {
-            narrow_generic_collector(
+        UseTInner::FilterOptionalT(r, collector, keep_ts_void) => {
+            let keep_ts_void = *keep_ts_void;
+            narrow_generic(
                 cx,
-                &|narrowed, _| UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed)),
-                collector,
+                &|narrowed, _| {
+                    UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed, keep_ts_void))
+                },
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
@@ -1092,7 +1010,7 @@ pub(super) fn handle_bounded<'cx>(
             let xs = xs.clone();
             let obj_rest_id = *obj_rest_id;
             let literal = *literal;
-            narrow_generic_collector(
+            narrow_generic(
                 cx,
                 &|t_out_prime, for_cache_key| -> UseT<Cx> {
                     let id = if for_cache_key {
@@ -1108,7 +1026,7 @@ pub(super) fn handle_bounded<'cx>(
                         literal,
                     ))
                 },
-                t_out,
+                Cont::Collect(t_out.dupe()),
             )?;
             Ok(true)
         }
@@ -1132,7 +1050,7 @@ pub(super) fn handle_bounded<'cx>(
                         let prop_reason = prop_reason.dupe();
                         let prop_name = prop_name.dupe();
                         let hint = data.hint.clone();
-                        narrow_generic_collector(
+                        narrow_generic(
                             cx,
                             &|tout_prime, _| -> UseT<Cx> {
                                 UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
@@ -1150,7 +1068,7 @@ pub(super) fn handle_bounded<'cx>(
                                     hint: hint.clone(),
                                 })))
                             },
-                            &data.tout,
+                            Cont::Collect(data.tout.dupe()),
                         )?;
                         Ok(true)
                     }
@@ -1177,7 +1095,7 @@ pub(super) fn handle_bounded<'cx>(
                     let args = data.args.clone();
                     let return_hint = data.return_hint.clone();
                     let specialized_ctor = data.specialized_ctor.clone();
-                    narrow_generic_collector(
+                    narrow_generic(
                         cx,
                         &|tout_prime, _| -> UseT<Cx> {
                             UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
@@ -1190,7 +1108,7 @@ pub(super) fn handle_bounded<'cx>(
                                 specialized_ctor: specialized_ctor.clone(),
                             })))
                         },
-                        &data.tout,
+                        Cont::Collect(data.tout.dupe()),
                     )?;
                     Ok(true)
                 } else {
@@ -1305,6 +1223,7 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::GetKeysT {
             reason: keys_reason,
+            use_op: _,
             t_out,
             include_symbols: true,
         } if let Some(keys) =
@@ -1591,7 +1510,11 @@ pub(super) fn filter_optional<'cx>(
         trace,
         (
             opt_t,
-            &UseT::new(UseTInner::FilterOptionalT(reason.dupe(), collector.dupe())),
+            &UseT::new(UseTInner::FilterOptionalT(
+                reason.dupe(),
+                collector.dupe(),
+                false,
+            )),
         ),
     )?;
     Ok(tvar_resolver::mk_fully_resolved_of_collector(
@@ -2122,9 +2045,8 @@ pub(super) fn mk_instance_source<'cx>(
     c: &Type,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<Type, FlowJsException> {
-    let tvar_id = flow_typing_tvar::mk_no_wrap(cx, instance_reason);
     // this part is similar to making a runtime value
-    let tvar = Tvar::new(instance_reason.dupe(), tvar_id as u32);
+    let instances = type_collector::TypeCollector::create();
     flow_opt(
         cx,
         env,
@@ -2138,12 +2060,15 @@ pub(super) fn mk_instance_source<'cx>(
                     kind: type_t_kind,
                     from_typeapp,
                     strictness_kind,
-                    tout: Box::new(tvar.dupe()),
+                    tout: instances.dupe(),
                 },
             ))),
         ),
     )?;
-    Ok(Type::new(TypeInner::OpenT(tvar)))
+    let t = instances
+        .union_opt(instance_reason.dupe())
+        .unwrap_or_else(|| tvar_resolver::default_no_lowers(instance_reason));
+    Ok(flow_typing_tvar::mk_resolved(cx, instance_reason.dupe(), t))
 }
 
 pub(super) fn mk_instance_raw<'cx>(
@@ -2810,21 +2735,6 @@ pub(super) fn flow_slot<'cx>(
     )
 }
 
-pub(super) fn flow_opt_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    use_op: UseOp,
-    trace: Option<DepthTrace>,
-    (t1, t2): (&Type, &Type),
-) -> Result<(), FlowJsException> {
-    flow_opt(
-        cx,
-        env,
-        trace,
-        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-    )
-}
-
 enum RecursionLimitUseOpPlacement {
     Keep,
     LocOnly(ALoc),
@@ -3135,10 +3045,12 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         }
         UseTInner::EvalTypeDestructorT(data) => Some(data.destructor_use_op.dupe()),
         UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
-        UseTInner::ToStringT { t_out, .. }
-        | UseTInner::GetKeysT { t_out, .. }
-        | UseTInner::GetKeysDictKeyT { t_out, .. }
-        | UseTInner::GetDictValuesT(_, t_out) => use_op_of_use_t_for_recursion_limit(t_out),
+        UseTInner::ToStringT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
+            use_op_of_use_t_for_recursion_limit(t_out)
+        }
+        UseTInner::GetKeysT { use_op, t_out, .. } | UseTInner::GetDictValuesT(_, use_op, t_out) => {
+            use_op_of_use_t_for_recursion_limit(t_out).or_else(|| Some(use_op.dupe()))
+        }
         UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
         UseTInner::ExitRendersT { u, .. } => use_op_of_use_t_for_recursion_limit(u),
         UseTInner::SealGenericT(data) => match &data.cont {

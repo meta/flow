@@ -5424,6 +5424,7 @@ pub fn rec_sub_t<'cx>(
                 o1,
                 &UseT::new(GetKeysT {
                     reason: reason1.dupe(),
+                    use_op: use_op.dupe(),
                     t_out: Box::new(UseT::new(UseT(use_op, u.dupe()))),
                     include_symbols: true,
                 }),

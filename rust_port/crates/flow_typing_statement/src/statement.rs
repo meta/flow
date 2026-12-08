@@ -14388,18 +14388,16 @@ fn static_method_call_object<'a>(
      -> Result<Type, JobError> {
         let reason_clone = reason.dupe();
         let use_op_clone = use_op.dupe();
-        tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tvar| {
+        tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
             let keys_reason = reason_clone.dupe().replace_desc_new(None);
             flow_js::flow_non_speculating(
                 cx,
                 (
                     obj_t,
                     &UseT::new(UseTInner::GetKeysT {
-                        reason: keys_reason,
-                        t_out: Box::new(UseT::new(UseTInner::UseT(
-                            use_op_clone.dupe(),
-                            tvar.dupe(),
-                        ))),
+                        reason: keys_reason.dupe(),
+                        use_op: use_op_clone.dupe(),
+                        t_out: Box::new(collect_lower_bounds_use_t(keys_reason, tout.dupe())),
                         include_symbols: false,
                     }),
                 ),
@@ -14413,14 +14411,15 @@ fn static_method_call_object<'a>(
      -> Result<Type, JobError> {
         let reason_clone = reason.dupe();
         let use_op_clone = use_op.dupe();
-        tvar_resolver::mk_tvar_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tvar| {
+        tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
             flow_js::flow_non_speculating(
                 cx,
                 (
                     obj_t,
                     &UseT::new(UseTInner::GetDictValuesT(
                         reason_clone.dupe(),
-                        Box::new(UseT::new(UseTInner::UseT(use_op_clone.dupe(), tvar.dupe()))),
+                        use_op_clone.dupe(),
+                        Box::new(collect_lower_bounds_use_t(reason_clone.dupe(), tout.dupe())),
                     )),
                 ),
             )?;

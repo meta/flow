@@ -2176,17 +2176,21 @@ fn __flow_impl<'cx>(
         // * maybe types *
         // ***************
 
-        // `FilterMaybeT` drops `null` and `undefined`.
-        (DefT(r, deref!(NullT(_) | VoidT(_) | TsVoidT)), FilterMaybeT(_, tout)) => {
+        // `FilterMaybeT` drops `null` and `undefined` (and TypeScript's `void` unless kept).
+        (DefT(r, deref!(NullT(_) | VoidT(_))), FilterMaybeT(_, tout, _))
+        | (DefT(r, deref!(TsVoidT)), FilterMaybeT(_, tout, false)) => {
             tout.add(empty_t::why(r.dupe()));
         }
-        (DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))), FilterMaybeT(_, tout)) => {
+        (
+            DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))),
+            FilterMaybeT(_, tout, _),
+        ) => {
             tout.add(Type::new(DefT(
                 r.dupe(),
                 DefT::new(MixedT(MixedFlavor::MixedNonMaybe, *source)),
             )));
         }
-        (DefT(_, deref!(EmptyT)), FilterMaybeT(_, tout)) => {
+        (DefT(_, deref!(EmptyT)), FilterMaybeT(_, tout, _)) => {
             tout.add(l.dupe());
         }
 
@@ -2194,8 +2198,9 @@ fn __flow_impl<'cx>(
         // * optional types *
         // ******************
 
-        // `FilterOptionalT` drops `undefined`, and TypeScript's `void` as refinements do.
-        (DefT(r, deref!(VoidT(_) | TsVoidT)), FilterOptionalT(_, tout)) => {
+        // `FilterOptionalT` drops `undefined` (and TypeScript's `void` unless kept).
+        (DefT(r, deref!(VoidT(_))), FilterOptionalT(_, tout, _))
+        | (DefT(r, deref!(TsVoidT)), FilterOptionalT(_, tout, false)) => {
             tout.add(empty_t::why(r.dupe()));
         }
         // The values of an optional slot: dropping `undefined` leaves the slot's type.
@@ -2717,17 +2722,7 @@ fn __flow_impl<'cx>(
                     *from_typeapp,
                     l.dupe(),
                 )?;
-            let tout_t = Type::new(OpenT((**tout).dupe()));
-            unify_opt(
-                cx,
-                env,
-                Some(trace),
-                use_op.dupe(),
-                UnifyCause::Uncategorized,
-                Some(true),
-                &t,
-                &tout_t,
-            )?;
+            tout.add(t);
         }
 
         // **********************
@@ -2954,6 +2949,7 @@ fn __flow_impl<'cx>(
                     o1,
                     &UseT::new(GetKeysT {
                         reason: reason1.dupe(),
+                        use_op: type_util::use_op_of_use_t(u).unwrap_or_else(unknown_use),
                         t_out: Box::new(u.dupe()),
                         include_symbols: true,
                     }),
@@ -3204,6 +3200,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(ObjT(obj))),
             GetKeysT {
                 reason: reason_op,
+                use_op: _,
                 t_out: keys,
                 include_symbols,
             },
@@ -3234,6 +3231,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(InstanceT(instance_t))),
             GetKeysT {
                 reason: reason_op,
+                use_op: _,
                 t_out: keys,
                 include_symbols,
             },
@@ -3264,6 +3262,7 @@ fn __flow_impl<'cx>(
             AnyT(_, _) | PlaceholderT(_),
             GetKeysT {
                 reason: reason_op,
+                use_op: _,
                 t_out: keys,
                 include_symbols: _,
             },
@@ -3322,7 +3321,7 @@ fn __flow_impl<'cx>(
                 props_tmap,
                 ..
             })))),
-            GetDictValuesT(reason, result),
+            GetDictValuesT(reason, _, result),
         ) if dicts
             .iter()
             .all(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
@@ -3332,12 +3331,12 @@ fn __flow_impl<'cx>(
             let value = type_util::union_of_ts(reason.dupe(), values, None);
             rec_flow(cx, env, trace, (&value, result))?;
         }
-        (DefT(_, deref!(ObjT(_) | InstanceT(_))), GetDictValuesT(reason, result)) => {
+        (DefT(_, deref!(ObjT(_) | InstanceT(_))), GetDictValuesT(reason, _, result)) => {
             let mixed = mixed_t::why(reason.dupe());
             rec_flow(cx, env, trace, (&mixed, result))?;
         }
         // Any will always be ok
-        (AnyT(_, _) | PlaceholderT(_), GetDictValuesT(reason, result)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetDictValuesT(reason, _, result)) => {
             let any = flow_js_utils::any_result(l, reason.dupe());
             rec_flow(cx, env, trace, (&any, result))?;
         }
@@ -3366,7 +3365,7 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::Flow(tc_env, tc_l, tc_u, reason)));
             }
         }
-        (UnionT(reason, rep), FilterMaybeT(r, tout)) => {
+        (UnionT(reason, rep), FilterMaybeT(r, tout, keep_ts_void)) => {
             let void_t = void::why(reason.dupe());
             let null_t = null::why(reason.dupe());
             let filter_null_and_void = |t: &Type| -> bool {
@@ -3391,7 +3390,14 @@ fn __flow_impl<'cx>(
                                 cx_inner,
                                 env,
                                 *trace_inner,
-                                (t_inner, &UseT::new(FilterMaybeT(r.dupe(), member.dupe()))),
+                                (
+                                    t_inner,
+                                    &UseT::new(FilterMaybeT(
+                                        r.dupe(),
+                                        member.dupe(),
+                                        *keep_ts_void,
+                                    )),
+                                ),
                             )?;
                             Ok(tvar_resolver::mk_fully_resolved_of_collector(
                                 cx_inner,
@@ -3478,6 +3484,7 @@ fn __flow_impl<'cx>(
             UnionT(_, rep),
             GetKeysT {
                 reason: reason_op,
+                use_op: _,
                 t_out: keys,
                 include_symbols: true,
             },
@@ -3715,7 +3722,7 @@ fn __flow_impl<'cx>(
                 flow_all_in_union(cx, env, trace, rep, u)?;
             }
         }
-        (_, FilterOptionalT(_, tout) | FilterMaybeT(_, tout)) => {
+        (_, FilterOptionalT(_, tout, _) | FilterMaybeT(_, tout, _)) => {
             tout.add(l.dupe());
         }
         // special treatment for some operations on intersections: these
@@ -3942,6 +3949,7 @@ fn __flow_impl<'cx>(
             IntersectionT(_, rep),
             GetKeysT {
                 reason: reason_op,
+                use_op,
                 t_out: keys,
                 include_symbols,
             },
@@ -3954,7 +3962,7 @@ fn __flow_impl<'cx>(
                 let Some(t) = object_part_of_member(cx, env, &reason, t)? else {
                     continue;
                 };
-                member_keys.push(tvar_resolver::mk_tvar_and_fully_resolve_where(
+                member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     reason.dupe(),
                     |cx, tout| {
@@ -3966,7 +3974,11 @@ fn __flow_impl<'cx>(
                                 &t,
                                 &UseT::new(GetKeysT {
                                     reason: reason.dupe(),
-                                    t_out: Box::new(UseT::new(UseT(unknown_use(), tout.dupe()))),
+                                    use_op: use_op.dupe(),
+                                    t_out: Box::new(type_util::collect_lower_bounds_use_t(
+                                        reason.dupe(),
+                                        tout.dupe(),
+                                    )),
                                     include_symbols: *include_symbols,
                                 }),
                             ),
@@ -10248,7 +10260,7 @@ fn __flow_impl<'cx>(
             )?;
             tout.add(any_t::error(op_reason.dupe()));
         }
-        (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetDictValuesT(reason, result)) => {
+        (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetDictValuesT(reason, _, result)) => {
             flow_js_utils::add_output_with_env(
                 cx,
                 env,

@@ -1941,6 +1941,7 @@ fn resolve_binding<'cx>(
                                 let use_t = UseT::new(type_::UseTInner::FilterOptionalT(
                                     ctx_reason.dupe(),
                                     tout.dupe(),
+                                    false,
                                 ));
                                 flow_js::flow_non_speculating(cx, (&t, &use_t))?;
                                 Ok(())

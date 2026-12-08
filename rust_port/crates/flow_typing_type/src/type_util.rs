@@ -37,6 +37,8 @@ use crate::type_::ClassImplementsCheckData;
 use crate::type_::ClassMethodDefinitionData;
 use crate::type_::ClassOwnProtoCheckData;
 use crate::type_::ComponentRestParamCompatibilityData;
+use crate::type_::ConcretizationKind;
+use crate::type_::ConcretizeTData;
 use crate::type_::ConditionalTData;
 use crate::type_::ConformToCommonInterfaceData;
 use crate::type_::ConstrainedAssignmentData;
@@ -114,6 +116,8 @@ use crate::type_::VirtualFrameUseOp;
 use crate::type_::VirtualRootUseOp;
 use crate::type_::VirtualUseOp;
 use crate::type_::VirtualUseOpInner;
+use crate::type_::concretize_seen::ConcretizeSeen;
+use crate::type_::type_collector::TypeCollector;
 use crate::type_::type_or_type_desc;
 
 pub fn reason_of_t(t: &Type) -> &Reason {
@@ -806,25 +810,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         }
         UseTInner::GetKeysT {
             reason: r,
-            t_out: inner_use_t,
+            use_op,
+            t_out,
             include_symbols,
         } => {
             let r = r.dupe();
+            let t_out = t_out.as_ref().dupe();
             let include_symbols = *include_symbols;
-
-            util_use_op_of_use_t(
-                &|_| nope(u),
-                &|_, inner_op, inner_make| {
-                    util(u, inner_op, &|new_op| {
-                        UseT::new(UseTInner::GetKeysT {
-                            reason: r.dupe(),
-                            t_out: Box::new(inner_make(new_op)),
-                            include_symbols,
-                        })
-                    })
-                },
-                inner_use_t.as_ref(),
-            )
+            call_util(use_op, &move |op| {
+                UseT::new(UseTInner::GetKeysT {
+                    reason: r.dupe(),
+                    use_op: op.dupe(),
+                    t_out: Box::new(mod_use_op_of_use_t(|_| op.dupe(), &t_out)),
+                    include_symbols,
+                })
+            })
         }
         UseTInner::GetKeysDictKeyT {
             reason: r,
@@ -848,21 +848,16 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 inner_use_t.as_ref(),
             )
         }
-        UseTInner::GetDictValuesT(r, inner_use_t) => {
+        UseTInner::GetDictValuesT(r, use_op, t_out) => {
             let r = r.dupe();
-
-            util_use_op_of_use_t(
-                &|_| nope(u),
-                &|_, inner_op, inner_make| {
-                    util(u, inner_op, &|new_op| {
-                        UseT::new(UseTInner::GetDictValuesT(
-                            r.dupe(),
-                            Box::new(inner_make(new_op)),
-                        ))
-                    })
-                },
-                inner_use_t.as_ref(),
-            )
+            let t_out = t_out.as_ref().dupe();
+            call_util(use_op, &move |op| {
+                UseT::new(UseTInner::GetDictValuesT(
+                    r.dupe(),
+                    op,
+                    Box::new(t_out.dupe()),
+                ))
+            })
         }
         UseTInner::ElemT(data) => {
             let reason = data.reason.dupe();
@@ -949,7 +944,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let kind = data.kind.clone();
             let from_typeapp = data.from_typeapp;
             let strictness_kind = data.strictness_kind;
-            let t = data.tout.clone();
+            let tout = data.tout.dupe();
             call_util(&data.use_op, &move |use_op| {
                 UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
                     ValueToTypeReferenceTData {
@@ -958,7 +953,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         kind: kind.clone(),
                         from_typeapp,
                         strictness_kind,
-                        tout: t.clone(),
+                        tout: tout.dupe(),
                     },
                 )))
             })
@@ -985,8 +980,8 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         | UseTInner::ConvertEmptyPropsToMixedT(_, _)
         | UseTInner::DeepReadOnlyT(_, _, _)
         | UseTInner::HooklikeT(_, _)
-        | UseTInner::FilterOptionalT(_, _)
-        | UseTInner::FilterMaybeT(_, _)
+        | UseTInner::FilterOptionalT(_, _, _)
+        | UseTInner::FilterMaybeT(_, _, _)
         | UseTInner::ThisSpecializeT(_, _, _)
         | UseTInner::LookupT(..)
         | UseTInner::ObjRestT(_, _, _, _, _)
@@ -2591,6 +2586,19 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
         None => reason,
     };
     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::ClassT(t))))
+}
+
+/// The use that adds the concrete types of what flows into it to `collector`.
+pub fn collect_lower_bounds_use_t<CX: ContextFamily>(
+    reason: Reason,
+    collector: TypeCollector,
+) -> UseT<CX> {
+    UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+        reason,
+        kind: ConcretizationKind::ConcretizeForLowerBounds,
+        seen: ConcretizeSeen::new(),
+        collector,
+    })))
 }
 
 pub fn extends_use_type<CX: ContextFamily>(use_op: UseOp, l: Type, u: Type) -> UseT<CX> {

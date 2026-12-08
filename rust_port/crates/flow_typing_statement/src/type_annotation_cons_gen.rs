@@ -276,14 +276,10 @@ pub fn mk_instance<'a>(
                 // parameters have defaults. Route through the flow engine so the PolyT +
                 // ValueToTypeReferenceT handler applies. Otherwise, fall through to
                 // EMissingTypeArgs.
-                tvar_resolver::mk_tvar_and_fully_resolve_where(
+                tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     instance_reason_clone.dupe(),
                     |cx, tout| {
-                        let tvar = match tout.deref() {
-                            TypeInner::OpenT(tvar) => tvar.dupe(),
-                            _ => unreachable!("mk_where always creates OpenT"),
-                        };
                         let use_t = UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
                             ValueToTypeReferenceTData {
                                 use_op: unknown_use(),
@@ -291,7 +287,7 @@ pub fn mk_instance<'a>(
                                 kind: type_t_kind,
                                 from_typeapp: false,
                                 strictness_kind: cx.type_strictness_kind(),
-                                tout: Box::new(tvar),
+                                tout: tout.dupe(),
                             },
                         )));
                         flow_js::flow_non_speculating(cx, (&concrete, &use_t))

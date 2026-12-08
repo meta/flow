@@ -283,8 +283,9 @@ pub fn default_resolve_touts<C>(
             Some(deref!(Cont::Lower(..))) | None => Ok(()),
         },
         UseTInner::ThisSpecializeT(_, _, k) => resolve_cont(cx, k),
-        UseTInner::ValueToTypeReferenceT(deref!(ValueToTypeReferenceTData { tout: tvar, .. })) => {
-            resolve_tvar(cx, tvar)
+        UseTInner::ValueToTypeReferenceT(deref!(ValueToTypeReferenceTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
         }
         UseTInner::ConcretizeTypeAppsT(..) => Ok(()),
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
@@ -299,7 +300,7 @@ pub fn default_resolve_touts<C>(
             collector.add(any.dupe());
             Ok(())
         }
-        UseTInner::GetDictValuesT(_, use_) => {
+        UseTInner::GetDictValuesT(_, _, use_) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), use_)
         }
         UseTInner::GetKeysT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
@@ -340,7 +341,7 @@ pub fn default_resolve_touts<C>(
             collector.add(any.dupe());
             Ok(())
         }
-        UseTInner::FilterOptionalT(_, tout) | UseTInner::FilterMaybeT(_, tout) => {
+        UseTInner::FilterOptionalT(_, tout, _) | UseTInner::FilterMaybeT(_, tout, _) => {
             tout.add(any.dupe());
             Ok(())
         }

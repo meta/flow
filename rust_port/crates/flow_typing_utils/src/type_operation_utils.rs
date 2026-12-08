@@ -772,18 +772,10 @@ pub mod operators {
     ) -> Result<Type, FlowJsException> {
         use std::collections::BTreeSet;
 
-        use flow_typing_type::type_::ConcretizationKind;
-        use flow_typing_type::type_::ConcretizeTData;
-        use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
         use flow_typing_type::type_::type_collector::TypeCollector;
 
         let collector = TypeCollector::create();
-        let use_t = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
-            reason: reason.dupe(),
-            kind: ConcretizationKind::ConcretizeForLowerBounds,
-            seen: ConcretizeSeen::new(),
-            collector: collector.dupe(),
-        })));
+        let use_t = type_util::collect_lower_bounds_use_t(reason.dupe(), collector.dupe());
         f(cx, &use_t)?;
         let mut lowers = Vec::new();
         flow_js_utils::collect_lowers(
@@ -1096,7 +1088,7 @@ pub mod operators {
         }
 
         let reason = reason.dupe();
-        flow_js_utils::flow_js_result_to_job_error(tvar_resolver::mk_tvar_and_fully_resolve_where(
+        flow_js_utils::flow_js_result_to_job_error(tvar_resolver::collect_and_fully_resolve_where(
             cx,
             reason.dupe(),
             |cx, tout| {
@@ -1108,9 +1100,8 @@ pub mod operators {
                         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)
                     },
                     &|_, r| r.loc().dupe(),
-                    &|cx, env, t| {
-                        let result = f(&reason, t);
-                        flow_js::flow_t_with_env(cx, env, (&result, tout))?;
+                    &|_, _, t| {
+                        tout.add(f(&reason, t));
                         Ok(())
                     },
                     t,
@@ -1205,6 +1196,8 @@ pub mod promise {
 }
 
 pub mod special_cased_functions {
+    use flow_typing_type::type_::type_collector::TypeCollector;
+
     use super::*;
 
     pub fn object_assign<'cx>(
@@ -1293,25 +1286,26 @@ pub mod special_cased_functions {
         it in a proper way, but the least we can do is to localize the broken cache. The cache used
         to be global one.
         */
-        let fix_cache: Rc<RefCell<HashMap<Type, Type>>> = Rc::new(RefCell::new(HashMap::new()));
+        let fix_cache: Rc<RefCell<HashMap<Type, TypeCollector>>> =
+            Rc::new(RefCell::new(HashMap::new()));
 
         fn assign_from<'cx>(
             cx: &mut Context<'cx>,
             env: &FlowJsEnv,
             reason: &Reason,
-            fix_cache: &Rc<RefCell<HashMap<Type, Type>>>,
+            fix_cache: &Rc<RefCell<HashMap<Type, TypeCollector>>>,
             l: &Type,
             use_op: &UseOp,
             reason_op: &Reason,
             to_obj: &Type,
-            t: &Type,
+            t: &TypeCollector,
             kind: &ObjAssignKind,
         ) -> Result<(), FlowJsException> {
             match to_obj.deref() {
                 // Special case any. Otherwise this will lead to confusing errors when
                 // any tranforms to an object type.
                 TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
-                    flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
+                    t.add(to_obj.dupe());
                     Ok(())
                 }
                 _ => {
@@ -1335,12 +1329,12 @@ pub mod special_cased_functions {
             cx: &mut Context<'cx>,
             env: &FlowJsEnv,
             reason: &Reason,
-            fix_cache: &Rc<RefCell<HashMap<Type, Type>>>,
+            fix_cache: &Rc<RefCell<HashMap<Type, TypeCollector>>>,
             l: &Type,
             use_op: &UseOp,
             reason_op: &Reason,
             to_obj: &Type,
-            t: &Type,
+            t: &TypeCollector,
             kind: &ObjAssignKind,
         ) -> Result<(), FlowJsException> {
             match (l.deref(), kind) {
@@ -1350,26 +1344,34 @@ pub mod special_cased_functions {
                 (TypeInner::IntersectionT(_, rep), kind) => {
                     let kind = kind.clone();
                     let members: Vec<Type> = rep.members_iter().duped().collect();
-                    let mut previous: Option<Type> = None;
+                    let mut previous: Option<TypeCollector> = None;
                     for member in &members {
-                        let cached = fix_cache.borrow().get(member).cloned();
-                        let member_tvar = match cached {
-                            Some(tv) => tv,
-                            None => flow_typing_tvar::mk_where(cx, reason_op.dupe(), |cx, tv| {
-                                fix_cache.borrow_mut().insert(member.dupe(), tv.dupe());
+                        let cached = fix_cache.borrow().get(member).map(|out| out.dupe());
+                        let member_out = match cached {
+                            Some(out) => out,
+                            None => {
+                                let out = TypeCollector::create();
+                                fix_cache.borrow_mut().insert(member.dupe(), out.dupe());
                                 assign_from(
                                     cx, env, reason, fix_cache, member, use_op, reason_op, to_obj,
-                                    tv, &kind,
-                                )
-                            })?,
+                                    &out, &kind,
+                                )?;
+                                out
+                            }
                         };
                         if let Some(previous) = previous {
-                            flow_js::flow_t_with_env(cx, env, (&member_tvar, &previous))?;
+                            member_out
+                                .collect_to_vec()
+                                .into_iter()
+                                .for_each(|t| previous.add(t));
                         }
-                        previous = Some(member_tvar);
+                        previous = Some(member_out);
                     }
                     if let Some(previous) = previous {
-                        flow_js::flow_t_with_env(cx, env, (&previous, t))?;
+                        previous
+                            .collect_to_vec()
+                            .into_iter()
+                            .for_each(|out| t.add(out));
                     }
                     Ok(())
                 }
@@ -1397,6 +1399,7 @@ pub mod special_cased_functions {
                                         let use_t = UseT::new(UseTInner::FilterOptionalT(
                                             reason_prop.dupe(),
                                             tout.dupe(),
+                                            false,
                                         ));
                                         flow_js::flow_with_env(cx, env, (&prop_t, &use_t))?;
                                         Ok(())
@@ -1433,11 +1436,11 @@ pub mod special_cased_functions {
                         ObjKind::Indexed(_) => {
                             let any =
                                 type_::any_t::make(type_::AnySource::Untyped, reason_op.dupe());
-                            flow_js::flow_t_with_env(cx, env, (&any, t))?;
+                            t.add(any);
                             Ok(())
                         }
                         ObjKind::Exact | ObjKind::Inexact => {
-                            flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
+                            t.add(to_obj.dupe());
                             Ok(())
                         }
                     }
@@ -1486,20 +1489,20 @@ pub mod special_cased_functions {
                             }
                         }
                     }
-                    flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
+                    t.add(to_obj.dupe());
                     Ok(())
                 }
                 (TypeInner::AnyT(_, src), ObjAssignKind::ObjAssign { .. }) => {
                     let any = type_::any_t::make(*src, reason.dupe());
-                    flow_js::flow_t_with_env(cx, env, (&any, t))?;
+                    t.add(any);
                     Ok(())
                 }
                 (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _) => {
-                    flow_js::flow_t_with_env(cx, env, (l, t))?;
+                    t.add(l.dupe());
                     Ok(())
                 }
                 (TypeInner::ObjProtoT(_), ObjAssignKind::ObjAssign { .. }) => {
-                    flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
+                    t.add(to_obj.dupe());
                     Ok(())
                 }
                 // Object.assign semantics
@@ -1509,7 +1512,7 @@ pub mod special_cased_functions {
                         DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT
                     ) =>
                 {
-                    flow_js::flow_t_with_env(cx, env, (to_obj, t))?;
+                    t.add(to_obj.dupe());
                     Ok(())
                 }
                 // {...mixed} is the equivalent of {...{[string]: mixed}}
@@ -1677,7 +1680,7 @@ pub mod special_cased_functions {
                         ),
                     )?;
                     let any = type_::any_t::error(reason_op.dupe());
-                    flow_js::flow_t_with_env(cx, env, (&any, t))?;
+                    t.add(any);
                     Ok(())
                 }
             }
@@ -1691,7 +1694,7 @@ pub mod special_cased_functions {
                 CallArgInner::SpreadArg(t) => (t.dupe(), ObjAssignKind::ObjSpreadAssign),
             };
             let chain_use_op = UseOp::op(RootUseOp::ObjectChain { op: reason.dupe() });
-            result = tvar_resolver::mk_tvar_and_fully_resolve_where(
+            result = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason.dupe(),
                 |cx, inner_t| -> Result<(), FlowJsException> {

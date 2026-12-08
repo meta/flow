@@ -1905,7 +1905,7 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
         | UseTInner::GetKeysT { .. }
         | UseTInner::HasOwnPropT(..)
         | UseTInner::GetValuesT(_, _)
-        | UseTInner::GetDictValuesT(_, _)
+        | UseTInner::GetDictValuesT(..)
         | UseTInner::ObjRestT(..)
         | UseTInner::SetElemT(..)
         | UseTInner::GetElemT(..) => true,
@@ -2497,7 +2497,7 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
         UseTInner::HasOwnPropT(data) => data.reason.loc().dupe(),
         UseTInner::GetValuesT(reason, _) => reason.loc().dupe(),
-        UseTInner::GetDictValuesT(reason, _) => reason.loc().dupe(),
+        UseTInner::GetDictValuesT(reason, _, _) => reason.loc().dupe(),
         UseTInner::ElemT(data) => data.reason.loc().dupe(),
         UseTInner::MapTypeT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
@@ -2508,7 +2508,7 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ExtendsUseT(data) => data.reason.loc().dupe(),
         UseTInner::ResolveUnionT(data) => data.reason.loc().dupe(),
         UseTInner::GetEnumT(data) => data.loc.dupe(),
-        UseTInner::FilterOptionalT(reason, _) | UseTInner::FilterMaybeT(reason, _) => {
+        UseTInner::FilterOptionalT(reason, _, _) | UseTInner::FilterMaybeT(reason, _, _) => {
             reason.loc().dupe()
         }
         UseTInner::DeepReadOnlyT(reason, _, _) | UseTInner::HooklikeT(reason, _) => {

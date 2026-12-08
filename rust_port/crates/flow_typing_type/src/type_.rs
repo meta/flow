@@ -2642,7 +2642,7 @@ pub struct ValueToTypeReferenceTData {
     /// The strictness of the code that writes the reference. A reference without type arguments
     /// to a definition whose type parameters all have defaults applies it to them.
     pub strictness_kind: TypeStrictnessKind,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -3575,6 +3575,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     ArrRestT(Box<ArrRestTData>),
     GetKeysT {
         reason: Reason,
+        use_op: UseOp,
         t_out: Box<UseT<CX>>,
         // Whether symbol keys are included: type-level `keyof` includes
         // them, runtime enumeration APIs do not.
@@ -3590,7 +3591,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     },
     HasOwnPropT(Box<HasOwnPropTData>),
     GetValuesT(Reason, type_collector::TypeCollector),
-    GetDictValuesT(Reason, Box<UseT<CX>>),
+    GetDictValuesT(Reason, UseOp, Box<UseT<CX>>),
     ElemT(Box<ElemTData<CX>>),
     MapTypeT(Box<MapTypeTData>),
     ObjKitT(
@@ -3609,8 +3610,8 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
     GetEnumT(Box<GetEnumTData>),
-    FilterOptionalT(Reason, type_collector::TypeCollector),
-    FilterMaybeT(Reason, type_collector::TypeCollector),
+    FilterOptionalT(Reason, type_collector::TypeCollector, bool),
+    FilterMaybeT(Reason, type_collector::TypeCollector, bool),
     DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
@@ -3688,10 +3689,12 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ArrRestT(a) => UseTInner::ArrRestT(a.clone()),
             UseTInner::GetKeysT {
                 reason,
+                use_op,
                 t_out,
                 include_symbols,
             } => UseTInner::GetKeysT {
                 reason: reason.clone(),
+                use_op: use_op.clone(),
                 t_out: t_out.clone(),
                 include_symbols: *include_symbols,
             },
@@ -3706,7 +3709,9 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             },
             UseTInner::HasOwnPropT(a) => UseTInner::HasOwnPropT(a.clone()),
             UseTInner::GetValuesT(a, b) => UseTInner::GetValuesT(a.clone(), b.clone()),
-            UseTInner::GetDictValuesT(a, b) => UseTInner::GetDictValuesT(a.clone(), b.clone()),
+            UseTInner::GetDictValuesT(a, b, c) => {
+                UseTInner::GetDictValuesT(a.clone(), b.clone(), c.clone())
+            }
             UseTInner::ElemT(a) => UseTInner::ElemT(a.clone()),
             UseTInner::MapTypeT(a) => UseTInner::MapTypeT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
@@ -3719,8 +3724,10 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
             UseTInner::GetEnumT(a) => UseTInner::GetEnumT(a.clone()),
-            UseTInner::FilterOptionalT(a, b) => UseTInner::FilterOptionalT(a.clone(), b.clone()),
-            UseTInner::FilterMaybeT(a, b) => UseTInner::FilterMaybeT(a.clone(), b.clone()),
+            UseTInner::FilterOptionalT(a, b, c) => {
+                UseTInner::FilterOptionalT(a.clone(), b.clone(), *c)
+            }
+            UseTInner::FilterMaybeT(a, b, c) => UseTInner::FilterMaybeT(a.clone(), b.clone(), *c),
             UseTInner::DeepReadOnlyT(a, b, c) => {
                 UseTInner::DeepReadOnlyT(a.clone(), b.clone(), c.clone())
             }
@@ -3815,15 +3822,17 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (
                 UseTInner::GetKeysT {
                     reason: r1,
+                    use_op: u1,
                     t_out: t1,
                     include_symbols: s1,
                 },
                 UseTInner::GetKeysT {
                     reason: r2,
+                    use_op: u2,
                     t_out: t2,
                     include_symbols: s2,
                 },
-            ) => r1 == r2 && t1 == t2 && s1 == s2,
+            ) => r1 == r2 && u1 == u2 && t1 == t2 && s1 == s2,
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -3838,8 +3847,8 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             ) => r1 == r2 && t1 == t2 && s1 == s2,
             (UseTInner::HasOwnPropT(a1), UseTInner::HasOwnPropT(a2)) => a1 == a2,
             (UseTInner::GetValuesT(a1, b1), UseTInner::GetValuesT(a2, b2)) => a1 == a2 && b1 == b2,
-            (UseTInner::GetDictValuesT(a1, b1), UseTInner::GetDictValuesT(a2, b2)) => {
-                a1 == a2 && b1 == b2
+            (UseTInner::GetDictValuesT(a1, b1, c1), UseTInner::GetDictValuesT(a2, b2, c2)) => {
+                a1 == a2 && b1 == b2 && c1 == c2
             }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1 == a2,
             (UseTInner::MapTypeT(a1), UseTInner::MapTypeT(a2)) => a1 == a2,
@@ -3853,11 +3862,11 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
             (UseTInner::GetEnumT(a1), UseTInner::GetEnumT(a2)) => a1 == a2,
-            (UseTInner::FilterOptionalT(a1, b1), UseTInner::FilterOptionalT(a2, b2)) => {
-                a1 == a2 && b1 == b2
+            (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
+                a1 == a2 && b1 == b2 && c1 == c2
             }
-            (UseTInner::FilterMaybeT(a1, b1), UseTInner::FilterMaybeT(a2, b2)) => {
-                a1 == a2 && b1 == b2
+            (UseTInner::FilterMaybeT(a1, b1, c1), UseTInner::FilterMaybeT(a2, b2, c2)) => {
+                a1 == a2 && b1 == b2 && c1 == c2
             }
             (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2
@@ -3982,10 +3991,12 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ArrRestT(a) => a.hash(state),
             UseTInner::GetKeysT {
                 reason,
+                use_op,
                 t_out,
                 include_symbols,
             } => {
                 reason.hash(state);
+                use_op.hash(state);
                 t_out.hash(state);
                 include_symbols.hash(state);
             }
@@ -4003,9 +4014,10 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::GetDictValuesT(a, b) => {
+            UseTInner::GetDictValuesT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
+                c.hash(state);
             }
             UseTInner::ElemT(a) => a.hash(state),
             UseTInner::MapTypeT(a) => a.hash(state),
@@ -4023,13 +4035,15 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
             UseTInner::GetEnumT(a) => a.hash(state),
-            UseTInner::FilterOptionalT(a, b) => {
+            UseTInner::FilterOptionalT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
+                c.hash(state);
             }
-            UseTInner::FilterMaybeT(a, b) => {
+            UseTInner::FilterMaybeT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
+                c.hash(state);
             }
             UseTInner::DeepReadOnlyT(a, b, c) => {
                 a.hash(state);
@@ -4220,15 +4234,21 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (
                 UseTInner::GetKeysT {
                     reason: r1,
+                    use_op: u1,
                     t_out: t1,
                     include_symbols: s1,
                 },
                 UseTInner::GetKeysT {
                     reason: r2,
+                    use_op: u2,
                     t_out: t2,
                     include_symbols: s2,
                 },
-            ) => r1.cmp(r2).then_with(|| t1.cmp(t2)).then_with(|| s1.cmp(s2)),
+            ) => r1
+                .cmp(r2)
+                .then_with(|| u1.cmp(u2))
+                .then_with(|| t1.cmp(t2))
+                .then_with(|| s1.cmp(s2)),
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -4245,8 +4265,8 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::GetValuesT(a1, b1), UseTInner::GetValuesT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::GetDictValuesT(a1, b1), UseTInner::GetDictValuesT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
+            (UseTInner::GetDictValuesT(a1, b1, c1), UseTInner::GetDictValuesT(a2, b2, c2)) => {
+                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1.cmp(a2),
             (UseTInner::MapTypeT(a1), UseTInner::MapTypeT(a2)) => a1.cmp(a2),
@@ -4263,11 +4283,11 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
             (UseTInner::GetEnumT(a1), UseTInner::GetEnumT(a2)) => a1.cmp(a2),
-            (UseTInner::FilterOptionalT(a1, b1), UseTInner::FilterOptionalT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
+            (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
+                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
-            (UseTInner::FilterMaybeT(a1, b1), UseTInner::FilterMaybeT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
+            (UseTInner::FilterMaybeT(a1, b1, c1), UseTInner::FilterMaybeT(a2, b2, c2)) => {
+                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
             (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
@@ -4383,11 +4403,13 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ArrRestT(a) => f.debug_tuple("ArrRestT").field(a).finish(),
             UseTInner::GetKeysT {
                 reason,
+                use_op,
                 t_out,
                 include_symbols,
             } => f
                 .debug_struct("GetKeysT")
                 .field("reason", reason)
+                .field("use_op", use_op)
                 .field("t_out", t_out)
                 .field("include_symbols", include_symbols)
                 .finish(),
@@ -4403,9 +4425,12 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::HasOwnPropT(a) => f.debug_tuple("HasOwnPropT").field(a).finish(),
             UseTInner::GetValuesT(a, b) => f.debug_tuple("GetValuesT").field(a).field(b).finish(),
-            UseTInner::GetDictValuesT(a, b) => {
-                f.debug_tuple("GetDictValuesT").field(a).field(b).finish()
-            }
+            UseTInner::GetDictValuesT(a, b, c) => f
+                .debug_tuple("GetDictValuesT")
+                .field(a)
+                .field(b)
+                .field(c)
+                .finish(),
             UseTInner::ElemT(a) => f.debug_tuple("ElemT").field(a).finish(),
             UseTInner::MapTypeT(a) => f.debug_tuple("MapTypeT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
@@ -4423,12 +4448,18 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
             UseTInner::GetEnumT(a) => f.debug_tuple("GetEnumT").field(a).finish(),
-            UseTInner::FilterOptionalT(a, b) => {
-                f.debug_tuple("FilterOptionalT").field(a).field(b).finish()
-            }
-            UseTInner::FilterMaybeT(a, b) => {
-                f.debug_tuple("FilterMaybeT").field(a).field(b).finish()
-            }
+            UseTInner::FilterOptionalT(a, b, c) => f
+                .debug_tuple("FilterOptionalT")
+                .field(a)
+                .field(b)
+                .field(c)
+                .finish(),
+            UseTInner::FilterMaybeT(a, b, c) => f
+                .debug_tuple("FilterMaybeT")
+                .field(a)
+                .field(b)
+                .field(c)
+                .finish(),
             UseTInner::DeepReadOnlyT(a, b, c) => f
                 .debug_tuple("DeepReadOnlyT")
                 .field(a)

@@ -32,8 +32,6 @@ use flow_typing_ty_normalizer::normalizer::Normalizer;
 use flow_typing_ty_normalizer::normalizer::NormalizerInput;
 use flow_typing_ty_normalizer::normalizer::State;
 use flow_typing_ty_normalizer::normalizer::lookahead;
-use flow_typing_type::type_::ConcretizationKind;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::ModuleType;
@@ -45,7 +43,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
-use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
@@ -99,14 +96,13 @@ impl NormalizerInput for FlowInput {
     ) -> Result<A, Error> {
         if should_evaluate {
             let collector = TypeCollector::create();
-            let tout = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
-                reason: reason.dupe(),
-                kind: ConcretizationKind::ConcretizeForLowerBounds,
-                seen: ConcretizeSeen::new(),
-                collector: collector.dupe(),
-            })));
+            let tout = flow_typing_type::type_util::collect_lower_bounds_use_t(
+                reason.dupe(),
+                collector.dupe(),
+            );
             let use_t = UseT::new(UseTInner::GetKeysT {
                 reason,
+                use_op: unknown_use(),
                 t_out: Box::new(tout),
                 include_symbols: true,
             });

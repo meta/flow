@@ -120,6 +120,40 @@ References:
                                    ^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------- assignability.js:35:10
+
+Cannot return `x` because `void` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   assignability.js:35:10
+   35|   return x; // ERROR
+                ^
+
+References:
+   assignability.js:34:52
+   34| function genericMaybe<T extends ?string | void>(x: T): ?string {
+                                                          ^ [1]
+   assignability.js:34:57
+   34| function genericMaybe<T extends ?string | void>(x: T): ?string {
+                                                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- assignability.js:38:14
+
+Cannot return object literal because in property `p`: `void` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   assignability.js:38:14
+   38|   return {p: x}; // ERROR
+                    ^
+
+References:
+   assignability.js:37:54
+   37| function genericOptional<T extends string | void>(x: T): {p?: string} {
+                                                            ^ [1]
+   assignability.js:37:63
+   37| function genericOptional<T extends string | void>(x: T): {p?: string} {
+                                                                     ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- constructor.js:8:18
 
 Cannot return `number` because `number` [1] is incompatible with `void` [2]. [incompatible-type]
@@ -718,4 +752,4 @@ References:
 
 
 
-Found 48 errors
+Found 50 errors

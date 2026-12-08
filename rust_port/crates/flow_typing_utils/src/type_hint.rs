@@ -58,8 +58,6 @@ use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallTData;
-use flow_typing_type::type_::ConcretizationKind;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::FunParam;
@@ -101,7 +99,6 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
-use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
@@ -1510,12 +1507,7 @@ fn type_of_hint_decomposition<'cx>(
             }
             ConcrHintDecompositionInner::DecompAwait => {
                 let collector = TypeCollector::create();
-                let tout = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
-                    reason: reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForLowerBounds,
-                    seen: ConcretizeSeen::new(),
-                    collector: collector.dupe(),
-                })));
+                let tout = type_util::collect_lower_bounds_use_t(reason.dupe(), collector.dupe());
                 flow_js::flow_with_env(cx, env, (&t, &tout))?;
                 let promise_t = FlowJs::get_builtin_typeapp_with_env(
                     cx,
