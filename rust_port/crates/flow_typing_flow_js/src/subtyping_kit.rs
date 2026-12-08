@@ -134,7 +134,6 @@ use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::any_t;
-use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::dummy_prototype;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::eval;
@@ -2058,11 +2057,8 @@ impl PropsToIndexerContext<'_> {
                     // implicit instantiation.
                     let routing_key = flow_js_utils::type_of_key_name(name.dupe(), lreason);
                     let mut matching = Vec::new();
-                    let mut unresolved = Vec::new();
                     for ud in upper_dicts {
-                        if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &ud.key) {
-                            unresolved.push(ud);
-                        } else if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                        if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                             cx,
                             env,
                             &routing_key,
@@ -2072,21 +2068,17 @@ impl PropsToIndexerContext<'_> {
                         }
                     }
                     let matched_concrete = !matching.is_empty();
-                    let targets = if matching.is_empty() {
-                        // Only constrain unresolved-key indexers; concrete disjoint indexers
-                        // already fail via the union key check below without spurious value errors.
-                        unresolved
-                    } else {
-                        flow_js_utils::most_specific_dicts(matching, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })?
-                    };
+                    // Disjoint indexers already fail via the union key check below without
+                    // spurious value errors.
+                    let targets = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+                    })?;
                     for ud in targets {
                         flow_prop_to_indexer(cx, lp, name, ud)?;
                     }
-                    // Props already covered by a concrete indexer are checked above and do not
-                    // need to flow into `target_key` again; omitting them prevents both
-                    // `NumericStrKeyT` leakage and spurious constraints on unresolved key tvars.
+                    // Props already covered by an indexer are checked above and do not need to
+                    // flow into `target_key` again; omitting them prevents `NumericStrKeyT`
+                    // leakage.
                     if !matched_concrete {
                         keys_list.push(key_type);
                     }
@@ -2832,14 +2824,7 @@ fn flow_obj_to_obj<'cx>(
                                         polarity: Polarity::Neutral,
                                         optional: upper_optional,
                                     },
-                                ) if !env.speculating()
-                                    && !flow_js_utils::tvar_visitors::has_unresolved_tvars(
-                                        cx, lt,
-                                    )
-                                    && !flow_js_utils::tvar_visitors::has_unresolved_tvars(
-                                        cx, ut,
-                                    ) =>
-                                {
+                                ) if !env.speculating() => {
                                     let failed = match FlowJs::try_unify_slots_with_env(
                                         cx,
                                         env,
@@ -3017,13 +3002,8 @@ fn flow_obj_to_obj<'cx>(
                             &ureason.dupe().replace_desc(None),
                         );
                         let mut matching = Vec::new();
-                        let mut unresolved = Vec::new();
                         for ld in ldicts {
-                            if !is_optional_readonly
-                                && flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &ld.key)
-                            {
-                                unresolved.push(ld);
-                            } else if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                            if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                                 cx,
                                 env,
                                 &routing_key,
@@ -3090,41 +3070,6 @@ fn flow_obj_to_obj<'cx>(
                                     )?;
                                     polarity_mismatch_errs.extend(additional);
                                 }
-                            }
-                        } else if !unresolved.is_empty() {
-                            let expected = if let [ld] = unresolved.as_slice() {
-                                ld.key.dupe()
-                            } else {
-                                let unresolved_dicts: Vec<DictType> =
-                                    unresolved.iter().map(|d| (*d).dupe()).collect();
-                                flow_js_utils::union_of_dict_keys(lreason.dupe(), &unresolved_dicts)
-                            };
-                            FlowJs::rec_flow_with_env(
-                                cx,
-                                env,
-                                trace,
-                                &key_type,
-                                &UseT::new(UseT(
-                                    VirtualUseOp::frame(
-                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                                            IndexerKeyCompatibilityData {
-                                                lower: lreason.dupe(),
-                                                upper: ureason.dupe(),
-                                                lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    l,
-                                                ),
-                                                upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    u,
-                                                ),
-                                            },
-                                        )),
-                                        use_op.dupe(),
-                                    ),
-                                    expected,
-                                )),
-                            )?;
-                            for ld in &unresolved {
-                                subtype_against_indexer(cx, ld, &mut polarity_mismatch_errs)?;
                             }
                         } else if !is_optional_readonly {
                             let expected =
@@ -3852,16 +3797,13 @@ fn innermost_bound_subtype_of_union<'cx>(
     t: &Type,
     u: &Type,
 ) -> Result<bool, FlowJsException> {
-    if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, upper_t)
-        || flow_js_utils::tvar_visitors::has_placeholders(cx, upper_t)
-        || flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u)
+    if flow_js_utils::tvar_visitors::has_placeholders(cx, upper_t)
         || flow_js_utils::tvar_visitors::has_placeholders(cx, u)
     {
         return Ok(false);
     }
     let t = innermost_bound_to_flow_as(cx, env, t)?;
-    Ok(!flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &t)
-        && !flow_js_utils::tvar_visitors::has_placeholders(cx, &t)
+    Ok(!flow_js_utils::tvar_visitors::has_placeholders(cx, &t)
         && FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &t, u)?)
 }
 
@@ -5811,29 +5753,8 @@ pub fn rec_sub_t<'cx>(
             //  union is a super type of React.Node then splitting the union too early will cause
             //  spurious errors.
             //
-            //  This is further complicated during implicit instantiation, where the union may contain
-            //  implicitly instantiated tvars that should be constrained by the LHS.
-            //
-            //  To handle these cases, we first check to see if the union contains any implicitly instantiated
-            //  tvars. If so, we start speculation. If not, we try to see if the RHS is a supertype of React.Node
+            //  To handle these cases, we try to see if the RHS is a supertype of React.Node
             //  before kicking off regular speculation
-            let union_contains_instantiable_tvars = if env.in_implicit_instantiation() {
-                rep.members_iter().any(|t| {
-                    if let Some(node) = type_util::constraint_node_id(t) {
-                        use constraint::Constraints;
-                        match cx.find_constraints(node.id()).1 {
-                            Constraints::Resolved(_) | Constraints::FullyResolved(_) => false,
-                            Constraints::Unresolved(_) => {
-                                matches!(t.deref(), PlaceholderT(_))
-                            }
-                        }
-                    } else {
-                        false
-                    }
-                })
-            } else {
-                false
-            };
             let node = FlowJs::get_builtin_react_type_with_env(
                 cx, env,
                 None,
@@ -5841,9 +5762,7 @@ pub fn rec_sub_t<'cx>(
                 Some(true),
                 intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactNodeType,
             )?;
-            if union_contains_instantiable_tvars
-                || !FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &node, u)?
-            {
+            if !FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &node, u)? {
                 // A maybe type (a union with `null` and `void` members, as `?T` is) is not
                 // split: the type fits the rest of it, as for any other type.
                 match type_util::non_maybe_members(u) {

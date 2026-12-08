@@ -16,7 +16,6 @@
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
-use std::collections::VecDeque;
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::Deref;
@@ -51,7 +50,6 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::FileKeyInner;
 use flow_parser_utils::file_sig::FileSig;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_flow_common::flow_js_utils::unaliased_type_alias_body;
 use flow_typing_flow_common::type_subst;
 use flow_typing_type::type_::AnySource;
@@ -242,12 +240,6 @@ pub mod lookahead {
                         Constraints::FullyResolved(s) => {
                             let t = cx.force_fully_resolved_tvar(&s);
                             loop_(cx, acc, seen, &t)?;
-                        }
-                        Constraints::Unresolved(bounds) => {
-                            let ts: Vec<_> = bounds.borrow().lower.keys().cloned().collect();
-                            for t in ts {
-                                loop_(cx, acc, seen, &t)?;
-                            }
                         }
                     }
                     if inserted {
@@ -1091,100 +1083,7 @@ fn type_variable<'cx>(
     ) -> Result<ALocTy, Error>,
     id: i32,
 ) -> Result<ALocTy, Error> {
-    use flow_typing_type::type_::UseTInner;
-    use flow_typing_type::type_::constraint::Bounds;
     use flow_typing_type::type_::constraint::Constraints;
-    use flow_typing_type::type_::string_of_use_ctor;
-
-    fn uses_t<'cx>(
-        env: &mut Env<'_, 'cx>,
-        state: &mut State,
-        cont: &mut dyn FnMut(
-            &mut Env<'_, 'cx>,
-            &mut State,
-            Option<IdKey>,
-            &Type,
-        ) -> Result<ALocTy, Error>,
-        id: i32,
-        uses: &[flow_typing_type::type_::UseT<Cx>],
-    ) -> Result<UpperBoundKind<ALoc>, Error> {
-        let mut acc = Vec::new();
-        let mut uses = VecDeque::from(uses.to_vec());
-        loop {
-            if uses.is_empty() {
-                acc.retain(|t: &ALocTy| {
-                    !matches!(
-                        t.as_ref(),
-                        ty::Ty::Bot(BotKind::NoLowerWithUpper(UpperBoundKind::NoUpper))
-                    )
-                });
-                break if acc.is_empty() {
-                    Ok(UpperBoundKind::NoUpper)
-                } else {
-                    match ty::mk_inter(acc) {
-                        Some(inter) => Ok(UpperBoundKind::SomeKnownUpper(inter)),
-                        None => Ok(UpperBoundKind::NoUpper),
-                    }
-                };
-            }
-            match uses[0].deref() {
-                UseTInner::UseT(_, t) => {
-                    let ty = cont(env, state, Some(IdKey::TVarKey(id)), t)?;
-                    acc.push(ty);
-                    uses.pop_front();
-                }
-                UseTInner::ReposLowerT { use_t, .. } => {
-                    let u = use_t.deref().dupe();
-                    uses[0] = u;
-                }
-                // skip these
-                _ => {
-                    break Ok(UpperBoundKind::SomeUnknownUpper(string_of_use_ctor(
-                        &uses[0],
-                    )));
-                }
-            }
-        }
-    }
-
-    fn empty_with_upper_bounds<'cx>(
-        env: &mut Env<'_, 'cx>,
-        state: &mut State,
-        cont: &mut dyn FnMut(
-            &mut Env<'_, 'cx>,
-            &mut State,
-            Option<IdKey>,
-            &Type,
-        ) -> Result<ALocTy, Error>,
-        id: i32,
-        bounds: &Bounds<Cx>,
-    ) -> Result<ALocTy, Error> {
-        let uses: Vec<_> = bounds.upper.keys().map(|k| k.use_t.dupe()).collect();
-        let use_kind = uses_t(env, state, cont, id, &uses)?;
-        Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(use_kind))))
-    }
-
-    fn resolve_from_lower_bounds<'cx>(
-        env: &mut Env<'_, 'cx>,
-        state: &mut State,
-        cont: &mut dyn FnMut(
-            &mut Env<'_, 'cx>,
-            &mut State,
-            Option<IdKey>,
-            &Type,
-        ) -> Result<ALocTy, Error>,
-        id: i32,
-        bounds: &Bounds<Cx>,
-    ) -> Result<Vec<ALocTy>, Error> {
-        let mut result = Vec::new();
-        for t in bounds.lower.keys() {
-            let ty_result = cont(env, state, Some(IdKey::TVarKey(id)), t)?;
-            result.extend(ty::bk_union(&ty_result));
-        }
-        result.sort();
-        result.dedup();
-        Ok(result)
-    }
 
     let (_, constraints) = env.cx.find_constraints(id);
     match constraints {
@@ -1192,18 +1091,6 @@ fn type_variable<'cx>(
         Constraints::FullyResolved(s) => {
             let t = env.cx.force_fully_resolved_tvar(&s);
             cont(env, state, Some(IdKey::TVarKey(id)), &t)
-        }
-        Constraints::Unresolved(bounds) => {
-            let bounds = bounds.borrow();
-            let lower_bounds = resolve_from_lower_bounds(env, state, cont, id, &bounds)?;
-            if lower_bounds.is_empty() {
-                empty_with_upper_bounds(env, state, cont, id, &bounds)
-            } else {
-                match ty::mk_union_with_flattened(true, true, lower_bounds) {
-                    Some(union) => Ok(union),
-                    None => empty_with_upper_bounds(env, state, cont, id, &bounds),
-                }
-            }
         }
     }
 }

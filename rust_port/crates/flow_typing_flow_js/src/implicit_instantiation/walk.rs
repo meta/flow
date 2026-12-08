@@ -187,7 +187,6 @@ fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
         t = match constraints {
             constraint::Constraints::Resolved(t) => t,
             constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-            constraint::Constraints::Unresolved(_) => return None,
         };
     }
     Some(t)
@@ -276,9 +275,6 @@ fn flowed<'cx>(
     let collector = TypeCollector::create();
     f(cx, &collector)?;
     let lowers = collector.collect_to_vec();
-    if (lowers.iter()).any(|t| flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)) {
-        return Ok(collector.union_opt(reason.dupe()));
-    }
     if lowers.is_empty() {
         return Ok(None);
     }
@@ -289,18 +285,12 @@ fn flowed<'cx>(
     )))
 }
 
-/// Resolves `tvar`, which an operation flowed its result into, to that result, as
-/// `mk_type_destructor` resolves an evaluation, so that the walk leaves no unresolved tvar
-/// behind. A result that mentions unresolved tvars is left as it is: those can still give it more,
-/// and are not the walk's to resolve. Says whether there is a result.
+/// Fully resolves `tvar` and says whether it has a type.
 fn resolve_result<'cx>(cx: &mut Context<'cx>, tvar: &Type) -> bool {
     let Some(node) = type_util::constraint_node_id(tvar) else {
         return true;
     };
     let lowers = flow_js_utils::possible_types(cx, node.id());
-    if (lowers.iter()).any(|t| flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)) {
-        return true;
-    }
     tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tvar);
     !lowers.is_empty()
 }
@@ -1343,8 +1333,7 @@ impl<'e> Walker<'e> {
         add_bound(&mut bounds.upper, t, priority);
     }
 
-    /// Follows tvars and annotations to the type they stand for. An unresolved tvar stands for the
-    /// union of what has flowed into it so far.
+    /// Follows tvars and annotations to the type they stand for.
     fn resolve<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
         let mut t = t.dupe();
         for _ in 0..16 {
@@ -1361,23 +1350,14 @@ impl<'e> Walker<'e> {
         t
     }
 
-    /// What the tvar `t` stands for: its type once resolved, or else the union of what has
-    /// flowed into it so far, or itself if nothing has.
+    /// What the tvar `t` stands for: its resolved type.
     fn resolve_tvar<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
         let TypeInner::OpenT(tvar) = t.deref() else {
             return t.dupe();
         };
-        let id = tvar.id() as i32;
-        match cx.find_constraints(id).1 {
+        match cx.find_constraints(tvar.id() as i32).1 {
             constraint::Constraints::Resolved(r) => r,
             constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-            constraint::Constraints::Unresolved(_) => {
-                let ts = flow_js_utils::possible_types(cx, id);
-                if ts.is_empty() {
-                    return t.dupe();
-                }
-                type_util::union_of_ts(type_util::reason_of_t(t).dupe(), ts, None)
-            }
         }
     }
 
@@ -3769,16 +3749,12 @@ impl<'e> Walker<'e> {
         let lrest = lrest_param.as_ref().map(|FunRestParam(_, _, t)| t.dupe());
         // When collecting all bounds, a rest parameter that is a destructor, an application or a
         // union stands for the structures it concretizes to, as for the spread of the arguments it
-        // receives, unless it waits on tvars, and each of them feeds `l`'s parameters, as the
-        // spread of each does.
+        // receives, and each of them feeds `l`'s parameters, as the spread of each does.
         // The spread of a generic keeps the generic, and that of a type that is not an array makes
         // an array of what it iterates.
         let urest = uf.rest_param.as_ref().map(|FunRestParam(_, _, t)| t.dupe());
         let urests: Vec<Type> = match &urest {
-            Some(t)
-                if self.collect_all_bounds
-                    && !flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, t) =>
-            {
+            Some(t) if self.collect_all_bounds => {
                 let ts = if let TypeInner::GenericT(_) = self.resolve(cx, t).deref() {
                     vec![t.dupe()]
                 } else {
@@ -8137,7 +8113,6 @@ fn key_markers_seen<'cx>(
                                     constraint::Constraints::FullyResolved(s) => {
                                         cx.force_fully_resolved_tvar(&s)
                                     }
-                                    constraint::Constraints::Unresolved(_) => break,
                                 }
                             }
                             _ => break,
@@ -8379,8 +8354,7 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
             let t = match cx.find_constraints(id as i32).1 {
                 constraint::Constraints::Resolved(t) => t,
                 constraint::Constraints::FullyResolved(s) if let Some(t) = s.forced() => t,
-                constraint::Constraints::FullyResolved(_)
-                | constraint::Constraints::Unresolved(_) => {
+                constraint::Constraints::FullyResolved(_) => {
                     self.found = true;
                     return;
                 }
@@ -8448,7 +8422,7 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
 /// alias or class, and the parts of a type destructor other than its argument. Of a function type
 /// it searches only the return, which a flow of the function to another one flows to the other's
 /// return: the literals that flow can need precise. The answer for a resolved type
-/// variable, and for a type whose visit met no unresolved one, does not change: it is kept for the
+/// variable, and for a type whose visit met no cycle, does not change: it is kept for the
 /// check of the file, whose solves meet the same types again and again.
 fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> bool {
     struct Visitor {
@@ -8456,10 +8430,8 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
         templates: bool,
         tvars: BTreeSet<u32>,
         seen: BTreeSet<usize>,
-        /// Counts the unresolved type variables met so far. A type variable or type met again in
-        /// this visit counts too: its answer was not kept, so it depends on an unresolved type
-        /// variable or on a type variable still being visited. The answer for a type whose visit
-        /// adds to the count is not kept.
+        /// Counts cycles met so far: a type variable or type met again while still being visited.
+        /// Its answer was not kept, so any type whose visit adds to the count is not kept either.
         incomplete: usize,
     }
     impl TypeVisitor<()> for Visitor {
@@ -8484,10 +8456,6 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
             let t = match cx.find_constraints(id as i32).1 {
                 constraint::Constraints::Resolved(t) => t,
                 constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-                constraint::Constraints::Unresolved(_) => {
-                    self.incomplete += 1;
-                    return;
-                }
             };
             let before = self.incomplete;
             self.type_(cx, pole, (), &t);
@@ -8580,25 +8548,6 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
     };
     visitor.type_(cx, Polarity::Positive, (), t);
     visitor.found
-}
-
-/// Whether `t` contains a type destructor.
-fn contains_eval<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-    struct Visitor(bool);
-    impl TypeVisitor<()> for Visitor {
-        fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), t: &Type) {
-            if self.0 {
-                return;
-            }
-            match t.deref() {
-                TypeInner::EvalT { .. } => self.0 = true,
-                _ => type_visitor::type_default(self, cx, pole, (), t),
-            }
-        }
-    }
-    let mut visitor = Visitor(false);
-    visitor.type_(cx, Polarity::Positive, (), t);
-    visitor.0
 }
 
 /// A def type without types inside: a primitive, a literal, `empty` or `mixed`.
@@ -9481,12 +9430,11 @@ fn solve_targs_in_snapshot<'cx>(
     }
 
     // The flow-based solve flows the result into an expected-type hint, so that a conflict fails an
-    // enclosing speculation (an overload). Outside speculation, the flow unifies the type variables
-    // of the hint with the solution in invariant positions; its other errors are dropped, so a hint
-    // without unresolved type variables, or a result with a destructor, needs no flow there.
+    // enclosing speculation (an overload). Outside speculation, its errors are dropped, so it needs
+    // no flow there.
     if let (Some((hint, flow_common::hint::HintKind::ExpectedTypeHint)), Some(return_t)) =
         (return_hint, &return_t)
-        && (env.speculating() || flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, hint))
+        && env.speculating()
     {
         // A conditional type that the type parameters leave undecided is stuck in the flow-based
         // solve, whose result still has them as type variables, so it flows nothing there.
@@ -9495,21 +9443,20 @@ fn solve_targs_in_snapshot<'cx>(
             TypeInner::EvalT { defer_use_t, .. }
                 if matches!(defer_use_t.2.deref(), Destructor::ConditionalType(_))
         ) && walker.eval_conditional(cx, return_t, false)?.is_none();
-        let instantiated =
-            if (!env.speculating() && contains_eval(cx, return_t)) || undecided_conditional {
-                None
-            } else {
-                let solution: FlowOrdMap<SubstName, Type> = markers
-                    .iter()
-                    .zip(tparams.iter())
-                    .filter_map(|(marker, tparam)| {
-                        let name = marker.as_ref()?;
-                        let targ = result.0.get(&tparam.name)?;
-                        Some((name.dupe(), targ.generalized.dupe()))
-                    })
-                    .collect();
-                Some(subst(cx, &solution, return_t))
-            };
+        let instantiated = if undecided_conditional {
+            None
+        } else {
+            let solution: FlowOrdMap<SubstName, Type> = markers
+                .iter()
+                .zip(tparams.iter())
+                .filter_map(|(marker, tparam)| {
+                    let name = marker.as_ref()?;
+                    let targ = result.0.get(&tparam.name)?;
+                    Some((name.dupe(), targ.generalized.dupe()))
+                })
+                .collect();
+            Some(subst(cx, &solution, return_t))
+        };
         if let Some(instantiated) = instantiated {
             let errors = cx.errors();
             let flowed = run_keeping_clean_flows(cx, env, preserve, |cx| {

@@ -5,8 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use std::collections::BTreeMap;
-
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_util::ConstraintNodeId;
 pub(super) use flow_typing_type::type_util::constraint_node_id;
@@ -49,86 +47,14 @@ fn set_constraint_node_goto(
     cx.add_tvar(node.id(), Node::create_goto(parent.id()));
 }
 
-// Bounds Manipulation
-//
-// The following general considerations apply when manipulating bounds.
-//
-// 1. All type variables start out as roots, but some of them eventually become
-// goto nodes. As such, bounds of roots may contain goto nodes. However, we
-// never perform operations directly on goto nodes; instead, we perform those
-// operations on their roots. It is tempting to replace goto nodes proactively
-// with their roots to avoid this issue, but doing so may be expensive, whereas
-// the union-find data structure amortizes the cost of looking up roots.
-//
-// 2. Another issue is that while the bounds of a type variable start out
-// empty, and in particular do not contain the type variable itself, eventually
-// other type variables in the bounds may be unified with the type variable. We
-// do not remove these type variables proactively, but instead filter them out
-// when considering the bounds. In the future we might consider amortizing the
-// cost of this filtering.
-//
-// 3. When roots are resolved, they act like the corresponding concrete
-// types. We maintain the invariant that whenever lower bounds or upper bounds
-// contain resolved roots, they also contain the corresponding concrete types.
-//
-// 4. When roots are unresolved (they have lower bounds and upper bounds,
-// possibly consisting of concrete types as well as type variables), we
-// maintain the invarant that every lower bound has already been propagated to
-// every upper bound. We also maintain the invariant that the bounds are
-// transitively closed modulo equivalence: for every type variable in the
-// bounds, all the bounds of its root are also included.
-
-/// for each l in ls: l => u
-pub(super) fn flows_to_t<'cx>(
+fn resolve_constraints<'cx>(
     cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    ls: &BTreeMap<Type, (DepthTrace, UseOp)>,
-    u: &UseT<Cx>,
-) -> Result<(), FlowJsException> {
-    for (l, (trace_l, use_op)) in ls.iter() {
-        let u = flow_use_op(env, use_op.dupe(), u.dupe());
-        join_flow(cx, env, &[*trace_l, trace], (l, &u))?;
+    constraints: constraint::Constraints<Cx>,
+) -> Type {
+    match constraints {
+        constraint::Constraints::Resolved(t) => t,
+        constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
     }
-    Ok(())
-}
-
-/// for each u in us: l => u
-pub(super) fn flows_from_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    l: &Type,
-    us: &BTreeMap<constraint::UseTypeKey<Cx>, DepthTrace>,
-) -> Result<(), FlowJsException> {
-    for (use_type_key, trace_u) in us.iter() {
-        let u = flow_use_op(env, new_use_op.dupe(), use_type_key.use_t.dupe());
-        join_flow(cx, env, &[trace, *trace_u], (l, &u))?;
-    }
-    Ok(())
-}
-
-// for each l in ls, u in us: l => u
-pub(super) fn flows_across<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    use_op: UseOp,
-    ls: &BTreeMap<Type, (DepthTrace, UseOp)>,
-    us: &BTreeMap<constraint::UseTypeKey<Cx>, DepthTrace>,
-) -> Result<(), FlowJsException> {
-    for (l, (trace_l, use_op_prime)) in ls.iter() {
-        for (use_type_key, trace_u) in us.iter() {
-            let u = flow_use_op(
-                env,
-                use_op_prime.dupe(),
-                flow_use_op(env, use_op.dupe(), use_type_key.use_t.dupe()),
-            );
-            join_flow(cx, env, &[*trace_l, trace, *trace_u], (l, &u))?;
-        }
-    }
-    Ok(())
 }
 
 pub(super) fn flow_constraint_nodes<'cx>(
@@ -139,564 +65,31 @@ pub(super) fn flow_constraint_nodes<'cx>(
     node1: ConstraintNodeId,
     node2: ConstraintNodeId,
 ) -> Result<(), FlowJsException> {
-    let (id1, constraints1) = constraint_node_constraints(cx, node1);
-    let (id2, constraints2) = constraint_node_constraints(cx, node2);
-    match (constraints1, constraints2) {
-        (
-            constraint::Constraints::Unresolved(bounds1),
-            constraint::Constraints::Unresolved(bounds2),
-        ) => {
-            if not_linked((id1, &bounds1), (id2, &bounds2)) {
-                let (lower, upper) = {
-                    let bounds1 = bounds1.borrow();
-                    let bounds2 = bounds2.borrow();
-                    (bounds1.lower.clone(), bounds2.upper.clone())
-                };
-                add_upper_edges(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    false,
-                    (id1, &bounds1),
-                    (id2, &bounds2),
-                );
-                add_lower_edges(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    false,
-                    (id1, &bounds1),
-                    (id2, &bounds2),
-                );
-                flows_across(cx, env, trace, use_op, &lower, &upper)?;
-            }
-        }
-        (constraint::Constraints::Unresolved(bounds1), constraint::Constraints::Resolved(t2)) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, t2.dupe())),
-            );
-            edges_and_flows_to_t(cx, env, trace, false, (id1, &bounds1), &t2_use)?;
-        }
-        (
-            constraint::Constraints::Unresolved(bounds1),
-            constraint::Constraints::FullyResolved(s2),
-        ) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, cx.force_fully_resolved_tvar(&s2))),
-            );
-            edges_and_flows_to_t(cx, env, trace, false, (id1, &bounds1), &t2_use)?;
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::Unresolved(bounds2)) => {
-            edges_and_flows_from_t(cx, env, trace, use_op, false, &t1, (id2, &bounds2))?;
-        }
-        (
-            constraint::Constraints::FullyResolved(s1),
-            constraint::Constraints::Unresolved(bounds2),
-        ) => {
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            edges_and_flows_from_t(cx, env, trace, use_op, false, &t1, (id2, &bounds2))?;
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::Resolved(t2)) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, t2.dupe())),
-            );
-            rec_flow(cx, env, trace, (&t1, &t2_use))?;
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::FullyResolved(s2)) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, cx.force_fully_resolved_tvar(&s2))),
-            );
-            rec_flow(cx, env, trace, (&t1, &t2_use))?;
-        }
-        (constraint::Constraints::FullyResolved(s1), constraint::Constraints::Resolved(t2)) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, t2.dupe())),
-            );
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            rec_flow(cx, env, trace, (&t1, &t2_use))?;
-        }
-        (
-            constraint::Constraints::FullyResolved(s1),
-            constraint::Constraints::FullyResolved(s2),
-        ) => {
-            let t2_use = flow_use_op(
-                env,
-                unknown_use(),
-                UseT::new(UseTInner::UseT(use_op, cx.force_fully_resolved_tvar(&s2))),
-            );
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            rec_flow(cx, env, trace, (&t1, &t2_use))?;
-        }
-    }
-    Ok(())
+    let (_, constraints1) = constraint_node_constraints(cx, node1);
+    let (_, constraints2) = constraint_node_constraints(cx, node2);
+    let t2 = resolve_constraints(cx, constraints2);
+    let t1 = resolve_constraints(cx, constraints1);
+    let t2_use = flow_use_op(env, unknown_use(), UseT::new(UseTInner::UseT(use_op, t2)));
+    rec_flow(cx, env, trace, (&t1, &t2_use))
 }
 
 pub(super) fn flow_constraint_node_to_use<'cx>(
     cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    (id, constraints): (i32, constraint::Constraints<Cx>),
+    constraints: constraint::Constraints<Cx>,
     u: &UseT<Cx>,
-) -> Result<Option<(Type, UseT<Cx>)>, FlowJsException> {
-    match constraints {
-        constraint::Constraints::Unresolved(bounds) => {
-            edges_and_flows_to_t(cx, env, trace, false, (id, &bounds), u)?;
-            Ok(None)
-        }
-        constraint::Constraints::Resolved(t) => Ok(Some((t, u.dupe()))),
-        constraint::Constraints::FullyResolved(s) => {
-            Ok(Some((cx.force_fully_resolved_tvar(&s), u.dupe())))
-        }
-    }
+) -> (Type, UseT<Cx>) {
+    (resolve_constraints(cx, constraints), u.dupe())
 }
 
 pub(super) fn flow_type_to_constraint_node<'cx>(
     cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
     use_op: UseOp,
     l: &Type,
     node: ConstraintNodeId,
-) -> Result<Option<(Type, UseT<Cx>)>, FlowJsException> {
-    let (id, constraints) = constraint_node_constraints(cx, node);
-    match constraints {
-        constraint::Constraints::Unresolved(bounds) => {
-            edges_and_flows_from_t(cx, env, trace, use_op, false, l, (id, &bounds))?;
-            Ok(None)
-        }
-        constraint::Constraints::Resolved(t) => {
-            Ok(Some((l.dupe(), UseT::new(UseTInner::UseT(use_op, t)))))
-        }
-        constraint::Constraints::FullyResolved(s) => Ok(Some((
-            l.dupe(),
-            UseT::new(UseTInner::UseT(use_op, cx.force_fully_resolved_tvar(&s))),
-        ))),
-    }
-}
-
-/// bounds.upper += u
-fn add_upper_to_bounds(
-    env: &FlowJsEnv,
-    bounds: &constraint::BoundsRef<Cx>,
-    u: &UseT<Cx>,
-    trace: DepthTrace,
-) {
-    let key = constraint::UseTypeKey {
-        use_t: u.dupe(),
-        assoc: env.speculation_id().map(|s| (s.speculation_id, s.case_id)),
-    };
-    let mut bounds = bounds.borrow_mut();
-    if bounds
-        .upper
-        .get(&key)
-        .is_some_and(|existing| *existing == trace)
-    {
-        return;
-    }
-    bounds.upper.insert(key, trace);
-}
-
-/// bounds.lower += l
-fn add_lower_to_bounds(
-    bounds: &constraint::BoundsRef<Cx>,
-    l: &Type,
-    trace: DepthTrace,
-    use_op: UseOp,
-) {
-    let mut bounds = bounds.borrow_mut();
-    if bounds
-        .lower
-        .get(l)
-        .is_some_and(|(existing_trace, existing_use_op)| {
-            *existing_trace == trace && existing_use_op == &use_op
-        })
-    {
-        return;
-    }
-    bounds.lower.insert(l.dupe(), (trace, use_op));
-}
-
-/// Given a map of bindings from tvars to traces, a tvar to skip, and an `each`
-/// function taking a tvar and its associated trace, apply `each` to all
-/// unresolved root constraints reached from the bound tvars, except those of
-/// skip_tvar. (Typically skip_tvar is a tvar that will be processed separately,
-/// so we don't want to redo that work. We also don't want to consider any tvar
-/// that has already been resolved, because the resolved type will be processed
-/// separately, too, as part of the bounds of skip_tvar.
-pub(super) fn iter_with_filter<'cx, F>(
-    cx: &mut Context<'cx>,
-    bindings: &BTreeMap<i32, (DepthTrace, UseOp)>,
-    skip_id: i32,
-    each: F,
-) where
-    F: Fn(&mut Context<'cx>, i32, constraint::BoundsRef<Cx>, &DepthTrace, &UseOp),
-{
-    for (id, (trace, use_op)) in bindings.iter() {
-        let (root_id, constraints) = cx.find_constraints(*id);
-        match constraints {
-            constraint::Constraints::Unresolved(bounds) if root_id != skip_id => {
-                each(cx, root_id, bounds, trace, use_op);
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Given [edges_to_t(.., (id1, bounds1), t2)], for each [id] in [id1] + [bounds1.lowertvars],
-/// [id.bounds.upper += t2]. When going through [bounds1.lowertvars], filter out [id1].
-///
-/// As an optimization, skip [id1] when it will become either a resolved root or a
-/// goto node (so that updating its bounds is unnecessary).
-pub(super) fn edges_to_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    opt: bool,
-    (id1, bounds1): (i32, &constraint::BoundsRef<Cx>),
-    t2: &UseT<Cx>,
-) {
-    if !opt {
-        add_upper_to_bounds(env, bounds1, t2, trace);
-    }
-    let bounds1 = bounds1.borrow();
-    iter_with_filter(
-        cx,
-        &bounds1.lowertvars,
-        id1,
-        |_cx, _root_id, bounds, trace_l, use_op| {
-            let t2 = flow_use_op(env, use_op.dupe(), t2.dupe());
-            add_upper_to_bounds(
-                env,
-                &bounds,
-                &t2,
-                DepthTrace::concat_trace(&[*trace_l, trace]),
-            );
-        },
-    );
-}
-
-/// Given [edges_from_t(.., t1, (id2, bounds2))], for each [id] in [id2] + [bounds2.uppertvars],
-/// [id.bounds.lower += t1]. When going through [bounds2.uppertvars], filter out [id2].
-///
-/// As an optimization, skip [id2] when it will become either a resolved root or a
-/// goto node (so that updating its bounds is unnecessary).
-pub(super) fn edges_from_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    opt: bool,
-    t1: &Type,
-    (id2, bounds2): (i32, &constraint::BoundsRef<Cx>),
-) {
-    if !opt {
-        add_lower_to_bounds(bounds2, t1, trace, new_use_op.dupe());
-    }
-    let bounds2 = bounds2.borrow();
-    iter_with_filter(
-        cx,
-        &bounds2.uppertvars,
-        id2,
-        |_cx, _root_id, bounds, trace_u, use_op| {
-            let use_op = pick_use_op(env, new_use_op, use_op);
-            add_lower_to_bounds(
-                &bounds,
-                t1,
-                DepthTrace::concat_trace(&[trace, *trace_u]),
-                use_op,
-            );
-        },
-    );
-}
-
-/// for each [id'] in [id] + [bounds.lowertvars], [id'.bounds.upper += us]
-pub(super) fn edges_to_ts<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    opt: bool,
-    (id, bounds): (i32, &constraint::BoundsRef<Cx>),
-    us: &BTreeMap<constraint::UseTypeKey<Cx>, DepthTrace>,
-) {
-    for (use_type_key, trace_u) in us.iter() {
-        let u = flow_use_op(env, new_use_op.dupe(), use_type_key.use_t.dupe());
-        edges_to_t(
-            cx,
-            env,
-            DepthTrace::concat_trace(&[trace, *trace_u]),
-            opt,
-            (id, bounds),
-            &u,
-        );
-    }
-}
-
-/// for each [id'] in [id] + [bounds.uppertvars], [id'.bounds.lower += ls]
-pub(super) fn edges_from_ts<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    opt: bool,
-    ls: &BTreeMap<Type, (DepthTrace, UseOp)>,
-    (id, bounds): (i32, &constraint::BoundsRef<Cx>),
-) {
-    for (l, (trace_l, use_op)) in ls.iter() {
-        let new_use_op = pick_use_op(env, use_op, new_use_op);
-        edges_from_t(
-            cx,
-            env,
-            DepthTrace::concat_trace(&[*trace_l, trace]),
-            &new_use_op,
-            opt,
-            l,
-            (id, bounds),
-        );
-    }
-}
-
-/// for each [id] in [id1] + [bounds1.lowertvars]:
-///       id.bounds.upper += t2
-///       for each l in bounds1.lower: l => t2
-///
-///   As an invariant, [bounds1.lower] should already contain [id.bounds.lower] for
-///   each id in [bounds1.lowertvars].
-pub(super) fn edges_and_flows_to_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    opt: bool,
-    (id1, bounds1): (i32, &constraint::BoundsRef<Cx>),
-    t2: &UseT<Cx>,
-) -> Result<(), FlowJsException> {
-    // Skip iff edge exists as part of the speculation path to the current branch
-    let skip = {
-        let bounds1 = bounds1.borrow();
-        env.speculation_path().any(|(speculation_id, case_id)| {
-            bounds1.upper.contains_key(&constraint::UseTypeKey {
-                use_t: t2.dupe(),
-                assoc: Some((speculation_id, case_id)),
-            })
-        })
-    } || bounds1
-        .borrow()
-        .upper
-        .contains_key(&constraint::UseTypeKey {
-            use_t: t2.dupe(),
-            assoc: None,
-        });
-    if !skip {
-        let lower = bounds1.borrow().lower.clone();
-        edges_to_t(cx, env, trace, opt, (id1, bounds1), t2);
-        flows_to_t(cx, env, trace, &lower, t2)?;
-    }
-    Ok(())
-}
-
-/// for each [id] in [id2] + [bounds2.uppertvars]:
-///       id.bounds.lower += t1
-///       for each u in bounds2.upper: t1 => u
-///
-/// As an invariant, [bounds2.upper] should already contain [id.bounds.upper] for
-/// each id in [bounds2.uppertvars].
-pub(super) fn edges_and_flows_from_t<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: UseOp,
-    opt: bool,
-    t1: &Type,
-    (id2, bounds2): (i32, &constraint::BoundsRef<Cx>),
-) -> Result<(), FlowJsException> {
-    if !bounds2.borrow().lower.contains_key(t1) {
-        let upper = bounds2.borrow().upper.clone();
-        edges_from_t(cx, env, trace, &new_use_op, opt, t1, (id2, bounds2));
-        flows_from_t(cx, env, trace, &new_use_op, t1, &upper)?;
-    }
-    Ok(())
-}
-
-/// bounds.uppertvars += id
-fn add_uppertvar_to_bounds(
-    bounds: &constraint::BoundsRef<Cx>,
-    id: i32,
-    trace: DepthTrace,
-    use_op: UseOp,
-) {
-    let mut bounds = bounds.borrow_mut();
-    if bounds
-        .uppertvars
-        .get(&id)
-        .is_some_and(|(existing_trace, existing_use_op)| {
-            *existing_trace == trace && existing_use_op == &use_op
-        })
-    {
-        return;
-    }
-    bounds.uppertvars.insert(id, (trace, use_op));
-}
-
-/// bounds.lowertvars += id
-fn add_lowertvar_to_bounds(
-    bounds: &constraint::BoundsRef<Cx>,
-    id: i32,
-    trace: DepthTrace,
-    use_op: UseOp,
-) {
-    let mut bounds = bounds.borrow_mut();
-    if bounds
-        .lowertvars
-        .get(&id)
-        .is_some_and(|(existing_trace, existing_use_op)| {
-            *existing_trace == trace && existing_use_op == &use_op
-        })
-    {
-        return;
-    }
-    bounds.lowertvars.insert(id, (trace, use_op));
-}
-
-/// for each [id] in [id1] + [bounds1.lowertvars]:
-///       id.bounds.uppertvars += id2
-///
-/// When going through [bounds1.lowertvars], filter out [id1].
-///
-/// As an optimization, skip id1 when it will become either a resolved root or a
-/// goto node (so that updating its bounds is unnecessary).
-pub(super) fn edges_to_tvar<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    opt: bool,
-    (id1, bounds1): (i32, &constraint::BoundsRef<Cx>),
-    id2: i32,
-) {
-    if !opt {
-        add_uppertvar_to_bounds(bounds1, id2, trace, new_use_op.dupe());
-    }
-    let bounds1 = bounds1.borrow();
-    iter_with_filter(
-        cx,
-        &bounds1.lowertvars,
-        id1,
-        |_cx, _root_id, bounds, trace_l, use_op| {
-            let use_op = pick_use_op(env, use_op, new_use_op);
-            add_uppertvar_to_bounds(
-                &bounds,
-                id2,
-                DepthTrace::concat_trace(&[*trace_l, trace]),
-                use_op,
-            );
-        },
-    );
-}
-
-/// for each id in id2 + bounds2.uppertvars:
-///       id.bounds.lowertvars += id1
-///
-/// When going through bounds2.uppertvars, filter out id2.
-///
-/// As an optimization, skip id2 when it will become either a resolved root or a
-/// goto node (so that updating its bounds is unnecessary).
-pub(super) fn edges_from_tvar<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: &UseOp,
-    opt: bool,
-    id1: i32,
-    (id2, bounds2): (i32, &constraint::BoundsRef<Cx>),
-) {
-    if !opt {
-        add_lowertvar_to_bounds(bounds2, id1, trace, new_use_op.dupe());
-    }
-    let bounds2 = bounds2.borrow();
-    iter_with_filter(
-        cx,
-        &bounds2.uppertvars,
-        id2,
-        |_cx, _root_id, bounds, trace_u, use_op| {
-            let use_op = pick_use_op(env, new_use_op, use_op);
-            add_lowertvar_to_bounds(
-                &bounds,
-                id1,
-                DepthTrace::concat_trace(&[trace, *trace_u]),
-                use_op,
-            );
-        },
-    );
-}
-
-/// for each id in id1 + bounds1.lowertvars:
-///       id.bounds.upper += bounds2.upper
-///       id.bounds.uppertvars += id2
-///       id.bounds.uppertvars += bounds2.uppertvars
-pub(super) fn add_upper_edges<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: UseOp,
-    opt: bool,
-    (id1, bounds1): (i32, &constraint::BoundsRef<Cx>),
-    (id2, bounds2): (i32, &constraint::BoundsRef<Cx>),
-) {
-    let upper = bounds2.borrow().upper.clone();
-    edges_to_ts(cx, env, trace, &new_use_op, opt, (id1, bounds1), &upper);
-    edges_to_tvar(cx, env, trace, &new_use_op, opt, (id1, bounds1), id2);
-    let uppertvars = bounds2.borrow().uppertvars.clone();
-    iter_with_filter(
-        cx,
-        &uppertvars,
-        id2,
-        |cx, tvar, _bounds, trace_u, use_op| {
-            let new_use_op = pick_use_op(env, &new_use_op, use_op);
-            let trace = DepthTrace::concat_trace(&[trace, *trace_u]);
-            edges_to_tvar(cx, env, trace, &new_use_op, opt, (id1, bounds1), tvar);
-        },
-    );
-}
-
-/// for each id in id2 + bounds2.uppertvars:
-///       id.bounds.lower += bounds1.lower
-///       id.bounds.lowertvars += id1
-///       id.bounds.lowertvars += bounds1.lowertvars
-pub(super) fn add_lower_edges<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    new_use_op: UseOp,
-    opt: bool,
-    (id1, bounds1): (i32, &constraint::BoundsRef<Cx>),
-    (id2, bounds2): (i32, &constraint::BoundsRef<Cx>),
-) {
-    let lower = bounds1.borrow().lower.clone();
-    edges_from_ts(cx, env, trace, &new_use_op, opt, &lower, (id2, bounds2));
-    edges_from_tvar(cx, env, trace, &new_use_op, opt, id1, (id2, bounds2));
-    let lowertvars = bounds1.borrow().lowertvars.clone();
-    iter_with_filter(
-        cx,
-        &lowertvars,
-        id1,
-        |cx, tvar, _bounds, trace_l, use_op| {
-            let use_op = pick_use_op(env, use_op, &new_use_op);
-            let trace = DepthTrace::concat_trace(&[*trace_l, trace]);
-            edges_from_tvar(cx, env, trace, &use_op, opt, tvar, (id2, bounds2));
-        },
-    );
+) -> (Type, UseT<Cx>) {
+    let (_, constraints) = constraint_node_constraints(cx, node);
+    let t = resolve_constraints(cx, constraints);
+    (l.dupe(), UseT::new(UseTInner::UseT(use_op, t)))
 }
 
 // unification
@@ -705,11 +98,8 @@ pub(super) fn unify_flip(use_op: UseOp) -> UseOp {
     UseOp::frame(VirtualFrameUseOp::UnifyFlip, use_op)
 }
 
-/// Chain a root to another root. If both roots are unresolved, this amounts to
-/// copying over the bounds of one root to another, and adding all the
-/// connections necessary when two non-unifiers flow to each other. If one or
-/// both of the roots are resolved, they effectively act like the corresponding
-/// concrete types.
+/// Chain a root to another root. The roots are resolved, and effectively act like the
+/// corresponding concrete types.
 pub(super) fn goto<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -718,161 +108,25 @@ pub(super) fn goto<'cx>(
     (node1, root1): (ConstraintNodeId, Root<constraint::Constraints<Cx>>),
     (node2, root2): (ConstraintNodeId, Root<constraint::Constraints<Cx>>),
 ) -> Result<(), FlowJsException> {
-    let id1 = node1.id();
-    let id2 = node2.id();
-    match (root1.constraints, root2.constraints) {
-        (
-            constraint::Constraints::Unresolved(bounds1),
-            constraint::Constraints::Unresolved(bounds2),
-        ) => {
-            let cond1 = not_linked((id1, &bounds1), (id2, &bounds2));
-            let cond2 = not_linked((id2, &bounds2), (id1, &bounds1));
-            if cond1 {
-                let (lower, upper) = {
-                    let bounds1 = bounds1.borrow();
-                    let bounds2 = bounds2.borrow();
-                    (bounds1.lower.clone(), bounds2.upper.clone())
-                };
-                flows_across(cx, env, trace, use_op.dupe(), &lower, &upper)?;
-            }
-            let mut flipped_use_op = None;
-            if cond2 {
-                let flipped = unify_flip(use_op.dupe());
-                let (lower, upper) = {
-                    let bounds1 = bounds1.borrow();
-                    let bounds2 = bounds2.borrow();
-                    (bounds2.lower.clone(), bounds1.upper.clone())
-                };
-                flows_across(cx, env, trace, flipped.dupe(), &lower, &upper)?;
-                flipped_use_op = Some(flipped);
-            }
-            if cond1 {
-                add_upper_edges(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    true,
-                    (id1, &bounds1),
-                    (id2, &bounds2),
-                );
-                add_lower_edges(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    false,
-                    (id1, &bounds1),
-                    (id2, &bounds2),
-                );
-            }
-            if let Some(flipped_use_op) = flipped_use_op {
-                add_upper_edges(
-                    cx,
-                    env,
-                    trace,
-                    flipped_use_op.dupe(),
-                    false,
-                    (id2, &bounds2),
-                    (id1, &bounds1),
-                );
-                add_lower_edges(
-                    cx,
-                    env,
-                    trace,
-                    flipped_use_op,
-                    true,
-                    (id2, &bounds2),
-                    (id1, &bounds1),
-                );
-            }
-            set_constraint_node_goto(cx, node1, node2);
-            Ok(())
+    let root2_constraints = match (&root1.constraints, &root2.constraints) {
+        // prefer fully resolved roots to resolved roots
+        (constraint::Constraints::FullyResolved(s1), constraint::Constraints::Resolved(_)) => {
+            Some(constraint::Constraints::FullyResolved(s1.clone()))
         }
-        (constraint::Constraints::Unresolved(bounds1), constraint::Constraints::Resolved(t2)) => {
-            let t2_use = UseT::new(UseTInner::UseT(use_op.dupe(), t2.dupe()));
-            edges_and_flows_to_t(cx, env, trace, true, (id1, &bounds1), &t2_use)?;
-            edges_and_flows_from_t(
-                cx,
-                env,
-                trace,
-                unify_flip(use_op.dupe()),
-                true,
-                &t2,
-                (id1, &bounds1),
-            )?;
-            set_constraint_node_goto(cx, node1, node2);
-            Ok(())
-        }
-        (
-            constraint::Constraints::Unresolved(bounds1),
-            constraint::Constraints::FullyResolved(s2),
-        ) => {
-            let t2 = cx.force_fully_resolved_tvar(&s2);
-            let t2_use = UseT::new(UseTInner::UseT(use_op.dupe(), t2.dupe()));
-            edges_and_flows_to_t(cx, env, trace, true, (id1, &bounds1), &t2_use)?;
-            edges_and_flows_from_t(
-                cx,
-                env,
-                trace,
-                unify_flip(use_op.dupe()),
-                true,
-                &t2,
-                (id1, &bounds1),
-            )?;
-            set_constraint_node_goto(cx, node1, node2);
-            Ok(())
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::Unresolved(bounds2)) => {
-            let t1_use = UseT::new(UseTInner::UseT(unify_flip(use_op.dupe()), t1.dupe()));
-            edges_and_flows_to_t(cx, env, trace, true, (id2, &bounds2), &t1_use)?;
-            edges_and_flows_from_t(cx, env, trace, use_op.dupe(), true, &t1, (id2, &bounds2))?;
-            set_constraint_node_constraints(cx, node2, constraint::Constraints::Resolved(t1));
-            set_constraint_node_goto(cx, node1, node2);
-            Ok(())
-        }
-        (
-            constraint::Constraints::FullyResolved(s1),
-            constraint::Constraints::Unresolved(bounds2),
-        ) => {
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            let t1_use = UseT::new(UseTInner::UseT(unify_flip(use_op.dupe()), t1.dupe()));
-            edges_and_flows_to_t(cx, env, trace, true, (id2, &bounds2), &t1_use)?;
-            edges_and_flows_from_t(cx, env, trace, use_op.dupe(), true, &t1, (id2, &bounds2))?;
-            set_constraint_node_constraints(cx, node2, constraint::Constraints::FullyResolved(s1));
-            set_constraint_node_goto(cx, node1, node2);
-            Ok(())
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::Resolved(t2)) => {
-            unify_resolved_constraint_nodes(cx, env, trace, use_op, (node1, node2), None, &t1, &t2)
-        }
-        (constraint::Constraints::Resolved(t1), constraint::Constraints::FullyResolved(s2)) => {
-            let t2 = cx.force_fully_resolved_tvar(&s2);
-            unify_resolved_constraint_nodes(cx, env, trace, use_op, (node1, node2), None, &t1, &t2)
-        }
-        (
-            constraint::Constraints::FullyResolved(s1),
-            constraint::Constraints::FullyResolved(s2),
-        ) => {
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            let t2 = cx.force_fully_resolved_tvar(&s2);
-            unify_resolved_constraint_nodes(cx, env, trace, use_op, (node1, node2), None, &t1, &t2)
-        }
-        (constraint::Constraints::FullyResolved(s1), constraint::Constraints::Resolved(t2)) => {
-            let t1 = cx.force_fully_resolved_tvar(&s1);
-            // prefer fully resolved roots to resolved roots
-            unify_resolved_constraint_nodes(
-                cx,
-                env,
-                trace,
-                use_op,
-                (node1, node2),
-                Some(constraint::Constraints::FullyResolved(s1)),
-                &t1,
-                &t2,
-            )
-        }
-    }
+        _ => None,
+    };
+    let t1 = resolve_constraints(cx, root1.constraints);
+    let t2 = resolve_constraints(cx, root2.constraints);
+    unify_resolved_constraint_nodes(
+        cx,
+        env,
+        trace,
+        use_op,
+        (node1, node2),
+        root2_constraints,
+        &t1,
+        &t2,
+    )
 }
 
 /// Unify the types of two resolved constraint nodes and point the first to the second, whose
@@ -972,37 +226,16 @@ pub(super) fn resolve_constraint_node<'cx>(
     node: ConstraintNodeId,
     t: &Type,
 ) -> Result<(), FlowJsException> {
-    let (node, root) = constraint_node_root(cx, node);
-    let id = node.id();
-    match root.constraints {
-        constraint::Constraints::Unresolved(bounds) => {
-            set_constraint_node_constraints(cx, node, constraint::Constraints::Resolved(t.dupe()));
-            let use_t = UseT::new(UseTInner::UseT(use_op.dupe(), t.dupe()));
-            edges_and_flows_to_t(cx, env, trace, true, (id, &bounds), &use_t)?;
-            edges_and_flows_from_t(cx, env, trace, use_op, true, t, (id, &bounds))
-        }
-        constraint::Constraints::Resolved(t_) => rec_unify(
-            cx,
-            env,
-            trace,
-            use_op,
-            UnifyCause::Uncategorized,
-            None,
-            &t_,
-            t,
-        ),
-        constraint::Constraints::FullyResolved(s) => {
-            let forced = cx.force_fully_resolved_tvar(&s);
-            rec_unify(
-                cx,
-                env,
-                trace,
-                use_op,
-                UnifyCause::Uncategorized,
-                None,
-                &forced,
-                t,
-            )
-        }
-    }
+    let (_, root) = constraint_node_root(cx, node);
+    let t_ = resolve_constraints(cx, root.constraints);
+    rec_unify(
+        cx,
+        env,
+        trace,
+        use_op,
+        UnifyCause::Uncategorized,
+        None,
+        &t_,
+        t,
+    )
 }

@@ -263,8 +263,8 @@ pub fn defer_annotation<'cx>(
     }
 }
 
-/// Local annotations evaluate immediately when all their members are resolved.
-/// Otherwise the `EvalT` is left for `eval_destructor` once they are.
+/// Local annotations evaluate immediately, unless their members have placeholders: then the
+/// `EvalT` is left for `eval_destructor`.
 pub fn evaluate_annotation<'cx>(
     cx: &mut Context<'cx>,
     reason: &Reason,
@@ -276,9 +276,7 @@ pub fn evaluate_annotation<'cx>(
         return Ok(normalize_when_closed(intersection, tparams));
     }
     let id = id(cx);
-    if tvar_visitors::has_unresolved_tvars(cx, &intersection)
-        || tvar_visitors::has_placeholders(cx, &intersection)
-    {
+    if tvar_visitors::has_placeholders(cx, &intersection) {
         return Ok(make_eval(reason.dupe(), intersection, id));
     }
     FlowJs::mk_possibly_evaluated_destructor_for_annotations(

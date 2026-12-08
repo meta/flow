@@ -119,7 +119,6 @@ use vec1::Vec1;
 // bounds of the solution, or a singleton containing the solution itself.
 pub fn types_of<'cx>(cx: &mut Context<'cx>, constraints: &Constraints<Cx>) -> Vec<Type> {
     match constraints {
-        Constraints::Unresolved(bounds) => bounds.borrow().lower.keys().duped().collect(),
         Constraints::Resolved(t) => vec![t.dupe()],
         Constraints::FullyResolved(s) => vec![cx.force_fully_resolved_tvar(s)],
     }
@@ -127,12 +126,6 @@ pub fn types_of<'cx>(cx: &mut Context<'cx>, constraints: &Constraints<Cx>) -> Ve
 
 pub fn uses_of<'cx>(cx: &mut Context<'cx>, constraints: &Constraints<Cx>) -> Vec<UseT<Cx>> {
     match constraints {
-        Constraints::Unresolved(bounds) => bounds
-            .borrow()
-            .upper
-            .keys()
-            .map(|key| key.use_t.dupe())
-            .collect(),
         Constraints::Resolved(t) => vec![UseT::new(UseTInner::UseT(unknown_use(), t.dupe()))],
         Constraints::FullyResolved(s) => {
             vec![UseT::new(UseTInner::UseT(
@@ -160,7 +153,6 @@ pub fn polymorphic_class_kind<'cx>(cx: &mut Context<'cx>, t: &Type) -> Polymorph
                         let forced = cx.force_fully_resolved_tvar(&s);
                         resolve(cx, &forced)
                     }
-                    Constraints::Unresolved(_) => t.dupe(),
                 }
             }
             TypeInner::AnnotT(_, inner_t, _) => resolve(cx, inner_t),
@@ -1693,13 +1685,6 @@ pub mod invalid_cyclic_type_validation {
                     flow_typing_debug::dump_t(Some(3), cx, &t),
                 )
             }
-            Constraints::Unresolved(_) => {
-                panic!(
-                    "tvar ({}, {}) is unresolved",
-                    flow_typing_debug::dump_reason(cx, r),
-                    id,
-                )
-            }
         }
     }
 
@@ -1731,9 +1716,6 @@ pub fn unwrap_fully_resolved_open_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Typ
                         "tvar ({:?}, {}) = {:?} is resolved but not fully resolved",
                         r, id, resolved_t
                     );
-                }
-                Constraints::Unresolved(_) => {
-                    panic!("tvar ({:?}, {}) is unresolved", r, id);
                 }
             }
         }
@@ -1944,22 +1926,18 @@ pub mod tvar_visitors {
     use flow_typing_context::Context;
     use flow_typing_type::type_::DefT;
     use flow_typing_type::type_::DefTInner;
-    use flow_typing_type::type_::Destructor;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::constraint::Constraints;
-    use flow_typing_type::type_::eval;
     use flow_typing_type::type_::properties;
     use flow_typing_type::type_util;
     use flow_typing_visitors::type_visitor::TypeVisitor;
     use flow_typing_visitors::type_visitor::def_type_default;
-    use flow_typing_visitors::type_visitor::eval_id_default;
     use flow_typing_visitors::type_visitor::props_default;
     use flow_typing_visitors::type_visitor::type_default;
 
     enum TvarVisitorResult {
         EncounteredPlaceholderType,
-        EncounteredUnresolvedTvar,
     }
 
     /// The tvars, property maps, and polymorphic types already visited. Many properties can reach
@@ -2025,12 +2003,6 @@ pub mod tvar_visitors {
             match constraints {
                 Constraints::FullyResolved(_) => Ok(seen),
                 Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
-                Constraints::Unresolved(bounds) => {
-                    let lower: Vec<_> = bounds.borrow().lower.keys().cloned().collect();
-                    lower
-                        .iter()
-                        .try_fold(seen, |seen, t| self.type_(cx, pole, Ok(seen), t))
-                }
             }
         }
     }
@@ -2113,219 +2085,6 @@ pub mod tvar_visitors {
         let mut visitor = HasPlaceholdersVisitor { reached_only: true };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
-            _ => false,
-        }
-    }
-
-    struct HasUnresolvedTvarsVisitor {
-        visit_eval_cache: bool,
-    }
-
-    impl HasUnresolvedTvarsVisitor {
-        fn constraint_node<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            id: i32,
-        ) -> Result<Seen, TvarVisitorResult> {
-            let mut seen = acc?;
-            let (root_id, constraints) = cx.find_constraints(id);
-            if !seen.tvars.insert(root_id) {
-                Ok(seen)
-            } else {
-                match constraints {
-                    Constraints::FullyResolved(_) => Ok(seen),
-                    Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
-                    Constraints::Unresolved(_) => Err(TvarVisitorResult::EncounteredUnresolvedTvar),
-                }
-            }
-        }
-    }
-
-    impl TypeVisitor<Result<Seen, TvarVisitorResult>> for HasUnresolvedTvarsVisitor {
-        fn type_<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            t: &Type,
-        ) -> Result<Seen, TvarVisitorResult> {
-            if type_util::is_atomic_leaf_type(t) {
-                return acc;
-            }
-            match type_util::constraint_node_id(t) {
-                Some(node) => self.constraint_node(cx, pole, acc, node.id()),
-                None => type_default(self, cx, pole, acc, t),
-            }
-        }
-
-        fn tvar<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            _r: &flow_common::reason::Reason,
-            id: u32,
-        ) -> Result<Seen, TvarVisitorResult> {
-            self.constraint_node(cx, pole, acc, id as i32)
-        }
-
-        fn eval_id<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            id: eval::Id,
-        ) -> Result<Seen, TvarVisitorResult> {
-            if self.visit_eval_cache {
-                eval_id_default(self, cx, pole, acc, id)
-            } else {
-                acc
-            }
-        }
-
-        fn props<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            props_id: properties::Id,
-        ) -> Result<Seen, TvarVisitorResult> {
-            props_once(self, cx, pole, acc, props_id)
-        }
-
-        fn def_type<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            def_t: &DefT,
-        ) -> Result<Seen, TvarVisitorResult> {
-            def_type_once(self, cx, pole, acc, def_t)
-        }
-    }
-
-    struct HasUnresolvedTvarsOrPlaceholdersVisitor;
-
-    impl HasUnresolvedTvarsOrPlaceholdersVisitor {
-        fn constraint_node<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            id: i32,
-        ) -> Result<Seen, TvarVisitorResult> {
-            let mut seen = acc?;
-            let (root_id, constraints) = cx.find_constraints(id);
-            if !seen.tvars.insert(root_id) {
-                Ok(seen)
-            } else {
-                match constraints {
-                    Constraints::FullyResolved(_) => Ok(seen),
-                    Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
-                    Constraints::Unresolved(_) => Err(TvarVisitorResult::EncounteredUnresolvedTvar),
-                }
-            }
-        }
-    }
-
-    impl TypeVisitor<Result<Seen, TvarVisitorResult>> for HasUnresolvedTvarsOrPlaceholdersVisitor {
-        fn type_<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            t: &Type,
-        ) -> Result<Seen, TvarVisitorResult> {
-            if type_util::is_atomic_leaf_type(t) {
-                return acc;
-            }
-            let seen = acc?;
-            match t.deref() {
-                TypeInner::PlaceholderT(_) => Err(TvarVisitorResult::EncounteredPlaceholderType),
-                _ if let Some(node) = type_util::constraint_node_id(t) => {
-                    self.constraint_node(cx, pole, Ok(seen), node.id())
-                }
-                _ => type_default(self, cx, pole, Ok(seen), t),
-            }
-        }
-
-        fn tvar<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            _r: &flow_common::reason::Reason,
-            id: u32,
-        ) -> Result<Seen, TvarVisitorResult> {
-            self.constraint_node(cx, pole, acc, id as i32)
-        }
-
-        fn props<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            props_id: properties::Id,
-        ) -> Result<Seen, TvarVisitorResult> {
-            props_once(self, cx, pole, acc, props_id)
-        }
-
-        fn def_type<'cx>(
-            &mut self,
-            cx: &mut Context<'cx>,
-            pole: Polarity,
-            acc: Result<Seen, TvarVisitorResult>,
-            def_t: &DefT,
-        ) -> Result<Seen, TvarVisitorResult> {
-            def_type_once(self, cx, pole, acc, def_t)
-        }
-    }
-
-    pub fn has_unresolved_tvars_or_placeholders<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-        if type_util::is_atomic_leaf_type(t) {
-            return false;
-        }
-        let mut visitor = HasUnresolvedTvarsOrPlaceholdersVisitor;
-        match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
-            Err(TvarVisitorResult::EncounteredUnresolvedTvar) => true,
-            Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
-            Ok(_) => false,
-        }
-    }
-
-    pub fn has_unresolved_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-        has_unresolved_tvars_with_eval_cache(cx, t, true)
-    }
-
-    /// Checks evaluation inputs without visiting cached results, which can still be
-    /// under construction during recursive evaluation.
-    pub fn has_unresolved_tvars_in_inputs<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-        has_unresolved_tvars_with_eval_cache(cx, t, false)
-    }
-
-    fn has_unresolved_tvars_with_eval_cache<'cx>(
-        cx: &mut Context<'cx>,
-        t: &Type,
-        visit_eval_cache: bool,
-    ) -> bool {
-        let mut visitor = HasUnresolvedTvarsVisitor { visit_eval_cache };
-        if type_util::is_atomic_leaf_type(t) {
-            return false;
-        }
-        match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
-            Err(TvarVisitorResult::EncounteredUnresolvedTvar) => true,
-            _ => false,
-        }
-    }
-
-    pub fn has_unresolved_tvars_in_destructors<'cx>(cx: &mut Context<'cx>, d: &Destructor) -> bool {
-        let mut visitor = HasUnresolvedTvarsVisitor {
-            visit_eval_cache: true,
-        };
-        match visitor.destructor(cx, Ok(Seen::default()), d) {
-            Err(TvarVisitorResult::EncounteredUnresolvedTvar) => true,
             _ => false,
         }
     }
@@ -5167,7 +4926,6 @@ pub mod instantiation_kit {
 
 pub fn mk_distributive_tparam_replacement<'cx>(cx: &mut Context<'cx>, distributed_t: Type) -> Type {
     use flow_typing_type::type_util::reason_of_t;
-    use tvar_visitors::has_unresolved_tvars;
 
     use crate::type_subst::free_var_finder;
 
@@ -5175,7 +4933,6 @@ pub fn mk_distributive_tparam_replacement<'cx>(cx: &mut Context<'cx>, distribute
         flow_typing_tvar::mk_fully_resolved(cx, reason_of_t(&distributed_t).dupe(), distributed_t)
     } else if type_util::constraint_node_id(&distributed_t).is_some()
         || !free_var_finder(cx, None, &distributed_t).is_empty()
-        || has_unresolved_tvars(cx, &distributed_t)
     {
         distributed_t
     } else {
@@ -9006,7 +8763,6 @@ pub mod get_prop_t_kit {
     use super::is_exception_to_react_dro;
     use super::is_munged_prop_name;
     use super::method_property_for_read;
-    use super::tvar_visitors;
     use super::type_of_key_name_with_env;
     use crate::flow_js_utils::type_reference_with_reason_for_error;
     use crate::obj_type;
@@ -9076,7 +8832,7 @@ pub mod get_prop_t_kit {
     ) -> Result<bool, FlowJsException> {
         let name_t = type_of_key_name_with_env(env, name.dupe(), reason_op);
         match F::key_overlaps_with_indexer() {
-            Some(key_overlaps_with_indexer) if !tvar_visitors::has_unresolved_tvars(cx, key) => {
+            Some(key_overlaps_with_indexer) => {
                 Ok(key_overlaps_with_indexer(cx, env, &name_t, key)?)
             }
             _ => {
@@ -9095,12 +8851,7 @@ pub mod get_prop_t_kit {
         key: &Type,
     ) -> Result<bool, FlowJsException> {
         match F::key_overlaps_with_indexer() {
-            Some(key_overlaps_with_indexer)
-                if !tvar_visitors::has_unresolved_tvars(cx, prop)
-                    && !tvar_visitors::has_unresolved_tvars(cx, key) =>
-            {
-                Ok(key_overlaps_with_indexer(cx, env, prop, key)?)
-            }
+            Some(key_overlaps_with_indexer) => Ok(key_overlaps_with_indexer(cx, env, prop, key)?),
             _ => {
                 F::dict_read_check(cx, env, *trace, use_op, (prop, key))?;
                 Ok(true)
@@ -9177,19 +8928,13 @@ pub mod get_prop_t_kit {
                 // `key_t <: d.key` (not partial overlap), so a union key that spans multiple
                 // indexers is not added to `resolved_matches` and is handled via
                 // `CoveredByUnion` below if the union of all indexer keys covers it.
-                if tvar_visitors::has_unresolved_tvars(cx, key_t) {
-                    return Ok(MatchedDicts::Unresolved(dicts.iter().collect()));
-                }
                 if super::is_any_indexer_key(key_t, |a, b| key_is_subtype(cx, env, a, b))? {
                     return Ok(MatchedDicts::AnyKey);
                 }
                 let mut resolved_matches = Vec::new();
-                let mut unresolved = Vec::new();
                 let mut abstract_may_match = Vec::new();
                 for d in dicts {
-                    if tvar_visitors::has_unresolved_tvars(cx, &d.key) {
-                        unresolved.push(d);
-                    } else if key_is_subtype(cx, env, key_t, &d.key)? {
+                    if key_is_subtype(cx, env, key_t, &d.key)? {
                         resolved_matches.push(d);
                     } else if matches!(
                         d.key.deref(),
@@ -9212,22 +8957,7 @@ pub mod get_prop_t_kit {
                         }
                     }
                 }
-                if !unresolved.is_empty() {
-                    // An unresolved indexer key could later resolve to a key more specific than
-                    // `resolved_matches` (e.g. `number` overriding `string` for key `0`), so
-                    // return both the most-specific resolved matches and the unresolved indexers
-                    // as `Unresolved` (unioning reads and intersecting writes).
-                    let mut candidates = if resolved_matches.is_empty() {
-                        Vec::new()
-                    } else {
-                        super::most_specific_dicts(resolved_matches, |a, b| {
-                            key_is_subtype(cx, env, a, b)
-                        })?
-                    };
-                    candidates.extend(unresolved);
-                    candidates.extend(abstract_may_match);
-                    Ok(MatchedDicts::Unresolved(candidates))
-                } else if !resolved_matches.is_empty() {
+                if !resolved_matches.is_empty() {
                     let mut specific = super::most_specific_dicts(resolved_matches, |a, b| {
                         key_is_subtype(cx, env, a, b)
                     })?;
@@ -12033,7 +11763,6 @@ pub fn wraps_utility_type<'cx>(cx: &mut Context<'cx>, tin: &Type) -> bool {
                         Constraints::Resolved(inner_t) => {
                             loop_inner(cx, inner_t, seen_open_id, seen_eval_id)
                         }
-                        _ => false,
                     }
                 }
             }

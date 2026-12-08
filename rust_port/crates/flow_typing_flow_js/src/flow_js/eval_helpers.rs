@@ -481,19 +481,7 @@ pub(super) fn mk_type_destructor<'cx>(
             cx.remove_evaluated(&id);
             return Err(err);
         }
-        if !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)
-            && !flow_js_utils::tvar_visitors::has_unresolved_tvars_in_destructors(cx, d)
-        {
-            crate::tvar_resolver::resolve_collector_into_tvar(cx, reason, &result, &tout);
-        } else {
-            let t = tout
-                .union_opt(reason.dupe())
-                .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
-            cx.set_constraints(
-                flow_typing_type::type_::open_tvar(&result).id() as i32,
-                flow_typing_type::type_::constraint::Constraints::Resolved(t),
-            );
-        }
+        crate::tvar_resolver::resolve_collector_into_tvar(cx, reason, &result, &tout);
         Ok(result)
     }
 }
@@ -1330,13 +1318,7 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
 ) -> Result<Type, FlowJsException> {
     let tout = TypeCollector::create();
     eval_destructor(cx, env, trace, use_op.dupe(), reason, t, d, &tout)?;
-    // Check has_unresolved_tvars first: these use exception-based early exit
-    // and are cheaper than free_var_finder which traverses the entire type.
-    // Due to short-circuit evaluation, if unresolved tvars are found, the
-    // more expensive free_var_finder calls are skipped entirely.
-    if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)
-        || flow_js_utils::tvar_visitors::has_unresolved_tvars_in_destructors(cx, d)
-        || !type_subst::free_var_finder(cx, None, t).is_empty()
+    if !type_subst::free_var_finder(cx, None, t).is_empty()
         || !type_subst::free_var_finder_in_destructor(cx, None, d).is_empty()
     {
         let t = tout
@@ -1377,12 +1359,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
         id: id.dupe(),
     });
     if cx.get_evaluated(&id).is_none() {
-        if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &eval_t) {
-            panic!(
-                "There are unresolved tvars in the evaluated type from annotations: {}",
-                flow_typing_debug::dump_t(Some(3), cx, &eval_t)
-            );
-        } else if flow_js_utils::tvar_visitors::has_placeholders(cx, &eval_t) {
+        if flow_js_utils::tvar_visitors::has_placeholders(cx, &eval_t) {
             panic!(
                 "There are placeholders in the evaluated type from annotations: {}",
                 flow_typing_debug::dump_t(Some(3), cx, &eval_t)

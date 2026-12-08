@@ -70,7 +70,7 @@ where
         let (root_id, constraints) = cx.find_constraints(id);
         match constraints {
             Constraints::FullyResolved(_) => seen,
-            Constraints::Unresolved(_) | Constraints::Resolved(_) => {
+            Constraints::Resolved(_) => {
                 let (mut seen_tvars, seen_placeholders) = seen;
                 if let Some(&seen_placeholders_in_map) = seen_tvars.get(&root_id) {
                     // A finished tvar without placeholders is fully resolved, so only a tvar
@@ -259,7 +259,7 @@ impl AbortableResolver {
         let (root_id, constraints) = cx.find_constraints(id);
         match constraints {
             Constraints::FullyResolved(_) => seen,
-            Constraints::Unresolved(_) | Constraints::Resolved(_) => {
+            Constraints::Resolved(_) => {
                 let (mut seen_tvars, seen_placeholders) = seen;
                 if let Some(&seen_placeholders_in_map) = seen_tvars.get(&root_id) {
                     // A finished tvar without placeholders is fully resolved, so only a tvar
@@ -462,8 +462,7 @@ fn resolve_placeholders<'cx>(
         .1
 }
 
-/// A tvar born resolved to `ts`, as `mk_tvar_and_fully_resolve_where` resolves a tvar to its
-/// lower bounds.
+/// A tvar born resolved to `ts`.
 pub fn mk_fully_resolved_of_types<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
@@ -496,8 +495,7 @@ pub fn resolve_collector_into_tvar<'cx>(
     cx.set_constraints(tvar_id, constraints);
 }
 
-/// A tvar born resolved to the types that `collector` collected, as
-/// `mk_tvar_and_fully_resolve_where` resolves a tvar to its lower bounds.
+/// A tvar born resolved to the types that `collector` collected.
 pub fn mk_fully_resolved_of_collector<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
@@ -519,8 +517,7 @@ pub fn mk_lazy_fully_resolved_of_collector<'cx>(
     })
 }
 
-/// Runs `f` with a collector and makes a tvar born resolved to what it
-/// collected, as `mk_tvar_and_fully_resolve_where` does with a tvar.
+/// Runs `f` with a collector and makes a tvar born resolved to what it collected.
 pub fn collect_and_fully_resolve_where<'cx, E>(
     cx: &mut Context<'cx>,
     reason: Reason,
@@ -529,24 +526,4 @@ pub fn collect_and_fully_resolve_where<'cx, E>(
     let collector = TypeCollector::create();
     f(cx, &collector)?;
     Ok(mk_fully_resolved_of_collector(cx, reason, &collector))
-}
-
-pub fn mk_tvar_and_fully_resolve_where<'cx, E>(
-    cx: &mut Context<'cx>,
-    reason: Reason,
-    f: impl FnOnce(&mut Context<'cx>, &Type) -> Result<(), E>,
-) -> Result<Type, E> {
-    let tvar = flow_typing_tvar::mk_where(cx, reason, f)?;
-    resolve(cx, default_no_lowers, true, &tvar);
-    Ok(tvar)
-}
-
-pub fn mk_tvar_and_fully_resolve_no_wrap_where<'cx, E>(
-    cx: &mut Context<'cx>,
-    reason: Reason,
-    f: impl FnOnce(&mut Context<'cx>, &Reason, i32) -> Result<(), E>,
-) -> Result<Type, E> {
-    let tvar = flow_typing_tvar::mk_no_wrap_where(cx, reason, f)?;
-    resolve(cx, default_no_lowers, true, &tvar);
-    Ok(tvar)
 }

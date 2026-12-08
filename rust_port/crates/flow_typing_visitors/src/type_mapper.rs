@@ -122,7 +122,6 @@ pub fn union_flatten<'cx>(cx: &mut Context<'cx>, ts: impl IntoIterator<Item = Ty
                         let forced = cx.force_fully_resolved_tvar(&s);
                         flatten_into(cx, seen, forced, out)
                     }
-                    constraint::Constraints::Unresolved(_) => out.push(t),
                 }
             }
             TypeInner::AnnotT(_, inner_t, _) => flatten_into(cx, seen, inner_t.dupe(), out),

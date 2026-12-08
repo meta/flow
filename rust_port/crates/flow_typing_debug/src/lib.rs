@@ -1743,29 +1743,6 @@ fn dump_tvar_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, id: i32) -> S
                 };
                 format!("{}, FullyResolved {}", id, payload)
             }
-            Constraints::Unresolved(bounds) => {
-                let bounds = bounds.borrow();
-                if bounds.lower.is_empty() && bounds.upper.is_empty() {
-                    format!("{}", id)
-                } else {
-                    let lower_strs: Vec<String> = bounds
-                        .lower
-                        .keys()
-                        .map(|t| dump_t_(depth.saturating_sub(1), tvars, cx, t))
-                        .collect();
-                    let upper_strs: Vec<String> = bounds
-                        .upper
-                        .keys()
-                        .map(|key| dump_use_t_(depth.saturating_sub(1), tvars, cx, &key.use_t))
-                        .collect();
-                    format!(
-                        "{}, [{}], [{}]",
-                        id,
-                        lower_strs.join("; "),
-                        upper_strs.join("; ")
-                    )
-                }
-            }
         },
     }
 }
@@ -1968,7 +1945,6 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
             InternalError::MissingEnvWrite(_) => "MissingEnvWrite",
             InternalError::EnvInvariant(_) => "EnvInvariant",
             InternalError::ImplicitInstantiationInvariant(_) => "ImplicitInstantiationInvariant",
-            InternalError::UnresolvedTvarInConditionalType => "UnresolvedTvarInConditionalType",
             InternalError::MethodBivariantInvariant(_) => "MethodBivariantInvariant",
             InternalError::WorkerCanceled => "WorkerCanceled",
         }

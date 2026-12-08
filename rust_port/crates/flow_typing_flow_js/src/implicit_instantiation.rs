@@ -29,7 +29,6 @@ use flow_typing_errors::error_message::EImplicitInstantiationUnderconstrainedErr
 use flow_typing_errors::error_message::ETooFewTypeArgsData;
 use flow_typing_errors::error_message::ETooManyTypeArgsData;
 use flow_typing_errors::error_message::ErrorMessage;
-use flow_typing_errors::error_message::InternalError;
 use flow_typing_errors::intermediate_error_types::ImplicitInstantiationReferenceData;
 use flow_typing_flow_common::concrete_type_eq;
 use flow_typing_flow_common::flow_cache;
@@ -733,8 +732,8 @@ fn log_pinned(cx: &mut Context<'_>, tparam: &TypeParam, inferred: &Type) {
 fn force_type_arguments(cx: &mut Context<'_>, targs: &[Targ]) {
     struct Forcer {
         seen: BTreeSet<i32>,
-        // Whether the walk skipped an unresolved tvar or a state that is being forced. Either can
-        // gain unforced lazy tvars later, so the seen tvars are not fully forced.
+        // Whether the walk skipped a state that is being forced, which can gain unforced lazy
+        // tvars later, so the seen tvars are not fully forced.
         //
         // An EvalT missing from `evaluated` does not make the walk incomplete. Annotation EvalTs
         // of the checked file are evaluated when converted, and evaluations during a solve are
@@ -1396,95 +1395,6 @@ pub mod kit {
     use super::instantiation_solver::solve_targs;
     use super::*;
 
-    /// Replaces every unresolved tvar by the union of what has flowed into it so far, or by
-    /// `unresolved` when nothing has. `expanding` holds the tvars whose lower bounds are being
-    /// replaced, so that a tvar that flows into itself stops there.
-    struct UnresolvedTvarSubstituter {
-        unresolved: Type,
-        expanding: BTreeSet<i32>,
-        /// The property maps already substituted outside of any expansion, and what they became.
-        /// Many properties can reach the same map, such as the source object of a mapped type,
-        /// which each property's type refers to.
-        substituted_props: BTreeMap<properties::Id, properties::Id>,
-    }
-
-    impl<'cx> TypeMapper<'cx, ()> for UnresolvedTvarSubstituter {
-        fn tvar(&mut self, _cx: &mut Context<'cx>, _map_cx: &(), _r: &Reason, id: u32) -> u32 {
-            id
-        }
-
-        fn exports(&mut self, cx: &mut Context<'cx>, map_cx: &(), id: exports::Id) -> exports::Id {
-            type_subst::exports(self, cx, map_cx, id)
-        }
-
-        fn call_prop(&mut self, cx: &mut Context<'cx>, map_cx: &(), id: i32) -> i32 {
-            type_subst::call_prop(self, cx, map_cx, id)
-        }
-
-        fn props(
-            &mut self,
-            cx: &mut Context<'cx>,
-            map_cx: &(),
-            id: properties::Id,
-        ) -> properties::Id {
-            // Inside an expansion, what a tvar becomes depends on the tvars being expanded.
-            if !self.expanding.is_empty() {
-                return type_subst::props(self, cx, map_cx, id);
-            }
-            if let Some(substituted) = self.substituted_props.get(&id) {
-                return substituted.dupe();
-            }
-            let substituted = type_subst::props(self, cx, map_cx, id.dupe());
-            self.substituted_props.insert(id, substituted.dupe());
-            substituted
-        }
-
-        fn eval_id(&mut self, _cx: &mut Context<'cx>, _map_cx: &(), id: eval::Id) -> eval::Id {
-            id
-        }
-
-        fn type_(&mut self, cx: &mut Context<'cx>, map_cx: &(), t: Type) -> Type {
-            if let Some(node) = type_util::constraint_node_id(&t)
-                && let (root_id, constraint::Constraints::Unresolved(_)) =
-                    cx.find_constraints(node.id())
-            {
-                if !self.expanding.insert(root_id) {
-                    return self.unresolved.dupe();
-                }
-                let lowers = flow_js_utils::possible_types(cx, root_id)
-                    .into_iter()
-                    .map(|lower| self.type_(cx, map_cx, lower))
-                    .collect::<Vec<_>>();
-                self.expanding.remove(&root_id);
-                return if lowers.is_empty() {
-                    self.unresolved.dupe()
-                } else {
-                    type_util::union_of_ts(type_util::reason_of_t(&t).dupe(), lowers, None)
-                };
-            }
-            if let TypeInner::EvalT {
-                type_, defer_use_t, ..
-            } = t.deref()
-            {
-                let type_prime = self.type_(cx, map_cx, type_.dupe());
-                let destructor_prime = self.destructor(cx, map_cx, defer_use_t.2.dupe());
-                if !type_.ptr_eq(&type_prime) || !Rc::ptr_eq(&defer_use_t.2, &destructor_prime) {
-                    return flow_cache::eval::id(
-                        cx,
-                        type_prime,
-                        TypeDestructorT::new(TypeDestructorTInner(
-                            defer_use_t.0.dupe(),
-                            defer_use_t.1.dupe(),
-                            destructor_prime,
-                        )),
-                    );
-                }
-                return t;
-            }
-            type_mapper::type_default(self, cx, map_cx, t)
-        }
-    }
-
     /// The type arguments to instantiate the generic value `l` with when it flows to `u` during a
     /// solve: the ones `check_polymorphic_lower` finds, or placeholders if it finds none.
     pub(crate) fn polymorphic_lower_targs<'cx>(
@@ -1519,10 +1429,6 @@ pub mod kit {
     ///   declare function id<T>(x: T): T;
     ///   declare function compose<A, B, C>(f: (B) => C, g: (A) => B): (A) => C;
     ///
-    /// The unresolved tvars in `l` and `u` are replaced by what has flowed into them so far.
-    /// This is what is known when the solve meets `l`, and `l` is checked only then. Bounds that
-    /// reach those tvars later in the solve are not seen.
-    ///
     /// A type argument that the check does not decide is its bound. In `compose(id, id)`,
     /// nothing decides either `id`'s `T`, so `compose(id, id)('a')` is `unknown`.
     pub(super) fn check_polymorphic_lower<'cx>(
@@ -1546,19 +1452,7 @@ pub mod kit {
                 .collect()
         };
         let nested_env = env.without_speculation().solving_implicit_instantiation();
-        // Otherwise the check's own tvars, like `id`'s `T`, would flow into the unresolved tvars
-        // and leave bounds on them that outlive the check.
-        let mut substituter = UnresolvedTvarSubstituter {
-            unresolved: placeholder_t::why(
-                type_util::reason_of_t(u).dupe(),
-                mixed_t::why(type_util::reason_of_t(u).dupe()),
-            ),
-            expanding: BTreeSet::new(),
-            substituted_props: BTreeMap::new(),
-        };
-        let hinted_l = substituter.type_(cx, &(), l.dupe());
-        let hinted_u = substituter.type_(cx, &(), u.dupe());
-        let poly_t = match hinted_l.deref() {
+        let poly_t = match l.deref() {
             TypeInner::DefT(_, def_t)
                 if let DefTInner::PolyT(
                     deref!(PolyTData {
@@ -1581,12 +1475,12 @@ pub mod kit {
             _ => return Ok(placeholders()),
         };
         let check = ImplicitInstantiationCheck {
-            lhs: hinted_l.dupe(),
+            lhs: l.dupe(),
             poly_t,
             operation: (
                 unknown_use(),
                 type_util::reason_of_t(u).dupe(),
-                Operation::SubtypeLowerPoly(hinted_u),
+                Operation::SubtypeLowerPoly(u.dupe()),
             ),
         };
         // The check is sandboxed: its errors are dropped, and the caches are restored so that a
@@ -2260,24 +2154,6 @@ pub mod kit {
             cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), reached)
         };
         let nested_env = env.solving_implicit_instantiation();
-        let has_unresolved_tvars =
-            flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, check_t)
-                || flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, extends_t)
-                || flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, true_t)
-                || flow_js_utils::tvar_visitors::has_unresolved_tvars_in_inputs(cx, false_t);
-        if has_unresolved_tvars && !env.in_implicit_instantiation() {
-            flow_js_utils::add_output_non_speculating(
-                cx,
-                ErrorMessage::EInternal(Box::new((
-                    reason.loc().dupe(),
-                    InternalError::UnresolvedTvarInConditionalType,
-                ))),
-            );
-        }
-        if has_unresolved_tvars && env.in_implicit_instantiation() {
-            return Ok(deferred(cx));
-        }
-
         let t = {
             let result = solve_conditional_type_targs(
                 cx,

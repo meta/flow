@@ -11508,46 +11508,7 @@ pub mod constraint {
     #[derive(Debug, Clone)]
     pub enum Constraints<CX: ContextFamily = ()> {
         Resolved(Type),
-        Unresolved(BoundsRef<CX>),
         FullyResolved(forcing_state::ForcingState<CX>),
-    }
-
-    pub type BoundsRef<CX = ()> = Rc<std::cell::RefCell<Bounds<CX>>>;
-
-    #[derive(Debug)]
-    pub struct Bounds<CX: ContextFamily = ()> {
-        pub lower: BTreeMap<Type, (DepthTrace, UseOp)>,
-        pub upper: BTreeMap<UseTypeKey<CX>, DepthTrace>,
-        pub lowertvars: BTreeMap<i32, (DepthTrace, UseOp)>,
-        pub uppertvars: BTreeMap<i32, (DepthTrace, UseOp)>,
-    }
-
-    impl<CX: ContextFamily> Clone for Bounds<CX> {
-        fn clone(&self) -> Self {
-            Bounds {
-                lower: self.lower.clone(),
-                upper: self.upper.clone(),
-                lowertvars: self.lowertvars.clone(),
-                uppertvars: self.uppertvars.clone(),
-            }
-        }
-    }
-
-    impl<CX: ContextFamily> Default for Bounds<CX> {
-        fn default() -> Self {
-            Self::empty()
-        }
-    }
-
-    impl<CX: ContextFamily> Bounds<CX> {
-        pub fn empty() -> Self {
-            Bounds {
-                lower: BTreeMap::new(),
-                upper: BTreeMap::new(),
-                lowertvars: BTreeMap::new(),
-                uppertvars: BTreeMap::new(),
-            }
-        }
     }
 }
 

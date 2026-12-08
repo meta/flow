@@ -33,7 +33,6 @@ use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::null;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::void;
@@ -1180,7 +1179,7 @@ pub fn subtype_str_lit_into_template<'cx>(
                 // into a non-string type (NullT/VoidT/etc.) would emit a
                 // spurious error.
                 if lexical_validator_of(&t).is_none() && extract_strings(&t).is_none() {
-                    let bound = match placeholder_bound(cx, env, &t) {
+                    let bound = match placeholder_bound(env, &t) {
                         PlaceholderBound::Bound(bound) => Some(bound),
                         _ => None,
                     };
@@ -1344,24 +1343,15 @@ fn is_wide_string_template_match(
         && lq_raw.last().is_some_and(|last| last.ends_with(rs))
 }
 
-/// The concrete types of the placeholder `t`, or `t` itself if it is a tvar that is not resolved
-/// yet: concretizing it would add a use of it that is not a type, which implicit instantiation
-/// cannot pin.
+/// The concrete types of `t`, or `t` itself if it is a placeholder: concretizing a placeholder
+/// would add a use of it that is not a type, which implicit instantiation cannot pin.
 fn concrete_types_of_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &reason::Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    let unresolved = match t.deref() {
-        TypeInner::OpenT(tvar) => matches!(
-            cx.find_constraints(tvar.id() as i32).1,
-            Constraints::Unresolved(_)
-        ),
-        TypeInner::PlaceholderT(_) => true,
-        _ => false,
-    };
-    if unresolved {
+    if matches!(t.deref(), TypeInner::PlaceholderT(_)) {
         Ok(vec![t.dupe()])
     } else {
         crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)
@@ -1458,14 +1448,13 @@ fn flow_matched_placeholder<'cx>(
                     cx, env, t, itself,
                 )
             }
-            PlaceholderBound::Tvar => Ok(true),
         };
-    match placeholder_bound(cx, env, r) {
+    match placeholder_bound(env, r) {
         // A type argument being inferred in the lower type, as in a parameter of a callback,
         // gets the upper placeholder by the same rule.
         PlaceholderBound::Itself
             if let bound @ (PlaceholderBound::Unconstrained | PlaceholderBound::Bound(_)) =
-                placeholder_bound(cx, env, l) =>
+                placeholder_bound(env, l) =>
         {
             let r = if fits(cx, r, bound, l)? {
                 r.dupe()
@@ -1494,27 +1483,14 @@ enum PlaceholderBound<'a> {
     Bound(&'a Type),
     /// The placeholder itself.
     Itself,
-    /// An unresolved tvar that is not inferred here, which is not inspected.
-    Tvar,
 }
 
-fn placeholder_bound<'a, 'cx>(
-    cx: &mut Context<'cx>,
-    env: &'a FlowJsEnv,
-    r: &'a Type,
-) -> PlaceholderBound<'a> {
+fn placeholder_bound<'a>(env: &'a FlowJsEnv, r: &'a Type) -> PlaceholderBound<'a> {
     let bound = match r.deref() {
         TypeInner::PlaceholderT(tvar) => &tvar.bound,
         TypeInner::OpenT(tvar) => match env.infer_type_bound(tvar.id()) {
             Some(bound) => bound,
-            None => {
-                return match cx.find_constraints(tvar.id() as i32).1 {
-                    Constraints::Unresolved(_) => PlaceholderBound::Tvar,
-                    Constraints::Resolved(_) | Constraints::FullyResolved(_) => {
-                        PlaceholderBound::Itself
-                    }
-                };
-            }
+            None => return PlaceholderBound::Itself,
         },
         _ => return PlaceholderBound::Itself,
     };

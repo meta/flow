@@ -55,7 +55,6 @@ use flow_typing_flow_common::flow_js_utils::UnionOptimizationGuardResult;
 use flow_typing_flow_common::flow_js_utils::callee_recorder;
 use flow_typing_flow_common::flow_js_utils::enum_proto;
 use flow_typing_flow_common::flow_js_utils::instantiation_kit::TypeArgCheck;
-use flow_typing_flow_common::flow_js_utils::tvar_visitors;
 use flow_typing_flow_common::flow_js_utils::use_op_of_lookup_action;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::obj_type;

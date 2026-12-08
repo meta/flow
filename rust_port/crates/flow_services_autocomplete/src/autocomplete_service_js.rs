@@ -802,7 +802,6 @@ fn expected_concrete_type_of_t(cx: &mut Context, lb_type: &Type) -> Type {
                     let use_ = match cx.find_graph(id as i32) {
                         Constraints::Resolved(t) => Some(t),
                         Constraints::FullyResolved(s) => Some(cx.force_fully_resolved_tvar(&s)),
-                        Constraints::Unresolved(_) => None,
                     };
                     use_.and_then(|t| unwrap(cx, seen, &t))
                 }

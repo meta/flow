@@ -302,32 +302,7 @@ pub fn rec_renders_to_renders<'cx>(
                             from_annot: false,
                         }),
                     ));
-                    if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u_structural) {
-                        FlowJs::rec_flow_t_with_env(
-                            cx,
-                            env,
-                            trace,
-                            use_op.dupe(),
-                            &null_t,
-                            &u_type,
-                        )?;
-                        FlowJs::rec_flow_t_with_env(
-                            cx,
-                            env,
-                            trace,
-                            use_op.dupe(),
-                            &void_t,
-                            &u_type,
-                        )?;
-                        FlowJs::rec_flow_t_with_env(
-                            cx,
-                            env,
-                            trace,
-                            use_op.dupe(),
-                            &false_t,
-                            &u_type,
-                        )?;
-                    } else if !(FlowJs::speculative_subtyping_succeeds_with_flow_errors(
+                    if !(FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                         cx, env, &null_t, &u_type,
                     )? && FlowJs::speculative_subtyping_succeeds_with_flow_errors(
                         cx, env, &void_t, &u_type,

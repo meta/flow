@@ -177,11 +177,6 @@ impl CoverageVisitor {
                             let t = cx.force_fully_resolved_tvar(s);
                             self.type_(cx, &t)
                         }
-                        Constraints::Unresolved(bounds) => {
-                            let keys: Vec<FlowType> =
-                                bounds.borrow().lower.keys().map(|k| k.dupe()).collect();
-                            self.types_list(cx, OpMode::OpOr, &keys)
-                        }
                     };
                     self.tvar_cache.insert(root_id, TvarStatus::Done(cov));
                     cov
@@ -282,13 +277,6 @@ impl CoverageVisitor {
                     Kind::Checked | Kind::Empty => self.types_(cx, op, merged_kind, rest),
                 }
             }
-        }
-    }
-
-    fn types_list<'a>(&mut self, cx: &mut Context<'a>, op: OpMode, ts: &[FlowType]) -> Kind {
-        match ts {
-            [] => Kind::Empty,
-            [t, rest @ ..] => self.types_nel(cx, op, t, rest),
         }
     }
 

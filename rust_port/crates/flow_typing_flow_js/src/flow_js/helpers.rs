@@ -96,16 +96,6 @@ use super::*;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
-pub(super) fn not_linked<CX: ContextFamily>(
-    (id1, _bounds1): (i32, &constraint::BoundsRef<CX>),
-    (_id2, bounds2): (i32, &constraint::BoundsRef<CX>),
-) -> bool {
-    // It suffices to check that id1 is not already in the lower bounds of
-    // id2. Equivalently, we could check that id2 is not already in the upper
-    // bounds of id1.
-    !bounds2.borrow().lowertvars.contains_key(&id1)
-}
-
 thread_local! {
     static CHECK_CANCELED_COUNT: Cell<i32> = const { Cell::new(0) };
 }
@@ -2180,7 +2170,6 @@ fn reposition_inner<'cx>(
 
     use flow_data_structure_wrapper::int_map::IntHashMap;
     use flow_typing_flow_common::flow_cache;
-    use flow_typing_flow_common::flow_js_utils;
     use flow_typing_type::type_::CanonicalRendersForm;
     use flow_typing_type::type_::DefT as DefTType;
     use flow_typing_type::type_::DefTInner;
@@ -2218,9 +2207,7 @@ fn reposition_inner<'cx>(
             _ if let Some(node) = type_util::constraint_node_id(t) => {
                 let r = reason_of_t(t);
                 let id = node.id();
-                let t_node = t;
                 let reason = mod_reason(r.dupe());
-                let use_desc = desc.is_some();
                 let (_, constraints) = constraint_node_constraints(cx, node);
                 if let Some(slot) = seen.get_mut(&id) {
                     return Ok(slot
@@ -2297,32 +2284,6 @@ fn reposition_inner<'cx>(
                         }
                         Ok(t)
                     }
-                    Constraints::Unresolved(_) => match t_node.deref() {
-                        TypeInner::PlaceholderT(_) if env.in_implicit_instantiation() => {
-                            Ok(t_node.dupe())
-                        }
-                        _ => {
-                            let reason_for_repos = reason.dupe();
-                            flow_typing_tvar::mk_where(cx, reason, |cx, tvar| {
-                                flow_opt(
-                                    cx,
-                                    env,
-                                    trace,
-                                    (
-                                        t_node,
-                                        &UseT::new(UseTInner::ReposLowerT {
-                                            reason: reason_for_repos,
-                                            use_desc,
-                                            use_t: Box::new(UseT::new(UseTInner::UseT(
-                                                unknown_use(),
-                                                tvar.dupe(),
-                                            ))),
-                                        }),
-                                    ),
-                                )
-                            })
-                        }
-                    },
                 }
             }
             TypeInner::EvalT {
@@ -2336,18 +2297,9 @@ fn reposition_inner<'cx>(
                 // resulting tvar, i.e., flowing repositioned *lower bounds* to the
                 // resulting tvar. (Another way of thinking about this is that a `EvalT`
                 // is just as transparent as its resulting tvar.)
-                let d = &defer_use_t.2;
                 let new_defer_use_t = mod_reason_of_defer_use_t(mod_reason, defer_use_t);
                 let reason = reason_of_defer_use_t(&new_defer_use_t).dupe();
                 let use_desc = desc.is_some();
-                let no_unresolved = !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, root)
-                    && !flow_js_utils::tvar_visitors::has_unresolved_tvars_in_destructors(cx, d);
-                // During implicit instantiation, an `EvalT` over unresolved tvars is left as is,
-                // like the solve's own tvars. A tvar fed with its repositioned result would take
-                // what flows into it as more lower bounds, without checking it against the result.
-                if !no_unresolved && env.in_implicit_instantiation() {
-                    return Ok(t.dupe());
-                }
                 match flow_cache::eval::find_repos(cx, root, &new_defer_use_t, eval_id) {
                     Some(cached) => Ok(cached),
                     None => {
@@ -2385,15 +2337,9 @@ fn reposition_inner<'cx>(
                             );
                             return Err(err);
                         }
-                        let repositioned = if no_unresolved {
-                            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
-                            tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout)
-                        } else {
-                            let t = tout
-                                .union_opt(reason.dupe())
-                                .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason));
-                            flow_typing_tvar::mk_resolved(cx, reason.dupe(), t)
-                        };
+                        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
+                        let repositioned =
+                            tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
                         flow_cache::eval::add_repos(
                             cx,
                             root.dupe(),
@@ -2633,19 +2579,6 @@ pub(super) fn call_args_iter<E, F: FnMut(&Type) -> Result<(), E>>(
 
 // Wrapper functions around __flow that manage traces. Use these functions for
 // all recursive calls in the implementation of __flow.
-
-// Call __flow while concatenating traces. Typically this is used in code that
-// propagates bounds across type variables, where nothing interesting is going
-// on other than concatenating subtraces to make longer traces to describe
-// transitive data flows
-pub(super) fn join_flow<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    ts: &[DepthTrace],
-    (t1, t2): (&Type, &UseT<Cx>),
-) -> Result<(), FlowJsException> {
-    __flow(cx, env, (t1, t2), DepthTrace::concat_trace(ts))
-}
 
 // Call __flow while embedding traces. Typically this is used in code that
 // simplifies a constraint to generate subconstraints: the current trace is
@@ -3414,7 +3347,7 @@ pub(super) fn singleton_concrete_type<'cx>(
     }
 }
 
-fn find_resolved_opt<'cx, T, F>(cx: &mut Context<'cx>, default: T, f: F, id: i32) -> T
+fn find_resolved_opt<'cx, T, F>(cx: &mut Context<'cx>, f: F, id: i32) -> T
 where
     F: FnOnce(&mut Context<'cx>, &Type) -> T,
 {
@@ -3425,7 +3358,6 @@ where
             let t = cx.force_fully_resolved_tvar(&s);
             f(cx, &t)
         }
-        Constraints::Unresolved(_) => default,
     }
 }
 
@@ -3437,7 +3369,6 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
     match t.deref() {
         _ if let Some(node) = type_util::constraint_node_id(t) => find_resolved_opt(
             cx,
-            t.dupe(),
             |cx, resolved_t| drop_resolved(cx, resolved_t),
             node.id(),
         ),
@@ -3451,7 +3382,6 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
             }),
         ) if let Some(node) = constraint_node_id(bound) => find_resolved_opt(
             cx,
-            t.dupe(),
             |cx, resolved_t| {
                 Type::new(TypeInner::GenericT(Box::new(GenericTData {
                     reason: reason.dupe(),
@@ -3629,7 +3559,6 @@ pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
                         let t1 = cx.force_fully_resolved_tvar(&s1);
                         resolve(cx, env, &t1)
                     }
-                    Constraints::Unresolved(_) => Ok(t.dupe()),
                 }
             }
             _ => Ok(t.dupe()),

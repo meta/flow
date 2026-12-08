@@ -1326,8 +1326,6 @@ fn detect_package_boundary_imports<'cx>(cx: &mut Context<'cx>, file_sig: &FileSi
 fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
     // This function approximately checks whether VoidT can flow to the provided
     // type without actually creating the flow so as not to disturb type inference.
-    // Even though this is happening post-merge, it is possible to encounter an
-    // unresolved tvar, in which case it conservatively returns false.
     fn is_voidable<'cx>(cx: &mut Context<'cx>, seen_ids: &mut TvarSeenSet<i32>, t: &Type) -> bool {
         match t.deref() {
             TypeInner::OpenT(tvar) => {
@@ -1337,12 +1335,9 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
                     false
                 } else {
                     match flow_js_utils::possible_types(cx, id).as_slice() {
-                        // tvar has no lower bounds: we conservatively assume it's non-voidable
-                        // except in the special case when it also has no upper bounds
                         [] => flow_js_utils::possible_uses(cx, id).is_empty(),
                         // tvar is resolved: look at voidability of the resolved type
                         [t] => seen_ids.with_added(id, |seen_ids| is_voidable(cx, seen_ids, t)),
-                        // tvar is unresolved: conservatively assume it is non-voidable
                         _ => false,
                     }
                 }
@@ -2135,8 +2130,8 @@ impl type_visitor::TypeVisitor<()> for CopierVisitor {
         let (root_id, constraints) = cx.find_constraints(id);
         if id == root_id {
             let state = match constraints {
-                Constraints::Unresolved(_) | Constraints::Resolved(_) => {
-                    panic!("unexpected unresolved constraint")
+                Constraints::Resolved(_) => {
+                    panic!("unexpected non-fully-resolved constraint")
                 }
                 Constraints::FullyResolved(s) => {
                     let src = self.src;

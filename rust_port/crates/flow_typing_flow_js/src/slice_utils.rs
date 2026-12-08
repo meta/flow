@@ -173,7 +173,7 @@ pub fn mk_object_type<'cx>(
                 )))),
             ));
             if wrap_on_exact_obj && obj_type::is_exact(&flags.obj_kind) {
-                if flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(cx, &t) {
+                if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
                     t
                 } else {
                     let r = type_util::reason_of_t(&t);

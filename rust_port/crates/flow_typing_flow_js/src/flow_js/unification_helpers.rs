@@ -60,7 +60,7 @@ pub(super) fn __unify<'cx>(
     // limit recursion depth
     recursion_check::check(cx, trace)?;
 
-    if reports_invariance(cx, env, &unify_cause, t1, t2) {
+    if reports_invariance(env, &unify_cause) {
         match crate::speculation_kit::try_unify(cx, env, trace, t1.dupe(), use_op.dupe(), t2.dupe())
         {
             Ok(()) => Ok(()),
@@ -76,17 +76,8 @@ pub(super) fn __unify<'cx>(
 
 /// Whether a failed unification is reported as a whole, with the two types not being exactly the
 /// same, rather than by the flows that fail.
-fn reports_invariance<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    unify_cause: &UnifyCause,
-    t1: &Type,
-    t2: &Type,
-) -> bool {
-    !matches!(unify_cause, UnifyCause::Uncategorized)
-        && !env.speculating()
-        && !tvar_visitors::has_unresolved_tvars(cx, t1)
-        && !tvar_visitors::has_unresolved_tvars(cx, t2)
+fn reports_invariance(env: &FlowJsEnv, unify_cause: &UnifyCause) -> bool {
+    !matches!(unify_cause, UnifyCause::Uncategorized) && !env.speculating()
 }
 
 fn add_invariant_subtyping_error<'cx>(
@@ -199,7 +190,7 @@ pub(super) fn unify_slots<'cx>(
     }
     let v1 = type_util::slot_value_t(t1, optional1);
     let v2 = type_util::slot_value_t(t2, optional2);
-    if reports_invariance(cx, env, &unify_cause, &v1, &v2) {
+    if reports_invariance(env, &unify_cause) {
         match try_unify_slots(
             cx,
             env,
@@ -911,22 +902,18 @@ fn unify_dicts<'cx>(
     }
     let mut matched_l = vec![false; ldicts.len()];
     let mut matched_u = vec![false; udicts.len()];
-    let classify_one =
-        |cx: &mut Context<'cx>, d: &DictType| -> Result<(bool, bool), FlowJsException> {
-            let unresolved = flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &d.key);
-            let is_any = !unresolved
-                && flow_js_utils::is_any_indexer_key(&d.key, |a, b| {
-                    helpers::speculative_subtyping_succeeds(cx, env, a, b)
-                })?;
-            Ok((unresolved, is_any))
-        };
-    let mut l_info = Vec::with_capacity(ldicts.len());
+    let is_any_key = |cx: &mut Context<'cx>, d: &DictType| -> Result<bool, FlowJsException> {
+        flow_js_utils::is_any_indexer_key(&d.key, |a, b| {
+            helpers::speculative_subtyping_succeeds(cx, env, a, b)
+        })
+    };
+    let mut l_is_any = Vec::with_capacity(ldicts.len());
     for d in ldicts {
-        l_info.push(classify_one(cx, d)?);
+        l_is_any.push(is_any_key(cx, d)?);
     }
-    let mut u_info = Vec::with_capacity(udicts.len());
+    let mut u_is_any = Vec::with_capacity(udicts.len());
     for d in udicts {
-        u_info.push(classify_one(cx, d)?);
+        u_is_any.push(is_any_key(cx, d)?);
     }
     let exact_keys_eq = |cx: &mut Context<'cx>,
                          lk: &Type,
@@ -941,37 +928,31 @@ fn unify_dicts<'cx>(
             || (helpers::speculative_subtyping_succeeds(cx, env, lk, uk)?
                 && helpers::speculative_subtyping_succeeds(cx, env, uk, lk)?))
     };
-    // Pair indexers one at a time, reclassifying previously-unresolved keys after each
-    // `unify_pair` so tvars bound during an earlier pair immediately qualify for Pass 1.
     let vals_compat =
         |cx: &mut Context<'cx>, v1: &Type, v2: &Type| -> Result<bool, FlowJsException> {
-            Ok(!flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, v1)
-                && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, v2)
-                && helpers::speculative_subtyping_succeeds(cx, env, v1, v2)?
+            Ok(helpers::speculative_subtyping_succeeds(cx, env, v1, v2)?
                 && helpers::speculative_subtyping_succeeds(cx, env, v2, v1)?)
         };
     loop {
         let mut next_pair: Option<(usize, usize)> = None;
-        // Pass 1: exact resolved keys with matching `any`-ness (without `number -> string`
+        // Pass 1: exact keys with matching `any`-ness (without `number -> string`
         // coercion, matching `rec_unify`).
         'exact: for (i, ld) in ldicts.iter().enumerate() {
-            let (lu, la) = l_info[i];
-            if matched_l[i] || lu {
+            if matched_l[i] {
                 continue;
             }
             for (j, ud) in udicts.iter().enumerate() {
-                let (uu, ua) = u_info[j];
-                if matched_u[j] || uu {
+                if matched_u[j] {
                     continue;
                 }
-                if exact_keys_eq(cx, &ld.key, la, &ud.key, ua)? {
+                if exact_keys_eq(cx, &ld.key, l_is_any[i], &ud.key, u_is_any[j])? {
                     next_pair = Some((i, j));
                     break 'exact;
                 }
             }
         }
-        // Pass 2: flexible keys (`any` or unresolved tvar on either side), preferring resolved
-        // mutually compatible values (non-`any` before `any`), then declaration order.
+        // Pass 2: flexible keys (`any` on either side), preferring mutually compatible
+        // values (non-`any` before `any`), then declaration order.
         if next_pair.is_none() {
             'val_compat: for require_non_any_value in [true, false] {
                 for (i, ld) in ldicts.iter().enumerate() {
@@ -980,8 +961,7 @@ fn unify_dicts<'cx>(
                     }
                     let l_val_any = matches!(ld.value.deref(), TypeInner::AnyT(_, _));
                     for (j, ud) in udicts.iter().enumerate() {
-                        let flexible = l_info[i].0 || l_info[i].1 || u_info[j].0 || u_info[j].1;
-                        if matched_u[j] || !flexible {
+                        if matched_u[j] || !(l_is_any[i] || u_is_any[j]) {
                             continue;
                         }
                         let u_val_any = matches!(ud.value.deref(), TypeInner::AnyT(_, _));
@@ -1002,8 +982,7 @@ fn unify_dicts<'cx>(
                     continue;
                 }
                 for j in 0..udicts.len() {
-                    let flexible = l_info[i].0 || l_info[i].1 || u_info[j].0 || u_info[j].1;
-                    if !matched_u[j] && flexible {
+                    if !matched_u[j] && (l_is_any[i] || u_is_any[j]) {
                         next_pair = Some((i, j));
                         break 'fallback;
                     }
@@ -1016,40 +995,18 @@ fn unify_dicts<'cx>(
         matched_l[i] = true;
         matched_u[j] = true;
         unify_pair(cx, &ldicts[i], &udicts[j])?;
-        for (k, d) in ldicts.iter().enumerate() {
-            if !matched_l[k] && l_info[k].0 {
-                l_info[k] = classify_one(cx, d)?;
-            }
-        }
-        for (k, d) in udicts.iter().enumerate() {
-            if !matched_u[k] && u_info[k].0 {
-                u_info[k] = classify_one(cx, d)?;
-            }
-        }
     }
     // Duplicate identical-key indexers (e.g. from generic instantiation `{[K]: V, [string]: V}`
-    // with `K = string`, resolved or still unresolved) unify against an already-matched partner.
+    // with `K = string`) unify against an already-matched partner.
     for (i, ld) in ldicts.iter().enumerate() {
         if matched_l[i] {
             continue;
         }
         let mut partner = None;
-        if l_info[i].0 {
-            for ud in udicts {
-                if vals_compat(cx, &ld.value, &ud.value)? {
-                    partner = Some(ud);
-                    break;
-                }
-            }
-            if partner.is_none() {
-                partner = udicts.first();
-            }
-        } else {
-            for (j, ud) in udicts.iter().enumerate() {
-                if !u_info[j].0 && exact_keys_eq(cx, &ld.key, l_info[i].1, &ud.key, u_info[j].1)? {
-                    partner = Some(ud);
-                    break;
-                }
+        for (j, ud) in udicts.iter().enumerate() {
+            if exact_keys_eq(cx, &ld.key, l_is_any[i], &ud.key, u_is_any[j])? {
+                partner = Some(ud);
+                break;
             }
         }
         if let Some(ud) = partner {
@@ -1062,22 +1019,10 @@ fn unify_dicts<'cx>(
             continue;
         }
         let mut partner = None;
-        if u_info[j].0 {
-            for ld in ldicts {
-                if vals_compat(cx, &ld.value, &ud.value)? {
-                    partner = Some(ld);
-                    break;
-                }
-            }
-            if partner.is_none() {
-                partner = ldicts.first();
-            }
-        } else {
-            for (i, ld) in ldicts.iter().enumerate() {
-                if !l_info[i].0 && exact_keys_eq(cx, &ld.key, l_info[i].1, &ud.key, u_info[j].1)? {
-                    partner = Some(ld);
-                    break;
-                }
+        for (i, ld) in ldicts.iter().enumerate() {
+            if exact_keys_eq(cx, &ld.key, l_is_any[i], &ud.key, u_is_any[j])? {
+                partner = Some(ld);
+                break;
             }
         }
         if let Some(ld) = partner {
@@ -1190,11 +1135,8 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                 None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),
             };
             let mut matching = Vec::new();
-            let mut unresolved = Vec::new();
             for d in dicts {
-                if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &d.key) {
-                    unresolved.push(d);
-                } else if helpers::speculative_subtyping_succeeds(cx, env, &routing_key, &d.key)? {
+                if helpers::speculative_subtyping_succeeds(cx, env, &routing_key, &d.key)? {
                     matching.push(d);
                 }
             }
@@ -1234,93 +1176,6 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                     &p2,
                     strictness_kind,
                 )
-            } else if !unresolved.is_empty() {
-                let key_t = key_t();
-                let expected = if let [d] = unresolved.as_slice() {
-                    d.key.dupe()
-                } else {
-                    let unresolved_dicts: Vec<DictType> =
-                        unresolved.iter().map(|d| (*d).dupe()).collect();
-                    flow_js_utils::union_of_dict_keys(dict_reason.dupe(), &unresolved_dicts)
-                };
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        &key_t,
-                        &UseT::new(UseTInner::UseT(mk_indexer_use_op(), expected)),
-                    ),
-                )?;
-                if let [d] = unresolved.as_slice() {
-                    let p2 = flow_js_utils::get_prop_t_kit::property_of_dicts(
-                        cx,
-                        env,
-                        &prop_reason,
-                        &[d],
-                        |t| t,
-                    );
-                    unify_props(
-                        cx,
-                        env,
-                        trace,
-                        use_op,
-                        x,
-                        prop_obj,
-                        dict_obj,
-                        p,
-                        &p2,
-                        strictness_kind,
-                    )
-                } else {
-                    // With multiple unresolved-key indexers, `p` must match at least one of them:
-                    // check its read type against the union of their values and the intersection
-                    // of their values against its write type.
-                    let prop_use_op = UseOp::frame(
-                        VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                            PropertyCompatibilityData {
-                                prop: Some(x.dupe()),
-                                lower: prop_obj_reason.dupe(),
-                                upper: dict_reason.dupe(),
-                                lower_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
-                                upper_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
-                            },
-                        )),
-                        use_op.dupe(),
-                    );
-                    if let Some(rt) = property::read_t(p) {
-                        let vals: Vec<Type> = unresolved.iter().map(|d| d.value.dupe()).collect();
-                        let union_vals = type_util::union_of_ts(dict_reason.dupe(), vals, None);
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                &rt,
-                                &UseT::new(UseTInner::UseT(prop_use_op.dupe(), union_vals)),
-                            ),
-                        )?;
-                    }
-                    if let Some(wt) = property::write_t(p)
-                        && let [d0, d1, rest @ ..] = unresolved.as_slice()
-                    {
-                        let inter_vals = Type::new(TypeInner::IntersectionT(
-                            dict_reason.dupe(),
-                            inter_rep::make(
-                                d0.value.dupe(),
-                                d1.value.dupe(),
-                                rest.iter().map(|d| d.value.dupe()).collect(),
-                            ),
-                        ));
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (&inter_vals, &UseT::new(UseTInner::UseT(prop_use_op, wt))),
-                        )?;
-                    }
-                    Ok(())
-                }
             } else {
                 let key_t = key_t();
                 let expected = flow_js_utils::union_of_dict_keys(dict_reason.dupe(), dicts);

@@ -3567,7 +3567,6 @@ impl<'a> Context<'a> {
                             let forced = cx.force_fully_resolved_tvar(&s);
                             find_resolved_inner(cx, seen, &forced)
                         }
-                        Constraints::Unresolved(_) => None,
                     }
                 }
             } else {

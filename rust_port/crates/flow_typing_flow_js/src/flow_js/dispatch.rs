@@ -1112,21 +1112,17 @@ fn __flow_impl<'cx>(
                     ),
                     _ => u.dupe(),
                 };
-                let state = constraint_node_constraints(cx, node);
-                if let Some((l, u)) = flow_constraint_node_to_use(cx, env, trace, state, &u)? {
-                    return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
-                }
+                let (_, constraints) = constraint_node_constraints(cx, node);
+                let (l, u) = flow_constraint_node_to_use(cx, constraints, &u);
+                return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
             }
         }
         // ******************
         // * process L ~> X *
         // ******************
         (_, UseT(use_op, t_open)) if let Some(node) = constraint_node_id(t_open) => {
-            if let Some((l, u)) =
-                flow_type_to_constraint_node(cx, env, trace, use_op.dupe(), l, node)?
-            {
-                return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
-            }
+            let (l, u) = flow_type_to_constraint_node(cx, use_op.dupe(), l, node);
+            return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
         }
         // A restrictive check sees a placeholder as rigid: only the placeholder itself flows
         // into it.
@@ -11323,11 +11319,7 @@ fn __flow_impl<'cx>(
                 }
                 Ok(())
             };
-            if strictness_kind.is_typescript_loose()
-                && !env.speculating()
-                && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, ext_l)
-                && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, ext_u)
-            {
+            if strictness_kind.is_typescript_loose() && !env.speculating() {
                 match speculation_kit::try_singleton_custom_with_error(
                     cx,
                     env,

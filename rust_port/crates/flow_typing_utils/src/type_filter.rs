@@ -101,7 +101,6 @@ fn resolved(cx: &mut Context<'_>, t: &Type) -> Type {
                 match cx.find_constraints(tvar.id() as i32).1 {
                     Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
                     Constraints::Resolved(resolved) => resolved,
-                    Constraints::Unresolved(_) => break,
                 }
             }
             _ => break,

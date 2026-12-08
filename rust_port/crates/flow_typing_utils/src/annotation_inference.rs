@@ -148,8 +148,8 @@ fn get_fully_resolved_type_state<'cx>(cx: &mut Context<'cx>, id: i32) -> Forcing
     let (_, constraints) = cx.find_constraints(id);
     match constraints {
         Constraints::FullyResolved(s) => s,
-        Constraints::Resolved(_) | Constraints::Unresolved(_) => {
-            panic!("unexpected unresolved constraint in annotation inference")
+        Constraints::Resolved(_) => {
+            panic!("unexpected non-fully-resolved constraint in annotation inference")
         }
     }
 }
