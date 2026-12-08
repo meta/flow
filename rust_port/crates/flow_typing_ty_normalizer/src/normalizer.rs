@@ -1312,11 +1312,18 @@ mod reason_utils {
         reason: &Reason,
         inst: &flow_typing_type::type_::InstType,
     ) -> Result<ALocSymbol, Error> {
-        if matches!(reason.desc(true), Some(ReasonDesc::RThisType)) {
-            return symbol_from_reason(env, reason, FlowSmolStr::new_inline("this"));
-        }
+        use flow_aloc::ALocId;
+        use flow_typing_type::type_::InstanceKind;
+
         if let Some(name) = &inst.class_name {
             return symbol_from_loc(env, inst.class_id.0.dupe(), name.dupe());
+        }
+        if matches!(inst.inst_kind, InstanceKind::ClassKind) && inst.class_id != ALocId::none() {
+            return symbol_from_loc(
+                env,
+                inst.class_id.0.dupe(),
+                FlowSmolStr::new_inline("<<anonymous class>>"),
+            );
         }
         match reason.desc(true) {
             Some(ReasonDesc::RType(name) | ReasonDesc::RIdentifier(name)) => {

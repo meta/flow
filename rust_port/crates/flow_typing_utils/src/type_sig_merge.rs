@@ -4758,8 +4758,6 @@ fn merge_interface<'cx>(
     reject_primitives: bool,
     targs: Vec<(SubstName, Reason, Type, Option<Polarity>)>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
-
     let InterfaceSig {
         extends,
         props,
@@ -4974,7 +4972,7 @@ fn merge_interface<'cx>(
         });
         (inst, make_super)
     };
-    let this_reason = reason.dupe().replace_desc(RThisType);
+    let this_reason = reason.dupe().replace_desc(None);
     let this_name = SubstName::name(FlowSmolStr::new("this"));
     let result_cell: Rc<RefCell<Option<Type>>> = Rc::new(RefCell::new(None));
     let result_cell_c = result_cell.dupe();
@@ -5390,10 +5388,8 @@ fn merge_class<'cx>(
     id: flow_aloc::ALocId,
     def: &ClassSig<ALoc, Pack::Packed<ALoc>>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
-
     let tparams = &def.tparams;
-    let this_reason = reason.dupe().replace_desc(RThisType);
+    let this_reason = reason.dupe().replace_desc(None);
     let this_class_t = merge_this_class_t(
         file,
         reason.dupe(),
@@ -5435,11 +5431,9 @@ fn merge_record<'cx>(
     def: &ClassSig<ALoc, Pack::Packed<ALoc>>,
     defaulted_props: &BTreeSet<FlowSmolStr>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
-
     let tparams = &def.tparams;
 
-    let this_reason = reason.dupe().replace_desc(RThisType);
+    let this_reason = reason.dupe().replace_desc(None);
     let this_class_t = merge_this_class_t(
         file,
         reason.dupe(),
@@ -5920,7 +5914,6 @@ fn merge_declare_class<'cx>(
     id: flow_aloc::ALocId,
     def: &DeclareClassSig<ALoc, Pack::Packed<ALoc>>,
 ) -> Type {
-    use flow_common::reason::VirtualReasonDesc::*;
     use flow_common::subst_name::SubstName;
 
     let DeclareClassSig {
@@ -5945,7 +5938,7 @@ fn merge_declare_class<'cx>(
         abstract_props,
         strictness_kind,
     } = def;
-    let this_reason = reason.dupe().replace_desc(RThisType);
+    let this_reason = reason.dupe().replace_desc(None);
     let class_name_owned = class_name.dupe();
     let id_owned = id.dupe();
     let reason_c = reason.dupe();

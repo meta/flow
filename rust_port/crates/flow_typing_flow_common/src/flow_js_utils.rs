@@ -4613,7 +4613,7 @@ pub fn fix_this_instance<'cx>(
     // Keyed by the instance alone: every reference to it, wherever it is repositioned, is the
     // same fixed instance, as `this` within it is, which stands where the instance is defined.
     let cache_key = Type::new(TypeInner::DefT(
-        flow_common::reason::locationless_reason(VirtualReasonDesc::RThisType),
+        flow_common::reason::locationless_reason(None),
         DefT::new(DefTInner::InstanceT(std::rc::Rc::new(i.dupe()))),
     ));
     let at_reason_i = |fixed: Type| match fixed.deref() {
@@ -4628,7 +4628,14 @@ pub fn fix_this_instance<'cx>(
     } else {
         reason_i.def_loc().dupe()
     };
-    let def_reason = Reason::new(reason_i.desc(false).cloned(), def_loc);
+    let def_desc = match (&i.inst.class_name, &i.inst.inst_kind) {
+        (Some(name), _) => Some(VirtualReasonDesc::RType(name.dupe())),
+        (None, InstanceKind::ClassKind) => Some(VirtualReasonDesc::RType(FlowSmolStr::new_inline(
+            "<<anonymous class>>",
+        ))),
+        (None, _) => reason_i.desc(false).cloned(),
+    };
+    let def_reason = Reason::new(def_desc, def_loc);
 
     // Knot-tying: result_cell will hold the computed result once available.
     // The `this` tvar's forcing closure reads from result_cell.

@@ -15,3 +15,21 @@ class Foo2 {
     return this
   }
 }
+
+class Foo3 {
+  m(): this {
+    return this;
+  }
+  test(y: $Exact<this>): void {
+    const m: number = this.m(); // error: Foo3 ~> number
+  }
+}
+
+const AnonExact = class {
+  m(): this {
+    return this;
+  }
+  test(y: $Exact<this>): void {
+    const m: number = this.m(); // error: <<anonymous class>> ~> number
+  }
+};

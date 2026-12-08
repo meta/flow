@@ -259,7 +259,6 @@ impl fmt::Display for Name {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    RThisType,
     REnum { name: Option<FlowSmolStr> },
     RRecordType(FlowSmolStr),
     RType(FlowSmolStr),
@@ -281,7 +280,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
             REnum { name } => REnum { name: name.dupe() },
-            RThisType => RThisType,
             RRecordType(s) => RRecordType(s.dupe()),
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
@@ -861,19 +859,15 @@ pub fn mk_reason<L: Dupe>(
 
 /// Lift a string to a reason. Usually used as a dummy reason.
 pub fn locationless_reason(desc: impl Into<Option<ReasonDesc>>) -> Reason {
-    let desc = desc.into();
-    let idx = match &desc {
-        None => 0,
-        Some(VirtualReasonDesc::RThisType) => 1,
-        _ => return mk_reason(desc, ALoc::none()),
-    };
-    thread_local! {
-        static CACHED: [Reason; 2] = [
-            mk_reason(None, ALoc::none()),
-            mk_reason(VirtualReasonDesc::RThisType, ALoc::none()),
-        ];
+    match desc.into() {
+        None => {
+            thread_local! {
+                static CACHED_NONE: Reason = mk_reason(None, ALoc::none());
+            }
+            CACHED_NONE.with(|c| c.dupe())
+        }
+        desc => mk_reason(desc, ALoc::none()),
     }
-    CACHED.with(|c| c[idx].dupe())
 }
 
 /// Prettify React utility names (React$ -> React.)
@@ -894,9 +888,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
             Some(n) => format!("enum `{}`", n),
             None => "enum".to_string(),
         },
-
-        // This and types
-        RThisType => "`this` type".to_string(),
 
         // Records
         RRecordType(name) => format!("record `{}`", name),

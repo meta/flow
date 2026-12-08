@@ -18,7 +18,6 @@ use flow_common::files;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
@@ -1197,7 +1196,7 @@ fn insttype<'a, C: crate::func_params_intf::Config>(
 }
 
 pub fn mk_this<'a>(self_: Type, cx: &mut Context<'a>, reason: Reason) -> (TypeParam, Type) {
-    let this_reason = reason.replace_desc(VirtualReasonDesc::RThisType);
+    let this_reason = reason.replace_desc(None);
     let this_tp = TypeParam::new(TypeParamInner {
         name: SubstName::name(FlowSmolStr::new("this")),
         reason: this_reason,

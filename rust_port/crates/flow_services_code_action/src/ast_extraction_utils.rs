@@ -77,7 +77,6 @@ pub mod insertion_point_collectors {
     pub fn make_class_this(cls: &ast::class::Class<ALoc, (ALoc, Type)>) -> TypeParam {
         use flow_common::polarity::Polarity;
         use flow_common::reason;
-        use flow_common::reason::VirtualReasonDesc;
         use flow_common::subst_name::SubstName;
         use flow_data_structure_wrapper::smol_str::FlowSmolStr;
         use flow_typing_type::type_::TypeParamInner;
@@ -97,9 +96,7 @@ pub mod insertion_point_collectors {
         };
         TypeParam::new(TypeParamInner {
             name: SubstName::name(FlowSmolStr::new("this")),
-            reason: type_util::reason_of_t(&bound)
-                .dupe()
-                .replace_desc(VirtualReasonDesc::RThisType),
+            reason: type_util::reason_of_t(&bound).dupe().replace_desc(None),
             bound,
             polarity: Some(Polarity::Positive),
             default: None,
