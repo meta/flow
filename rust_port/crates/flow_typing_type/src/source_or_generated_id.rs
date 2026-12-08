@@ -12,6 +12,8 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::reason;
+use flow_data_structure_wrapper::int_map::FxHashMap;
+use flow_data_structure_wrapper::int_map::FxHashSet;
 
 /// In order to minimize the frequency with which we unnecessarily compare
 /// equivalent structures, we assign structures created at the top level of a
@@ -33,7 +35,7 @@ use flow_common::reason;
 #[derive(Debug, Clone, Eq, Dupe)]
 pub struct Id(Arc<IdInner>);
 
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone, Dupe, Eq, PartialEq, Hash)]
 enum IdInner {
     Source { loc: ALoc, type_sig: bool },
     Generated(i32),
@@ -141,5 +143,64 @@ impl Id {
                 format!("{} (type_sig: {})", loc.to_string_no_source(), type_sig)
             }
         }
+    }
+}
+
+/// Hash map keyed by exact `Id` identity (preserving the `type_sig` distinction for
+/// `Source` ids, unlike `Id`'s `PartialEq`/`Hash`).
+#[derive(Debug, Clone)]
+pub struct ExactIdMap<V>(FxHashMap<IdInner, V>);
+
+impl<V> Default for ExactIdMap<V> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<V> ExactIdMap<V> {
+    pub fn new() -> Self {
+        Self(FxHashMap::default())
+    }
+
+    pub fn get(&self, id: &impl AsRef<Id>) -> Option<&V> {
+        self.0.get(id.as_ref().0.as_ref())
+    }
+
+    pub fn get_mut(&mut self, id: &impl AsRef<Id>) -> Option<&mut V> {
+        self.0.get_mut(id.as_ref().0.as_ref())
+    }
+
+    pub fn contains_key(&self, id: &impl AsRef<Id>) -> bool {
+        self.0.contains_key(id.as_ref().0.as_ref())
+    }
+
+    pub fn insert(&mut self, id: &impl AsRef<Id>, value: V) -> Option<V> {
+        self.0.insert(id.as_ref().0.as_ref().dupe(), value)
+    }
+
+    pub fn remove(&mut self, id: &impl AsRef<Id>) -> Option<V> {
+        self.0.remove(id.as_ref().0.as_ref())
+    }
+}
+
+/// Hash set keyed by exact `Id` identity (matching `ExactIdMap`).
+#[derive(Debug, Clone, Default)]
+pub struct ExactIdSet(FxHashSet<IdInner>);
+
+impl ExactIdSet {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn contains(&self, id: &impl AsRef<Id>) -> bool {
+        self.0.contains(id.as_ref().0.as_ref())
+    }
+
+    pub fn insert(&mut self, id: &impl AsRef<Id>) -> bool {
+        self.0.insert(id.as_ref().0.as_ref().dupe())
+    }
+
+    pub fn remove(&mut self, id: &impl AsRef<Id>) -> bool {
+        self.0.remove(id.as_ref().0.as_ref())
     }
 }

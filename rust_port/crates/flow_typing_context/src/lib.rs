@@ -79,6 +79,8 @@ use flow_typing_generics::GenericId;
 use flow_typing_loc_env::loc_env::LocEnv;
 use flow_typing_loc_env::node_cache::NodeCache;
 use flow_typing_spread_cache::SpreadCache;
+use flow_typing_type::source_or_generated_id::ExactIdMap;
+use flow_typing_type::source_or_generated_id::ExactIdSet;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ConstFoldMap;
 use flow_typing_type::type_::DroType;
@@ -376,12 +378,12 @@ struct LazyPropertyMap {
 
 pub struct ComponentT {
     sig_cx: TypeContext<Cx>,
-    lazy_property_maps: HashMap<type_::properties::Id, LazyPropertyMap>,
+    lazy_property_maps: ExactIdMap<LazyPropertyMap>,
     // The property maps in which the tvar resolver found every tvar fully resolved. Until a map is
     // replaced, walking it again cannot resolve anything.
-    fully_resolved_property_maps: HashSet<type_::properties::Id>,
+    fully_resolved_property_maps: ExactIdSet,
     // The names of the type parameters free in a property map, by its id.
-    property_map_free_vars: HashMap<type_::properties::Id, Rc<[SubstName]>>,
+    property_map_free_vars: ExactIdMap<Rc<[SubstName]>>,
     // mapping from keyed alocs to concrete locations
     aloc_tables: HashMap<FileKey, LazyALocTable>,
     synthesis_produced_uncacheable_result: bool,
@@ -1109,9 +1111,9 @@ fn empty_sig_cx() -> TypeContext<Cx> {
     }
     TypeContext {
         graph: flow_utils_union_find::Graph::with_capacity(16),
-        property_maps: BTreeMap::new(),
+        property_maps: ExactIdMap::new(),
         call_props: IntHashMap::with_capacity_and_hasher(128, Default::default()),
-        export_maps: HashMap::with_capacity(4),
+        export_maps: IntHashMap::with_capacity_and_hasher(4, Default::default()),
         evaluated: CACHED_EVALUATED.with(|c| c.clone()),
     }
 }
@@ -1123,9 +1125,9 @@ fn make_ccx() -> ComponentT {
     }
     ComponentT {
         sig_cx: empty_sig_cx(),
-        lazy_property_maps: HashMap::new(),
-        fully_resolved_property_maps: HashSet::new(),
-        property_map_free_vars: HashMap::new(),
+        lazy_property_maps: ExactIdMap::new(),
+        fully_resolved_property_maps: ExactIdSet::new(),
+        property_map_free_vars: ExactIdMap::new(),
         aloc_tables: HashMap::new(),
         synthesis_produced_uncacheable_result: false,
         delayed_forcing_tvars: CACHED_ORD_SET.with(|c| c.clone()),
@@ -1627,7 +1629,7 @@ impl<'a> Context<'a> {
         });
         let ccx = self.ccx_mut();
         ccx.lazy_property_maps.remove(&id);
-        ccx.sig_cx.property_maps.insert(id, pmap.dupe());
+        ccx.sig_cx.property_maps.insert(&id, pmap.dupe());
         pmap
     }
 
@@ -1642,9 +1644,9 @@ impl<'a> Context<'a> {
     ) {
         let ccx = self.ccx_mut();
         ccx.fully_resolved_property_maps.remove(&id);
-        ccx.property_map_free_vars.insert(id.dupe(), free_vars);
+        ccx.property_map_free_vars.insert(&id, free_vars);
         ccx.lazy_property_maps.insert(
-            id,
+            &id,
             LazyPropertyMap {
                 source,
                 subst,
@@ -1662,7 +1664,7 @@ impl<'a> Context<'a> {
         id: type_::properties::Id,
         free_vars: Rc<[SubstName]>,
     ) {
-        self.ccx_mut().property_map_free_vars.insert(id, free_vars);
+        self.ccx_mut().property_map_free_vars.insert(&id, free_vars);
     }
 
     pub fn find_call(&self, id: i32) -> Type {
@@ -2451,7 +2453,7 @@ impl<'a> Context<'a> {
         ccx.lazy_property_maps.remove(&id);
         ccx.property_map_free_vars.remove(&id);
         ccx.fully_resolved_property_maps.remove(&id);
-        ccx.sig_cx.property_maps.insert(id, pmap);
+        ccx.sig_cx.property_maps.insert(&id, pmap);
     }
 
     pub fn is_property_map_fully_resolved(&self, id: &type_::properties::Id) -> bool {
@@ -2459,7 +2461,7 @@ impl<'a> Context<'a> {
     }
 
     pub fn mark_property_map_fully_resolved(&mut self, id: type_::properties::Id) {
-        self.ccx_mut().fully_resolved_property_maps.insert(id);
+        self.ccx_mut().fully_resolved_property_maps.insert(&id);
     }
 
     pub fn add_call_prop(&mut self, id: i32, t: Type) {

@@ -8289,6 +8289,12 @@ pub mod properties {
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Dupe)]
     pub struct Id(source_or_generated_id::Id);
 
+    impl AsRef<source_or_generated_id::Id> for Id {
+        fn as_ref(&self) -> &source_or_generated_id::Id {
+            &self.0
+        }
+    }
+
     impl Id {
         pub fn generate_id() -> Self {
             Self(source_or_generated_id::Id::generate_id())
@@ -12060,11 +12066,11 @@ pub struct TypeContext<CX: ContextFamily = ()> {
     /// map from tvar ids to nodes (type info structures)
     pub graph: flow_utils_union_find::Graph<constraint::Constraints<CX>>,
     /// obj types point to mutable property maps
-    pub property_maps: BTreeMap<properties::Id, properties::PropertiesMap>,
+    pub property_maps: crate::source_or_generated_id::ExactIdMap<properties::PropertiesMap>,
     /// indirection to support context opt
     pub call_props: flow_data_structure_wrapper::int_map::IntHashMap<i32, Type>,
     /// modules point to mutable export maps
-    pub export_maps: std::collections::HashMap<exports::Id, exports::T>,
+    pub export_maps: flow_data_structure_wrapper::int_map::IntHashMap<exports::Id, exports::T>,
     /// map from evaluation ids to types
     pub evaluated: eval::Map<Type>,
 }

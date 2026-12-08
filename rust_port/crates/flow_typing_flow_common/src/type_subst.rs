@@ -17,10 +17,12 @@ use flow_common::reason::Reason;
 use flow_common::subst_name::SubstName;
 use flow_common::subst_name::SubstNameInner;
 use flow_common_utils::list_utils;
+use flow_data_structure_wrapper::int_map::FxHashMap;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_type::source_or_generated_id::ExactIdMap;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DefT;
@@ -221,10 +223,10 @@ struct FreeVarVisitor {
     /// The type parameters free in each property map already visited. Many properties can reach
     /// the same map, such as the source object of a mapped type, which each property's type
     /// refers to.
-    seen_props: BTreeMap<properties::Id, Rc<[SubstName]>>,
+    seen_props: ExactIdMap<Rc<[SubstName]>>,
     /// The type parameters free in each polymorphic type already visited, by address (holding
     /// the `DefT` alive for the walk), or `None` while being visited.
-    seen_polys: BTreeMap<usize, (DefT, Option<Rc<[SubstName]>>)>,
+    seen_polys: FxHashMap<usize, (DefT, Option<Rc<[SubstName]>>)>,
     /// Whether to reuse and populate `cx.property_map_free_vars` across nested property maps.
     use_cx_cache: bool,
     /// Whether this walk encountered an in-progress `PolyT` cycle; once set, nested property maps
@@ -413,7 +415,7 @@ impl FreeVarVisitor {
         if self.use_cx_cache && !self.hit_poly_cycle {
             cx.set_property_map_free_vars(props_id, free_vars.dupe());
         } else {
-            self.seen_props.insert(props_id, free_vars.dupe());
+            self.seen_props.insert(&props_id, free_vars.dupe());
         }
         free_vars
     }

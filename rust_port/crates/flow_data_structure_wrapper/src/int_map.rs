@@ -78,3 +78,6 @@ pub type IntHashMap<K, V> = HashMap<K, V, BuildHasherDefault<IdentityHasher>>;
 
 /// A HashSet optimized for integer keys.
 pub type IntHashSet<K> = HashSet<K, BuildHasherDefault<IdentityHasher>>;
+
+pub use rustc_hash::FxHashMap;
+pub use rustc_hash::FxHashSet;

@@ -10,5 +10,6 @@ dupe = "0.9.1"
 im = { version = "15.1", features = ["rayon", "serde"] }
 parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde"] }
 rpds = "1.2.1"
+rustc-hash = "2.1.3"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 smol_str = "0.3.7"
