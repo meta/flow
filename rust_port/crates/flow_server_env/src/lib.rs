@@ -21,6 +21,7 @@ pub use flow_monitor_rpc::lsp_prot;
 pub use flow_monitor_rpc::monitor_prot;
 pub use flow_monitor_rpc::monitor_rpc;
 pub mod persistent_connection;
+pub mod recheck_observer;
 pub use flow_monitor_rpc::server_command_with_context;
 pub mod server_env;
 pub mod server_monitor_listener;

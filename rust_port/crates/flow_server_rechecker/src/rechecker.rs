@@ -20,6 +20,7 @@ use flow_profiling::profiling_js;
 use flow_server_env::lsp_prot;
 use flow_server_env::monitor_rpc;
 use flow_server_env::persistent_connection;
+use flow_server_env::recheck_observer;
 use flow_server_env::server_env;
 use flow_server_env::server_monitor_listener_state;
 use flow_server_env::server_monitor_listener_state::FindRefCommand;
@@ -353,6 +354,11 @@ fn recheck_single_attempt(
         None,
         Some(workload.files_to_prioritize.dupe()),
     );
+
+    // The queued updates can miss affected files.
+    if missed_changes {
+        recheck_observer::notify_unknown();
+    }
 
     if missed_changes && !did_change_mergebase {
         files_to_recheck_set.add(Some(env.checked_files.focused().clone()), None, None);

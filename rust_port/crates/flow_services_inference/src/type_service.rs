@@ -57,6 +57,7 @@ use flow_server_env::dependency_info::OverlayDependencyInfo;
 use flow_server_env::error_collator;
 use flow_server_env::monitor_rpc;
 use flow_server_env::persistent_connection::PersistentConnection;
+use flow_server_env::recheck_observer;
 use flow_server_env::server_env;
 use flow_server_env::server_env::Env;
 use flow_server_env::server_env::EnvRef;
@@ -1016,6 +1017,7 @@ mod check_files {
             for file in dependents_to_check {
                 files.insert(file);
             }
+            recheck_observer::notify(&files);
             let intermediate_result_callback: Arc<dyn Fn(&[_]) + Send + Sync> = Arc::new(|_| {});
             if !quiet {
                 flow_hh_logger::info!("Checking files");
@@ -1563,6 +1565,8 @@ pub(crate) mod recheck {
             .filter(|file| !unchanged_parse.contains(file))
             .map(|file| file.dupe())
             .collect();
+        // The same list drives reader-cache eviction on commit.
+        recheck_observer::notify(&changed_files);
         let transaction_for_reparse_commit = transaction.dupe();
         side_effect_transaction::add(
             side_effects,
@@ -3584,6 +3588,7 @@ fn reinit(
     FindRefResults,
     PreparedRecheck,
 )> {
+    recheck_observer::notify_unknown();
     let (transaction, loaded_heap, saved_state, updates_since_saved_state) =
         match load_saved_state(pool, options) {
             Ok(result) => result,
@@ -3677,6 +3682,7 @@ fn reinit_full_check(
     ),
     RecheckError,
 > {
+    recheck_observer::notify_unknown();
     let transaction = ActiveTransaction::new(committed_heap.dupe());
     transaction.committed_heap().clear_reader_cache();
 
