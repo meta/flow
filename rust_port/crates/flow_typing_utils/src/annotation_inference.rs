@@ -289,19 +289,6 @@ pub fn reposition(_cx: &Context, _loc: ALoc, t: Type) -> Type {
 struct AnnotInstantiationHelper;
 
 impl flow_js_utils::InstantiationHelper for AnnotInstantiationHelper {
-    // We will not be solving implicit instantiation problems here. The only case
-    // where we will need to use this function is when a PolyT needs to be used
-    // as a monomorphic type. In this case, the only sensible thing to do is to
-    // use the bound of each parameter as the argument to the intantiation.
-    fn mk_targ<'cx>(
-        _cx: &mut Context<'cx>,
-        typeparam: &type_::TypeParam,
-        _reason_op: &Reason,
-        _reason_tapp: &Reason,
-    ) -> Type {
-        typeparam.bound.dupe()
-    }
-
     fn is_subtype<'cx>(
         _cx: &mut Context<'cx>,
         _env: &FlowJsEnv,

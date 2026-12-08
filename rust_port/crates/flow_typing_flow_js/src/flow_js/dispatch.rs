@@ -5680,8 +5680,7 @@ fn __flow_impl<'cx>(
         // Reading the statics of a polymorphic class instantiates the instance's tparams with
         // their bounds too, rather than implicitly instantiating them from the operation: the
         // statics cannot reference them, so only a `this` type in a static member observes the
-        // instantiation, and nothing in the statics constrains them. The prototype is the
-        // instance rather than a static, so reading it still goes through the rule below.
+        // instantiation, and nothing in the statics constrains them.
         #[rustfmt::skip]
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
@@ -5691,12 +5690,7 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if flow_js_utils::object_like_op(u)
-            && !matches!(
-                u.deref(),
-                GetPropT(deref!(GetPropTData { propref: deref!(PropRef::Named { name, .. }), .. }))
-                    if name == &Name::new("prototype")
-            ) =>
+        ) if flow_js_utils::object_like_op(u) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
@@ -6172,22 +6166,21 @@ fn __flow_impl<'cx>(
                     reason_tapp,
                 )?
             } else {
-                let unify_bounds = matches!(
-                    u.deref(),
-                    MethodT(deref!(MethodTData {
-                        method_action: deref!(MethodAction::NoMethodAction(_)),
-                        ..
-                    }))
-                );
-                FlowJs::instantiate_poly_with_env(
+                // Nothing solves the type arguments for a use other than a call, so they are the
+                // bounds of the type parameters, as for the statics of a polymorphic class above.
+                let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1);
+                flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
                     cx,
                     env,
                     trace,
                     use_op,
                     &reason_op,
                     reason_tapp,
-                    Some(unify_bounds),
-                    poly_t,
+                    TypeArgCheck::Bounds,
+                    poly_t.0,
+                    &poly_t.1,
+                    poly_t.2,
+                    targs,
                 )?
             };
             rec_flow(cx, env, trace, (&t_, u))?;

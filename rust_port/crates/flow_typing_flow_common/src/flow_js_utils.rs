@@ -4703,13 +4703,6 @@ pub trait InstantiationHelper {
         t1: Type,
         t2: Type,
     ) -> Result<(), FlowJsException>;
-
-    fn mk_targ<'cx>(
-        cx: &mut Context<'cx>,
-        typeparam: &TypeParam,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-    ) -> Type;
 }
 
 pub mod instantiation_kit {
@@ -5137,7 +5130,8 @@ pub mod instantiation_kit {
         )
     }
 
-    // Instantiate a polymorphic definition by creating fresh type arguments.
+    // Instantiate a polymorphic definition with the bounds of its type parameters, the only
+    // sensible type arguments when nothing solves them.
     pub fn instantiate_poly_with_env<'cx, H: InstantiationHelper>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -5150,10 +5144,7 @@ pub mod instantiation_kit {
         xs: &Vec1<TypeParam>,
         t: Type,
     ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
-        let ts: Vec<Type> = xs
-            .iter()
-            .map(|typeparam| H::mk_targ(cx, typeparam, reason_op, reason_tapp))
-            .collect();
+        let ts: Vec<Type> = xs.iter().map(|typeparam| typeparam.bound.dupe()).collect();
 
         instantiate_poly_with_targs::<H>(
             cx,

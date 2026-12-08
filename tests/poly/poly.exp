@@ -115,6 +115,35 @@ References:
                                   ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------- implicit_bounded_instantiation.js:29:1
+
+Cannot cast `Array.prototype.concat(...)` to `Array<number>` because in array element: `unknown` [1] is not exactly the
+same as `number` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<unknown>` [3] and `Array<number>` [4] exactly the same
+- Or make `Array<number>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   implicit_bounded_instantiation.js:29:1
+     29| Array.prototype.concat([1], [2]) as Array<number>; // Error: Array<unknown> ~> Array<number>
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:1328:65
+   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+                                                                         ^^^^^ [1]
+   implicit_bounded_instantiation.js:29:43
+     29| Array.prototype.concat([1], [2]) as Array<number>; // Error: Array<unknown> ~> Array<number>
+                                                   ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:1328:59
+   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+                                                                   ^^^^^^^^^^^^ [3]
+   implicit_bounded_instantiation.js:29:37
+     29| Array.prototype.concat([1], [2]) as Array<number>; // Error: Array<unknown> ~> Array<number>
+                                             ^^^^^^^^^^^^^ [4]
+
+
 Error ----------------------------------------------------------------------------------------------------- inout.js:7:1
 
 Cannot cast `x` to `C<A>` because in type argument `In` [1]: `B` [2] is incompatible with `A` [3]. [incompatible-type]
@@ -610,4 +639,4 @@ References:
 
 
 
-Found 35 errors
+Found 36 errors

@@ -47,22 +47,6 @@ pub mod implicit_type_argument {
         mk_reason(desc, typeparam.reason.def_loc().dupe()).reposition(loc_op)
     }
 
-    /// Make a type argument for a given type parameter, given a reason. Note that
-    /// not all type arguments are tvars; the following function is used only when
-    /// polymorphic types need to be implicitly instantiated, because there was no
-    /// explicit instantiation (via a type application), or when we want to cache a
-    /// unique instantiation and unify it with other explicit instantiations.
-    pub fn mk_targ<'cx>(
-        cx: &mut Context<'cx>,
-        typeparam: &TypeParam,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-    ) -> Type {
-        // Create a reason that is positioned at reason_op, but has a def_loc at typeparam.reason.
-        let reason = mk_targ_reason(typeparam, reason_op, reason_tapp);
-        flow_typing_tvar::mk(cx, reason)
-    }
-
     /// Abstract a type argument that is created by implicit instantiation
     /// above. Sometimes, these type arguments are involved in type expansion
     /// loops, so we abstract them to detect such loops.

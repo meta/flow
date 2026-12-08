@@ -7,7 +7,6 @@
 
 use std::rc::Rc;
 
-use flow_typing_flow_common::instantiation_utils::implicit_type_argument;
 use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
@@ -57,15 +56,6 @@ impl flow_js_utils::InstantiationHelper for FlowJs {
             &t1,
             &t2,
         )
-    }
-
-    fn mk_targ<'cx>(
-        cx: &mut Context<'cx>,
-        typeparam: &TypeParam,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-    ) -> Type {
-        implicit_type_argument::mk_targ(cx, typeparam, reason_op, reason_tapp)
     }
 }
 

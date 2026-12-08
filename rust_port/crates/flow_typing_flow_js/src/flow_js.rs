@@ -852,32 +852,6 @@ impl FlowJs {
         )
     }
 
-    pub(super) fn instantiate_poly_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        use_op: UseOp,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-        unify_bounds: Option<bool>,
-        poly_t: (ALoc, Vec1<TypeParam>, Type),
-    ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
-        let unify_bounds = unify_bounds.unwrap_or(false);
-        let (tparams_loc, xs, t) = poly_t;
-        flow_js_utils::instantiation_kit::instantiate_poly_with_env::<FlowJs>(
-            cx,
-            env,
-            trace,
-            use_op,
-            reason_op,
-            reason_tapp,
-            unify_bounds,
-            tparams_loc,
-            &xs,
-            t,
-        )
-    }
-
     pub fn instantiate_poly_call_or_new<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
