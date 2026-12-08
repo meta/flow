@@ -850,11 +850,12 @@ fn convert_call_targs<'a>(
             Implicit(implicit) => {
                 let loc = implicit.loc.dupe();
                 let reason = mk_reason(None, loc.dupe());
-                let id = flow_typing_tvar::mk_no_wrap(cx, &reason);
-                ts.push(Targ::ImplicitArg(Tvar::new(reason.dupe(), id as u32)));
-                let open_t = Type::new(TypeInner::OpenT(Tvar::new(reason, id as u32)));
+                let instantiations = TypeCollector::create();
+                let t =
+                    tvar_resolver::mk_lazy_fully_resolved_of_collector(cx, reason, &instantiations);
+                ts.push(Targ::ImplicitArg(instantiations));
                 tasts.push(Implicit(expression::CallTypeArgImplicit {
-                    loc: (loc, open_t),
+                    loc: (loc, t),
                     comments: implicit.comments.dupe(),
                 }));
             }
@@ -7291,44 +7292,26 @@ fn expression_<'a>(
                         }
                     }
                     let tuple_context = spreads_generic && in_tuple_context(cx, &loc, &reason)?;
-                    let reason_clone = reason.dupe();
-                    let t = tvar_resolver::mk_tvar_and_fully_resolve_where(
-                        cx,
-                        reason.dupe(),
-                        |cx, tout| {
-                            let reason_op = reason_clone.dupe();
-                            let element_reason = mk_reason(None, reason_op.loc().dupe());
-                            let elem_t = flow_typing_tvar::mk(cx, element_reason);
-                            let resolve_to = type_::SpreadResolve::ResolveSpreadsToArrayLiteral {
-                                literal: if as_const {
-                                    type_::ArrLiteral::NonLiteral
-                                } else {
-                                    type_::ArrLiteral::of_expression(literal)
-                                },
-                                fresh: literal,
-                                id: mk_id() as i32,
-                                kind: if as_const {
-                                    ArrayLiteralKind::Const
-                                } else if tuple_context {
-                                    ArrayLiteralKind::Tuple
-                                } else {
-                                    ArrayLiteralKind::Mutable
-                                },
-                                elem_t,
-                                tout: tout.dupe(),
-                            };
-                            flow_js_utils::flow_js_result_to_job_error(
-                                FlowJs::resolve_spread_list(
-                                    cx,
-                                    type_::unknown_use(),
-                                    &reason_op,
-                                    elem_spread_list.dupe(),
-                                    resolve_to,
-                                ),
-                            )?;
-                            Ok::<(), JobError>(())
-                        },
-                    )?;
+                    let t =
+                        flow_js_utils::flow_js_result_to_job_error(FlowJs::resolve_spread_list(
+                            cx,
+                            type_::unknown_use(),
+                            &reason,
+                            elem_spread_list.dupe(),
+                            if as_const {
+                                type_::ArrLiteral::NonLiteral
+                            } else {
+                                type_::ArrLiteral::of_expression(literal)
+                            },
+                            literal,
+                            if as_const {
+                                ArrayLiteralKind::Const
+                            } else if tuple_context {
+                                ArrayLiteralKind::Tuple
+                            } else {
+                                ArrayLiteralKind::Mutable
+                            },
+                        ))?;
                     expression::Expression::new(ExpressionInner::Array {
                         loc: (loc, t),
                         inner: (expression::Array {
@@ -16081,6 +16064,7 @@ pub fn mk_class_sig<'a>(
                             return_t: AnnotatedOrInferred::Inferred(type_::void::at(
                                 name_loc.dupe(),
                             )),
+                            returns: None,
                             effect_: type_::ReactEffectType::ArbitraryEffect,
                             ret_annot_loc: name_loc,
                             statics: None,
@@ -16736,6 +16720,7 @@ pub fn mk_class_sig<'a>(
                         fparams,
                         body: None,
                         return_t: type_::AnnotatedOrInferred::Annotated(return_t),
+                        returns: None,
                         ret_annot_loc,
                         statics: None,
                         effect_: type_::ReactEffectType::ArbitraryEffect,
@@ -18891,6 +18876,7 @@ pub fn mk_record_sig<'a>(
                             return_t: AnnotatedOrInferred::Inferred(type_::void::at(
                                 name_loc.dupe(),
                             )),
+                            returns: None,
                             effect_: type_::ReactEffectType::ArbitraryEffect,
                             ret_annot_loc: name_loc,
                             statics: None,
@@ -20239,6 +20225,7 @@ pub fn mk_func_sig<'a>(
     if let Some(id) = id {
         hook_check(cx, *effect_, id);
     }
+    let mut returns = None;
     let (return_t, return_ast, type_guard_opt) = match (return_, type_guard_incompatible) {
         (ast::function::ReturnAnnot::TypeGuard(guard_annot), Some(incompat_kind)) => {
             let guard_loc = guard_annot.guard.loc.dupe();
@@ -20323,7 +20310,15 @@ pub fn mk_func_sig<'a>(
             ) {
                 cx.mk_placeholder(ret_reason.dupe(), mixed_t::why(ret_reason.dupe()), false)
             } else {
-                flow_typing_tvar::mk(cx, ret_reason.dupe())
+                // The union of what the body returns, read once the body is checked.
+                let body_returns = TypeCollector::create();
+                let t = tvar_resolver::mk_lazy_fully_resolved_of_collector(
+                    cx,
+                    ret_reason.dupe(),
+                    &body_returns,
+                );
+                returns = Some(body_returns);
+                t
             };
             let type_guard_opt = flow_typing_utils::type_guard::infer_type_guard(
                 cx,
@@ -20510,6 +20505,7 @@ pub fn mk_func_sig<'a>(
         fparams: fparams.clone(),
         body: Some(body.clone()),
         return_t,
+        returns,
         ret_annot_loc: ret_loc.dupe(),
         statics: Some(statics_t),
         effect_: effect,

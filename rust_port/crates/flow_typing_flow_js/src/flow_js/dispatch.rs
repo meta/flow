@@ -4707,16 +4707,10 @@ fn __flow_impl<'cx>(
                 // carry an id around to break the infinite recursion that constant
                 // constant folding can trigger
                 SpreadResolve::ResolveSpreadsToTupleType {
-                    id: cfe_id,
-                    elem_t: cfe_elem_t,
-                    tout,
-                    ..
+                    id: cfe_id, tout, ..
                 }
                 | SpreadResolve::ResolveSpreadsToArrayLiteral {
-                    id: cfe_id,
-                    elem_t: cfe_elem_t,
-                    tout,
-                    ..
+                    id: cfe_id, tout, ..
                 } => {
                     // You might come across code like
                     //
@@ -4795,7 +4789,6 @@ fn __flow_impl<'cx>(
                                                                 .dupe(),
                                                             rrt_resolve_to:
                                                                 SpreadResolve::ResolveSpreadsToArray {
-                                                                    elem_t: cfe_elem_t.dupe(),
                                                                     tout: tout.dupe(),
                                                                     literal,
                                                                     fresh,

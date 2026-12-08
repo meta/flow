@@ -417,21 +417,15 @@ pub fn resolved_t_abortable<'cx>(
     if resolver.aborted { None } else { Some(t) }
 }
 
-/// A tvar born resolved to the types that `collector` collected, as
-/// `mk_tvar_and_fully_resolve_where` resolves a tvar to its lower bounds.
-pub fn mk_fully_resolved_of_collector<'cx>(
+/// A tvar born resolved to `ts`, as `mk_tvar_and_fully_resolve_where` resolves a tvar to its
+/// lower bounds.
+pub fn mk_fully_resolved_of_types<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
-    collector: &TypeCollector,
+    ts: Vec<Type>,
 ) -> Type {
     let mut lowers = Vec::new();
-    flow_js_utils::collect_lowers(
-        true,
-        cx,
-        &mut BTreeSet::new(),
-        &mut lowers,
-        collector.collect_to_vec(),
-    );
+    flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, ts);
     let lowers: BTreeSet<Type> = lowers.into_iter().collect();
     let t = type_util::union_of_ts_opt(
         reason.dupe(),
@@ -453,6 +447,29 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     } else {
         flow_typing_tvar::mk_fully_resolved(cx, reason, t)
     }
+}
+
+/// A tvar born resolved to the types that `collector` collected, as
+/// `mk_tvar_and_fully_resolve_where` resolves a tvar to its lower bounds.
+pub fn mk_fully_resolved_of_collector<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    collector: &TypeCollector,
+) -> Type {
+    mk_fully_resolved_of_types(cx, reason, collector.collect_to_vec())
+}
+
+/// A tvar resolved as `mk_fully_resolved_of_collector` resolves it once it is first read, to what
+/// `collector` collected by then.
+pub fn mk_lazy_fully_resolved_of_collector<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    collector: &TypeCollector,
+) -> Type {
+    let collector = collector.dupe();
+    flow_typing_tvar::mk_fully_resolved_lazy(cx, reason.dupe(), false, move |cx| {
+        Ok(mk_fully_resolved_of_collector(cx, reason, &collector))
+    })
 }
 
 /// Runs `f` with a collector and makes a tvar born resolved to what it

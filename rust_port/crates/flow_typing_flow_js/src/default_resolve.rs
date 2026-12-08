@@ -173,17 +173,19 @@ pub fn default_resolve_touts<C>(
             react::Tool::GetConfig { tout } => resolve(cx, tout.dupe()),
         }
     };
-    let resolve_spread_resolve = |cx: &mut C,
-                                  resolve_tool: &SpreadResolve|
-     -> Result<(), FlowJsException> {
-        match resolve_tool {
-            SpreadResolve::ResolveSpreadsToTupleType { tout, .. } => resolve(cx, tout.dupe()),
-            SpreadResolve::ResolveSpreadsToArrayLiteral { tout, .. } => resolve(cx, tout.dupe()),
-            SpreadResolve::ResolveSpreadsToArray { tout: t, .. } => resolve(cx, t.dupe()),
-            SpreadResolve::ResolveSpreadsToMultiflowCallFull(..) => Ok(()),
-            SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => Ok(()),
-        }
-    };
+    let resolve_spread_resolve =
+        |_cx: &mut C, resolve_tool: &SpreadResolve| -> Result<(), FlowJsException> {
+            match resolve_tool {
+                SpreadResolve::ResolveSpreadsToTupleType { tout, .. }
+                | SpreadResolve::ResolveSpreadsToArrayLiteral { tout, .. }
+                | SpreadResolve::ResolveSpreadsToArray { tout, .. } => {
+                    tout.add(any.dupe());
+                    Ok(())
+                }
+                SpreadResolve::ResolveSpreadsToMultiflowCallFull(..) => Ok(()),
+                SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => Ok(()),
+            }
+        };
     let resolve_cont = |cx: &mut C, cont: &Cont<Cx>| -> Result<(), FlowJsException> {
         match cont {
             Cont::Upper(use_) => {

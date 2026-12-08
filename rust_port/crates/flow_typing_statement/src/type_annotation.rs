@@ -6636,6 +6636,7 @@ fn mk_method_func_sig<'a>(
         fparams,
         body: None,
         return_t: type_::AnnotatedOrInferred::Annotated(return_t),
+        returns: None,
         ret_annot_loc,
         statics: None,
         effect_: effect_flag,

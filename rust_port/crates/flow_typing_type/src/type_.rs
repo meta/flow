@@ -5970,9 +5970,9 @@ pub struct MethodCallType {
 
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Targ {
-    /// This tvar gets lower bounds from the instantiations of _. It is used to power type-services
-    /// like type-at-pos and should not be used for type checking
-    ImplicitArg(Tvar),
+    /// This collects the instantiations of _. Their union is used to power type-services like
+    /// type-at-pos and should not be used for type checking
+    ImplicitArg(type_collector::TypeCollector),
     ExplicitArg(Type),
 }
 
@@ -7470,9 +7470,8 @@ pub enum ResolvedParam {
 pub enum SpreadResolve {
     ResolveSpreadsToTupleType {
         id: i32,
-        elem_t: Type,
         inexact: bool,
-        tout: Type,
+        tout: type_collector::TypeCollector,
         strictness_kind: TypeStrictnessKind,
     },
     /// Once we've finished resolving spreads, try to construct an array with known element types
@@ -7481,13 +7480,11 @@ pub enum SpreadResolve {
         kind: ArrayLiteralKind,
         literal: ArrLiteral,
         fresh: bool,
-        elem_t: Type,
-        tout: Type,
+        tout: type_collector::TypeCollector,
     },
     /// Once we've finished resolving spreads, try to construct a non-tuple array
     ResolveSpreadsToArray {
-        elem_t: Type,
-        tout: Type,
+        tout: type_collector::TypeCollector,
         literal: ArrLiteral,
         fresh: bool,
     },
@@ -14232,7 +14229,7 @@ mod tests {
         assert_eq!(size_of::<super::Destructor>(), 24);
         assert_eq!(size_of::<super::UnresolvedParam>(), 16);
         assert_eq!(size_of::<super::ResolvedParam>(), 16);
-        assert_eq!(size_of::<super::SpreadResolve>(), 24);
+        assert_eq!(size_of::<super::SpreadResolve>(), 16);
         assert_eq!(size_of::<super::LookupKind>(), 16);
         assert_eq!(size_of::<super::ElemAction>(), 24);
         assert_eq!(size_of::<super::SpeculationHintState>(), 16);

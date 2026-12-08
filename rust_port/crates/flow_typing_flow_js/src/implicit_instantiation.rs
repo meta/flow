@@ -842,7 +842,7 @@ fn check_instantiation<'cx>(
                     inferred[i].dupe()
                 }
                 Some(Some(Targ::ExplicitArg(t))) => t.dupe(),
-                // The solve flows its solution into the tvar of `_`.
+                // The solve adds its solution to the collector of `_`.
                 None | Some(Some(Targ::ImplicitArg(_))) => inferred[i].dupe(),
             };
             targs.push(targ);

@@ -9464,18 +9464,10 @@ fn solve_targs_in_snapshot<'cx>(
     let (result, _) = result?;
     // A `_` among the explicit type arguments gets the inferred type, as in the flow-based solve.
     for (tparam, targ) in tparams.iter().zip(explicit.into_iter().flatten()) {
-        if let Targ::ImplicitArg(tvar) = targ
+        if let Targ::ImplicitArg(instantiations) = targ
             && let Some(solved) = result.0.get(&tparam.name)
         {
-            FlowJs::flow_with_env(
-                cx,
-                env,
-                &solved.inferred,
-                &UseT::new(UseTInner::UseT(
-                    use_op.dupe(),
-                    Type::new(TypeInner::OpenT(tvar.dupe())),
-                )),
-            )?;
+            instantiations.add(solved.inferred.dupe());
         }
     }
     for (name, targ) in result.0.iter() {

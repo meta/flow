@@ -1006,10 +1006,7 @@ fn merge_actually_refined_refining_locs(
     }
 }
 
-/// Computes the phi type for a node given all its lower bounds
-/// Currently, this just produces a new type variable with the types of
-/// all the incoming writes as lower bounds. In the future, however, we
-/// may want to compute a more specific least upper bound for these writes.
+/// Computes the phi type for a node from all its incoming writes: the union of the write types.
 fn phi<'cx>(
     cx: &mut Context<'cx>,
     reason: Reason,
@@ -1018,7 +1015,7 @@ fn phi<'cx>(
     match states.len() {
         1 => Ok(states.into_iter().next().unwrap()),
         _ => {
-            let tvar = flow_typing_tvar::mk(cx, reason.dupe());
+            let mut writes = Vec::with_capacity(states.len());
             let mut actually_refined_refining_locs_ref: Option<FlowOrdSet<ALoc>> = None;
             let mut errors = Vec::new();
             for state in states {
@@ -1027,16 +1024,15 @@ fn phi<'cx>(
                     errors: state_errors,
                     actually_refined_refining_locs,
                 } = state;
-                flow_js::flow_t_non_speculating(cx, (&t, &tvar))?;
+                writes.push(t);
                 actually_refined_refining_locs_ref = merge_actually_refined_refining_locs((
                     actually_refined_refining_locs_ref,
                     actually_refined_refining_locs,
                 ));
                 errors.extend(state_errors);
             }
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tvar);
             Ok(PossiblyRefinedWriteState {
-                t: tvar,
+                t: tvar_resolver::mk_fully_resolved_of_types(cx, reason, writes),
                 errors,
                 actually_refined_refining_locs: actually_refined_refining_locs_ref,
             })

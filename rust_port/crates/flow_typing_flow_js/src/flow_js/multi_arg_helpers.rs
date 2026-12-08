@@ -359,59 +359,32 @@ fn multiflow_args<'cx>(
                     }
                 };
             {
-                let use_op = use_op.dupe();
-                flow_typing_tvar::mk_where(cx, reason_op.dupe(), |cx, tout| {
-                    let element_reason = reason_op.dupe().replace_desc(None);
-                    let elem_t = flow_typing_tvar::mk(cx, element_reason);
-                    let resolve_to = SpreadResolve::ResolveSpreadsToArrayLiteral {
-                        literal: ArrLiteral::Literal,
-                        fresh: true,
-                        kind: ArrayLiteralKind::RestArguments,
-                        id: flow_common::reason::mk_id() as i32,
-                        elem_t,
-                        tout: tout.dupe(),
-                    };
-                    resolve_spread_list(
-                        cx,
-                        env,
-                        use_op.dupe(),
-                        reason_op,
-                        elems.dupe(),
-                        resolve_to,
-                    )?;
-                    let use_op = VirtualUseOp::frame(
-                        VirtualFrameUseOp::FunRestParam {
-                            lower: reason_of_t(tout).dupe(),
-                            upper: reason_of_t(rest_param_t).dupe(),
-                        },
-                        use_op.dupe(),
-                    );
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            tout,
-                            &UseT::new(UseTInner::UseT(use_op, rest_param_t.dupe())),
-                        ),
-                    )?;
-                    if !flow_js_utils::tvar_visitors::has_placeholders(cx, rest_param_t)
-                        && elems.iter().all(|arg| {
-                            let t = match arg {
-                                UnresolvedParam::UnresolvedArg(
-                                    deref!(UnresolvedArgData(element, _,)),
-                                ) => &element.t,
-                                UnresolvedParam::UnresolvedSpreadArg(t) => t,
-                            };
-                            !flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(
-                                cx, t,
-                            )
-                        })
-                    {
-                        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tout);
-                    }
-                    Ok::<(), FlowJsException>(())
-                })?;
+                let tout = resolve_spread_list(
+                    cx,
+                    env,
+                    use_op.dupe(),
+                    reason_op,
+                    elems.dupe(),
+                    ArrLiteral::Literal,
+                    true,
+                    ArrayLiteralKind::RestArguments,
+                )?;
+                let use_op = VirtualUseOp::frame(
+                    VirtualFrameUseOp::FunRestParam {
+                        lower: reason_of_t(&tout).dupe(),
+                        upper: reason_of_t(rest_param_t).dupe(),
+                    },
+                    use_op.dupe(),
+                );
+                rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        &tout,
+                        &UseT::new(UseTInner::UseT(use_op, rest_param_t.dupe())),
+                    ),
+                )?;
             }
             Ok(Vec::from(unused_parlist))
         }
@@ -458,14 +431,87 @@ pub(super) fn resolve_call_list<'cx>(
     )
 }
 
+fn merge_spread_array_elems<'cx>(cx: &mut Context<'cx>, reason_op: &Reason, types: &mut [Type]) {
+    let elem_ts: Vec<Type> = types
+        .iter()
+        .filter_map(|t| match t.deref() {
+            TypeInner::DefT(_, deref!(DefTInner::ArrT(deref!(ArrType::ArrayAT(d))))) => {
+                Some(d.elem_t.dupe())
+            }
+            TypeInner::GenericT(deref!(GenericTData { bound, .. })) => match bound.deref() {
+                TypeInner::DefT(_, deref!(DefTInner::ArrT(deref!(ArrType::ArrayAT(d))))) => {
+                    Some(d.elem_t.dupe())
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    if elem_ts.len() < 2 {
+        return;
+    }
+    let mut lowers = Vec::new();
+    flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, elem_ts);
+    let mut tset = type_util::type_ex_set::empty();
+    for t in lowers {
+        if let TypeInner::UnionT(_, rep) = t.deref() {
+            for m in rep.members_iter() {
+                type_util::type_ex_set::add(m.dupe(), &mut tset);
+            }
+        } else {
+            type_util::type_ex_set::add(t, &mut tset);
+        }
+    }
+    let elem_t = tvar_resolver::mk_fully_resolved_of_types(
+        cx,
+        reason_op.dupe().replace_desc(None),
+        tset.into_iter().map(|type_ex| type_ex.0).collect(),
+    );
+    let replace_array = |r: &Reason, d: &ArrayATData| {
+        let mut data = d.clone();
+        data.elem_t = elem_t.dupe();
+        Type::new(TypeInner::DefT(
+            r.dupe(),
+            DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(data))))),
+        ))
+    };
+    for t in types.iter_mut() {
+        match t.deref() {
+            TypeInner::DefT(r, deref!(DefTInner::ArrT(deref!(ArrType::ArrayAT(d))))) => {
+                *t = replace_array(r, d);
+            }
+            TypeInner::GenericT(g) => {
+                if let TypeInner::DefT(r, deref!(DefTInner::ArrT(deref!(ArrType::ArrayAT(d))))) =
+                    g.bound.deref()
+                {
+                    let mut g = (**g).clone();
+                    g.bound = replace_array(r, d);
+                    *t = Type::new(TypeInner::GenericT(Box::new(g)));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub(super) fn resolve_spread_list<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: UseOp,
     reason_op: &Reason,
     list: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
-    resolve_to: SpreadResolve,
-) -> Result<(), FlowJsException> {
+    literal: ArrLiteral,
+    fresh: bool,
+    kind: ArrayLiteralKind,
+) -> Result<Type, FlowJsException> {
+    let tout = TypeCollector::create();
+    let resolve_to = SpreadResolve::ResolveSpreadsToArrayLiteral {
+        id: flow_common::reason::mk_id() as i32,
+        kind,
+        literal,
+        fresh,
+        tout: tout.dupe(),
+    };
     resolve_spread_list_rec(
         cx,
         env,
@@ -475,7 +521,14 @@ pub(super) fn resolve_spread_list<'cx>(
         flow_data_structure_wrapper::list::FlowOcamlList::new(),
         list,
         resolve_to,
-    )
+    )?;
+    let mut types = tout.collect_to_vec();
+    merge_spread_array_elems(cx, reason_op, &mut types);
+    Ok(tvar_resolver::mk_fully_resolved_of_types(
+        cx,
+        reason_op.dupe(),
+        types,
+    ))
 }
 
 pub(super) fn resolve_spread_list_rec<'cx>(
@@ -1228,8 +1281,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         reason_op: &Reason,
         resolve_to: SpreadArrayResolveTo,
         resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
-        elem_t: &Type,
-        tout: &Type,
+        tout: &TypeCollector,
     ) -> Result<(), FlowJsException> {
         let (literal, fresh) = match resolve_to {
             SpreadArrayResolveTo::ResolveToArrayLiteral { literal, fresh, .. }
@@ -1568,58 +1620,25 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 );
                 let generic = array_spread::to_option(&generic);
 
-                // composite elem type is an upper bound of all element types
-                /*
-                   Should the element type of the array be the union of its element types?
-
-                   No. Instead of using a union, we use an unresolved tvar to
-                   represent the least upper bound of each element type. Effectively,
-                   this keeps the element type "open," at least locally.[*]
-
-                   Using a union pins down the element type prematurely, and moreover,
-                   might lead to speculative matching when setting elements or caling
-                   contravariant methods (`push`, `concat`, etc.) on the array.
-
-                   In any case, using a union doesn't quite work as intended today
-                   when the element types themselves could be unresolved tvars. For
-                   example, the following code would work even with unions:
-
-                   declare var o: { x: number; }
-                   var a = ["hey", o.x]; // no error, but is an error if 42 replaces o.x
-                   declare var i: number;
-                   a[i] = false;
-
-                   [*] Eventually, the element type does get pinned down to a union
-                   when the type of the expression is resolved. In the future we might
-                   have to do that pinning more carefully, and using an unresolved
-                   tvar instead of a union here doesn't conflict with those plans.
-                */
-                if inexact_spread {
-                    let reason_mixed = reason_op.dupe().replace_desc(None);
-                    let t = mixed_t::make_with_source(
-                        reason_mixed,
-                        flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
-                    );
-                    helpers::flow(
-                        cx,
-                        env,
-                        (
-                            &t,
-                            &UseT::new(UseTInner::UseT(use_op.dupe(), elem_t.dupe())),
-                        ),
-                    )?;
-                } else {
-                    for type_ex in tset.iter() {
-                        helpers::flow(
-                            cx,
-                            env,
-                            (
-                                &type_ex.0,
-                                &UseT::new(UseTInner::UseT(use_op.dupe(), elem_t.dupe())),
-                            ),
-                        )?;
-                    }
-                }
+                // The general element type of the array is the union of the types of its elements.
+                let elem_t = {
+                    let elems = if inexact_spread {
+                        vec![mixed_t::make_with_source(
+                            reason_op.dupe().replace_desc(None),
+                            flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
+                        )]
+                    } else {
+                        tset.iter().map(|type_ex| type_ex.0.dupe()).collect()
+                    };
+                    let reason = match resolve_to {
+                        SpreadArrayResolveTo::ResolveToTupleType { .. } => reason_op.dupe(),
+                        SpreadArrayResolveTo::ResolveToArrayLiteral { .. }
+                        | SpreadArrayResolveTo::ResolveToArray { .. } => {
+                            reason_op.dupe().replace_desc(None)
+                        }
+                    };
+                    tvar_resolver::mk_fully_resolved_of_types(cx, reason, elems)
+                };
 
                 let create_tuple_type = |cx: &mut Context<'cx>,
                                          inexact: bool,
@@ -1819,7 +1838,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             }
             _ => result,
         };
-        flow_opt_t(cx, env, use_op, trace, (&result, tout))
+        tout.add(result);
+        Ok(())
     }
 
     // If there are no spread elements or if all the spread elements resolved to
@@ -1830,8 +1850,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
     // might flow to any remaining parameter.
     fn flatten_call_arg<'cx>(
         cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        use_op: UseOp,
         r: &Reason,
         resolved: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
     ) -> Result<
@@ -2083,31 +2101,8 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             let arrtype = match last_inexact_tuple {
                 Some(arrtype) => arrtype,
                 None => {
-                    let elem_t = flow_typing_tvar::mk_where(cx, r.dupe(), |cx, tvar| {
-                        for type_ex in tset.iter() {
-                            helpers::flow(
-                                cx,
-                                env,
-                                (
-                                    &type_ex.0,
-                                    &UseT::new(UseTInner::UseT(use_op.dupe(), tvar.dupe())),
-                                ),
-                            )?;
-                        }
-                        if tset.iter().all(|type_ex| {
-                            !flow_js_utils::tvar_visitors::has_unresolved_tvars_or_placeholders(
-                                cx, &type_ex.0,
-                            )
-                        }) {
-                            tvar_resolver::resolve(
-                                cx,
-                                tvar_resolver::default_no_lowers,
-                                true,
-                                tvar,
-                            );
-                        }
-                        Ok::<(), FlowJsException>(())
-                    })?;
+                    let elems = tset.iter().map(|type_ex| type_ex.0.dupe()).collect();
+                    let elem_t = tvar_resolver::mk_fully_resolved_of_types(cx, r.dupe(), elems);
                     ArrType::ArrayAT(Box::new(ArrayATData {
                         elem_t,
                         tuple_view: None,
@@ -2167,7 +2162,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 .skip(parlist.len())
                 .map(as_variadic)
                 .collect();
-            let (args, _) = flatten_call_arg(cx, env, use_op.dupe(), reason_op, fixed)?;
+            let (args, _) = flatten_call_arg(cx, reason_op, fixed)?;
             multiflow_full(
                 cx,
                 env,
@@ -2208,7 +2203,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 ),
             );
         }
-        let (args, spread_arg) = flatten_call_arg(cx, env, use_op.dupe(), reason_op, resolved)?;
+        let (args, spread_arg) = flatten_call_arg(cx, reason_op, resolved)?;
         multiflow_full(
             cx,
             env,
@@ -2229,7 +2224,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         SpreadResolve::ResolveSpreadsToTupleType {
             id: _,
             inexact,
-            elem_t,
             tout,
             strictness_kind,
         } => finish_array(
@@ -2243,7 +2237,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 strictness_kind,
             },
             &resolved,
-            &elem_t,
             &tout,
         ),
         SpreadResolve::ResolveSpreadsToArrayLiteral {
@@ -2251,7 +2244,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             kind,
             literal,
             fresh,
-            elem_t,
             tout,
         } => finish_array(
             cx,
@@ -2265,11 +2257,9 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 fresh,
             },
             &resolved,
-            &elem_t,
             &tout,
         ),
         SpreadResolve::ResolveSpreadsToArray {
-            elem_t,
             tout,
             literal,
             fresh,
@@ -2281,7 +2271,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             reason_op,
             SpreadArrayResolveTo::ResolveToArray { literal, fresh },
             &resolved,
-            &elem_t,
             &tout,
         ),
         SpreadResolve::ResolveSpreadsToMultiflowCallFull(_, ft) => {

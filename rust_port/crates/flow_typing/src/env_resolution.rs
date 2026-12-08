@@ -656,30 +656,15 @@ fn resolve_hint<'cx>(
                         }
                     })
                     .collect::<Result<_, JobError>>()?;
-                flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where(
+                flow_js_exception_to_job_error(flow_js::FlowJs::resolve_spread_list(
                     cx,
-                    array_reason.dupe(),
-                    |cx, tout| {
-                        let reason_op = array_reason.dupe();
-                        let element_reason = reason_op.dupe().replace_desc(None);
-                        let elem_t = flow_typing_tvar::mk(cx, element_reason);
-                        flow_js_exception_to_job_error(flow_js::FlowJs::resolve_spread_list(
-                            cx,
-                            type_::unknown_use(),
-                            &reason_op,
-                            elem_spread_list,
-                            type_::SpreadResolve::ResolveSpreadsToArrayLiteral {
-                                literal: ArrLiteral::NonLiteral,
-                                fresh: false,
-                                id: reason::mk_id() as i32,
-                                kind: type_::ArrayLiteralKind::Mutable,
-                                elem_t,
-                                tout: tout.dupe(),
-                            },
-                        ))?;
-                        Ok::<(), JobError>(())
-                    },
-                )?
+                    type_::unknown_use(),
+                    &array_reason,
+                    elem_spread_list,
+                    ArrLiteral::NonLiteral,
+                    false,
+                    type_::ArrayLiteralKind::Mutable,
+                ))?
             }
             HintNode::ComposedObjectPatternHint(hint_loc, properties) => {
                 let acc = properties.into_iter().try_fold(
@@ -1569,32 +1554,15 @@ fn resolve_binding<'cx>(
                             })
                             .collect::<Result<_, _>>()?;
                         let arr_reason = reason::mk_reason(None, loc.dupe());
-                        flow_typing_flow_js::tvar_resolver::mk_tvar_and_fully_resolve_where(
+                        flow_js_exception_to_job_error(flow_js::FlowJs::resolve_spread_list(
                             cx,
-                            arr_reason.dupe(),
-                            |cx, tout| {
-                                let reason_op = arr_reason.dupe();
-                                let element_reason = reason_op.dupe();
-                                let elem_t = flow_typing_tvar::mk(cx, element_reason);
-                                flow_js_exception_to_job_error(
-                                    flow_js::FlowJs::resolve_spread_list(
-                                        cx,
-                                        type_::unknown_use(),
-                                        &reason_op,
-                                        elem_spread_list,
-                                        type_::SpreadResolve::ResolveSpreadsToArrayLiteral {
-                                            literal: ArrLiteral::Expression,
-                                            fresh: false,
-                                            id: reason::mk_id() as i32,
-                                            kind: type_::ArrayLiteralKind::Mutable,
-                                            elem_t,
-                                            tout: tout.dupe(),
-                                        },
-                                    ),
-                                )?;
-                                Ok::<(), JobError>(())
-                            },
-                        )?
+                            type_::unknown_use(),
+                            &arr_reason,
+                            elem_spread_list,
+                            ArrLiteral::Expression,
+                            false,
+                            type_::ArrayLiteralKind::Mutable,
+                        ))?
                     }
                     ast::expression::ExpressionInner::Assignment { .. }
                     | ast::expression::ExpressionInner::Binary { .. }
@@ -1907,20 +1875,11 @@ fn resolve_binding<'cx>(
                         )
                     })
                     .collect();
-                let elem_t = flow_typing_tvar::mk_where(
+                let elem_t = flow_typing_flow_js::tvar_resolver::mk_fully_resolved_of_types(
                     cx,
                     reason::mk_reason(None, loc.dupe()),
-                    |cx, tvar| -> Result<(), JobError> {
-                        for t in &ts {
-                            let use_t = UseT::new(type_::UseTInner::UseT(
-                                type_::unknown_use(),
-                                tvar.dupe(),
-                            ));
-                            flow_js::flow_non_speculating(cx, (t, &use_t))?
-                        }
-                        Ok(())
-                    },
-                )?;
+                    ts,
+                );
                 (elem_t, None, reason.dupe())
             } else {
                 let elem_t = type_::empty_t::make(reason::mk_reason(None, loc.dupe()));

@@ -1021,15 +1021,19 @@ impl FlowJs {
         use_op: UseOp,
         reason_op: &Reason,
         unresolved_params: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
-        spread_resolve: SpreadResolve,
-    ) -> Result<(), FlowJsException> {
+        literal: ArrLiteral,
+        fresh: bool,
+        kind: flow_typing_type::type_::ArrayLiteralKind,
+    ) -> Result<Type, FlowJsException> {
         multi_arg_helpers::resolve_spread_list(
             cx,
             env,
             use_op,
             reason_op,
             unresolved_params,
-            spread_resolve,
+            literal,
+            fresh,
+            kind,
         )
     }
 
@@ -1575,15 +1579,19 @@ impl FlowJs {
         use_op: UseOp,
         reason_op: &Reason,
         unresolved_params: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
-        spread_resolve: SpreadResolve,
-    ) -> Result<(), FlowJsException> {
+        literal: ArrLiteral,
+        fresh: bool,
+        kind: flow_typing_type::type_::ArrayLiteralKind,
+    ) -> Result<Type, FlowJsException> {
         Self::resolve_spread_list_with_env(
             cx,
             &FlowJsEnv::entry(),
             use_op,
             reason_op,
             unresolved_params,
-            spread_resolve,
+            literal,
+            fresh,
+            kind,
         )
     }
 

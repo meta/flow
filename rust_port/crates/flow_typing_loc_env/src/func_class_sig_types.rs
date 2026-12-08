@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::error_ref::FunctionReferenceKind;
@@ -33,6 +34,7 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::TypeParams;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use vec1::Vec1;
 
 use crate::func_stmt_config_types;
@@ -157,6 +159,8 @@ pub mod func {
         pub fparams: param::Param<C>,
         pub body: Option<FunctionBody<ALoc, ALoc>>,
         pub return_t: AnnotatedOrInferred,
+        /// What the body returns, when the return type is inferred as the union of it.
+        pub returns: Option<TypeCollector>,
         pub effect_: ReactEffectType,
         pub ret_annot_loc: ALoc,
         pub statics: Option<Type>,
@@ -176,6 +180,7 @@ pub mod func {
                 fparams: self.fparams.clone(),
                 body: self.body.clone(),
                 return_t: self.return_t.clone(),
+                returns: self.returns.dupe(),
                 effect_: self.effect_.clone(),
                 ret_annot_loc: self.ret_annot_loc.clone(),
                 statics: self.statics.clone(),

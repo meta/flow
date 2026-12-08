@@ -27,7 +27,6 @@ use flow_parser::polymorphic_ast_mapper;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message;
 use flow_typing_flow_common::flow_js_utils;
-use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::implicit_instantiation;
@@ -52,6 +51,29 @@ use flow_utils_concurrency::job_error::JobError;
 use crate::func_params;
 use crate::statement;
 
+/// Adds `t` to `collector`, or flows it into `tout` when there is no collector.
+fn add_or_flow<'cx>(
+    cx: &mut Context<'cx>,
+    collector: Option<&TypeCollector>,
+    t: Type,
+    use_op: UseOp,
+    tout: &Type,
+) -> Result<(), JobError> {
+    match collector {
+        Some(collector) => {
+            collector.add(t);
+            Ok(())
+        }
+        None => flow_js::flow_non_speculating(
+            cx,
+            (
+                &t,
+                &type_::UseT::new(type_::UseTInner::UseT(use_op, tout.dupe())),
+            ),
+        ),
+    }
+}
+
 struct FuncScopeVisitor<'a, 'cx, 'b> {
     cx: &'a mut Context<'cx>,
     has_return_annot: bool,
@@ -59,6 +81,11 @@ struct FuncScopeVisitor<'a, 'cx, 'b> {
     return_t: &'b Type,
     yield_t: &'b Type,
     next_t: &'b Type,
+    /// What the body returns, when the return type is inferred as the union of it.
+    returns: Option<&'b TypeCollector>,
+    /// What the body of a generator yields and returns, when its type arguments are inferred as
+    /// the unions of them.
+    generator_targs: Option<&'b (TypeCollector, TypeCollector)>,
     body_loc: ALoc,
     kind: &'b Kind,
     exhaust: &'b Option<(RefCell<Vec<Type>>, Vec<ALoc>, (Type, UseOp))>,
@@ -132,13 +159,8 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
                 )),
             },
         });
-        flow_js::flow_non_speculating(
-            self.cx,
-            (
-                t,
-                &type_::UseT::new(type_::UseTInner::UseT(use_op, self.yield_t.dupe())),
-            ),
-        )?;
+        let yields = self.generator_targs.map(|(yields, _)| yields);
+        add_or_flow(self.cx, yields, t.dupe(), use_op, self.yield_t)?;
         self.no_yield = false;
         ast_visitor::yield_default(self, loc, yield_expr)
     }
@@ -174,25 +196,18 @@ impl FuncScopeVisitor<'_, '_, '_> {
             if self.no_return && self.has_throw {
                 let reason = reason::mk_reason(None, self.body_loc.dupe());
                 let t = type_::empty_t::make(reason);
-                flow_js::flow_non_speculating(
+                add_or_flow(
                     self.cx,
-                    (
-                        &t,
-                        &type_::UseT::new(type_::UseTInner::UseT(
-                            type_::unknown_use(),
-                            self.return_t.dupe(),
-                        )),
-                    ),
+                    self.returns,
+                    t,
+                    type_::unknown_use(),
+                    self.return_t,
                 )?;
             }
             if self.no_yield {
-                flow_js::flow_t_non_speculating(
-                    self.cx,
-                    (
-                        &type_::void::make(reason::mk_reason(None, self.body_loc.dupe())),
-                        self.yield_t,
-                    ),
-                )?;
+                let t = type_::void::make(reason::mk_reason(None, self.body_loc.dupe()));
+                let yields = self.generator_targs.map(|(yields, _)| yields);
+                add_or_flow(self.cx, yields, t, type_::unknown_use(), self.yield_t)?;
             }
         }
         Ok(())
@@ -211,6 +226,9 @@ impl FuncScopeVisitor<'_, '_, '_> {
         } else {
             argument_t
         };
+        if let Some((_, returns)) = self.generator_targs {
+            returns.add(t.dupe());
+        }
         let t = match self.kind {
             Kind::Async => {
                 // Convert the return expression's type T to Promise<T>. If the
@@ -277,13 +295,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
             self.cx
                 .add_missing_local_annot_lower_bound(self.ret_annot_loc.dupe(), t.dupe());
         }
-        flow_js::flow_non_speculating(
-            self.cx,
-            (
-                &t,
-                &type_::UseT::new(type_::UseTInner::UseT(use_op, self.return_t.dupe())),
-            ),
-        )?;
+        add_or_flow(self.cx, self.returns, t, use_op, self.return_t)?;
         self.no_return = false;
         Ok(())
     }
@@ -302,6 +314,7 @@ pub fn default_constructor<C: ConfigTypes>(reason: Reason) -> Func<C> {
         fparams: func_params::empty(Rc::new(|_, _, _| None)),
         body: None,
         return_t: AnnotatedOrInferred::Annotated(type_::void::why(reason.dupe())),
+        returns: None,
         effect_: type_::ReactEffectType::ArbitraryEffect,
         ret_annot_loc: reason.loc().dupe(),
         statics: None,
@@ -330,6 +343,7 @@ pub fn field_initializer<C: ConfigTypes>(
         fparams: func_params::empty(Rc::new(|_, _, _| None)),
         body: None,
         return_t: return_annot_or_inferred,
+        returns: None,
         effect_: type_::ReactEffectType::ArbitraryEffect,
         ret_annot_loc: annot_loc,
         statics: None,
@@ -508,6 +522,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
         body,
         ret_annot_loc,
         return_t,
+        returns,
         ts_void_end,
         ..
     } = x;
@@ -544,7 +559,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     )?;
 
     // What the function returns at its end: its generator's return type, or its return type.
-    let (yield_t, next_t, end_t) = match kind {
+    let (yield_t, next_t, end_t, generator_targs) = match kind {
         Kind::Generator { return_loc } | Kind::AsyncGenerator { return_loc } => {
             let async_ = matches!(kind, Kind::AsyncGenerator { .. });
             // A generator without a return annotation takes the `TNext` inferred from its body.
@@ -555,19 +570,32 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     reason::mk_reason(None, return_loc.dupe()),
                 )
             };
-            let (yield_t, next_t, return_targ) = match return_t {
+            let (yield_t, next_t, return_targ, generator_targs) = match return_t {
                 AnnotatedOrInferred::Annotated(t) => {
-                    annotated_generator_targs(cx, &reason, async_, t)?
+                    let (yield_t, next_t, return_targ) =
+                        annotated_generator_targs(cx, &reason, async_, t)?;
+                    (yield_t, next_t, return_targ, None)
                 }
                 AnnotatedOrInferred::Hinted(t) => {
                     let (yield_t, _, return_targ) =
                         annotated_generator_targs(cx, &reason, async_, t)?;
-                    (yield_t, inferred_next(cx), return_targ)
+                    (yield_t, inferred_next(cx), return_targ, None)
                 }
                 AnnotatedOrInferred::Inferred(_) => {
-                    let yield_t = flow_typing_tvar::mk(cx, reason.dupe().replace_desc(None));
-                    let return_targ = flow_typing_tvar::mk(cx, reason.dupe());
-                    (yield_t, inferred_next(cx), return_targ)
+                    // The unions of what the body yields and returns, read once the body is
+                    // checked.
+                    let targs = (TypeCollector::create(), TypeCollector::create());
+                    let yield_t = tvar_resolver::mk_lazy_fully_resolved_of_collector(
+                        cx,
+                        reason.dupe().replace_desc(None),
+                        &targs.0,
+                    );
+                    let return_targ = tvar_resolver::mk_lazy_fully_resolved_of_collector(
+                        cx,
+                        reason.dupe(),
+                        &targs.1,
+                    );
+                    (yield_t, inferred_next(cx), return_targ, Some(targs))
                 }
             };
             let (iterable, generator) = match kind {
@@ -575,7 +603,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 Kind::AsyncGenerator { .. } => ("AsyncIterable", "AsyncGenerator"),
                 _ => unreachable!("Bad kind"),
             };
-            {
+            // The type arguments of an inferred return type are what the body yields and returns.
+            if generator_targs.is_none() {
                 let t = flow_js::FlowJs::get_builtin_typeapp(
                     cx,
                     &reason,
@@ -610,17 +639,16 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         .dupe(),
                     t,
                 )?;
-                flow_js::flow_t_non_speculating(
-                    cx,
-                    (&t, type_util::type_t_of_annotated_or_inferred(return_t)),
-                )?;
+                let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
+                add_or_flow(cx, returns.as_ref(), t, type_::unknown_use(), return_t)?;
             }
-            (yield_t, next_t, return_targ)
+            (yield_t, next_t, return_targ, generator_targs)
         }
         _ => (
             type_::mixed_t::make(reason.dupe().replace_desc(None)),
             type_::mixed_t::make(reason.dupe().replace_desc(None)),
             type_util::type_t_of_annotated_or_inferred(return_t).dupe(),
+            None,
         ),
     };
 
@@ -840,12 +868,12 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
 
         let exhaust = match body {
             None => {
-                flow_js::flow_non_speculating(
+                add_or_flow(
                     cx,
-                    (
-                        &void_t,
-                        &type_::UseT::new(type_::UseTInner::UseT(use_op.dupe(), return_t.dupe())),
-                    ),
+                    returns.as_ref(),
+                    void_t.dupe(),
+                    use_op.dupe(),
+                    &return_t,
                 )?;
                 None
             }
@@ -888,6 +916,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
         return_t: &return_t,
         yield_t: &yield_t,
         next_t: &next_t,
+        returns: returns.as_ref(),
+        generator_targs: generator_targs.as_ref(),
         body_loc: body_loc.dupe(),
         kind,
         exhaust: &exhaust,
@@ -902,6 +932,9 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     if let Some((maybe_exhaustively_checked_ts, _, (void_t, use_op))) = &exhaust {
         let ts = maybe_exhaustively_checked_ts.borrow();
         if type_operation_utils::type_assertions::non_exhaustive(cx, &ts)? {
+            if let Some((_, generator_returns)) = &generator_targs {
+                generator_returns.add(type_::void::at(type_util::loc_of_t(&return_t).dupe()));
+            }
             // As in TypeScript, a function with a return annotation and no `return` statement
             // is checked by what it returns rather than its end's `undefined`.
             if no_return && let AnnotatedOrInferred::Annotated(_) = x.return_t {
@@ -918,24 +951,15 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     );
                 }
             } else {
-                let use_t =
-                    type_::UseT::new(type_::UseTInner::UseT(use_op.dupe(), return_t.dupe()));
-                match flow_js::flow(cx, (void_t, &use_t)) {
-                    Ok(()) => {}
-                    Err(FlowJsException::WorkerCanceled(c)) => {
-                        return Err(c.into());
-                    }
-                    Err(FlowJsException::TimedOut(c)) => {
-                        return Err(c.into());
-                    }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
-                }
+                add_or_flow(
+                    cx,
+                    returns.as_ref(),
+                    void_t.dupe(),
+                    use_op.dupe(),
+                    &return_t,
+                )?;
             }
         }
-    }
-
-    if !has_return_annot {
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &return_t);
     }
 
     type_env::set_scope_kind(cx, prev_scope_kind);

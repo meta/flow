@@ -1539,37 +1539,8 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, &inner));
             p(cx, use_t, true, &extra)
         }
-        UseTInner::ResolveSpreadT(
-            deref!(ResolveSpreadTData {
-                use_op,
-                resolve_spread_type: spread,
-                ..
-            }),
-        ) => {
-            let extra = match &spread.rrt_resolve_to {
-                type_::SpreadResolve::ResolveSpreadsToTupleType { elem_t, tout, .. }
-                | type_::SpreadResolve::ResolveSpreadsToArrayLiteral { elem_t, tout, .. } => {
-                    format!(
-                        "{}, {}, {}",
-                        string_of_use_op(use_op),
-                        kid(tvars, elem_t),
-                        kid(tvars, tout)
-                    )
-                }
-                type_::SpreadResolve::ResolveSpreadsToArray { elem_t, tout, .. } => {
-                    format!(
-                        "{}, {}, {}",
-                        string_of_use_op(use_op),
-                        kid(tvars, elem_t),
-                        kid(tvars, tout)
-                    )
-                }
-                type_::SpreadResolve::ResolveSpreadsToMultiflowCallFull(_, _)
-                | type_::SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(_, _) => {
-                    string_of_use_op(use_op)
-                }
-            };
-            p(cx, use_t, true, &extra)
+        UseTInner::ResolveSpreadT(deref!(ResolveSpreadTData { use_op, .. })) => {
+            p(cx, use_t, true, &string_of_use_op(use_op))
         }
         UseTInner::SuperT(deref!(SuperTData { .. })) => p(cx, use_t, true, ""),
         UseTInner::ImplementsT(_, arg) => {

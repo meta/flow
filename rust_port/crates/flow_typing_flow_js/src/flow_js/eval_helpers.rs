@@ -1218,7 +1218,7 @@ pub(super) fn eval_destructor<'cx>(
                         strictness_kind,
                     }),
                 ) => {
-                    let elem_t = flow_typing_tvar::mk(cx, reason_tuple.dupe());
+                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ResolveSpreadT(Box::new(ResolveSpreadTData {
                         use_op: use_op.dupe(),
                         reason: reason_tuple.dupe(),
@@ -1228,13 +1228,13 @@ pub(super) fn eval_destructor<'cx>(
                             rrt_resolve_to: SpreadResolve::ResolveSpreadsToTupleType {
                                 id: flow_common::reason::mk_id() as i32,
                                 inexact: *inexact,
-                                elem_t,
-                                tout: Type::new(TypeInner::OpenT(tout.dupe())),
+                                tout: collector.dupe(),
                                 strictness_kind: *strictness_kind,
                             },
                         }),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))
+                    rec_flow(cx, env, trace, (t, &u))?;
+                    flow_collected_to_tout(cx, env, trace, &collector, tout)
                 }
                 Destructor::ReactCheckComponentConfig { props } => {
                     use flow_typing_type::type_::object;
