@@ -536,6 +536,19 @@ impl FlowJs {
         helpers::speculative_subtyping_succeeds(cx, env, t1, t2)
     }
 
+    /// Whether two occurrences of a nominal type have the same type arguments, which identify a
+    /// stuck conditional type met again in its own upper bound.
+    pub fn same_nominal_type_args<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        a: &NominalType,
+        b: &NominalType,
+    ) -> bool {
+        (a.nominal_type_args.iter())
+            .zip(b.nominal_type_args.iter())
+            .all(|((_, _, t1, _), (_, _, t2, _))| concrete_type_eq::eq_with_env(cx, env, t1, t2))
+    }
+
     /// Runs `flow`, which flows the upper bound of `l` in its place into the use `mk_u` makes,
     /// unless `l` is a stuck conditional type and a stuck evaluation of the same conditional type
     /// with the same type arguments is already flowing its upper bound into the same use, which
@@ -595,11 +608,7 @@ impl FlowJs {
             }) => {
                 let u = flow_cache::flow_constraint::key_of_use_t(&mk_u());
                 let same_args = |cx: &mut Context<'cx>, prev: &NominalType| {
-                    (prev.nominal_type_args.iter())
-                        .zip(nominal_type.nominal_type_args.iter())
-                        .all(|((_, _, t1, _), (_, _, t2, _))| {
-                            concrete_type_eq::eq_with_env(cx, env, t1, t2)
-                        })
+                    Self::same_nominal_type_args(cx, env, prev, nominal_type)
                 };
                 let same_conditional: Vec<(Rc<NominalType>, bool)> =
                     (cx.stuck_bound_flows().iter())

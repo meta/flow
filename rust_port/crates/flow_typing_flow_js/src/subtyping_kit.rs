@@ -3833,6 +3833,69 @@ fn bound_to_flow_as(l: &Type) -> Option<(&Reason, &Type)> {
     }
 }
 
+/// Whether a nominal type with the single upper bound `t`, which is `upper_t` concretized, is a
+/// subtype of the union `u` as a whole, tried as its innermost such bound where that adds nothing
+/// to inference. Kept out of line, as few flows of a nominal type into a union reach it.
+#[inline(never)]
+fn innermost_bound_subtype_of_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    upper_t: &Type,
+    t: &Type,
+    u: &Type,
+) -> Result<bool, FlowJsException> {
+    if flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, upper_t)
+        || flow_js_utils::tvar_visitors::has_placeholders(cx, upper_t)
+        || flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u)
+        || flow_js_utils::tvar_visitors::has_placeholders(cx, u)
+    {
+        return Ok(false);
+    }
+    let t = innermost_bound_to_flow_as(cx, env, t)?;
+    Ok(!flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, &t)
+        && !flow_js_utils::tvar_visitors::has_placeholders(cx, &t)
+        && FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &t, u)?)
+}
+
+/// The innermost type reached from `t` through nominal types whose upper bound is a single type
+/// that flows as its bound. A union it is a subtype of as a whole is one that each type on the way
+/// is, so trying it once tries them all. The walk ends at a nominal type met again, as the
+/// recursion guard identifies them.
+fn innermost_bound_to_flow_as<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<Type, FlowJsException> {
+    let mut t = t.dupe();
+    let mut seen: Vec<Rc<NominalType>> = Vec::new();
+    loop {
+        let upper = match t.deref() {
+            NominalT { nominal_type, .. }
+                if let Some(upper) = &nominal_type.upper_t
+                    && !seen.iter().any(|prev| {
+                        prev.nominal_id == nominal_type.nominal_id
+                            && FlowJs::same_nominal_type_args(cx, env, prev, nominal_type)
+                    }) =>
+            {
+                seen.push(nominal_type.dupe());
+                upper.dupe()
+            }
+            _ => return Ok(t),
+        };
+        match FlowJs::possible_concrete_types_for_inspection_with_env(
+            cx,
+            env,
+            type_util::reason_of_t(&upper),
+            &upper,
+        )?
+        .as_slice()
+        {
+            [inner] if bound_to_flow_as(inner).is_some() => t = inner.dupe(),
+            _ => return Ok(t),
+        }
+    }
+}
+
 /// Flows a bounded type `l`, with reason `reason`, into `u` as its bound `bound`.
 fn flow_as_bound<'cx>(
     cx: &mut Context<'cx>,
@@ -5812,18 +5875,13 @@ pub fn rec_sub_t<'cx>(
             )?;
             match ts.as_slice() {
                 [] | [_] => {
-                    // An opaque type whose upper bound is a type that flows as its bound, a type
-                    // parameter or a nominal type with an upper bound, such as a conditional type
-                    // left undecided over `keyof` of a type parameter or in a branch of another one,
-                    // is a subtype of a union that its upper bound is a subtype of as a whole. This
-                    // is tried first only where it adds nothing to inference.
+                    // An opaque type whose upper bound is a type parameter or a nominal type with an
+                    // upper bound, such as a conditional type kept abstract in a branch of another
+                    // one, is a subtype of a union that its innermost such bound is a subtype of as
+                    // a whole. This is tried first only where it adds nothing to inference.
                     if let [t] = ts.as_slice()
                         && bound_to_flow_as(t).is_some()
-                        && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, upper_t)
-                        && !flow_js_utils::tvar_visitors::has_placeholders(cx, upper_t)
-                        && !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, u)
-                        && !flow_js_utils::tvar_visitors::has_placeholders(cx, u)
-                        && FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, t, u)?
+                        && innermost_bound_subtype_of_union(cx, env, upper_t, t, u)?
                     {
                         return Ok(());
                     }
