@@ -119,6 +119,8 @@ struct GraphState {
 struct GraphEntry {
     shape: String,
     refs: Vec<u32>,
+    /// A union's refs are its members, so they can be reordered; see [`canonical_graph`].
+    is_union: bool,
 }
 
 /// No printed ref has a null target, and a string in the JSON escapes its quotes, so this text
@@ -127,6 +129,7 @@ const REF_PLACEHOLDER: &str = r#"{"$ref":null}"#;
 
 impl GraphEntry {
     fn of_json(mut entry: Json) -> Self {
+        let is_union = entry["kind"] == "Union";
         let mut refs = Vec::new();
         for_each_ref(&mut entry, &mut |r| {
             refs.push(ref_target(r));
@@ -135,6 +138,7 @@ impl GraphEntry {
         GraphEntry {
             shape: entry.to_string(),
             refs,
+            is_union,
         }
     }
 }
@@ -490,51 +494,72 @@ fn ref_target(json: &Json) -> u32 {
     json["$ref"].as_u64().expect("a ref printed by `ref_json`") as u32
 }
 
+/// Ranks exact signatures in lexicographic order. Equal signatures get the same rank.
+fn ordered_partition(signatures: &[impl Ord]) -> (Vec<u32>, usize) {
+    let mut order: Vec<usize> = (0..signatures.len()).collect();
+    order.sort_unstable_by(|&a, &b| signatures[a].cmp(&signatures[b]));
+    let mut classes = vec![0; signatures.len()];
+    let mut count = 0;
+    for (position, &index) in order.iter().enumerate() {
+        if position == 0 || signatures[index] != signatures[order[position - 1]] {
+            count += 1;
+        }
+        classes[index] = (count - 1) as u32;
+    }
+    (classes, count)
+}
+
 /// Two allocations can hold the same type, and whether the checker built one or two depends on
 /// what it computed before, such as which dependency contexts were cached. So entries are merged
 /// when their JSON is the same once each ref is replaced by the class of its target (the coarsest
-/// such partition, found by refining from equal JSON), and the classes are numbered in order of
-/// first reference from `roots`. Returns the entries, as the text of a JSON object keyed by id, and
-/// each old id's new id.
+/// such partition, found by refining from equal JSON), treating unions as multisets. Classes have
+/// a total structural order, which orders each union's members before the classes are numbered by
+/// first reference from `roots`. Returns the entries, as the text of a JSON object keyed by id,
+/// and each old id's new id.
+///
+/// This canonicalises the printed graph reachable from `roots` in that order; it is not a
+/// canonical form for an arbitrary permutation of the roots.
 fn canonical_graph(entries: &[GraphEntry], roots: &[u32]) -> (String, Vec<u32>) {
-    let mut classes: Vec<u32> = {
-        let mut shapes: HashMap<&str, u32> = HashMap::new();
-        entries
-            .iter()
-            .map(|entry| {
-                let next = shapes.len() as u32;
-                *shapes.entry(entry.shape.as_str()).or_insert(next)
-            })
-            .collect()
-    };
-    let mut count = classes.iter().copied().max().map_or(0, |c| c as usize + 1);
+    let shapes: Vec<&str> = entries.iter().map(|entry| entry.shape.as_str()).collect();
+    let (mut classes, mut count) = ordered_partition(&shapes);
     loop {
-        let mut signatures: HashMap<(u32, Vec<u32>), u32> = HashMap::new();
-        let refined: Vec<u32> = (0..entries.len())
-            .map(|i| {
-                let signature = (
-                    classes[i],
-                    entries[i]
-                        .refs
-                        .iter()
-                        .map(|&t| classes[t as usize])
-                        .collect(),
-                );
-                let next = signatures.len() as u32;
-                *signatures.entry(signature).or_insert(next)
+        let signatures: Vec<(u32, Vec<u32>)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                let mut children: Vec<u32> =
+                    entry.refs.iter().map(|&t| classes[t as usize]).collect();
+                if entry.is_union {
+                    children.sort_unstable();
+                }
+                (classes[i], children)
             })
             .collect();
+        let (refined, refined_count) = ordered_partition(&signatures);
         classes = refined;
-        if signatures.len() == count {
+        if refined_count == count {
             break;
         }
-        count = signatures.len();
+        count = refined_count;
     }
-    // Any member of a class stands for it: members' refs lead to the same classes.
+    // Equal-class entries have equal printed identity fields and equal target classes.
     let mut member = vec![u32::MAX; count];
     for (i, &c) in classes.iter().enumerate().rev() {
         member[c as usize] = i as u32;
     }
+    // Sorting the whole ref vector is safe because a union's ref vector is exactly its member
+    // list: no other printed field of a union holds a ref. Every other kind's ref vector is
+    // ordered by the printed shape and is left alone.
+    let ordered_refs: Vec<Vec<u32>> = entries
+        .iter()
+        .map(|entry| {
+            let mut refs = entry.refs.clone();
+            if entry.is_union {
+                refs.sort_unstable_by_key(|&target| classes[target as usize]);
+            }
+            refs
+        })
+        .collect();
     let mut new_id = vec![u32::MAX; count];
     let mut order: Vec<u32> = Vec::with_capacity(count);
     let visit = |c: u32, order: &mut Vec<u32>, new_id: &mut Vec<u32>| {
@@ -549,7 +574,7 @@ fn canonical_graph(entries: &[GraphEntry], roots: &[u32]) -> (String, Vec<u32>) 
     let mut next = 0;
     while next < order.len() {
         let c = order[next];
-        for &t in &entries[member[c as usize] as usize].refs {
+        for &t in &ordered_refs[member[c as usize] as usize] {
             visit(classes[t as usize], &mut order, &mut new_id);
         }
         next += 1;
@@ -561,14 +586,15 @@ fn canonical_graph(entries: &[GraphEntry], roots: &[u32]) -> (String, Vec<u32>) 
     ids.sort_by_cached_key(|id| id.to_string());
     let mut defs = String::from("{");
     for (i, &id) in ids.iter().enumerate() {
-        let entry = &entries[member[order[id] as usize] as usize];
+        let index = member[order[id] as usize] as usize;
+        let entry = &entries[index];
         if i > 0 {
             defs.push(',');
         }
         defs.push_str(&format!("\"{}\":", id));
         let mut pieces = entry.shape.split(REF_PLACEHOLDER);
         defs.push_str(pieces.next().unwrap_or_default());
-        for (piece, &target) in pieces.zip(&entry.refs) {
+        for (piece, &target) in pieces.zip(&ordered_refs[index]) {
             defs.push_str(&ref_json(renumbered[target as usize]).to_string());
             defs.push_str(piece);
         }
@@ -1765,5 +1791,131 @@ mod tests {
             defs,
             json!({"0": {"kind": "Root", "a": {"$ref": 1}}, "1": link("Leaf", 2), "2": {"kind": "End"}}),
         );
+    }
+
+    fn compound(kind: &str, members: &[u32]) -> Json {
+        json!({"kind": kind, "members": members.iter().map(|id| json!({"$ref": id})).collect::<Vec<_>>()})
+    }
+
+    #[test]
+    fn unions_merge_regardless_of_member_order() {
+        let (defs, ids) = merge(
+            vec![
+                json!({"kind": "Root", "a": {"$ref": 1}, "b": {"$ref": 2}}),
+                compound("Union", &[3, 4]),
+                compound("Union", &[4, 3]),
+                json!({"kind": "A"}),
+                json!({"kind": "B"}),
+            ],
+            &[0],
+        );
+        assert_eq!(ids[1], ids[2]);
+        assert_eq!(defs.as_object().map(|o| o.len()), Some(4));
+        assert_eq!(defs["1"], compound("Union", &[2, 3]));
+        assert_eq!(defs["2"]["kind"], "A");
+        assert_eq!(defs["3"]["kind"], "B");
+    }
+
+    #[test]
+    fn intersection_overloads_keep_their_order() {
+        let (defs, ids) = merge(
+            vec![
+                compound("Intersection", &[3, 2]),
+                compound("Intersection", &[2, 3]),
+                json!({"kind": "A"}),
+                json!({"kind": "B"}),
+            ],
+            &[0, 1],
+        );
+        assert_ne!(ids[0], ids[1]);
+        assert_eq!(defs["0"], compound("Intersection", &[2, 3]));
+        assert_eq!(defs["2"]["kind"], "B");
+        assert_eq!(defs["3"]["kind"], "A");
+    }
+
+    #[test]
+    fn structural_ties_are_refined_through_cycles() {
+        let graph = |members: &[u32]| {
+            vec![
+                compound("Union", members),
+                link("Same", 3),
+                link("Same", 4),
+                link("Same", 5),
+                link("Same", 6),
+                link("A", 1),
+                link("B", 2),
+            ]
+        };
+        let (forward, _) = merge(graph(&[1, 2]), &[0]);
+        let (reverse, _) = merge(graph(&[2, 1]), &[0]);
+        assert_eq!(forward, reverse);
+        assert_eq!(forward.as_object().map(|o| o.len()), Some(7));
+    }
+
+    #[test]
+    fn equal_arity_unions_are_multisets_not_sets() {
+        // Same members and the same arity, but different multiplicities: `A+A+B` and `A+B+B`.
+        let (defs, ids) = merge(
+            vec![
+                compound("Union", &[2, 3, 2]),
+                compound("Union", &[3, 2, 3]),
+                json!({"kind": "A"}),
+                json!({"kind": "B"}),
+            ],
+            &[0, 1],
+        );
+        assert_ne!(ids[0], ids[1], "a union is a multiset, not a set");
+        assert_eq!(defs["0"], compound("Union", &[2, 2, 3]));
+        assert_eq!(defs["1"], compound("Union", &[2, 3, 3]));
+    }
+
+    #[test]
+    fn mutually_recursive_unions_canonicalise() {
+        // `U1 = A | U2` and `U2 = B | U1`, with each union's members in either order.
+        let graph = |first: &[u32], second: &[u32]| {
+            vec![
+                compound("Union", first),
+                compound("Union", second),
+                json!({"kind": "A"}),
+                json!({"kind": "B"}),
+            ]
+        };
+        let (defs, _) = merge(graph(&[2, 1], &[3, 0]), &[0]);
+        assert_eq!(defs.as_object().map(|o| o.len()), Some(4));
+        for (first, second) in [
+            (vec![2, 1], vec![0, 3]),
+            (vec![1, 2], vec![3, 0]),
+            (vec![1, 2], vec![0, 3]),
+        ] {
+            let (other, _) = merge(graph(&first, &second), &[0]);
+            assert_eq!(defs, other, "member order must not show");
+        }
+    }
+
+    #[test]
+    fn renaming_allocations_does_not_change_the_output() {
+        // One graph under two labelings: `Root{a: A | B, b: Wrap(A | B)}`.
+        let (defs, _) = merge(
+            vec![
+                json!({"kind": "Root", "a": {"$ref": 1}, "b": {"$ref": 2}}),
+                compound("Union", &[3, 4]),
+                link("Wrap", 1),
+                json!({"kind": "A"}),
+                json!({"kind": "B"}),
+            ],
+            &[0],
+        );
+        let (renamed, _) = merge(
+            vec![
+                compound("Union", &[2, 1]),
+                json!({"kind": "B"}),
+                json!({"kind": "A"}),
+                link("Wrap", 0),
+                json!({"kind": "Root", "a": {"$ref": 0}, "b": {"$ref": 3}}),
+            ],
+            &[4],
+        );
+        assert_eq!(defs, renamed, "entry ids are not inputs to the order");
+        assert_eq!(defs.as_object().map(|o| o.len()), Some(5));
     }
 }

@@ -68,10 +68,10 @@ module.exports = (suite(({addFile, flowCmd}) => [
                     "$ref": 8
                   },
                   {
-                    "$ref": 9
+                    "$ref": 3
                   },
                   {
-                    "$ref": 3
+                    "$ref": 9
                   }
                 ]
               },
@@ -142,13 +142,13 @@ module.exports = (suite(({addFile, flowCmd}) => [
                 "kind": "Union",
                 "members": [
                   {
-                    "$ref": 10
-                  },
-                  {
                     "$ref": 8
                   },
                   {
                     "$ref": 9
+                  },
+                  {
+                    "$ref": 10
                   }
                 ]
               },
