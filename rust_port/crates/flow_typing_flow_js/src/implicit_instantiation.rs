@@ -1896,11 +1896,11 @@ pub mod kit {
             .collect();
 
         for gt in generalized_targ_map.values() {
-            let frame = UseOp::Frame(
-                std::sync::Arc::new(VirtualFrameUseOp::TypeParamBound {
+            let frame = UseOp::frame(
+                VirtualFrameUseOp::TypeParamBound {
                     name: gt.tparam.name.dupe(),
-                }),
-                std::sync::Arc::new(use_op.dupe()),
+                },
+                use_op.dupe(),
             );
             let bound_subst = type_subst::subst(
                 cx,

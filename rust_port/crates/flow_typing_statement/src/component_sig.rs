@@ -120,7 +120,7 @@ pub mod component_declaration_body {
             return_stmt: &ast::statement::Return<ALoc, (ALoc, Type)>,
         ) -> Result<(), JobError> {
             let (_, ref t) = return_stmt.return_out;
-            let use_op = UseOp::Op(std::sync::Arc::new(type_::RootUseOp::FunReturnStatement {
+            let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
                 value: match &return_stmt.argument {
                     Some(expr) => {
                         let mut mapper = typed_ast_utils::UntypedAstMapper;
@@ -137,7 +137,7 @@ pub mod component_declaration_body {
                         },
                     )),
                 },
-            }));
+            });
             self.cx
                 .add_inferred_component_return(self.body_loc.dupe(), t.dupe());
             flow_js::flow_non_speculating(

@@ -113,6 +113,7 @@ use crate::type_::ValueTypeReferenceData;
 use crate::type_::VirtualFrameUseOp;
 use crate::type_::VirtualRootUseOp;
 use crate::type_::VirtualUseOp;
+use crate::type_::VirtualUseOpInner;
 use crate::type_::type_or_type_desc;
 
 pub fn reason_of_t(t: &Type) -> &Reason {
@@ -1021,14 +1022,11 @@ where
         &|u| u.dupe(),
         &|u, op, make| {
             let op_prime = f(op);
-            let same = match (&op_prime, op) {
-                (VirtualUseOp::Op(rc1), VirtualUseOp::Op(rc2)) => Arc::ptr_eq(rc1, rc2),
-                (VirtualUseOp::Frame(f1, i1), VirtualUseOp::Frame(f2, i2)) => {
-                    Arc::ptr_eq(f1, f2) && Arc::ptr_eq(i1, i2)
-                }
-                _ => false,
-            };
-            if same { u.dupe() } else { make(op_prime) }
+            if op_prime.ptr_eq(op) {
+                u.dupe()
+            } else {
+                make(op_prime)
+            }
         },
         u,
     )
@@ -1038,10 +1036,10 @@ pub fn mod_root_of_use_op<F>(f: F, use_op: &UseOp) -> UseOp
 where
     F: Fn(&RootUseOp) -> RootUseOp,
 {
-    match use_op {
-        VirtualUseOp::Op(root) => VirtualUseOp::Op(Arc::new(f(root))),
-        VirtualUseOp::Frame(frame, inner) => {
-            VirtualUseOp::Frame(frame.dupe(), Arc::new(mod_root_of_use_op(f, inner)))
+    match use_op.deref() {
+        VirtualUseOpInner::Op(root) => VirtualUseOp::op(f(root)),
+        VirtualUseOpInner::Frame(frame, inner) => {
+            VirtualUseOp::frame(frame.clone(), mod_root_of_use_op(f, inner))
         }
     }
 }
@@ -1724,20 +1722,16 @@ where
     let mod_loc_of_virtual_use_op_rec =
         |op: VirtualUseOp<L>| -> VirtualUseOp<M> { mod_loc_of_virtual_use_op(f, op) };
 
-    match use_op {
-        VirtualUseOp::Op(root) => VirtualUseOp::Op(Arc::new(mod_loc_of_root_use_op(
+    match use_op.deref() {
+        VirtualUseOpInner::Op(root) => VirtualUseOp::op(mod_loc_of_root_use_op(
             f,
             &mod_reason,
             &mod_loc_of_virtual_use_op_rec,
-            root.as_ref().clone(),
-        ))),
-        VirtualUseOp::Frame(frame, inner_op) => VirtualUseOp::Frame(
-            Arc::new(mod_loc_of_frame_use_op(
-                f,
-                &mod_reason,
-                frame.as_ref().clone(),
-            )),
-            Arc::new(mod_loc_of_virtual_use_op_rec(inner_op.as_ref().clone())),
+            root.clone(),
+        )),
+        VirtualUseOpInner::Frame(frame, inner_op) => VirtualUseOp::frame(
+            mod_loc_of_frame_use_op(f, &mod_reason, frame.clone()),
+            mod_loc_of_virtual_use_op_rec(inner_op.dupe()),
         ),
     }
 }
@@ -2695,9 +2689,9 @@ pub fn typeapp(
     targs: Vec<Type>,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
-    let use_op = UseOp::Op(Arc::new(RootUseOp::TypeApplication {
+    let use_op = UseOp::op(RootUseOp::TypeApplication {
         type_: TypeApplicationTarget::Reason(reason.dupe()),
-    }));
+    });
     typeapp_with_use_op(
         from_value,
         use_desc,
@@ -2721,9 +2715,9 @@ pub fn typeapp_annot(
 
     let desc = desc_of_t(&t).cloned();
     let reason = mk_annot_reason(desc, loc);
-    let use_op = UseOp::Op(Arc::new(RootUseOp::TypeApplication {
+    let use_op = UseOp::op(RootUseOp::TypeApplication {
         type_: TypeApplicationTarget::Reason(reason.dupe()),
-    }));
+    });
     Type::new(TypeInner::TypeAppT(Box::new(TypeAppTData {
         reason,
         use_op,
@@ -2746,9 +2740,9 @@ pub fn implicit_typeapp(
         Some(loc) => reason.reposition_and_annotate(loc),
         None => reason,
     };
-    let use_op = UseOp::Op(Arc::new(RootUseOp::TypeApplication {
+    let use_op = UseOp::op(RootUseOp::TypeApplication {
         type_: TypeApplicationTarget::Reason(reason.dupe()),
-    }));
+    });
     Type::new(TypeInner::TypeAppT(Box::new(TypeAppTData {
         reason,
         use_op,
@@ -2797,12 +2791,12 @@ pub fn typeof_annotation(
         None => t_annot,
         Some((name, targs, strictness_kind)) => {
             let reason_tapp = mk_annot_reason(desc_for_tapp, annot_loc.dupe());
-            let use_op = UseOp::Op(Arc::new(RootUseOp::TypeApplication {
+            let use_op = UseOp::op(RootUseOp::TypeApplication {
                 type_: TypeApplicationTarget::Typeof(Box::new(TypeofApplicationData {
                     reason: reason_tapp,
                     name,
                 })),
-            }));
+            });
             typeapp_with_use_op(true, false, reason, use_op, t_annot, targs, strictness_kind)
         }
     }

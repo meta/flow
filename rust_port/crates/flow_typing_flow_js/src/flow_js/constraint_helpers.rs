@@ -6,7 +6,6 @@
  */
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_util::ConstraintNodeId;
@@ -703,7 +702,7 @@ pub(super) fn add_lower_edges<'cx>(
 // unification
 
 pub(super) fn unify_flip(use_op: UseOp) -> UseOp {
-    UseOp::Frame(Arc::new(VirtualFrameUseOp::UnifyFlip), Arc::new(use_op))
+    UseOp::frame(VirtualFrameUseOp::UnifyFlip, use_op)
 }
 
 /// Chain a root to another root. If both roots are unresolved, this amounts to

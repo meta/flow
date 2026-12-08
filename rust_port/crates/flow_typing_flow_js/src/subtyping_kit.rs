@@ -7,7 +7,6 @@
 
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -133,6 +132,7 @@ use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::dummy_prototype;
@@ -560,10 +560,7 @@ fn func_type_guard_compat<'cx>(
     }
     let idx1 = index_of_param(params1, x1);
     let idx2 = index_of_param(params2, x2);
-    let use_op = VirtualUseOp::Frame(
-        Arc::new(VirtualFrameUseOp::TypeGuardCompatibility),
-        Arc::new(use_op),
-    );
+    let use_op = VirtualUseOp::frame(VirtualFrameUseOp::TypeGuardCompatibility, use_op);
     if idx1 != idx2 {
         flow_js_utils::add_output_with_env(
             cx,
@@ -634,16 +631,16 @@ fn funt_to_funt_check_this_contravariant<'cx>(
     ft2: &flow_typing_type::type_::FunType,
     use_op: &UseOp,
 ) -> Result<(), FlowJsException> {
-    let use_op = VirtualUseOp::Frame(
-        Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {
+    let use_op = VirtualUseOp::frame(
+        VirtualFrameUseOp::FunParam(Box::new(FunParamData {
             n: 0,
             name: Some(FlowSmolStr::new_inline("this")),
             lower: lreason.dupe(),
             upper: ureason.dupe(),
             lower_t: flow_js_utils::type_or_type_desc_for_error(lower),
             upper_t: flow_js_utils::type_or_type_desc_for_error(upper),
-        }))),
-        Arc::new(use_op.dupe()),
+        })),
+        use_op.dupe(),
     );
     let (this_param1, this_status_1) = &ft1.this_t;
     let (this_param2, this_status_2) = &ft2.this_t;
@@ -741,29 +738,29 @@ fn funt_to_funt_check<'cx>(
     check_this: &dyn Fn(&mut Context<'cx>, &UseOp) -> Result<(), FlowJsException>,
     check_params: &dyn Fn(&mut Context<'cx>, &UseOp) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    let inner_use_op = if let VirtualUseOp::Frame(
-        deref!(VirtualFrameUseOp::PropertyCompatibility(deref!(
-            PropertyCompatibilityData {
+    let inner_use_op = if let VirtualUseOpInner::Frame(
+        VirtualFrameUseOp::PropertyCompatibility(
+            deref!(PropertyCompatibilityData {
                 prop: Some(name),
                 ..
-            }
-        ))),
+            }),
+        ),
         inner,
-    ) = &use_op
+    ) = use_op.deref()
         && name.matches_str("$call")
     {
         // The $call PropertyCompatibility is redundant when we have a
         // FunCompatibility use_op.
-        inner.deref().dupe()
+        inner.dupe()
     } else {
         use_op
     };
-    let use_op = VirtualUseOp::Frame(
-        Arc::new(VirtualFrameUseOp::FunCompatibility {
+    let use_op = VirtualUseOp::frame(
+        VirtualFrameUseOp::FunCompatibility {
             lower: lreason.dupe(),
             upper: ureason.dupe(),
-        }),
-        Arc::new(inner_use_op),
+        },
+        inner_use_op,
     );
 
     check_this(cx, &use_op)?;
@@ -862,14 +859,14 @@ fn funt_to_funt_check<'cx>(
         )
     })?;
     if !assertion_kind_mismatch && !ignores_return {
-        let ret_use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
+        let ret_use_op = VirtualUseOp::frame(
+            VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
                 lower: type_util::reason_of_t(&ft1.return_t).clone(),
                 upper: type_util::reason_of_t(&ft2.return_t).clone(),
                 lower_t: flow_js_utils::type_or_type_desc_for_error(&ft1.return_t),
                 upper_t: flow_js_utils::type_or_type_desc_for_error(&ft2.return_t),
-            }))),
-            Arc::new(use_op.dupe()),
+            })),
+            use_op.dupe(),
         );
         FlowJs::rec_flow_with_env(
             cx,
@@ -1170,12 +1167,12 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                     Some(FunRestParam(_, _, t1_rest))
                         if !is_array_rest(&concretize(cx, t1_rest)?) =>
                     {
-                        let use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::FunRestParam {
+                        let use_op = VirtualUseOp::frame(
+                            VirtualFrameUseOp::FunRestParam {
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
-                            }),
-                            Arc::new(use_op.dupe()),
+                            },
+                            use_op.dupe(),
                         );
                         let t2 = implicit_instantiation::reverse_resolve_spread_multiflow_subtype_full_no_resolution(
                             cx,
@@ -1194,12 +1191,12 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                         );
                     }
                     Some(FunRestParam(_, _, t1_rest)) => {
-                        let inner_use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::FunRestParam {
+                        let inner_use_op = VirtualUseOp::frame(
+                            VirtualFrameUseOp::FunRestParam {
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
-                            }),
-                            Arc::new(use_op.dupe()),
+                            },
+                            use_op.dupe(),
                         );
                         let t1 = rest_type_at_position(
                             cx,
@@ -1232,12 +1229,12 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                     Some(FunRestParam(_, _, rest_t))
                         if !is_array_rest(&concretize(cx, rest_t)?) =>
                     {
-                        let use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::FunRestParam {
+                        let use_op = VirtualUseOp::frame(
+                            VirtualFrameUseOp::FunRestParam {
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
-                            }),
-                            Arc::new(use_op.dupe()),
+                            },
+                            use_op.dupe(),
                         );
                         let t1 = implicit_instantiation::reverse_resolve_spread_multiflow_subtype_full_no_resolution(
                             cx,
@@ -1256,16 +1253,16 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                         );
                     }
                     Some(FunRestParam(_, _, rest_t)) => {
-                        let inner_use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {
+                        let inner_use_op = VirtualUseOp::frame(
+                            VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                                 n,
                                 name: name1.dupe(),
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
                                 lower_t: lower_t.clone(),
                                 upper_t: upper_t.clone(),
-                            }))),
-                            Arc::new(use_op.dupe()),
+                            })),
+                            use_op.dupe(),
                         );
                         let t2 = rest_type_at_position(
                             cx,
@@ -1287,16 +1284,16 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                         params1 = rest1;
                     }
                     None => {
-                        let inner_use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::FunMissingArg(Box::new(
+                        let inner_use_op = VirtualUseOp::frame(
+                            VirtualFrameUseOp::FunMissingArg(Box::new(
                                 flow_typing_type::type_::FunMissingArgData {
                                     n,
                                     op: ureason.dupe(),
                                     def: lreason.dupe(),
                                     def_t: lower_t.clone(),
                                 },
-                            ))),
-                            Arc::new(use_op.dupe()),
+                            )),
+                            use_op.dupe(),
                         );
                         let void = void::make(ureason.dupe());
                         FlowJs::rec_flow_with_env(
@@ -1313,16 +1310,16 @@ fn funt_to_funt_check_params_bivariant<'cx>(
             }
             (Some((p1, rest1)), Some((p2, rest2))) => {
                 let name2 = &p2.name;
-                let inner_use_op = VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {
+                let inner_use_op = VirtualUseOp::frame(
+                    VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                         n,
                         name: name2.dupe(),
                         lower: lreason.dupe(),
                         upper: ureason.dupe(),
                         lower_t: lower_t.clone(),
                         upper_t: upper_t.clone(),
-                    }))),
-                    Arc::new(use_op.dupe()),
+                    })),
+                    use_op.dupe(),
                 );
                 bivariant_param_flow(
                     cx,
@@ -1340,12 +1337,12 @@ fn funt_to_funt_check_params_bivariant<'cx>(
     }
     match (&rest_param1, &rest_param2) {
         (Some(FunRestParam(_, _, t1_rest)), Some(FunRestParam(_, _, t2_rest))) => {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::FunRestParam {
+            let use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::FunRestParam {
                     lower: lreason.dupe(),
                     upper: ureason.dupe(),
-                }),
-                Arc::new(use_op.dupe()),
+                },
+                use_op.dupe(),
             );
             bivariant_param_flow(cx, env, trace, use_op, (t1_rest, false), (t2_rest, false))
         }
@@ -1885,17 +1882,15 @@ impl PropsToIndexerContext<'_> {
                 dict_polarity,
                 ..
             } = upper_dict;
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                    PropertyCompatibilityData {
-                        prop: Some(name.dupe()),
-                        lower: lreason.dupe(),
-                        upper: ureason.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
-                    },
-                ))),
-                Arc::new(use_op.dupe()),
+            let use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                    prop: Some(name.dupe()),
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
+                })),
+                use_op.dupe(),
             );
             let lp_type = match lp.deref() {
                 PropertyInner::Field(FieldData {
@@ -2100,16 +2095,16 @@ impl PropsToIndexerContext<'_> {
                 trace,
                 &keys,
                 &UseT::new(UseT(
-                    VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                    VirtualUseOp::frame(
+                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
                             IndexerKeyCompatibilityData {
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
                                 lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
                                 upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
                             },
-                        ))),
-                        Arc::new(use_op.dupe()),
+                        )),
+                        use_op.dupe(),
                     ),
                     target_key,
                 )),
@@ -2163,16 +2158,14 @@ impl DictsSubtypingContext<'_> {
                          upolarity: Polarity,
                          report_polarity: bool|
          -> Result<(), FlowJsException> {
-            let use_op_k = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                    IndexerKeyCompatibilityData {
-                        lower: lreason.dupe(),
-                        upper: ureason.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                ))),
-                Arc::new(use_op.dupe()),
+            let use_op_k = VirtualUseOp::frame(
+                VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                })),
+                use_op.dupe(),
             );
             if lit {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op_k, lk, uk)?;
@@ -2215,17 +2208,15 @@ impl DictsSubtypingContext<'_> {
                                      lp_type: &PropertyType,
                                      ud: &DictType|
          -> Result<(), FlowJsException> {
-            let use_op_v = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                    PropertyCompatibilityData {
-                        prop: None,
-                        lower: lreason.dupe(),
-                        upper: ureason.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                ))),
-                Arc::new(use_op.dupe()),
+            let use_op_v = VirtualUseOp::frame(
+                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                    prop: None,
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                })),
+                use_op.dupe(),
             );
             let up_type = PropertyType::OrdinaryField {
                 type_: ud.value.dupe(),
@@ -2492,16 +2483,16 @@ impl DictsSubtypingContext<'_> {
                     // In TypeScript strictness, `rec_flow_p_inner` checks keys covariantly, which
                     // would vacuously accept `{['a']: T, ['b']: T} <: {[string]: U}` without
                     // requiring `string` to be covered. Flow `ud.key ~> all_lkeys` directly.
-                    let use_op_k = VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                    let use_op_k = VirtualUseOp::frame(
+                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
                             IndexerKeyCompatibilityData {
                                 lower: lreason.dupe(),
                                 upper: ureason.dupe(),
                                 lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                                 upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                             },
-                        ))),
-                        Arc::new(use_op.dupe()),
+                        )),
+                        use_op.dupe(),
                     );
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op_k, &ud.key, &all_lkeys)?;
                 } else {
@@ -2740,17 +2731,15 @@ fn flow_obj_to_obj<'cx>(
             // Lazily construct the Frame use_op - two Arc allocations per property.
             // In the literal case where read_t returns None, this avoids wasted work.
             let mk_use_op = || {
-                VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                        PropertyCompatibilityData {
-                            prop: Some(name.dupe()),
-                            lower: lreason.dupe(),
-                            upper: ureason.dupe(),
-                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
+                VirtualUseOp::frame(
+                    VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                        prop: Some(name.dupe()),
+                        lower: lreason.dupe(),
+                        upper: ureason.dupe(),
+                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                    })),
+                    use_op.dupe(),
                 )
             };
             match (cx.get_prop(lflds.dupe(), name), ldicts) {
@@ -2994,9 +2983,9 @@ fn flow_obj_to_obj<'cx>(
                                 trace,
                                 &key_type,
                                 &UseT::new(UseT(
-                                    VirtualUseOp::Frame(
-                                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(
-                                            Box::new(IndexerKeyCompatibilityData {
+                                    VirtualUseOp::frame(
+                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                                            IndexerKeyCompatibilityData {
                                                 lower: lreason.dupe(),
                                                 upper: ureason.dupe(),
                                                 lower_t: flow_js_utils::type_or_type_desc_for_error(
@@ -3005,9 +2994,9 @@ fn flow_obj_to_obj<'cx>(
                                                 upper_t: flow_js_utils::type_or_type_desc_for_error(
                                                     u,
                                                 ),
-                                            }),
+                                            },
                                         )),
-                                        Arc::new(use_op.dupe()),
+                                        use_op.dupe(),
                                     ),
                                     dict.key.dupe(),
                                 )),
@@ -3108,9 +3097,9 @@ fn flow_obj_to_obj<'cx>(
                                 trace,
                                 &key_type,
                                 &UseT::new(UseT(
-                                    VirtualUseOp::Frame(
-                                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(
-                                            Box::new(IndexerKeyCompatibilityData {
+                                    VirtualUseOp::frame(
+                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                                            IndexerKeyCompatibilityData {
                                                 lower: lreason.dupe(),
                                                 upper: ureason.dupe(),
                                                 lower_t: flow_js_utils::type_or_type_desc_for_error(
@@ -3119,9 +3108,9 @@ fn flow_obj_to_obj<'cx>(
                                                 upper_t: flow_js_utils::type_or_type_desc_for_error(
                                                     u,
                                                 ),
-                                            }),
+                                            },
                                         )),
-                                        Arc::new(use_op.dupe()),
+                                        use_op.dupe(),
                                     ),
                                     expected,
                                 )),
@@ -3138,9 +3127,9 @@ fn flow_obj_to_obj<'cx>(
                                 trace,
                                 &key_type,
                                 &UseT::new(UseT(
-                                    VirtualUseOp::Frame(
-                                        Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(
-                                            Box::new(IndexerKeyCompatibilityData {
+                                    VirtualUseOp::frame(
+                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                                            IndexerKeyCompatibilityData {
                                                 lower: lreason.dupe(),
                                                 upper: ureason.dupe(),
                                                 lower_t: flow_js_utils::type_or_type_desc_for_error(
@@ -3149,9 +3138,9 @@ fn flow_obj_to_obj<'cx>(
                                                 upper_t: flow_js_utils::type_or_type_desc_for_error(
                                                     u,
                                                 ),
-                                            }),
+                                            },
                                         )),
-                                        Arc::new(use_op.dupe()),
+                                        use_op.dupe(),
                                     ),
                                     expected,
                                 )),
@@ -3292,17 +3281,15 @@ fn flow_obj_to_obj<'cx>(
                     property_name: Some(name.display_smol_str()),
                 },
             );
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                    PropertyCompatibilityData {
-                        prop: Some(name.dupe()),
-                        lower: lreason.dupe(),
-                        upper: ureason.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                ))),
-                Arc::new(use_op.dupe()),
+            let use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                    prop: Some(name.dupe()),
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                })),
+                use_op.dupe(),
             );
             flow_js_utils::add_output_with_env(
                 cx,
@@ -3509,17 +3496,15 @@ fn flow_obj_to_obj<'cx>(
             };
             for ud in call_targets {
                 let name = name.dupe();
-                let use_op = VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                        PropertyCompatibilityData {
-                            prop: Some(name.dupe()),
-                            lower: lreason.dupe(),
-                            upper: ureason.dupe(),
-                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
+                let use_op = VirtualUseOp::frame(
+                    VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                        prop: Some(name.dupe()),
+                        lower: lreason.dupe(),
+                        upper: ureason.dupe(),
+                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                    })),
+                    use_op.dupe(),
                 );
                 let lp_type = PropertyType::OrdinaryField {
                     type_: cx.find_call(*lcall_id),
@@ -3866,11 +3851,11 @@ fn flow_as_bound<'cx>(
         }
         _ => {
             let mk_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
-            let framed_use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::OpaqueTypeUpperBound {
+            let framed_use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::OpaqueTypeUpperBound {
                     opaque_t_reason: reason.dupe(),
-                }),
-                Arc::new(use_op.dupe()),
+                },
+                use_op.dupe(),
             );
             FlowJs::flow_upper_bound_unless_cycle(cx, env, l, mk_u, |cx| {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, framed_use_op, bound, u)
@@ -3920,17 +3905,15 @@ impl TupleElementCompat<'_> {
                 )),
             )?;
         }
-        let elem_use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::TupleElementCompatibility(Box::new(
-                TupleElementCompatibilityData {
-                    n,
-                    lower: r1.dupe(),
-                    upper: r2.dupe(),
-                    lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                    upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                },
-            ))),
-            Arc::new(use_op.dupe()),
+        let elem_use_op = VirtualUseOp::frame(
+            VirtualFrameUseOp::TupleElementCompatibility(Box::new(TupleElementCompatibilityData {
+                n,
+                lower: r1.dupe(),
+                upper: r2.dupe(),
+                lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+            })),
+            use_op.dupe(),
         );
         // We don't want to allow `undefined` when an element is marked as optional:
         //
@@ -4088,16 +4071,16 @@ fn generic_tuple_subtype<'cx>(
     let (upper, strictness_kind) = match target {
         GenericTupleTarget::Tuple(upper, strictness_kind) => (upper, strictness_kind),
         GenericTupleTarget::Array(r2, elem_t) => {
-            let elem_use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+            let elem_use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                     ArrayElementCompatibilityData {
                         lower: type_util::reason_of_t(l).dupe(),
                         upper: r2.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                     },
-                ))),
-                Arc::new(use_op.dupe()),
+                )),
+                use_op.dupe(),
             );
             // The elements of a variadic element, as a read-only array of the array's element type.
             let elems_t = Type::new(DefT(
@@ -4740,13 +4723,10 @@ pub fn rec_sub_t<'cx>(
                 FlowJs::rec_unify_with_env(
                     cx, env,
                     trace,
-                    VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBoundCompatibility {
+                    VirtualUseOp::frame(VirtualFrameUseOp::OpaqueTypeLowerBoundCompatibility {
                             lower: lower_1_reason.dupe(),
                             upper: lower_1_reason,
-                        }),
-                        Arc::new(use_op.dupe()),
-                    ),
+                        }, use_op.dupe()),
                     UnifyCause::Uncategorized,
                     None,
                     &lower_1,
@@ -4765,13 +4745,10 @@ pub fn rec_sub_t<'cx>(
                 FlowJs::rec_unify_with_env(
                     cx, env,
                     trace,
-                    VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::OpaqueTypeUpperBoundCompatibility {
+                    VirtualUseOp::frame(VirtualFrameUseOp::OpaqueTypeUpperBoundCompatibility {
                             lower: type_util::reason_of_t(&upper_1).dupe(),
                             upper: type_util::reason_of_t(&upper_2).dupe(),
-                        }),
-                        Arc::new(use_op.dupe()),
-                    ),
+                        }, use_op.dupe()),
                     UnifyCause::Uncategorized,
                     None,
                     &upper_1,
@@ -4882,8 +4859,7 @@ pub fn rec_sub_t<'cx>(
             })),
         ) = (&unom.nominal_id, &unom.underlying_t) =>
         {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(
                     Box::new(OpaqueTypeCustomErrorCompatibilityData {
                         lower: type_util::reason_of_t(l).dupe(),
                         upper: ru.dupe(),
@@ -4892,9 +4868,7 @@ pub fn rec_sub_t<'cx>(
                         name: name.dupe(),
                         custom_error_loc: custom_error_loc.dupe(),
                     }),
-                )),
-                Arc::new(use_op),
-            );
+                ), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, t)
         }
 
@@ -6560,10 +6534,7 @@ pub fn rec_sub_t<'cx>(
                 }
                 ComponentKind::Structural => rendersl.dupe(),
             };
-            let use_op = UseOp::Frame(
-                Arc::new(VirtualFrameUseOp::RendersCompatibility),
-                Arc::new(use_op),
-            );
+            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &rendersl, rendersu)
         }
         #[rustfmt::skip]
@@ -6587,10 +6558,7 @@ pub fn rec_sub_t<'cx>(
             (idu, Some(name_u.as_str())),
         ) => {
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), configu, configl)?;
-            let use_op = UseOp::Frame(
-                Arc::new(VirtualFrameUseOp::RendersCompatibility),
-                Arc::new(use_op),
-            );
+            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, rendersl, rendersu)
         }
         (DefT(reasonl, deref!(RendersT(r1, elem_l))), DefT(reasonu, deref!(RendersT(r2, elem_u)))) => {
@@ -6841,8 +6809,7 @@ pub fn rec_sub_t<'cx>(
                     );
                     match lflds_map.get(name) {
                         Some(lp) => {
-                            let prop_use_op = VirtualUseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                            let prop_use_op = VirtualUseOp::frame(VirtualFrameUseOp::PropertyCompatibility(Box::new(
                                     PropertyCompatibilityData {
                                         prop: Some(name.dupe()),
                                         lower: lreason.dupe(),
@@ -6850,9 +6817,7 @@ pub fn rec_sub_t<'cx>(
                                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                                     },
-                                ))),
-                                Arc::new(use_op.dupe()),
-                            );
+                                )), use_op.dupe());
                             let bivariant_handled = if strictness_kind.is_typescript_loose() {
                                 try_property_method_bivariant(
                                     cx,
@@ -7051,8 +7016,7 @@ pub fn rec_sub_t<'cx>(
                     any_t::error(reason_op.dupe())
                 }
             };
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::PropertyCompatibility(Box::new(
                     PropertyCompatibilityData {
                         prop: Some(Name::new("$call")),
                         lower: reason.dupe(),
@@ -7060,9 +7024,7 @@ pub fn rec_sub_t<'cx>(
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                     },
-                ))),
-                Arc::new(use_op),
-            );
+                )), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &fun_t, u)
         }
 
@@ -7078,17 +7040,14 @@ pub fn rec_sub_t<'cx>(
                 elem_t: t2, tuple_view: tv2, strictness_kind: strictness_kind2, ..
             })))))),
         ) => {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                     ArrayElementCompatibilityData {
                         lower: r1.dupe(),
                         upper: r2.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                     },
-                ))),
-                Arc::new(use_op),
-            );
+                )), use_op);
             let ts1 = tv1
                 .as_ref()
                 .map(|tv| type_util::tuple_ts_of_elements(&tv.elements))
@@ -7264,17 +7223,14 @@ pub fn rec_sub_t<'cx>(
                     .join(*strictness_kind2)
                     .is_typescript_loose() =>
         {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                     ArrayElementCompatibilityData {
                         lower: r1.dupe(),
                         upper: r2.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                     },
-                ))),
-                Arc::new(use_op),
-            );
+                )), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t1, t2)
         }
 
@@ -7332,17 +7288,14 @@ pub fn rec_sub_t<'cx>(
             )))),
             DefT(r2, deref!(ArrT(deref!(ROArrayAT(deref!(ROArrayATData { elem_t: t2, .. })))))),
         ) => {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                     ArrayElementCompatibilityData {
                         lower: r1.dupe(),
                         upper: r2.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                     },
-                ))),
-                Arc::new(use_op),
-            );
+                )), use_op);
             FlowJs::rec_flow_with_env(
                 cx, env,
                 trace,
@@ -7796,12 +7749,9 @@ pub fn rec_sub_t<'cx>(
                 loc,
                 vec![
                     Box::new(move |cx: &mut Context, env: &FlowJsEnv| {
-                        let use_op = VirtualUseOp::Frame(
-                            Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBound {
+                        let use_op = VirtualUseOp::frame(VirtualFrameUseOp::OpaqueTypeLowerBound {
                                 opaque_t_reason: ureason,
-                            }),
-                            Arc::new(use_op_c1),
-                        );
+                            }, use_op_c1);
                         flow_to_lower_bound(
                             cx,
                             env,
@@ -7834,12 +7784,9 @@ pub fn rec_sub_t<'cx>(
             if let Some((ureason, _, uid)) = flow_js_utils::as_bounded(cx, u)
                 && let Some(lower) = uid.lower_t() =>
         {
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::OpaqueTypeLowerBound {
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::OpaqueTypeLowerBound {
                     opaque_t_reason: ureason.dupe(),
-                }),
-                Arc::new(use_op),
-            );
+                }, use_op);
             flow_to_lower_bound(cx, env, trace, use_op, l, lower, uid.narrowed_upper_t())
         }
 
@@ -7971,13 +7918,10 @@ pub fn rec_sub_t<'cx>(
                 && c1.has_unknown_members == c2.has_unknown_members =>
         {
             if type_util::is_in_common_interface_conformance_check(&use_op) {
-                let use_op = VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::EnumRepresentationTypeCompatibility {
+                let use_op = VirtualUseOp::frame(VirtualFrameUseOp::EnumRepresentationTypeCompatibility {
                         lower: enum_reason_l.dupe(),
                         upper: enum_reason_u.dupe(),
-                    }),
-                    Arc::new(use_op),
-                );
+                    }, use_op);
                 FlowJs::rec_flow_t_with_env(
                     cx, env, trace, use_op, &c1.representation_t, &c2.representation_t,
                 )?;
@@ -8000,13 +7944,10 @@ pub fn rec_sub_t<'cx>(
                 EnumInfoInner::ConcreteEnum(c) => &c.representation_t,
                 EnumInfoInner::AbstractEnum { representation_t } => representation_t,
             };
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::EnumRepresentationTypeCompatibility {
+            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::EnumRepresentationTypeCompatibility {
                     lower: enum_reason_l.dupe(),
                     upper: enum_reason_u.dupe(),
-                }),
-                Arc::new(use_op),
-            );
+                }, use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, repr_l, repr_u)
         }
         (DefT(enum_reason, deref!(EnumValueT(ei))), _)
@@ -8036,16 +7977,14 @@ pub fn rec_sub_t<'cx>(
             };
             let in_type_arg_position = {
                 fn loop_(use_op: &UseOp) -> bool {
-                    match use_op {
-                        VirtualUseOp::Op(_) => false,
-                        VirtualUseOp::Frame(
-                            deref!(VirtualFrameUseOp::TypeArgCompatibility(_)
-                                | VirtualFrameUseOp::TypeParamBound { .. }),
+                    match use_op.deref() {
+                        VirtualUseOpInner::Op(_) => false,
+                        VirtualUseOpInner::Frame(
+                            VirtualFrameUseOp::TypeArgCompatibility(_)
+                            | VirtualFrameUseOp::TypeParamBound { .. },
                             _,
-                        ) => {
-                            true
-                        }
-                        VirtualUseOp::Frame(_, parent) => loop_(parent),
+                        ) => true,
+                        VirtualUseOpInner::Frame(_, parent) => loop_(parent),
                     }
                 }
                 loop_(&use_op)

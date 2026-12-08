@@ -886,9 +886,8 @@ where
         // embed it in the nested constraints to avoid unnecessary verbosity. We
         // will unwrap the original use_op once in EUnionSpeculationFailed.
         CasesSpec::UnionCases { use_op, l, us, .. } => {
-            let spec_use_op = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Speculation(Arc::new(
-                use_op.dupe(),
-            ))));
+            let spec_use_op =
+                VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())));
             let l = l.dupe();
             let us = us.clone();
             Box::new(us.into_iter().enumerate().map(move |(i, u)| {
@@ -904,9 +903,7 @@ where
             Box::new(ls.into_iter().enumerate().map(move |(i, l)| {
                 let u_mod = mod_use_op_of_use_t(
                     |use_op| {
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Speculation(Arc::new(
-                            use_op.dupe(),
-                        ))))
+                        VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())))
                     },
                     &u,
                 );
@@ -915,11 +912,7 @@ where
         }
         CasesSpec::SingletonCase(l, u) => {
             let u_mod = mod_use_op_of_use_t(
-                |use_op| {
-                    VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Speculation(Arc::new(
-                        use_op.dupe(),
-                    ))))
-                },
+                |use_op| VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe()))),
                 u,
             );
             Box::new(std::iter::once((0, CaseSpec::FlowCase(l.dupe(), u_mod))))
@@ -929,9 +922,8 @@ where
             CaseSpec::CustomCase(f.take().unwrap()),
         ))),
         CasesSpec::SingletonUnifyCase(t1, use_op, t2) => {
-            let spec_use_op = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Speculation(Arc::new(
-                use_op.dupe(),
-            ))));
+            let spec_use_op =
+                VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())));
             Box::new(std::iter::once((
                 0,
                 CaseSpec::UnifyCase(t1.dupe(), spec_use_op, t2.dupe()),

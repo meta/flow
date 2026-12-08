@@ -7,7 +7,6 @@
 
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::OptionDupedExt;
@@ -2691,8 +2690,8 @@ fn subtype_against_providers<'cx>(
                                     Some(def_providers) => def_providers.providers.clone(),
                                     None => vec![],
                                 };
-                            VirtualUseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ConstrainedAssignment(Box::new(
+                            VirtualUseOp::frame(
+                                VirtualFrameUseOp::ConstrainedAssignment(Box::new(
                                     ConstrainedAssignmentData {
                                         name,
                                         declaration,
@@ -2701,8 +2700,8 @@ fn subtype_against_providers<'cx>(
                                             .map(|p| p.reason.loc().dupe())
                                             .collect(),
                                     },
-                                ))),
-                                Arc::new(use_op.dupe()),
+                                )),
+                                use_op.dupe(),
                             )
                         }
                         None => use_op.dupe(),

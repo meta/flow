@@ -6,7 +6,6 @@
  */
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
 use flow_typing_errors::error_message::EPropPolarityMismatchData;
@@ -744,17 +743,15 @@ pub(super) fn unify_props<'cx>(
     p2: &Property,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<(), FlowJsException> {
-    let use_op = UseOp::Frame(
-        Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-            PropertyCompatibilityData {
-                prop: Some(x.dupe()),
-                lower: reason_of_t(t1).dupe(),
-                upper: reason_of_t(t2).dupe(),
-                lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
-                upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
-            },
-        ))),
-        Arc::new(use_op),
+    let use_op = UseOp::frame(
+        VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+            prop: Some(x.dupe()),
+            lower: reason_of_t(t1).dupe(),
+            upper: reason_of_t(t2).dupe(),
+            lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
+            upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
+        })),
+        use_op,
     );
     // If both sides are neutral fields, we can just unify once
     match (p1.deref(), p2.deref()) {
@@ -859,52 +856,50 @@ fn unify_dicts<'cx>(
             })),
         )
     };
-    let unify_pair =
-        |cx: &mut Context<'cx>, ld: &DictType, ud: &DictType| -> Result<(), FlowJsException> {
-            let lower_t = flow_js_utils::type_or_type_desc_for_error(t1);
-            let upper_t = flow_js_utils::type_or_type_desc_for_error(t2);
-            rec_unify(
-                cx,
-                env,
-                trace,
-                UseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                        IndexerKeyCompatibilityData {
-                            lower: lreason.dupe(),
-                            upper: ureason.dupe(),
-                            lower_t: lower_t.clone(),
-                            upper_t: upper_t.clone(),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
-                ),
-                UnifyCause::Uncategorized,
-                None,
-                &ld.key,
-                &ud.key,
-            )?;
-            rec_unify(
-                cx,
-                env,
-                trace,
-                UseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                        PropertyCompatibilityData {
-                            prop: None,
-                            lower: lreason.dupe(),
-                            upper: ureason.dupe(),
-                            lower_t,
-                            upper_t,
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
-                ),
-                UnifyCause::Uncategorized,
-                None,
-                &ld.value,
-                &ud.value,
-            )
-        };
+    let unify_pair = |cx: &mut Context<'cx>,
+                      ld: &DictType,
+                      ud: &DictType|
+     -> Result<(), FlowJsException> {
+        let lower_t = flow_js_utils::type_or_type_desc_for_error(t1);
+        let upper_t = flow_js_utils::type_or_type_desc_for_error(t2);
+        rec_unify(
+            cx,
+            env,
+            trace,
+            UseOp::frame(
+                VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: lower_t.clone(),
+                    upper_t: upper_t.clone(),
+                })),
+                use_op.dupe(),
+            ),
+            UnifyCause::Uncategorized,
+            None,
+            &ld.key,
+            &ud.key,
+        )?;
+        rec_unify(
+            cx,
+            env,
+            trace,
+            UseOp::frame(
+                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                    prop: None,
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t,
+                    upper_t,
+                })),
+                use_op.dupe(),
+            ),
+            UnifyCause::Uncategorized,
+            None,
+            &ld.value,
+            &ud.value,
+        )
+    };
     match (ldicts, udicts) {
         ([], []) => return Ok(()),
         ([ld], [ud]) => return unify_pair(cx, ld, ud),
@@ -1124,16 +1119,14 @@ pub(super) fn unify_prop_with_dicts<'cx>(
         None => flow_js_utils::type_of_key_name_with_env(env, x.dupe(), &prop_reason),
     };
     let mk_indexer_use_op = || {
-        UseOp::Frame(
-            Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                IndexerKeyCompatibilityData {
-                    lower: dict_reason.dupe(),
-                    upper: prop_obj_reason.dupe(),
-                    lower_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
-                    upper_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
-                },
-            ))),
-            Arc::new(use_op.dupe()),
+        UseOp::frame(
+            VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
+                lower: dict_reason.dupe(),
+                upper: prop_obj_reason.dupe(),
+                lower_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
+                upper_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
+            })),
+            use_op.dupe(),
         )
     };
     match dicts {
@@ -1283,8 +1276,8 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                     // With multiple unresolved-key indexers, `p` must match at least one of them:
                     // check its read type against the union of their values and the intersection
                     // of their values against its write type.
-                    let prop_use_op = UseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                    let prop_use_op = UseOp::frame(
+                        VirtualFrameUseOp::PropertyCompatibility(Box::new(
                             PropertyCompatibilityData {
                                 prop: Some(x.dupe()),
                                 lower: prop_obj_reason.dupe(),
@@ -1292,8 +1285,8 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                                 lower_t: flow_js_utils::type_or_type_desc_for_error(prop_obj),
                                 upper_t: flow_js_utils::type_or_type_desc_for_error(dict_obj),
                             },
-                        ))),
-                        Arc::new(use_op.dupe()),
+                        )),
+                        use_op.dupe(),
                     );
                     if let Some(rt) = property::read_t(p) {
                         let vals: Vec<Type> = unresolved.iter().map(|d| d.value.dupe()).collect();

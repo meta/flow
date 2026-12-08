@@ -16,7 +16,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -337,9 +336,9 @@ fn synthesizable_expression<'cx>(
                     let expr_reason = reason::mk_reason(None, exp.loc().dupe());
                     let prop_reason = reason::mk_reason(None, ploc.dupe());
                     // TODO(jmbrown) This feels incorrect
-                    let use_op = type_::VirtualUseOp::Op(Arc::new(
-                        type_::VirtualRootUseOp::GetProperty(type_::ValueReference::Expression(
-                            Box::new(reason::mk_expression_reference(exp)),
+                    let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::GetProperty(
+                        type_::ValueReference::Expression(Box::new(
+                            reason::mk_expression_reference(exp),
                         )),
                     ));
                     statement::get_prop(
@@ -893,7 +892,7 @@ pub fn resolve_pred_func<'cx>(
     let info = info.clone();
     let callee_for_full = callee.dupe();
     let full = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let use_op = type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::FunCall(Box::new(
+        let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::FunCall(Box::new(
             type_::FunCallData {
                 op: reason::mk_reason(None, info.call_expr.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(reason::mk_expression_reference(
@@ -905,7 +904,7 @@ pub fn resolve_pred_func<'cx>(
                 ),
                 local: true,
             },
-        ))));
+        )));
         let callee_t = callee_for_full.try_get_forced(cx)?.dupe();
         let targs = statement::convert_call_targs_opt_prime(cx, info.targs.as_ref())?;
         let arguments = &info.arguments.arguments;

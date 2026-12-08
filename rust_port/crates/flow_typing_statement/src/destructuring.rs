@@ -418,10 +418,10 @@ fn identifier<'a>(
         (_, None, Some(prop)) => AssignVarInit::Expression(Box::new(prop.clone())),
         _ => AssignVarInit::Reason(type_util::reason_of_t(&current).dupe()),
     };
-    let use_op = UseOp::Op(Arc::new(RootUseOp::AssignVar {
+    let use_op = UseOp::op(RootUseOp::AssignVar {
         var: Some(Box::new(AssignVarTarget::Variable(reason))),
         init,
-    }));
+    });
     f(cx, &use_op, name_loc, name, default_val.as_ref(), current)
 }
 

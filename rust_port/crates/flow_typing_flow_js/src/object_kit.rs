@@ -8,7 +8,6 @@
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -108,16 +107,14 @@ fn partition_keys_and_indexer<'cx>(
         }
         _ => TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Unknown),
     };
-    let compatibility_use_op = VirtualUseOp::Frame(
-        Arc::new(VirtualFrameUseOp::MappedTypeKeyCompatibility(Box::new(
-            MappedTypeKeyCompatibilityData {
-                source_type_loc: type_util::loc_of_t(keys).dupe(),
-                source_type: TypeOrTypeDescT::Type(keys.dupe()),
-                mapped_type_loc: reason.loc.dupe(),
-                mapped_type,
-            },
-        ))),
-        Arc::new(use_op.dupe()),
+    let compatibility_use_op = VirtualUseOp::frame(
+        VirtualFrameUseOp::MappedTypeKeyCompatibility(Box::new(MappedTypeKeyCompatibilityData {
+            source_type_loc: type_util::loc_of_t(keys).dupe(),
+            source_type: TypeOrTypeDescT::Type(keys.dupe()),
+            mapped_type_loc: reason.loc.dupe(),
+            mapped_type,
+        })),
+        use_op.dupe(),
     );
     // All keys must be a subtype of string | number | symbol
     FlowJs::rec_flow_t_with_env(cx, env, trace, compatibility_use_op, keys, &union)?;

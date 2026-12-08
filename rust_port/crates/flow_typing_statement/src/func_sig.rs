@@ -115,7 +115,7 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
         yield_expr: &'ast ast::expression::Yield<ALoc, (ALoc, Type)>,
     ) -> Result<(), JobError> {
         let (_, ref t) = yield_expr.result_out;
-        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GeneratorYield {
+        let use_op = UseOp::op(type_::RootUseOp::GeneratorYield {
             value: match &yield_expr.argument {
                 Some(expr) => {
                     let mut mapper = flow_typing_utils::typed_ast_utils::UntypedAstMapper;
@@ -131,7 +131,7 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
                     },
                 )),
             },
-        }));
+        });
         flow_js::flow_non_speculating(
             self.cx,
             (
@@ -252,7 +252,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
             }
             _ => t.dupe(),
         };
-        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunReturnStatement {
+        let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
             value: match &return_stmt.argument {
                 Some(expr) => {
                     let mut mapper = flow_typing_utils::typed_ast_utils::UntypedAstMapper;
@@ -272,7 +272,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
                     },
                 )),
             },
-        }));
+        });
         if !self.has_return_annot {
             self.cx
                 .add_missing_local_annot_lower_bound(self.ret_annot_loc.dupe(), t.dupe());
@@ -702,7 +702,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 } else {
                     type_::void::at(loc.dupe())
                 };
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunImplicitReturn(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::FunImplicitReturn(Box::new(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Normal,
@@ -710,7 +710,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
-                ))));
+                )));
                 (use_op, t, None)
             }
             Kind::Async => {
@@ -730,7 +730,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     "Promise",
                     vec![void_t_val],
                 );
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunImplicitReturn(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::FunImplicitReturn(Box::new(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Async,
@@ -738,11 +738,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
-                ))));
-                let use_op = UseOp::Frame(
-                    Arc::new(type_::FrameUseOp::ImplicitTypeParam),
-                    Arc::new(use_op),
-                );
+                )));
+                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
                 (use_op, t, None)
             }
             Kind::Generator { .. } => {
@@ -758,7 +755,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     "Generator",
                     vec![yield_t.dupe(), void_t_val, next_t.dupe()],
                 );
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunImplicitReturn(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::FunImplicitReturn(Box::new(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Generator,
@@ -766,11 +763,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
-                ))));
-                let use_op = UseOp::Frame(
-                    Arc::new(type_::FrameUseOp::ImplicitTypeParam),
-                    Arc::new(use_op),
-                );
+                )));
+                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
                 (use_op, t, None)
             }
             Kind::AsyncGenerator { .. } => {
@@ -786,7 +780,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     "AsyncGenerator",
                     vec![yield_t.dupe(), void_t_val, next_t.dupe()],
                 );
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunImplicitReturn(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::FunImplicitReturn(Box::new(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::AsyncGenerator,
@@ -794,11 +788,8 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: false,
                     },
-                ))));
-                let use_op = UseOp::Frame(
-                    Arc::new(type_::FrameUseOp::ImplicitTypeParam),
-                    Arc::new(use_op),
-                );
+                )));
+                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
                 (use_op, t, None)
             }
             Kind::FieldInit {
@@ -823,18 +814,18 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     ast.loc().1.dupe()
                 };
                 let body = reason::mk_expression_reference(e);
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::InitField(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::InitField(Box::new(
                     type_::InitFieldData {
                         op: reason_fn.dupe(),
                         field: name.dupe(),
                         body,
                     },
-                ))));
+                )));
                 (use_op, t, Some(ast))
             }
             Kind::TypeGuard(_) => {
                 let t = type_::void::at(loc.dupe());
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunImplicitReturn(Box::new(
+                let use_op = UseOp::op(type_::RootUseOp::FunImplicitReturn(Box::new(
                     type_::FunImplicitReturnData {
                         fn_loc: reason_fn.loc().dupe(),
                         fn_kind: flow_common::error_ref::ExpressionFunctionKind::Normal,
@@ -842,7 +833,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         upper_t: flow_js_utils::type_or_type_desc_for_error(&return_t),
                         type_guard: true,
                     },
-                ))));
+                )));
                 (use_op, t, None)
             }
         };

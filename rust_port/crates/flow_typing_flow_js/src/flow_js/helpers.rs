@@ -226,17 +226,15 @@ pub(super) fn perform_lookup_action<'cx>(
             }),
         ) => {
             if let Some(up) = up {
-                let use_op = UseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                        PropertyCompatibilityData {
-                            prop: name_of_propref(propref),
-                            lower: reason_of_t(lower).dupe(),
-                            upper: reason_of_t(upper).dupe(),
-                            lower_t: flow_js_utils::type_or_type_desc_for_error(lower),
-                            upper_t: flow_js_utils::type_or_type_desc_for_error(upper),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
+                let use_op = UseOp::frame(
+                    VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                        prop: name_of_propref(propref),
+                        lower: reason_of_t(lower).dupe(),
+                        upper: reason_of_t(upper).dupe(),
+                        lower_t: flow_js_utils::type_or_type_desc_for_error(lower),
+                        upper_t: flow_js_utils::type_or_type_desc_for_error(upper),
+                    })),
+                    use_op.dupe(),
                 );
                 let up_type = property::property_type(up);
                 subtyping_kit::rec_flow_p_with_lower_upper_property(
@@ -451,12 +449,9 @@ pub(super) fn lookup_prop_type_direct<'cx>(
         } if Polarity::compat(polarity, Polarity::Positive) => {
             let type_ = match react_dro {
                 Some(dro) => {
-                    let frame_use_op = VirtualUseOp::Frame(
-                        Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
-                            dro.0.dupe(),
-                            dro.1.clone(),
-                        )))),
-                        Arc::new(use_op.dupe()),
+                    let frame_use_op = VirtualUseOp::frame(
+                        FrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                        use_op.dupe(),
                     );
                     mk_react_dro(cx, frame_use_op, dro.clone(), type_)
                 }
@@ -930,8 +925,8 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::UseT(use_op, t)
             if matches!(
-                use_op,
-                VirtualUseOp::Op(root) if matches!(&**root, RootUseOp::Coercion(_))
+                use_op.deref(),
+                VirtualUseOpInner::Op(RootUseOp::Coercion(_))
             ) && matches!(
                 t.deref(),
                 TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. })
@@ -3024,58 +3019,58 @@ pub(super) fn type_app_variance_check<'cx>(
             let default = &tparam.default;
             let polarity = tparam.polarity;
             let reason = &tparam.reason;
-            let flow_targs =
-                |cx: &mut Context<'cx>, t1: &Type, t2: &Type| -> Result<(), FlowJsException> {
-                    let use_op = UseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::TypeArgCompatibility(Box::new(
-                            TypeArgCompatibilityData {
-                                name: name.dupe(),
-                                targ: reason.dupe(),
-                                lower: reason_op.dupe(),
-                                upper: reason_tapp.dupe(),
-                                polarity: polarity.unwrap_or(Polarity::Neutral),
-                            },
-                        ))),
-                        Arc::new(use_op.dupe()),
-                    );
-                    match polarity {
-                        Some(Polarity::Positive) => rec_flow(
+            let flow_targs = |cx: &mut Context<'cx>,
+                              t1: &Type,
+                              t2: &Type|
+             -> Result<(), FlowJsException> {
+                let use_op = UseOp::frame(
+                    VirtualFrameUseOp::TypeArgCompatibility(Box::new(TypeArgCompatibilityData {
+                        name: name.dupe(),
+                        targ: reason.dupe(),
+                        lower: reason_op.dupe(),
+                        upper: reason_tapp.dupe(),
+                        polarity: polarity.unwrap_or(Polarity::Neutral),
+                    })),
+                    use_op.dupe(),
+                );
+                match polarity {
+                    Some(Polarity::Positive) => rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
+                    ),
+                    Some(Polarity::Negative) => rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (t2, &UseT::new(UseTInner::UseT(use_op, t1.dupe()))),
+                    ),
+                    None if strictness_kind.is_typescript_loose() => {
+                        // TS treats unannotated tparam slots as covariant in instantiation,
+                        // not invariant. Match that by doing a covariant subtype check in .ts
+                        // instead of unification. An explicit `in out` stays invariant. The
+                        // slots of a TypeScript alias only get here when they occur
+                        // covariantly in it (`check_polarity::ts_alias_noncovariant_type_params`).
+                        rec_flow(
                             cx,
                             env,
                             trace,
                             (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-                        ),
-                        Some(Polarity::Negative) => rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (t2, &UseT::new(UseTInner::UseT(use_op, t1.dupe()))),
-                        ),
-                        None if strictness_kind.is_typescript_loose() => {
-                            // TS treats unannotated tparam slots as covariant in instantiation,
-                            // not invariant. Match that by doing a covariant subtype check in .ts
-                            // instead of unification. An explicit `in out` stays invariant. The
-                            // slots of a TypeScript alias only get here when they occur
-                            // covariantly in it (`check_polarity::ts_alias_noncovariant_type_params`).
-                            rec_flow(
-                                cx,
-                                env,
-                                trace,
-                                (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-                            )
-                        }
-                        None | Some(Polarity::Neutral) => rec_unify(
-                            cx,
-                            env,
-                            trace,
-                            use_op,
-                            UnifyCause::Uncategorized,
-                            None,
-                            t1,
-                            t2,
-                        ),
+                        )
                     }
-                };
+                    None | Some(Polarity::Neutral) => rec_unify(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        UnifyCause::Uncategorized,
+                        None,
+                        t1,
+                        t2,
+                    ),
+                }
+            };
             match (default, targs.pop_front()) {
                 (None, None) => {
                     // fewer arguments than params but no default

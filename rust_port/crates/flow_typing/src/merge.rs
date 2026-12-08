@@ -1559,12 +1559,12 @@ fn check_multiplatform_conformance<'cx>(
                         &interface_t,
                     );
                     tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &self_t);
-                    let use_op = UseOp::Op(Arc::new(RootUseOp::ConformToCommonInterface(
-                        Box::new(ConformToCommonInterfaceData {
+                    let use_op = UseOp::op(RootUseOp::ConformToCommonInterface(Box::new(
+                        ConformToCommonInterfaceData {
                             self_sig_loc,
                             self_module_loc: prog_aloc.dupe(),
                             originate_from_import: false,
-                        }),
+                        },
                     )));
                     flow_js::flow_non_speculating(
                         cx,

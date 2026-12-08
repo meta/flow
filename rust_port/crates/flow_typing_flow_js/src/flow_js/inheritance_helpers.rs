@@ -8,7 +8,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use flow_aloc::ALocId;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
@@ -50,17 +49,15 @@ pub(super) fn flow_type_args<'cx>(
     for ((x, targ_reason, t1, polarity), (_, _, t2, _)) in
         targs1.iter().cloned().zip(targs2.iter().cloned())
     {
-        let use_op = UseOp::Frame(
-            std::sync::Arc::new(VirtualFrameUseOp::TypeArgCompatibility(Box::new(
-                TypeArgCompatibilityData {
-                    name: x,
-                    targ: targ_reason,
-                    lower: lreason.dupe(),
-                    upper: ureason.dupe(),
-                    polarity: polarity.unwrap_or(Polarity::Neutral),
-                },
-            ))),
-            std::sync::Arc::new(use_op.dupe()),
+        let use_op = UseOp::frame(
+            VirtualFrameUseOp::TypeArgCompatibility(Box::new(TypeArgCompatibilityData {
+                name: x,
+                targ: targ_reason,
+                lower: lreason.dupe(),
+                upper: ureason.dupe(),
+                polarity: polarity.unwrap_or(Polarity::Neutral),
+            })),
+            use_op.dupe(),
         );
         match polarity {
             Some(Polarity::Negative) => {
@@ -319,8 +316,8 @@ pub(super) fn inst_structural_subtype<'cx>(
                                 cx,
                                 env,
                                 Some(trace),
-                                UseOp::Frame(
-                                    Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                                UseOp::frame(
+                                    VirtualFrameUseOp::PropertyCompatibility(Box::new(
                                         PropertyCompatibilityData {
                                             prop: None,
                                             lower: lreason.dupe(),
@@ -332,8 +329,8 @@ pub(super) fn inst_structural_subtype<'cx>(
                                                 &indexer_subtyping.upper,
                                             ),
                                         },
-                                    ))),
-                                    Arc::new(use_op.dupe()),
+                                    )),
+                                    use_op.dupe(),
                                 ),
                                 true,
                                 polarity_lower.dupe(),
@@ -811,17 +808,15 @@ pub(super) fn check_super<'cx>(
     p: &Property,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<(), FlowJsException> {
-    let use_op = UseOp::Frame(
-        Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-            PropertyCompatibilityData {
-                prop: name_of_propref(&propref),
-                lower: lreason.dupe(),
-                upper: ureason.dupe(),
-                lower_t: flow_js_utils::type_or_type_desc_for_error(instance),
-                upper_t: flow_js_utils::type_or_type_desc_for_error(t),
-            },
-        ))),
-        Arc::new(use_op),
+    let use_op = UseOp::frame(
+        VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+            prop: name_of_propref(&propref),
+            lower: lreason.dupe(),
+            upper: ureason.dupe(),
+            lower_t: flow_js_utils::type_or_type_desc_for_error(instance),
+            upper_t: flow_js_utils::type_or_type_desc_for_error(t),
+        })),
+        use_op,
     );
     let action = LookupAction::SuperProp(Box::new((
         use_op.dupe(),

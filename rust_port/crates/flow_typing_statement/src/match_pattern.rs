@@ -207,12 +207,10 @@ fn binding<'a>(
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
     let reason = mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), name_loc.dupe());
     let current = type_env::find_write(cx, DefLocType::OrdinaryNameLoc, reason.dupe());
-    let use_op = UseOp::Op(std::sync::Arc::new(
-        flow_typing_type::type_::RootUseOp::AssignVar {
-            var: Some(Box::new(AssignVarTarget::Variable(reason.dupe()))),
-            init: AssignVarInit::Expression(Box::new(mk_expression_reference(acc))),
-        },
-    ));
+    let use_op = UseOp::op(flow_typing_type::type_::RootUseOp::AssignVar {
+        var: Some(Box::new(AssignVarTarget::Variable(reason.dupe()))),
+        init: AssignVarInit::Expression(Box::new(mk_expression_reference(acc))),
+    });
     on_binding(cx, &use_op, name_loc, kind, name, current)
 }
 

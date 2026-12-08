@@ -2094,14 +2094,14 @@ impl<'a> Context<'a> {
                             continue;
                         };
                         let current_decl = VirtualReason::new(None, bad_loc.dupe());
-                        let use_op = UseOp::Op(Arc::new(RootUseOp::MergedDeclaration(Box::new(
+                        let use_op = UseOp::op(RootUseOp::MergedDeclaration(Box::new(
                             MergedDeclarationData {
                                 conflict: MergedDeclarationConflict::Property,
                                 first_decl_loc: good_loc.dupe(),
                                 first_decl: first_decl.clone(),
                                 current_decl,
                             },
-                        ))));
+                        )));
                         let tparam_subst_map = self.interface_tparam_subst_map(bad_loc, good_loc);
                         for (name, bad_t) in bad_fields.iter() {
                             if let Some(good_t) = good_fields.get(name) {
@@ -2160,8 +2160,8 @@ impl<'a> Context<'a> {
                                         Some(((*decl_loc).dupe(), default.dupe()));
                                 }
                                 Some((first_loc, first_default)) => {
-                                    let use_op = UseOp::Op(Arc::new(RootUseOp::MergedDeclaration(
-                                        Box::new(MergedDeclarationData {
+                                    let use_op = UseOp::op(RootUseOp::MergedDeclaration(Box::new(
+                                        MergedDeclarationData {
                                             conflict: MergedDeclarationConflict::TypeParamDefault,
                                             first_decl_loc: first_loc.dupe(),
                                             first_decl: declaration_type(first_loc),
@@ -2169,7 +2169,7 @@ impl<'a> Context<'a> {
                                                 None,
                                                 (*decl_loc).dupe(),
                                             ),
-                                        }),
+                                        },
                                     )));
                                     acc.push((
                                         use_op,

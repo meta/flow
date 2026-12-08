@@ -7,7 +7,6 @@
 
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
@@ -71,6 +70,7 @@ use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::drop_generic;
 use flow_typing_type::type_::eval;
@@ -179,7 +179,7 @@ fn get_intrinsic_props<'cx>(
         None,
         "React$JSXIntrinsicElements",
     )?;
-    let use_op = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ReactGetIntrinsic {
+    let use_op = VirtualUseOp::op(VirtualRootUseOp::ReactGetIntrinsic {
         literal: if let TypeInner::DefT(_, def_t) = component.deref()
             && let DefTInner::SingletonStrT { value: name, .. } = def_t.deref()
         {
@@ -196,7 +196,7 @@ fn get_intrinsic_props<'cx>(
                 },
             ))
         },
-    }));
+    });
     if let TypeInner::DefT(_, def_t) = component.deref()
         && let DefTInner::StrGeneralT(_) = def_t.deref()
     {
@@ -639,10 +639,8 @@ pub fn get_config<'cx>(
             deref!(ReactAbstractComponentTData { config, .. }),
         ) = def_t.deref()
     {
-        let use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::ReactGetConfig { polarity: pole }),
-            Arc::new(use_op),
-        );
+        let use_op =
+            VirtualUseOp::frame(VirtualFrameUseOp::ReactGetConfig { polarity: pole }, use_op);
         match pole {
             Polarity::Positive => {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, config, tout)?;
@@ -737,10 +735,8 @@ pub fn get_config<'cx>(
             ExpectedModulePurpose::ReactModuleForReactManagedAttributesType,
             vec![component.dupe(), props],
         )?;
-        let use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::ReactGetConfig { polarity: pole }),
-            Arc::new(use_op),
-        );
+        let use_op =
+            VirtualUseOp::frame(VirtualFrameUseOp::ReactGetConfig { polarity: pole }, use_op);
         match pole {
             Polarity::Positive => {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &config, tout)?;
@@ -977,10 +973,7 @@ pub(super) fn run_with_env<'cx>(
         let reason = type_util::reason_of_t(jsx_props)
             .dupe()
             .replace_desc_new(None);
-        let use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::ReactConfigCheck),
-            Arc::new(use_op),
-        );
+        let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ReactConfigCheck, use_op);
         // Create the final config object using the ReactConfig object kit tool
         // and flow it to our type for props.
         //
@@ -1036,16 +1029,14 @@ pub(super) fn run_with_env<'cx>(
         // tracked here to replace the actual lower bound.
         // TODO: generate reasons in a more principled way everywhere, so we don't need this hack.
         fn unwrap(use_op: UseOp) -> UseOp {
-            match use_op {
-                VirtualUseOp::Frame(f, inner)
-                    if matches!(&*f, VirtualFrameUseOp::OpaqueTypeUpperBound { .. }) =>
-                {
-                    unwrap((*inner).dupe())
+            match use_op.deref() {
+                VirtualUseOpInner::Frame(VirtualFrameUseOp::OpaqueTypeUpperBound { .. }, inner) => {
+                    unwrap(inner.dupe())
                 }
-                VirtualUseOp::Frame(f, inner) => {
-                    VirtualUseOp::Frame(f, Arc::new(unwrap((*inner).dupe())))
+                VirtualUseOpInner::Frame(f, inner) => {
+                    VirtualUseOp::frame(f.clone(), unwrap(inner.dupe()))
                 }
-                VirtualUseOp::Op(_) => use_op,
+                VirtualUseOpInner::Op(_) => use_op,
             }
         }
         let use_op = unwrap(original_use_op);

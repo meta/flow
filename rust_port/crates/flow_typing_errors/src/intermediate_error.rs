@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::sync::Arc;
 
 use dupe::Dupe;
@@ -77,6 +78,7 @@ use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::fold_virtual_use_op;
 use flow_typing_type::type_::implicit_instantiation_reference_kind;
@@ -405,20 +407,16 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                     use_op: Some(use_op),
                     ..
                 }),
-            ) => match use_op {
-                VirtualUseOp::Frame(frame, _)
-                    if matches!(frame.as_ref(), VirtualFrameUseOp::PropertyCompatibility(..)) =>
-                {
+            ) => match use_op.deref() {
+                VirtualUseOpInner::Frame(VirtualFrameUseOp::PropertyCompatibility(..), _) => {
                     -FRAME_SCORE
                 }
                 _ => 0,
             },
             FlowErrorMessage::EPropNotFoundInLookup(
                 deref!(EPropNotFoundInLookupData { use_op, .. }),
-            ) => match use_op {
-                VirtualUseOp::Frame(frame, _)
-                    if matches!(frame.as_ref(), VirtualFrameUseOp::PropertyCompatibility(..)) =>
-                {
+            ) => match use_op.deref() {
+                VirtualUseOpInner::Frame(VirtualFrameUseOp::PropertyCompatibility(..), _) => {
                     -FRAME_SCORE
                 }
                 _ => 0,
@@ -623,25 +621,22 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
     /// error identical to one we've produced before. These two errors will be
     /// deduped by the filter.
     fn dedupe_by_flip_loop(use_op: VirtualUseOp<ALoc>) -> (bool, VirtualUseOp<ALoc>) {
-        match use_op {
+        match use_op.deref() {
             // Roots don't flip
-            VirtualUseOp::Op(_) => (false, use_op),
+            VirtualUseOpInner::Op(_) => (false, use_op),
             // Start flipping if we are on the reverse side of unification
-            VirtualUseOp::Frame(frame, inner) => {
-                if matches!(frame.as_ref(), VirtualFrameUseOp::UnifyFlip) {
-                    let (flip, inner_op) = dedupe_by_flip_loop(inner.as_ref().clone());
+            VirtualUseOpInner::Frame(frame, inner) => {
+                if matches!(frame, VirtualFrameUseOp::UnifyFlip) {
+                    let (flip, inner_op) = dedupe_by_flip_loop(inner.dupe());
                     (!flip, inner_op)
                 } else {
                     // If we are in flip mode then flip our frame.
-                    let (flip, inner_op) = dedupe_by_flip_loop(inner.as_ref().clone());
+                    let (flip, inner_op) = dedupe_by_flip_loop(inner.dupe());
                     if flip {
-                        let flipped_frame = flip_frame(frame.as_ref().clone());
-                        (
-                            true,
-                            VirtualUseOp::Frame(Arc::new(flipped_frame), Arc::new(inner_op)),
-                        )
+                        let flipped_frame = flip_frame(frame.clone());
+                        (true, VirtualUseOp::frame(flipped_frame, inner_op))
                     } else {
-                        (false, VirtualUseOp::Frame(frame, Arc::new(inner_op)))
+                        (false, VirtualUseOp::frame(frame.clone(), inner_op))
                     }
                 }
             }
@@ -662,13 +657,13 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
     }
 
     fn remove_unify_flip(use_op: VirtualUseOp<ALoc>) -> VirtualUseOp<ALoc> {
-        match use_op {
-            VirtualUseOp::Op(_) => use_op,
-            VirtualUseOp::Frame(frame, inner) => {
-                if matches!(frame.as_ref(), VirtualFrameUseOp::UnifyFlip) {
-                    remove_unify_flip(inner.as_ref().clone())
+        match use_op.deref() {
+            VirtualUseOpInner::Op(_) => use_op,
+            VirtualUseOpInner::Frame(frame, inner) => {
+                if matches!(frame, VirtualFrameUseOp::UnifyFlip) {
+                    remove_unify_flip(inner.dupe())
                 } else {
-                    VirtualUseOp::Frame(frame, Arc::new(remove_unify_flip(inner.as_ref().clone())))
+                    VirtualUseOp::frame(frame.clone(), remove_unify_flip(inner.dupe()))
                 }
             }
         }
@@ -1237,15 +1232,12 @@ where
         ) -> (bool, bool) {
             use VirtualFrameUseOp::*;
 
-            match (frame, use_op) {
-                (FunParam(deref!(FunParamData { .. })), VirtualUseOp::Frame(f, _))
-                    if matches!(f.as_ref(), FunCompatibility { .. }) =>
-                {
-                    (true, true)
-                }
-                (FunRestParam { .. }, VirtualUseOp::Frame(f, _))
-                    if matches!(f.as_ref(), FunCompatibility { .. }) =>
-                {
+            match (frame, use_op.deref()) {
+                (
+                    FunParam(deref!(FunParamData { .. })),
+                    VirtualUseOpInner::Frame(FunCompatibility { .. }, _),
+                ) => (true, true),
+                (FunRestParam { .. }, VirtualUseOpInner::Frame(FunCompatibility { .. }, _)) => {
                     (true, true)
                 }
                 (
@@ -1278,27 +1270,25 @@ where
         fn loop_flip<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
             use_op: VirtualUseOp<L>,
         ) -> (bool, VirtualUseOp<L>) {
-            use VirtualUseOp::*;
-
-            match use_op {
-                Op(root_use_op) => {
-                    let flip = is_contravariant_root(&root_use_op);
-                    (flip, Op(root_use_op))
+            match use_op.deref() {
+                VirtualUseOpInner::Op(root_use_op) => {
+                    let flip = is_contravariant_root(root_use_op);
+                    (flip, use_op)
                 }
-                Frame(frame, inner_use_op) => {
-                    let (flip, inner_use_op) = loop_flip(inner_use_op.as_ref().clone());
-                    let (contravariant, flip_self_flag) = is_contravariant(&frame, &inner_use_op);
+                VirtualUseOpInner::Frame(frame, inner_use_op) => {
+                    let (flip, inner_use_op) = loop_flip(inner_use_op.dupe());
+                    let (contravariant, flip_self_flag) = is_contravariant(frame, &inner_use_op);
 
                     let flip = if contravariant { !flip } else { flip };
                     let flip_self = flip && (!contravariant || flip_self_flag);
 
                     let frame = if flip_self {
-                        Arc::new(flip_frame((*frame).clone()))
+                        flip_frame(frame.clone())
                     } else {
-                        frame
+                        frame.clone()
                     };
 
-                    (flip, Frame(frame, Arc::new(inner_use_op)))
+                    (flip, VirtualUseOp::frame(frame, inner_use_op))
                 }
             }
         }
@@ -1349,14 +1339,13 @@ where
                     };
 
                     if upper.desc.as_ref().is_some_and(is_named_type) {
-                        match use_op {
-                            VirtualUseOp::Op(root) => match root.as_ref() {
+                        match use_op.deref() {
+                            VirtualUseOpInner::Op(
                                 VirtualRootUseOp::AssignVar { var: Some(_), .. }
                                 | VirtualRootUseOp::Cast { .. }
                                 | VirtualRootUseOp::ClassExtendsCheck(..)
-                                | VirtualRootUseOp::ClassImplementsCheck(..) => None,
-                                _ => Some(pair.dupe()),
-                            },
+                                | VirtualRootUseOp::ClassImplementsCheck(..),
+                            ) => None,
                             _ => Some(pair.dupe()),
                         }
                     } else {
@@ -1366,12 +1355,11 @@ where
 
             let loc_of_prop_compatibility_reason =
                 |loc: Loc, reason: &VirtualReason<L>, use_op: &VirtualUseOp<L>| -> Loc {
-                    match use_op {
-                        VirtualUseOp::Op(root) => match root.as_ref() {
+                    match use_op.deref() {
+                        VirtualUseOpInner::Op(
                             VirtualRootUseOp::ClassExtendsCheck(..)
-                            | VirtualRootUseOp::ClassImplementsCheck(..) => loc,
-                            _ => loc_of_aloc(&reason.loc),
-                        },
+                            | VirtualRootUseOp::ClassImplementsCheck(..),
+                        ) => loc,
                         _ => loc_of_aloc(&reason.loc),
                     }
                 };
@@ -1393,9 +1381,9 @@ where
                 )
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
             ) -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>) {
-                match use_op {
-                    VirtualUseOp::Frame(frame_rc, inner) => {
-                        match frame_rc.as_ref() {
+                match use_op.deref() {
+                    VirtualUseOpInner::Frame(frame, inner) => {
+                        match frame {
                             VirtualFrameUseOp::PropertyCompatibility(
                                 deref!(PropertyCompatibilityData {
                                     prop: Some(prop),
@@ -1405,7 +1393,7 @@ where
                                 }),
                             ) if !prop.matches_str("$call")
                                 && opt_incompatibility_pair(
-                                    &inner,
+                                    inner,
                                     &(lower.dupe(), upper.dupe()),
                                 )
                                 .is_none() =>
@@ -1413,7 +1401,7 @@ where
                                 let lower_loc_prime = loc_of_prop_compatibility_reason(
                                     lower_loc.dupe(),
                                     lower,
-                                    &inner,
+                                    inner,
                                 );
 
                                 let lower_loc = if lower_loc_prime.contains(&lower_loc) {
@@ -1426,7 +1414,7 @@ where
                                 let (final_loc, mut props, final_use_op) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc,
-                                        inner.as_ref().clone(),
+                                        inner.dupe(),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
@@ -1443,11 +1431,8 @@ where
                                     upper,
                                     ..
                                 }),
-                            ) if opt_incompatibility_pair(
-                                &inner,
-                                &(lower.dupe(), upper.dupe()),
-                            )
-                            .is_none() =>
+                            ) if opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe()))
+                                .is_none() =>
                             {
                                 let lower_loc_prime = loc_of_aloc(&lower.loc);
 
@@ -1461,7 +1446,7 @@ where
                                 let (final_loc, mut props, final_use_op) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc,
-                                        inner.as_ref().clone(),
+                                        inner.dupe(),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
@@ -1471,7 +1456,7 @@ where
                                 (final_loc, props, final_use_op)
                             }
 
-                            _ => (lower_loc, vec![], VirtualUseOp::Frame(frame_rc, inner)),
+                            _ => (lower_loc, vec![], use_op),
                         }
                     }
                     _ => (lower_loc, vec![], use_op),
@@ -1637,9 +1622,9 @@ where
                     )
                 };
 
-                match use_op {
-                    VirtualUseOp::Op(root_op) => {
-                        match root_op.as_ref() {
+                match use_op.deref() {
+                    VirtualUseOpInner::Op(root_op) => {
+                        match root_op {
                             VirtualRootUseOp::UnknownUse => {
                                 let (all_frames, explanations) = frames;
                                 (None, custom_error_message, loc, all_frames, explanations)
@@ -2415,28 +2400,24 @@ where
                         }
                     }
 
-                    VirtualUseOp::Frame(frame_rc, inner_use_op)
-                        if matches!(frame_rc.as_ref(), VirtualFrameUseOp::FunParam(..))
-                            && matches!(
-                                inner_use_op.as_ref(),
-                                VirtualUseOp::Op(spec_rc) if matches!(
-                                    spec_rc.as_ref(),
-                                    VirtualRootUseOp::Speculation(spec2_rc) if matches!(
-                                        spec2_rc.as_ref(),
-                                        VirtualUseOp::Op(inner_rc) if matches!(
-                                            inner_rc.as_ref(),
-                                            VirtualRootUseOp::FunCall(..)
-                                                | VirtualRootUseOp::FunCallMethod(..)
-                                                | VirtualRootUseOp::JSXCreateElement(..)
-                                        )
+                    VirtualUseOpInner::Frame(VirtualFrameUseOp::FunParam(..), inner_use_op)
+                        if matches!(
+                            inner_use_op.deref(),
+                            VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(spec2_rc))
+                                if matches!(
+                                    spec2_rc.as_ref().deref(),
+                                    VirtualUseOpInner::Op(
+                                        VirtualRootUseOp::FunCall(..)
+                                            | VirtualRootUseOp::FunCallMethod(..)
+                                            | VirtualRootUseOp::JSXCreateElement(..)
                                     )
                                 )
-                            ) =>
+                        ) =>
                     {
                         loop_impl(
                             loc,
                             frames,
-                            inner_use_op.as_ref().clone(),
+                            inner_use_op.dupe(),
                             custom_error_message,
                             loc_of_aloc,
                             loc_of_prop_compatibility_reason,
@@ -2446,8 +2427,8 @@ where
                         )
                     }
 
-                    VirtualUseOp::Frame(ref frame_rc, ref inner_use_op)
-                        if let VirtualFrameUseOp::FunParam(
+                    VirtualUseOpInner::Frame(
+                        VirtualFrameUseOp::FunParam(
                             deref!(FunParamData {
                                 n,
                                 name,
@@ -2455,15 +2436,16 @@ where
                                 lower_t,
                                 ..
                             }),
-                        ) = frame_rc.as_ref()
-                            && let VirtualUseOp::Op(op_rc) = inner_use_op.as_ref()
-                            && matches!(
-                                op_rc.as_ref(),
-                                VirtualRootUseOp::FunCall(..)
-                                    | VirtualRootUseOp::FunCallMethod(..)
-                                    | VirtualRootUseOp::JSXCreateElement(..)
-                                    | VirtualRootUseOp::RecordCreate(..)
-                            ) =>
+                        ),
+                        inner_use_op,
+                    ) if let VirtualUseOpInner::Op(op_rc) = inner_use_op.deref()
+                        && matches!(
+                            op_rc,
+                            VirtualRootUseOp::FunCall(..)
+                                | VirtualRootUseOp::FunCallMethod(..)
+                                | VirtualRootUseOp::JSXCreateElement(..)
+                                | VirtualRootUseOp::RecordCreate(..)
+                        ) =>
                     {
                         let fun_param_root =
                             |op: &VirtualReason<L>,
@@ -2507,7 +2489,7 @@ where
                                     custom_error_message,
                                 )
                             };
-                        match op_rc.as_ref() {
+                        match op_rc {
                             VirtualRootUseOp::FunCall(
                                 deref!(FunCallData { op, args, fn_, .. }),
                             ) => fun_param_root(
@@ -2589,7 +2571,7 @@ where
                         }
                     }
 
-                    VirtualUseOp::Frame(frame, inner) => match frame.as_ref() {
+                    VirtualUseOpInner::Frame(frame, inner) => match frame {
                         VirtualFrameUseOp::StandaloneCallThis(
                             deref!(StandaloneCallThisData {
                                 op,
@@ -2620,7 +2602,7 @@ where
                         VirtualFrameUseOp::FunRestParam { .. } => loop_impl(
                             loc,
                             frames,
-                            inner.as_ref().clone(),
+                            inner.dupe(),
                             custom_error_message,
                             loc_of_aloc,
                             loc_of_prop_compatibility_reason,
@@ -2629,61 +2611,17 @@ where
                             speculation,
                         ),
 
-                        VirtualFrameUseOp::UnifyFlip => {
-                            if let VirtualUseOp::Frame(inner_frame, _) = inner.as_ref() {
-                                if matches!(
-                                    inner_frame.as_ref(),
-                                    VirtualFrameUseOp::ArrayElementCompatibility(..)
-                                ) {
-                                    let (all_frames, mut explanations) = frames;
-                                    explanations.push(Explanation::ExplanationArrayInvariantTyping);
-                                    loop_impl(
-                                        loc,
-                                        (all_frames, explanations),
-                                        inner.as_ref().clone(),
-                                        custom_error_message,
-                                        loc_of_aloc,
-                                        loc_of_prop_compatibility_reason,
-                                        loop_to_form_access_chain,
-                                        opt_incompatibility_pair,
-                                        speculation,
-                                    )
-                                } else if matches!(
-                                    inner_frame.as_ref(),
-                                    VirtualFrameUseOp::PropertyCompatibility(..)
-                                ) {
-                                    let (all_frames, mut explanations) = frames;
-                                    explanations
-                                        .push(Explanation::ExplanationPropertyInvariantTyping);
-                                    loop_impl(
-                                        loc,
-                                        (all_frames, explanations),
-                                        inner.as_ref().clone(),
-                                        custom_error_message,
-                                        loc_of_aloc,
-                                        loc_of_prop_compatibility_reason,
-                                        loop_to_form_access_chain,
-                                        opt_incompatibility_pair,
-                                        speculation,
-                                    )
-                                } else {
-                                    loop_impl(
-                                        loc,
-                                        frames,
-                                        inner.as_ref().clone(),
-                                        custom_error_message,
-                                        loc_of_aloc,
-                                        loc_of_prop_compatibility_reason,
-                                        loop_to_form_access_chain,
-                                        opt_incompatibility_pair,
-                                        speculation,
-                                    )
-                                }
-                            } else {
+                        VirtualFrameUseOp::UnifyFlip => match inner.deref() {
+                            VirtualUseOpInner::Frame(
+                                VirtualFrameUseOp::ArrayElementCompatibility(..),
+                                _,
+                            ) => {
+                                let (all_frames, mut explanations) = frames;
+                                explanations.push(Explanation::ExplanationArrayInvariantTyping);
                                 loop_impl(
                                     loc,
-                                    frames,
-                                    inner.as_ref().clone(),
+                                    (all_frames, explanations),
+                                    inner.dupe(),
                                     custom_error_message,
                                     loc_of_aloc,
                                     loc_of_prop_compatibility_reason,
@@ -2692,7 +2630,36 @@ where
                                     speculation,
                                 )
                             }
-                        }
+                            VirtualUseOpInner::Frame(
+                                VirtualFrameUseOp::PropertyCompatibility(..),
+                                _,
+                            ) => {
+                                let (all_frames, mut explanations) = frames;
+                                explanations.push(Explanation::ExplanationPropertyInvariantTyping);
+                                loop_impl(
+                                    loc,
+                                    (all_frames, explanations),
+                                    inner.dupe(),
+                                    custom_error_message,
+                                    loc_of_aloc,
+                                    loc_of_prop_compatibility_reason,
+                                    loop_to_form_access_chain,
+                                    opt_incompatibility_pair,
+                                    speculation,
+                                )
+                            }
+                            _ => loop_impl(
+                                loc,
+                                frames,
+                                inner.dupe(),
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                            ),
+                        },
 
                         VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
                         | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
@@ -2705,7 +2672,7 @@ where
                         | VirtualFrameUseOp::RendersCompatibility => loop_impl(
                             loc,
                             frames,
-                            inner.as_ref().clone(),
+                            inner.dupe(),
                             custom_error_message,
                             loc_of_aloc,
                             loc_of_prop_compatibility_reason,
@@ -2718,7 +2685,7 @@ where
                             loop_impl(
                                 loc,
                                 frames,
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2737,23 +2704,22 @@ where
                             }),
                         ) => {
                             let (mut all_frames, explanations) = frames;
-                            let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
-                                &(lower.dupe(), upper.dupe()),
-                            )
-                            .map(|(lower, upper)| {
-                                (
-                                    printed_type_reference(&lower, lower_t),
-                                    printed_type_reference(&upper, upper_t),
-                                )
-                            });
+                            let incompatibility_pair =
+                                opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
+                                    |(lower, upper)| {
+                                        (
+                                            printed_type_reference(&lower, lower_t),
+                                            printed_type_reference(&upper, upper_t),
+                                        )
+                                    },
+                                );
                             all_frames.push(ErrorFrame::FrameReturnValue {
                                 incompatibility_pair,
                             });
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2771,7 +2737,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2787,7 +2753,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2820,7 +2786,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2842,7 +2808,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2862,7 +2828,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2882,7 +2848,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2910,7 +2876,7 @@ where
                             loop_impl(
                                 loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2930,7 +2896,7 @@ where
                             loop_impl(
                                 final_loc,
                                 frames,
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2956,23 +2922,22 @@ where
                             };
 
                             let (mut all_frames, explanations) = frames;
-                            let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
-                                &(lower.dupe(), upper.dupe()),
-                            )
-                            .map(|(lower, upper)| {
-                                (
-                                    printed_type_reference(&lower, lower_t),
-                                    printed_type_reference(&upper, upper_t),
-                                )
-                            });
+                            let incompatibility_pair =
+                                opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
+                                    |(lower, upper)| {
+                                        (
+                                            printed_type_reference(&lower, lower_t),
+                                            printed_type_reference(&upper, upper_t),
+                                        )
+                                    },
+                                );
                             all_frames.push(ErrorFrame::FrameArrayElement {
                                 incompatibility_pair,
                             });
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -2999,7 +2964,7 @@ where
 
                             let (mut all_frames, explanations) = frames;
                             let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
+                                inner,
                                 &(lower.dupe(), upper.dupe()),
                             )
                             .map(|(lower, upper)| (printed_type_reference(&lower, lower_t), upper));
@@ -3009,7 +2974,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3034,7 +2999,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3059,7 +3024,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3079,11 +3044,8 @@ where
                                 upper_t,
                             }),
                         ) if matches!(
-                            inner.as_ref(),
-                            VirtualUseOp::Frame(f_rc, _) if matches!(
-                                f_rc.as_ref(),
-                                VirtualFrameUseOp::FunCompatibility { .. }
-                            )
+                            inner.deref(),
+                            VirtualUseOpInner::Frame(VirtualFrameUseOp::FunCompatibility { .. }, _)
                         ) =>
                         {
                             let frame_loc = loc_of_aloc(&lower.loc);
@@ -3094,16 +3056,15 @@ where
                             };
 
                             let (mut all_frames, explanations) = frames;
-                            let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
-                                &(lower.dupe(), upper.dupe()),
-                            )
-                            .map(|(lower, upper)| {
-                                (
-                                    printed_type_reference(&lower, lower_t),
-                                    printed_type_reference(&upper, upper_t),
-                                )
-                            });
+                            let incompatibility_pair =
+                                opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
+                                    |(lower, upper)| {
+                                        (
+                                            printed_type_reference(&lower, lower_t),
+                                            printed_type_reference(&upper, upper_t),
+                                        )
+                                    },
+                                );
 
                             let frame = if name.as_deref() == Some("this") {
                                 ErrorFrame::FrameFunThisParam {
@@ -3120,7 +3081,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3148,16 +3109,15 @@ where
                             };
 
                             let (mut all_frames, explanations) = frames;
-                            let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
-                                &(lower.dupe(), upper.dupe()),
-                            )
-                            .map(|(lower, upper)| {
-                                (
-                                    printed_type_reference(&lower, lower_t),
-                                    printed_type_reference(&upper, upper_t),
-                                )
-                            });
+                            let incompatibility_pair =
+                                opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
+                                    |(lower, upper)| {
+                                        (
+                                            printed_type_reference(&lower, lower_t),
+                                            printed_type_reference(&upper, upper_t),
+                                        )
+                                    },
+                                );
 
                             let frame = if name.as_deref() == Some("this") {
                                 ErrorFrame::FrameFunThisArgument {
@@ -3174,7 +3134,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3202,7 +3162,7 @@ where
 
                             let (mut all_frames, explanations) = frames;
                             let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
+                                inner,
                                 &(lower.dupe(), upper.dupe()),
                             )
                             .map(|(lower, upper)| (printed_type_reference(&lower, lower_t), upper));
@@ -3213,7 +3173,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3241,7 +3201,7 @@ where
 
                             let (mut all_frames, explanations) = frames;
                             let incompatibility_pair = opt_incompatibility_pair(
-                                inner.as_ref(),
+                                inner,
                                 &(lower.dupe(), upper.dupe()),
                             )
                             .map(|(lower, upper)| (printed_type_reference(&lower, lower_t), upper));
@@ -3252,7 +3212,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3276,7 +3236,7 @@ where
                             loop_impl(
                                 final_loc,
                                 (all_frames, explanations),
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3338,7 +3298,7 @@ where
                             loop_impl(
                                 final_loc,
                                 frames,
-                                inner.as_ref().clone(),
+                                inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3358,10 +3318,10 @@ where
                             }),
                         ) => {
                             let lower_loc =
-                                loc_of_prop_compatibility_reason(loc.dupe(), lower, &inner);
+                                loc_of_prop_compatibility_reason(loc.dupe(), lower, inner);
 
                             let (lower_loc, props, use_op) =
-                                loop_to_form_access_chain(lower_loc, inner.as_ref().clone());
+                                loop_to_form_access_chain(lower_loc, inner.dupe());
 
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
@@ -3412,7 +3372,7 @@ where
                             let lower_loc = loc_of_aloc(&lower.loc);
 
                             let (lower_loc, props, use_op) =
-                                loop_to_form_access_chain(lower_loc, inner.as_ref().clone());
+                                loop_to_form_access_chain(lower_loc, inner.dupe());
 
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
@@ -3561,26 +3521,25 @@ where
          props: Vec1<(Option<FlowSmolStr>, Polarity, Polarity)>,
          use_op: VirtualUseOp<L>|
          -> IntermediateError<L> {
-            let use_op = match &use_op {
-                VirtualUseOp::Frame(frame_rc, inner_use_op) => match frame_rc.as_ref() {
+            let use_op = match use_op.deref() {
+                VirtualUseOpInner::Frame(
                     VirtualFrameUseOp::PropertyCompatibility(
                         deref!(PropertyCompatibilityData { prop, .. }),
-                    ) => {
-                        // `props` is already rendered, so this matches on display
-                        // spelling: two unnamed symbol keys both render `[symbol]`
-                        // and compare equal here. That only picks which use_op
-                        // frame labels the message, never which property is
-                        // reported, so the collision is cosmetic.
-                        let prop_str: Option<FlowSmolStr> =
-                            prop.as_ref().map(|n| n.display_smol_str());
-                        if props.iter().any(|(p, _, _)| p == &prop_str) {
-                            inner_use_op.dupe().as_ref().clone()
-                        } else {
-                            use_op
-                        }
+                    ),
+                    inner_use_op,
+                ) => {
+                    // `props` is already rendered, so this matches on display
+                    // spelling: two unnamed symbol keys both render `[symbol]`
+                    // and compare equal here. That only picks which use_op
+                    // frame labels the message, never which property is
+                    // reported, so the collision is cosmetic.
+                    let prop_str: Option<FlowSmolStr> = prop.as_ref().map(|n| n.display_smol_str());
+                    if props.iter().any(|(p, _, _)| p == &prop_str) {
+                        inner_use_op.dupe()
+                    } else {
+                        use_op
                     }
-                    _ => use_op,
-                },
+                }
                 _ => use_op,
             };
 
@@ -3662,32 +3621,33 @@ where
      -> IntermediateError<L> {
         use super::flow_error::error_of_msg;
 
-        if let VirtualUseOp::Frame(frame, inner_use_op) = &use_op {
-            if let VirtualFrameUseOp::MappedTypeKeyCompatibility(
+        if let VirtualUseOpInner::Frame(
+            VirtualFrameUseOp::MappedTypeKeyCompatibility(
                 deref!(MappedTypeKeyCompatibilityData {
                     source_type_loc,
                     source_type,
                     mapped_type_loc,
                     mapped_type,
                 }),
-            ) = frame.as_ref()
-            {
-                return mk_use_op_error(
-                    loc_of_aloc(source_type_loc),
-                    inner_use_op.as_ref().clone(),
-                    None,
-                    Message::MessageIncompatibleMappedTypeKey {
-                        source_type: MessageTypeReferenceData {
-                            loc: source_type_loc.dupe(),
-                            desc: printed_type_desc(source_type),
-                        },
-                        mapped_type: MessageTypeReferenceData {
-                            loc: mapped_type_loc.dupe(),
-                            desc: printed_type_desc(mapped_type),
-                        },
+            ),
+            inner_use_op,
+        ) = use_op.deref()
+        {
+            return mk_use_op_error(
+                loc_of_aloc(source_type_loc),
+                inner_use_op.dupe(),
+                None,
+                Message::MessageIncompatibleMappedTypeKey {
+                    source_type: MessageTypeReferenceData {
+                        loc: source_type_loc.dupe(),
+                        desc: printed_type_desc(source_type),
                     },
-                );
-            }
+                    mapped_type: MessageTypeReferenceData {
+                        loc: mapped_type_loc.dupe(),
+                        desc: printed_type_desc(mapped_type),
+                    },
+                },
+            );
         }
 
         let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation);
@@ -3739,11 +3699,9 @@ where
         |def: MessageTypeReferenceData<L>,
          op: &VirtualReason<L>,
          inner_use_op: &VirtualUseOp<L>| {
-            if let VirtualUseOp::Op(inner_root) = inner_use_op
-                && matches!(
-                    inner_root.as_ref(),
-                    VirtualRootUseOp::FunCall(..) | VirtualRootUseOp::FunCallMethod(..)
-                )
+            if let VirtualUseOpInner::Op(
+                VirtualRootUseOp::FunCall(..) | VirtualRootUseOp::FunCallMethod(..),
+            ) = inner_use_op.deref()
             {
                 Message::MessageFunctionRequiresAnotherArgument { def, from: None }
             } else if op.desc(false).is_none()
@@ -3956,14 +3914,14 @@ where
                         desc: printed_type_desc(rest_param),
                     }),
                 )
-            } else if let VirtualUseOp::Frame(frame, inner_use_op) = &use_op
-                && let VirtualFrameUseOp::FunMissingArg(
-                    deref!(FunMissingArgData { def, op, def_t, .. }),
-                ) = frame.as_ref()
+            } else if let VirtualUseOpInner::Frame(
+                VirtualFrameUseOp::FunMissingArg(deref!(FunMissingArgData { def, op, def_t, .. })),
+                inner_use_op,
+            ) = use_op.deref()
             {
                 let message =
                     missing_argument_message(printed_type_reference(def, def_t), op, inner_use_op);
-                mk_use_op_error_reason(op, use_op.clone(), explanation, message)
+                mk_use_op_error_reason(op, use_op.dupe(), explanation, message)
             } else {
                 let (((lower_loc, lower_desc), (upper_loc, upper_desc)), use_op) =
                     flip_contravariant((lower_loc, lower_desc), (upper_loc, upper_desc), use_op);
@@ -3973,10 +3931,8 @@ where
                     lower_desc,
                     upper_desc,
                 });
-                let message = match &use_op {
-                    VirtualUseOp::Frame(frame, _)
-                        if matches!(frame.as_ref(), VirtualFrameUseOp::RendersCompatibility) =>
-                    {
+                let message = match use_op.deref() {
+                    VirtualUseOpInner::Frame(VirtualFrameUseOp::RendersCompatibility, _) => {
                         Message::MessageDoesNotRenderWithPrintedTypes(data)
                     }
                     _ => Message::MessageIncompatibleGeneralWithPrintedTypes(data),

@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -1352,14 +1351,14 @@ fn supertype_with<'a, C: ConfigTypes>(
                 class_types::Extends::Explicit((annot_loc, c, targs)) => {
                     // Eagerly specialize when there are no targs
                     let c = if targs.is_none() {
-                        let use_op = UseOp::Op(Arc::new(RootUseOp::ClassExtendsCheck(Box::new(
+                        let use_op = UseOp::op(RootUseOp::ClassExtendsCheck(Box::new(
                             ClassExtendsCheckData {
                                 def_loc: x.instance.reason.loc.dupe(),
                                 def: TypeOrTypeDescT::Type(class_super.this_tparam.bound.dupe()),
                                 extends_loc: type_util::loc_of_t(c).dupe(),
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
-                        ))));
+                        )));
                         specialize(cx, use_op, targs.clone(), c.dupe())
                     } else {
                         c.dupe()
@@ -1521,13 +1520,13 @@ fn check_methods<'a, C: crate::func_params_intf::Config>(
                 } else {
                     self_.dupe()
                 };
-                let use_op = UseOp::Op(Arc::new(RootUseOp::ClassMethodDefinition(Box::new(
+                let use_op = UseOp::op(RootUseOp::ClassMethodDefinition(Box::new(
                     ClassMethodDefinitionData {
                         def_loc: id_loc,
                         method_name: FlowSmolStr::new(name),
                         name: def_reason.dupe(),
                     },
-                ))));
+                )));
                 cx.add_post_inference_subtyping_check(self_val, use_op, this_param);
             }
         };
@@ -1694,14 +1693,14 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                         cx.type_strictness_kind(),
                     ),
                 };
-                let use_op = UseOp::Op(Arc::new(RootUseOp::ClassImplementsCheck(Box::new(
+                let use_op = UseOp::op(RootUseOp::ClassImplementsCheck(Box::new(
                     ClassImplementsCheckData {
                         def: def_reason.dupe(),
                         name: reason.dupe(),
                         implements_loc: type_util::ref_loc_of_t(&i).dupe(),
                         implements: TypeOrTypeDescT::Type(i.dupe()),
                     },
-                ))));
+                )));
                 validate_heritage_type_args(cx, &i);
                 cx.add_post_inference_validation_flow(
                     i,
@@ -1760,13 +1759,13 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
     for (x_name, p1) in &own {
         if let Some(p2) = proto.get(x_name) {
             let prop = x_name.dupe();
-            let use_op = UseOp::Op(Arc::new(RootUseOp::ClassOwnProtoCheck(Box::new(
+            let use_op = UseOp::op(RootUseOp::ClassOwnProtoCheck(Box::new(
                 ClassOwnProtoCheckData {
                     prop: prop.dupe(),
                     own_loc: property::first_loc(p1),
                     proto_loc: property::first_loc(p2),
                 },
-            ))));
+            )));
             let propref = type_util::mk_named_prop(reason.dupe(), false, prop);
             let pt1 = property::property_type(p1);
             let pt2 = property::property_type(p2);
@@ -1843,14 +1842,14 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
             true,
         );
     }
-    let use_op = UseOp::Op(Arc::new(RootUseOp::ClassExtendsCheck(Box::new(
+    let use_op = UseOp::op(RootUseOp::ClassExtendsCheck(Box::new(
         ClassExtendsCheckData {
             def_loc: def_reason.loc().dupe(),
             def: TypeOrTypeDescT::Type(derived_t.dupe()),
             extends_loc: type_util::loc_of_t(&super_).dupe(),
             extends: TypeOrTypeDescT::Type(super_.dupe()),
         },
-    ))));
+    )));
     let mut own_name_map: FlowOrdMap<Name, Property> = FlowOrdMap::new();
     for (k, v) in &own {
         own_name_map.insert(k.dupe(), v.dupe());
@@ -1873,14 +1872,14 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
     // Like the `extends` of an interface, those of the interfaces merged into a declared class
     // have no statics to check.
     for merged_super in merged_interface_supers {
-        let use_op = UseOp::Op(Arc::new(RootUseOp::ClassExtendsCheck(Box::new(
+        let use_op = UseOp::op(RootUseOp::ClassExtendsCheck(Box::new(
             ClassExtendsCheckData {
                 def_loc: def_reason.loc().dupe(),
                 def: TypeOrTypeDescT::Type(derived_t.dupe()),
                 extends_loc: type_util::loc_of_t(&merged_super).dupe(),
                 extends: TypeOrTypeDescT::Type(merged_super.dupe()),
             },
-        ))));
+        )));
         cx.add_post_inference_validation_flow(
             merged_super,
             UseT::new(UseTInner::SuperT(Box::new(SuperTData {
@@ -2810,14 +2809,14 @@ pub fn make_thises<'a, C: ConfigTypes>(
                     // code is not instantiated. However, the type normalizer
                     // expects a PolyT here.
                     let c = if targs.is_none() {
-                        let use_op = UseOp::Op(Arc::new(RootUseOp::ClassExtendsCheck(Box::new(
+                        let use_op = UseOp::op(RootUseOp::ClassExtendsCheck(Box::new(
                             ClassExtendsCheckData {
                                 def_loc: x.instance.reason.loc.dupe(),
                                 def: TypeOrTypeDescT::Type(class_super.this_tparam.bound.dupe()),
                                 extends_loc: type_util::loc_of_t(c).dupe(),
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
-                        ))));
+                        )));
                         specialize(cx, use_op, targs.clone(), c.dupe())
                     } else {
                         c.dupe()

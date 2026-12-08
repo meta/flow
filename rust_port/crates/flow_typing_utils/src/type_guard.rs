@@ -7,7 +7,6 @@
 
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
@@ -150,20 +149,18 @@ fn check_type_guard_consistency<'cx>(
                     Ok((t, neg_pred)) => {
                         // Positive
                         if !is_return_false_statement {
-                            let use_op = UseOp::Op(Arc::new(
-                                VirtualRootUseOp::PositiveTypeGuardConsistency(Box::new(
-                                    PositiveTypeGuardConsistencyData {
-                                        reason: reason.dupe(),
-                                        param_loc: param_loc.dupe(),
-                                        param_name: name.dupe(),
-                                        guard_type_reference_loc: ref_loc_of_t(type_guard).dupe(),
-                                        guard_type: flow_js_utils::type_or_type_desc_for_error(
-                                            type_guard,
-                                        ),
-                                        return_expression: mk_expression_reference(ret_expr),
-                                        is_return_false_statement,
-                                    },
-                                )),
+                            let use_op = UseOp::op(VirtualRootUseOp::PositiveTypeGuardConsistency(
+                                Box::new(PositiveTypeGuardConsistencyData {
+                                    reason: reason.dupe(),
+                                    param_loc: param_loc.dupe(),
+                                    param_name: name.dupe(),
+                                    guard_type_reference_loc: ref_loc_of_t(type_guard).dupe(),
+                                    guard_type: flow_js_utils::type_or_type_desc_for_error(
+                                        type_guard,
+                                    ),
+                                    return_expression: mk_expression_reference(ret_expr),
+                                    is_return_false_statement,
+                                }),
                             ));
                             flow_js::flow_non_speculating(
                                 cx,
@@ -288,15 +285,15 @@ fn check_assertion_consistency<'cx>(
         };
         match type_guard {
             Some(type_guard) => {
-                let use_op = UseOp::Op(Arc::new(VirtualRootUseOp::AssertionFunctionConsistency(
-                    Box::new(AssertionFunctionConsistencyData {
+                let use_op = UseOp::op(VirtualRootUseOp::AssertionFunctionConsistency(Box::new(
+                    AssertionFunctionConsistencyData {
                         exit_reason,
                         param_loc: param_loc.dupe(),
                         param_name: name.dupe(),
                         guard_type_reference_loc: ref_loc_of_t(type_guard).dupe(),
                         guard_type: flow_js_utils::type_or_type_desc_for_error(type_guard),
                         implicit_return,
-                    }),
+                    },
                 )));
                 flow_js::flow_non_speculating(
                     cx,

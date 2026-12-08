@@ -16,7 +16,7 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualRootUseOp;
-use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::eval as type_eval;
 use flow_typing_type::type_::string_of_ctor;
 use flow_typing_type::type_::string_of_use_ctor;
@@ -32,10 +32,10 @@ pub mod flow_constraint {
     use super::*;
 
     fn toplevel_use_op(use_op: &UseOp) -> UseOp {
-        match &use_op {
-            VirtualUseOp::Frame(_, inner_use_op) => toplevel_use_op(inner_use_op),
-            VirtualUseOp::Op(root) => {
-                if let VirtualRootUseOp::Speculation(inner) = &**root {
+        match use_op.deref() {
+            VirtualUseOpInner::Frame(_, inner_use_op) => toplevel_use_op(inner_use_op),
+            VirtualUseOpInner::Op(root) => {
+                if let VirtualRootUseOp::Speculation(inner) = root {
                     toplevel_use_op(inner)
                 } else {
                     use_op.dupe()
@@ -50,9 +50,9 @@ pub mod flow_constraint {
     /// outer cache lookup skip the `mod_use_op_of_use_t` allocation that
     /// would otherwise produce a structurally-identical `UseT`.
     fn is_toplevel_use_op(use_op: &UseOp) -> bool {
-        match use_op {
-            VirtualUseOp::Frame(_, _) => false,
-            VirtualUseOp::Op(root) => !matches!(&**root, VirtualRootUseOp::Speculation(_)),
+        match use_op.deref() {
+            VirtualUseOpInner::Frame(_, _) => false,
+            VirtualUseOpInner::Op(root) => !matches!(root, VirtualRootUseOp::Speculation(_)),
         }
     }
 

@@ -7,7 +7,6 @@
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use flow_typing_debug::verbose::print_types_if_verbose;
 use flow_typing_errors::error_message::CallTypeArityCallee;
@@ -1078,12 +1077,7 @@ fn __flow_impl<'cx>(
                 }
                 let u = match r.desc(true) {
                     Some(VirtualReasonDesc::RTypeParam(..)) => type_util::mod_use_op_of_use_t(
-                        |op| {
-                            UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ImplicitTypeParam),
-                                Arc::new(op.dupe()),
-                            )
-                        },
+                        |op| UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, op.dupe()),
                         u,
                     ),
                     _ => u.dupe(),
@@ -1974,12 +1968,12 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
+                                ))),
+                                use_op.dupe(),
                             ),
                         })),
                     )?;
@@ -1996,12 +1990,12 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: data.reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(data.use_op.dupe()),
+                                ))),
+                                data.use_op.dupe(),
                             ),
                         })),
                     )?;
@@ -2031,12 +2025,12 @@ fn __flow_impl<'cx>(
                     let dro_type = dro_type.clone();
                     let new_u = type_util::mod_use_op_of_use_t(
                         |use_op: &UseOp| {
-                            UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
+                                ))),
+                                use_op.dupe(),
                             )
                         },
                         u,
@@ -2089,12 +2083,12 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
+                                ))),
+                                use_op.dupe(),
                             ),
                         })),
                     )?;
@@ -2111,12 +2105,12 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: data.reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(data.use_op.dupe()),
+                                ))),
+                                data.use_op.dupe(),
                             ),
                         })),
                     )?;
@@ -2134,12 +2128,12 @@ fn __flow_impl<'cx>(
                     let dro_type = dro_type.clone();
                     let new_u = type_util::mod_use_op_of_use_t(
                         |use_op: &UseOp| {
-                            UseOp::Frame(
-                                Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            UseOp::frame(
+                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
+                                ))),
+                                use_op.dupe(),
                             )
                         },
                         u,
@@ -2589,17 +2583,13 @@ fn __flow_impl<'cx>(
         }
 
         // unwrap namespace type into object type, drop all information about types in the namespace
-        (
-            NamespaceT(ns),
-            GetPropT(
-                deref!(data @ GetPropTData {
-                    use_op: UseOp::Op(deref!(VirtualRootUseOp::GetProperty(prop_reason))),
-                    ..
-                }),
-            ),
-        ) if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule => {
+        (NamespaceT(ns), GetPropT(deref!(data @ GetPropTData { .. })))
+            if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule
+                && let VirtualUseOpInner::Op(VirtualRootUseOp::GetProperty(prop_reason)) =
+                    data.use_op.deref() =>
+        {
             let new_u = UseT::new(GetPropT(Box::new(GetPropTData {
-                use_op: UseOp::Op(Arc::new(VirtualRootUseOp::GetExport(prop_reason.clone()))),
+                use_op: UseOp::op(VirtualRootUseOp::GetExport(prop_reason.clone())),
                 reason: data.reason.dupe(),
                 id: data.id,
                 from_annot: data.from_annot,
@@ -3499,13 +3489,10 @@ fn __flow_impl<'cx>(
             let value = helpers::reposition_reason(cx, env, Some(trace), reason, false, value)?;
             let value = match &flags.react_dro {
                 Some(dro) => {
-                    let frame_use_op = VirtualUseOp::Frame(
-                        Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
+                    let frame_use_op = VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                             dro.0.dupe(),
                             dro.1.clone(),
-                        )))),
-                        Arc::new(use_op.dupe()),
-                    );
+                        ))), use_op.dupe());
                     mk_react_dro(cx, frame_use_op, dro.clone(), value)
                 }
                 None => value,
@@ -3906,19 +3893,17 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             for t in rep.members_iter() {
-                let u_inner = match use_op {
-                    VirtualUseOp::Op(
-                        deref!(VirtualRootUseOp::ClassExtendsCheck(deref!(
-                            ClassExtendsCheckData { def_loc, def, .. }
-                        ))),
-                    ) => {
-                        let new_use_op = VirtualUseOp::Op(Arc::new(
-                            VirtualRootUseOp::ClassExtendsCheck(Box::new(ClassExtendsCheckData {
+                let u_inner = match use_op.deref() {
+                    VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
+                        deref!(ClassExtendsCheckData { def_loc, def, .. }),
+                    )) => {
+                        let new_use_op = VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(
+                            Box::new(ClassExtendsCheckData {
                                 def_loc: def_loc.dupe(),
                                 def: def.clone(),
                                 extends_loc: type_util::loc_of_t(t).dupe(),
                                 extends: TypeOrTypeDescT::Type(t.dupe()),
-                            })),
+                            }),
                         ));
                         UseT::new(SuperT(Box::new(SuperTData {
                             use_op: new_use_op,
@@ -3934,21 +3919,18 @@ fn __flow_impl<'cx>(
         // structural subtype multiple inheritance
         (IntersectionT(_, rep), ImplementsT(use_op, this)) => {
             for t in rep.members_iter() {
-                let u_inner = match use_op {
-                    VirtualUseOp::Op(
-                        deref!(VirtualRootUseOp::ClassImplementsCheck(deref!(
-                            ClassImplementsCheckData { def, name, .. }
-                        ),)),
-                    ) => {
-                        let new_use_op =
-                            VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ClassImplementsCheck(
-                                Box::new(ClassImplementsCheckData {
-                                    def: def.dupe(),
-                                    name: name.dupe(),
-                                    implements_loc: type_util::ref_loc_of_t(t).dupe(),
-                                    implements: TypeOrTypeDescT::Type(t.dupe()),
-                                }),
-                            )));
+                let u_inner = match use_op.deref() {
+                    VirtualUseOpInner::Op(VirtualRootUseOp::ClassImplementsCheck(
+                        deref!(ClassImplementsCheckData { def, name, .. }),
+                    )) => {
+                        let new_use_op = VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(
+                            Box::new(ClassImplementsCheckData {
+                                def: def.dupe(),
+                                name: name.dupe(),
+                                implements_loc: type_util::ref_loc_of_t(t).dupe(),
+                                implements: TypeOrTypeDescT::Type(t.dupe()),
+                            }),
+                        ));
                         UseT::new(ImplementsT(new_use_op, this.dupe()))
                     }
                     _ => u.dupe(),
@@ -6355,16 +6337,14 @@ fn __flow_impl<'cx>(
             let call_strict_arity = calltype.call_strict_arity;
             let call_specialized_callee = &calltype.call_specialized_callee;
             let this_use_op = if let RootUseOp::FunCall(data) = root_of_use_op(use_op) {
-                UseOp::Frame(
-                    Arc::new(FrameUseOp::StandaloneCallThis(Box::new(
-                        StandaloneCallThisData {
-                            op: data.op.dupe(),
-                            fn_: data.fn_.clone(),
-                            receiver_loc: type_util::ref_loc_of_t(o1).dupe(),
-                            receiver: Box::new(TypeOrTypeDescT::Type(o1.dupe())),
-                        },
-                    ))),
-                    Arc::new(use_op.dupe()),
+                UseOp::frame(
+                    FrameUseOp::StandaloneCallThis(Box::new(StandaloneCallThisData {
+                        op: data.op.dupe(),
+                        fn_: data.fn_.clone(),
+                        receiver_loc: type_util::ref_loc_of_t(o1).dupe(),
+                        receiver: Box::new(TypeOrTypeDescT::Type(o1.dupe())),
+                    })),
+                    use_op.dupe(),
                 )
             } else {
                 use_op.dupe()
@@ -6630,14 +6610,14 @@ fn __flow_impl<'cx>(
             {
                 if type_util::is_in_common_interface_conformance_check(use_op) {
                     let implements_use_op =
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ClassImplementsCheck(
+                        VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(
                             Box::new(ClassImplementsCheckData {
                                 def: reason.dupe(),
                                 name: reason.dupe(),
                                 implements_loc: type_util::ref_loc_of_t(ext_u).dupe(),
                                 implements: TypeOrTypeDescT::Type(ext_u.dupe()),
                             }),
-                        )));
+                        ));
                     // We need to ensure that the shape of the class instances match.
                     let obj1 = inst_type_to_obj_type(
                         cx,
@@ -7353,12 +7333,9 @@ fn __flow_impl<'cx>(
         {
             let reason_prop = type_util::reason_of_propref(propref);
             let prop_name = name_of_propref(propref);
-            let use_op = UseOp::Frame(
-                std::sync::Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                    dro_loc.dupe(),
-                    dro_type.clone(),
-                )))),
-                Arc::new(use_op.dupe()),
+            let use_op = UseOp::frame(
+                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro_loc.dupe(), dro_type.clone()))),
+                use_op.dupe(),
             );
             add_output_with_env(
                 cx,
@@ -7806,9 +7783,9 @@ fn __flow_impl<'cx>(
                 strictness_kind,
             );
             // Combine super and own props.
-            let use_op = UseOp::Op(std::sync::Arc::new(VirtualRootUseOp::ObjectSpread {
+            let use_op = UseOp::op(VirtualRootUseOp::ObjectSpread {
                 op: ValueReference::Reason(reason_op.dupe()),
-            }));
+            });
             let spread_tool = object::ResolveTool::Resolve(object::Resolve::Next);
             let spread_target = object::spread::Target::Value {
                 make_seal: obj_type::mk_seal(false, false),
@@ -8027,12 +8004,9 @@ fn __flow_impl<'cx>(
             let reason_prop = type_util::reason_of_propref(propref);
             let prop_name = name_of_propref(propref);
             let use_op = match &o.flags.react_dro {
-                Some(ReactDro(loc, dro_type)) => UseOp::Frame(
-                    std::sync::Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                        loc.dupe(),
-                        dro_type.clone(),
-                    )))),
-                    Arc::new(use_op.dupe()),
+                Some(ReactDro(loc, dro_type)) => UseOp::frame(
+                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((loc.dupe(), dro_type.clone()))),
+                    use_op.dupe(),
                 ),
                 None => use_op.dupe(),
             };
@@ -8548,12 +8522,12 @@ fn __flow_impl<'cx>(
                                 react_dro: Some(dro),
                                 ..
                             }),
-                        ) => UseOp::Frame(
-                            std::sync::Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                        ) => UseOp::frame(
+                            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                                 dro.0.dupe(),
                                 dro.1.clone(),
-                            )))),
-                            Arc::new(use_op.dupe()),
+                            ))),
+                            use_op.dupe(),
                         ),
                         _ => use_op.dupe(),
                     };
@@ -9782,11 +9756,11 @@ fn __flow_impl<'cx>(
             let t = opaque.upper_t.as_ref().unwrap();
             let u_mod = type_util::mod_use_op_of_use_t(
                 |use_op: &UseOp| {
-                    VirtualUseOp::Frame(
-                        Arc::new(FrameUseOp::OpaqueTypeUpperBound {
+                    VirtualUseOp::frame(
+                        FrameUseOp::OpaqueTypeUpperBound {
                             opaque_t_reason: opaque_t_reason.dupe(),
-                        }),
-                        Arc::new(use_op.dupe()),
+                        },
+                        use_op.dupe(),
                     )
                 },
                 u,
@@ -11702,13 +11676,10 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: method_reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: VirtualUseOp::Frame(
-                                Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
-                            ),
+                                ))), use_op.dupe()),
                         })),
                     )?;
                     let arr_no_dro = Type::new(DefT(
@@ -11746,13 +11717,10 @@ fn __flow_impl<'cx>(
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
                             prop_loc: data.reason.loc().dupe(),
                             prop_name: Some(name.dupe()),
-                            use_op: VirtualUseOp::Frame(
-                                Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
+                            use_op: VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(data.use_op.dupe()),
-                            ),
+                                ))), data.use_op.dupe()),
                         })),
                     )?;
                     let arr_no_dro = Type::new(DefT(
@@ -11785,13 +11753,10 @@ fn __flow_impl<'cx>(
                     );
                     let u_mod = type_util::mod_use_op_of_use_t(
                         |use_op: &UseOp| {
-                            VirtualUseOp::Frame(
-                                Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
+                            VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                                     dro_loc.dupe(),
                                     dro_type.clone(),
-                                )))),
-                                Arc::new(use_op.dupe()),
-                            )
+                                ))), use_op.dupe())
                         },
                         u,
                     );
@@ -11865,13 +11830,10 @@ fn __flow_impl<'cx>(
         ) => {
             let u_mod = type_util::mod_use_op_of_use_t(
                 |use_op: &UseOp| {
-                    VirtualUseOp::Frame(
-                        Arc::new(FrameUseOp::ReactDeepReadOnly(Box::new((
+                    VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                             dro_loc.dupe(),
                             dro_type.clone(),
-                        )))),
-                        Arc::new(use_op.dupe()),
-                    )
+                        ))), use_op.dupe())
                 },
                 u,
             );

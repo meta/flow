@@ -164,6 +164,7 @@ use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteCtx;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::annot;

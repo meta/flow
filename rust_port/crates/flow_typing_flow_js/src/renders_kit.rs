@@ -8,7 +8,6 @@
 use std::collections::BTreeSet;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::OptionDupedExt;
@@ -62,10 +61,7 @@ fn reconstruct_render_type(
 }
 
 fn frame_renders_compat(use_op: UseOp) -> UseOp {
-    VirtualUseOp::Frame(
-        Arc::new(VirtualFrameUseOp::RendersCompatibility),
-        Arc::new(use_op),
-    )
+    VirtualUseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op)
 }
 
 fn incompatible_renders_error(lower: &Type, upper: &Type, use_op: UseOp) -> ErrorMessage<ALoc> {

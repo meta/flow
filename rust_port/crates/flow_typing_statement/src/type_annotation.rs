@@ -101,12 +101,10 @@ fn mapped_type_use_op(
         )),
         id: eval_id,
     });
-    UseOp::Op(Arc::new(RootUseOp::EvalMappedType(Box::new(
-        EvalMappedTypeData {
-            mapped_type_loc: reason.loc.dupe(),
-            mapped_type: TypeOrTypeDescT::Type(mapped_type),
-        },
-    ))))
+    UseOp::op(RootUseOp::EvalMappedType(Box::new(EvalMappedTypeData {
+        mapped_type_loc: reason.loc.dupe(),
+        mapped_type: TypeOrTypeDescT::Type(mapped_type),
+    })))
 }
 
 fn try_map_vec<T, U, E>(items: &[T], mut f: impl FnMut(&T) -> Result<U, E>) -> Result<Vec<U>, E> {
@@ -1696,9 +1694,9 @@ fn convert_inner<'a>(
                 let argument_ast = convert_inner(cx, env, &inner.argument)?;
                 let arg_t = argument_ast.loc().1.dupe();
                 let reason = reason::mk_reason(None, loc.dupe());
-                let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::MakeReadOnly {
+                let use_op = type_::UseOp::op(type_::RootUseOp::MakeReadOnly {
                     loc: Box::new(loc.dupe()),
-                }));
+                });
                 let t = match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
                     cx,
                     use_op,
@@ -1927,12 +1925,11 @@ fn convert_inner<'a>(
                         extends_infer_tparams_map.insert(tparam_tast.loc.dupe(), (tparam_tast, t));
                     }
                     Some(existing_bound) => {
-                        let use_op = type_::UseOp::Op(Arc::new(
-                            type_::RootUseOp::InferBoundCompatibilityCheck {
+                        let use_op =
+                            type_::UseOp::op(type_::RootUseOp::InferBoundCompatibilityCheck {
                                 bound: type_util::reason_of_t(&tparam.bound).dupe(),
                                 infer: type_util::reason_of_t(&t).dupe(),
-                            },
-                        ));
+                            });
                         match flow_js::unify(cx, Some(use_op), &tparam.bound, existing_bound) {
                             Ok(()) => (),
                             Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => return Err(flow_utils_concurrency::job_error::JobError::Canceled(c)),
@@ -2153,9 +2150,9 @@ fn convert_inner<'a>(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::new(&qid_name)),
                     qid_loc.dupe(),
                 );
-                let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
                     type_::ValueReference::Reason(qid_reason.dupe()),
-                )));
+                ));
                 let t_unapplied = crate::type_annotation_cons_gen::qualify_type(
                     cx,
                     use_op,
@@ -2281,9 +2278,9 @@ fn convert_inner<'a>(
                 };
 
                 let use_op = |reason: &Reason| -> type_::UseOp {
-                    type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+                    type_::UseOp::op(type_::RootUseOp::TypeApplication {
                         type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-                    }))
+                    })
                 };
                 let local_generic_type =
                     |cx: &mut Context<'a>,
@@ -2828,9 +2825,9 @@ fn convert_inner<'a>(
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(
                                     cx,
-                                    type_::UseOp::Op(Arc::new(type_::RootUseOp::MakeReadOnly {
+                                    type_::UseOp::op(type_::RootUseOp::MakeReadOnly {
                                         loc: Box::new(loc.dupe()),
-                                    })),
+                                    }),
                                     &reason,
                                     &tp,
                                     &type_::Destructor::ReadOnlyType,
@@ -2859,9 +2856,9 @@ fn convert_inner<'a>(
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(
                                     cx,
-                                    type_::UseOp::Op(Arc::new(type_::RootUseOp::MakeReadOnly {
+                                    type_::UseOp::op(type_::RootUseOp::MakeReadOnly {
                                         loc: Box::new(loc.dupe()),
-                                    })),
+                                    }),
                                     &reason,
                                     &tp,
                                     &type_::Destructor::ReactDRO(Box::new(type_::ReactDro(
@@ -3182,9 +3179,9 @@ fn convert_inner<'a>(
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(
                                     cx,
-                                    type_::UseOp::Op(Arc::new(type_::RootUseOp::MakeReadOnly {
+                                    type_::UseOp::op(type_::RootUseOp::MakeReadOnly {
                                         loc: Box::new(loc.dupe()),
-                                    })),
+                                    }),
                                     &reason,
                                     &tp,
                                     &type_::Destructor::ReadOnlyType,
@@ -4297,9 +4294,9 @@ fn convert_qualification_with_lookup_mode<'a>(
             );
             let op_reason =
                 reason::mk_reason(reason::VirtualReasonDesc::RType(qname), q.loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Reason(op_reason.dupe()),
-            )));
+            ));
             let t = if lookup_mode == type_env::LookupMode::ForType {
                 crate::type_annotation_cons_gen::qualify_type(
                     cx,
@@ -4443,12 +4440,12 @@ pub fn convert_import_alias<'a>(
             let id_loc = q.id.loc.dupe();
             let name = &q.id.name;
             let id_reason = reason::mk_reason(None, id_loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Reason(reason::mk_reason(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::from(qualified_name(id))),
                     q.loc.dupe(),
                 )),
-            )));
+            ));
             let t = crate::type_annotation_cons_gen::qualify_type(
                 cx,
                 use_op,
@@ -4595,12 +4592,12 @@ fn convert_typeof<'a>(
             let name = &id_name.name;
             let tname = typeof_name(target);
             let id_reason = reason::mk_reason(None, id_loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Reason(reason::mk_reason(
                     reason::VirtualReasonDesc::RType(FlowSmolStr::new(&tname)),
                     q.loc.dupe(),
                 )),
-            )));
+            ));
             // A property of a parameter whose type mentions type parameters is read off its type
             // as in `T['x']`, so that substituting them reaches it too.
             let t = if reads_param_type_view(cx, &q.qualification) {
@@ -4784,10 +4781,9 @@ fn convert_render_type_inner<'a>(
                     None,
                     intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactNodeType,
                 )?;
-                let use_op =
-                    type_::UseOp::Op(Arc::new(type_::RootUseOp::RenderTypeInstantiation {
-                        render_type: reason.dupe(),
-                    }));
+                let use_op = type_::UseOp::op(type_::RootUseOp::RenderTypeInstantiation {
+                    render_type: reason.dupe(),
+                });
                 cx.add_post_inference_subtyping_check(t, use_op, node);
                 (
                     t_prime,
@@ -6139,13 +6135,13 @@ fn check_guard_type<'a>(
         _ => None,
     });
     if let Some(param_t) = param_t {
-        let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeGuardIncompatibility(
-            Box::new(type_::TypeGuardIncompatibilityData {
+        let use_op = type_::UseOp::op(type_::RootUseOp::TypeGuardIncompatibility(Box::new(
+            type_::TypeGuardIncompatibilityData {
                 guard_type_loc: type_util::loc_of_t(guard_t).dupe(),
                 guard_type_reference_loc: type_util::ref_loc_of_t(guard_t).dupe(),
                 guard_type: flow_js_utils::type_or_type_desc_for_error(guard_t),
                 param_name: guard_name.dupe(),
-            }),
+            },
         )));
         cx.add_post_inference_subtyping_check(guard_t.dupe(), use_op, param_t.dupe());
     }
@@ -6770,13 +6766,13 @@ fn indexed_access_type(
     destructor: &type_::Destructor,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
     let reason = reason::mk_reason(None, loc.dupe());
-    let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::IndexedTypeAccess(Box::new(
+    let use_op = type_::UseOp::op(type_::RootUseOp::IndexedTypeAccess(Box::new(
         type_::IndexedTypeAccessData {
             index_loc: type_util::loc_of_t(index_type).dupe(),
             object: flow_js_utils::type_or_type_desc_for_error(object_type),
             index: flow_js_utils::type_or_type_desc_for_error(index_type),
         },
-    ))));
+    )));
     match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
         cx,
         use_op,
@@ -9216,13 +9212,13 @@ fn optional_indexed_access<'a>(
         }
     };
     let lhs_reason = type_util::reason_of_t(&object_t).dupe();
-    let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::IndexedTypeAccess(Box::new(
+    let use_op = type_::UseOp::op(type_::RootUseOp::IndexedTypeAccess(Box::new(
         type_::IndexedTypeAccessData {
             index_loc: type_util::loc_of_t(&index_type).dupe(),
             object: flow_js_utils::type_or_type_desc_for_error(&object_t),
             index: flow_js_utils::type_or_type_desc_for_error(&index_type),
         },
-    ))));
+    )));
     let non_maybe_destructor = match index_ast.deref() {
         ast::types::TypeInner::StringLiteral { literal, .. } => {
             let name = Name::new(literal.value.dupe());

@@ -447,11 +447,10 @@ pub mod object_expression_acc {
                                 value: ref existing_value,
                                 dict_polarity,
                             }) => {
-                                let use_op = UseOp::Op(std::sync::Arc::new(
-                                    type_::RootUseOp::ObjectAddComputedProperty {
+                                let use_op =
+                                    UseOp::op(type_::RootUseOp::ObjectAddComputedProperty {
                                         op: mk_reason(None, key_loc),
-                                    },
-                                ));
+                                    });
                                 if matches!(
                                     cx.typing_mode(),
                                     flow_typing_context::TypingMode::CheckingMode
@@ -733,10 +732,9 @@ pub mod object_expression_acc {
                     let tout = flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where::<
                         JobError,
                     >(cx, reason.dupe(), |cx, tout| {
-                        let use_op =
-                            UseOp::Op(std::sync::Arc::new(type_::RootUseOp::ObjectSpread {
-                                op: spread_op.clone(),
-                            }));
+                        let use_op = UseOp::op(type_::RootUseOp::ObjectSpread {
+                            op: spread_op.clone(),
+                        });
                         flow_js::flow_non_speculating(
                             cx,
                             (
@@ -3114,7 +3112,7 @@ fn statement_<'a>(
                     let name_str = &id_inner.name.name;
                     let optional = id_inner.optional;
                     let t = type_::str_module_t::at(pat_loc.dupe());
-                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                    let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                         var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                             VirtualReasonDesc::RIdentifier(name_str.dupe()),
                             pat_loc.dupe(),
@@ -3123,7 +3121,7 @@ fn statement_<'a>(
                             loc: loc_of_t(&t).dupe(),
                             type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                         })),
-                    }));
+                    });
                     type_env::set_var(cx, &use_op, name_str, &t, pat_loc.dupe())?;
                     (
                         statement::for_in::Left::LeftPattern(ast::pattern::Pattern::Identifier {
@@ -3258,7 +3256,7 @@ fn statement_<'a>(
                     let name_loc = id_inner.name.loc.dupe();
                     let name_str = &id_inner.name.name;
                     let optional = id_inner.optional;
-                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                    let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                         var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                             VirtualReasonDesc::RIdentifier(name_str.dupe()),
                             pat_loc.dupe(),
@@ -3267,7 +3265,7 @@ fn statement_<'a>(
                             loc: loc_of_t(&elem_t).dupe(),
                             type_desc: flow_js_utils::type_or_type_desc_for_error(&elem_t),
                         })),
-                    }));
+                    });
                     type_env::set_var(cx, &use_op, name_str, &elem_t, pat_loc.dupe())?;
                     (
                         statement::for_of::Left::LeftPattern(ast::pattern::Pattern::Identifier {
@@ -3486,13 +3484,13 @@ fn statement_<'a>(
                 reason,
                 inner,
             )?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+            let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                 var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                     VirtualReasonDesc::RIdentifier(name.display_smol_str()),
                     name_loc.dupe(),
                 )))),
                 init: type_::AssignVarInit::Reason(reason_of_t(&class_t).dupe()),
-            }));
+            });
             type_env::init_implicit_let(cx, &use_op, &class_t, name_loc)?;
             statement::Statement::new(StatementInner::ClassDeclaration {
                 loc,
@@ -3503,13 +3501,13 @@ fn statement_<'a>(
             let name = &inner.id.name;
             let name_loc = inner.id.loc.dupe();
             let (t, _, decl_ast) = declare_class(cx, loc.dupe(), inner)?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+            let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                 var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     loc.dupe(),
                 )))),
                 init: type_::AssignVarInit::Reason(reason_of_t(&t).dupe()),
-            }));
+            });
             type_env::init_var(cx, &use_op, &t, name_loc)?;
             statement::Statement::new(StatementInner::DeclareClass {
                 loc,
@@ -3580,13 +3578,13 @@ fn statement_<'a>(
                     reason,
                     inner,
                 )?;
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                     var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                         VirtualReasonDesc::RIdentifier(name.display_smol_str()),
                         name_loc.dupe(),
                     )))),
                     init: type_::AssignVarInit::Reason(reason_of_t(&record_t).dupe()),
-                }));
+                });
                 type_env::init_implicit_const(cx, &use_op, &record_t, name_loc)?;
                 statement::Statement::new(StatementInner::RecordDeclaration {
                     loc,
@@ -3608,7 +3606,7 @@ fn statement_<'a>(
             }
             validate_declare_component_params(cx, &inner.params);
             let (t, decl_ast) = declare_component(cx, loc.dupe(), inner)?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+            let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                 var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     loc.dupe(),
@@ -3617,7 +3615,7 @@ fn statement_<'a>(
                     loc: loc_of_t(&t).dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                 })),
-            }));
+            });
             type_env::init_var(cx, &use_op, &t, name_loc)?;
             statement::Statement::new(StatementInner::DeclareComponent {
                 loc,
@@ -6235,10 +6233,10 @@ fn variable<'a>(
                 }
             };
             if let Some((ref init_t, ref init)) = init_opt {
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                     var: Some(Box::new(type_::AssignVarTarget::Variable(id_reason.dupe()))),
                     init: init.clone(),
-                }));
+                });
                 let init_t = if init_fills_annotated_symbol {
                     &annot_t
                 } else {
@@ -6272,13 +6270,13 @@ fn variable<'a>(
                         BindsSingleValue::No,
                     )?;
                     if let Some((ref init_t, ref init)) = init_opt {
-                        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                        let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                             var: Some(Box::new(type_::AssignVarTarget::Pattern {
                                 reason: id_reason.dupe(),
                                 annot: flow_js_utils::type_or_type_desc_for_error(&annot_t),
                             })),
                             init: init.clone(),
-                        }));
+                        });
                         flow_js::flow_non_speculating(
                             cx,
                             (init_t, &UseT::new(UseTInner::UseT(use_op, annot_t))),
@@ -6869,10 +6867,10 @@ fn expression_<'a>(
             )?;
             let e_prime = expression(None, None, None, cx, &inner.expression)?;
             let infer_t = e_prime.loc().1.dupe();
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Cast {
+            let use_op = UseOp::op(type_::RootUseOp::Cast {
                 lower: Box::new(mk_expression_reference(&inner.expression)),
                 upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t)),
-            }));
+            });
             tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
             flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
                 cx, use_op, &infer_t, &t,
@@ -6896,10 +6894,10 @@ fn expression_<'a>(
             )?;
             let e_prime = expression(None, None, None, cx, &inner.expression)?;
             let infer_t = e_prime.loc().1.dupe();
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Cast {
+            let use_op = UseOp::op(type_::RootUseOp::Cast {
                 lower: Box::new(mk_expression_reference(&inner.expression)),
                 upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t)),
-            }));
+            });
             tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
             flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
                 cx, use_op, &infer_t, &t,
@@ -6952,10 +6950,10 @@ fn expression_<'a>(
                 )?;
                 let e_prime = expression(None, None, None, cx, &inner.expression)?;
                 let infer_t = e_prime.loc().1.dupe();
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Cast {
+                let use_op = UseOp::op(type_::RootUseOp::Cast {
                     lower: Box::new(mk_expression_reference(&inner.expression)),
                     upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t_annot)),
-                }));
+                });
                 tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
                 flow_js_utils::flow_js_result_to_job_error(
                     type_operation_utils::perform_type_cast(cx, use_op, &infer_t, &t_annot),
@@ -7137,13 +7135,12 @@ fn expression_<'a>(
                     &|r: Reason| r.replace_desc(None),
                     &props_t,
                 ));
-                let use_op = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::RecordCreate(Box::new(
-                    RecordCreateData {
+                let use_op =
+                    VirtualUseOp::op(VirtualRootUseOp::RecordCreate(Box::new(RecordCreateData {
                         op: mk_reason(None, e.loc().dupe()),
                         constructor: mk_expression_reference(&inner.constructor),
                         properties: props_loc.dupe(),
-                    },
-                ))));
+                    })));
                 let reason = reason_of_t(&constructor_t).dupe();
                 let (t, ctor_t) = new_call(
                     cx,
@@ -7521,19 +7518,18 @@ fn expression_<'a>(
                         callee_loc.dupe(),
                     )?;
                     let reason_call = mk_reason(None, loc.dupe());
-                    let use_op =
-                        UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                            op: reason.dupe(),
-                            fn_: type_::ValueReference::Reason(reason_of_t(&id_t).dupe()),
-                            args: inner
-                                .arguments
-                                .as_ref()
-                                .map(initial_argument_references)
-                                .unwrap_or_default(),
-                            implicit_instantiation_reference:
-                                ImplicitInstantiationReferenceKind::Constructor(Some(n.dupe())),
-                            local: true,
-                        }))));
+                    let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
+                        op: reason.dupe(),
+                        fn_: type_::ValueReference::Reason(reason_of_t(&id_t).dupe()),
+                        args: inner
+                            .arguments
+                            .as_ref()
+                            .map(initial_argument_references)
+                            .unwrap_or_default(),
+                        implicit_instantiation_reference:
+                            ImplicitInstantiationReferenceKind::Constructor(Some(n.dupe())),
+                        local: true,
+                    })));
                     let (t, ctor_t) = new_call(
                         cx,
                         loc.dupe(),
@@ -7588,7 +7584,7 @@ fn expression_<'a>(
                 None => (vec![], Arc::from([]), None),
             };
             let reason = mk_reason(None, loc.dupe());
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
+            let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                 op: mk_reason(None, e.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
                     &inner.callee,
@@ -7598,7 +7594,7 @@ fn expression_<'a>(
                     Some(code_desc_of_expression(false, &inner.callee).into()),
                 ),
                 local: true,
-            }))));
+            })));
             let (t, ctor_t) = new_call(
                 cx,
                 loc.dupe(),
@@ -8003,7 +7999,7 @@ fn expression_<'a>(
                 true,
                 ret.dupe(),
             );
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
+            let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                 op: mk_reason(None, e.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
                     &inner.tag,
@@ -8013,7 +8009,7 @@ fn expression_<'a>(
                     code_desc_of_expression(false, &inner.tag).into(),
                 )),
                 local: true,
-            }))));
+            })));
             // tag`a${b}c${d}` -> tag(['a', 'c'], b, d)
             let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
                 use_op,
@@ -8088,11 +8084,11 @@ fn expression_<'a>(
                                         )
                                 );
                                 if !is_numeric {
-                                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Coercion(
-                                        Box::new(type_::CoercionData {
+                                    let use_op = UseOp::op(type_::RootUseOp::Coercion(Box::new(
+                                        type_::CoercionData {
                                             from: mk_expression_reference(expr),
                                             target: loc_of_t(&t_out).dupe(),
-                                        }),
+                                        },
                                     )));
                                     flow_js::flow_non_speculating(
                                         cx,
@@ -8180,13 +8176,13 @@ fn expression_<'a>(
                     // has the same type as its references inside the class.
                     // However, in the new env, we need to perform a bind of the class declaration type to the
                     // name to ensure that the environment knows the type of both the declaration and usages.
-                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                    let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                         var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                             VirtualReasonDesc::RIdentifier(name.dupe()),
                             name_loc.dupe(),
                         )))),
                         init: type_::AssignVarInit::Reason(reason_of_t(&class_t).dupe()),
-                    }));
+                    });
                     type_env::init_implicit_let(cx, &use_op, &class_t, name_loc)?;
                     expression::Expression::new(ExpressionInner::Class {
                         loc: (class_loc, class_t),
@@ -8252,7 +8248,7 @@ fn expression_<'a>(
                 }
                 None => panic!("delegate yield without argument"),
             };
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GeneratorYield {
+            let use_op = UseOp::op(type_::RootUseOp::GeneratorYield {
                 value: match &inner.argument {
                     Some(expr) => {
                         type_::ValueReference::Expression(Box::new(mk_expression_reference(expr)))
@@ -8264,7 +8260,7 @@ fn expression_<'a>(
                         },
                     )),
                 },
-            }));
+            });
             // widen yield with the element type of the delegated-to iterable
             let [yield_t, ret, _] = type_operation_utils::type_assertions::assert_iterable(
                 cx,
@@ -9127,8 +9123,8 @@ pub fn optional_chain<'a>(
                             true,
                             tout.dupe(),
                         );
-                        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(
-                            Box::new(FunCallMethodData {
+                        let use_op = UseOp::op(type_::RootUseOp::FunCallMethod(Box::new(
+                            FunCallMethodData {
                                 op: mk_reason(None, ex.loc().dupe()),
                                 fn_: FunCallMethodCallee::Expression(Box::new(
                                     mk_expression_reference(&inner.callee),
@@ -9138,7 +9134,7 @@ pub fn optional_chain<'a>(
                                 implicit_instantiation_reference:
                                     ImplicitInstantiationReferenceKind::Method(Some(id.name.dupe())),
                                 local: true,
-                            }),
+                            },
                         )));
                         let propref = mk_named_prop(reason_prop.dupe(), false, name.dupe());
                         let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
@@ -9216,17 +9212,16 @@ pub fn optional_chain<'a>(
                             true,
                             tout.dupe(),
                         );
-                        let use_op =
-                            UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
-                                op: mk_reason(None, ex.loc().dupe()),
-                                fn_: type_::ValueReference::Expression(Box::new(
-                                    mk_expression_reference(&inner.callee),
-                                )),
-                                args: initial_argument_references(&inner.arguments),
-                                implicit_instantiation_reference:
-                                    ImplicitInstantiationReferenceKind::SuperCall,
-                                local: true,
-                            }))));
+                        let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
+                            op: mk_reason(None, ex.loc().dupe()),
+                            fn_: type_::ValueReference::Expression(Box::new(
+                                mk_expression_reference(&inner.callee),
+                            )),
+                            args: initial_argument_references(&inner.arguments),
+                            implicit_instantiation_reference:
+                                ImplicitInstantiationReferenceKind::SuperCall,
+                            local: true,
+                        })));
                         let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
                             use_op,
                             reason: reason.dupe(),
@@ -9353,11 +9348,11 @@ pub fn optional_chain<'a>(
                 let lhs_t = match refinement::get(true, cx, ex, loc.dupe())? {
                     Some(t) => t,
                     None => {
-                        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                        let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                             type_::ValueReference::Expression(Box::new(mk_expression_reference(
                                 ex,
                             ))),
-                        )));
+                        ));
                         get_prop(
                             encl_ctx.dupe(),
                             cx,
@@ -9918,9 +9913,9 @@ pub fn optional_chain<'a>(
             let _object = &inner.object;
             let comments = &inner.comments;
             let reason = mk_reason(None, loc.dupe());
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
-            )));
+            ));
             // Only create an id if the property expression is a literal, which are
             // treated like named props.
             let id = match index.deref() {
@@ -10026,9 +10021,9 @@ pub fn optional_chain<'a>(
             let name = &id.name;
             let expr_reason = mk_reason(None, ex.loc().dupe());
             let prop_reason = mk_reason(None, ploc.dupe());
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
-            )));
+            ));
             let opt_use = get_prop_opt_use(
                 encl_ctx,
                 expr_reason.dupe(),
@@ -10108,9 +10103,9 @@ pub fn optional_chain<'a>(
             let comments = &inner.comments;
             let name = &pn.name;
             let expr_reason = mk_reason(None, loc.dupe());
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Expression(Box::new(mk_expression_reference(ex))),
-            )));
+            ));
             let opt_use = get_private_field_opt_use(cx, expr_reason.dupe(), use_op, name);
             let get_mem_t: Box<
                 dyn Fn(&mut Context<'a>, &(), Reason, &Type) -> Result<Type, JobError>,
@@ -10217,7 +10212,7 @@ pub fn optional_chain<'a>(
                     };
                     let reason_call = mk_reason(None, loc.dupe());
                     let reason_prop = mk_reason(None, prop_loc.dupe());
-                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
+                    let use_op = UseOp::op(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
                             fn_: FunCallMethodCallee::Expression(Box::new(
@@ -10229,7 +10224,7 @@ pub fn optional_chain<'a>(
                                 ImplicitInstantiationReferenceKind::Method(Some(name_str.dupe())),
                             local: true,
                         },
-                    ))));
+                    )));
                     let prop_collector = TypeCollector::create();
                     let call_voided_out_collector = TypeCollector::create();
                     let get_opt_use: Rc<
@@ -10469,7 +10464,7 @@ pub fn optional_chain<'a>(
                 expression::member::Property::PropertyExpression(prop_expr) => {
                     let reason_call = mk_reason(None, loc.dupe());
                     let reason_lookup = mk_reason(None, lookup_loc.dupe());
-                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
+                    let use_op = UseOp::op(type_::RootUseOp::FunCallMethod(Box::new(
                         FunCallMethodData {
                             op: expr_reason.dupe(),
                             fn_: FunCallMethodCallee::Expression(Box::new(
@@ -10481,7 +10476,7 @@ pub fn optional_chain<'a>(
                                 ImplicitInstantiationReferenceKind::Method(None),
                             local: true,
                         },
-                    ))));
+                    )));
                     let call_voided_out_collector = TypeCollector::create();
                     let prop_t = tvar_resolver::default_no_lowers(&reason_lookup);
                     let lhs_expression = flow_js_utils::expression_reference_for_error(callee);
@@ -10658,7 +10653,7 @@ pub fn optional_chain<'a>(
             let arguments = &inner.arguments;
             let comments = &inner.comments;
             let (targts, typed_targs) = convert_call_targs_opt(cx, targs.as_ref())?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCall(Box::new(FunCallData {
+            let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                 op: mk_reason(None, ex.loc().dupe()),
                 fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(callee))),
                 args: initial_argument_references(arguments),
@@ -10666,7 +10661,7 @@ pub fn optional_chain<'a>(
                     code_desc_of_expression(false, callee).into(),
                 )),
                 local: true,
-            }))));
+            })));
             let spec_callee = cx.new_specialized_callee();
             let get_opt_use: Rc<
                 dyn Fn(&mut Context<'a>, &Vec<CallArg>, Reason) -> type_::OptUseT<Cx>,
@@ -11179,7 +11174,7 @@ fn update<'a>(
             let id_loc = inner.loc.dupe();
             let name = &inner.name;
             // enforce state-based guards for binding update, e.g., const
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+            let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                 var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     id_loc.dupe(),
@@ -11188,7 +11183,7 @@ fn update<'a>(
                     loc: loc_of_t(&result_t).dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(&result_t),
                 })),
-            }));
+            });
             type_env::set_var(cx, &use_op, name, &result_t, id_loc)?;
             arg_ast
         }
@@ -11199,9 +11194,9 @@ fn update<'a>(
             inner,
         } => {
             let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty(Box::new(
+                UseOp::op(type_::RootUseOp::UpdateProperty(Box::new(
                     type_::PropertyOpData { lhs: lhs_r, prop },
-                ))))
+                )))
             };
             let lhs_prop_ref = mk_expression_reference(&expr.argument);
             let lhs_loc_clone = lhs_loc.dupe();
@@ -12240,13 +12235,13 @@ fn simple_assignment<'a>(
                 expression::ExpressionInner::Member { inner: mem, .. } => {
                     let lhs_prop_ref = mk_pattern_reference(lhs);
                     let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                        UseOp::Op(Arc::new(type_::RootUseOp::SetProperty(Box::new(
+                        UseOp::op(type_::RootUseOp::SetProperty(Box::new(
                             type_::SetPropertyData {
                                 lhs: lhs_r,
                                 prop,
                                 value: mk_expression_reference(rhs),
                             },
-                        ))))
+                        )))
                     };
                     let pat_loc_c = pat_loc.dupe();
                     let reconstruct_ast_internal = |mem: expression::Member<ALoc, (ALoc, Type)>,
@@ -12345,13 +12340,13 @@ fn op_assignment<'a>(
             ast::pattern::Pattern::Identifier { inner, .. } => {
                 let id_loc = inner.name.loc.dupe();
                 let name = &inner.name;
-                let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+                let use_op = UseOp::op(type_::RootUseOp::AssignVar {
                     var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
                         VirtualReasonDesc::RIdentifier(name.name.dupe()),
                         id_loc.dupe(),
                     )))),
                     init: type_::AssignVarInit::Expression(Box::new(rhs_reference.clone())),
-                }));
+                });
                 type_env::set_var(cx, &use_op, &name.name, result_t, id_loc)?;
             }
             ast::pattern::Pattern::Expression {
@@ -12361,9 +12356,9 @@ fn op_assignment<'a>(
                 expression::ExpressionInner::Member { inner: mem, .. } => {
                     let lhs_prop_ref = mk_pattern_reference(lhs.as_ref());
                     let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                        UseOp::Op(Arc::new(type_::RootUseOp::UpdateProperty(Box::new(
+                        UseOp::op(type_::RootUseOp::UpdateProperty(Box::new(
                             type_::PropertyOpData { lhs: lhs_r, prop },
-                        ))))
+                        )))
                     };
                     let reconstruct_ast = |mem: expression::Member<ALoc, (ALoc, Type)>,
                                            t: Type|
@@ -12598,9 +12593,9 @@ fn delete<'a>(
         } => {
             let lhs_prop_ref = mk_expression_reference(target);
             let make_op = |lhs: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty(Box::new(
+                UseOp::op(type_::RootUseOp::DeleteProperty(Box::new(
                     type_::PropertyOpData { lhs, prop },
-                ))))
+                )))
             };
             let lhs_loc_clone = lhs_loc.dupe();
             let reconstruct_ast =
@@ -12636,9 +12631,9 @@ fn delete<'a>(
             } = &**inner;
             let lhs_prop_ref = mk_expression_reference(target);
             let make_op = |lhs: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                UseOp::Op(Arc::new(type_::RootUseOp::DeleteProperty(Box::new(
+                UseOp::op(type_::RootUseOp::DeleteProperty(Box::new(
                     type_::PropertyOpData { lhs, prop },
-                ))))
+                )))
             };
             let optional_clone = optional.dupe();
             let filtered_out_loc = filtered_out.dupe();
@@ -12685,9 +12680,9 @@ fn delete<'a>(
         }
         expression::ExpressionInner::Identifier { loc: id_loc, inner } => {
             let name = &inner.name;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::DeleteVar {
+            let use_op = UseOp::op(type_::RootUseOp::DeleteVar {
                 var: Box::new(mk_expression_reference(target)),
-            }));
+            });
             type_env::set_var(cx, &use_op, name, &void, id_loc.dupe())?;
             Ok(expression_inner(
                 None,
@@ -12814,9 +12809,9 @@ fn jsx_fragment<'a>(
                 &FlowSmolStr::new_inline("React"),
                 expr_loc.dupe(),
             )?;
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+            let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                 type_::ValueReference::Reason(reason.dupe()),
-            )));
+            ));
             get_prop(
                 EnclosingContext::NoContext,
                 cx,
@@ -13460,7 +13455,7 @@ pub fn jsx_mk_props<'a>(
                 EnclosingContext::NoContext,
                 cx,
                 props_reason.dupe(),
-                UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                UseOp::op(type_::RootUseOp::GetProperty(
                     type_::ValueReference::Expression(Box::new(
                         flow_common::error_ref::ExpressionReferenceData {
                             loc: id_loc.dupe(),
@@ -13469,7 +13464,7 @@ pub fn jsx_mk_props<'a>(
                             )),
                         },
                     )),
-                ))),
+                )),
                 type_::hint_unavailable(),
                 stylex_t,
                 props_reason,
@@ -13483,7 +13478,7 @@ pub fn jsx_mk_props<'a>(
                 VirtualReasonDesc::RIdentifier(FlowSmolStr::new(name)),
                 reason.loc().dupe(),
             );
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::JSXCreateElement(Box::new(
+            let use_op = UseOp::op(type_::RootUseOp::JSXCreateElement(Box::new(
                 JSXCreateElementData {
                     op: reason.dupe(),
                     component,
@@ -13492,7 +13487,7 @@ pub fn jsx_mk_props<'a>(
                             name,
                         ))),
                 },
-            ))));
+            )));
             let elem_reason = mk_reason(None, attr_loc.dupe());
             let arr_t = |elem_t: Type| {
                 Type::new(TypeInner::DefT(
@@ -13757,15 +13752,15 @@ fn react_jsx_desugar<'a>(
         )
     };
     let reason_c = reason_of_t(&component_t).dupe();
-    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::ReactCreateElementCall(
-        Box::new(ReactCreateElementCallData {
+    let use_op = UseOp::op(type_::RootUseOp::ReactCreateElementCall(Box::new(
+        ReactCreateElementCallData {
             op: reason_jsx.dupe(),
             component: reason_c.dupe(),
             children: loc_children.dupe(),
             implicit_instantiation_reference: ImplicitInstantiationReferenceKind::ReactElement(
                 Some(name),
             ),
-        }),
+        },
     )));
     let (tout, instantiated_component, inferred_props, use_op) = if cx.react_custom_jsx_typing() {
         let tout = TypeCollector::create();
@@ -13931,7 +13926,7 @@ fn non_react_jsx_desugar<'a>(
             }
         }
     }
-    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::JSXCreateElement(Box::new(
+    let use_op = UseOp::op(type_::RootUseOp::JSXCreateElement(Box::new(
         JSXCreateElementData {
             op: reason.dupe(),
             component: reason_of_t(&component_t).dupe(),
@@ -13939,7 +13934,7 @@ fn non_react_jsx_desugar<'a>(
                 FlowSmolStr::from(raw_jsx_expr),
             ),
         },
-    ))));
+    )));
     let t = match jsx_expr.deref() {
         expression::ExpressionInner::Member { inner: member, .. }
             if let expression::member::Property::PropertyIdentifier(id) = &member.property =>
@@ -14401,7 +14396,7 @@ fn static_method_call_object<'a>(
 > {
     use ast::expression::ExpressionOrSpread;
     let reason = mk_reason(None, loc.dupe());
-    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
+    let use_op = UseOp::op(type_::RootUseOp::FunCallMethod(Box::new(
         FunCallMethodData {
             op: reason.dupe(),
             fn_: FunCallMethodCallee::Method(m.dupe()),
@@ -14412,7 +14407,7 @@ fn static_method_call_object<'a>(
             )),
             local: true,
         },
-    ))));
+    )));
     let get_keys = |cx: &mut Context<'a>,
                     arr_reason: Reason,
                     obj_t: &Type|
@@ -14466,14 +14461,14 @@ fn static_method_call_object<'a>(
             let object_assign_desc = ErrorTypeDesc::ReasonDesc(VirtualReasonDesc::RIdentifier(
                 FlowSmolStr::new_inline("Object.assign"),
             ));
-            let use_op = UseOp::Frame(
-                Arc::new(FrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
+            let use_op = UseOp::frame(
+                FrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
                     def: reason.dupe(),
                     op: reason.dupe(),
                     n: 0,
                     def_t: TypeOrTypeDescT::TypeDesc(object_assign_desc.clone()),
-                }))),
-                Arc::new(use_op),
+                })),
+                use_op,
             );
             flow_js_utils::add_output_non_speculating(
                 cx,
@@ -14825,7 +14820,7 @@ fn static_method_call_object<'a>(
             let (targts, targ_asts) = convert_call_targs_opt(cx, targs)?;
             let (argts, arg_asts) = arg_list(cx, args)?;
             let method_reason = mk_reason(None, loc.dupe());
-            let default_use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunCallMethod(Box::new(
+            let default_use_op = UseOp::op(type_::RootUseOp::FunCallMethod(Box::new(
                 FunCallMethodData {
                     op: method_reason.dupe(),
                     fn_: FunCallMethodCallee::Method(m.dupe()),
@@ -14836,7 +14831,7 @@ fn static_method_call_object<'a>(
                     ),
                     local: true,
                 },
-            ))));
+            )));
             let (_, result_t) = method_call(
                 cx,
                 method_reason,
@@ -15556,11 +15551,11 @@ pub fn mk_class_sig<'a>(
                             };
                             let prop_name = Name::new(pid.name.dupe());
                             let prop_reason = mk_reason(None, ploc.dupe());
-                            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::GetProperty(
+                            let use_op = UseOp::op(type_::RootUseOp::GetProperty(
                                 type_::ValueReference::Expression(Box::new(
                                     mk_expression_reference(expr),
                                 )),
-                            )));
+                            ));
                             let tout = crate::type_annotation_cons_gen::get_prop(
                                 cx,
                                 use_op,
@@ -15608,12 +15603,12 @@ pub fn mk_class_sig<'a>(
                                 Box::new(move |cx: &mut Context<'_>| {
                                     let e_prime = expression(None, None, None, cx, &sub_expr_c)?;
                                     let infer_t = e_prime.loc().1.dupe();
-                                    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Cast {
+                                    let use_op = UseOp::op(type_::RootUseOp::Cast {
                                         lower: Box::new(mk_expression_reference(&sub_expr_c)),
                                         upper: Box::new(
                                             flow_js_utils::type_or_type_desc_for_error(&t_c),
                                         ),
-                                    }));
+                                    });
                                     tvar_resolver::resolve(
                                         cx,
                                         tvar_resolver::default_no_lowers,
@@ -15700,7 +15695,7 @@ pub fn mk_class_sig<'a>(
                                 match expression(None, None, None, cx, &cast.expression) {
                                     Ok(e_prime) => {
                                         let infer_t = e_prime.loc().1.dupe();
-                                        let use_op = UseOp::Op(Arc::new(type_::RootUseOp::Cast {
+                                        let use_op = UseOp::op(type_::RootUseOp::Cast {
                                             lower: Box::new(mk_expression_reference(
                                                 &cast.expression,
                                             )),
@@ -15709,7 +15704,7 @@ pub fn mk_class_sig<'a>(
                                                     &t_annot,
                                                 ),
                                             ),
-                                        }));
+                                        });
                                         tvar_resolver::resolve(
                                             cx,
                                             tvar_resolver::default_no_lowers,
@@ -20460,12 +20455,12 @@ pub fn mk_func_sig<'a>(
         (ast::function::ReturnAnnot::Missing(_), func::Kind::Ctor) => {}
         (_, func::Kind::Ctor) => {
             let return_type = type_t_of_annotated_or_inferred(&return_t);
-            let use_op = UseOp::Op(Arc::new(type_::RootUseOp::FunReturnStatement {
+            let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
                 value: type_::ValueReference::Type(Box::new(type_::ValueTypeReferenceData {
                     loc: loc_of_t(return_type).dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(return_type),
                 })),
-            }));
+            });
             let void_reason = mk_reason(None, ret_loc.dupe());
             let void_t = type_::ts_void::make(void_reason);
             cx.add_post_inference_subtyping_check(return_type.dupe(), use_op, void_t);
@@ -21382,13 +21377,13 @@ fn enum_declaration<'a>(
         },
         name_loc.dupe(),
     );
-    let use_op = UseOp::Op(Arc::new(type_::RootUseOp::AssignVar {
+    let use_op = UseOp::op(type_::RootUseOp::AssignVar {
         var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
             VirtualReasonDesc::RIdentifier(name.dupe()),
             name_loc.dupe(),
         )))),
         init: type_::AssignVarInit::Reason(reason.dupe()),
-    }));
+    });
     let t = if flow_common::files::has_ts_ext(cx.file()) {
         // TS enums are modeled as an object value of literal members plus a type
         // that is the union of those member literals (see ts_enum.rs's

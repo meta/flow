@@ -10,7 +10,6 @@
 
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -483,11 +482,11 @@ pub mod operators {
                         case_test_loc,
                         switch_discriminant_loc,
                     } => {
-                        let use_op = UseOp::Op(Arc::new(RootUseOp::SwitchRefinementCheck(
-                            Box::new(SwitchRefinementCheckData {
+                        let use_op = UseOp::op(RootUseOp::SwitchRefinementCheck(Box::new(
+                            SwitchRefinementCheckData {
                                 test: case_test_loc.dupe(),
                                 discriminant: switch_discriminant_loc.dupe(),
-                            }),
+                            },
                         )));
                         flow_js_utils::incompatible_types_error(l, r, use_op, None)
                     }
@@ -1691,7 +1690,7 @@ pub mod special_cased_functions {
                 CallArgInner::Arg(t) => (t.dupe(), type_::default_obj_assign_kind()),
                 CallArgInner::SpreadArg(t) => (t.dupe(), ObjAssignKind::ObjSpreadAssign),
             };
-            let chain_use_op = UseOp::Op(Arc::new(RootUseOp::ObjectChain { op: reason.dupe() }));
+            let chain_use_op = UseOp::op(RootUseOp::ObjectChain { op: reason.dupe() });
             result = tvar_resolver::mk_tvar_and_fully_resolve_where(
                 cx,
                 reason.dupe(),

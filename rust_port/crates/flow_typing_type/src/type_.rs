@@ -2086,36 +2086,48 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     UnionRepresentative(Box<UnionRepresentativeData<L>>),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum VirtualUseOpInner<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+    Op(VirtualRootUseOp<L>),
+    Frame(VirtualFrameUseOp<L>, VirtualUseOp<L>),
+}
+
 #[derive(Debug, Clone, Dupe)]
-pub enum VirtualUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
-    Op(Arc<VirtualRootUseOp<L>>),
-    Frame(Arc<VirtualFrameUseOp<L>>, Arc<VirtualUseOp<L>>),
+pub struct VirtualUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(Arc<VirtualUseOpInner<L>>);
+
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> VirtualUseOp<L> {
+    pub fn op(root: VirtualRootUseOp<L>) -> Self {
+        Self(Arc::new(VirtualUseOpInner::Op(root)))
+    }
+
+    pub fn frame(frame: VirtualFrameUseOp<L>, use_op: Self) -> Self {
+        Self(Arc::new(VirtualUseOpInner::Frame(frame, use_op)))
+    }
+
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Deref for VirtualUseOp<L> {
+    type Target = VirtualUseOpInner<L>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord + std::hash::Hash> std::hash::Hash
     for VirtualUseOp<L>
 {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        match self {
-            Self::Op(a) => a.hash(state),
-            Self::Frame(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
-        }
+        self.0.hash(state);
     }
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for VirtualUseOp<L> {
     fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Op(a), Self::Op(b)) => Arc::ptr_eq(a, b) || a == b,
-            (Self::Frame(a1, a2), Self::Frame(b1, b2)) => {
-                (Arc::ptr_eq(a1, b1) || a1 == b1) && (Arc::ptr_eq(a2, b2) || a2 == b2)
-            }
-            _ => false,
-        }
+        Arc::ptr_eq(&self.0, &other.0) || self.0 == other.0
     }
 }
 
@@ -2129,33 +2141,10 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialOrd for VirtualUseOp<L>
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for VirtualUseOp<L> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        match (self, other) {
-            (Self::Op(a), Self::Op(b)) => {
-                if Arc::ptr_eq(a, b) {
-                    std::cmp::Ordering::Equal
-                } else {
-                    a.cmp(b)
-                }
-            }
-            (Self::Op(_), Self::Frame(..)) => std::cmp::Ordering::Less,
-            (Self::Frame(..), Self::Op(_)) => std::cmp::Ordering::Greater,
-            (Self::Frame(a1, a2), Self::Frame(b1, b2)) => {
-                let c = if Arc::ptr_eq(a1, b1) {
-                    std::cmp::Ordering::Equal
-                } else {
-                    a1.cmp(b1)
-                };
-                match c {
-                    std::cmp::Ordering::Equal => {
-                        if Arc::ptr_eq(a2, b2) {
-                            std::cmp::Ordering::Equal
-                        } else {
-                            a2.cmp(b2)
-                        }
-                    }
-                    other => other,
-                }
-            }
+        if Arc::ptr_eq(&self.0, &other.0) {
+            std::cmp::Ordering::Equal
+        } else {
+            self.0.cmp(&other.0)
         }
     }
 }
@@ -2168,9 +2157,11 @@ where
     where
         S: serde::Serializer,
     {
-        match self {
-            Self::Op(op) => serializer.serialize_newtype_variant("VirtualUseOp", 0, "Op", &**op),
-            Self::Frame(frame, use_op) => {
+        match self.deref() {
+            VirtualUseOpInner::Op(op) => {
+                serializer.serialize_newtype_variant("VirtualUseOp", 0, "Op", op)
+            }
+            VirtualUseOpInner::Frame(frame, use_op) => {
                 #[derive(serde::Serialize)]
                 struct FrameData<'a, L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
                     frame: &'a VirtualFrameUseOp<L>,
@@ -2209,15 +2200,15 @@ where
         }
 
         Ok(match VirtualUseOpSerde::deserialize(deserializer)? {
-            VirtualUseOpSerde::Op(op) => Self::Op(Arc::new(op)),
-            VirtualUseOpSerde::Frame(FrameData { frame, use_op }) => {
-                Self::Frame(Arc::new(frame), Arc::new(use_op))
-            }
+            VirtualUseOpSerde::Op(op) => Self::op(op),
+            VirtualUseOpSerde::Frame(FrameData { frame, use_op }) => Self::frame(frame, use_op),
         })
     }
 }
 
 pub type UseOp = VirtualUseOp<ALoc>;
+
+pub type UseOpInner = VirtualUseOpInner<ALoc>;
 
 pub type RootUseOp = VirtualRootUseOp<ALoc>;
 
@@ -10973,7 +10964,7 @@ pub mod type_or_type_desc {
 
 pub fn unknown_use() -> UseOp {
     thread_local! {
-        static CACHED: UseOp = VirtualUseOp::Op(Arc::new(VirtualRootUseOp::UnknownUse));
+        static CACHED: UseOp = VirtualUseOp::op(VirtualRootUseOp::UnknownUse);
     }
     CACHED.with(|c| c.dupe())
 }
@@ -12898,9 +12889,9 @@ where
     F1: Fn(&VirtualRootUseOp<L>) -> T,
     F2: Fn(T, &VirtualFrameUseOp<L>) -> T,
 {
-    match op {
-        VirtualUseOp::Op(root) => f1(root),
-        VirtualUseOp::Frame(frame, inner_op) => {
+    match op.deref() {
+        VirtualUseOpInner::Op(root) => f1(root),
+        VirtualUseOpInner::Frame(frame, inner_op) => {
             let acc = fold_virtual_use_op(inner_op, f1, f2);
             f2(acc, frame)
         }
@@ -12918,9 +12909,9 @@ where
 pub fn root_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     op: &VirtualUseOp<L>,
 ) -> &VirtualRootUseOp<L> {
-    match op {
-        VirtualUseOp::Op(root) => root,
-        VirtualUseOp::Frame(_, inner_op) => root_of_use_op(inner_op),
+    match op.deref() {
+        VirtualUseOpInner::Op(root) => root,
+        VirtualUseOpInner::Frame(_, inner_op) => root_of_use_op(inner_op),
     }
 }
 
@@ -13150,9 +13141,9 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
 pub fn string_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     op: &VirtualUseOp<L>,
 ) -> String {
-    match op {
-        VirtualUseOp::Op(root) => string_of_root_use_op(root).to_string(),
-        VirtualUseOp::Frame(frame, _) => string_of_frame_use_op(frame).to_string(),
+    match op.deref() {
+        VirtualUseOpInner::Op(root) => string_of_root_use_op(root).to_string(),
+        VirtualUseOpInner::Frame(frame, _) => string_of_frame_use_op(frame).to_string(),
     }
 }
 
@@ -14188,6 +14179,7 @@ mod tests {
         assert_eq!(size_of::<super::ReactEffectType>(), 32);
         assert_eq!(size_of::<super::VirtualRootUseOp<flow_aloc::ALoc>>(), 24);
         assert_eq!(size_of::<super::VirtualFrameUseOp<flow_aloc::ALoc>>(), 24);
+        assert_eq!(size_of::<super::UseOp>(), 8);
         assert_eq!(size_of::<super::PredicateInner>(), 32);
         assert_eq!(size_of::<super::ArrType>(), 16);
         assert_eq!(size_of::<super::ObjKind>(), 16);

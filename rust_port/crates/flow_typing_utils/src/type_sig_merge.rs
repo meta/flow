@@ -1444,9 +1444,9 @@ fn merge_tyref<'cx, R>(
         let id_reason = reason::mk_reason(RType(q_name.dupe()), q_id_loc.dupe());
         let name = Name::new(q_name.dupe());
         let op_reason = reason::mk_reason(RType(FlowSmolStr::new(&qname)), q_loc.dupe());
-        let use_op = type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
+        let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::GetProperty(
             type_::ValueReference::Reason(op_reason.dupe()),
-        )));
+        ));
         t = annotation_inference::qualify_type(
             cx,
             use_op,
@@ -2625,9 +2625,9 @@ fn merge_annot<'cx>(
         Annot::PropertyType(inner) => {
             let AnnotPropertyType { loc, obj, prop } = inner.as_ref();
             let reason = reason::mk_reason(RType("$PropertyType".into()), loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let obj = merge_impl(env, cx, file, obj, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -2645,9 +2645,9 @@ fn merge_annot<'cx>(
         Annot::ElementType(inner) => {
             let AnnotElementType { loc, obj, elem } = inner.as_ref();
             let reason = reason::mk_reason(RType("$ElementType".into()), loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let obj = merge_impl(env, cx, file, obj, false, false);
             let index_type = merge_impl(env, cx, file, elem, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
@@ -2673,9 +2673,9 @@ fn merge_annot<'cx>(
         }
         Annot::Enum(deref!((loc, t))) => {
             let reason = reason::mk_annot_reason(REnum { name: None }, loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let t = merge_impl(env, cx, file, t, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -2693,13 +2693,13 @@ fn merge_annot<'cx>(
             let reason = reason::mk_reason(None, loc.dupe());
             let object_type = merge_impl(env, cx, file, obj, false, false);
             let index_type = merge_impl(env, cx, file, index, false, false);
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::IndexedTypeAccess(Box::new(
+            let use_op = type_::UseOp::op(type_::RootUseOp::IndexedTypeAccess(Box::new(
                 type_::IndexedTypeAccessData {
                     index_loc: type_util::loc_of_t(&index_type).dupe(),
                     object: flow_js_utils::type_or_type_desc_for_error(&object_type),
                     index: flow_js_utils::type_or_type_desc_for_error(&index_type),
                 },
-            ))));
+            )));
             let id = eval_id_of_aloc(cx, loc.dupe());
             let oia_index = match index {
                 Pack::Packed::Annot(annot) => match annot.as_ref() {
@@ -2747,9 +2747,9 @@ fn merge_annot<'cx>(
         }
         Annot::NonMaybeType(deref!((loc, t))) => {
             let reason = reason::mk_reason(RType("$NonMaybeType".into()), loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let t = merge_impl(env, cx, file, t, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -2764,9 +2764,9 @@ fn merge_annot<'cx>(
         }
         Annot::Omit(deref!((loc, t1, t2, strictness_kind))) => {
             let reason = reason::mk_reason(RType("Omit".into()), loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let t1 = merge_impl(env, cx, file, t1, false, false);
             let t2 = merge_impl(env, cx, file, t2, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
@@ -2827,9 +2827,9 @@ fn merge_annot<'cx>(
         }
         Annot::ReadOnly(deref!((loc, t))) => {
             let reason = reason::mk_reason(None, loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::MakeReadOnly {
+            let use_op = type_::UseOp::op(type_::RootUseOp::MakeReadOnly {
                 loc: Box::new(loc.dupe()),
-            }));
+            });
             let t = merge_impl(env, cx, file, t, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -2856,12 +2856,12 @@ fn merge_annot<'cx>(
                 )),
                 id: id.dupe(),
             });
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::EvalMappedType(Box::new(
+            let use_op = type_::UseOp::op(type_::RootUseOp::EvalMappedType(Box::new(
                 type_::EvalMappedTypeData {
                     mapped_type_loc: loc.dupe(),
                     mapped_type: flow_js_utils::type_or_type_desc_for_error(&partial_t),
                 },
-            ))));
+            )));
             Type::new(type_::TypeInner::EvalT {
                 type_: t,
                 defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
@@ -2884,12 +2884,12 @@ fn merge_annot<'cx>(
                 )),
                 id: id.dupe(),
             });
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::EvalMappedType(Box::new(
+            let use_op = type_::UseOp::op(type_::RootUseOp::EvalMappedType(Box::new(
                 type_::EvalMappedTypeData {
                     mapped_type_loc: loc.dupe(),
                     mapped_type: flow_js_utils::type_or_type_desc_for_error(&required_t),
                 },
-            ))));
+            )));
             Type::new(type_::TypeInner::EvalT {
                 type_: t,
                 defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
@@ -2905,9 +2905,9 @@ fn merge_annot<'cx>(
         }
         Annot::Values(deref!((loc, t))) => {
             let reason = reason::mk_reason(RType("$Values".into()), loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let t = merge_impl(env, cx, file, t, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -2925,9 +2925,9 @@ fn merge_annot<'cx>(
             let desc = type_util::desc_of_t(&t).cloned();
             let reason = reason::mk_annot_reason(desc, loc.dupe());
             let t = type_util::push_type_alias_reason(&reason, t);
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
-            }));
+            });
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
                 type_: t,
@@ -3058,13 +3058,13 @@ fn merge_annot<'cx>(
         Annot::ObjKeyMirror(inner) => {
             let AnnotObjKeyMirror { loc, obj } = inner.as_ref();
             let reason = reason::mk_reason(None, loc.dupe());
-            let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::TypeApplication {
+            let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(
                     reason
                         .dupe()
                         .replace_desc(RType(FlowSmolStr::new_inline("$KeyMirror"))),
                 ),
-            }));
+            });
             let obj = merge_impl(env, cx, file, obj, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
             Type::new(type_::TypeInner::EvalT {
@@ -4022,12 +4022,12 @@ fn merge_obj_spread_lit<'cx>(
             type_::ObjLiteral::Expression
         },
     };
-    let use_op = type_::UseOp::Op(Arc::new(type_::RootUseOp::ObjectSpread {
+    let use_op = type_::UseOp::op(type_::RootUseOp::ObjectSpread {
         op: type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
             loc: loc.dupe(),
             kind: ExpressionReferenceKind::ObjectLiteral,
         })),
-    }));
+    });
     let acc: flow_data_structure_wrapper::list::FlowOcamlList<
         flow_typing_type::type_::object::spread::AccElement,
     > = match &head_slice {
@@ -4610,10 +4610,9 @@ fn merge_interface_extends<'cx>(
                     let name_r = Name::new(name.dupe());
                     let id_reason = reason::mk_reason(RType(name.dupe()), id_loc.dupe());
                     let op_reason = reason::mk_reason(RType(name.dupe()), loc.dupe());
-                    let use_op =
-                        type_::VirtualUseOp::Op(Arc::new(type_::VirtualRootUseOp::GetProperty(
-                            type_::ValueReference::Reason(op_reason.dupe()),
-                        )));
+                    let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::GetProperty(
+                        type_::ValueReference::Reason(op_reason.dupe()),
+                    ));
                     annotation_inference::qualify_type(
                         cx,
                         use_op,

@@ -85,15 +85,13 @@ fn flow_default<'a>(
     annot_t: &Type,
     default_t: &Type,
 ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
-    let use_op = UseOp::Op(std::sync::Arc::new(
-        flow_typing_type::type_::RootUseOp::AssignVar {
-            var: Some(Box::new(target)),
-            init: AssignVarInit::Type(Box::new(ValueTypeReferenceData {
-                loc: type_util::loc_of_t(default_t).dupe(),
-                type_desc: flow_js_utils::type_or_type_desc_for_error(default_t),
-            })),
-        },
-    ));
+    let use_op = UseOp::op(flow_typing_type::type_::RootUseOp::AssignVar {
+        var: Some(Box::new(target)),
+        init: AssignVarInit::Type(Box::new(ValueTypeReferenceData {
+            loc: type_util::loc_of_t(default_t).dupe(),
+            type_desc: flow_js_utils::type_or_type_desc_for_error(default_t),
+        })),
+    });
     flow_js::flow_non_speculating(
         cx,
         (

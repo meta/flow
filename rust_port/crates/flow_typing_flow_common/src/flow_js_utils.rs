@@ -10,7 +10,6 @@ use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::ops::Deref;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::LazyLock;
 
 use dupe::Dupe;
@@ -2402,9 +2401,10 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         UseTInner::MixinT(..) => UpperKind::IncompatibleMixinT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
-                use_op,
-                flow_typing_type::type_::VirtualUseOp::Op(inner)
-                    if matches!(inner.as_ref(), flow_typing_type::type_::VirtualRootUseOp::ClassExtendsCheck(..))
+                use_op.deref(),
+                flow_typing_type::type_::VirtualUseOpInner::Op(
+                    flow_typing_type::type_::VirtualRootUseOp::ClassExtendsCheck(..)
+                )
             ) {
                 UpperKind::IncompatibleSuperT
             } else {
@@ -2748,15 +2748,13 @@ pub fn union_representative_use_op(
 
     match cx.find_resolved(representative) {
         Some(resolved) if matches!(&*resolved, TypeInner::UnionT(_, _)) => use_op,
-        _ => VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::UnionRepresentative(Box::new(
-                UnionRepresentativeData {
-                    loc: type_util::loc_of_t(l).dupe(),
-                    reference_loc: type_util::ref_loc_of_t(l).dupe(),
-                    union: type_or_type_desc_for_error(l),
-                },
-            ))),
-            Arc::new(use_op),
+        _ => VirtualUseOp::frame(
+            VirtualFrameUseOp::UnionRepresentative(Box::new(UnionRepresentativeData {
+                loc: type_util::loc_of_t(l).dupe(),
+                reference_loc: type_util::ref_loc_of_t(l).dupe(),
+                union: type_or_type_desc_for_error(l),
+            })),
+            use_op,
         ),
     }
 }
@@ -4712,7 +4710,6 @@ pub trait InstantiationHelper {
 
 pub mod instantiation_kit {
     use std::rc::Rc;
-    use std::sync::Arc;
 
     use dupe::Dupe;
     use dupe::OptionDupedExt;
@@ -5013,11 +5010,11 @@ pub mod instantiation_kit {
                 .find(|(k, _)| k == &typeparam.name)
                 .map(|(_, v)| v.dupe())
                 .expect("every type parameter should have a type argument");
-            let frame = UseOp::Frame(
-                Arc::new(VirtualFrameUseOp::TypeParamBound {
+            let frame = UseOp::frame(
+                VirtualFrameUseOp::TypeParamBound {
                     name: typeparam.name.dupe(),
-                }),
-                Arc::new(use_op.dupe()),
+                },
+                use_op.dupe(),
             );
             let bound_subst = subst_entries(
                 cx,
@@ -10944,11 +10941,9 @@ pub fn array_elem_check<'cx>(
                                             // User can add `| void` to the element type if they want this behavior.
                                             (
                                                 t.dupe(),
-                                                VirtualUseOp::Frame(
-                                                    std::sync::Arc::new(
-                                                        VirtualFrameUseOp::TupleAssignment,
-                                                    ),
-                                                    std::sync::Arc::new(use_op),
+                                                VirtualUseOp::frame(
+                                                    VirtualFrameUseOp::TupleAssignment,
+                                                    use_op,
                                                 ),
                                             )
                                         } else {
@@ -11021,12 +11016,12 @@ pub fn array_elem_check<'cx>(
                 env,
                 ErrorMessage::EROArrayWrite(
                     reason.loc().dupe(),
-                    VirtualUseOp::Frame(
-                        std::sync::Arc::new(VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                    VirtualUseOp::frame(
+                        VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
                             dro.0.dupe(),
                             dro.1.clone(),
-                        )))),
-                        std::sync::Arc::new(use_op.dupe()),
+                        ))),
+                        use_op.dupe(),
                     ),
                 ),
             )?;
@@ -11442,11 +11437,11 @@ pub fn objt_to_obj_rest<'cx>(
     for x in xs {
         props.remove(&Name::new(x.dupe()));
     }
-    let use_op: UseOp = VirtualUseOp::Op(std::sync::Arc::new(VirtualRootUseOp::ObjectRest {
+    let use_op: UseOp = VirtualUseOp::op(VirtualRootUseOp::ObjectRest {
         op: reason_op
             .dupe()
             .replace_desc(reason_obj.desc(true).cloned()),
-    }));
+    });
 
     let props = {
         let mut new_props = BTreeMap::new();

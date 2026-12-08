@@ -64,6 +64,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::root_of_use_op;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_util;
@@ -268,14 +269,12 @@ pub enum Rejected {
 /// The return type of the function type that a function's return is checked against, if the
 /// error is about that return itself.
 fn checked_return_type(use_op: &VirtualUseOp<ALoc>) -> Option<ALoc> {
-    match use_op {
-        VirtualUseOp::Frame(frame, _) => match frame.deref() {
-            VirtualFrameUseOp::FunReturn(deref!(FunReturnData { upper, .. })) => {
-                Some(upper.def_loc().dupe())
-            }
-            _ => None,
-        },
-        VirtualUseOp::Op(_) => None,
+    match use_op.deref() {
+        VirtualUseOpInner::Frame(
+            VirtualFrameUseOp::FunReturn(deref!(FunReturnData { upper, .. })),
+            _,
+        ) => Some(upper.def_loc().dupe()),
+        _ => None,
     }
 }
 

@@ -650,13 +650,9 @@ pub fn exports<'cx, MapCx, M: TypeMapper<'cx, MapCx>>(
 }
 
 fn opt_use_op_ptr_eq(a: &Option<UseOp>, b: &Option<UseOp>) -> bool {
-    use flow_typing_type::type_::VirtualUseOp;
     match (a, b) {
         (None, None) => true,
-        (Some(VirtualUseOp::Op(r1)), Some(VirtualUseOp::Op(r2))) => std::sync::Arc::ptr_eq(r1, r2),
-        (Some(VirtualUseOp::Frame(f1, i1)), Some(VirtualUseOp::Frame(f2, i2))) => {
-            std::sync::Arc::ptr_eq(f1, f2) && std::sync::Arc::ptr_eq(i1, i2)
-        }
+        (Some(u1), Some(u2)) => u1.ptr_eq(u2),
         _ => false,
     }
 }

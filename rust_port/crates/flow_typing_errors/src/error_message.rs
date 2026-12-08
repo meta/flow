@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::hash::Hash;
 use std::hash::Hasher;
+use std::ops::Deref;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -75,6 +76,7 @@ use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::fold_virtual_use_op;
 use flow_typing_type::type_::type_or_type_desc;
@@ -7244,8 +7246,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
             use_op: VirtualUseOp<L>,
         ) -> VirtualUseOp<L> {
-            match use_op {
-                VirtualUseOp::Op(root) => match root.as_ref() {
+            match use_op.deref() {
+                VirtualUseOpInner::Op(root) => match root {
                     VirtualRootUseOp::ClassExtendsCheck(
                         deref!(ClassExtendsCheckData {
                             def_loc,
@@ -7253,14 +7255,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             extends_loc,
                             extends,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ClassExtendsCheck(Box::new(
+                    ) => VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(Box::new(
                         ClassExtendsCheckData {
                             def_loc: def_loc.dupe(),
                             def: f(def.clone()),
                             extends_loc: extends_loc.dupe(),
                             extends: f(extends.clone()),
                         },
-                    )))),
+                    ))),
                     VirtualRootUseOp::ClassImplementsCheck(
                         deref!(ClassImplementsCheckData {
                             def,
@@ -7268,37 +7270,35 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             implements_loc,
                             implements,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ClassImplementsCheck(
-                        Box::new(ClassImplementsCheckData {
+                    ) => VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(Box::new(
+                        ClassImplementsCheckData {
                             def: def.dupe(),
                             name: name.dupe(),
                             implements_loc: implements_loc.dupe(),
                             implements: f(implements.clone()),
-                        }),
+                        },
                     ))),
                     VirtualRootUseOp::EvalMappedType(
                         deref!(EvalMappedTypeData {
                             mapped_type_loc,
                             mapped_type,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::EvalMappedType(Box::new(
+                    ) => VirtualUseOp::op(VirtualRootUseOp::EvalMappedType(Box::new(
                         EvalMappedTypeData {
                             mapped_type_loc: mapped_type_loc.dupe(),
                             mapped_type: f(mapped_type.clone()),
                         },
-                    )))),
+                    ))),
                     VirtualRootUseOp::ComponentRestParamCompatibility(
                         deref!(ComponentRestParamCompatibilityData {
                             rest_param_loc,
                             rest_param,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(
-                        VirtualRootUseOp::ComponentRestParamCompatibility(Box::new(
-                            ComponentRestParamCompatibilityData {
-                                rest_param_loc: rest_param_loc.dupe(),
-                                rest_param: f(rest_param.clone()),
-                            },
-                        )),
+                    ) => VirtualUseOp::op(VirtualRootUseOp::ComponentRestParamCompatibility(
+                        Box::new(ComponentRestParamCompatibilityData {
+                            rest_param_loc: rest_param_loc.dupe(),
+                            rest_param: f(rest_param.clone()),
+                        }),
                     )),
                     VirtualRootUseOp::MergedDeclaration(
                         deref!(MergedDeclarationData {
@@ -7307,14 +7307,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             first_decl,
                             current_decl,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::MergedDeclaration(Box::new(
+                    ) => VirtualUseOp::op(VirtualRootUseOp::MergedDeclaration(Box::new(
                         MergedDeclarationData {
                             conflict: conflict.dupe(),
                             first_decl_loc: first_decl_loc.dupe(),
                             first_decl: f(first_decl.clone()),
                             current_decl: current_decl.dupe(),
                         },
-                    )))),
+                    ))),
                     VirtualRootUseOp::AssignVar { var, init } => {
                         let var = var.as_deref().map(|target| {
                             Box::new(match target {
@@ -7344,7 +7344,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::AssignVar { var, init }))
+                        VirtualUseOp::op(VirtualRootUseOp::AssignVar { var, init })
                     }
                     VirtualRootUseOp::FunReturnStatement { value } => {
                         let value = match value {
@@ -7359,7 +7359,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunReturnStatement { value }))
+                        VirtualUseOp::op(VirtualRootUseOp::FunReturnStatement { value })
                     }
                     VirtualRootUseOp::GeneratorYield { value } => {
                         let value = match value {
@@ -7374,7 +7374,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GeneratorYield { value }))
+                        VirtualUseOp::op(VirtualRootUseOp::GeneratorYield { value })
                     }
                     VirtualRootUseOp::ObjectSpread { op } => {
                         let op = match op {
@@ -7389,7 +7389,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ObjectSpread { op }))
+                        VirtualUseOp::op(VirtualRootUseOp::ObjectSpread { op })
                     }
                     VirtualRootUseOp::ReactGetIntrinsic { literal } => {
                         let literal = match literal {
@@ -7404,7 +7404,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::ReactGetIntrinsic { literal }))
+                        VirtualUseOp::op(VirtualRootUseOp::ReactGetIntrinsic { literal })
                     }
                     VirtualRootUseOp::GetExport(prop) => {
                         let prop = match prop {
@@ -7419,7 +7419,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GetExport(prop)))
+                        VirtualUseOp::op(VirtualRootUseOp::GetExport(prop))
                     }
                     VirtualRootUseOp::GetProperty(prop) => {
                         let prop = match prop {
@@ -7434,7 +7434,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::GetProperty(prop)))
+                        VirtualUseOp::op(VirtualRootUseOp::GetProperty(prop))
                     }
                     VirtualRootUseOp::FunCall(data) => {
                         let mut map_vr = |v: &ValueReference<L>| match v {
@@ -7447,7 +7447,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunCall(Box::new(
+                        VirtualUseOp::op(VirtualRootUseOp::FunCall(Box::new(
                             flow_typing_type::type_::FunCallData {
                                 op: data.op.dupe(),
                                 fn_: map_vr(&data.fn_),
@@ -7457,7 +7457,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                     .clone(),
                                 local: data.local,
                             },
-                        ))))
+                        )))
                     }
                     VirtualRootUseOp::FunCallMethod(data) => {
                         let map_vr = |v: &ValueReference<L>| match v {
@@ -7470,7 +7470,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 type_desc: f(type_desc.clone()),
                             })),
                         };
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunCallMethod(Box::new(
+                        VirtualUseOp::op(VirtualRootUseOp::FunCallMethod(Box::new(
                             flow_typing_type::type_::FunCallMethodData {
                                 op: data.op.dupe(),
                                 fn_: data.fn_.clone(),
@@ -7481,7 +7481,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                     .clone(),
                                 local: data.local,
                             },
-                        ))))
+                        )))
                     }
                     VirtualRootUseOp::FunImplicitReturn(
                         deref!(FunImplicitReturnData {
@@ -7491,7 +7491,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             upper_t,
                             type_guard,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::FunImplicitReturn(Box::new(
+                    ) => VirtualUseOp::op(VirtualRootUseOp::FunImplicitReturn(Box::new(
                         FunImplicitReturnData {
                             fn_loc: fn_loc.dupe(),
                             fn_kind: *fn_kind,
@@ -7499,27 +7499,27 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             upper_t: f(upper_t.clone()),
                             type_guard: *type_guard,
                         },
-                    )))),
+                    ))),
                     VirtualRootUseOp::Cast {
                         lower,
                         upper: deref!(upper),
-                    } => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Cast {
+                    } => VirtualUseOp::op(VirtualRootUseOp::Cast {
                         lower: lower.clone(),
                         upper: Box::new(f(upper.clone())),
-                    })),
+                    }),
                     VirtualRootUseOp::IndexedTypeAccess(
                         deref!(IndexedTypeAccessData {
                             index_loc,
                             object,
                             index,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::IndexedTypeAccess(Box::new(
+                    ) => VirtualUseOp::op(VirtualRootUseOp::IndexedTypeAccess(Box::new(
                         IndexedTypeAccessData {
                             index_loc: index_loc.dupe(),
                             object: f(object.clone()),
                             index: f(index.clone()),
                         },
-                    )))),
+                    ))),
                     VirtualRootUseOp::TypeGuardIncompatibility(
                         deref!(TypeGuardIncompatibilityData {
                             guard_type_loc,
@@ -7527,13 +7527,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             guard_type,
                             param_name,
                         }),
-                    ) => VirtualUseOp::Op(Arc::new(VirtualRootUseOp::TypeGuardIncompatibility(
-                        Box::new(TypeGuardIncompatibilityData {
+                    ) => VirtualUseOp::op(VirtualRootUseOp::TypeGuardIncompatibility(Box::new(
+                        TypeGuardIncompatibilityData {
                             guard_type_loc: guard_type_loc.dupe(),
                             guard_type_reference_loc: guard_type_reference_loc.dupe(),
                             guard_type: f(guard_type.clone()),
                             param_name: param_name.dupe(),
-                        }),
+                        },
                     ))),
                     VirtualRootUseOp::PositiveTypeGuardConsistency(
                         deref!(PositiveTypeGuardConsistencyData {
@@ -7545,19 +7545,17 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             guard_type,
                             is_return_false_statement,
                         }),
-                    ) => {
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::PositiveTypeGuardConsistency(
-                            Box::new(PositiveTypeGuardConsistencyData {
-                                reason: reason.dupe(),
-                                return_expression: return_expression.clone(),
-                                param_loc: param_loc.dupe(),
-                                param_name: param_name.dupe(),
-                                guard_type_reference_loc: guard_type_reference_loc.dupe(),
-                                guard_type: f(guard_type.clone()),
-                                is_return_false_statement: *is_return_false_statement,
-                            }),
-                        )))
-                    }
+                    ) => VirtualUseOp::op(VirtualRootUseOp::PositiveTypeGuardConsistency(
+                        Box::new(PositiveTypeGuardConsistencyData {
+                            reason: reason.dupe(),
+                            return_expression: return_expression.clone(),
+                            param_loc: param_loc.dupe(),
+                            param_name: param_name.dupe(),
+                            guard_type_reference_loc: guard_type_reference_loc.dupe(),
+                            guard_type: f(guard_type.clone()),
+                            is_return_false_statement: *is_return_false_statement,
+                        }),
+                    )),
                     VirtualRootUseOp::AssertionFunctionConsistency(
                         deref!(AssertionFunctionConsistencyData {
                             exit_reason,
@@ -7567,27 +7565,26 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             guard_type,
                             implicit_return,
                         }),
-                    ) => {
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::AssertionFunctionConsistency(
-                            Box::new(AssertionFunctionConsistencyData {
-                                exit_reason: exit_reason.dupe(),
-                                param_loc: param_loc.dupe(),
-                                param_name: param_name.dupe(),
-                                guard_type_reference_loc: guard_type_reference_loc.dupe(),
-                                guard_type: f(guard_type.clone()),
-                                implicit_return: *implicit_return,
-                            }),
-                        )))
-                    }
+                    ) => VirtualUseOp::op(VirtualRootUseOp::AssertionFunctionConsistency(
+                        Box::new(AssertionFunctionConsistencyData {
+                            exit_reason: exit_reason.dupe(),
+                            param_loc: param_loc.dupe(),
+                            param_name: param_name.dupe(),
+                            guard_type_reference_loc: guard_type_reference_loc.dupe(),
+                            guard_type: f(guard_type.clone()),
+                            implicit_return: *implicit_return,
+                        }),
+                    )),
                     VirtualRootUseOp::Speculation(inner_op) => {
-                        VirtualUseOp::Op(Arc::new(VirtualRootUseOp::Speculation(Arc::new(
-                            map_use_op(f, inner_op.as_ref().clone()),
+                        VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(map_use_op(
+                            f,
+                            inner_op.as_ref().clone(),
                         ))))
                     }
-                    _ => VirtualUseOp::Op(root),
+                    _ => use_op,
                 },
-                VirtualUseOp::Frame(frame_rc, inner_op) => {
-                    let frame_rc = match frame_rc.as_ref() {
+                VirtualUseOpInner::Frame(frame, inner_op) => {
+                    let frame = match frame {
                         VirtualFrameUseOp::StandaloneCallThis(
                             deref!(StandaloneCallThisData {
                                 op,
@@ -7595,7 +7592,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 receiver_loc,
                                 receiver: deref!(receiver),
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::StandaloneCallThis(Box::new(
+                        ) => VirtualFrameUseOp::StandaloneCallThis(Box::new(
                             StandaloneCallThisData {
                                 op: op.dupe(),
                                 fn_: match fn_ {
@@ -7613,7 +7610,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 receiver_loc: receiver_loc.dupe(),
                                 receiver: Box::new(f(receiver.clone())),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::MappedTypeKeyCompatibility(
                             deref!(MappedTypeKeyCompatibilityData {
                                 source_type_loc,
@@ -7621,14 +7618,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 mapped_type_loc,
                                 mapped_type,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::MappedTypeKeyCompatibility(Box::new(
+                        ) => VirtualFrameUseOp::MappedTypeKeyCompatibility(Box::new(
                             MappedTypeKeyCompatibilityData {
                                 source_type_loc: source_type_loc.dupe(),
                                 source_type: f(source_type.clone()),
                                 mapped_type_loc: mapped_type_loc.dupe(),
                                 mapped_type: f(mapped_type.clone()),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(
                             deref!(OpaqueTypeCustomErrorCompatibilityData {
                                 lower,
@@ -7638,15 +7635,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 name,
                                 custom_error_loc,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(
-                            Box::new(OpaqueTypeCustomErrorCompatibilityData {
+                        ) => VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(Box::new(
+                            OpaqueTypeCustomErrorCompatibilityData {
                                 lower: lower.dupe(),
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
                                 name: name.dupe(),
                                 custom_error_loc: custom_error_loc.dupe(),
-                            }),
+                            },
                         )),
                         VirtualFrameUseOp::FunParam(
                             deref!(FunParamData {
@@ -7657,24 +7654,22 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {
+                        ) => VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                             n: *n,
                             name: name.dupe(),
                             lower: lower.dupe(),
                             upper: upper.dupe(),
                             lower_t: f(lower_t.clone()),
                             upper_t: f(upper_t.clone()),
-                        }))),
+                        })),
                         VirtualFrameUseOp::FunMissingArg(
                             deref!(FunMissingArgData { n, op, def, def_t }),
-                        ) => Arc::new(VirtualFrameUseOp::FunMissingArg(Box::new(
-                            FunMissingArgData {
-                                n: *n,
-                                op: op.dupe(),
-                                def: def.dupe(),
-                                def_t: f(def_t.clone()),
-                            },
-                        ))),
+                        ) => VirtualFrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
+                            n: *n,
+                            op: op.dupe(),
+                            def: def.dupe(),
+                            def_t: f(def_t.clone()),
+                        })),
                         VirtualFrameUseOp::FunReturn(
                             deref!(FunReturnData {
                                 lower,
@@ -7682,12 +7677,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
+                        ) => VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
                             lower: lower.dupe(),
                             upper: upper.dupe(),
                             lower_t: f(lower_t.clone()),
                             upper_t: f(upper_t.clone()),
-                        }))),
+                        })),
                         VirtualFrameUseOp::ArrayElementCompatibility(
                             deref!(ArrayElementCompatibilityData {
                                 lower,
@@ -7695,14 +7690,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
+                        ) => VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                             ArrayElementCompatibilityData {
                                 lower: lower.dupe(),
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::IndexerKeyCompatibility(
                             deref!(IndexerKeyCompatibilityData {
                                 lower,
@@ -7710,14 +7705,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                        ) => VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
                             IndexerKeyCompatibilityData {
                                 lower: lower.dupe(),
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::PropertyCompatibility(
                             deref!(PropertyCompatibilityData {
                                 prop,
@@ -7726,7 +7721,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                        ) => VirtualFrameUseOp::PropertyCompatibility(Box::new(
                             PropertyCompatibilityData {
                                 prop: prop.dupe(),
                                 lower: lower.dupe(),
@@ -7734,7 +7729,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::TupleElementCompatibility(
                             deref!(TupleElementCompatibilityData {
                                 n,
@@ -7743,7 +7738,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t,
                                 upper_t,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::TupleElementCompatibility(Box::new(
+                        ) => VirtualFrameUseOp::TupleElementCompatibility(Box::new(
                             TupleElementCompatibilityData {
                                 n: *n,
                                 lower: lower.dupe(),
@@ -7751,26 +7746,23 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
                             },
-                        ))),
+                        )),
                         VirtualFrameUseOp::UnionRepresentative(
                             deref!(UnionRepresentativeData {
                                 loc,
                                 reference_loc,
                                 union,
                             }),
-                        ) => Arc::new(VirtualFrameUseOp::UnionRepresentative(Box::new(
+                        ) => VirtualFrameUseOp::UnionRepresentative(Box::new(
                             UnionRepresentativeData {
                                 loc: loc.dupe(),
                                 reference_loc: reference_loc.dupe(),
                                 union: f(union.clone()),
                             },
-                        ))),
-                        _ => frame_rc.dupe(),
+                        )),
+                        _ => frame.clone(),
                     };
-                    VirtualUseOp::Frame(
-                        frame_rc,
-                        Arc::new(map_use_op(f, inner_op.as_ref().clone())),
-                    )
+                    VirtualUseOp::frame(frame, map_use_op(f, inner_op.dupe()))
                 }
             }
         }
@@ -10448,7 +10440,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower_loc: lower_def_loc,
                 lower_kind,
                 lower_desc: expect_type_desc(lower_desc),
-                use_op: use_op.unwrap_or(VirtualUseOp::Op(Arc::new(VirtualRootUseOp::UnknownUse))),
+                use_op: use_op.unwrap_or(VirtualUseOp::op(VirtualRootUseOp::UnknownUse)),
             })),
 
             ErrorMessage::EIncompatibleSpeculation(
@@ -10459,7 +10451,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }),
             ) => Speculation(Box::new(SpeculationData {
                 loc,
-                use_op: use_op.unwrap_or(VirtualUseOp::Op(Arc::new(VirtualRootUseOp::UnknownUse))),
+                use_op: use_op.unwrap_or(VirtualUseOp::op(VirtualRootUseOp::UnknownUse)),
                 branches,
             })),
 
@@ -11843,8 +11835,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 UseOp(Box::new(UseOpData {
                     loc: prop_loc,
                     message,
-                    use_op: use_op
-                        .unwrap_or(VirtualUseOp::Op(Arc::new(VirtualRootUseOp::UnknownUse))),
+                    use_op: use_op.unwrap_or(VirtualUseOp::op(VirtualRootUseOp::UnknownUse)),
                     explanation: None,
                 }))
             }
@@ -13575,8 +13566,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             Self::EPropNotReadable(deref!(EPropNotReadableData { use_op, .. })) => {
                 matches!(
-                    use_op,
-                    VirtualUseOp::Frame(frame, _) if matches!(frame.as_ref(), VirtualFrameUseOp::ReactDeepReadOnly(..))
+                    use_op.deref(),
+                    VirtualUseOpInner::Frame(VirtualFrameUseOp::ReactDeepReadOnly(..), _)
                 )
             }
 
@@ -14013,12 +14004,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EPropNotFoundInLookup(
                 deref!(EPropNotFoundInLookupData { use_op, .. }),
             ) => {
-                let default = match use_op {
-                    VirtualUseOp::Op(root)
-                        if matches!(root.as_ref(), VirtualRootUseOp::GetExport(_)) =>
-                    {
-                        MissingExport
-                    }
+                let default = match use_op.deref() {
+                    VirtualUseOpInner::Op(VirtualRootUseOp::GetExport(_)) => MissingExport,
                     _ => PropMissing,
                 };
                 Self::react_rule_of_use_op(&Some(use_op.dupe()), default)

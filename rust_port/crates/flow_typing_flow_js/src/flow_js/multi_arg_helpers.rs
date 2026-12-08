@@ -6,7 +6,6 @@
  */
 
 use std::collections::VecDeque;
-use std::sync::Arc;
 
 use flow_typing_errors::error_message::EFunctionCallExtraArgData;
 use flow_typing_errors::error_message::ETupleInvalidTypeSpreadData;
@@ -121,16 +120,14 @@ pub(super) fn multiflow_full<'cx>(
     for (n, param) in ((parlist_len as i32) - (unused_parameters.len() as i32) + 1..)
         .zip(unused_parameters.iter())
     {
-        let use_op = VirtualUseOp::Frame(
-            Arc::new(VirtualFrameUseOp::FunMissingArg(Box::new(
-                FunMissingArgData {
-                    n,
-                    op: reason_op.dupe(),
-                    def: def_reason.dupe(),
-                    def_t: def_t.clone(),
-                },
-            ))),
-            Arc::new(use_op.dupe()),
+        let use_op = VirtualUseOp::frame(
+            VirtualFrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
+                n,
+                op: reason_op.dupe(),
+                def: def_reason.dupe(),
+                def_t: def_t.clone(),
+            })),
+            use_op.dupe(),
         );
         rec_flow(
             cx,
@@ -183,8 +180,8 @@ fn multiflow_args<'cx>(
                 } = parlist.pop_front().unwrap();
 
                 let tout_use = {
-                    let use_op = VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::FunParam(Box::new(FunParamData {
+                    let use_op = VirtualUseOp::frame(
+                        VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                             n,
                             name: name.dupe(),
                             lower: reason_of_t(&tin).dupe(),
@@ -193,8 +190,8 @@ fn multiflow_args<'cx>(
                             upper_t: flow_js_utils::type_or_type_desc_for_error(
                                 &type_util::slot_value_t(&tout, optional),
                             ),
-                        }))),
-                        Arc::new(use_op.dupe()),
+                        })),
+                        use_op.dupe(),
                     );
                     type_util::slot_use_t(use_op, tout.dupe(), optional)
                 };
@@ -225,12 +222,12 @@ fn multiflow_args<'cx>(
             let spread_arg_elemt = elemt_of_arrtype(arrtype);
             let mut all_pairs = used_pairs;
             for param in &unused_parlist {
-                let use_op = VirtualUseOp::Frame(
-                    Arc::new(VirtualFrameUseOp::FunRestParam {
+                let use_op = VirtualUseOp::frame(
+                    VirtualFrameUseOp::FunRestParam {
                         lower: reason.dupe(),
                         upper: reason_of_t(&param.t).dupe(),
-                    }),
-                    Arc::new(use_op.dupe()),
+                    },
+                    use_op.dupe(),
                 );
                 all_pairs.push((
                     spread_arg_elemt.dupe(),
@@ -364,12 +361,12 @@ fn multiflow_args<'cx>(
                         elems.dupe(),
                         resolve_to,
                     )?;
-                    let use_op = VirtualUseOp::Frame(
-                        Arc::new(VirtualFrameUseOp::FunRestParam {
+                    let use_op = VirtualUseOp::frame(
+                        VirtualFrameUseOp::FunRestParam {
                             lower: reason_of_t(tout).dupe(),
                             upper: reason_of_t(rest_param_t).dupe(),
-                        }),
-                        Arc::new(use_op.dupe()),
+                        },
+                        use_op.dupe(),
                     );
                     rec_flow(
                         cx,
@@ -2176,12 +2173,12 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 ft.strictness_kind,
                 ArrLiteral::Literal,
             )?;
-            let use_op = VirtualUseOp::Frame(
-                Arc::new(VirtualFrameUseOp::FunRestParam {
+            let use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::FunRestParam {
                     lower: reason_of_t(&rest_args).dupe(),
                     upper: reason_of_t(rest_t).dupe(),
-                }),
-                Arc::new(use_op),
+                },
+                use_op,
             );
             return rec_flow(
                 cx,
