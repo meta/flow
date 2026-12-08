@@ -2011,7 +2011,12 @@ fn connect_and_make_request_inner(
     };
 
     match response {
-        Ok(response) => response,
+        Ok(response) => {
+            // The monitor handed this connection to one request, so a later request from this
+            // process, such as one sent again after a busy answer, must not reuse it.
+            flow_commands_connect::command_connect_simple::close_connection(&sockaddr);
+            response
+        }
         Err(()) => {
             flow_commands_connect::command_connect_simple::close_connection(&sockaddr);
             print_status(
