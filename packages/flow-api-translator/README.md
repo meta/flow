@@ -50,8 +50,8 @@ Creating a Flow type definition and runtime files from Flow source code is simpl
 
 ```
 const sourceFile = await fs.readFile('myFile.js', 'utf8');
-await fs.writeFile('output/myFile.js.flow', translate.translateFlowToFlowDef(sourceFile, prettierConfig));
-await fs.writeFile('output/myFile.js', translate.translateFlowToJS(sourceFile, prettierConfig));
+await fs.writeFile('output/myFile.js.flow', await translate.translateFlowToFlowDef(sourceFile, prettierConfig));
+await fs.writeFile('output/myFile.js', await translate.translateFlowToJS(sourceFile, prettierConfig));
 ```
 
 ### Flow -> TS Lib
@@ -59,8 +59,8 @@ await fs.writeFile('output/myFile.js', translate.translateFlowToJS(sourceFile, p
 Further conversion to TypeScript definition files is supported. To do this, get the source text and pass it to the respective translators:
 ```
 const sourceFile = await fs.readFile('myFile.js', 'utf8');
-await fs.writeFile('output/myFile.d.ts', translate.translateFlowToTSDef(sourceFile, prettierConfig));
-await fs.writeFile('output/myFile.js', translate.translateFlowToJS(sourceFile, prettierConfig));
+await fs.writeFile('output/myFile.d.ts', await translate.translateFlowToTSDef(sourceFile, prettierConfig));
+await fs.writeFile('output/myFile.js', await translate.translateFlowToJS(sourceFile, prettierConfig));
 ```
 
 By default, documentation remains attached to the declaration it originally
@@ -70,7 +70,7 @@ symbol, pass `defaultExportDocPlacement` to either definition translator:
 ```
 await fs.writeFile(
   'output/myFile.d.ts',
-  translate.translateFlowToTSDef(sourceFile, prettierConfig, {
+  await translate.translateFlowToTSDef(sourceFile, prettierConfig, {
     defaultExportDocPlacement: 'export',
   }),
 );
@@ -85,11 +85,11 @@ attaching it to the default export.
 Haste module paths are commonly used with Flow libraries. TypeScript does not support this so they needs to be converted back to relative paths first:
 ```
 const sourceFile = await fs.readFile('myFile.js', 'utf8');
-const mappedSourceFile = translate.translateFlowImportsTo(
-  fileContents,
+const mappedSourceFile = await translate.translateFlowImportsTo(
+  sourceFile,
   prettierConfig,
   {sourceMapper: ({module}) => path.relative(currentLocation, ModuleMap.getModulePath(module))},
 );
-await fs.writeFile('output/myFile.js.flow', translate.translateFlowToTSDef(mappedSourceFile, prettierConfig));
-await fs.writeFile('output/myFile.js', translate.translateFlowToJS(mappedSourceFile, prettierConfig));
+await fs.writeFile('output/myFile.d.ts', await translate.translateFlowToTSDef(mappedSourceFile, prettierConfig));
+await fs.writeFile('output/myFile.js', await translate.translateFlowToJS(mappedSourceFile, prettierConfig));
 ```
