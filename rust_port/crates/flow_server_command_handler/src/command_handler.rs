@@ -27,6 +27,7 @@ use flow_common_utils::list_utils;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parsing_heaps::ActiveTransaction;
 use flow_heap::parsing_heaps::Transaction;
+use flow_parser::file_key::FileKey;
 use flow_parser::loc_sig::LocSig;
 use flow_server_env::flow_clock;
 use flow_server_env::flow_lsp_conversions;
@@ -43,6 +44,7 @@ use flow_server_env::lsp_helpers;
 use flow_server_env::lsp_prot;
 use flow_server_env::monitor_prot;
 use flow_server_env::persistent_connection;
+use flow_server_env::recheck_observer;
 use flow_server_env::server_command_with_context::ServerCommandWithContext;
 use flow_server_env::server_env;
 use flow_server_env::server_monitor_listener_state;
@@ -50,6 +52,8 @@ use flow_server_env::server_orchestrator::ServerOrchestratorHandle;
 use flow_server_env::server_prot;
 use flow_server_env::server_prot::request::Query;
 use flow_server_env::server_prot::request::QueryField;
+use flow_server_env::server_prot::response::RecheckReports;
+use flow_server_env::server_prot::response::RecheckReportsError;
 use flow_server_env::workload_stream::WorkloadHandler;
 use flow_server_env::workload_stream::WorkloadOutcome;
 use flow_server_utils::file_input::FileInput;
@@ -3339,6 +3343,39 @@ fn handle_dump_types(
     Ok((server_prot::response::Response::DUMP_TYPES(response), None))
 }
 
+static TEST_RECHECK_REPORTS: Mutex<Option<RecheckReports>> = Mutex::new(None);
+
+fn record_recheck_report(files: Option<&[&FileKey]>) {
+    let mut reports = TEST_RECHECK_REPORTS
+        .lock()
+        .expect("test recheck report lock should not be poisoned");
+    let reports = reports.as_mut().expect("test observer was installed");
+    match (files, reports) {
+        (None, reports) => *reports = RecheckReports::Unknown,
+        (Some(files), RecheckReports::Files(reported)) => {
+            reported.extend(files.iter().map(|file| file.as_str().to_owned()));
+        }
+        (Some(_), RecheckReports::Unknown) => {}
+    }
+}
+
+fn take_test_recheck_reports() -> Result<RecheckReports, RecheckReportsError> {
+    if !flow_common_utils::utils_js::in_flow_test() {
+        return Err(RecheckReportsError::NotInFlowTest);
+    }
+    let mut reports = TEST_RECHECK_REPORTS
+        .lock()
+        .expect("test recheck report lock should not be poisoned");
+    if let Some(reports) = reports.as_mut() {
+        return Ok(std::mem::take(reports));
+    }
+    if !recheck_observer::set_recheck_observer(record_recheck_report) {
+        return Err(RecheckReportsError::ObserverAlreadySet);
+    }
+    *reports = Some(RecheckReports::default());
+    Ok(RecheckReports::default())
+}
+
 fn handle_find_module(
     options: &Options,
     transaction: Arc<flow_heap::parsing_heaps::Transaction>,
@@ -3670,6 +3707,12 @@ pub fn handle_ephemeral_command_for_standalone(
             handle_cycle(env, &file_key, types_only)
         }
         server_prot::request::Command::QUERY { query } => handle_query(env, &transaction, &query),
+        server_prot::request::Command::RECHECK_REPORTS_FOR_TESTING => Ok((
+            server_prot::response::Response::RECHECK_REPORTS_FOR_TESTING(
+                take_test_recheck_reports(),
+            ),
+            None,
+        )),
         server_prot::request::Command::DUMP_TYPES {
             input,
             evaluate_type_destructors,
@@ -4093,7 +4136,10 @@ fn get_ephemeral_handler(
             wait_for_recheck, ..
         } => mk_parallelizable(*wait_for_recheck, options),
         server_prot::request::Command::CYCLE { .. } => CommandHandler::HandleNonparallelizable,
-        server_prot::request::Command::QUERY { .. } => CommandHandler::HandleNonparallelizable,
+        server_prot::request::Command::QUERY { .. }
+        | server_prot::request::Command::RECHECK_REPORTS_FOR_TESTING => {
+            CommandHandler::HandleNonparallelizable
+        }
         server_prot::request::Command::DUMP_TYPES {
             wait_for_recheck,
             for_tool,

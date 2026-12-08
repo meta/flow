@@ -47,6 +47,7 @@ mod ls_command;
 mod lsp_command;
 mod offset_cache;
 mod query_command;
+mod recheck_reports_command;
 mod save_state_command;
 mod server_command;
 mod shell_complete_command;
@@ -271,6 +272,7 @@ fn clap_commands() -> Vec<ClapCommand> {
         ls_command::command(),
         lsp_command::command(),
         query_command::command(),
+        recheck_reports_command::command(),
         save_state_command::command(),
         server_command::command(),
         shell_complete_command::command(),

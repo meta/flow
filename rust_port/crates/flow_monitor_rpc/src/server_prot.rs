@@ -261,9 +261,10 @@ pub mod request {
         STATUS {
             include_warnings: bool,
         },
-        // Appended last so the preceding shared variants' bincode indices stay stable.
+        // Appended so the preceding variants' bincode indices stay stable.
         #[cfg(fbcode_build)]
         FOX(flow_facebook_fox_protocol::FoxCommand),
+        RECHECK_REPORTS_FOR_TESTING,
     }
 
     #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -406,6 +407,7 @@ pub mod request {
             }
             #[cfg(fbcode_build)]
             Command::FOX(_) => "fox".to_string(),
+            Command::RECHECK_REPORTS_FOR_TESTING => "recheck-reports-for-testing".to_string(),
         }
     }
 }
@@ -639,6 +641,26 @@ pub mod response {
 
     pub type FindModuleResponse = (Option<FileKey>, Vec<String>);
 
+    /// The combined scope of reports since the previous test request.
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    pub enum RecheckReports {
+        Files(BTreeSet<String>),
+        Unknown,
+    }
+
+    impl Default for RecheckReports {
+        fn default() -> Self {
+            Self::Files(BTreeSet::new())
+        }
+    }
+
+    /// Why the server could not install the test observer.
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    pub enum RecheckReportsError {
+        NotInFlowTest,
+        ObserverAlreadySet,
+    }
+
     #[allow(non_camel_case_types)]
     #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
     pub enum Response {
@@ -669,9 +691,10 @@ pub mod response {
         },
         SAVE_STATE(Result<String, String>),
         SUGGEST_IMPORTS(SuggestImportsResponse),
-        // Appended last so the preceding shared variants' bincode indices stay stable.
+        // Appended so the preceding variants' bincode indices stay stable.
         #[cfg(fbcode_build)]
         FOX(flow_facebook_fox_protocol::FoxResponse),
+        RECHECK_REPORTS_FOR_TESTING(Result<RecheckReports, RecheckReportsError>),
     }
 
     pub fn to_string(response: &Response) -> &'static str {
@@ -701,6 +724,7 @@ pub mod response {
             Response::SUGGEST_IMPORTS(_) => "suggest imports response",
             #[cfg(fbcode_build)]
             Response::FOX(_) => "fox response",
+            Response::RECHECK_REPORTS_FOR_TESTING(_) => "recheck reports for testing response",
         }
     }
 }

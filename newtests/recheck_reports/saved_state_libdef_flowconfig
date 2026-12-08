@@ -1,0 +1,8 @@
+[libs]
+lib/
+
+[options]
+builtin_lib=core-only
+lazy_mode=fs
+saved_state.fetcher=local
+saved_state_restart_on_reinit=false
