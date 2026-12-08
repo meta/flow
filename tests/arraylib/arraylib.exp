@@ -641,6 +641,35 @@ References:
                         ^^^^^^^^^^^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------------------------- flat.js:25:35
+
+Cannot assign `arr2.flat(...)` to `result2_7` because in array element: `FlatArray<Array<Array<number>>, number>` [1] is
+not exactly the same as `unknown` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<FlatArray<Array<Array<number>>, number>>` [3] and `Array<unknown>` [4] exactly the same
+- Or make `Array<unknown>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   flat.js:25:35
+   25| const result2_7: Array<unknown> = arr2.flat(x); // Error
+                                         ^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2019.array.js:79:8
+   79|     ): FlatArray<A, D>[];
+              ^^^^^^^^^^^^^^^ [1]
+   flat.js:25:24
+   25| const result2_7: Array<unknown> = arr2.flat(x); // Error
+                              ^^^^^^^ [2]
+   <BUILTINS>/lib.es2019.array.js:79:8
+   79|     ): FlatArray<A, D>[];
+              ^^^^^^^^^^^^^^^^^ [3]
+   flat.js:25:18
+   25| const result2_7: Array<unknown> = arr2.flat(x); // Error
+                        ^^^^^^^^^^^^^^ [4]
+
+
 Error ---------------------------------------------------------------------------------------------------- flat.js:29:41
 
 Cannot assign `arr4.flat()` to `result4_1` because in array element: `FlatArray<Array<number | Array<number>>, 1>` [1]
@@ -1149,4 +1178,4 @@ References:
 
 
 
-Found 54 errors
+Found 55 errors

@@ -990,10 +990,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         dump_use_t_(depth - 1, tvars, cx, u)
     };
 
-    let tvar = move |tvars: &mut BTreeSet<i32>, id: i32| -> String {
-        dump_tvar_(depth - 1, tvars, cx, id)
-    };
-
     let normalized_prop = move |tvars: &mut BTreeSet<i32>, p: &PropertyType| -> String {
         dump_normalized_prop_(depth - 1, tvars, cx, p)
     };
@@ -1084,9 +1080,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             type_::react::Tool::ConfigCheck { props } => {
                 format!("ConfigCheck ({})", kid(tvars, props))
             }
-            type_::react::Tool::GetConfig { tout } => {
-                format!("GetConfig ({})", kid(tvars, tout))
-            }
+            type_::react::Tool::GetConfig { .. } => "GetConfig".to_string(),
         }
     };
 
@@ -1395,7 +1389,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 extends_t,
                 true_t,
                 false_t,
-                tout,
                 ..
             }),
         ) => {
@@ -1406,13 +1399,12 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let infer_str: Vec<String> =
                 infer_tparams.iter().map(|tp| tp.name.to_string()).collect();
             let extra = format!(
-                "{}[{}] extends {} ? {} : {} => {}",
+                "{}[{}] extends {} ? {} : {}",
                 dist,
                 infer_str.join("; "),
                 kid(tvars, extends_t),
                 kid(tvars, true_t),
                 kid(tvars, false_t),
-                tvar(tvars, tout.id() as i32)
             );
             p(cx, use_t, true, &extra)
         }
@@ -1716,15 +1708,14 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         UseTInner::EvalTypeDestructorT(
             deref!(EvalTypeDestructorTData {
                 destructor,
-                tout,
+                reason,
                 ..
             }),
         ) => {
             let extra = format!(
-                "{} on upper, ({}, {})",
+                "{} on upper, ({})",
                 string_of_destructor(destructor),
-                string_of_reason(cx, tout.reason()),
-                tvar(tvars, tout.id() as i32)
+                string_of_reason(cx, reason),
             );
             p(cx, use_t, true, &extra)
         }

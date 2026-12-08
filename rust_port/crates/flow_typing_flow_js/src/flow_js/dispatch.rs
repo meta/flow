@@ -4957,9 +4957,8 @@ fn __flow_impl<'cx>(
         // ********************
         // * conditional type *
         // ********************
-        (DefT(_, deref!(EmptyT)), ConditionalT(deref!(ConditionalTData { use_op, tout, .. }))) => {
-            let open_tout = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (l, &open_tout))?;
+        (DefT(_, deref!(EmptyT)), ConditionalT(deref!(ConditionalTData { tout, .. }))) => {
+            tout.add_including_empty(l.dupe());
         }
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))),
@@ -5065,7 +5064,7 @@ fn __flow_impl<'cx>(
                         true_t,
                         narrowed_true_t,
                         false_t,
-                        tout: tout.clone(),
+                        tout: tout.dupe(),
                     }))),
                 ),
             )?;
@@ -5101,8 +5100,7 @@ fn __flow_impl<'cx>(
                 narrowed_true_t.as_ref(),
                 false_t,
             )?;
-            let open_tout = Type::new(OpenT((**tout).dupe()));
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&result, &open_tout))?;
+            tout.add(result);
         }
         // singleton lower bounds are equivalent to the corresponding
         // primitive with a literal constraint. These conversions are
@@ -8795,16 +8793,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &flow_js_utils::untyped_any_result(l, reason_op.dupe()),
-                    tout,
-                ),
-            )?;
+            tout.add(flow_js_utils::untyped_any_result(l, reason_op.dupe()));
         }
         (
             DefT(_, deref!(ObjT(o))),
@@ -8817,8 +8806,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let mirrored = flow_js_utils::obj_key_mirror(cx, env, o, reason_op);
-            rec_flow_t(cx, env, trace, unknown_use(), (&mirrored, tout))?;
+            tout.add(flow_js_utils::obj_key_mirror(cx, env, o, reason_op));
         }
 
         // **************

@@ -1720,27 +1720,15 @@ fn type_of_hint_decomposition<'cx>(
             ConcrHintDecompositionInner::DecompJsxProps => {
                 let t = t.dupe();
                 let reason2 = reason.dupe();
-                Ok(flow_typing_tvar::mk_no_wrap_where(
-                    cx,
-                    reason.dupe(),
-                    move |cx, r, id| {
-                        let props_t = Tvar::new(r.dupe(), id as u32);
-                        let use_t = UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                            use_op: unknown_use(),
-                            reason: reason2.dupe(),
-                            tool: Box::new(react::Tool::GetConfig {
-                                tout: Type::new(TypeInner::OpenT(props_t)),
-                            }),
-                        })));
-                        speculation_flow::resolved_lower_flow_unsafe(
-                            cx,
-                            env,
-                            &reason2,
-                            (&t, &use_t),
-                        )?;
-                        Ok::<(), FlowJsException>(())
-                    },
-                )?)
+                flow_decomposition(cx, reason.dupe(), move |cx, props| {
+                    let use_t = UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
+                        use_op: unknown_use(),
+                        reason: reason2.dupe(),
+                        tool: Box::new(react::Tool::GetConfig { tout: props.dupe() }),
+                    })));
+                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
+                    Ok::<(), FlowJsException>(())
+                })
             }
             ConcrHintDecompositionInner::DecompMethodElem => {
                 Ok(speculation_flow::get_method_type_unsafe(

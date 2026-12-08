@@ -493,10 +493,25 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                          ^
 
 
+Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:18:31
+
+Cannot instantiate `Bad` because property `missing` is missing in `{}` [1]. [prop-missing]
+
+   trivially_recursive_with_typeapps_concretization.js:18:31
+   18| function f<T extends {}>(m: W<Bad<T>>) {
+                                     ^^^^^^
+
+References:
+   trivially_recursive_with_typeapps_concretization.js:16:15
+   16| type Bad<X> = X['missing'] | null;
+                     ^ [1]
+
+
 Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:19:13
 
-`match` hasn't checked all possible cases of the input type. To fix, add the missing pattern: `null` to match
-`null` [1]. [match-not-exhaustive]
+`match` hasn't checked all possible cases of the input type. To fix, add the missing patterns:
+- `null` to match `null` [1]
+- `_` to match `any` [2] [match-not-exhaustive]
 
    trivially_recursive_with_typeapps_concretization.js:19:13
    19|   const r = match (m) { 1 => 1 }; // error: `null` is not checked
@@ -506,15 +521,9 @@ References:
    trivially_recursive_with_typeapps_concretization.js:18:31
    18| function f<T extends {}>(m: W<Bad<T>>) {
                                      ^^^^^^ [1]
-
-
-Error -------------------------------------------------------- trivially_recursive_with_typeapps_concretization.js:19:25
-
-This match pattern [1] is unused. The values it matches are either already covered by previous patterns, or are not part
-of the input type. To fix, either remove this pattern or restructure previous patterns. [match-unused-pattern]
-
-   19|   const r = match (m) { 1 => 1 }; // error: `null` is not checked
-                               ^ [1]
+   trivially_recursive_with_typeapps_concretization.js:16:15
+   16| type Bad<X> = X['missing'] | null;
+                     ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------- trivially_recursive_with_union_intersections.js:1:12

@@ -2507,7 +2507,7 @@ pub struct ConditionalTData {
     /// abstract.
     pub narrowed_true_t: Option<Type>,
     pub false_t: Type,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2791,7 +2791,7 @@ pub struct MapTypeTData {
     pub use_op: UseOp,
     pub reason: Reason,
     pub type_map: TypeMap,
-    pub tout: Type,
+    pub tout: type_collector::TypeCollector,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2851,7 +2851,7 @@ pub struct EvalTypeDestructorTData {
     pub reason: Reason,
     pub repos: Option<(Reason, bool)>,
     pub destructor: Box<Destructor>,
-    pub tout: Box<Tvar>,
+    pub tout: type_collector::TypeCollector,
 }
 
 // Data structs for boxed UseTInner variants (with CX parameter - manual impls)
@@ -10405,7 +10405,7 @@ pub mod react {
     pub enum Tool<CX: ContextFamily = ()> {
         CreateElement(Box<CreateElementData<CX>>),
         ConfigCheck { props: Type },
-        GetConfig { tout: Type },
+        GetConfig { tout: type_collector::TypeCollector },
     }
 
     impl<CX: ContextFamily> Clone for Tool<CX> {

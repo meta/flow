@@ -2626,6 +2626,40 @@ References:
                                              ^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------- path_test.js:14:25
+
+Cannot instantiate `PathValue` because in type argument `P`: [incompatible-type]
+ - Either an index signature declaring the expected key / value type is missing in `T[K]` [1].
+ - Or cannot instantiate `PathValue` because `T[K]` [1] is not an object.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   path_test.js:14:25
+   14|       ? PathValue<T[K], Rest> // error: same (TypeScript accepts)
+                               ^^^^
+
+References:
+   path_test.js:14:19
+   14|       ? PathValue<T[K], Rest> // error: same (TypeScript accepts)
+                         ^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- path_test.js:21:62
+
+Cannot instantiate `PathValue` because an index signature declaring the expected key / value type is missing in
+`unknown` [1]. [incompatible-use]
+
+   path_test.js:21:62
+   21| declare function get<T, P extends Path<T>>(obj: T, path: P): PathValue<T, P>; // error: same (TypeScript accepts)
+                                                                    ^^^^^^^^^^^^^^^
+
+References:
+   path_test.js:3:5
+    3|   ? T[K] extends Record<string, any>
+           ^ [1]
+
+
 Error ----------------------------------------------------------------------------------------------- path_test.js:44:13
 
 Cannot call `get` because in type argument `P`: [incompatible-type]
@@ -2818,4 +2852,4 @@ References:
 
 
 
-Found 181 errors
+Found 183 errors

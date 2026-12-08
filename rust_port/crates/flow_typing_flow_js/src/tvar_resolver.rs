@@ -23,6 +23,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::constraint::forcing_state::ForcingState;
 use flow_typing_type::type_::empty_t;
+use flow_typing_type::type_::open_tvar;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep::UnionKind;
@@ -417,22 +418,38 @@ pub fn resolved_t_abortable<'cx>(
     if resolver.aborted { None } else { Some(t) }
 }
 
-/// A tvar born resolved to `ts`, as `mk_tvar_and_fully_resolve_where` resolves a tvar to its
-/// lower bounds.
-pub fn mk_fully_resolved_of_types<'cx>(
+fn merge_types_for_resolve<'cx>(cx: &mut Context<'cx>, reason: &Reason, ts: Vec<Type>) -> Type {
+    match ts.as_slice() {
+        [] => default_no_lowers(reason),
+        [t] if type_util::constraint_node_id(t).is_none() => {
+            if matches!(
+                t.deref(),
+                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+            ) {
+                default_no_lowers(reason)
+            } else {
+                t.dupe()
+            }
+        }
+        _ => {
+            let mut lowers = Vec::new();
+            flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, ts);
+            let lowers: BTreeSet<Type> = lowers.into_iter().collect();
+            type_util::union_of_ts_opt(
+                reason.dupe(),
+                lowers.into_iter().collect(),
+                Some(UnionKind::ResolvedKind),
+            )
+            .unwrap_or_else(|| default_no_lowers(reason))
+        }
+    }
+}
+
+fn resolve_placeholders<'cx>(
     cx: &mut Context<'cx>,
-    reason: Reason,
-    ts: Vec<Type>,
-) -> Type {
-    let mut lowers = Vec::new();
-    flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, ts);
-    let lowers: BTreeSet<Type> = lowers.into_iter().collect();
-    let t = type_util::union_of_ts_opt(
-        reason.dupe(),
-        lowers.into_iter().collect(),
-        Some(UnionKind::ResolvedKind),
-    )
-    .unwrap_or_else(|| default_no_lowers(&reason));
+    seen_tvars: IntHashMap<i32, bool>,
+    t: &Type,
+) -> bool {
     let mut resolver = Resolver {
         no_lowers: default_no_lowers,
         filter_empty: true,
@@ -440,13 +457,43 @@ pub fn mk_fully_resolved_of_types<'cx>(
         seen_polys: BTreeMap::new(),
         reached_unfinished_tvar: false,
     };
-    let (_, placeholders) =
-        resolver.type_(cx, Polarity::Positive, (IntHashMap::default(), false), &t);
-    if placeholders {
+    resolver
+        .type_(cx, Polarity::Positive, (seen_tvars, false), t)
+        .1
+}
+
+/// A tvar born resolved to `ts`, as `mk_tvar_and_fully_resolve_where` resolves a tvar to its
+/// lower bounds.
+pub fn mk_fully_resolved_of_types<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    ts: Vec<Type>,
+) -> Type {
+    let t = merge_types_for_resolve(cx, &reason, ts);
+    if resolve_placeholders(cx, IntHashMap::default(), &t) {
         flow_typing_tvar::mk_resolved(cx, reason, t)
     } else {
         flow_typing_tvar::mk_fully_resolved(cx, reason, t)
     }
+}
+
+/// Resolves `tvar` in place to the types that `collector` collected.
+pub fn resolve_collector_into_tvar<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    tvar: &Type,
+    collector: &TypeCollector,
+) {
+    let t = merge_types_for_resolve(cx, reason, collector.collect_to_vec());
+    let tvar_id = open_tvar(tvar).id() as i32;
+    let mut seen_tvars = IntHashMap::default();
+    seen_tvars.insert(tvar_id, false);
+    let constraints = if resolve_placeholders(cx, seen_tvars, &t) {
+        Constraints::Resolved(t)
+    } else {
+        Constraints::FullyResolved(ForcingState::of_non_lazy_t(t))
+    };
+    cx.set_constraints(tvar_id, constraints);
 }
 
 /// A tvar born resolved to the types that `collector` collected, as

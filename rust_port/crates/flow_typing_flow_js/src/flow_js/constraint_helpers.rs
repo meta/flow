@@ -1006,15 +1006,3 @@ pub(super) fn resolve_constraint_node<'cx>(
         }
     }
 }
-
-/// Resolve a type variable to a type.
-pub(super) fn resolve_id<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    use_op: UseOp,
-    id: i32,
-    t: &Type,
-) -> Result<(), FlowJsException> {
-    resolve_constraint_node(cx, env, trace, use_op, ConstraintNodeId::OpenT(id), t)
-}

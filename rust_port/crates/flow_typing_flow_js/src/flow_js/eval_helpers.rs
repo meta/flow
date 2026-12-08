@@ -164,20 +164,6 @@ pub(super) fn eval_selector<'cx>(
 }
 
 /// Flows what `collector` collected into the result of a destructor.
-fn flow_collected_to_tout<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: DepthTrace,
-    collector: &TypeCollector,
-    tout: &Tvar,
-) -> Result<(), FlowJsException> {
-    let tout = Type::new(TypeInner::OpenT(tout.dupe()));
-    collector
-        .collect_to_vec()
-        .iter()
-        .try_for_each(|t| rec_flow_t(cx, env, trace, unknown_use(), (t, &tout)))
-}
-
 pub(super) fn evaluate_type_destructor<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -186,22 +172,14 @@ pub(super) fn evaluate_type_destructor<'cx>(
     reason: &Reason,
     t: &Type,
     d: &Destructor,
-    tvar: &Tvar,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    match evaluate_type_destructor_(cx, env, trace, use_op.dupe(), reason, t, d, tvar) {
+    match evaluate_type_destructor_(cx, env, trace, use_op.dupe(), reason, t, d, tout) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             add_recursion_limit_error(cx, env, reason.loc().dupe(), Some(use_op))?;
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (
-                    &any_t::why(AnySource::AnyError(None), reason.dupe()),
-                    &Type::new(TypeInner::OpenT(tvar.dupe())),
-                ),
-            )
+            tout.add(any_t::why(AnySource::AnyError(None), reason.dupe()));
+            Ok(())
         }
         Err(e) => Err(e),
     }
@@ -215,7 +193,7 @@ fn evaluate_type_destructor_<'cx>(
     reason: &Reason,
     t: &Type,
     d: &Destructor,
-    tvar: &Tvar,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     // As an optimization, unwrap resolved tvars so that they are only evaluated
     // once to an annotation instead of a tvar that gets a bound on both sides.
@@ -228,7 +206,7 @@ fn evaluate_type_destructor_<'cx>(
                     reason: reason.dupe(),
                     repos: None,
                     destructor: Box::new(d.clone()),
-                    tout: Box::new(tvar.dupe()),
+                    tout: tout.dupe(),
                 },
             )));
             rec_flow(cx, env, trace, (&t, &x))
@@ -248,7 +226,7 @@ fn evaluate_type_destructor_<'cx>(
                     reason: reason.dupe(),
                     repos: None,
                     destructor: Box::new(d.clone()),
-                    tout: Box::new(tvar.dupe()),
+                    tout: tout.dupe(),
                 },
             )));
             rec_flow(cx, env, trace, (&t, &x))
@@ -269,7 +247,7 @@ fn evaluate_type_destructor_<'cx>(
                         reason: g_reason.dupe(),
                         repos: Some((r.dupe(), *use_desc)),
                         destructor: Box::new(d.clone()),
-                        tout: Box::new(tvar.dupe()),
+                        tout: tout.dupe(),
                     },
                 )));
                 let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
@@ -281,7 +259,7 @@ fn evaluate_type_destructor_<'cx>(
                 })));
                 rec_flow(cx, env, trace, (&generic_t, &x))
             } else {
-                eval_destructor(cx, env, trace, use_op, reason, &t, d, tvar)
+                eval_destructor(cx, env, trace, use_op, reason, &t, d, tout)
             }
         }
         TypeInner::EvalT { .. } => {
@@ -291,7 +269,7 @@ fn evaluate_type_destructor_<'cx>(
                     reason: reason.dupe(),
                     repos: None,
                     destructor: Box::new(d.clone()),
-                    tout: Box::new(tvar.dupe()),
+                    tout: tout.dupe(),
                 },
             )));
             rec_flow(cx, env, trace, (&t, &x))
@@ -303,12 +281,12 @@ fn evaluate_type_destructor_<'cx>(
                     reason: reason.dupe(),
                     repos: Some((r.dupe(), *use_desc)),
                     destructor: Box::new(d.clone()),
-                    tout: Box::new(tvar.dupe()),
+                    tout: tout.dupe(),
                 },
             )));
             rec_flow(cx, env, trace, (inner_t, &x))
         }
-        _ => eval_destructor(cx, env, trace, use_op, reason, &t, d, tvar),
+        _ => eval_destructor(cx, env, trace, use_op, reason, &t, d, tout),
     }
 }
 
@@ -354,9 +332,9 @@ fn running_evaluation_ref<'cx>(
     })
 }
 
-/// Runs `f`, the evaluation `id` of `d` on `t` into `tvar`. While an evaluation with type
-/// parameters runs, what refers to its result, such as a recursive generic type, refers to it as an
-/// undecided type, and to `tvar` once it is over, the way TypeScript defers a reference to an
+/// Runs `f`, the evaluation `id` of `d` on `t`. While an evaluation with type parameters runs, what
+/// refers to its result, such as a recursive generic type, refers to it as an undecided type, and to
+/// what it referred to before once it is over, the way TypeScript defers a reference to an
 /// instantiation of a generic type. An evaluation without type parameters is not deferred, so a
 /// type alias whose resolution needs itself is still a recursive definition.
 fn run_evaluation<'cx, R>(
@@ -366,7 +344,6 @@ fn run_evaluation<'cx, R>(
     t: &Type,
     d: &Destructor,
     id: &eval::Id,
-    tvar: &Tvar,
     f: impl FnOnce(&mut Context<'cx>) -> R,
 ) -> R {
     if type_subst::free_var_finder(cx, None, t).is_empty()
@@ -375,9 +352,13 @@ fn run_evaluation<'cx, R>(
         return f(cx);
     }
     let running = running_evaluation_ref(cx, use_op, reason, t, d, id.dupe());
+    let previous = cx.get_evaluated(id);
     cx.add_evaluated(id.dupe(), running);
     let result = f(cx);
-    cx.add_evaluated(id.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
+    match previous {
+        Some(previous) => cx.add_evaluated(id.dupe(), previous),
+        None => cx.remove_evaluated(id),
+    }
     result
 }
 
@@ -440,11 +421,10 @@ pub(super) fn mk_type_destructor<'cx>(
             t.dupe(),
             move |cx, t| -> Result<Type, flow_utils_concurrency::job_error::JobError> {
                 let env = &FlowJsEnv::entry();
-                match crate::tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                match crate::tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     reason_clone.dupe(),
-                    |cx, tvar_reason, tvar_id| {
-                        let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                    |cx, tout| {
                         let errors = cx.errors();
                         let cache_snapshot = cx.take_cache_snapshot();
                         let result = run_evaluation(
@@ -454,7 +434,6 @@ pub(super) fn mk_type_destructor<'cx>(
                             &t,
                             &d_clone,
                             &id_for_map,
-                            &tvar,
                             |cx| {
                                 evaluate_type_destructor(
                                     cx,
@@ -464,7 +443,7 @@ pub(super) fn mk_type_destructor<'cx>(
                                     &reason_clone,
                                     &t,
                                     &d_clone,
-                                    &tvar,
+                                    tout,
                                 )
                             },
                         );
@@ -490,48 +469,29 @@ pub(super) fn mk_type_destructor<'cx>(
         cx.add_evaluated(id, result.dupe());
         Ok(result)
     } else {
-        let use_op_clone = use_op.dupe();
-        let reason_clone = reason.dupe();
-        let t_clone = t.dupe();
-        let d_clone = d.clone();
-        let id_clone = id.dupe();
-        let result = flow_typing_tvar::mk_no_wrap_where(
-            cx,
-            reason.dupe(),
-            move |cx, tvar_reason, tvar_id| {
-                let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
-                cx.add_evaluated(id_clone.dupe(), Type::new(TypeInner::OpenT(tvar.dupe())));
-                run_evaluation(
-                    cx,
-                    use_op_clone.dupe(),
-                    &reason_clone,
-                    &t_clone,
-                    &d_clone,
-                    &id_clone,
-                    &tvar,
-                    |cx| {
-                        evaluate_type_destructor(
-                            cx,
-                            env,
-                            trace,
-                            use_op_clone,
-                            &reason_clone,
-                            &t_clone,
-                            &d_clone,
-                            &tvar,
-                        )
-                    },
-                )
-            },
-        )?;
+        let tout = TypeCollector::create();
+        // A reference to this evaluation while it runs reads `empty`, and its result once it is
+        // done.
+        let result = flow_typing_tvar::mk_resolved(cx, reason.dupe(), empty_t::why(reason.dupe()));
+        cx.add_evaluated(id.dupe(), result.dupe());
+        let eval_result = run_evaluation(cx, use_op.dupe(), reason, t, d, &id, |cx| {
+            evaluate_type_destructor(cx, env, trace, use_op, reason, t, d, &tout)
+        });
+        if let Err(err) = eval_result {
+            cx.remove_evaluated(&id);
+            return Err(err);
+        }
         if !flow_js_utils::tvar_visitors::has_unresolved_tvars(cx, t)
             && !flow_js_utils::tvar_visitors::has_unresolved_tvars_in_destructors(cx, d)
         {
-            crate::tvar_resolver::resolve(
-                cx,
-                crate::tvar_resolver::default_no_lowers,
-                true,
-                &result,
+            crate::tvar_resolver::resolve_collector_into_tvar(cx, reason, &result, &tout);
+        } else {
+            let t = tout
+                .union_opt(reason.dupe())
+                .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
+            cx.set_constraints(
+                flow_typing_type::type_::open_tvar(&result).id() as i32,
+                flow_typing_type::type_::constraint::Constraints::Resolved(t),
             );
         }
         Ok(result)
@@ -546,8 +506,9 @@ pub(super) fn eval_destructor<'cx>(
     reason: &Reason,
     t: &Type,
     d: &Destructor,
-    tout: &Tvar,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
+    let tout_use = || type_util::collect_lower_bounds_use_t(reason.dupe(), tout.dupe());
     // Normalization concretizes the members of the intersection itself instead of
     // dispatching on the operand like the rest of this function, so we handle it upfront.
     if let Destructor::NormalizeIntersection { check_exact } = d {
@@ -568,13 +529,7 @@ pub(super) fn eval_destructor<'cx>(
                 }
                 Normalization::Unchanged => t.dupe(),
             };
-        return rec_flow_t(
-            cx,
-            env,
-            trace,
-            unknown_use(),
-            (&normalized, &Type::new(TypeInner::OpenT(tout.dupe()))),
-        );
+        return rec_flow(cx, env, trace, (&normalized, &tout_use()));
     }
 
     if let Destructor::MappedType(
@@ -604,18 +559,7 @@ pub(super) fn eval_destructor<'cx>(
         );
         let mapped_t = mapped_t?;
         // Intentional unknown_use for the tout Flow
-        return rec_flow(
-            cx,
-            env,
-            trace,
-            (
-                &mapped_t,
-                &UseT::new(UseTInner::UseT(
-                    unknown_use(),
-                    Type::new(TypeInner::OpenT(tout.dupe())),
-                )),
-            ),
-        );
+        return rec_flow(cx, env, trace, (&mapped_t, &tout_use()));
     }
 
     let destruct_union = |cx: &mut Context<'cx>,
@@ -653,20 +597,10 @@ pub(super) fn eval_destructor<'cx>(
                                            nominal_type: &Rc<NominalType>|
      -> Result<(), FlowJsException> {
         let eval_t = |cx: &mut Context<'cx>, inner_t: &Type| -> Result<Type, FlowJsException> {
-            let tvar_id = flow_typing_tvar::mk_no_wrap(cx, reason);
             // We have to eagerly evaluate these destructors when possible because
             // various other systems, like type_filter, expect NominalT underlying_t upper_t,
             // and lower_t to be inspectable
-            eagerly_eval_destructor_if_resolved(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason,
-                inner_t,
-                d,
-                tvar_id,
-            )
+            eagerly_eval_destructor_if_resolved(cx, env, trace, use_op.dupe(), reason, inner_t, d)
         };
 
         let underlying_t = match &nominal_type.underlying_t {
@@ -704,13 +638,8 @@ pub(super) fn eval_destructor<'cx>(
                 nominal_type_args: nominal_type.nominal_type_args.dupe(),
             })),
         });
-        rec_flow_t(
-            cx,
-            env,
-            trace,
-            use_op.dupe(),
-            (&nominal_t, &Type::new(TypeInner::OpenT(tout.dupe()))),
-        )
+        tout.add(nominal_t);
+        Ok(())
     };
 
     let should_destruct_union = |cx: &mut Context<'cx>| -> bool {
@@ -902,18 +831,7 @@ pub(super) fn eval_destructor<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    &eval_t,
-                    &UseT::new(UseTInner::UseT(
-                        use_op.dupe(),
-                        Type::new(TypeInner::OpenT(tout.dupe())),
-                    )),
-                ),
-            )
+            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
         }
         (
             TypeInner::TypeAppT(
@@ -939,16 +857,8 @@ pub(super) fn eval_destructor<'cx>(
                 c,
                 targs,
             ) else {
-                return rec_flow_t(
-                    cx,
-                    env,
-                    trace,
-                    unknown_use(),
-                    (
-                        &any_t::error(reason.dupe()),
-                        &Type::new(TypeInner::OpenT(tout.dupe())),
-                    ),
-                );
+                tout.add(any_t::error(reason.dupe()));
+                return Ok(());
             };
             let env = &env;
             let destructor = TypeDestructorT::new(TypeDestructorTInner(
@@ -970,13 +880,7 @@ pub(super) fn eval_destructor<'cx>(
                 *strictness_kind,
             )?;
             let eval_t = flow_cache::eval::id(cx, specialized_t, destructor);
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&eval_t, &Type::new(TypeInner::OpenT(tout.dupe()))),
-            )
+            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
         }
 
         // If we are destructuring a union, evaluating the destructor on the union
@@ -986,16 +890,7 @@ pub(super) fn eval_destructor<'cx>(
         // branches of the unions.
         (TypeInner::UnionT(_, rep), _) if should_destruct_union(cx) => {
             let members: Vec<Type> = rep.members_iter().duped().collect();
-            destruct_union(
-                cx,
-                None,
-                reason.dupe(),
-                members,
-                UseT::new(UseTInner::UseT(
-                    unknown_use(),
-                    Type::new(TypeInner::OpenT(tout.dupe())),
-                )),
-            )
+            destruct_union(cx, None, reason.dupe(), members, tout_use())
         }
         (
             TypeInner::GenericT(
@@ -1028,10 +923,7 @@ pub(super) fn eval_destructor<'cx>(
                 })),
                 reason.dupe(),
                 members,
-                UseT::new(UseTInner::UseT(
-                    use_op.dupe(),
-                    Type::new(TypeInner::OpenT(tout.dupe())),
-                )),
+                tout_use(),
             )
         }
         (TypeInner::AnnotT(r, inner_t, use_desc), _) => {
@@ -1042,13 +934,7 @@ pub(super) fn eval_destructor<'cx>(
                 Rc::new(d.clone()),
             ));
             let eval_t = flow_cache::eval::id(cx, repos_t, destructor);
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                (&eval_t, &Type::new(TypeInner::OpenT(tout.dupe()))),
-            )
+            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
         }
         (
             TypeInner::GenericT(
@@ -1076,43 +962,24 @@ pub(super) fn eval_destructor<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                (&eval_t, &Type::new(TypeInner::OpenT(tout.dupe()))),
-            )
+            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
         }
         _ => {
             match d {
                 // Already handled at the top of this function.
-                Destructor::NormalizeIntersection { .. } => rec_flow_t(
+                Destructor::NormalizeIntersection { .. } => {
+                    rec_flow(cx, env, trace, (t, &tout_use()))
+                }
+                Destructor::NonMaybeType => rec_flow(
                     cx,
                     env,
                     trace,
-                    unknown_use(),
-                    (t, &Type::new(TypeInner::OpenT(tout.dupe()))),
+                    (
+                        t,
+                        &UseT::new(UseTInner::FilterMaybeT(reason.dupe(), tout.dupe(), false)),
+                    ),
                 ),
-                Destructor::NonMaybeType => {
-                    let collector = TypeCollector::create();
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::FilterMaybeT(
-                                tout.reason().dupe(),
-                                collector.dupe(),
-                                false,
-                            )),
-                        ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
-                }
                 Destructor::PropertyType { name } => {
-                    let collector = TypeCollector::create();
                     let reason_op = reason.dupe().replace_desc(None);
                     let u = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
                         use_op: use_op.dupe(),
@@ -1125,14 +992,12 @@ pub(super) fn eval_destructor<'cx>(
                             false,
                             name.dupe(),
                         )),
-                        tout: collector.dupe(),
+                        tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::ElementType { index_type } => {
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
@@ -1141,31 +1006,26 @@ pub(super) fn eval_destructor<'cx>(
                         skip_optional: false,
                         access_iterables: false,
                         key_t: index_type.dupe(),
-                        tout: collector.dupe(),
+                        tout: tout.dupe(),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
-                Destructor::OptionalIndexedAccessNonMaybeType { index } => {
-                    let collector = TypeCollector::create();
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
-                                OptionalIndexedAccessTData {
-                                    use_op: use_op.dupe(),
-                                    reason: reason.dupe(),
-                                    index: index.dupe(),
-                                    tout: collector.dupe(),
-                                },
-                            ))),
-                        ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
-                }
+                Destructor::OptionalIndexedAccessNonMaybeType { index } => rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        t,
+                        &UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
+                            OptionalIndexedAccessTData {
+                                use_op: use_op.dupe(),
+                                reason: reason.dupe(),
+                                index: index.dupe(),
+                                tout: tout.dupe(),
+                            },
+                        ))),
+                    ),
+                ),
                 Destructor::OptionalIndexedAccessResultType { void_reason } => {
                     let void = void::why(void_reason.dupe());
                     let id = flow_common::reason::mk_id() as i32;
@@ -1173,10 +1033,7 @@ pub(super) fn eval_destructor<'cx>(
                         reason: reason.dupe(),
                         resolved: flow_data_structure_wrapper::list::FlowOcamlList::unit(void),
                         unresolved: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-                        upper: Box::new(UseT::new(UseTInner::UseT(
-                            unknown_use(),
-                            Type::new(TypeInner::OpenT(tout.dupe())),
-                        ))),
+                        upper: Box::new(tout_use()),
                         id,
                     })));
                     rec_flow(cx, &env.push_parts_marker(id), trace, (t, &u))
@@ -1202,16 +1059,14 @@ pub(super) fn eval_destructor<'cx>(
                         union_t: None,
                         curr_resolve_idx: 0,
                     };
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
                         Box::new(tool),
                         Box::new(object::Tool::Spread(Box::new((options.clone(), state)))),
-                        collector.dupe(),
+                        tout.dupe(),
                     ));
-                    rec_flow(cx, &env.push_parts_marker(spread_id), trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, &env.push_parts_marker(spread_id), trace, (t, &u))
                 }
                 Destructor::SpreadTupleType(
                     deref!(DestructorSpreadTupleTypeData {
@@ -1223,7 +1078,6 @@ pub(super) fn eval_destructor<'cx>(
                         strictness_kind,
                     }),
                 ) => {
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ResolveSpreadT(Box::new(ResolveSpreadTData {
                         use_op: use_op.dupe(),
                         reason: reason_tuple.dupe(),
@@ -1233,18 +1087,16 @@ pub(super) fn eval_destructor<'cx>(
                             rrt_resolve_to: SpreadResolve::ResolveSpreadsToTupleType {
                                 id: flow_common::reason::mk_id() as i32,
                                 inexact: *inexact,
-                                tout: collector.dupe(),
+                                tout: tout.dupe(),
                                 strictness_kind: *strictness_kind,
                             },
                         }),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::ReactCheckComponentConfig { props } => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
@@ -1252,29 +1104,25 @@ pub(super) fn eval_destructor<'cx>(
                         Box::new(object::Tool::ReactCheckComponentConfig {
                             props: props.clone(),
                         }),
-                        collector.dupe(),
+                        tout.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::RestType(options, t_prime) => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
                     let state = object::rest::State::One(t_prime.dupe());
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
                         Box::new(tool),
                         Box::new(object::Tool::Rest(Box::new((options.clone(), state)))),
-                        collector.dupe(),
+                        tout.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::ExactType => {
                     use flow_typing_type::type_::object;
-                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1286,15 +1134,13 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::MakeExact),
-                                collector.dupe(),
+                                tout.dupe(),
                             )),
                         ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    )
                 }
                 Destructor::ReadOnlyType => {
                     use flow_typing_type::type_::object;
-                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1306,32 +1152,26 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::ReadOnly),
-                                collector.dupe(),
+                                tout.dupe(),
                             )),
                         ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    )
                 }
-                Destructor::ReactDRO(deref!(react_dro)) => {
-                    let collector = TypeCollector::create();
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::DeepReadOnlyT(
-                                tout.reason().dupe(),
-                                collector.dupe(),
-                                react_dro.clone(),
-                            )),
-                        ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
-                }
+                Destructor::ReactDRO(deref!(react_dro)) => rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        t,
+                        &UseT::new(UseTInner::DeepReadOnlyT(
+                            reason.dupe(),
+                            tout.dupe(),
+                            react_dro.clone(),
+                        )),
+                    ),
+                ),
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;
-                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1343,15 +1183,13 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::Partial),
-                                collector.dupe(),
+                                tout.dupe(),
                             )),
                         ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    )
                 }
                 Destructor::RequiredType => {
                     use flow_typing_type::type_::object;
-                    let collector = TypeCollector::create();
                     rec_flow(
                         cx,
                         env,
@@ -1363,25 +1201,20 @@ pub(super) fn eval_destructor<'cx>(
                                 reason.dupe(),
                                 Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
                                 Box::new(object::Tool::Required),
-                                collector.dupe(),
+                                tout.dupe(),
                             )),
                         ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    )
                 }
-                Destructor::ValuesType => {
-                    let collector = TypeCollector::create();
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::GetValuesT(reason.dupe(), collector.dupe())),
-                        ),
-                    )?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
-                }
+                Destructor::ValuesType => rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        t,
+                        &UseT::new(UseTInner::GetValuesT(reason.dupe(), tout.dupe())),
+                    ),
+                ),
                 Destructor::ConditionalType(
                     deref!(DestructorConditionalTypeData {
                         distributive_tparam_name,
@@ -1400,7 +1233,7 @@ pub(super) fn eval_destructor<'cx>(
                         true_t: true_t.dupe(),
                         narrowed_true_t: None,
                         false_t: false_t.dupe(),
-                        tout: Box::new(tout.dupe()),
+                        tout: tout.dupe(),
                     })));
                     rec_flow(cx, env, trace, (t, &u))
                 }
@@ -1414,7 +1247,7 @@ pub(super) fn eval_destructor<'cx>(
                             use_op: use_op.dupe(),
                             reason: reason.dupe(),
                             type_map: *tmap,
-                            tout: Type::new(TypeInner::OpenT(tout.dupe())),
+                            tout: tout.dupe(),
                         }))),
                     ),
                 ),
@@ -1427,9 +1260,7 @@ pub(super) fn eval_destructor<'cx>(
                         &UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
                             use_op: use_op.dupe(),
                             reason: reason.dupe(),
-                            tool: Box::new(react::Tool::<Cx>::GetConfig {
-                                tout: Type::new(TypeInner::OpenT(tout.dupe())),
-                            }),
+                            tool: Box::new(react::Tool::<Cx>::GetConfig { tout: tout.dupe() }),
                         }))),
                     ),
                 ),
@@ -1458,7 +1289,6 @@ pub(super) fn eval_destructor<'cx>(
                         _ => None,
                     };
                     use flow_typing_type::type_::object;
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),
                         reason.dupe(),
@@ -1470,26 +1300,19 @@ pub(super) fn eval_destructor<'cx>(
                             selected_keys_opt,
                             strictness_kind: *strictness_kind,
                         }))),
-                        collector.dupe(),
+                        tout.dupe(),
                     ));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    flow_collected_to_tout(cx, env, trace, &collector, tout)
+                    rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::EnumType => {
-                    let collector = TypeCollector::create();
                     let u = UseT::new(UseTInner::GetEnumT(Box::new(GetEnumTData {
                         use_op: use_op.dupe(),
                         loc: reason.loc().dupe(),
                         orig_t: Some(t.dupe()),
                         kind: GetEnumKind::GetEnumObject,
-                        collector: collector.dupe(),
+                        collector: tout.dupe(),
                     })));
-                    rec_flow(cx, env, trace, (t, &u))?;
-                    let tout = Type::new(TypeInner::OpenT(tout.dupe()));
-                    for t in collector.collect_to_vec() {
-                        rec_flow_t(cx, env, trace, use_op.dupe(), (&t, &tout))?;
-                    }
-                    Ok(())
+                    rec_flow(cx, env, trace, (t, &u))
                 }
             }
         }
@@ -1504,11 +1327,9 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
     reason: &Reason,
     t: &Type,
     d: &Destructor,
-    tvar: i32,
 ) -> Result<Type, FlowJsException> {
-    let tvar_obj = Tvar::new(reason.dupe(), tvar as u32);
-    eval_destructor(cx, env, trace, use_op.dupe(), reason, t, d, &tvar_obj)?;
-    let result = Type::new(TypeInner::OpenT(Tvar::new(reason.dupe(), tvar as u32)));
+    let tout = TypeCollector::create();
+    eval_destructor(cx, env, trace, use_op.dupe(), reason, t, d, &tout)?;
     // Check has_unresolved_tvars first: these use exception-based early exit
     // and are cheaper than free_var_finder which traverses the entire type.
     // Due to short-circuit evaluation, if unresolved tvars are found, the
@@ -1518,9 +1339,12 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
         || !type_subst::free_var_finder(cx, None, t).is_empty()
         || !type_subst::free_var_finder_in_destructor(cx, None, d).is_empty()
     {
-        Ok(result)
+        let t = tout
+            .union_opt(reason.dupe())
+            .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
+        Ok(flow_typing_tvar::mk_resolved(cx, reason.dupe(), t))
     } else {
-        crate::tvar_resolver::resolve(cx, crate::tvar_resolver::default_no_lowers, true, &result);
+        let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         let t = singleton_concrete_type_for_inspection(cx, env, reason, &result)?;
         Ok(match t.deref() {
             _ if let Some(node) = type_util::constraint_node_id(&t) => {
@@ -1580,11 +1404,10 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                 t.dupe(),
                 move |cx, t| -> Result<Type, flow_utils_concurrency::job_error::JobError> {
                     let env = &FlowJsEnv::entry();
-                    match crate::tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                    match crate::tvar_resolver::collect_and_fully_resolve_where(
                         cx,
                         reason_clone.dupe(),
-                        |cx, tvar_reason, tvar_id| {
-                            let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                        |cx, tout| {
                             run_evaluation(
                                 cx,
                                 use_op_clone.dupe(),
@@ -1592,7 +1415,6 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                 &t,
                                 &d_clone,
                                 &id_for_map,
-                                &tvar,
                                 |cx| {
                                     evaluate_type_destructor(
                                         cx,
@@ -1602,7 +1424,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                         &reason_clone,
                                         &t,
                                         &d_clone,
-                                        &tvar,
+                                        tout,
                                     )
                                 },
                             )
@@ -1655,16 +1477,15 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                         let stuck_eval_kind = stuck_eval_kind_for_map.clone();
                         let stuck_eval_targs = stuck_eval_targs_for_map.clone();
                         let upper_t = upper_t_for_map.clone();
-                        match crate::tvar_resolver::mk_tvar_and_fully_resolve_no_wrap_where(
+                        match crate::tvar_resolver::collect_and_fully_resolve_where(
                             cx,
                             reason.dupe(),
-                            |cx, tvar_reason, tvar_id| {
-                                let tvar = Tvar::new(tvar_reason.dupe(), tvar_id as u32);
+                            |cx, tout| {
                                 let use_op_spec = use_op.dupe();
                                 let reason_spec = reason.dupe();
                                 let t_spec = t_resolved.dupe();
                                 let d_spec = d.clone();
-                                let tvar_spec = tvar.dupe();
+                                let tout_spec = tout.dupe();
                                 let result = run_evaluation(
                                     cx,
                                     use_op.dupe(),
@@ -1672,7 +1493,6 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                     &t_resolved,
                                     &d,
                                     &id_for_map,
-                                    &tvar,
                                     |cx| {
                                         crate::speculation_kit::try_singleton_custom_throw_on_failure(
                                             cx, env,
@@ -1684,7 +1504,7 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                                     &reason_spec,
                                                     &t_spec,
                                                     &d_spec,
-                                                    &tvar_spec,
+                                                    &tout_spec,
                                                 )?;
                                                 Ok(())
                                             }),
@@ -1742,13 +1562,8 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                                                 },
                                             )),
                                         });
-                                        rec_flow_t(
-                                            cx, env,
-                                            trace,
-                                            unknown_use(),
-                                            (&stuck, &Type::new(TypeInner::OpenT(tvar.dupe()))),
-                                        )
-                                        .map(|_| ())
+                                        tout.add(stuck);
+                                        Ok(())
                                     }
                                 }
                             },

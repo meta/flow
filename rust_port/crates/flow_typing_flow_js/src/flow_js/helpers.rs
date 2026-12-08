@@ -90,7 +90,6 @@ use flow_typing_type::type_::symbol_t;
 use super::any_helpers::any_propagated;
 use super::constraint_helpers::constraint_node_constraints;
 use super::constraint_helpers::constraint_node_id;
-use super::constraint_helpers::resolve_id;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
@@ -1308,36 +1307,25 @@ pub(super) fn handle_placeholder<'cx>(
             tout,
         })) if !matches!(**destructor, Destructor::ConditionalType(_)) => {
             let derived = derive(cx, use_reason, &|cx, repos_bound| {
-                let rigid = Tvar::new(
-                    use_reason.dupe(),
-                    flow_typing_tvar::mk_no_wrap(cx, use_reason) as u32,
-                );
-                speculation_kit::try_singleton_throw_on_failure(
-                    cx,
-                    env,
-                    trace,
-                    repos_bound,
-                    UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                        EvalTypeDestructorTData {
-                            destructor_use_op: destructor_use_op.dupe(),
-                            reason: use_reason.dupe(),
-                            repos: repos.clone(),
-                            destructor: destructor.clone(),
-                            tout: Box::new(rigid.dupe()),
-                        },
-                    ))),
-                )?;
-                let t = Type::new(TypeInner::OpenT(rigid));
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
-                Ok(t)
+                tvar_resolver::collect_and_fully_resolve_where(cx, use_reason.dupe(), |cx, rigid| {
+                    speculation_kit::try_singleton_throw_on_failure(
+                        cx,
+                        env,
+                        trace,
+                        repos_bound,
+                        UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
+                            EvalTypeDestructorTData {
+                                destructor_use_op: destructor_use_op.dupe(),
+                                reason: use_reason.dupe(),
+                                repos: repos.clone(),
+                                destructor: destructor.clone(),
+                                tout: rigid.dupe(),
+                            },
+                        ))),
+                    )
+                })
             })?;
-            rec_flow_t(
-                cx,
-                env,
-                trace,
-                destructor_use_op.dupe(),
-                (&derived, &Type::new(TypeInner::OpenT((**tout).dupe()))),
-            )?;
+            tout.add(derived);
             Ok(true)
         }
         UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => {
@@ -2241,7 +2229,7 @@ fn reposition_inner<'cx>(
         desc: Option<Option<&ReasonDesc>>,
         react_element: Option<&ReactElementOrigin>,
         mod_reason: &dyn Fn(Reason) -> Reason,
-        seen: &mut IntHashMap<i32, Type>,
+        seen: &mut IntHashMap<i32, Option<Type>>,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
         match t.deref() {
@@ -2252,69 +2240,81 @@ fn reposition_inner<'cx>(
                 let reason = mod_reason(r.dupe());
                 let use_desc = desc.is_some();
                 let (_, constraints) = constraint_node_constraints(cx, node);
-                match constraints {
-                    Constraints::Resolved(resolved_t) => match seen.get(&id) {
-                        Some(t) => Ok(t.dupe()),
-                        None => flow_typing_tvar::mk_where(cx, reason.dupe(), |cx, tvar| {
-                            seen.insert(id, tvar.dupe());
-                            let t_prime = recurse(
+                if let Some(slot) = seen.get_mut(&id) {
+                    return Ok(slot
+                        .get_or_insert_with(|| {
+                            flow_typing_tvar::mk_resolved(
                                 cx,
-                                env,
+                                reason.dupe(),
+                                empty_t::why(reason.dupe()),
+                            )
+                        })
+                        .dupe());
+                }
+                match constraints {
+                    Constraints::Resolved(resolved_t) => {
+                        seen.insert(id, None);
+                        let t_prime = recurse(
+                            cx,
+                            env,
+                            trace,
+                            desc,
+                            react_element,
+                            mod_reason,
+                            seen,
+                            &resolved_t,
+                        );
+                        let cycle = seen.remove(&id).flatten();
+                        let t_prime = t_prime?;
+                        match cycle {
+                            Some(tvar) => {
+                                cx.set_constraints(
+                                    open_tvar(&tvar).id() as i32,
+                                    Constraints::Resolved(t_prime),
+                                );
+                                Ok(tvar)
+                            }
+                            None => Ok(flow_typing_tvar::mk_resolved(cx, reason, t_prime)),
+                        }
+                    }
+                    Constraints::FullyResolved(s) => {
+                        let forced_t = cx.force_fully_resolved_tvar(&s);
+                        seen.insert(id, None);
+                        let env = env.signature_tvar_env();
+                        let t_prime = cx.run_in_signature_tvar_env(|cx| {
+                            recurse(
+                                cx,
+                                &env,
                                 trace,
                                 desc,
                                 react_element,
                                 mod_reason,
                                 seen,
-                                &resolved_t,
+                                &forced_t,
+                            )
+                        });
+                        let cycle = seen.remove(&id).flatten();
+                        let t_prime = t_prime?;
+                        let t = match cycle {
+                            Some(tvar) => {
+                                cx.set_constraints(
+                                    open_tvar(&tvar).id() as i32,
+                                    Constraints::FullyResolved(ForcingState::of_non_lazy_t(
+                                        t_prime,
+                                    )),
+                                );
+                                tvar
+                            }
+                            None => flow_typing_tvar::mk_fully_resolved(cx, reason, t_prime),
+                        };
+                        if let TypeInner::OpenT(repositioned_tvar) = t.deref() {
+                            cx.report_array_or_object_literal_declaration_reposition(
+                                repositioned_tvar.id() as i32,
+                                id,
                             );
-                            seen.remove(&id);
-                            let t_prime = t_prime?;
-                            let use_op = unknown_use();
-                            let trace = match trace {
-                                None => DepthTrace::unit_trace(),
-                                Some(trace) => DepthTrace::rec_trace(trace),
-                            };
-                            let tvar_inner = open_tvar(tvar);
-                            let tvar_id = tvar_inner.id() as i32;
-                            resolve_id(cx, env, trace, use_op, tvar_id, &t_prime)?;
-                            Ok(())
-                        }),
-                    },
-                    Constraints::FullyResolved(s) => match seen.get(&id) {
-                        Some(t) => Ok(t.dupe()),
-                        None => {
-                            let forced_t = cx.force_fully_resolved_tvar(&s);
-                            // Placeholder is never forced during `recurse` (cycles only store `t`
-                            // via `seen`); overwritten before returning.
-                            let t =
-                                flow_typing_tvar::mk_fully_resolved(cx, reason, forced_t.dupe());
-                            let fresh_id = open_tvar(&t).id() as i32;
-                            seen.insert(id, t.dupe());
-                            let env = env.signature_tvar_env();
-                            let thunk_result = cx.run_in_signature_tvar_env(|cx| {
-                                recurse(
-                                    cx,
-                                    &env,
-                                    trace,
-                                    desc,
-                                    react_element,
-                                    mod_reason,
-                                    seen,
-                                    &forced_t,
-                                )
-                            });
-                            seen.remove(&id);
-                            let thunk_result = thunk_result?;
-                            cx.set_root_constraints(
-                                fresh_id,
-                                Constraints::FullyResolved(ForcingState::of_non_lazy_t(
-                                    thunk_result,
-                                )),
-                            );
-                            cx.report_array_or_object_literal_declaration_reposition(fresh_id, id);
-                            Ok(t)
                         }
-                    },
+                        Ok(t)
+                    }
                     Constraints::Unresolved(_) => match t_node.deref() {
                         TypeInner::PlaceholderT(_) if env.in_implicit_instantiation() => {
                             Ok(t_node.dupe())
@@ -2367,28 +2367,18 @@ fn reposition_inner<'cx>(
                     return Ok(t.dupe());
                 }
                 match flow_cache::eval::find_repos(cx, root, &new_defer_use_t, eval_id) {
-                    Some(cached_tvar) => match &*cached_tvar {
-                        TypeInner::OpenT(cached_open_tvar)
-                            if no_unresolved
-                                && flow_js_utils::possible_types(
-                                    cx,
-                                    cached_open_tvar.id() as i32,
-                                )
-                                .is_empty() =>
-                        {
-                            Ok(empty_t::why(reason_of_t(&cached_tvar).dupe()))
-                        }
-                        _ => Ok(cached_tvar),
-                    },
-                    None => flow_typing_tvar::mk_where(cx, reason.dupe(), |cx, tvar| {
+                    Some(cached) => Ok(cached),
+                    None => {
+                        // A reposition of the same `EvalT` inside its own reposition reads `empty`.
                         flow_cache::eval::add_repos(
                             cx,
                             root.dupe(),
                             new_defer_use_t.dupe(),
                             eval_id.dupe(),
-                            tvar.dupe(),
+                            empty_t::why(reason.dupe()),
                         );
-                        flow_opt(
+                        let tout = type_collector::TypeCollector::create();
+                        if let Err(err) = flow_opt(
                             cx,
                             env,
                             trace,
@@ -2397,24 +2387,40 @@ fn reposition_inner<'cx>(
                                 &UseT::new(UseTInner::ReposLowerT {
                                     reason: reason.dupe(),
                                     use_desc,
-                                    use_t: Box::new(UseT::new(UseTInner::UseT(
-                                        unknown_use(),
-                                        tvar.dupe(),
-                                    ))),
+                                    use_t: Box::new(type_util::collect_lower_bounds_use_t(
+                                        reason.dupe(),
+                                        tout.dupe(),
+                                    )),
                                 }),
                             ),
-                        )?;
-                        if no_unresolved {
-                            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
-                            tvar_resolver::resolve(
+                        ) {
+                            flow_cache::eval::add_repos(
                                 cx,
-                                tvar_resolver::default_no_lowers,
-                                true,
-                                tvar,
+                                root.dupe(),
+                                new_defer_use_t,
+                                eval_id.dupe(),
+                                t.dupe(),
                             );
+                            return Err(err);
                         }
-                        Ok(())
-                    }),
+                        let repositioned = if no_unresolved {
+                            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
+                            tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout)
+                        } else {
+                            let t = tout
+                                .union_opt(reason.dupe())
+                                .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason));
+                            flow_typing_tvar::mk_resolved(cx, reason.dupe(), t)
+                        };
+                        flow_cache::eval::add_repos(
+                            cx,
+                            root.dupe(),
+                            new_defer_use_t.dupe(),
+                            eval_id.dupe(),
+                            repositioned.dupe(),
+                        );
+                        Ok(repositioned)
+                    }
                 }
             }
             TypeInner::UnionT(r, rep) => {

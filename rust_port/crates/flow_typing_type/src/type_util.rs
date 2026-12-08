@@ -443,7 +443,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let true_t = data.true_t.clone();
             let narrowed_true_t = data.narrowed_true_t.clone();
             let false_t = data.false_t.clone();
-            let tout = data.tout.clone();
+            let tout = data.tout.dupe();
             call_util(&data.use_op, &move |use_op| {
                 UseT::new(UseTInner::ConditionalT(Box::new(ConditionalTData {
                     use_op,

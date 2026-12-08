@@ -6509,8 +6509,15 @@ pub fn rec_sub_t<'cx>(
                 l,
                 use_op.dupe(),
                 reasonl,
-                Polarity::Negative,
-                config,
+                &Cont::Lower(
+                    VirtualUseOp::frame(
+                        VirtualFrameUseOp::ReactGetConfig {
+                            polarity: Polarity::Negative,
+                        },
+                        use_op.dupe(),
+                    ),
+                    config.dupe(),
+                ),
             )?;
             // check rendersl <: rendersu
             FlowJs::react_subtype_class_component_render(

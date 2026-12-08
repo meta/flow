@@ -47,7 +47,6 @@ use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::TestPropTData;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
@@ -72,7 +71,6 @@ pub fn default_resolve_touts<C>(
     let any = any_t::at(AnySource::AnyError(None), loc.dupe());
     let resolve =
         |cx: &mut C, t: Type| flow(cx, &any, &UseT::new(UseTInner::UseT(unknown_use(), t)));
-    let resolve_tvar = |cx: &mut C, t: &Tvar| resolve(cx, Type::new(TypeInner::OpenT(t.dupe())));
     let map_opt = |tout: &Option<TypeCollector>| -> Result<(), FlowJsException> {
         if let Some(tout) = tout {
             tout.add(any.dupe());
@@ -170,7 +168,10 @@ pub fn default_resolve_touts<C>(
                 Ok(())
             }
             react::Tool::ConfigCheck { props } => resolve(cx, props.dupe()),
-            react::Tool::GetConfig { tout } => resolve(cx, tout.dupe()),
+            react::Tool::GetConfig { tout } => {
+                tout.add(any.dupe());
+                Ok(())
+            }
         }
     };
     let resolve_spread_resolve =
@@ -219,7 +220,10 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ConditionalT(deref!(ConditionalTData { tout, .. })) => resolve_tvar(cx, tout),
+        UseTInner::ConditionalT(deref!(ConditionalTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::MethodT(
             deref!(MethodTData {
                 method_action: action,
@@ -312,7 +316,10 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
-        UseTInner::MapTypeT(deref!(MapTypeTData { tout: t, .. })) => resolve(cx, t.dupe()),
+        UseTInner::MapTypeT(deref!(MapTypeTData { tout, .. })) => {
+            tout.add(any.dupe());
+            Ok(())
+        }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
             Ok(())

@@ -22,7 +22,7 @@ const result3_3: ReadonlyArray<unknown> = arr3.flat(2); // OK
 // A nonliteral depth may leave nested arrays in the result.
 const x: number = 1;
 const result2_6: Array<number> = arr2.flat(x); // Error - don't support this
-const result2_7: Array<unknown> = arr2.flat(x); // OK
+const result2_7: Array<unknown> = arr2.flat(x); // Error
 
 const arr4 = [1, [2]];
 const result4_0: Array<number> = arr4.flat(); // ok

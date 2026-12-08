@@ -1578,6 +1578,10 @@ impl<'a> Context<'a> {
         let ccx = self.ccx_mut();
         ccx.sig_cx.evaluated.insert(id, t);
     }
+
+    pub fn remove_evaluated(&mut self, id: &type_::eval::Id) {
+        self.ccx_mut().sig_cx.evaluated.remove(id);
+    }
     pub fn file_options(&self) -> Arc<FileOptions> {
         self.inner().metadata.frozen.file_options.dupe()
     }

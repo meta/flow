@@ -145,7 +145,6 @@ use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleView;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
@@ -318,6 +317,16 @@ impl FlowJs {
         use_t: &UseT<Cx>,
     ) -> Result<(), FlowJsException> {
         helpers::rec_flow(cx, env, trace, (t, use_t))
+    }
+
+    pub(super) fn continue_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: &Type,
+        cont: &Cont<Cx>,
+    ) -> Result<(), FlowJsException> {
+        helpers::continue_(cx, env, trace, t, cont)
     }
 
     pub(super) fn rec_flow_t_with_env<'cx>(
@@ -961,10 +970,9 @@ impl FlowJs {
         t: &Type,
         use_op: VirtualUseOp<ALoc>,
         reason_op: &Reason,
-        polarity: Polarity,
-        tout: &Type,
+        cont: &Cont<Cx>,
     ) -> Result<(), FlowJsException> {
-        react_kit::get_config(cx, env, trace, t, use_op, reason_op, polarity, tout)
+        react_kit::get_config(cx, env, trace, t, use_op, reason_op, cont)
     }
 
     // ImplicitInstantiationKit methods
