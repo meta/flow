@@ -4318,13 +4318,13 @@ pub fn obj_key_mirror<'cx>(
                 let new_type = map_field(name);
                 new_props.insert(
                     name.dupe(),
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: new_type,
                         polarity: fd.polarity,
                         optional: fd.optional,
-                    }))),
+                    })),
                 );
             }
             _ => {
@@ -4379,13 +4379,13 @@ pub fn namespace_type_with_values_type<'cx>(
 
     let mk_prop = |symbol: &flow_typing_type::type_::NamedSymbol| -> Property {
         let (type_, optional) = (symbol.type_.dupe(), symbol.optional);
-        Property::new(PropertyInner::Field(Box::new(FieldData {
-            preferred_def_locs: symbol.preferred_def_locs.clone(),
+        Property::new(PropertyInner::Field(FieldData {
+            preferred_def_locs: symbol.preferred_def_locs.clone().map(std::rc::Rc::new),
             key_loc: symbol.name_loc.dupe(),
             type_,
             polarity: Polarity::Positive,
             optional,
-        })))
+        }))
     };
 
     let types_props: PropertiesMap = types
@@ -4419,13 +4419,13 @@ pub fn namespace_type<'cx>(
 
     let mk_prop = |symbol: &flow_typing_type::type_::NamedSymbol| -> Property {
         let (type_, optional) = (symbol.type_.dupe(), symbol.optional);
-        Property::new(PropertyInner::Field(Box::new(FieldData {
-            preferred_def_locs: symbol.preferred_def_locs.clone(),
+        Property::new(PropertyInner::Field(FieldData {
+            preferred_def_locs: symbol.preferred_def_locs.clone().map(std::rc::Rc::new),
             key_loc: symbol.name_loc.dupe(),
             type_,
             polarity: Polarity::Positive,
             optional,
-        })))
+        }))
     };
 
     let props: PropertiesMap = values
@@ -6080,13 +6080,13 @@ pub mod cjs_require_t_kit {
 
                     let named_symbol_to_field = |ns: &NamedSymbol| -> PropertyInner {
                         let (type_, optional) = (ns.type_.dupe(), ns.optional);
-                        PropertyInner::Field(Box::new(FieldData {
-                            preferred_def_locs: ns.preferred_def_locs.clone(),
+                        PropertyInner::Field(FieldData {
+                            preferred_def_locs: ns.preferred_def_locs.clone().map(std::rc::Rc::new),
                             key_loc: ns.name_loc.dupe(),
                             type_,
                             polarity: Polarity::Positive,
                             optional,
-                        }))
+                        })
                     };
 
                     let value_props: PropertiesMap = value_exports_tmap
@@ -6265,13 +6265,13 @@ pub mod import_module_ns_t_kit {
                 Some(t) => (t.clone(), false),
                 None => (ns.type_.dupe(), ns.optional),
             };
-            Property::new(PropertyInner::Field(Box::new(FieldData {
-                preferred_def_locs: ns.preferred_def_locs.clone(),
+            Property::new(PropertyInner::Field(FieldData {
+                preferred_def_locs: ns.preferred_def_locs.clone().map(std::rc::Rc::new),
                 key_loc: ns.name_loc.dupe(),
                 type_,
                 polarity: Polarity::Positive,
                 optional,
-            })))
+            }))
         };
         let default_entry = if !cx.facebook_module_interop() {
             exports.cjs_export.as_ref().map(|(def_loc_opt, type_)| {
@@ -6279,13 +6279,13 @@ pub mod import_module_ns_t_kit {
                     None => type_util::def_loc_of_t(type_).dupe(),
                     Some(l) => l.dupe(),
                 });
-                let p = Property::new(PropertyInner::Field(Box::new(FieldData {
+                let p = Property::new(PropertyInner::Field(FieldData {
                     preferred_def_locs: None,
                     key_loc,
                     type_: type_.dupe(),
                     polarity: Polarity::Positive,
                     optional: false,
-                })));
+                }));
                 (Name::new("default"), p)
             })
         } else {
@@ -9388,13 +9388,13 @@ pub mod get_prop_t_kit {
         union_void: impl Fn(Type) -> Type,
     ) -> Property {
         if let [dict] = dicts {
-            return Property::new(PropertyInner::Field(Box::new(FieldData {
+            return Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: union_void(dict.value.dupe()),
                 polarity: dict.dict_polarity,
                 optional: false,
-            })));
+            }));
         }
         let readable_values: Vec<Type> = dicts
             .iter()
@@ -9438,15 +9438,15 @@ pub mod get_prop_t_kit {
                 let read_t = union_void(union_or_any(readable_values));
                 let write_t = write_type(cx, writable_values);
                 if read_t == write_t {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: read_t,
                         polarity: Polarity::Neutral,
                         optional: false,
-                    })))
+                    }))
                 } else {
-                    Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                    Property::new(PropertyInner::GetSet(std::rc::Rc::new(GetSetData {
                         get_key_loc: None,
                         get_type: read_t,
                         set_key_loc: None,
@@ -9454,25 +9454,25 @@ pub mod get_prop_t_kit {
                     })))
                 }
             }
-            (true, false) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            (true, false) => Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: union_void(union_or_any(readable_values)),
                 polarity: Polarity::Positive,
                 optional: false,
-            }))),
-            (false, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            })),
+            (false, true) => Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: write_type(cx, writable_values),
                 polarity: Polarity::Negative,
                 optional: false,
-            }))),
+            })),
             (false, false) => {
                 if dicts.is_empty() {
                     error_indexer_property(reason_op)
                 } else {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: any_t::error(reason_op.dupe()),
@@ -9482,7 +9482,7 @@ pub mod get_prop_t_kit {
                             Polarity::Negative
                         },
                         optional: false,
-                    })))
+                    }))
                 }
             }
         }
@@ -9497,13 +9497,13 @@ pub mod get_prop_t_kit {
         union_void: impl Fn(Type) -> Type,
     ) -> Property {
         if let [dict] = dicts {
-            return Property::new(PropertyInner::Field(Box::new(FieldData {
+            return Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: union_void(dict.value.dupe()),
                 polarity: dict.dict_polarity,
                 optional: false,
-            })));
+            }));
         }
         let readable_values: Vec<Type> = dicts
             .iter()
@@ -9516,33 +9516,40 @@ pub mod get_prop_t_kit {
             .all(|d| Polarity::compat(d.dict_polarity, Polarity::Negative));
         let all_values: Vec<Type> = dicts.iter().map(|d| d.value.dupe()).collect();
         match (!readable_values.is_empty(), all_readable, all_writable) {
-            (true, true, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            (true, true, true) => Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: union_void(intersect_unique_types(cx, env, reason_op, all_values)),
                 polarity: Polarity::Neutral,
                 optional: false,
-            }))),
-            (true, _, false) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            })),
+            (true, _, false) => Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: union_void(intersect_unique_types(cx, env, reason_op, readable_values)),
                 polarity: Polarity::Positive,
                 optional: false,
-            }))),
-            (false, _, true) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            })),
+            (false, _, true) => Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: None,
                 type_: intersect_unique_types(cx, env, reason_op, all_values),
                 polarity: Polarity::Negative,
                 optional: false,
-            }))),
-            (true, false, true) => Property::new(PropertyInner::GetSet(Box::new(GetSetData {
-                get_key_loc: None,
-                get_type: union_void(intersect_unique_types(cx, env, reason_op, readable_values)),
-                set_key_loc: None,
-                set_type: intersect_unique_types(cx, env, reason_op, all_values),
-            }))),
+            })),
+            (true, false, true) => {
+                Property::new(PropertyInner::GetSet(std::rc::Rc::new(GetSetData {
+                    get_key_loc: None,
+                    get_type: union_void(intersect_unique_types(
+                        cx,
+                        env,
+                        reason_op,
+                        readable_values,
+                    )),
+                    set_key_loc: None,
+                    set_type: intersect_unique_types(cx, env, reason_op, all_values),
+                })))
+            }
             (false, _, false) => error_indexer_property(reason_op),
         }
     }
@@ -9618,13 +9625,13 @@ pub mod get_prop_t_kit {
     }
 
     fn error_indexer_property(reason_op: &Reason) -> Property {
-        Property::new(PropertyInner::Field(Box::new(FieldData {
+        Property::new(PropertyInner::Field(FieldData {
             preferred_def_locs: None,
             key_loc: None,
             type_: any_t::error(reason_op.dupe()),
             polarity: Polarity::Neutral,
             optional: false,
-        })))
+        }))
     }
 
     pub fn get_instance_prop<'cx, F: GetPropHelper>(
@@ -9707,13 +9714,13 @@ pub mod get_prop_t_kit {
                     ),
                 )?;
                 Ok(Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: dict.value.dupe(),
                         polarity: dict.dict_polarity,
                         optional: false,
-                    }))),
+                    })),
                     PropertySource::IndexerProperty,
                     vec![dict.dupe()],
                 )))
@@ -9800,13 +9807,13 @@ pub mod get_prop_t_kit {
                     return Ok(None);
                 }
                 Ok(Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: dict.value.dupe(),
                         polarity: dict.dict_polarity,
                         optional: false,
-                    }))),
+                    })),
                     PropertySource::IndexerProperty,
                     vec![dict.dupe()],
                 )))
@@ -9870,13 +9877,13 @@ pub mod get_prop_t_kit {
             (PropRef::Computed(k), [dict]) if !ignore_dicts => {
                 F::dict_read_check(cx, env, *trace, use_op, (k, &dict.key))?;
                 Ok(Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: dict.value.dupe(),
                         polarity: dict.dict_polarity,
                         optional: false,
-                    }))),
+                    })),
                     PropertySource::IndexerProperty,
                     vec![dict.dupe()],
                 )))
@@ -10013,13 +10020,13 @@ pub mod get_prop_t_kit {
                     };
                     if matches_indexer {
                         property = Some((
-                            Property::new(PropertyInner::Field(Box::new(FieldData {
+                            Property::new(PropertyInner::Field(FieldData {
                                 preferred_def_locs: None,
                                 key_loc: None,
                                 type_: dict.value.dupe(),
                                 polarity: dict.dict_polarity,
                                 optional: false,
-                            }))),
+                            })),
                             PropertySource::IndexerProperty,
                             vec![dict.dupe()],
                         ));
@@ -10400,10 +10407,10 @@ pub mod get_prop_t_kit {
             // Property exists on this property map
             let prop = match prop.deref() {
                 PropertyInner::Field(field) if skip_optional && field.optional => {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         optional: false,
-                        ..(**field).clone()
-                    })))
+                        ..field.dupe()
+                    }))
                 }
                 _ => prop,
             };
@@ -10429,13 +10436,13 @@ pub mod get_prop_t_kit {
                 }
                 let type_ = union_void_if_instructed(value.dupe());
                 Ok(Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_,
                         polarity: *dict_polarity,
                         optional: false,
-                    }))),
+                    })),
                     PropertySource::IndexerProperty,
                 )))
             }
@@ -10499,13 +10506,13 @@ pub mod get_prop_t_kit {
                 F::dict_read_check(cx, env, *trace, use_op, (k, key))?;
                 let type_ = union_void_if_instructed(value.dupe());
                 Ok(Some((
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_,
                         polarity: *dict_polarity,
                         optional: false,
-                    }))),
+                    })),
                     PropertySource::IndexerProperty,
                 )))
             }
@@ -11457,13 +11464,13 @@ pub fn objt_to_obj_rest<'cx>(
                             })),
                         )?;
                     }
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: fd.type_.dupe(),
                         polarity: Polarity::Neutral,
                         optional: fd.optional,
-                    })))
+                    }))
                 }
                 PropertyInner::Set { key_loc: _, type_ } => {
                     add_output_with_env(

@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::ops::Deref;
@@ -29,6 +30,7 @@ use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
+use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -79,13 +81,16 @@ fn supported_object(t: &Type) -> Option<bool> {
 
 /// Own props shadow proto props, as in property lookup on an instance.
 fn interface_props<'cx>(cx: &mut Context<'cx>, instance: &InstType) -> properties::Id {
-    let mut props = cx.find_props(instance.own_props.dupe());
-    for (name, prop) in cx.find_props(instance.proto_props.dupe()).iter() {
-        if !props.contains_key(name) {
-            props.insert(name.dupe(), prop.dupe());
-        }
+    let own = cx.find_props(instance.own_props.dupe());
+    let proto = cx.find_props(instance.proto_props.dupe());
+    if proto.is_empty() {
+        return cx.generate_property_map(own);
     }
-    cx.generate_property_map(props)
+    let mut map: BTreeMap<Name, Property> = own.iter().map(|(k, v)| (k.dupe(), v.dupe())).collect();
+    for (name, prop) in proto.iter() {
+        map.entry(name.dupe()).or_insert_with(|| prop.dupe());
+    }
+    cx.generate_property_map(properties::PropertiesMap::from_btree_map(map))
 }
 
 /// The merge combines the polarities of a shared prop with `Polarity::mult`,

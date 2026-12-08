@@ -1137,13 +1137,13 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             .filter_map(|(k, p)| match (read_t(p), write_t(p)) {
                 (Some(t), _) | (_, Some(t)) => Some((
                     k.clone(),
-                    type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+                    type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                         preferred_def_locs: None,
                         key_loc: first_loc(p),
                         type_: t,
                         polarity: Polarity::Neutral,
                         optional: false,
-                    }))),
+                    })),
                 )),
                 _ => None,
             })

@@ -282,7 +282,7 @@ pub mod object_expression_acc {
 
     #[derive(Debug, Clone)]
     pub struct ObjectExpressionAcc {
-        pub(super) obj_pmap: properties::PropertiesMap,
+        pub(super) obj_pmap: BTreeMap<Name, Property>,
         pub(super) computed_props: Option<DictType>,
         pub(super) tail: Vec<Element>,
         pub(super) proto: Option<Type>,
@@ -292,7 +292,7 @@ pub mod object_expression_acc {
     impl ObjectExpressionAcc {
         pub fn empty() -> Self {
             Self {
-                obj_pmap: properties::PropertiesMap::new(),
+                obj_pmap: BTreeMap::new(),
                 computed_props: None,
                 tail: vec![],
                 proto: None,
@@ -307,18 +307,20 @@ pub mod object_expression_acc {
             }
         }
 
-        pub(super) fn head_slice(&self) -> Option<Element> {
+        pub(super) fn head_slice(&mut self) -> Option<Element> {
             if self.obj_pmap.is_empty() && self.computed_props.is_none() {
                 None
             } else {
                 Some(Element::Slice {
-                    slice_pmap: self.obj_pmap.dupe(),
+                    slice_pmap: properties::PropertiesMap::from_btree_map(std::mem::take(
+                        &mut self.obj_pmap,
+                    )),
                     computed_props: self.computed_props.clone(),
                 })
             }
         }
 
-        pub fn add_prop(mut self, f: impl FnOnce(&mut properties::PropertiesMap)) -> Self {
+        pub fn add_prop(mut self, f: impl FnOnce(&mut BTreeMap<Name, Property>)) -> Self {
             f(&mut self.obj_pmap);
             self
         }
@@ -330,7 +332,7 @@ pub mod object_expression_acc {
             }
         }
 
-        pub fn add_spread(self, t: Type) -> Self {
+        pub fn add_spread(mut self, t: Type) -> Self {
             let mut tail = match self.head_slice() {
                 None => self.tail,
                 Some(slice) => {
@@ -341,7 +343,7 @@ pub mod object_expression_acc {
             };
             tail.push(Element::Spread(t));
             Self {
-                obj_pmap: properties::PropertiesMap::new(),
+                obj_pmap: BTreeMap::new(),
                 tail,
                 computed_props: self.computed_props,
                 proto: self.proto,
@@ -5438,15 +5440,13 @@ fn object_prop<'a>(
                             let acc = acc.add_prop(|pmap| {
                                 pmap.insert(
                                     Name::new(name.dupe()),
-                                    type_::Property::new(type_::PropertyInner::Field(Box::new(
-                                        FieldData {
-                                            preferred_def_locs: None,
-                                            key_loc: Some(loc.dupe()),
-                                            type_: t_clone,
-                                            polarity,
-                                            optional: false,
-                                        },
-                                    ))),
+                                    type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                        preferred_def_locs: None,
+                                        key_loc: Some(loc.dupe()),
+                                        type_: t_clone,
+                                        polarity,
+                                        optional: false,
+                                    })),
                                 );
                             });
                             (acc, typed_key, value)
@@ -5581,14 +5581,14 @@ fn object_prop<'a>(
                             Some(type_::PropertyInner::Set {
                                 key_loc: set_key_loc,
                                 type_: set_type,
-                            }) => type_::Property::new(type_::PropertyInner::GetSet(Box::new(
-                                GetSetData {
+                            }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                std::rc::Rc::new(GetSetData {
                                     get_key_loc: Some(id_loc.dupe()),
                                     get_type: return_t_clone,
                                     set_key_loc: set_key_loc.dupe(),
                                     set_type: set_type.dupe(),
-                                },
-                            ))),
+                                }),
+                            )),
                             _ => type_::Property::new(type_::PropertyInner::Get {
                                 key_loc: Some(id_loc.dupe()),
                                 type_: return_t_clone,
@@ -5664,14 +5664,14 @@ fn object_prop<'a>(
                             Some(type_::PropertyInner::Get {
                                 key_loc: get_key_loc,
                                 type_: get_type,
-                            }) => type_::Property::new(type_::PropertyInner::GetSet(Box::new(
-                                GetSetData {
+                            }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                std::rc::Rc::new(GetSetData {
                                     get_key_loc: get_key_loc.dupe(),
                                     get_type: get_type.dupe(),
                                     set_key_loc: Some(id_loc.dupe()),
                                     set_type: param_t_clone,
-                                },
-                            ))),
+                                }),
+                            )),
                             _ => type_::Property::new(type_::PropertyInner::Set {
                                 key_loc: Some(id_loc.dupe()),
                                 type_: param_t_clone,
@@ -5812,13 +5812,13 @@ fn create_computed_prop<'a>(
                 }
             }
             PropRef::Named { name, .. } => {
-                let prop = Property::new(PropertyInner::Field(Box::new(FieldData {
+                let prop = Property::new(PropertyInner::Field(FieldData {
                     preferred_def_locs: None,
                     key_loc: Some(key_loc.dupe()),
                     type_: value.1.clone(),
                     polarity: Polarity::object_literal_polarity(as_const || frozen),
                     optional: false,
-                })));
+                }));
                 object_expression_acc::ComputedProp::Named { name, prop }
             }
             // A key names a property, never a class's constructor.
@@ -12840,13 +12840,13 @@ fn jsx_fragment<'a>(
                 let reason_props = mk_reason(None, loc_children.dupe());
                 let props_map = properties::PropertiesMap::from_btree_map(BTreeMap::from([(
                     Name::new(FlowSmolStr::from("children")),
-                    type_::Property::new(type_::PropertyInner::Field(Box::new(FieldData {
+                    type_::Property::new(type_::PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
                         key_loc: None,
                         type_: fragment_children_prop,
                         polarity: Polarity::Neutral,
                         optional: false,
-                    }))),
+                    })),
                 )]));
                 let proto = type_::obj_proto::make(reason_props.dupe());
                 obj_type::mk_with_proto(
@@ -13605,15 +13605,13 @@ pub fn jsx_mk_props<'a>(
                         acc.add_prop(|pmap| {
                             pmap.insert(
                                 Name::new(aname_clone),
-                                type_::Property::new(type_::PropertyInner::Field(Box::new(
-                                    FieldData {
-                                        preferred_def_locs: None,
-                                        key_loc: Some(id_loc_clone),
-                                        type_: atype_clone,
-                                        polarity: Polarity::Neutral,
-                                        optional: false,
-                                    },
-                                ))),
+                                type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                    preferred_def_locs: None,
+                                    key_loc: Some(id_loc_clone),
+                                    type_: atype_clone,
+                                    polarity: Polarity::Neutral,
+                                    optional: false,
+                                })),
                             );
                         })
                     };
@@ -13671,13 +13669,13 @@ pub fn jsx_mk_props<'a>(
                 Some(children_prop) => acc.add_prop(|pmap| {
                     pmap.insert(
                         Name::new(FlowSmolStr::from("children")),
-                        type_::Property::new(type_::PropertyInner::Field(Box::new(FieldData {
+                        type_::Property::new(type_::PropertyInner::Field(FieldData {
                             preferred_def_locs: None,
                             key_loc: None,
                             type_: children_prop,
                             polarity: Polarity::Neutral,
                             optional: false,
-                        }))),
+                        })),
                     );
                 }),
             }
@@ -16039,13 +16037,13 @@ pub fn mk_class_sig<'a>(
                                             Some((
                                                 Name::new(name.dupe()),
                                                 type_::Property::new(type_::PropertyInner::Field(
-                                                    Box::new(FieldData {
+                                                    FieldData {
                                                         preferred_def_locs: None,
                                                         key_loc: Some(id_loc.dupe()),
                                                         type_: field_t,
                                                         polarity: Polarity::Positive,
                                                         optional: defaulted_props.contains(name),
-                                                    }),
+                                                    },
                                                 )),
                                             ))
                                         }
@@ -18857,13 +18855,13 @@ pub fn mk_record_sig<'a>(
                                         Some((
                                             Name::new(name),
                                             type_::Property::new(type_::PropertyInner::Field(
-                                                Box::new(FieldData {
+                                                FieldData {
                                                     preferred_def_locs: None,
                                                     key_loc: Some(key_loc),
                                                     type_: annot_t,
                                                     polarity: Polarity::Positive,
                                                     optional,
-                                                }),
+                                                },
                                             )),
                                         ))
                                     }
@@ -20488,14 +20486,13 @@ pub fn mk_func_sig<'a>(
                         env_key.loc.dupe(),
                     ),
                 );
-                let field =
-                    type_::Property::new(type_::PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: None,
-                        key_loc: Some(env_key.loc.dupe()),
-                        type_: expr_t,
-                        polarity: Polarity::Neutral,
-                        optional: false,
-                    })));
+                let field = type_::Property::new(type_::PropertyInner::Field(FieldData {
+                    preferred_def_locs: None,
+                    key_loc: Some(env_key.loc.dupe()),
+                    type_: expr_t,
+                    polarity: Polarity::Neutral,
+                    optional: false,
+                }));
                 (Name::new(name.dupe()), field)
             })
             .collect();

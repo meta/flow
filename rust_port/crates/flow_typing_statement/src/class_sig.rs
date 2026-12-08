@@ -733,13 +733,13 @@ fn to_field<C: ConfigTypes>(entry: &class_types::FieldPrime<C>) -> Property {
         class_types::Field::Annot(t) => t.dupe(),
         class_types::Field::Infer(fsig, _) => func_sig::gettertype(fsig),
     };
-    Property::new(PropertyInner::Field(Box::new(FieldData {
+    Property::new(PropertyInner::Field(FieldData {
         preferred_def_locs: None,
         key_loc: key_loc.dupe(),
         type_,
         polarity: *polarity,
         optional: *optional,
-    })))
+    }))
 }
 
 fn to_method<'a, C: crate::func_params_intf::Config>(
@@ -943,7 +943,7 @@ fn elements<'a, C: crate::func_params_intf::Config>(
         let setter = setters.get(&name);
         let prop = match (getter, setter) {
             (Some((get_key_loc, get_type, _)), Some((set_key_loc, set_type, _))) => {
-                Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                Property::new(PropertyInner::GetSet(std::rc::Rc::new(GetSetData {
                     get_key_loc: get_key_loc.dupe(),
                     get_type: get_type.dupe(),
                     set_key_loc: set_key_loc.dupe(),

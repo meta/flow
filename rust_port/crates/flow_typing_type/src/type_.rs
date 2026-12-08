@@ -6836,38 +6836,8 @@ pub struct DictType {
 /// jump to. If the field is None, go-to-definition will jump to key_loc. The field should only
 /// be populated if multiple def_locs make sense, or if we want to track fields where we want to
 /// make an extra go-to-def jump for better UX.
-#[derive(Clone, Dupe)]
-pub struct Property(Rc<PropertyInner>);
-
-impl std::hash::Hash for Property {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.0.hash(state);
-    }
-}
-
-impl PartialEq for Property {
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0) || self.0 == other.0
-    }
-}
-
-impl Eq for Property {}
-
-impl PartialOrd for Property {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Property {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        if Rc::ptr_eq(&self.0, &other.0) {
-            std::cmp::Ordering::Equal
-        } else {
-            self.0.cmp(&other.0)
-        }
-    }
-}
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Property(PropertyInner);
 
 impl Deref for Property {
     type Target = PropertyInner;
@@ -6877,25 +6847,27 @@ impl Deref for Property {
     }
 }
 
-impl std::fmt::Debug for Property {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
 impl Property {
     pub fn new(inner: PropertyInner) -> Self {
-        Self(Rc::new(inner))
+        Self(inner)
     }
 
     pub fn ptr_eq(&self, other: &Property) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        use PropertyInner::*;
+        match (&self.0, &other.0) {
+            (GetSet(a), GetSet(b)) => Rc::ptr_eq(a, b),
+            (Field(FieldData { type_: a, .. }), Field(FieldData { type_: b, .. }))
+            | (Get { type_: a, .. }, Get { type_: b, .. })
+            | (Set { type_: a, .. }, Set { type_: b, .. })
+            | (Method { type_: a, .. }, Method { type_: b, .. }) => a.ptr_eq(b) && self == other,
+            _ => false,
+        }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FieldData {
-    pub preferred_def_locs: Option<Vec1<ALoc>>,
+    pub preferred_def_locs: Option<Rc<Vec1<ALoc>>>,
     pub key_loc: Option<ALoc>,
     /// The declared type. An optional field may be missing, and holds `undefined` then.
     pub type_: Type,
@@ -6911,9 +6883,9 @@ pub struct GetSetData {
     pub set_type: Type,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PropertyInner {
-    Field(Box<FieldData>),
+    Field(FieldData),
     Get {
         key_loc: Option<ALoc>,
         type_: Type,
@@ -6922,7 +6894,7 @@ pub enum PropertyInner {
         key_loc: Option<ALoc>,
         type_: Type,
     },
-    GetSet(Box<GetSetData>),
+    GetSet(Rc<GetSetData>),
     /// An optional method may be missing, and holds `undefined` then.
     Method {
         key_loc: Option<ALoc>,
@@ -7933,7 +7905,7 @@ pub mod property {
     pub fn def_locs(p: &Property) -> Option<Vec1<ALoc>> {
         match p.deref() {
             PropertyInner::Field(f) if f.preferred_def_locs.is_some() => {
-                f.preferred_def_locs.clone()
+                f.preferred_def_locs.as_deref().cloned()
             }
             PropertyInner::Field(f) => f.key_loc.as_ref().map(|loc| Vec1::new(loc.dupe())),
             PropertyInner::Get { key_loc, .. }
@@ -7992,13 +7964,13 @@ pub mod property {
                 if fd.type_.ptr_eq(&type_prime) {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: fd.polarity,
                         optional: fd.optional,
-                    })))
+                    }))
                 }
             }
             PropertyInner::Get { key_loc, type_ } => {
@@ -8029,7 +8001,7 @@ pub mod property {
                 if gs.get_type.ptr_eq(&get_type_prime) && gs.set_type.ptr_eq(&set_type_prime) {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                    Property::new(PropertyInner::GetSet(Rc::new(GetSetData {
                         get_key_loc: gs.get_key_loc.dupe(),
                         get_type: get_type_prime,
                         set_key_loc: gs.set_key_loc.dupe(),
@@ -8066,13 +8038,13 @@ pub mod property {
                 if Rc::ptr_eq(&type_prime.0, &fd.type_.0) {
                     Cow::Borrowed(p)
                 } else {
-                    Cow::Owned(Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Cow::Owned(Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: fd.polarity,
                         optional: fd.optional,
-                    }))))
+                    })))
                 }
             }
             PropertyInner::Get { key_loc, type_ } => {
@@ -8105,7 +8077,7 @@ pub mod property {
                 {
                     Cow::Borrowed(p)
                 } else {
-                    Cow::Owned(Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                    Cow::Owned(Property::new(PropertyInner::GetSet(Rc::new(GetSetData {
                         get_key_loc: gs.get_key_loc.dupe(),
                         get_type: get_type_prime,
                         set_key_loc: gs.set_key_loc.dupe(),
@@ -8176,10 +8148,10 @@ pub mod property {
     pub fn with_polarity(p: &Property, polarity: Polarity) -> Property {
         match p.deref() {
             PropertyInner::Field(fd) if fd.polarity == polarity => p.dupe(),
-            PropertyInner::Field(fd) => Property::new(PropertyInner::Field(Box::new(FieldData {
+            PropertyInner::Field(fd) => Property::new(PropertyInner::Field(FieldData {
                 polarity,
-                ..(**fd).clone()
-            }))),
+                ..fd.dupe()
+            })),
             _ => p.dupe(),
         }
     }
@@ -8195,10 +8167,10 @@ pub mod property {
                 if fd.type_.ptr_eq(&type_prime) {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
+                    Property::new(PropertyInner::Field(FieldData {
                         type_: type_prime,
-                        ..(**fd).clone()
-                    })))
+                        ..fd.dupe()
+                    }))
                 }
             }
             _ => p.dupe(),
@@ -8217,13 +8189,13 @@ pub mod property {
                 if fd.type_.ptr_eq(&type_prime) && fd.polarity == polarity {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity,
                         optional: fd.optional,
-                    })))
+                    }))
                 }
             }
             PropertyInner::Get { key_loc, type_ } => {
@@ -8254,7 +8226,7 @@ pub mod property {
                 if gs.get_type.ptr_eq(&get_type_prime) && gs.set_type.ptr_eq(&set_type_prime) {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                    Property::new(PropertyInner::GetSet(Rc::new(GetSetData {
                         get_key_loc: gs.get_key_loc.dupe(),
                         get_type: get_type_prime,
                         set_key_loc: gs.set_key_loc.dupe(),
@@ -8336,11 +8308,18 @@ pub mod properties {
 
     impl PropertiesMap {
         pub fn new() -> Self {
-            Self(Rc::new(Vec::new()))
+            thread_local! {
+                static EMPTY: Rc<Vec<(Name, Property)>> = Rc::new(Vec::new());
+            }
+            EMPTY.with(|e| Self(e.dupe()))
         }
 
         pub fn from_btree_map(map: BTreeMap<Name, Property>) -> Self {
-            Self(Rc::new(map.into_iter().collect()))
+            if map.is_empty() {
+                Self::new()
+            } else {
+                Self(Rc::new(map.into_iter().collect()))
+            }
         }
 
         pub fn is_empty(&self) -> bool {
@@ -8368,6 +8347,10 @@ pub mod properties {
 
         pub fn insert(&mut self, name: Name, prop: Property) -> Option<Property> {
             let map = Rc::make_mut(&mut self.0);
+            if map.last().is_none_or(|(last_key, _)| last_key < &name) {
+                map.push((name, prop));
+                return None;
+            }
             match map.binary_search_by(|(key, _)| key.cmp(&name)) {
                 Ok(index) => Some(std::mem::replace(&mut map[index].1, prop)),
                 Err(index) => {
@@ -8473,7 +8456,7 @@ pub mod properties {
                     map_prime.push((name.dupe(), prop_prime));
                 } else if !prop.ptr_eq(&prop_prime) {
                     let mut new_map = Vec::with_capacity(self.len());
-                    new_map.extend(self.0[..index].iter().cloned());
+                    new_map.extend(self.0[..index].iter().map(|(k, v)| (k.dupe(), v.dupe())));
                     new_map.push((name.dupe(), prop_prime));
                     map_prime = Some(new_map);
                 }
@@ -8499,7 +8482,7 @@ pub mod properties {
                     property::read_slot_of_property_type(&property::property_type(prop))
                 {
                     let preferred_def_locs = match prop.deref() {
-                        PropertyInner::Field(fd) => fd.preferred_def_locs.clone(),
+                        PropertyInner::Field(fd) => fd.preferred_def_locs.as_deref().cloned(),
                         _ => None,
                     };
 

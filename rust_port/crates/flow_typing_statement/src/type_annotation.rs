@@ -5225,15 +5225,13 @@ fn convert_object<'a>(
                             acc.add_prop(move |pmap| {
                                 pmap.insert(
                                     prop_name,
-                                    type_::Property::new(type_::PropertyInner::Field(Box::new(
-                                        FieldData {
-                                            preferred_def_locs: None,
-                                            key_loc: Some(key_loc_clone),
-                                            type_: t_clone,
-                                            polarity: pol,
-                                            optional,
-                                        },
-                                    ))),
+                                    type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                        preferred_def_locs: None,
+                                        key_loc: Some(key_loc_clone),
+                                        type_: t_clone,
+                                        polarity: pol,
+                                        optional,
+                                    })),
                                 );
                             });
                         }
@@ -5376,13 +5374,13 @@ fn convert_object<'a>(
                                         pmap.insert(
                                             name,
                                             type_::Property::new(type_::PropertyInner::Field(
-                                                Box::new(FieldData {
+                                                FieldData {
                                                     preferred_def_locs: None,
                                                     key_loc: Some(id_loc_clone),
                                                     type_: t_clone,
                                                     polarity: pol,
                                                     optional,
-                                                }),
+                                                },
                                             )),
                                         );
                                     });
@@ -5449,14 +5447,14 @@ fn convert_object<'a>(
                             Some(type_::PropertyInner::Set {
                                 key_loc: set_key_loc,
                                 type_: set_type,
-                            }) => type_::Property::new(type_::PropertyInner::GetSet(Box::new(
-                                GetSetData {
+                            }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                std::rc::Rc::new(GetSetData {
                                     get_key_loc: Some(id_loc_clone),
                                     get_type: return_t_clone,
                                     set_key_loc: set_key_loc.dupe(),
                                     set_type: set_type.dupe(),
-                                },
-                            ))),
+                                }),
+                            )),
                             _ => type_::Property::new(type_::PropertyInner::Get {
                                 key_loc: Some(id_loc_clone),
                                 type_: return_t_clone,
@@ -5530,14 +5528,14 @@ fn convert_object<'a>(
                             Some(type_::PropertyInner::Get {
                                 key_loc: get_key_loc,
                                 type_: get_type,
-                            }) => type_::Property::new(type_::PropertyInner::GetSet(Box::new(
-                                GetSetData {
+                            }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                std::rc::Rc::new(GetSetData {
                                     get_key_loc: get_key_loc.dupe(),
                                     get_type: get_type.dupe(),
                                     set_key_loc: Some(id_loc_clone),
                                     set_type: param_t_clone,
-                                },
-                            ))),
+                                }),
+                            )),
                             _ => type_::Property::new(type_::PropertyInner::Set {
                                 key_loc: Some(id_loc_clone),
                                 type_: param_t_clone,
@@ -5759,15 +5757,13 @@ fn convert_object<'a>(
                         acc.add_prop(move |pmap| {
                             pmap.insert(
                                 name,
-                                type_::Property::new(type_::PropertyInner::Field(Box::new(
-                                    FieldData {
-                                        preferred_def_locs: None,
-                                        key_loc: Some(key_loc),
-                                        type_: value_t,
-                                        polarity: dict_polarity,
-                                        optional,
-                                    },
-                                ))),
+                                type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                    preferred_def_locs: None,
+                                    key_loc: Some(key_loc),
+                                    type_: value_t,
+                                    polarity: dict_polarity,
+                                    optional,
+                                })),
                             );
                         });
                     }

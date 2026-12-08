@@ -693,13 +693,13 @@ fn resolve_hint<'cx>(
                                     props_map.insert(
                                         reason::Name::new(n),
                                         type_::Property::new(type_::PropertyInner::Field(
-                                            Box::new(type_::FieldData {
+                                            type_::FieldData {
                                                 preferred_def_locs: None,
                                                 key_loc: Some(l),
                                                 type_: t,
                                                 polarity: flow_common::polarity::Polarity::Neutral,
                                                 optional: false,
-                                            }),
+                                            },
                                         )),
                                     );
                                 })
@@ -1033,14 +1033,13 @@ fn resolve_function_statics<'cx>(
         .map(|(name, env_key)| {
             let expr_t =
                 type_env::checked_find_loc_env_write(cx, env_key.def_loc_type, env_key.loc.dupe());
-            let field =
-                type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
-                    preferred_def_locs: None,
-                    key_loc: Some(env_key.loc.dupe()),
-                    type_: expr_t,
-                    polarity: namespace_member_polarity(cx, env_key),
-                    optional: false,
-                })));
+            let field = type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                preferred_def_locs: None,
+                key_loc: Some(env_key.loc.dupe()),
+                type_: expr_t,
+                polarity: namespace_member_polarity(cx, env_key),
+                optional: false,
+            }));
             (reason::Name::new(name.dupe()), field)
         })
         .collect();
@@ -1076,13 +1075,13 @@ fn extend_class_statics(
                 let t = type_env::checked_find_loc_env_write(cx, key.def_loc_type, key.loc.dupe());
                 props.insert(
                     name,
-                    type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+                    type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                         preferred_def_locs: None,
                         key_loc: Some(key.loc.dupe()),
                         type_: t,
                         polarity: namespace_member_polarity(cx, key),
                         optional: false,
-                    }))),
+                    })),
                 );
             }
         }
@@ -1712,14 +1711,14 @@ fn resolve_binding<'cx>(
                                         acc.add_prop(move |props_map| {
                                             props_map.insert(
                                                 reason::Name::new(name),
-                                                type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+                                                type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                                                     preferred_def_locs: None,
                                                     key_loc: Some(name_loc.dupe()),
                                                     type_: t,
                                                     polarity:
                                                         flow_common::polarity::Polarity::Neutral,
                                                     optional: false,
-                                                }))),
+                                                })),
                                             );
                                         })
                                     }
@@ -1728,14 +1727,14 @@ fn resolve_binding<'cx>(
                                         acc.add_prop(move |props_map| {
                                             props_map.insert(
                                                 reason::Name::new(name),
-                                                type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+                                                type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                                                     preferred_def_locs: None,
                                                     key_loc: Some(name_loc.dupe()),
                                                     type_: t,
                                                     polarity:
                                                         flow_common::polarity::Polarity::Neutral,
                                                     optional: false,
-                                                }))),
+                                                })),
                                             );
                                         })
                                     }

@@ -1095,13 +1095,13 @@ mod tests {
         mk_private_method_eval_hint_test(
             "() => undefined",
             false,
-            Some(Property::new(PropertyInner::Field(Box::new(FieldData {
+            Some(Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 polarity: Polarity::Neutral,
                 optional: false,
-            })))),
+            }))),
             None,
             None,
             None,
@@ -1114,13 +1114,13 @@ mod tests {
             "() => undefined",
             true,
             None,
-            Some(Property::new(PropertyInner::Field(Box::new(FieldData {
+            Some(Property::new(PropertyInner::Field(FieldData {
                 preferred_def_locs: None,
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 polarity: Polarity::Neutral,
                 optional: false,
-            })))),
+            }))),
             None,
             None,
         );

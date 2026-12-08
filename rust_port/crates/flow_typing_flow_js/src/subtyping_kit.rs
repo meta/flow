@@ -1898,13 +1898,11 @@ impl PropsToIndexerContext<'_> {
                 Arc::new(use_op.dupe()),
             );
             let lp_type = match lp.deref() {
-                PropertyInner::Field(
-                    deref!(FieldData {
-                        type_: lt,
-                        polarity,
-                        ..
-                    }),
-                ) => PropertyType::OrdinaryField {
+                PropertyInner::Field(FieldData {
+                    type_: lt,
+                    polarity,
+                    ..
+                }) => PropertyType::OrdinaryField {
                     type_: lt.dupe(),
                     polarity: *polarity,
                     optional: false,
@@ -2902,13 +2900,11 @@ fn flow_obj_to_obj<'cx>(
                         && property::is_optional(up) => {}
                 (None, _) if !ldicts.is_empty() && !flow_js_utils::is_dictionary_exempt(name) => {
                     let up_for_idx = match up.deref() {
-                        PropertyInner::Field(
-                            deref!(FieldData {
-                                type_: ut,
-                                polarity,
-                                ..
-                            }),
-                        ) => PropertyType::OrdinaryField {
+                        PropertyInner::Field(FieldData {
+                            type_: ut,
+                            polarity,
+                            ..
+                        }) => PropertyType::OrdinaryField {
                             type_: ut.dupe(),
                             polarity: *polarity,
                             optional: false,

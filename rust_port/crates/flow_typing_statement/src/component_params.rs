@@ -134,13 +134,13 @@ pub fn config<'a, C: Config>(
             }
             (
                 flow_common::reason::Name::new(key),
-                Property::new(PropertyInner::Field(Box::new(FieldData {
+                Property::new(PropertyInner::Field(FieldData {
                     preferred_def_locs: None,
                     key_loc: Some(key_loc),
                     type_: t,
                     polarity: Polarity::Positive,
                     optional,
-                }))),
+                })),
             )
         })
         .collect();

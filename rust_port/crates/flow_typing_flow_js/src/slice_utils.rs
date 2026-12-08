@@ -300,13 +300,13 @@ pub fn mk_slice_prop(
             optional,
         })
     } else {
-        Property::new(PropertyInner::Field(Box::new(FieldData {
+        Property::new(PropertyInner::Field(FieldData {
             preferred_def_locs: None,
             key_loc,
             type_,
             polarity,
             optional,
-        })))
+        }))
     }
 }
 
@@ -1926,11 +1926,11 @@ pub fn object_update_optionality<'cx>(
                         if fd.polarity == polarity && fd.optional == optional {
                             p.dupe()
                         } else {
-                            Property::new(PropertyInner::Field(Box::new(FieldData {
+                            Property::new(PropertyInner::Field(FieldData {
                                 polarity,
                                 optional,
-                                ..(**fd).clone()
-                            })))
+                                ..fd.dupe()
+                            }))
                         }
                     }
                     _ => p.dupe(),
@@ -3865,35 +3865,31 @@ pub fn merge_field(
         Some(existing_prop) => {
             match (existing_prop.deref(), incoming.deref()) {
                 (
-                    PropertyInner::Field(
-                        deref!(FieldData {
-                            preferred_def_locs: pl1,
-                            key_loc: kl1,
-                            type_: t1,
-                            polarity: p1,
-                            optional: opt1,
-                        }),
-                    ),
-                    PropertyInner::Field(
-                        deref!(FieldData {
-                            preferred_def_locs: _,
-                            key_loc: _,
-                            type_: t2,
-                            polarity: p2,
-                            optional: opt2,
-                        }),
-                    ),
+                    PropertyInner::Field(FieldData {
+                        preferred_def_locs: pl1,
+                        key_loc: kl1,
+                        type_: t1,
+                        polarity: p1,
+                        optional: opt1,
+                    }),
+                    PropertyInner::Field(FieldData {
+                        preferred_def_locs: _,
+                        key_loc: _,
+                        type_: t2,
+                        polarity: p2,
+                        optional: opt2,
+                    }),
                 ) => {
                     let merged_type =
                         type_util::union_of_ts(reason.dupe(), vec![t1.dupe(), t2.dupe()], None);
                     let merged_polarity = mapped_type_meet_polarity(*p1, *p2);
-                    Some(Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: pl1.clone(),
-                        key_loc: kl1.clone(),
+                    Some(Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: pl1.dupe(),
+                        key_loc: kl1.dupe(),
                         type_: merged_type,
                         polarity: merged_polarity,
                         optional: *opt1 || *opt2,
-                    }))))
+                    })))
                 }
                 _ => {
                     /* map_object only ever produces Field props (line below). Other prop kinds shouldn't appear. */
@@ -3985,17 +3981,17 @@ pub fn map_object<'cx>(
             mk_variance(variance, prop_polarity)
         };
         let (type_, optional) = mk_prop_type(cx, key_t, prop_optional)?;
-        let field = Property::new(PropertyInner::Field(Box::new(FieldData {
+        let field = Property::new(PropertyInner::Field(FieldData {
             preferred_def_locs: None,
             key_loc: Some(key_loc.dupe()),
             type_,
             polarity,
             optional,
-        })));
+        }));
         Ok((key_loc, field))
     };
     let any_field = || -> Property {
-        Property::new(PropertyInner::Field(Box::new(FieldData {
+        Property::new(PropertyInner::Field(FieldData {
             preferred_def_locs: None,
             key_loc: None,
             type_: any_t::why(AnySource::AnyError(None), reason.dupe()),
@@ -4005,7 +4001,7 @@ pub fn map_object<'cx>(
                 Polarity::Neutral
             },
             optional: false,
-        })))
+        }))
     };
     let meet_polarity = mapped_type_meet_polarity;
     let (
@@ -4088,14 +4084,12 @@ pub fn map_object<'cx>(
                                 );
                             }
                             let (value_ts_for_indexer, field_polarity) = match field.deref() {
-                                PropertyInner::Field(
-                                    deref!(FieldData {
-                                        type_,
-                                        polarity,
-                                        optional,
-                                        ..
-                                    }),
-                                ) => (
+                                PropertyInner::Field(FieldData {
+                                    type_,
+                                    polarity,
+                                    optional,
+                                    ..
+                                }) => (
                                     vec![type_util::slot_value_t(type_, *optional)],
                                     Some(*polarity),
                                 ),

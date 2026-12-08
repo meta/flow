@@ -1099,13 +1099,13 @@ fn mk_module_type<'a>(
                     .map(|(name, (key_loc, type_))| {
                         (
                             Name::new(name.dupe()),
-                            Property::new(PropertyInner::Field(Box::new(FieldData {
+                            Property::new(PropertyInner::Field(FieldData {
                                 preferred_def_locs: None,
                                 key_loc: Some(key_loc.dupe()),
                                 polarity: Polarity::Positive,
                                 type_: type_.dupe(),
                                 optional: false,
-                            }))),
+                            })),
                         )
                     })
                     .collect();

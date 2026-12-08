@@ -260,15 +260,13 @@ pub(super) fn inst_structural_subtype<'cx>(
     let call_t = call_id.map(|id| cx.find_call(id));
     let read_only_if_lit = |p: &Property| -> Property {
         match p.deref() {
-            PropertyInner::Field(fd) if lit => {
-                Property::new(PropertyInner::Field(Box::new(FieldData {
-                    preferred_def_locs: fd.preferred_def_locs.clone(),
-                    key_loc: fd.key_loc.dupe(),
-                    type_: fd.type_.dupe(),
-                    polarity: Polarity::Positive,
-                    optional: fd.optional,
-                })))
-            }
+            PropertyInner::Field(fd) if lit => Property::new(PropertyInner::Field(FieldData {
+                preferred_def_locs: fd.preferred_def_locs.dupe(),
+                key_loc: fd.key_loc.dupe(),
+                type_: fd.type_.dupe(),
+                polarity: Polarity::Positive,
+                optional: fd.optional,
+            })),
             _ => p.dupe(),
         }
     };
@@ -555,13 +553,13 @@ pub(super) fn inst_structural_subtype<'cx>(
                                     use_op: use_op.dupe(),
                                     props: Rc::from([(
                                         propref,
-                                        Property::new(PropertyInner::Field(Box::new(FieldData {
-                                            preferred_def_locs: fd.preferred_def_locs.clone(),
+                                        Property::new(PropertyInner::Field(FieldData {
+                                            preferred_def_locs: fd.preferred_def_locs.dupe(),
                                             key_loc: fd.key_loc.dupe(),
                                             type_: fd.type_.dupe(),
                                             polarity,
                                             optional: true,
-                                        }))),
+                                        })),
                                     )]),
                                     strictness_kind,
                                     lower: lower.dupe(),

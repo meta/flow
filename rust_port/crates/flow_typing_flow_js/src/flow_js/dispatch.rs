@@ -9541,13 +9541,13 @@ fn __flow_impl<'cx>(
                 instance,
             } = derived;
             for dict in dicts.iter() {
-                let p = Property::new(PropertyInner::Field(Box::new(FieldData {
+                let p = Property::new(PropertyInner::Field(FieldData {
                     preferred_def_locs: None,
                     key_loc: None,
                     type_: dict.value.dupe(),
                     polarity: dict.dict_polarity,
                     optional: false,
-                })));
+                }));
                 check_super(
                     cx,
                     env,

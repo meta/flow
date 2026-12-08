@@ -896,13 +896,13 @@ impl<'cx> TypeMapper<'cx, LiteralMapCx> for ConvertLiteralTypeToConstMapper {
                 if fd.type_.ptr_eq(&type_prime) && fd.polarity == Polarity::Positive {
                     p.dupe()
                 } else {
-                    Property::new(PropertyInner::Field(Box::new(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.clone(),
+                    Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: fd.preferred_def_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: Polarity::Positive,
                         optional: fd.optional,
-                    })))
+                    }))
                 }
             }
             _ => p.dupe(),

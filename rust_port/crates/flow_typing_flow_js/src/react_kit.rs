@@ -698,13 +698,13 @@ pub fn get_config<'cx>(
                     vec![instance.dupe()],
                 )?;
                 // The property annotation ref?: Ref.
-                let ref_prop = Property::new(PropertyInner::Field(Box::new(FieldData {
+                let ref_prop = Property::new(PropertyInner::Field(FieldData {
                     preferred_def_locs: None,
                     key_loc: None,
                     type_: ref_setter,
                     polarity: Polarity::Neutral,
                     optional: true,
-                })));
+                }));
                 object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                     reason: reason_props.dupe(),
                     prop_map: [(Name::new("ref"), ref_prop)].into_iter().collect(),
@@ -1112,15 +1112,13 @@ pub(super) fn run_with_env<'cx>(
             let prop_name = Name::new("key");
             let propref = mk_named_prop(reason_key.dupe(), false, prop_name.dupe());
             let key_prop = flow_typing_type::type_::Property::new(
-                flow_typing_type::type_::PropertyInner::Field(Box::new(
-                    flow_typing_type::type_::FieldData {
-                        preferred_def_locs: None,
-                        key_loc: None,
-                        type_: key_t.dupe(),
-                        polarity: Polarity::Positive,
-                        optional: true,
-                    },
-                )),
+                flow_typing_type::type_::PropertyInner::Field(flow_typing_type::type_::FieldData {
+                    preferred_def_locs: None,
+                    key_loc: None,
+                    type_: key_t.dupe(),
+                    polarity: Polarity::Positive,
+                    optional: true,
+                }),
             );
             let action =
                 LookupAction::LookupPropsForSubtyping(Box::new(LookupPropsForSubtypingData {

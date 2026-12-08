@@ -2140,13 +2140,13 @@ pub fn prop_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             if fd.type_.ptr_eq(&type_prime) {
                 prop
             } else {
-                Property::new(PropertyInner::Field(Box::new(FieldData {
-                    preferred_def_locs: fd.preferred_def_locs.clone(),
+                Property::new(PropertyInner::Field(FieldData {
+                    preferred_def_locs: fd.preferred_def_locs.dupe(),
                     key_loc: fd.key_loc.clone(),
                     type_: type_prime,
                     polarity: fd.polarity,
                     optional: fd.optional,
-                })))
+                }))
             }
         }
         PropertyInner::Get { key_loc, type_ } => {
@@ -2177,7 +2177,7 @@ pub fn prop_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             if gs.get_type.ptr_eq(&get_type_prime) && gs.set_type.ptr_eq(&set_type_prime) {
                 prop
             } else {
-                Property::new(PropertyInner::GetSet(Box::new(GetSetData {
+                Property::new(PropertyInner::GetSet(std::rc::Rc::new(GetSetData {
                     get_key_loc: gs.get_key_loc.clone(),
                     get_type: get_type_prime,
                     set_key_loc: gs.set_key_loc.clone(),

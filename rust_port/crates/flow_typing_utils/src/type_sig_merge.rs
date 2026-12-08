@@ -626,12 +626,10 @@ fn add_record_constructor<'cx>(
                         .as_smol_str_opt()
                         .is_some_and(|s| defaulted_props.contains(s))
                     {
-                        type_::Property::new(type_::PropertyInner::Field(Box::new(
-                            type_::FieldData {
-                                optional: true,
-                                ..(**fd).clone()
-                            },
-                        )))
+                        type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                            optional: true,
+                            ..fd.dupe()
+                        }))
                     } else {
                         prop.dupe()
                     }
@@ -684,13 +682,13 @@ fn add_record_constructor<'cx>(
 fn add_name_field(reason: Reason, props: &mut BTreeMap<Name, type_::Property>) {
     let name_key = Name::new(FlowSmolStr::new("name"));
     props.entry(name_key).or_insert_with(|| {
-        type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+        type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
             preferred_def_locs: None,
             key_loc: None,
             type_: type_::str_module_t::why(reason),
             polarity: Polarity::Neutral,
             optional: false,
-        })))
+        }))
     });
 }
 
@@ -2240,7 +2238,7 @@ fn merge_accessor_pair(
                 type_: get_type,
             },
         ) => Some(type_::Property::new(type_::PropertyInner::GetSet(
-            Box::new(type_::GetSetData {
+            std::rc::Rc::new(type_::GetSetData {
                 get_key_loc: get_key_loc.dupe(),
                 get_type: get_type.dupe(),
                 set_key_loc: set_key_loc.dupe(),
@@ -2273,13 +2271,13 @@ fn name_symbol_field(prop: type_::Property, name: &FlowSmolStr) -> type_::Proper
                 from_annot: data.from_annot,
             })),
         ));
-        return type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
-            preferred_def_locs: fd.preferred_def_locs.clone(),
+        return type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+            preferred_def_locs: fd.preferred_def_locs.dupe(),
             key_loc: fd.key_loc.dupe(),
             type_,
             polarity: fd.polarity,
             optional: fd.optional,
-        })));
+        }));
     }
     prop
 }
@@ -4072,12 +4070,14 @@ fn merge_accessor<'cx>(
         Accessor::GetSet(deref!((gloc, gt, sloc, st))) => {
             let get_type = merge_impl(env, cx, file, gt, false, false);
             let set_type = merge_impl(env, cx, file, st, false, false);
-            type_::Property::new(type_::PropertyInner::GetSet(Box::new(type_::GetSetData {
-                get_key_loc: Some(gloc.dupe()),
-                get_type,
-                set_key_loc: Some(sloc.dupe()),
-                set_type,
-            })))
+            type_::Property::new(type_::PropertyInner::GetSet(std::rc::Rc::new(
+                type_::GetSetData {
+                    get_key_loc: Some(gloc.dupe()),
+                    get_type,
+                    set_key_loc: Some(sloc.dupe()),
+                    set_type,
+                },
+            )))
         }
     }
 }
@@ -4110,25 +4110,21 @@ fn merge_obj_value_prop<'cx>(
                     // If name matches and prop loc is the name as ref loc, it must be shorthand syntax like
                     // module.exports = { foo }.
                     if key == *value_name && id_loc == ref_loc {
-                        type_::Property::new(type_::PropertyInner::Field(Box::new(
-                            type_::FieldData {
-                                preferred_def_locs: Some(Vec1::new(def_loc)),
-                                key_loc: Some(id_loc),
-                                type_,
-                                polarity,
-                                optional: false,
-                            },
-                        )))
+                        type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                            preferred_def_locs: Some(Rc::new(Vec1::new(def_loc))),
+                            key_loc: Some(id_loc),
+                            type_,
+                            polarity,
+                            optional: false,
+                        }))
                     } else {
-                        type_::Property::new(type_::PropertyInner::Field(Box::new(
-                            type_::FieldData {
-                                preferred_def_locs: None,
-                                key_loc: Some(id_loc),
-                                type_,
-                                polarity,
-                                optional: false,
-                            },
-                        )))
+                        type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                            preferred_def_locs: None,
+                            key_loc: Some(id_loc),
+                            type_,
+                            polarity,
+                            optional: false,
+                        }))
                     }
                 },
                 ref_,
@@ -4142,13 +4138,13 @@ fn merge_obj_value_prop<'cx>(
             } else {
                 *polarity
             };
-            type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+            type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                 preferred_def_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity,
                 optional: false,
-            })))
+            }))
         }
         ObjValueProp::ObjValueAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         ObjValueProp::ObjValueMethod(deref!(ms)) => {
@@ -4201,13 +4197,13 @@ fn merge_class_prop<'cx>(
     match prop {
         ObjValueProp::ObjValueField(deref!((id_loc, t, polarity))) => {
             let (type_, optional) = merge_slot(env, cx, file, t);
-            type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+            type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                 preferred_def_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity: *polarity,
                 optional,
-            })))
+            }))
         }
         ObjValueProp::ObjValueAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         ObjValueProp::ObjValueMethod(deref!(ms)) => {
@@ -4252,13 +4248,13 @@ fn merge_obj_annot_prop<'cx>(
     match prop {
         ObjAnnotProp::ObjAnnotField(deref!((id_loc, t, polarity))) => {
             let (type_, optional) = merge_slot(env, cx, file, t);
-            type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+            type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                 preferred_def_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity: *polarity,
                 optional,
-            })))
+            }))
         }
         ObjAnnotProp::ObjAnnotAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         ObjAnnotProp::ObjAnnotMethod(
@@ -4316,13 +4312,13 @@ fn merge_interface_prop<'cx>(
     match prop {
         InterfaceProp::InterfaceField(deref!((id_loc, t, polarity))) => {
             let (t, optional) = merge_slot(env, cx, file, t);
-            type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+            type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                 preferred_def_locs: None,
                 key_loc: id_loc.dupe(),
                 type_: t,
                 polarity: *polarity,
                 optional,
-            })))
+            }))
         }
         InterfaceProp::InterfaceAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         InterfaceProp::InterfaceMethod(deref!(ms)) => {
@@ -5498,14 +5494,13 @@ fn merge_fun_statics<'cx, 'sig>(
         .into_iter()
         .map(|(key, id_loc, t, polarity)| {
             let t = merge_impl(env, cx, file, t, false, false);
-            let prop =
-                type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
-                    preferred_def_locs: None,
-                    key_loc: Some(id_loc.dupe()),
-                    type_: t,
-                    polarity,
-                    optional: false,
-                })));
+            let prop = type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                preferred_def_locs: None,
+                key_loc: Some(id_loc.dupe()),
+                type_: t,
+                polarity,
+                optional: false,
+            }));
             (Name::new(key.dupe()), prop)
         })
         .collect();
@@ -5713,13 +5708,13 @@ fn merge_component<'cx>(
                 let (t, optional) = merge_slot(env, cx, file, t);
                 (
                     Name::new(name.dupe()),
-                    type_::Property::new(type_::PropertyInner::Field(Box::new(type_::FieldData {
+                    type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
                         preferred_def_locs: None,
                         key_loc: Some(name_loc.dupe()),
                         type_: t,
                         polarity: Polarity::Positive,
                         optional,
-                    }))),
+                    })),
                 )
             })
             .collect();
