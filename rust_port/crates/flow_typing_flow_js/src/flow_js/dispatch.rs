@@ -788,29 +788,33 @@ pub(super) fn __flow<'cx>(
 ) -> Result<(), FlowJsException> {
     let mut tc = __flow_impl(cx, env, (l, u), trace)?;
     let mut env = env.dupe();
+    let mut catch_limit: Option<(Type, UseT<Cx>, Reason)> = None;
 
     // Process tail calls iteratively instead of recursing
     while let Some(tail_call) = tc {
-        let (tc_l, tc_u, tc_trace, catch_limit_reason) = match tail_call {
+        let (tc_l, tc_u, tc_trace) = match tail_call {
             TailCall::Flow(tc_env, l, u, reason) => {
                 env = tc_env;
-                (l, u, DepthTrace::unit_trace(), Some(reason))
+                catch_limit = Some((l.dupe(), u.dupe(), reason));
+                (l, u, DepthTrace::unit_trace())
             }
-            TailCall::RecFlow(l, u, t) => (l, u, t, None),
+            TailCall::RecFlow(l, u, t) => (l, u, t),
         };
         match __flow_impl(cx, &env, (&tc_l, &tc_u), tc_trace) {
             Ok(next) => tc = next,
-            Err(FlowJsException::LimitExceeded) if let Some(ru) = catch_limit_reason => {
+            Err(FlowJsException::LimitExceeded) if let Some((cl, cu, ru)) = catch_limit => {
                 // flow() handles LimitExceeded by recording an error and continuing
-                let rl = reason_of_t(&tc_l).dupe();
-                let reasons = match tc_u.deref() {
-                    UseT(_, _) => (ru, rl),
-                    _ => flow_js_utils::ordered_reasons(cx, (rl, ru)),
+                let rl = reason_of_t(&cl).dupe();
+                let use_op = use_op_of_use_t_for_recursion_limit(&cu);
+                let ru = use_op
+                    .as_ref()
+                    .and_then(flow_js_utils::primary_reason_of_use_op)
+                    .unwrap_or(ru);
+                let loc = match cu.deref() {
+                    UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
+                    _ => pick_recursion_limit_loc(cx, &rl, &ru),
                 };
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::ERecursionLimit(reasons.0.loc().dupe()),
-                );
+                add_recursion_limit_error(cx, &env, loc, use_op)?;
                 break;
             }
             Err(e) => return Err(e),

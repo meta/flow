@@ -1,0 +1,140 @@
+Error ---------------------------------------------------------------------------------------------------- test.js:11:26
+
+Cannot assign `deepA` to `assignErr` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   11| const assignErr: DeepB = deepA;
+                                ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:15:37
+
+Cannot assign `deepA` to `assignUnsuppressable` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   15| const assignUnsuppressable: DeepB = deepA;
+                                           ^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:21:1
+
+Cannot call `takeDeepB` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   21| takeDeepB(deepA);
+       ^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:24:1
+
+Cannot cast `deepA` to `DeepB` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   24| deepA as DeepB;
+       ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:27:32
+
+Cannot assign `deepArrA` to `unifyErr` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   27| const unifyErr: Array<DeepB> = deepArrA;
+                                      ^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:32:35
+
+Cannot spread object literal because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   32| const spreadErr = {...s, ...s, ...s};
+                                         ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:35:22
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   35| type TypeSpreadErr = {...S, ...S, ...S};
+                            ^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:38:48
+
+Cannot assign `deepUnionA` to `unionErr` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   38| const unionErr: DeepB | {readonly b: number} = deepUnionA;
+                                                      ^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:41:1
+
+Cannot call `overloadedDeepB` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   41| overloadedDeepB(deepA);
+       ^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:44:1
+
+All branches are incompatible: [incompatible-use]
+ - Either cannot call `overloadedDeepB` with `deepA` bound to `x` because `A12` [1] is incompatible with `number` [2].
+ - Or cannot call `overloadedDeepB` because the recursion limit was exceeded.
+    - Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType`
+      to bypass the check.
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:44:1
+   44| overloadedDeepB?.(deepA);
+       ^^^^^^^^^^^^^^^
+
+References:
+   types.js:36:29
+   36| export declare const deepA: DeepA;
+                                   ^^^^^ [1]
+   types.js:35:8
+   35|   ((x: number) => void);
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:61:41
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   61| type CrossFileEvalErr = CrossFileMapped<{...S, ...S, ...S}>;
+                                               ^^^^^^^^^^^^^^^^^^
+
+
+Warning --------------------------------------------------------------------------------------------------- test.js:14:1
+
+Unused suppression comment. [InferError]
+
+   14| // $FlowFixMe[incompatible-type]
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 11 errors and 1 warning

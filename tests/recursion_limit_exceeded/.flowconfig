@@ -1,0 +1,4 @@
+[options]
+all=true
+include_warnings=true
+recursion_limit=20

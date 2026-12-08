@@ -4588,6 +4588,13 @@ where
                 text("You can explicitly cast your enum value to its representation type using "),
                 code("<expr>.valueOf()"),
             ]),
+            ExplanationRecursionLimitExceeded => friendly::Message(vec![
+                text(
+                    "Consider simplifying the types involved, adding explicit type annotations, or casting with ",
+                ),
+                code("as any as TargetType"),
+                text(" to bypass the check"),
+            ]),
             ExplanationArrayInvariantTyping => friendly::Message(vec![
                 text("Arrays are invariantly typed. See "),
                 text(
@@ -9084,8 +9091,15 @@ where
             MessageReadonlyArraysCannotBeWrittenTo => {
                 friendly::Message(vec![text("read-only arrays cannot be written to")])
             }
-            MessageRecursionLimitExceeded => {
-                friendly::Message(vec![text("*** Recursion limit exceeded ***")])
+            MessageRecursionLimitExceeded => friendly::Message(vec![
+                text(
+                    "The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting with ",
+                ),
+                code("as any as TargetType"),
+                text(" to bypass the check."),
+            ]),
+            MessageRecursionLimitExceededWithUseOp => {
+                friendly::Message(vec![text("the recursion limit was exceeded")])
             }
             MessageRedeclareComponentProp(deref!(MessageRedeclareComponentPropData {
                 duplicates,

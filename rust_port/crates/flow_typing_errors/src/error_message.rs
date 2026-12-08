@@ -1466,6 +1466,22 @@ pub struct EPropNotReadableData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     serde::Serialize,
     serde::Deserialize
 )]
+pub struct ERecursionLimitWithUseOpData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub loc: L,
+    pub use_op: VirtualUseOp<L>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize
+)]
 pub struct EPropNotWritableData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub prop_loc: L,
     pub prop_name: Option<Name>,
@@ -3764,6 +3780,8 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     ERecursionLimit(L),
 
+    ERecursionLimitWithUseOp(Box<ERecursionLimitWithUseOpData<L>>),
+
     EUninitializedInstanceProperty(L, PropertyAssignmentKind),
 
     /// A class field's name (with `#` if private), from the definite assignment check.
@@ -4460,6 +4478,9 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
 ) -> Explanation<M> {
     match explanation {
         Explanation::ExplanationAbstractEnumCasting => Explanation::ExplanationAbstractEnumCasting,
+        Explanation::ExplanationRecursionLimitExceeded => {
+            Explanation::ExplanationRecursionLimitExceeded
+        }
         Explanation::ExplanationArrayInvariantTyping => {
             Explanation::ExplanationArrayInvariantTyping
         }
@@ -5786,6 +5807,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
 
             ERecursionLimit(loc) => ERecursionLimit(f(loc)),
+
+            ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { loc, use_op })) => {
+                ERecursionLimitWithUseOp(Box::new(ERecursionLimitWithUseOpData {
+                    loc: f(loc),
+                    use_op: map_use_op(use_op),
+                }))
+            }
 
             EUninitializedInstanceProperty(loc, e) => EUninitializedInstanceProperty(f(loc), e),
 
@@ -9306,6 +9334,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 mixed,
             })),
 
+            ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { loc, use_op })) => {
+                ERecursionLimitWithUseOp(Box::new(ERecursionLimitWithUseOpData {
+                    loc,
+                    use_op: map_use_op(f, use_op),
+                }))
+            }
+
             ERecursiveDefinition(
                 deref!(ERecursiveDefinitionData {
                     definition,
@@ -9439,6 +9474,9 @@ where
         ) => util(use_op),
         ErrorMessage::EImplicitInstantiationUnderconstrainedError(
             deref!(EImplicitInstantiationUnderconstrainedErrorData { use_op, .. }),
+        ) => util(use_op),
+        ErrorMessage::ERecursionLimitWithUseOp(
+            deref!(ERecursionLimitWithUseOpData { use_op, .. }),
         ) => util(use_op),
         _ => nope,
     }
@@ -9994,7 +10032,8 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::ETypeGuardImpliesMismatch { .. }
             | Self::ETypeParamConstIncompatibility(
                 deref!(ETypeParamConstIncompatibilityData { .. }),
-            ) => None,
+            )
+            | Self::ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { .. })) => None,
         }
     }
 
@@ -10060,7 +10099,9 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
 
             // Other error kinds
             ErrorMessage::EInternal(deref!((_, _))) => InternalError,
-            ErrorMessage::ERecursionLimit(_) => RecursionLimitError,
+            ErrorMessage::ERecursionLimit(_) | ErrorMessage::ERecursionLimitWithUseOp(_) => {
+                RecursionLimitError
+            }
             ErrorMessage::EDuplicateModuleProvider(deref!(EDuplicateModuleProviderData { .. })) => {
                 DuplicateProviderError
             }
@@ -10864,6 +10905,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EUseArrayLiteral(_) => Normal(Message::MessageShouldUseArrayLiteral),
 
             ErrorMessage::ERecursionLimit(_) => Normal(Message::MessageRecursionLimitExceeded),
+
+            ErrorMessage::ERecursionLimitWithUseOp(
+                deref!(ERecursionLimitWithUseOpData { loc, use_op }),
+            ) => UseOp(Box::new(UseOpData {
+                loc,
+                message: Message::MessageRecursionLimitExceededWithUseOp,
+                use_op,
+                explanation: Some(Explanation::ExplanationRecursionLimitExceeded),
+            })),
 
             ErrorMessage::EEnumError(EnumErrorKind::EnumsNotEnabled(_)) => {
                 Normal(Message::MessageEnumsNotEnabled)
@@ -14030,7 +14080,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 Some(IncompatibleVariance)
             }
             ErrorMessage::EReactRefInRender { .. } => Some(ReactRuleRef),
-            ErrorMessage::ERecursionLimit(_) => None,
+            ErrorMessage::ERecursionLimit(_) | ErrorMessage::ERecursionLimitWithUseOp(_) => None,
             ErrorMessage::EROArrayWrite(_, use_op) => {
                 Self::react_rule_of_use_op(&Some(use_op.dupe()), CannotWrite)
             }

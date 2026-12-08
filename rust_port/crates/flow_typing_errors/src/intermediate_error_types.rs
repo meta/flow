@@ -1156,6 +1156,7 @@ pub enum Explanation<L: Dupe> {
     ExplanationStringCasingMustBeCanonical {
         kind_name: FlowSmolStr,
     },
+    ExplanationRecursionLimitExceeded,
 }
 
 #[derive(
@@ -2674,6 +2675,7 @@ pub enum Message<L: Dupe> {
 
     MessageReadonlyArraysCannotBeWrittenTo,
     MessageRecursionLimitExceeded,
+    MessageRecursionLimitExceededWithUseOp,
 
     MessageRedeclareComponentProp(Box<MessageRedeclareComponentPropData<L>>),
 

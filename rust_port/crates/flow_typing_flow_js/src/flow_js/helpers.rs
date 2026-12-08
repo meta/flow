@@ -16,6 +16,7 @@ use flow_common::reason::Name;
 use flow_common_utils::option_utils;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
+use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
 use flow_typing_errors::error_message::ETooFewTypeArgsData;
 use flow_typing_errors::error_message::ETooManyTypeArgsData;
 use flow_typing_errors::intermediate_error_types::NamedReferenceData;
@@ -23,36 +24,65 @@ use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::AssertionFunctionConsistencyData;
+use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainMData;
+use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
+use flow_typing_type::type_::ClassMethodDefinitionData;
+use flow_typing_type::type_::ClassOwnProtoCheckData;
+use flow_typing_type::type_::CoercionData;
+use flow_typing_type::type_::ComponentRestParamCompatibilityData;
 use flow_typing_type::type_::ConcretizeTData;
+use flow_typing_type::type_::ConformToCommonInterfaceData;
 use flow_typing_type::type_::DerivedReference;
+use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::EvalTypeDestructorTData;
+use flow_typing_type::type_::FunCallData;
+use flow_typing_type::type_::FunCallMethodData;
+use flow_typing_type::type_::FunImplicitReturnData;
+use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::HasOwnPropTData;
+use flow_typing_type::type_::IndexedTypeAccessData;
+use flow_typing_type::type_::InitFieldData;
+use flow_typing_type::type_::JSXCreateElementData;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MatchArgIntersections;
+use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::PlaceholderTData;
+use flow_typing_type::type_::PositiveTypeGuardConsistencyData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyCompatibilityData;
+use flow_typing_type::type_::PropertyOpData;
+use flow_typing_type::type_::ReactCreateElementCallData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
+use flow_typing_type::type_::RecordCreateData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
+use flow_typing_type::type_::SetPropertyData;
 use flow_typing_type::type_::SpecializeTData;
+use flow_typing_type::type_::SwitchRefinementCheckData;
 use flow_typing_type::type_::TypeAppTData;
+use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeArgCompatibilityData;
+use flow_typing_type::type_::TypeGuardIncompatibilityData;
 use flow_typing_type::type_::TypeStrictnessKind;
+use flow_typing_type::type_::TypeofApplicationData;
+use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
+use flow_typing_type::type_::ValueTypeReferenceData;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::symbol_t;
@@ -2795,6 +2825,336 @@ pub(super) fn flow_opt_t<'cx>(
     )
 }
 
+enum RecursionLimitUseOpPlacement {
+    Keep,
+    LocOnly(ALoc),
+    Drop,
+}
+
+fn value_ref_loc(value: &ValueReference<ALoc>) -> &ALoc {
+    match value {
+        ValueReference::Expression(expression) => &expression.loc,
+        ValueReference::Reason(reason) => reason.loc(),
+        ValueReference::Type(type_ref) => &type_ref.loc,
+    }
+}
+
+fn strip_frames_for_recursion_limit(use_op: &UseOp) -> Option<UseOp> {
+    let mut cur = use_op;
+    loop {
+        match cur.deref() {
+            VirtualUseOpInner::Frame(frame, inner)
+                if matches!(
+                    frame,
+                    VirtualFrameUseOp::FunParam(deref!(FunParamData { n, .. })) if *n >= 1
+                ) && matches!(
+                    inner.deref(),
+                    VirtualUseOpInner::Op(
+                        VirtualRootUseOp::FunCall(..) | VirtualRootUseOp::FunCallMethod(..)
+                    )
+                ) =>
+            {
+                return Some(cur.dupe());
+            }
+            VirtualUseOpInner::Frame(_, inner) => {
+                cur = inner;
+            }
+            VirtualUseOpInner::Op(root) => match root {
+                VirtualRootUseOp::UnknownUse => return None,
+                VirtualRootUseOp::Speculation(inner) => {
+                    cur = inner;
+                }
+                _ => return Some(cur.dupe()),
+            },
+        }
+    }
+}
+
+/// Checks that every location `unwrap_use_ops` can report for `use_op` belongs to
+/// `cx.file()`. Cross-file `EvalT` destructors and locationless roots are dropped so
+/// they cannot misplace errors, drop errors in `[declarations]`, or panic with
+/// `NoSource`. Roots whose messages/explanations assume a type incompatibility are
+/// reduced to their location in `cx.file()`.
+fn recursion_limit_use_op_placement(
+    cx: &Context<'_>,
+    use_op: &UseOp,
+) -> RecursionLimitUseOpPlacement {
+    let in_current_file = |loc: &ALoc| loc.source() == Some(cx.file());
+    let keep_if_current = |loc: &ALoc| {
+        if in_current_file(loc) {
+            RecursionLimitUseOpPlacement::Keep
+        } else {
+            RecursionLimitUseOpPlacement::Drop
+        }
+    };
+    let loc_only_if_current = |loc: &ALoc| {
+        if in_current_file(loc) {
+            RecursionLimitUseOpPlacement::LocOnly(loc.dupe())
+        } else {
+            RecursionLimitUseOpPlacement::Drop
+        }
+    };
+
+    match use_op.deref() {
+        VirtualUseOpInner::Frame(frame, inner) => match (frame, inner.deref()) {
+            (
+                VirtualFrameUseOp::FunParam(deref!(FunParamData { n, .. })),
+                VirtualUseOpInner::Op(root),
+            ) => match root {
+                VirtualRootUseOp::FunCall(deref!(FunCallData { op, fn_, args, .. })) => {
+                    let arg_loc = if (*n as usize) >= 1 && (*n as usize) <= args.len() {
+                        value_ref_loc(&args[(*n as usize) - 1])
+                    } else {
+                        op.loc()
+                    };
+                    if in_current_file(arg_loc)
+                        && in_current_file(op.loc())
+                        && in_current_file(value_ref_loc(fn_))
+                    {
+                        RecursionLimitUseOpPlacement::Keep
+                    } else {
+                        RecursionLimitUseOpPlacement::Drop
+                    }
+                }
+                VirtualRootUseOp::FunCallMethod(
+                    deref!(FunCallMethodData { op, prop, args, .. }),
+                ) => {
+                    let arg_loc = if (*n as usize) >= 1 && (*n as usize) <= args.len() {
+                        value_ref_loc(&args[(*n as usize) - 1])
+                    } else {
+                        op.loc()
+                    };
+                    if in_current_file(arg_loc)
+                        && in_current_file(op.loc())
+                        && in_current_file(prop.loc())
+                    {
+                        RecursionLimitUseOpPlacement::Keep
+                    } else {
+                        RecursionLimitUseOpPlacement::Drop
+                    }
+                }
+                _ => RecursionLimitUseOpPlacement::Drop,
+            },
+            _ => RecursionLimitUseOpPlacement::Drop,
+        },
+        VirtualUseOpInner::Op(root) => match root {
+            VirtualRootUseOp::UnknownUse | VirtualRootUseOp::Speculation(_) => {
+                RecursionLimitUseOpPlacement::Drop
+            }
+            VirtualRootUseOp::ObjectAddComputedProperty { op }
+            | VirtualRootUseOp::ObjectRest { op }
+            | VirtualRootUseOp::ObjectChain { op }
+            | VirtualRootUseOp::DeclareComponentRef { op } => keep_if_current(op.loc()),
+            VirtualRootUseOp::ObjectSpread { op }
+            | VirtualRootUseOp::FunReturnStatement { value: op }
+            | VirtualRootUseOp::GeneratorYield { value: op }
+            | VirtualRootUseOp::GetExport(op)
+            | VirtualRootUseOp::GetProperty(op)
+            | VirtualRootUseOp::ReactGetIntrinsic { literal: op } => {
+                keep_if_current(value_ref_loc(op))
+            }
+            VirtualRootUseOp::AssignVar { init, .. } => {
+                let init_loc = match init {
+                    AssignVarInit::Expression(expression) => &expression.loc,
+                    AssignVarInit::Reason(reason) => reason.loc(),
+                    AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, .. })) => loc,
+                };
+                keep_if_current(init_loc)
+            }
+            VirtualRootUseOp::DeleteVar { var } => keep_if_current(&var.loc),
+            VirtualRootUseOp::InitField(deref!(InitFieldData { op, .. })) => {
+                keep_if_current(op.loc())
+            }
+            VirtualRootUseOp::Cast { lower, .. } => keep_if_current(&lower.loc),
+            VirtualRootUseOp::ClassExtendsCheck(deref!(ClassExtendsCheckData { def_loc, .. }))
+            | VirtualRootUseOp::ClassMethodDefinition(
+                deref!(ClassMethodDefinitionData { def_loc, .. }),
+            ) => keep_if_current(def_loc),
+            VirtualRootUseOp::ClassImplementsCheck(
+                deref!(ClassImplementsCheckData { def, .. }),
+            ) => keep_if_current(def.loc()),
+            VirtualRootUseOp::ClassOwnProtoCheck(
+                deref!(ClassOwnProtoCheckData {
+                    own_loc,
+                    proto_loc,
+                    ..
+                }),
+            ) => match (own_loc, proto_loc) {
+                (Some(loc), _) | (None, Some(loc)) => keep_if_current(loc),
+                (None, None) => RecursionLimitUseOpPlacement::Drop,
+            },
+            VirtualRootUseOp::Coercion(deref!(CoercionData { from, .. })) => {
+                keep_if_current(&from.loc)
+            }
+            VirtualRootUseOp::ConformToCommonInterface(
+                deref!(ConformToCommonInterfaceData { self_sig_loc, .. }),
+            ) => loc_only_if_current(self_sig_loc),
+            VirtualRootUseOp::MergedDeclaration(
+                deref!(MergedDeclarationData { current_decl, .. }),
+            ) => loc_only_if_current(current_decl.loc()),
+            VirtualRootUseOp::FunCall(deref!(FunCallData { op, fn_, .. })) => {
+                if in_current_file(op.loc()) && in_current_file(value_ref_loc(fn_)) {
+                    RecursionLimitUseOpPlacement::Keep
+                } else {
+                    RecursionLimitUseOpPlacement::Drop
+                }
+            }
+            VirtualRootUseOp::FunCallMethod(deref!(FunCallMethodData { op, prop, .. })) => {
+                if in_current_file(op.loc()) && in_current_file(prop.loc()) {
+                    RecursionLimitUseOpPlacement::Keep
+                } else {
+                    RecursionLimitUseOpPlacement::Drop
+                }
+            }
+            VirtualRootUseOp::RenderTypeInstantiation { render_type } => {
+                keep_if_current(render_type.loc())
+            }
+            VirtualRootUseOp::FunImplicitReturn(deref!(FunImplicitReturnData { upper, .. })) => {
+                keep_if_current(upper.loc())
+            }
+            VirtualRootUseOp::IndexedTypeAccess(
+                deref!(IndexedTypeAccessData { index_loc, .. }),
+            ) => keep_if_current(index_loc),
+            VirtualRootUseOp::InferBoundCompatibilityCheck { bound, .. } => {
+                keep_if_current(bound.loc())
+            }
+            VirtualRootUseOp::JSXCreateElement(
+                deref!(JSXCreateElementData { op, component, .. }),
+            )
+            | VirtualRootUseOp::ReactCreateElementCall(
+                deref!(ReactCreateElementCallData { op, component, .. }),
+            ) => {
+                if in_current_file(op.loc()) && in_current_file(component.loc()) {
+                    RecursionLimitUseOpPlacement::Keep
+                } else {
+                    RecursionLimitUseOpPlacement::Drop
+                }
+            }
+            VirtualRootUseOp::RecordCreate(
+                deref!(RecordCreateData {
+                    op,
+                    constructor,
+                    ..
+                }),
+            ) => {
+                if in_current_file(op.loc()) && in_current_file(&constructor.loc) {
+                    RecursionLimitUseOpPlacement::Keep
+                } else {
+                    RecursionLimitUseOpPlacement::Drop
+                }
+            }
+            VirtualRootUseOp::TypeApplication { type_ } => {
+                let type_loc = match type_ {
+                    TypeApplicationTarget::Reason(reason) => reason.loc(),
+                    TypeApplicationTarget::Typeof(deref!(TypeofApplicationData { reason, .. })) => {
+                        reason.loc()
+                    }
+                };
+                keep_if_current(type_loc)
+            }
+            VirtualRootUseOp::MakeReadOnly { loc } => keep_if_current(loc.as_ref()),
+            VirtualRootUseOp::SetProperty(deref!(SetPropertyData { lhs, value, .. })) => {
+                if in_current_file(lhs.loc()) && in_current_file(&value.loc) {
+                    RecursionLimitUseOpPlacement::Keep
+                } else {
+                    RecursionLimitUseOpPlacement::Drop
+                }
+            }
+            VirtualRootUseOp::UpdateProperty(deref!(PropertyOpData { lhs, .. }))
+            | VirtualRootUseOp::DeleteProperty(deref!(PropertyOpData { lhs, .. })) => {
+                keep_if_current(lhs.loc())
+            }
+            VirtualRootUseOp::SwitchRefinementCheck(
+                deref!(SwitchRefinementCheckData { test, .. }),
+            ) => keep_if_current(test),
+            VirtualRootUseOp::EvalMappedType(
+                deref!(EvalMappedTypeData {
+                    mapped_type_loc,
+                    ..
+                }),
+            ) => keep_if_current(mapped_type_loc),
+            VirtualRootUseOp::TypeGuardIncompatibility(
+                deref!(TypeGuardIncompatibilityData { guard_type_loc, .. }),
+            ) => keep_if_current(guard_type_loc),
+            VirtualRootUseOp::ComponentRestParamCompatibility(
+                deref!(ComponentRestParamCompatibilityData { rest_param_loc, .. }),
+            ) => loc_only_if_current(rest_param_loc),
+            VirtualRootUseOp::PositiveTypeGuardConsistency(
+                deref!(PositiveTypeGuardConsistencyData {
+                    return_expression,
+                    ..
+                }),
+            ) => loc_only_if_current(&return_expression.loc),
+            VirtualRootUseOp::AssertionFunctionConsistency(
+                deref!(AssertionFunctionConsistencyData { exit_reason, .. }),
+            ) => loc_only_if_current(exit_reason.loc()),
+        },
+    }
+}
+
+pub(super) fn pick_recursion_limit_loc(cx: &Context<'_>, first: &Reason, second: &Reason) -> ALoc {
+    let (primary, fallback) = flow_js_utils::ordered_reasons(cx, (first.dupe(), second.dupe()));
+    if primary.loc().source().is_some() {
+        primary.loc().dupe()
+    } else {
+        fallback.loc().dupe()
+    }
+}
+
+pub(super) fn add_recursion_limit_error<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    loc: ALoc,
+    use_op: Option<UseOp>,
+) -> Result<(), FlowJsException> {
+    let msg = match use_op.and_then(|op| strip_frames_for_recursion_limit(&op)) {
+        Some(op) => match recursion_limit_use_op_placement(cx, &op) {
+            RecursionLimitUseOpPlacement::Keep => {
+                ErrorMessage::ERecursionLimitWithUseOp(Box::new(ERecursionLimitWithUseOpData {
+                    loc,
+                    use_op: op,
+                }))
+            }
+            RecursionLimitUseOpPlacement::LocOnly(override_loc) => {
+                ErrorMessage::ERecursionLimit(override_loc)
+            }
+            RecursionLimitUseOpPlacement::Drop => ErrorMessage::ERecursionLimit(loc),
+        },
+        None => ErrorMessage::ERecursionLimit(loc),
+    };
+    flow_js_utils::add_output_with_env(cx, env, msg)
+}
+
+pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
+    u: &UseT<CX>,
+) -> Option<UseOp> {
+    match u.deref() {
+        UseTInner::CallElemT(data) => Some(data.use_op.dupe()),
+        UseTInner::LookupT(data) => {
+            Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
+        }
+        UseTInner::EvalTypeDestructorT(data) => Some(data.destructor_use_op.dupe()),
+        UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
+        UseTInner::ToStringT { t_out, .. }
+        | UseTInner::GetKeysT { t_out, .. }
+        | UseTInner::GetKeysDictKeyT { t_out, .. }
+        | UseTInner::GetDictValuesT(_, t_out) => use_op_of_use_t_for_recursion_limit(t_out),
+        UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
+        UseTInner::ExitRendersT { u, .. } => use_op_of_use_t_for_recursion_limit(u),
+        UseTInner::SealGenericT(data) => match &data.cont {
+            Cont::Lower(use_op, _) => Some(use_op.dupe()),
+            Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
+            Cont::Collect(_) => None,
+        },
+        UseTInner::ThisSpecializeT(_, _, cont) => match cont.as_ref() {
+            Cont::Lower(use_op, _) => Some(use_op.dupe()),
+            Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
+            Cont::Collect(_) => None,
+        },
+        _ => type_util::use_op_of_use_t(u),
+    }
+}
+
 /// Externally visible function for subtyping.
 /// Calls internal entry point and traps runaway recursion.
 pub(super) fn flow<'cx>(
@@ -2806,8 +3166,10 @@ pub(super) fn flow<'cx>(
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             let rl = reason_of_t(lower).dupe();
-            let ru = match type_util::use_op_of_use_t(upper)
-                .and_then(|use_op| flow_js_utils::primary_reason_of_use_op(&use_op))
+            let use_op = use_op_of_use_t_for_recursion_limit(upper);
+            let ru = match use_op
+                .as_ref()
+                .and_then(flow_js_utils::primary_reason_of_use_op)
             {
                 Some(reason) => reason,
                 None => match upper.deref() {
@@ -2816,15 +3178,11 @@ pub(super) fn flow<'cx>(
                     _ => rl.dupe(),
                 },
             };
-            let reasons = match upper.deref() {
-                UseTInner::UseT(_, _) => (ru, rl),
-                _ => flow_js_utils::ordered_reasons(cx, (rl, ru)),
+            let loc = match upper.deref() {
+                UseTInner::UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
+                _ => pick_recursion_limit_loc(cx, &rl, &ru),
             };
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::ERecursionLimit(reasons.0.loc().dupe()),
-            )
+            add_recursion_limit_error(cx, env, loc, use_op)
         }
         Err(e) => Err(e),
     }
@@ -2910,18 +3268,20 @@ pub(super) fn unify<'cx>(
     t2: &Type,
 ) -> Result<(), FlowJsException> {
     let use_op = use_op.unwrap_or_else(unknown_use);
-    match unify_opt(cx, env, None, use_op, unify_cause, Some(true), t1, t2) {
+    match unify_opt(
+        cx,
+        env,
+        None,
+        use_op.dupe(),
+        unify_cause,
+        Some(true),
+        t1,
+        t2,
+    ) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
-            let reasons = flow_js_utils::ordered_reasons(
-                cx,
-                (reason_of_t(t1).dupe(), reason_of_t(t2).dupe()),
-            );
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::ERecursionLimit(reasons.0.loc().dupe()),
-            )
+            let loc = pick_recursion_limit_loc(cx, reason_of_t(t1), reason_of_t(t2));
+            add_recursion_limit_error(cx, env, loc, Some(use_op))
         }
         Err(e) => Err(e),
     }

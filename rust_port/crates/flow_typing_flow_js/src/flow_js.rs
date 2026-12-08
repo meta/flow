@@ -1861,7 +1861,7 @@ fn mk_type_destructor_with_env<'cx>(
         cx,
         env,
         DepthTrace::dummy_trace(),
-        use_op,
+        use_op.dupe(),
         reason,
         t,
         d,
@@ -1869,11 +1869,7 @@ fn mk_type_destructor_with_env<'cx>(
     ) {
         Ok(result) => Ok(result),
         Err(FlowJsException::LimitExceeded) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::ERecursionLimit(reason.loc().dupe()),
-            )?;
+            helpers::add_recursion_limit_error(cx, env, reason.loc().dupe(), Some(use_op))?;
             let result = any_t::why(AnySource::AnyError(None), reason.dupe());
             cx.add_evaluated(id, result.dupe());
             Ok(result)

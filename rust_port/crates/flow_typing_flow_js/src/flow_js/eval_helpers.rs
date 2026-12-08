@@ -187,11 +187,7 @@ pub(super) fn evaluate_type_destructor<'cx>(
     match evaluate_type_destructor_(cx, env, trace, use_op.dupe(), reason, t, d, tvar) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::ERecursionLimit(reason.loc().dupe()),
-            )?;
+            add_recursion_limit_error(cx, env, reason.loc().dupe(), Some(use_op))?;
             rec_flow_t(
                 cx,
                 env,

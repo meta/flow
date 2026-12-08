@@ -108,6 +108,7 @@ use flow_typing_errors::error_message::EPropsExtraAgainstExactObjectData;
 use flow_typing_errors::error_message::EPropsNotFoundInInvariantSubtypingData;
 use flow_typing_errors::error_message::EPropsNotFoundInSubtypingData;
 use flow_typing_errors::error_message::EReactIntrinsicOverlapData;
+use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
 use flow_typing_errors::error_message::ERecursiveDefinitionData;
 use flow_typing_errors::error_message::ESketchyNullLintData;
 use flow_typing_errors::error_message::ETSSyntaxData;
@@ -3158,6 +3159,13 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::ERecursionLimit(loc) => {
             format!("ERecursionLimit({})", string_of_aloc(None, loc))
         }
+        ErrorMessage::ERecursionLimitWithUseOp(
+            deref!(ERecursionLimitWithUseOpData { loc, use_op }),
+        ) => format!(
+            "ERecursionLimitWithUseOp({}, {})",
+            string_of_aloc(None, loc),
+            string_of_use_op(use_op)
+        ),
         ErrorMessage::EUninitializedInstanceProperty(loc, err) => {
             let err_str = match err {
                 PropertyAssignmentKind::PropertyNotDefinitelyInitialized => {
