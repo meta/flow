@@ -359,12 +359,9 @@ pub fn def_reason<T>(def: &Def<ALoc, T>) -> Reason {
         Def::Variable(_) | Def::Parameter(_) => {
             reason::mk_reason(RIdentifier(def.name().dupe()), def.id_loc())
         }
-        Def::DisabledEnumBinding(_) | Def::EnumBinding(_) => reason::mk_reason(
-            REnum {
-                name: Some(def.name().dupe()),
-            },
-            def.id_loc(),
-        ),
+        Def::DisabledEnumBinding(_) | Def::EnumBinding(_) => {
+            reason::mk_reason(RType(def.name().dupe()), def.id_loc())
+        }
         Def::NamespaceBinding(_) => reason::mk_reason(None, def.id_loc()),
     }
 }
@@ -2659,7 +2656,7 @@ fn merge_annot<'cx>(
             })
         }
         Annot::EnumValue(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(REnum { name: None }, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let representation_t = merge_impl(env, cx, file, t, false, false);
             Type::new(type_::TypeInner::DefT(
                 reason,
@@ -2669,7 +2666,7 @@ fn merge_annot<'cx>(
             ))
         }
         Annot::Enum(deref!((loc, t))) => {
-            let reason = reason::mk_annot_reason(REnum { name: None }, loc.dupe());
+            let reason = reason::mk_annot_reason(None, loc.dupe());
             let use_op = type_::UseOp::op(type_::RootUseOp::TypeApplication {
                 type_: type_::TypeApplicationTarget::Reason(reason.dupe()),
             });

@@ -14003,18 +14003,6 @@ pub fn apply_opt_use<CX: ContextFamily>(
 }
 
 pub fn mk_enum_type(reason: Reason, enum_info: Rc<EnumInfo>) -> Type {
-    let reason = reason.update_desc(|desc| {
-        desc.map(|desc| match &desc {
-            VirtualReasonDesc::REnum { name } => {
-                if let Some(name_str) = name {
-                    VirtualReasonDesc::RType(name_str.dupe())
-                } else {
-                    desc.clone()
-                }
-            }
-            _ => desc.clone(),
-        })
-    });
     Type::new(TypeInner::DefT(
         reason,
         DefT::new(DefTInner::EnumValueT(enum_info)),

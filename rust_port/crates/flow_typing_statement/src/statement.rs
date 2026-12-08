@@ -21358,12 +21358,7 @@ fn enum_declaration<'a>(
     } = *enum_decl;
     let name_loc = ident.loc.dupe();
     let name = &ident.name;
-    let reason = mk_reason(
-        VirtualReasonDesc::REnum {
-            name: Some(name.dupe()),
-        },
-        name_loc.dupe(),
-    );
+    let reason = mk_reason(VirtualReasonDesc::RType(name.dupe()), name_loc.dupe());
     let use_op = UseOp::op(type_::RootUseOp::AssignVar {
         var: Some(Box::new(type_::AssignVarTarget::Variable(mk_reason(
             VirtualReasonDesc::RIdentifier(name.dupe()),

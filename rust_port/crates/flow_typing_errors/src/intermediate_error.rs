@@ -1331,12 +1331,7 @@ where
 
                     let is_named_type = |desc: &VirtualReasonDesc<L>| -> bool {
                         use flow_common::reason::VirtualReasonDesc::*;
-                        matches!(
-                            desc,
-                            REnum { name: Some(_), .. }
-                                | RType(_)
-                                | RTypeAlias(deref!((_, Some(_), _)))
-                        )
+                        matches!(desc, RType(_) | RTypeAlias(deref!((_, Some(_), _))))
                     };
 
                     if upper.desc.as_ref().is_some_and(is_named_type) {

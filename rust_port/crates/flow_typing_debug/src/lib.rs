@@ -16,7 +16,6 @@ use flow_common::flow_symbol::dump_symbol;
 use flow_common::polarity::Polarity;
 use flow_common::reason;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::string_of_aloc;
 use flow_lint_settings::lint_settings::LintParseError;
 use flow_lint_settings::lints::PropertyAssignmentKind;
@@ -337,13 +336,10 @@ fn dump_error_type_reference(
 }
 
 fn dump_enum_reference(enum_: &EnumReferenceData<ALoc>) -> String {
-    format!(
-        "{} {:?}",
-        string_of_aloc(None, &enum_.loc),
-        VirtualReasonDesc::<ALoc>::REnum {
-            name: enum_.name.clone(),
-        }
-    )
+    match &enum_.name {
+        Some(name) => format!("{} enum `{name}`", string_of_aloc(None, &enum_.loc)),
+        None => format!("{} enum", string_of_aloc(None, &enum_.loc)),
+    }
 }
 
 fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc>) -> String {

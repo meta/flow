@@ -4893,12 +4893,7 @@ impl<'a> DefFinder<'a> {
 
         self.add_ordinary_binding(
             id_loc.dupe(),
-            mk_reason(
-                VirtualReasonDesc::REnum {
-                    name: Some(name.dupe()),
-                },
-                id_loc.dupe(),
-            ),
+            mk_reason(VirtualReasonDesc::RType(name.dupe()), id_loc.dupe()),
             Def::Enum {
                 loc: loc.dupe(),
                 name: name.dupe(),

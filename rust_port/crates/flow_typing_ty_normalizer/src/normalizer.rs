@@ -1252,9 +1252,6 @@ mod reason_utils {
         reason: &Reason,
     ) -> Result<Option<ALocSymbol>, Error> {
         match reason.desc(false) {
-            Some(ReasonDesc::REnum { name: Some(name) }) => {
-                Ok(Some(symbol_from_reason(env, reason, name.dupe())?))
-            }
             Some(ReasonDesc::RTypeAlias(deref!((name, Some(loc), _)))) => {
                 Ok(Some(symbol_from_loc(env, loc.dupe(), name.dupe())?))
             }

@@ -3106,10 +3106,7 @@ fn convert_inner<'a>(
                                 ),
                             );
                         }
-                        let reason = reason::mk_annot_reason(
-                            reason::VirtualReasonDesc::REnum { name: None },
-                            loc.dupe(),
-                        );
+                        let reason = reason::mk_annot_reason(None, loc.dupe());
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
@@ -3140,10 +3137,7 @@ fn convert_inner<'a>(
                                 ),
                             );
                         }
-                        let reason = reason::mk_annot_reason(
-                            reason::VirtualReasonDesc::REnum { name: None },
-                            loc.dupe(),
-                        );
+                        let reason = reason::mk_annot_reason(None, loc.dupe());
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;

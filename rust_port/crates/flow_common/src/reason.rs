@@ -259,7 +259,6 @@ impl fmt::Display for Name {
     serde::Deserialize
 )]
 pub enum VirtualReasonDesc<L: Dupe> {
-    REnum { name: Option<FlowSmolStr> },
     RType(FlowSmolStr),
     RTypeAlias(Arc<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Arc<(SubstName, L, L)>),
@@ -278,7 +277,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
 
         match self {
             // Simple variants with no locations - need to reconstruct for type conversion
-            REnum { name } => REnum { name: name.dupe() },
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
             RModule(u) => RModule(u.clone()),
@@ -881,12 +879,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
     use VirtualReasonDesc::*;
 
     match desc {
-        // Enums
-        REnum { name } => match name {
-            Some(n) => format!("enum `{}`", n),
-            None => "enum".to_string(),
-        },
-
         // Type aliases and params
         RType(x) => format!("`{}`", prettify_react_util(x.as_str())),
         RTypeAlias(deref!((x, _, _))) => format!("`{}`", prettify_react_util(x)),
