@@ -2674,7 +2674,6 @@ pub fn use_op_of_lookup_action(action: &flow_typing_type::type_::LookupAction) -
         | LookupAction::MatchProp(deref!(LookupActionMatchPropData { use_op, .. })) => {
             use_op.dupe()
         }
-        LookupAction::LookupPropForTvarPopulation { .. } => unknown_use(),
     }
 }
 
@@ -9351,9 +9350,6 @@ pub mod get_prop_t_kit {
     pub fn is_write_lookup_action(action: &LookupAction, up: Option<&Property>) -> bool {
         match action {
             LookupAction::WriteProp(_) => true,
-            LookupAction::LookupPropForTvarPopulation { polarity, .. } => {
-                matches!(polarity, Polarity::Negative)
-            }
             LookupAction::LookupPropsForSubtyping(_) => {
                 up.is_some_and(|p| matches!(property::polarity(p), Polarity::Negative))
             }

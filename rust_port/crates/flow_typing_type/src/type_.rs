@@ -6563,7 +6563,6 @@ pub struct LookupActionMatchPropData {
 pub enum LookupAction {
     ReadProp(Box<ReadPropData>),
     WriteProp(Box<WritePropData>),
-    LookupPropForTvarPopulation { polarity: Polarity, tout: Type },
     LookupPropsForSubtyping(Box<LookupPropsForSubtypingData>),
     SuperProp(Box<(UseOp, Property, TypeStrictnessKind, DerivedReference)>),
     MatchProp(Box<LookupActionMatchPropData>),

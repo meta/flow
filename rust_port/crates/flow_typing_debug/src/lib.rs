@@ -1040,13 +1040,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             type_::LookupAction::WriteProp(deref!(type_::WritePropData { tin, .. })) => {
                 format!("Write {}", kid(tvars, tin))
             }
-            type_::LookupAction::LookupPropForTvarPopulation { tout, polarity } => {
-                format!(
-                    "LookupPropForTvarPopulation ({:?}, {})",
-                    polarity,
-                    kid(tvars, tout)
-                )
-            }
             type_::LookupAction::LookupPropsForSubtyping(
                 deref!(type_::LookupPropsForSubtypingData { use_op, props, .. }),
             ) => {

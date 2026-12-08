@@ -227,24 +227,6 @@ pub(super) fn perform_lookup_action<'cx>(
     up: Option<&Property>,
 ) -> Result<(), FlowJsException> {
     match action {
-        LookupAction::LookupPropForTvarPopulation { tout, polarity } => {
-            subtyping_kit::rec_flow_p(
-                cx,
-                env,
-                Some(trace),
-                unknown_use(),
-                true,
-                PropPolarityMismatchObject::Type(l),
-                PropPolarityMismatchObject::Type(tout),
-                propref,
-                p,
-                &PropertyType::OrdinaryField {
-                    type_: tout.dupe(),
-                    polarity: *polarity,
-                    optional: false,
-                },
-            )?;
-        }
         LookupAction::LookupPropsForSubtyping(
             deref!(LookupPropsForSubtypingData {
                 use_op,

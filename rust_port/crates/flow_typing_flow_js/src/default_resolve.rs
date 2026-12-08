@@ -144,8 +144,7 @@ pub fn default_resolve_touts<C>(
                 Ok(())
             }
             LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => map_opt(prop_tout),
-            LookupAction::LookupPropForTvarPopulation { .. }
-            | LookupAction::LookupPropsForSubtyping(..)
+            LookupAction::LookupPropsForSubtyping(..)
             | LookupAction::SuperProp(..)
             | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
         }

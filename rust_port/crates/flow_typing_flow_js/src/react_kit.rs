@@ -56,6 +56,7 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactEffectType;
+use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
@@ -268,16 +269,15 @@ pub fn subtype_class_component_render<'cx>(
     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &render_t, upper_render)
 }
 
-// Lookup the defaultProps of a component and flow with upper depending
-// on the given polarity.
+// Lookup the defaultProps of a component and add them to `tout`.
 fn lookup_defaults<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    use_op: &UseOp,
     component: &Type,
     reason_op: &Reason,
-    upper: &Type,
-    pole: Polarity,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let name = Name::new("defaultProps");
     let reason_missing = type_util::reason_of_t(component).dupe().replace_desc(None);
@@ -285,15 +285,16 @@ fn lookup_defaults<'cx>(
     let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
         Some((
             flow_typing_type::type_::void::make(reason_missing),
-            LookupDefaultResult::Unify(upper.dupe()),
+            LookupDefaultResult::Collect(tout.dupe()),
         )),
         None,
     )));
     let propref = mk_named_prop(reason_prop, false, name);
-    let action = LookupAction::LookupPropForTvarPopulation {
-        tout: upper.dupe(),
-        polarity: pole,
-    };
+    let action = LookupAction::ReadProp(Box::new(ReadPropData {
+        use_op: use_op.dupe(),
+        obj_t: component.dupe(),
+        tout: tout.dupe(),
+    }));
     // Lookup the `defaultProps` property.
     FlowJs::rec_flow_with_env(
         cx,
@@ -323,6 +324,7 @@ fn get_defaults<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    use_op: &UseOp,
     component: &Type,
     reason_op: &Reason,
 ) -> Result<Option<Type>, FlowJsException> {
@@ -335,18 +337,11 @@ fn get_defaults<'cx>(
         // Everything else will not have default props we should diff out.
         return Ok(None);
     };
-    let tvar = flow_typing_tvar::mk(cx, reason_op.dupe());
-    lookup_defaults(
-        cx,
-        env,
-        trace,
-        component,
-        reason_op,
-        &tvar,
-        Polarity::Positive,
-    )?;
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &tvar);
-    Ok(Some(tvar))
+    let defaults =
+        tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, tout| {
+            lookup_defaults(cx, env, trace, use_op, component, reason_op, tout)
+        })?;
+    Ok(Some(defaults))
 }
 
 fn add_optional_ref_prop_to_props<'cx>(
@@ -888,7 +883,7 @@ pub(super) fn run_with_env<'cx>(
                 let props = props_of_component(cx, env, trace, &use_op, reason_op, l)?;
                 // For class components and function components we want to lookup the
                 // static default props property so that we may add it to our config input.
-                let defaults = get_defaults(cx, env, trace, l, reason_op)?;
+                let defaults = get_defaults(cx, env, trace, &use_op, l, reason_op)?;
                 (props.dupe(), defaults, props)
             };
         let ref_manipulation = object::react_config::RefManipulation::KeepRef;

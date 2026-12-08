@@ -459,20 +459,10 @@ References:
 
 Error ---------------------------------------------------------------------------------- default_props_write_only.js:7:2
 
-Property `defaultProps` is write-only in `{set defaultProps({p: number}): void, name: string, ...}` [1] but read-only in
-`K` element [2]. [incompatible-variance]
+Cannot create `K` element because property `defaultProps` is not readable. [cannot-read]
 
-   default_props_write_only.js:7:2
    7| <K />; // ERROR: `defaultProps` is write-only in the statics of `K`
        ^
-
-References:
-   default_props_write_only.js:3:7
-   3| class K extends React.Component<{p: number}> {
-            ^ [1]
-   default_props_write_only.js:7:1
-   7| <K />; // ERROR: `defaultProps` is write-only in the statics of `K`
-      ^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------------- hoc.js:9:8
