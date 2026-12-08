@@ -15,3 +15,11 @@ declare export enum F {
 
 F.N as F; // OK
 F.N as empty; // ERROR
+
+function useG(x: G): G {
+  return G.A; // OK: `declare enum` is hoisted like `enum`
+}
+
+declare enum G {
+  A,
+}

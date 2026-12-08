@@ -214,6 +214,7 @@ impl<Loc: Dupe> AstVisitor<'_, Loc> for HoisterBase<Loc> {
             | StatementInner::RecordDeclaration { .. }
             | StatementInner::DeclareExportDeclaration { .. }
             | StatementInner::DeclareVariable { .. }
+            | StatementInner::DeclareEnum { .. }
             | StatementInner::EnumDeclaration { .. }
             | StatementInner::ExportDefaultDeclaration { .. }
             | StatementInner::ExportNamedDeclaration { .. }
@@ -228,7 +229,6 @@ impl<Loc: Dupe> AstVisitor<'_, Loc> for HoisterBase<Loc> {
             | StatementInner::Break { .. }
             | StatementInner::Continue { .. }
             | StatementInner::Debugger { .. }
-            | StatementInner::DeclareEnum { .. }
             | StatementInner::DeclareInterface { .. }
             | StatementInner::DeclareModuleExports { .. }
             | StatementInner::DeclareNamespace { .. }

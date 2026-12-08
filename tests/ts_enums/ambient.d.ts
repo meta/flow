@@ -10,3 +10,11 @@ export enum F {
   A = 1,
   B, // computed in an ambient enum (no auto-numbered literal)
 }
+
+// A `declare enum` can be referenced before its declaration (tsc accepts it).
+export interface UsesG {
+  kind: G;
+}
+declare enum G {
+  A = 1,
+}
