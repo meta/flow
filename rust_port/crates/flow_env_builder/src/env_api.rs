@@ -179,16 +179,14 @@ impl<L: Dupe + Eq + Ord + Hash> DerefMut for EnvSet<L> {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct EnvMap<L: Dupe + Eq + Ord + Hash, V: Clone> {
-    inner: FlowRedBlackTreeMap<EnvKey<L>, V>,
+pub struct EnvMap<L: Dupe + Eq + Ord + Hash, V> {
+    inner: BTreeMap<EnvKey<L>, V>,
 }
 
-impl<L: Dupe + Eq + Ord + Hash, V: Clone> Dupe for EnvMap<L, V> {}
-
-impl<L: Dupe + Eq + Ord + Hash, V: Clone> EnvMap<L, V> {
+impl<L: Dupe + Eq + Ord + Hash, V> EnvMap<L, V> {
     pub fn empty() -> Self {
         Self {
-            inner: Default::default(),
+            inner: BTreeMap::new(),
         }
     }
 
@@ -210,34 +208,17 @@ impl<L: Dupe + Eq + Ord + Hash, V: Clone> EnvMap<L, V> {
             self.inner.insert(key, new_value);
         }
     }
-
-    pub fn entry(&mut self, key: EnvKey<L>) -> EnvMapEntry<'_, L, V> {
-        EnvMapEntry { map: self, key }
-    }
 }
 
-pub struct EnvMapEntry<'a, L: Dupe + Eq + Ord + Hash, V: Clone> {
-    map: &'a mut EnvMap<L, V>,
-    key: EnvKey<L>,
-}
-
-impl<L: Dupe + Eq + Ord + Hash, V: Clone> EnvMapEntry<'_, L, V> {
-    pub fn or_insert(self, default: V) {
-        if self.map.inner.get(&self.key).is_none() {
-            self.map.inner.insert(self.key, default);
-        }
-    }
-}
-
-impl<L: Dupe + Eq + Ord + Hash, V: Clone> Deref for EnvMap<L, V> {
-    type Target = FlowRedBlackTreeMap<EnvKey<L>, V>;
+impl<L: Dupe + Eq + Ord + Hash, V> Deref for EnvMap<L, V> {
+    type Target = BTreeMap<EnvKey<L>, V>;
 
     fn deref(&self) -> &Self::Target {
         &self.inner
     }
 }
 
-impl<L: Dupe + Eq + Ord + Hash, V: Clone> DerefMut for EnvMap<L, V> {
+impl<L: Dupe + Eq + Ord + Hash, V> DerefMut for EnvMap<L, V> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.inner
     }

@@ -893,7 +893,7 @@ struct EffectVisitorContext {
     rrid: Option<type_::nominal::Id>,
     type_map: Rc<ALocMap<Type>>,
     var_info: std::rc::Rc<flow_env_builder::env_api::EnvInfo<ALoc>>,
-    name_defs: flow_env_builder::name_def_types::EnvEntriesMap,
+    name_defs: Rc<flow_env_builder::name_def_types::EnvEntriesMap>,
 }
 
 struct EffectVisitor<'ev, 'b, 'cx, 'seen> {

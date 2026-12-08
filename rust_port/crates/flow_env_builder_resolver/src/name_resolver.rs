@@ -1338,7 +1338,8 @@ struct NameResolverState {
     /// invalidated.
     refinement_invalidation_info: FlowOrdMap<ALoc, RefinementInvalidation>,
     /// We also maintain a list of all write locations, for use in populating the env with types.
-    write_entries: EnvMap<ALoc, EnvEntry<ALoc>>,
+    /// Kept persistent so `with_env_state` snapshots stay O(1) across loops and `finally` blocks.
+    write_entries: FlowOrdMap<env_api::EnvKey<ALoc>, EnvEntry<ALoc>>,
     type_guard_consistency_maps: TypeGuardConsistencyMaps<ALoc>,
     assertion_consistency_maps: AssertionConsistencyMaps<ALoc>,
     curr_id: usize,
@@ -1444,6 +1445,7 @@ impl NameResolverState {
         thread_local! {
             static CACHED_VALUES: ReadEntryMap = FlowRedBlackTreeMap::new();
             static CACHED_REFI_INFO: FlowOrdMap<ALoc, RefinementInvalidation> = FlowOrdMap::new();
+            static CACHED_WRITE_ENTRIES: FlowOrdMap<env_api::EnvKey<ALoc>, EnvEntry<ALoc>> = FlowOrdMap::new();
             static CACHED_REFI_HEAP: FlowOrdMap<RefinementId, RefinementChain> = FlowOrdMap::new();
             static CACHED_PRED: FlowRedBlackTreeMap<ALoc, env_api::PredFuncInfo<ALoc>> = FlowRedBlackTreeMap::new();
             static CACHED_BINDINGS: FlowOrdMap<ALoc, FlowSmolStr> = FlowOrdMap::new();
@@ -1451,7 +1453,7 @@ impl NameResolverState {
         NameResolverState {
             values: CACHED_VALUES.with(|c| c.clone()),
             refinement_invalidation_info: CACHED_REFI_INFO.with(|c| c.clone()),
-            write_entries: EnvMap::empty(),
+            write_entries: CACHED_WRITE_ENTRIES.with(|c| c.clone()),
             type_guard_consistency_maps: TypeGuardConsistencyMaps::new(),
             assertion_consistency_maps: AssertionConsistencyMaps::new(),
             curr_id: 0,
@@ -2284,7 +2286,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     }
 
     fn take_write_entries(&mut self) -> EnvMap<ALoc, EnvEntry<ALoc>> {
-        std::mem::replace(&mut self.env_state.write_entries, EnvMap::empty())
+        let mut map = EnvMap::empty();
+        map.extend(std::mem::take(&mut self.env_state.write_entries));
+        map
     }
 
     fn refinement_invalidation_info(&self) -> FlowOrdMap<ALoc, RefinementInvalidation> {

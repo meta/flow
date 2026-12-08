@@ -90,7 +90,7 @@ pub struct LocEnv<CX: ContextFamily = ()> {
     pub hint_map: EnvMap<ALoc, LazyHintT<CX>>,
     pub var_info: Rc<EnvInfo<ALoc>>,
     pub pred_func_map: FlowOrdMap<ALoc, PredFuncLazy<CX>>,
-    pub name_defs: EnvEntriesMap,
+    pub name_defs: Rc<EnvEntriesMap>,
 }
 
 impl<CX: ContextFamily> Clone for LocEnv<CX> {
@@ -105,7 +105,7 @@ impl<CX: ContextFamily> Clone for LocEnv<CX> {
             hint_map: self.hint_map.clone(),
             var_info: self.var_info.clone(),
             pred_func_map: self.pred_func_map.clone(),
-            name_defs: self.name_defs.clone(),
+            name_defs: self.name_defs.dupe(),
         }
     }
 }
@@ -122,18 +122,9 @@ impl<CX: ContextFamily> LocEnv<CX> {
     pub fn update_reason(&mut self, def_loc_kind: DefLocType, loc: ALoc, reason: Reason) {
         let f = |_: Reason| reason.dupe();
         let key = EnvKey::new(def_loc_kind, loc);
-        match self.types.get(&key) {
-            Some(TypeEntry {
-                t,
-                state,
-                type_view,
-            }) => {
-                let new_entry = TypeEntry {
-                    t: mod_reason_of_t(&f, t),
-                    state: state.dupe(),
-                    type_view: type_view.clone(),
-                };
-                self.types.insert(key, new_entry);
+        match self.types.get_mut(&key) {
+            Some(entry) => {
+                entry.t = mod_reason_of_t(&f, &entry.t);
             }
             None => panic!("Cannot update reason on non-existent entry"),
         }
@@ -146,14 +137,9 @@ impl<CX: ContextFamily> LocEnv<CX> {
         state: flow_lazy::Lazy<CX, Type>,
     ) {
         let key = EnvKey::new(def_loc_kind, loc);
-        match self.types.get(&key) {
-            Some(TypeEntry { t, type_view, .. }) => {
-                let new_entry = TypeEntry {
-                    t: t.dupe(),
-                    state: Rc::new(state),
-                    type_view: type_view.clone(),
-                };
-                self.types.insert(key, new_entry);
+        match self.types.get_mut(&key) {
+            Some(entry) => {
+                entry.state = Rc::new(state);
             }
             None => panic!("Cannot update state on non-existent entry"),
         }
@@ -161,14 +147,9 @@ impl<CX: ContextFamily> LocEnv<CX> {
 
     pub fn set_type_view(&mut self, def_loc_kind: DefLocType, loc: ALoc, view: ParamTypeView<CX>) {
         let key = EnvKey::new(def_loc_kind, loc);
-        match self.types.get(&key) {
-            Some(TypeEntry { t, state, .. }) => {
-                let new_entry = TypeEntry {
-                    t: t.dupe(),
-                    state: state.dupe(),
-                    type_view: Some(view),
-                };
-                self.types.insert(key, new_entry);
+        match self.types.get_mut(&key) {
+            Some(entry) => {
+                entry.type_view = Some(view);
             }
             None => panic!("Cannot set the type view of a non-existent entry"),
         }
@@ -183,37 +164,31 @@ impl<CX: ContextFamily> LocEnv<CX> {
     }
 
     pub fn empty(scope_kind: ScopeKind) -> Self {
-        // Cache the non-generic fields in a thread_local to avoid expensive
-        // im::OrdMap pool allocations (Arc::new) on every empty() call.
-        // Fields that depend on CX cannot be cached (different type params)
-        // so they are constructed fresh.
+        // Cache the Rc/im-backed fields in a thread_local to avoid pool/Rc
+        // allocations on every empty() call.
         struct CachedFields {
-            tparams: EnvMap<ALoc, (SubstName, TypeParam, Type)>,
-            class_bindings: EnvMap<ALoc, ClassBinding>,
             class_stack: FlowVector<ALoc>,
             var_info: Rc<EnvInfo<ALoc>>,
-            name_defs: EnvEntriesMap,
+            name_defs: Rc<EnvEntriesMap>,
         }
         thread_local! {
             static CACHED: CachedFields = CachedFields {
-                tparams: EnvMap::empty(),
-                class_bindings: EnvMap::empty(),
                 class_stack: FlowVector::new(),
                 var_info: Rc::new(EnvInfo::empty()),
-                name_defs: EnvMap::empty(),
+                name_defs: Rc::new(EnvMap::empty()),
             };
         }
         CACHED.with(|cached| LocEnv {
             types: EnvMap::empty(),
-            tparams: cached.tparams.clone(),
-            class_bindings: cached.class_bindings.clone(),
+            tparams: EnvMap::empty(),
+            class_bindings: EnvMap::empty(),
             class_stack: cached.class_stack.clone(),
             scope_kind,
             ast_hint_map: HintMap::new(),
             hint_map: EnvMap::empty(),
-            var_info: cached.var_info.clone(),
+            var_info: cached.var_info.dupe(),
             pred_func_map: FlowOrdMap::new(),
-            name_defs: cached.name_defs.clone(),
+            name_defs: cached.name_defs.dupe(),
         })
     }
 
@@ -223,7 +198,7 @@ impl<CX: ContextFamily> LocEnv<CX> {
         hint_map: EnvMap<ALoc, LazyHintT<CX>>,
         var_info: Rc<EnvInfo<ALoc>>,
         pred_func_map: FlowOrdMap<ALoc, PredFuncLazy<CX>>,
-        name_defs: EnvEntriesMap,
+        name_defs: Rc<EnvEntriesMap>,
     ) -> Self {
         let mut env = Self::empty(scope_kind);
         env.ast_hint_map = ast_hint_map;

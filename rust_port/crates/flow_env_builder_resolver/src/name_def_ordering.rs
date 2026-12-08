@@ -259,7 +259,7 @@ where
     seen: ALocSet,
     acc: EnvMap<ALoc, Vec1<ALoc>>,
     // The dependencies earlier visitors of the same def found.
-    init: EnvMap<ALoc, Vec1<ALoc>>,
+    init_keys: std::collections::BTreeSet<EnvKey<ALoc>>,
     // The locations this visitor added dependencies for, the last one, and the ones it added
     // dependencies for again after adding some for another location.
     whys: ALocSet,
@@ -294,8 +294,8 @@ where
             declare_namespace_read_paths,
             refinement_of_id,
             seen: ALocSet::new(),
-            acc: init.dupe(),
-            init,
+            init_keys: init.keys().duped().collect(),
+            acc: init,
             whys: ALocSet::new(),
             last_why: None,
             repeated_whys: ALocSet::new(),
@@ -328,7 +328,7 @@ where
         if *locs.last() == why {
             return;
         }
-        if (self.repeated_whys.contains(&why) || self.init.contains_key(&t)) && locs.contains(&why)
+        if (self.repeated_whys.contains(&why) || self.init_keys.contains(&t)) && locs.contains(&why)
         {
             return;
         }

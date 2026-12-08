@@ -240,7 +240,7 @@ mod tests {
                 EnvMap::empty(),
                 Rc::new(info.to_env_info()),
                 FlowOrdMap::new(),
-                EnvMap::empty(),
+                Rc::new(EnvMap::empty()),
             );
             *cx.environment_mut() = env;
             flow_typing_utils::type_env::init_env(

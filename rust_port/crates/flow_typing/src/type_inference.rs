@@ -825,6 +825,7 @@ fn initialize_env_with_mode<'cx>(
             })
             .collect();
         let info = std::rc::Rc::new(info);
+        let name_def_graph = std::rc::Rc::new(name_def_graph);
         let env = LocEnv::with_info(
             ScopeKind::Global,
             ast_hint_map,
