@@ -187,33 +187,46 @@ pub fn ref_loc_of_t(t: &Type) -> &ALoc {
 // TODO make a type visitor
 pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
     use crate::type_::NamespaceType;
+    // Passing `reason.dupe()` keeps the Arc refcount >= 2 while `t` is alive, so `Arc::make_mut`
+    // inside `f` cannot mutate the same pointer in place and fool `ptr_eq`.
+    macro_rules! mod_r {
+        ($reason:expr) => {{
+            let new_r = f($reason.dupe());
+            if new_r.ptr_eq($reason) {
+                return t.dupe();
+            }
+            new_r
+        }};
+    }
     match t.deref() {
         TypeInner::OpenT(tvar) => Type::new(TypeInner::OpenT(crate::type_::Tvar::new(
-            f(tvar.reason().dupe()),
+            mod_r!(tvar.reason()),
             tvar.id(),
         ))),
-        TypeInner::AnnotT(reason, inner_t, use_desc) => Type::new(TypeInner::AnnotT(
-            f(reason.dupe()),
-            inner_t.dupe(),
-            *use_desc,
-        )),
-        TypeInner::DefT(reason, def) => Type::new(TypeInner::DefT(f(reason.dupe()), def.dupe())),
-        TypeInner::AnyT(reason, src) => Type::new(TypeInner::AnyT(f(reason.dupe()), *src)),
-        TypeInner::UnionT(reason, rep) => {
-            Type::new(TypeInner::UnionT(f(reason.dupe()), rep.dupe()))
+        TypeInner::AnnotT(reason, inner_t, use_desc) => {
+            Type::new(TypeInner::AnnotT(mod_r!(reason), inner_t.dupe(), *use_desc))
         }
+        TypeInner::DefT(reason, def) => Type::new(TypeInner::DefT(mod_r!(reason), def.dupe())),
+        TypeInner::AnyT(reason, src) => Type::new(TypeInner::AnyT(mod_r!(reason), *src)),
+        TypeInner::UnionT(reason, rep) => Type::new(TypeInner::UnionT(mod_r!(reason), rep.dupe())),
         TypeInner::IntersectionT(reason, rep) => {
-            Type::new(TypeInner::IntersectionT(f(reason.dupe()), rep.dupe()))
+            Type::new(TypeInner::IntersectionT(mod_r!(reason), rep.dupe()))
         }
         TypeInner::EvalT {
             type_,
             defer_use_t,
             id,
-        } => Type::new(TypeInner::EvalT {
-            type_: type_.dupe(),
-            defer_use_t: mod_reason_of_defer_use_t(&f, defer_use_t),
-            id: id.dupe(),
-        }),
+        } => {
+            let new_defer_use_t = mod_reason_of_defer_use_t(&f, defer_use_t);
+            if new_defer_use_t.1.ptr_eq(&defer_use_t.1) {
+                return t.dupe();
+            }
+            Type::new(TypeInner::EvalT {
+                type_: type_.dupe(),
+                defer_use_t: new_defer_use_t,
+                id: id.dupe(),
+            })
+        }
         TypeInner::GenericT(
             deref!(GenericTData {
                 reason,
@@ -223,7 +236,7 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 id,
             }),
         ) => Type::new(TypeInner::GenericT(Box::new(GenericTData {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             name: name.dupe(),
             bound: bound.dupe(),
             no_infer: *no_infer,
@@ -237,14 +250,14 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 reached,
             }),
         ) => Type::new(TypeInner::PlaceholderT(Box::new(PlaceholderTData {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             bound: bound.dupe(),
             id: *id,
             reached: *reached,
         }))),
-        TypeInner::FunProtoT(reason) => Type::new(TypeInner::FunProtoT(f(reason.dupe()))),
+        TypeInner::FunProtoT(reason) => Type::new(TypeInner::FunProtoT(mod_r!(reason))),
         TypeInner::KeysT(reason, inner_t) => {
-            Type::new(TypeInner::KeysT(f(reason.dupe()), inner_t.dupe()))
+            Type::new(TypeInner::KeysT(mod_r!(reason), inner_t.dupe()))
         }
         TypeInner::TemplateLiteralT {
             reason,
@@ -252,29 +265,35 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
             quasis,
             types,
         } => Type::new(TypeInner::TemplateLiteralT {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             from_annot: *from_annot,
             quasis: quasis.to_vec(),
             types: types.to_vec(),
         }),
         TypeInner::StringMappingT { reason, kind, arg } => Type::new(TypeInner::StringMappingT {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             kind: *kind,
             arg: arg.dupe(),
         }),
-        TypeInner::NamespaceT(ns) => Type::new(TypeInner::NamespaceT(Rc::new(NamespaceType {
-            namespace_symbol: ns.namespace_symbol.dupe(),
-            values_type: mod_reason_of_t(&f, &ns.values_type),
-            types_tmap: ns.types_tmap.dupe(),
-            type_only_values_tmap: ns.type_only_values_tmap.dupe(),
-        }))),
-        TypeInner::NullProtoT(reason) => Type::new(TypeInner::NullProtoT(f(reason.dupe()))),
-        TypeInner::ObjProtoT(reason) => Type::new(TypeInner::ObjProtoT(f(reason.dupe()))),
+        TypeInner::NamespaceT(ns) => {
+            let values_type = mod_reason_of_t(&f, &ns.values_type);
+            if values_type.ptr_eq(&ns.values_type) {
+                return t.dupe();
+            }
+            Type::new(TypeInner::NamespaceT(Rc::new(NamespaceType {
+                namespace_symbol: ns.namespace_symbol.dupe(),
+                values_type,
+                types_tmap: ns.types_tmap.dupe(),
+                type_only_values_tmap: ns.type_only_values_tmap.dupe(),
+            })))
+        }
+        TypeInner::NullProtoT(reason) => Type::new(TypeInner::NullProtoT(mod_r!(reason))),
+        TypeInner::ObjProtoT(reason) => Type::new(TypeInner::ObjProtoT(mod_r!(reason))),
         TypeInner::NominalT {
             reason,
             nominal_type,
         } => Type::new(TypeInner::NominalT {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             nominal_type: nominal_type.dupe(),
         }),
         TypeInner::ThisInstanceT(
@@ -285,7 +304,7 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 subst_name,
             }),
         ) => Type::new(TypeInner::ThisInstanceT(Box::new(ThisInstanceTData {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             instance: instance.dupe(),
             is_this: *is_this,
             subst_name: subst_name.dupe(),
@@ -298,7 +317,7 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 targs,
             }),
         ) => Type::new(TypeInner::ThisTypeAppT(Box::new(ThisTypeAppTData {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             this_t: this_t.dupe(),
             type_: type_.dupe(),
             targs: targs.dupe(),
@@ -314,7 +333,7 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 strictness_kind,
             }),
         ) => Type::new(TypeInner::TypeAppT(Box::new(TypeAppTData {
-            reason: f(reason.dupe()),
+            reason: mod_r!(reason),
             use_op: use_op.dupe(),
             type_: type_.dupe(),
             targs: targs.dupe(),
@@ -386,9 +405,15 @@ pub fn mod_reason_of_defer_use_t(
     f: &dyn Fn(Reason) -> Reason,
     defer_use_t: &TypeDestructorT,
 ) -> TypeDestructorT {
+    // Passing `defer_use_t.1.dupe()` keeps refcount >= 2 while `defer_use_t` is alive, so
+    // `Arc::make_mut` inside `f` cannot mutate the same pointer in place.
+    let new_r = f(defer_use_t.1.dupe());
+    if new_r.ptr_eq(&defer_use_t.1) {
+        return defer_use_t.dupe();
+    }
     TypeDestructorT::new(TypeDestructorTInner(
         defer_use_t.0.dupe(),
-        f(defer_use_t.1.dupe()),
+        new_r,
         defer_use_t.2.dupe(),
     ))
 }

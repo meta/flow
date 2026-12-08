@@ -2268,6 +2268,7 @@ fn reposition_inner<'cx>(
     use flow_typing_type::type_::NominalTypeInner;
     use flow_typing_type::type_::ReactElementOrigin;
     use flow_typing_type::type_::constraint::Constraints;
+    use flow_typing_type::type_::constraint::forcing_state::ForcingState;
     use flow_typing_type::type_::empty_t;
     use flow_typing_type::type_::nominal;
     use flow_typing_type::type_::open_tvar;
@@ -2333,64 +2334,34 @@ fn reposition_inner<'cx>(
                         Some(t) => Ok(t.dupe()),
                         None => {
                             let forced_t = cx.force_fully_resolved_tvar(&s);
-                            let t = {
-                                let lazy_thunk_cell: Rc<std::cell::OnceCell<Type>> =
-                                    Rc::new(std::cell::OnceCell::new());
-                                let lazy_t_val = flow_typing_tvar::mk_fully_resolved_lazy(
+                            // Placeholder is never forced during `recurse` (cycles only store `t`
+                            // via `seen`); overwritten before returning.
+                            let t =
+                                flow_typing_tvar::mk_fully_resolved(cx, reason, forced_t.dupe());
+                            let fresh_id = open_tvar(&t).id() as i32;
+                            seen.insert(id, t.dupe());
+                            let env = env.signature_tvar_env();
+                            let thunk_result = cx.run_in_signature_tvar_env(|cx| {
+                                recurse(
                                     cx,
-                                    reason.dupe(),
-                                    false,
-                                    {
-                                        let cell = lazy_thunk_cell.dupe();
-                                        move |_cx: &mut Context<'_>| {
-                                            Ok(cell
-                                                .get()
-                                                .expect(
-                                                    "lazy_thunk must be initialized before access",
-                                                )
-                                                .dupe())
-                                        }
-                                    },
-                                );
-                                seen.insert(id, lazy_t_val.dupe());
-                                let env = env.signature_tvar_env();
-                                let thunk_result = cx.run_in_signature_tvar_env(|cx| {
-                                    recurse(
-                                        cx,
-                                        &env,
-                                        trace,
-                                        desc,
-                                        react_element,
-                                        mod_reason,
-                                        seen,
-                                        &forced_t,
-                                    )
-                                });
-                                seen.remove(&id);
-                                let thunk_result = thunk_result?;
-                                lazy_thunk_cell
-                                    .set(thunk_result)
-                                    .expect("lazy_thunk_cell already set");
-                                // Queued for post-component forcing only now that it can be
-                                // forced: a solve inside the recursion above forces every
-                                // queued state.
-                                let lazy_id = open_tvar(&lazy_t_val).id() as i32;
-                                if let (_, Constraints::FullyResolved(state)) =
-                                    cx.find_constraints(lazy_id)
-                                {
-                                    cx.add_post_component_tvar_forcing_state(lazy_id, state);
-                                }
-                                lazy_t_val
-                            };
-                            match t.deref() {
-                                TypeInner::OpenT(repositioned_tvar) => {
-                                    cx.report_array_or_object_literal_declaration_reposition(
-                                        repositioned_tvar.id() as i32,
-                                        id,
-                                    );
-                                }
-                                _ => {}
-                            };
+                                    &env,
+                                    trace,
+                                    desc,
+                                    react_element,
+                                    mod_reason,
+                                    seen,
+                                    &forced_t,
+                                )
+                            });
+                            seen.remove(&id);
+                            let thunk_result = thunk_result?;
+                            cx.set_root_constraints(
+                                fresh_id,
+                                Constraints::FullyResolved(ForcingState::of_non_lazy_t(
+                                    thunk_result,
+                                )),
+                            );
+                            cx.report_array_or_object_literal_declaration_reposition(fresh_id, id);
                             Ok(t)
                         }
                     },

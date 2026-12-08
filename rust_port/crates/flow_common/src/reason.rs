@@ -542,6 +542,10 @@ impl<L: Dupe> VirtualReason<L> {
         self
     }
 
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Replace desc, keep loc, but clobber def_loc, annot_loc as in new reason
     pub fn update_desc_new<F>(mut self, f: F) -> VirtualReason<L>
     where

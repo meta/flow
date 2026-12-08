@@ -457,10 +457,7 @@ pub fn object_slice<'cx>(
     literal: ObjLiteral,
 ) -> object::Slice {
     let props_map = cx.find_props(id);
-    let props: properties::PropertiesMap = props_map
-        .iter()
-        .map(|(name, prop)| (name.dupe(), read_prop(r, flags, name, prop)))
-        .collect();
+    let props = props_map.ident_map_with_name(|name, prop| read_prop(r, flags, name, prop));
     let obj_kind = obj_type::map_dicts(
         |dict| DictType {
             dict_name: None,
