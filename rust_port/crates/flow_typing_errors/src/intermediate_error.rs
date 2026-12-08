@@ -4528,6 +4528,9 @@ where
         ExpressionReferenceKind::Property(Some(name)) => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string(&format!("property `{name}`")),
         ),
+        ExpressionReferenceKind::ReactElement(Some(name)) => friendly::MessageFeature::Inline(
+            friendly::message_inlines_of_string(&format!("`{name}` element")),
+        ),
         kind => text(&expression_description(kind)),
     };
 
@@ -5342,6 +5345,8 @@ where
             ExpressionReferenceKind::Void => "void".to_string(),
             ExpressionReferenceKind::Property(Some(name)) => format!("property `{name}`"),
             ExpressionReferenceKind::Property(None) => "computed property".to_string(),
+            ExpressionReferenceKind::ReactElement(Some(name)) => format!("`{name}` element"),
+            ExpressionReferenceKind::ReactElement(None) => "React element".to_string(),
             ExpressionReferenceKind::Expression => "expression".to_string(),
         }
     }

@@ -784,7 +784,10 @@ fn resolve_hint<'cx>(
                         let (jsx_props_t, _, _, _) =
                             check_expr_error_to_job_error(statement::jsx_mk_props(
                                 cx,
-                                jsx_reason_clone.dupe(),
+                                jsx_reason_clone.loc().dupe(),
+                                flow_typing_type::type_::ValueReference::Reason(
+                                    jsx_reason_clone.dupe(),
+                                ),
                                 &|_hint, cx, expr| {
                                     synthesize_expression_for_instantiation(cx, None, expr)
                                 },

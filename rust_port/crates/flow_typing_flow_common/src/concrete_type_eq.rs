@@ -11,6 +11,7 @@ use std::rc::Rc;
 use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
@@ -230,6 +231,16 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
                     && g1.name == g2.name
                     && g1.no_infer == g2.no_infer
                     && eq_with_env(cx, env, &g1.bound, &g2.bound)
+            }
+            (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2))
+                if let (
+                    DefTInner::ReactAbstractComponentT(c1),
+                    DefTInner::ReactAbstractComponentT(c2),
+                ) = (d1.deref(), d2.deref()) =>
+            {
+                c1.component_kind == c2.component_kind
+                    && eq_with_env(cx, env, &c1.config, &c2.config)
+                    && eq_with_env(cx, env, &c1.renders, &c2.renders)
             }
             // What a type destructor evaluates to depends only on the destructor and the type it
             // applies to, not on the use op or the reason it carries.

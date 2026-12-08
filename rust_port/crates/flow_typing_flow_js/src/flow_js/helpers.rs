@@ -2378,7 +2378,7 @@ fn reposition_inner<'cx>(
             TypeInner::AnnotT(r, inner_t, use_desc) => Ok(Type::new(TypeInner::AnnotT(
                 mod_reason(r.dupe()),
                 inner_t.dupe(),
-                matches!(desc, Some(Some(ReasonDesc::RReactElement { .. }))) || *use_desc,
+                *use_desc,
             ))),
             TypeInner::TypeAppT(
                 deref!(TypeAppTData {
@@ -2396,7 +2396,7 @@ fn reposition_inner<'cx>(
                 type_: type_.dupe(),
                 targs: targs.dupe(),
                 from_value: *from_value,
-                use_desc: matches!(desc, Some(Some(ReasonDesc::RReactElement { .. }))) || *use_desc,
+                use_desc: *use_desc,
                 strictness_kind: *strictness_kind,
             })))),
             TypeInner::NominalT {

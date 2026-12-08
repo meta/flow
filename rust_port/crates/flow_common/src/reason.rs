@@ -262,8 +262,6 @@ pub enum VirtualReasonDesc<L: Dupe> {
     RTypeAlias(Arc<(FlowSmolStr, Option<L>, Option<Arc<VirtualReasonDesc<L>>>)>),
     RTypeParam(Arc<(SubstName, L, L)>),
     RIdentifier(FlowSmolStr),
-    // TODO React element names should not allow internal names
-    RReactElement { name_opt: Option<Name> },
 }
 
 impl<A: Dupe> VirtualReasonDesc<A> {
@@ -277,9 +275,6 @@ impl<A: Dupe> VirtualReasonDesc<A> {
             // Simple variants with no locations - need to reconstruct for type conversion
             RType(n) => RType(n.dupe()),
             RIdentifier(n) => RIdentifier(n.dupe()),
-            RReactElement { name_opt } => RReactElement {
-                name_opt: name_opt.dupe(),
-            },
 
             // Recursive variants
             RTypeAlias(deref!((s, loc_opt, d))) => RTypeAlias(Arc::new((
@@ -883,12 +878,6 @@ pub fn string_of_desc<L: Dupe>(desc: &VirtualReasonDesc<L>) -> String {
 
         // Identifiers
         RIdentifier(x) => format!("`{}`", prettify_react_util(x.as_str())),
-
-        // React
-        RReactElement { name_opt } => match name_opt {
-            Some(name) => format!("`{}` element", name),
-            None => "React element".to_string(),
-        },
     }
 }
 

@@ -150,6 +150,7 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::union_rep;
+use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::void;
 use flow_typing_type::type_util;
 use flow_typing_visitors::type_mapper;
@@ -3846,6 +3847,46 @@ fn innermost_bound_to_flow_as<'cx>(
     }
 }
 
+fn is_empty_inexact_obj<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        DefT(_, deref!(ObjT(obj)))
+            if obj.flags.obj_kind == ObjKind::Inexact
+                && obj.call_t.is_none()
+                && matches!(obj.proto_t.deref(), ObjProtoT(_))
+                && cx.find_props(obj.props_tmap.dupe()).is_empty()
+    )
+}
+
+fn empty_inexact_obj_may_subtype(u: &Type) -> bool {
+    matches!(
+        u.deref(),
+        DefT(
+            _,
+            deref!(
+                ObjT(_)
+                    | InstanceT(_)
+                    | MixedT(
+                        MixedFlavor::MixedEverything
+                            | MixedFlavor::MixedTruthy
+                            | MixedFlavor::MixedNonMaybe
+                            | MixedFlavor::MixedNonNull
+                            | MixedFlavor::MixedNonVoid,
+                        _,
+                    )
+            ),
+        ) | ObjProtoT(_)
+            | NullProtoT(_)
+            | FunProtoT(_)
+            | KeysT(_, _)
+    ) || matches!(
+        u.deref(),
+        NominalT { nominal_type, .. }
+            if nominal_type.nominal_id == nominal::Id::ExactObjectType
+                || nominal_type.lower_t.is_some()
+    )
+}
+
 /// Flows a bounded type `l`, with reason `reason`, into `u` as its bound `bound`.
 fn flow_as_bound<'cx>(
     cx: &mut Context<'cx>,
@@ -3871,7 +3912,29 @@ fn flow_as_bound<'cx>(
                 use_op.dupe(),
             );
             FlowJs::flow_upper_bound_unless_cycle(cx, env, l, mk_u, |cx| {
-                FlowJs::rec_flow_t_with_env(cx, env, trace, framed_use_op, bound, u)
+                if matches!(l.deref(), NominalT { .. })
+                    && is_empty_inexact_obj(cx, bound)
+                    && !empty_inexact_obj_may_subtype(u)
+                {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        flow_js_utils::incompatible_types_error(l, u, framed_use_op, None),
+                    )?;
+                    if let DefT(reason_op, deref!(FunT(_, _))) = u.deref() {
+                        FlowJs::rec_flow_t_with_env(
+                            cx,
+                            env,
+                            trace,
+                            unknown_use(),
+                            &any_t::error(reason_op.dupe()),
+                            u,
+                        )?;
+                    }
+                    Ok(())
+                } else {
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, framed_use_op, bound, u)
+                }
             })
         }
     }

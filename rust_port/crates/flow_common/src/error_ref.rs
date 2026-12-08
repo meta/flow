@@ -138,6 +138,7 @@ pub enum ExpressionReferenceKind {
     Undefined,
     Void,
     Property(Option<Name>),
+    ReactElement(Option<FlowSmolStr>),
     Expression,
 }
 

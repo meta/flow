@@ -2517,21 +2517,8 @@ pub fn union_representative_use_op(
     }
 }
 
-/// Keeps a type for post-inference normalization unless its reason carries
-/// provenance that the normalized type cannot express.
+/// Keeps a type for post-inference normalization.
 pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
-    use flow_typing_type::type_util;
-
-    if let Some(desc) = type_util::reason_of_t(t).desc(true)
-        && let Some(VirtualReasonDesc::RReactElement { name_opt, .. }) = desc.unwrap()
-    {
-        return TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReactElement(
-            name_opt
-                .as_ref()
-                .and_then(|n| n.as_smol_str_opt())
-                .map(Dupe::dupe),
-        ));
-    }
     TypeOrTypeDescT::Type(t.dupe())
 }
 
@@ -3958,6 +3945,27 @@ pub fn builtin_react_element_nominal_id<'cx>(
             }
             None
         }
+        _ => None,
+    }
+}
+
+pub fn builtin_react_element_type<'cx>(cx: &mut Context<'cx>) -> Option<Type> {
+    use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_::TypeTKind;
+
+    let (_, t) = cx.builtin_type_opt("React$ElementType")?;
+    let TypeInner::OpenT(tvar) = t.deref() else {
+        return None;
+    };
+    let (_, Constraints::FullyResolved(s)) = cx.find_constraints(tvar.id() as i32) else {
+        return None;
+    };
+    let forced = cx.force_fully_resolved_tvar(&s);
+    let TypeInner::DefT(_, def_t) = forced.deref() else {
+        return None;
+    };
+    match def_t.deref() {
+        DefTInner::TypeT(TypeTKind::TypeAliasKind, inner_type) => Some(inner_type.dupe()),
         _ => None,
     }
 }

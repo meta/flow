@@ -24,6 +24,8 @@ use flow_common_ty::ty::Elt;
 use flow_parser::ast;
 use flow_parser_utils::file_sig::FileSig;
 use flow_typing_context::Context;
+use flow_typing_flow_common::concrete_type_eq;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_type::type_::ComponentKind;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
@@ -34,7 +36,9 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::VoidSource;
 use flow_typing_type::type_::eval;
+use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
+use flow_typing_type::type_util;
 
 use crate::env::Env;
 use crate::env::Genv;
@@ -286,6 +290,21 @@ pub fn type_to_desc_for_errors<'cx>(
                 ComponentKind::Structural => None,
             };
             ErrorTypeDesc::ReactElement(name_opt)
+        }
+        TypeInner::NominalT { nominal_type, .. }
+            if Some(&nominal_type.nominal_id)
+                == flow_js_utils::builtin_react_element_nominal_id(cx).as_ref()
+                && let [(_, _, elem_t, _), (_, _, props_t, _)] =
+                    nominal_type.nominal_type_args.as_ref()
+                && let Some(react_elem_t) = flow_js_utils::builtin_react_element_type(cx)
+                && concrete_type_eq::eq(cx, elem_t, &react_elem_t)
+                && concrete_type_eq::eq(
+                    cx,
+                    props_t,
+                    &mixed_t::make(type_util::reason_of_t(props_t).dupe()),
+                ) =>
+        {
+            ErrorTypeDesc::ReactElement(None)
         }
         // Why do we try to use the printed types? For these non-leaf-node types, it's
         // reference locations can be spread across multiple locations, but the reason infra

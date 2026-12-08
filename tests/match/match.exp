@@ -2505,7 +2505,7 @@ References:
 Error ------------------------------------------------------------------------------------------------ refining.js:290:7
 
 Cannot cast `o` to `string` because: [incompatible-type]
- - Either `{...}` [1] is incompatible with `string` [2].
+ - Either `Elem` [1] is incompatible with `string` [2].
  - Or `Base` [3] is incompatible with `string` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
@@ -2530,7 +2530,7 @@ References:
 Error ------------------------------------------------------------------------------------------------ refining.js:301:7
 
 Cannot cast `o` to `number` because: [incompatible-type]
- - Either `{...}` [1] is incompatible with `number` [2].
+ - Either `Elem` [1] is incompatible with `number` [2].
  - Or `Base` [3] is incompatible with `number` [2].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are

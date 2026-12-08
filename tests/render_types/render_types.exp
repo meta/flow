@@ -1041,8 +1041,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:60:25
 
-Cannot use `ExactReactElement_DEPRECATED<React.ElementType, unknown>` [1] as the type argument of renders type.
-[invalid-render]
+Cannot use React element [1] as the type argument of renders type. [invalid-render]
 
    60|   rendersFoo as renders React.MixedElement; // type checks, but invalid-render
                                ^^^^^^^^^^^^^^^^^^ [1]
@@ -1222,8 +1221,8 @@ References:
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:101:3
 
-Cannot cast `mixedElement` to `renders (Bar | Foo)` because
-`ExactReactElement_DEPRECATED<React.ElementType, unknown>` [1] does not render `Bar | Foo` [2]. [incompatible-type]
+Cannot cast `mixedElement` to `renders (Bar | Foo)` because React element [1] does not render `Bar | Foo` [2].
+[incompatible-type]
 
    renders_to_renders.js:101:3
    101|   mixedElement as renders (
@@ -1244,7 +1243,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:112:3
 
-Cannot cast `rendersFooOrBar` to `empty` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `rendersFooOrBar` to `empty` because React element [1] is incompatible with `empty` [2]. [incompatible-type]
 
    renders_to_renders.js:112:3
    112|   rendersFooOrBar as empty; // ERROR
@@ -1407,7 +1406,7 @@ References:
 
 Error -------------------------------------------------------------------------------------- renders_to_renders.js:126:3
 
-Cannot cast `rendersBaz` to `empty` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `rendersBaz` to `empty` because React element [1] is incompatible with `empty` [2]. [incompatible-type]
 
    renders_to_renders.js:126:3
    126|   rendersBaz as empty; // ERROR
@@ -1704,8 +1703,7 @@ Cannot use `{}` [1] as the type argument of renders type. [invalid-render]
 
 Error ------------------------------------------------------------------------------------ validation/validation.js:8:31
 
-Cannot use `ExactReactElement_DEPRECATED<React.ElementType, unknown>` [1] as the type argument of renders type.
-[invalid-render]
+Cannot use React element [1] as the type argument of renders type. [invalid-render]
 
    8| type RBadDeprecated = renders React.MixedElement; // error
                                     ^^^^^^^^^^^^^^^^^^ [1]

@@ -1197,22 +1197,14 @@ pub(super) fn run_with_env<'cx>(
             None
         };
         let elem = match synthesized_render {
-            None => {
-                let mixed_elem_reason =
-                    elem_reason
-                        .dupe()
-                        .replace_desc(VirtualReasonDesc::RReactElement {
-                            name_opt: react_elem_origin.0.as_ref().map(|n| Name::new(n.dupe())),
-                        });
-                FlowJs::get_builtin_react_type_with_env(
-                    cx,
-                    env,
-                    Some(trace),
-                    &mixed_elem_reason,
-                    Some(true),
-                    ExpectedModulePurpose::ReactModuleForReactMixedElementType,
-                )?
-            }
+            None => FlowJs::get_builtin_react_type_with_env(
+                cx,
+                env,
+                Some(trace),
+                &elem_reason,
+                Some(false),
+                ExpectedModulePurpose::ReactModuleForReactMixedElementType,
+            )?,
             Some((renders_variant, ts)) => Type::new(TypeInner::DefT(
                 elem_reason.dupe(),
                 DefT::new(DefTInner::RendersT(

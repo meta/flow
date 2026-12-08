@@ -583,7 +583,8 @@ References:
 
 Error ------------------------------------------------------------------------------- component_in_type_position.js:6:22
 
-Cannot assign `<Foo />` to `fooElem` because `{...}` [1] is incompatible with `Foo` element [2]. [incompatible-type]
+Cannot assign `<Foo />` to `fooElem` because React element [1] is incompatible with `Foo` element [2].
+[incompatible-type]
 
    component_in_type_position.js:6:22
    6| const fooElem: Foo = <Foo />; // ERROR
@@ -1784,7 +1785,7 @@ References:
 
 Error ------------------------------------------------------------------------ import_component_in_type_position.js:14:2
 
-Cannot cast `<Bar />` to `React.RendersExactly<typeof FooType>` because `{...}` [1] is incompatible with `Foo`
+Cannot cast `<Bar />` to `React.RendersExactly<typeof FooType>` because React element [1] is incompatible with `Foo`
 element [2]. [incompatible-type]
 
    import_component_in_type_position.js:14:2
@@ -2311,6 +2312,24 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
 
+Cannot cast `intrinsicProp.children` to `empty` because
+`ExactReactElement_DEPRECATED<any, React.ComponentProps<any>>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   propsof.js:14:1
+   14| intrinsicProp.children as empty; // children is ?React.Node
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   flow-typed/jsx.js:9:20
+    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
+                          ^^^^^^^^^^ [1]
+   propsof.js:14:27
+   14| intrinsicProp.children as empty; // children is ?React.Node
+                                 ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
+
 Cannot cast `intrinsicProp.children` to `empty` because `Iterable<?React.Node, any, any>` [1] is incompatible with
 `empty` [2]. [incompatible-type]
 
@@ -2419,24 +2438,6 @@ References:
 Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
 
 Cannot cast `intrinsicProp.children` to `empty` because `undefined` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   propsof.js:14:1
-   14| intrinsicProp.children as empty; // children is ?React.Node
-       ^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   flow-typed/jsx.js:9:20
-    9|   div: {children?: React.Node, ref?: React.RefSetter<CommonInstance>, ...},
-                          ^^^^^^^^^^ [1]
-   propsof.js:14:27
-   14| intrinsicProp.children as empty; // children is ?React.Node
-                                 ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------------- propsof.js:14:1
-
-Cannot cast `intrinsicProp.children` to `empty` because `{...}` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
    propsof.js:14:1

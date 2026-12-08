@@ -1025,6 +1025,126 @@ References:
        ^ [3]
 
 
+Error -------------------------------------------------------------------------------------- jsx_element_errors.js:10:13
+
+Cannot spread `MyComp` element because `123` [1] is not an object. [not-an-object]
+
+   10| <MyComp {...123} />; // ERROR
+                   ^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:35:2
+
+Cannot cast `<div />` to `number` because React element [1] is incompatible with `number` [2]. [incompatible-type]
+
+   jsx_element_errors.js:35:2
+   35| (<div /> as number); // ERROR
+        ^^^^^^^ [1]
+
+References:
+   jsx_element_errors.js:35:13
+   35| (<div /> as number); // ERROR
+                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:36:2
+
+Cannot cast `<MyComp />` to `empty` because React element [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   jsx_element_errors.js:36:2
+   36| (<MyComp /> as empty); // ERROR
+        ^^^^^^^^^^ [1]
+
+References:
+   jsx_element_errors.js:36:16
+   36| (<MyComp /> as empty); // ERROR
+                      ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- jsx_element_errors.js:38:10
+
+Cannot return `<div />` because React element [1] is incompatible with `T` [2]. [incompatible-type]
+
+   jsx_element_errors.js:38:10
+   38|   return <div />; // ERROR
+                ^^^^^^^ [1]
+
+References:
+   jsx_element_errors.js:37:30
+   37| function returnGeneric<T>(): T {
+                                    ^ [2]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:42:2
+
+Cannot cast `<div />` to `{[key: string]: number}` because an unknown property that may exist on the inexact object
+type [1] is incompatible with `number` [2]. [incompatible-type]
+
+   jsx_element_errors.js:42:2
+   42| (<div /> as {[key: string]: number}); // ERROR
+        ^^^^^^^ [1]
+
+References:
+   jsx_element_errors.js:42:29
+   42| (<div /> as {[key: string]: number}); // ERROR
+                                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:45:2
+
+Cannot cast `<div />` to `renders "svg"` because React element [1] does not render `"svg"` [2]. [incompatible-type]
+
+   jsx_element_errors.js:45:2
+   45| (<div /> as renders 'svg'); // ERROR
+        ^^^^^^^ [1]
+
+References:
+   jsx_element_errors.js:45:13
+   45| (<div /> as renders 'svg'); // ERROR
+                   ^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:49:2
+
+Cannot cast `strElem` to `renders "svg"` because `ExactReactElement_DEPRECATED<string, unknown>` [1] does not render
+`"svg"` [2]. [incompatible-type]
+
+   jsx_element_errors.js:49:2
+   49| (strElem as renders 'svg'); // ERROR
+        ^^^^^^^
+
+References:
+   jsx_element_errors.js:48:24
+   48| declare const strElem: ExactReactElement_DEPRECATED<string, unknown>;
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   jsx_element_errors.js:49:13
+   49| (strElem as renders 'svg'); // ERROR
+                   ^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- jsx_element_errors.js:55:2
+
+Cannot cast `restrictedElem` to `renders "svg"` because
+`ExactReactElement_DEPRECATED<string | component(...empty) renders Foo, unknown>` [1] does not render `"svg"` [2].
+[incompatible-type]
+
+   jsx_element_errors.js:55:2
+   55| (restrictedElem as renders 'svg'); // ERROR
+        ^^^^^^^^^^^^^^
+
+References:
+   jsx_element_errors.js:51:31
+                                     v----------------------------
+   51| declare const restrictedElem: ExactReactElement_DEPRECATED<
+   52|   string | component(...empty) renders Foo,
+   53|   unknown,
+   54| >;
+       ^ [1]
+   jsx_element_errors.js:55:20
+   55| (restrictedElem as renders 'svg'); // ERROR
+                          ^^^^^^^^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------- jsx_spread.js:9:15
 
 Cannot create `Foo` element because in property `bar`: `number` [1] is incompatible with `string` [2].
@@ -2633,4 +2753,4 @@ References:
 
 
 
-Found 143 errors
+Found 151 errors

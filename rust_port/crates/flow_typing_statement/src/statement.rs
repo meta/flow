@@ -12920,7 +12920,8 @@ fn jsx_title<'a>(
             // TODO check attribute types against an fbt API
             let (_, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
-                fbt_reason,
+                loc_element.dupe(),
+                type_::ValueReference::Reason(fbt_reason),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -12964,15 +12965,17 @@ fn jsx_title<'a>(
                 let (_, typed_children) = collapse_children(cx, children)?;
                 (t, typed_name, typed_attrs, typed_children, None)
             } else {
-                let reason = match jsx_mode {
-                    flow_common::options::JsxMode::JsxReact => mk_reason(
-                        VirtualReasonDesc::RReactElement {
-                            name_opt: Some(Name::new(id_name.dupe())),
-                        },
-                        loc_element.dupe(),
+                let op_ref = match jsx_mode {
+                    flow_common::options::JsxMode::JsxReact => type_::ValueReference::Expression(
+                        Box::new(flow_common::error_ref::ExpressionReferenceData {
+                            loc: loc_element.dupe(),
+                            kind: flow_common::error_ref::ExpressionReferenceKind::ReactElement(
+                                Some(id_name.dupe()),
+                            ),
+                        }),
                     ),
                     flow_common::options::JsxMode::JsxPragma(_, _) => {
-                        mk_reason(None, loc_element.dupe())
+                        type_::ValueReference::Reason(mk_reason(None, loc_element.dupe()))
                     }
                 };
                 let c = if id_name_str
@@ -13017,7 +13020,8 @@ fn jsx_title<'a>(
                 };
                 let (o, typed_attrs, unresolved_params, typed_children) = jsx_mk_props(
                     cx,
-                    reason.dupe(),
+                    loc_element.dupe(),
+                    op_ref,
                     &|has_hint, cx, e| {
                         expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                     },
@@ -13063,12 +13067,14 @@ fn jsx_title<'a>(
         }
         (ast::jsx::Name::MemberExpression(member), flow_common::options::JsxMode::JsxReact, _) => {
             let el_name = jsx_title_member_to_string(member);
-            let reason = mk_reason(
-                VirtualReasonDesc::RReactElement {
-                    name_opt: Some(Name::new(FlowSmolStr::from(el_name.as_str()))),
+            let op_ref = type_::ValueReference::Expression(Box::new(
+                flow_common::error_ref::ExpressionReferenceData {
+                    loc: loc_element.dupe(),
+                    kind: flow_common::error_ref::ExpressionReferenceKind::ReactElement(Some(
+                        FlowSmolStr::from(el_name.as_str()),
+                    )),
                 },
-                loc_element.dupe(),
-            );
+            ));
             let m_expr = jsx_title_member_to_expression(member);
             let typed_m_expr =
                 expression_inner(None, None, None, FrozenKind::NotFrozen, None, cx, &m_expr)?;
@@ -13085,7 +13091,8 @@ fn jsx_title<'a>(
             );
             let (o, typed_attrs, unresolved_params, typed_children) = jsx_mk_props(
                 cx,
-                reason,
+                loc_element.dupe(),
+                op_ref,
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -13135,7 +13142,8 @@ fn jsx_title<'a>(
             let reason = mk_reason(None, loc_element.dupe());
             let (_o, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
-                reason,
+                loc_element.dupe(),
+                type_::ValueReference::Reason(reason),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -13156,7 +13164,8 @@ fn jsx_title<'a>(
             let reason = mk_reason(None, loc_element.dupe());
             let (_o, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
-                reason,
+                loc_element.dupe(),
+                type_::ValueReference::Reason(reason),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -13273,7 +13282,8 @@ fn jsx_match_closing_element(
 
 pub fn jsx_mk_props<'a>(
     cx: &mut Context<'a>,
-    reason: Reason,
+    loc_element: ALoc,
+    op_ref: type_::ValueReference<ALoc>,
     check_expression: &dyn Fn(
         Option<LazyBool>,
         &mut Context<'a>,
@@ -13304,7 +13314,7 @@ pub fn jsx_mk_props<'a>(
 > {
     let is_builtin_react = matches!(cx.jsx(), flow_common::options::JsxMode::JsxReact)
         && !cx.react_custom_jsx_typing();
-    let reason_props = reason.dupe().replace_desc(None);
+    let reason_props = mk_reason(None, loc_element);
     // Use the same reason for proto and the ObjT so we can walk the proto chain
     // and use the root proto reason to build an error.
     let proto = type_::obj_proto::make(reason_props.dupe());
@@ -13450,11 +13460,11 @@ pub fn jsx_mk_props<'a>(
             let shorthand_arr_reason = mk_reason(None, attr_loc.dupe());
             let component = mk_reason(
                 VirtualReasonDesc::RIdentifier(FlowSmolStr::new(name)),
-                reason.loc().dupe(),
+                reason_props.loc().dupe(),
             );
             let use_op = UseOp::op(type_::RootUseOp::JSXCreateElement(Box::new(
                 JSXCreateElementData {
-                    op: reason.dupe(),
+                    op: reason_props.dupe(),
                     component,
                     implicit_instantiation_reference:
                         ImplicitInstantiationReferenceKind::ReactElement(Some(FlowSmolStr::new(
@@ -13654,7 +13664,7 @@ pub fn jsx_mk_props<'a>(
     let t = acc.mk_object_from_spread_acc(
         cx,
         reason_props,
-        type_::ValueReference::Reason(reason),
+        op_ref,
         false,
         false,
         proto,
@@ -13710,12 +13720,6 @@ fn react_jsx_desugar<'a>(
     children: Vec<type_::UnresolvedParam>,
 ) -> Result<(Type, Option<Type>, Option<Type>), JobError> {
     let return_hint = type_env::get_hint(cx, loc_element.dupe());
-    let reason = mk_reason(
-        VirtualReasonDesc::RReactElement {
-            name_opt: Some(Name::new(name.dupe())),
-        },
-        loc_element.dupe(),
-    );
     let reason_jsx = mk_reason(None, loc_element.dupe());
     let get_custom_jsx_factory_type = |cx: &mut Context<'a>| {
         flow_js::get_builtin_type_non_speculating(
@@ -13753,7 +13757,7 @@ fn react_jsx_desugar<'a>(
             }
         }
         let funcalltype = type_::mk_functioncalltype(
-            reason.dupe(),
+            reason_jsx.dupe(),
             targs_opt.clone().map(|v| v.into()),
             argts.into(),
             true,
@@ -13766,13 +13770,13 @@ fn react_jsx_desugar<'a>(
                 &custom_jsx_factory_type,
                 &UseT::new(UseTInner::CallT(Box::new(CallTData {
                     use_op: use_op.dupe(),
-                    reason: reason.dupe(),
+                    reason: reason_jsx.dupe(),
                     call_action: Box::new(type_::CallAction::Funcalltype(Box::new(funcalltype))),
                     return_hint: return_hint.clone(),
                 }))),
             ),
         )?;
-        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
+        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_jsx.dupe(), &tout);
         (tout, None, None, use_op)
     } else {
         let tout = TypeCollector::create();
@@ -13784,7 +13788,7 @@ fn react_jsx_desugar<'a>(
                 &component_t,
                 &UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
                     use_op: use_op.dupe(),
-                    reason: reason.dupe(),
+                    reason: reason_jsx.dupe(),
                     tool: Box::new(type_::react::Tool::CreateElement(Box::new(
                         type_::react::CreateElementData {
                             component: component_t.dupe(),
@@ -13800,7 +13804,7 @@ fn react_jsx_desugar<'a>(
                 }))),
             ),
         )?;
-        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
+        let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_jsx.dupe(), &tout);
         let specialized_component_t =
             flow_js_utils::callee_recorder::type_for_tast_opt(reason_c, &specialized_component);
         let inferred_props = flow_js_utils::callee_recorder::type_for_tast_opt(
@@ -13832,7 +13836,7 @@ fn react_jsx_desugar<'a>(
             let create_element_t = get_prop(
                 EnclosingContext::NoContext,
                 cx,
-                reason.dupe(),
+                reason_jsx.dupe(),
                 use_op.dupe(),
                 type_::hint_unavailable(),
                 react_t.dupe(),
@@ -13844,7 +13848,7 @@ fn react_jsx_desugar<'a>(
             } else {
                 flow_js::get_builtin_type_non_speculating(
                     cx,
-                    &reason,
+                    &reason_jsx,
                     Some(false),
                     "React$CreateElement",
                 )?
