@@ -37,7 +37,7 @@ No errors!
 === block 13 ===
 Error ----------------------------------------------------------------------------- -:3:10
 
-Cannot return `"foo"` because `"foo"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `"foo"` because `"foo"` [1] is incompatible with `T` [2]. [incompatible-type]
 
    -:3:10
    3|   return "foo"; // Error!
@@ -54,7 +54,7 @@ Found 1 error
 === block 14 ===
 Error ----------------------------------------------------------------------------- -:3:11
 
-Cannot assign `"foo"` to `value` because `"foo"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `"foo"` to `value` because `"foo"` [1] is incompatible with `T` [2]. [incompatible-type]
 
    -:3:11
    3|   value = "foo"; // Error!
@@ -67,7 +67,7 @@ References:
 
 Error ----------------------------------------------------------------------------- -:4:10
 
-Cannot return `value` because `"foo"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `value` because `"foo"` [1] is incompatible with `T` [2]. [incompatible-type]
 
    -:4:10
    4|   return value;  // Error!

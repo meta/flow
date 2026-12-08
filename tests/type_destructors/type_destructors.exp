@@ -437,7 +437,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- tvar4.js:28:17
 
-Cannot call `a` with object literal bound to `t` because object literal [1] is incompatible with `empty` [2].
+Cannot call `a` with object literal bound to `t` because object literal [1] is incompatible with `T` [2].
 [incompatible-type]
 
    tvar4.js:28:17
@@ -482,7 +482,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- tvar4.js:40:17
 
-Cannot call `a` with object literal bound to `t` because object literal [1] is incompatible with `empty` [2].
+Cannot call `a` with object literal bound to `t` because object literal [1] is incompatible with `T` [2].
 [incompatible-type]
 
    tvar4.js:40:17

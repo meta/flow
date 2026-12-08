@@ -8123,9 +8123,15 @@ pub fn rec_sub_t<'cx>(
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t1, &t2)
                 }
                 GenericSatResult::Lower(id) => {
+                    let name = if id == *id1 {
+                        name1.dupe()
+                    } else {
+                        id.bound_name()
+                            .map_or_else(|| id.subst_name(), |n| n.dupe())
+                    };
                     let new_l = Type::new(GenericT(Box::new(GenericTData {
                         reason: reason1.dupe(),
-                        name: name1.dupe(),
+                        name,
                         bound: bound1.dupe(),
                         no_infer: *no_infer1,
                         id,
@@ -8135,9 +8141,15 @@ pub fn rec_sub_t<'cx>(
                 }
                 GenericSatResult::Upper(id) => {
                     let t1 = FlowJs::reposition_reason(cx, env, Some(trace), reason1, None, bound1)?;
+                    let name = if id == *id2 {
+                        name2.dupe()
+                    } else {
+                        id.bound_name()
+                            .map_or_else(|| id.subst_name(), |n| n.dupe())
+                    };
                     let new_u = Type::new(GenericT(Box::new(GenericTData {
                         reason: reason2.dupe(),
-                        name: name2.dupe(),
+                        name,
                         bound: bound2.dupe(),
                         no_infer: *no_infer2,
                         id,
@@ -8154,13 +8166,6 @@ pub fn rec_sub_t<'cx>(
         (PlaceholderT(data), _) if env.restrictive_placeholders() =>
         {
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &env.placeholder_bound(data), u)
-        }
-        (_, GenericT(deref!(GenericTData { reason, .. }))) => {
-            let bot = Type::new(DefT(
-                reason.dupe().replace_desc(None),
-                DefT::new(EmptyT),
-            ));
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &bot)
         }
         (ObjProtoT(reason), _) => {
             let obj_proto =

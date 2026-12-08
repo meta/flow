@@ -1,6 +1,6 @@
 Error ---------------------------------------------------------------------------------------------------- class.js:4:12
 
-Cannot call `this.b` with `a` bound to `x` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `this.b` with `a` bound to `x` because `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    class.js:4:12
    4|     this.b(a); // error: A ~> incompatible instance of T
@@ -17,7 +17,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- default_params.js:6:7
 
-Cannot call `h` with `c` bound to `d` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `h` with `c` bound to `d` because `unknown` [1] is incompatible with `U` [2]. [incompatible-type]
 
    default_params.js:6:7
    6|     h(c); // err, T ~> U
@@ -34,7 +34,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- default_params.js:10:7
 
-Cannot call `g` with `0` bound to `c` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `g` with `0` bound to `c` because `0` [1] is incompatible with `T` [2]. [incompatible-type]
 
    default_params.js:10:7
    10|   g(0,0); // error: number ~> T
@@ -70,7 +70,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- method_shadow.js:51:18
 
-Cannot assign `x` to `this.x` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `x` to `this.x` because `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    method_shadow.js:51:18
    51|         this.x = x; // err, m's T != H's T

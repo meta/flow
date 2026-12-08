@@ -63,7 +63,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- class.js:22:14
 
-Cannot assign `y` to `this.s` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `y` to `this.s` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
    class.js:22:14
    22|     this.s = y;
@@ -195,7 +195,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- func.js:13:12
 
-Cannot return `ng(...)` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `ng(...)` because `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    func.js:13:12
    13|     return ng(value); // no escape errors
@@ -477,8 +477,8 @@ References:
 Error ---------------------------------------------------------------------------------------------------- misc.js:17:12
 
 Cannot return `e` because: [incompatible-type]
- - Either class `e` [1] is incompatible with `empty` [2].
- - Or `e` [1] is incompatible with `empty` [3].
+ - Either class `e` [1] is incompatible with `X` [2].
+ - Or `e` [1] is incompatible with `this` [3].
 
    misc.js:17:12
    17|     return e;
@@ -531,7 +531,7 @@ Error --------------------------------------------------------------------------
 
 Cannot return `g` because: [incompatible-type]
  - Either in the return value: `boolean` [1] is incompatible with `undefined` [2].
- - Or `(x: unknown) => unknown` [3] is incompatible with `empty` [4].
+ - Or `(x: unknown) => unknown` [3] is incompatible with `X` [4].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -585,7 +585,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:62:12
 
-Cannot return `D` because class `D` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `D` because class `D` [1] is incompatible with `X` [2]. [incompatible-type]
 
    misc.js:62:12
    62|     return D;

@@ -43,7 +43,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:45:3
 
-Cannot cast `'b'` to `Readonly<T>` because `"b"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `'b'` to `Readonly<T>` because `"b"` [1] is incompatible with `Readonly<T>` [2]. [incompatible-type]
 
    test.js:45:3
    45|   'b' as Readonly<T>; // ERROR

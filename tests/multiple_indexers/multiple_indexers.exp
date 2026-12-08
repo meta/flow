@@ -2056,7 +2056,7 @@ Error --------------------------------------------------------------------------
 
 Cannot get `o[true]` because: [incompatible-type]
  - Either `true` [1] is incompatible with `number` [2].
- - Or `true` [1] is incompatible with `empty` [3].
+ - Or `true` [1] is incompatible with `K` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.

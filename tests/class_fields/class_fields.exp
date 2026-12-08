@@ -1054,7 +1054,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- generic_class.js:24:16
 
-Cannot initialize property `invalid` with `42` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot initialize property `invalid` with `42` because `42` [1] is incompatible with `T` [2]. [incompatible-type]
 
    generic_class.js:24:16
    24|   invalid: T = 42; // Error: number ~> Generic<T>

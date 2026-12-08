@@ -1,7 +1,7 @@
 Error ---------------------------------------------------------------------------------------------------- test.ts:18:10
 
 Cannot extend `Runtime.RefCounted` [1] with `WrongTimer` [2] because in property `ref` > the return value: `number` [3]
-is incompatible with `empty` [4]. [incompatible-type]
+is incompatible with `this` [4]. [incompatible-type]
 
    test.ts:18:10
    18|   ref(): number; // ERROR

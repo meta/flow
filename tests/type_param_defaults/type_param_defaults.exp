@@ -209,7 +209,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- classes.js:40:41
 
-`number` [1] is incompatible with `empty` [2]. [incompatible-type]
+`number` [1] is incompatible with `S` [2]. [incompatible-type]
 
    classes.js:40:41
    40| class F<S extends string, T extends S = number> {} // Error: number ~> string

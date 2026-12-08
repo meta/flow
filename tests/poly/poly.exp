@@ -211,7 +211,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:8:42
 
-Cannot return `o` because in the return value: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `o` because in the return value: `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:8:42
    8|   (o: <T>() => unknown): (<S>() => S) => o; // should error
@@ -228,7 +228,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:11:48
 
-Cannot return `o` because in the return value: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `o` because in the return value: `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:11:48
    11|     const g = (o: <T>() => A): (<S>() => S) => o; // should error
@@ -245,7 +245,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:21:56
 
-Cannot return `f` because in the first parameter: `empty` [1] is incompatible with `unknown` [2]. [incompatible-type]
+Cannot return `f` because in the first parameter: `T` [1] is incompatible with `unknown` [2]. [incompatible-type]
 
    subtyping.js:21:56
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
@@ -262,7 +262,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:21:56
 
-Cannot return `f` because in the return value: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `f` because in the return value: `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:21:56
    21|   (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
@@ -279,7 +279,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:24:68
 
-Cannot return `f` because in the first parameter: `empty` [1] is incompatible with `unknown` [2]. [incompatible-type]
+Cannot return `f` because in the first parameter: `T` [1] is incompatible with `unknown` [2]. [incompatible-type]
 
    subtyping.js:24:68
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
@@ -296,7 +296,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:24:68
 
-Cannot return `f` because in the return value: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `f` because in the return value: `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:24:68
    24|     const g = (f: <T>(x: T) => unknown): (<S>(x: unknown) => S) => f; // should error
@@ -313,7 +313,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:37:68
 
-Cannot return `f` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `f` because `unknown` [1] is incompatible with `S` [2]. [incompatible-type]
 
    subtyping.js:37:68
    37|   const g = (f: <S, T extends S>(x: T) => T): <S, T>(x: T) => S => f; // should error
@@ -330,7 +330,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:49:54
 
-Cannot return `f` because in the first parameter: `empty` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot return `f` because in the first parameter: `T` [1] is incompatible with `number` [2]. [incompatible-type]
 
    subtyping.js:49:54
    49|   (f: <T>(x: T) => T): (<S>(x: number) => number) => f; // should be ok, currently isn't
@@ -364,7 +364,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:57:48
 
-Cannot return `f` because in the first parameter: `empty` [1] is incompatible with `Array<T>` [2]. [incompatible-type]
+Cannot return `f` because in the first parameter: `T` [1] is incompatible with `Array<T>` [2]. [incompatible-type]
 
    subtyping.js:57:48
    57|   (f: <T>(x: T) => T): (<S>(x: S[]) => S[]) => f; // should be ok, currently isn't
@@ -415,7 +415,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:66:63
 
-Cannot return `f` because in the return value: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `f` because in the return value: `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:66:63
    66| (f: <R>(x: R, y: unknown) => R): (<S, T>(x: S, y: T) => T) => f; // error
@@ -523,7 +523,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- subtyping.js:78:66
 
-Cannot return `f` because in the return value: `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `f` because in the return value: `number` [1] is incompatible with `T` [2]. [incompatible-type]
 
    subtyping.js:78:66
    78| (f: (x: number, y: number) => number): (<T>(x: T, y: T) => T) => f; // error
@@ -585,7 +585,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:8:19
 
 Cannot extend `C` [1] with `D` [2] because in property `foo` > the return value: `number` [3] is incompatible with
-`empty` [4]. [incompatible-type]
+`X` [4]. [incompatible-type]
 
    test.js:8:19
     8|   foo(x: number): number { return x; } // error (specialization, see below)

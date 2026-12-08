@@ -17,7 +17,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:9:16
 
-Cannot return `x` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `x` because `number` [1] is incompatible with `T` [2]. [incompatible-type]
 
    test.js:9:16
    9|         return x; // error, since T: number and U: number does not imply U: T

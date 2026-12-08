@@ -520,7 +520,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:11:10
 
-Cannot return `x` because `Array<T>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `x` because `Array<T>` [1] is incompatible with `T` [2]. [incompatible-type]
 
    recursive.js:11:10
    11|   return x; // ERROR
@@ -537,7 +537,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- recursive.js:20:10
 
-Cannot return `a` because `ReadonlyArray<B>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `a` because `ReadonlyArray<B>` [1] is incompatible with `B` [2]. [incompatible-type]
 
    recursive.js:20:10
    20|   return a; // ERROR
@@ -625,7 +625,7 @@ References:
 Error ------------------------------------------------------------------------------------------------ recursive.js:48:3
 
 Cannot cast `a` to `ReadonlyArray<ReadonlyArray<ReadonlyArray<ReadonlyArray<B>>>>` because in array element > array
-element > array element > array element: `ReadonlyArray<B>` [1] is incompatible with `empty` [2]. [incompatible-type]
+element > array element > array element: `ReadonlyArray<B>` [1] is incompatible with `B` [2]. [incompatible-type]
 
    recursive.js:48:3
    48|   a as ReadonlyArray<ReadonlyArray<ReadonlyArray<ReadonlyArray<B>>>>; // ERROR
@@ -642,8 +642,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ recursive.js:53:3
 
-Cannot cast `x[0][0][0][0][0]` to `T` because `ReadonlyArray<T>` [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast `x[0][0][0][0][0]` to `T` because `ReadonlyArray<T>` [1] is incompatible with `T` [2]. [incompatible-type]
 
    recursive.js:53:3
    53|   x[0][0][0][0][0] as T; // ERROR
@@ -747,7 +746,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- recursive.js:101:10
 
-Cannot return `'next'` because `"next"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `'next'` because `"next"` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
    recursive.js:101:10
    101|   return 'next'; // ERROR, which TypeScript accepts, as for a type parameter without a bound

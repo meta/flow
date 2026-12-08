@@ -190,7 +190,7 @@ References:
 
 Error ------------------------------------------------------------------------------- distributive_infer_capture.js:10:5
 
-Cannot cast `r[1]` to `Tail` because `ReadonlyArray<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `r[1]` to `Tail` because `ReadonlyArray<unknown>` [1] is incompatible with `Tail` [2]. [incompatible-type]
 
    distributive_infer_capture.js:10:5
    10|     r[1] as Tail; // error: ReadonlyArray<unknown> ~> Tail
@@ -207,7 +207,7 @@ References:
 
 Error ------------------------------------------------------------------------------- distributive_infer_capture.js:16:5
 
-Cannot cast `r[1]` to `T` because `ReadonlyArray<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `r[1]` to `T` because `ReadonlyArray<unknown>` [1] is incompatible with `T` [2]. [incompatible-type]
 
    distributive_infer_capture.js:16:5
    16|     r[1] as T; // error: ReadonlyArray<unknown> ~> T
@@ -1000,7 +1000,7 @@ References:
 Error ------------------------------------------------------------------------------------------------ generic.js:118:12
 
 Cannot return `b.m(...)` because: [incompatible-type]
- - Either `unknown` [1] is incompatible with `empty` [2].
+ - Either `unknown` [1] is incompatible with `T` [2].
  - Or `unknown` [1] is incompatible with `string` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
@@ -1113,7 +1113,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ generic.js:155:10
 
-Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
    generic.js:155:10
    155|   return 'zzz'; // error: `U` is `keyof T`
@@ -1195,7 +1195,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ generic.js:167:10
 
-Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T` [2]. [incompatible-type]
 
    generic.js:167:10
    167|   return 'zzz'; // error: `U` is `keyof T`
@@ -2176,7 +2176,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
 
-Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `empty` [3]. [incompatible-type]
+Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `W` [3]. [incompatible-type]
 
    stuck_bound.js:18:10
    18|   return x; // error
@@ -2196,7 +2196,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- stuck_bound.js:18:10
 
-Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `empty` [3]. [incompatible-type]
+Cannot return `x` because in type argument `Z` [1]: `unknown` [2] is incompatible with `Z` [3]. [incompatible-type]
 
    stuck_bound.js:18:10
    18|   return x; // error

@@ -329,7 +329,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- any.js:34:10
 
-Cannot return `Promise.any(...)` because in type argument `T` [1]: `unknown` [2] is incompatible with `empty` [3].
+Cannot return `Promise.any(...)` because in type argument `T` [1]: `unknown` [2] is incompatible with `X` [3].
 [incompatible-type]
 
    any.js:34:10

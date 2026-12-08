@@ -416,8 +416,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------- generic_callback.js:16:36
 
-Cannot call `promise.then` with function bound to `f` because in the first parameter > type argument `M` [1]:
-`empty` [2] is incompatible with `string` [3]. [incompatible-type]
+Cannot call `promise.then` with function bound to `f` because in the first parameter > type argument `M` [1]: `M` [2] is
+incompatible with `string` [3]. [incompatible-type]
 
    generic_callback.js:16:36
    16| promise.then(<C>(schema: Schema<C, string>): ListSchema<C, string> => new ListSchema(schema)); // error

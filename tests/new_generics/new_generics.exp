@@ -1,6 +1,6 @@
 Error ------------------------------------------------------------------------------------------------ arr_spread.js:7:3
 
-Cannot call `fn` because `Array<number>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `fn` because `Array<number>` [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:7:3
    7|   fn(...arr) as R; // nope
@@ -17,7 +17,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- arr_spread.js:17:12
 
-Cannot return array literal because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return array literal because array literal [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:17:12
    17|     return [...B, 42]; // nope
@@ -31,7 +31,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- arr_spread.js:23:14
 
-Cannot assign array literal to `z` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign array literal to `z` because array literal [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:23:14
    23|   var z: X = ['3', ...x]; // nope
@@ -62,7 +62,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:28:3
 
-Cannot call `f` because `[42, 42]` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `[42, 42]` [1] is incompatible with `A` [2]. [incompatible-type]
 
    arr_spread.js:28:3
    28|   f(42, 42, 42); // nope
@@ -97,7 +97,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:34:3
 
-Cannot call `f` because `[42, 42]` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `[42, 42]` [1] is incompatible with `A` [2]. [incompatible-type]
 
    arr_spread.js:34:3
    34|   f(42, 42, 42); // nope
@@ -114,7 +114,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:35:3
 
-Cannot call `f` because `[42, 42, ...Array<A[number]>]` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `[42, 42, ...Array<A[number]>]` [1] is incompatible with `A` [2]. [incompatible-type]
 
    arr_spread.js:35:3
    35|   f(42, 42, 42, ...x); // should be nope
@@ -131,7 +131,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:37:3
 
-Cannot call `f` because `Array<A[number]>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `Array<A[number]>` [1] is incompatible with `A` [2]. [incompatible-type]
 
    arr_spread.js:37:3
    37|   f(42, ...x, ...x);
@@ -148,7 +148,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:40:5
 
-Cannot call `f` with array literal bound to `a` because array literal [1] is incompatible with `empty` [2].
+Cannot call `f` with array literal bound to `a` because array literal [1] is incompatible with `A` [2].
 [incompatible-type]
 
    arr_spread.js:40:5
@@ -163,7 +163,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:41:5
 
-Cannot call `f` with array literal bound to `a` because array literal [1] is incompatible with `empty` [2].
+Cannot call `f` with array literal bound to `a` because array literal [1] is incompatible with `A` [2].
 [incompatible-type]
 
    arr_spread.js:41:5
@@ -178,7 +178,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:47:3
 
-Cannot cast array literal to `Y` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast array literal to `Y` because array literal [1] is incompatible with `Y` [2]. [incompatible-type]
 
    arr_spread.js:47:3
    47|   [...x, ...y] as Y; // should be nope
@@ -192,7 +192,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:48:3
 
-Cannot cast array literal to `X` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast array literal to `X` because array literal [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:48:3
    48|   [...x, ...y] as X; // should be nope
@@ -206,7 +206,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- arr_spread.js:52:3
 
-Cannot cast array literal to `Y` because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast array literal to `Y` because array literal [1] is incompatible with `Y` [2]. [incompatible-type]
 
    arr_spread.js:52:3
    52|   [...x, ...y] as Y; // should be nope
@@ -220,7 +220,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- arr_spread.js:61:10
 
-Cannot return array literal because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return array literal because array literal [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:61:10
    61|   return [...x, ...x]; // nope, because X could be a tuple
@@ -234,7 +234,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- arr_spread.js:65:10
 
-Cannot return array literal because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return array literal because array literal [1] is incompatible with `X` [2]. [incompatible-type]
 
    arr_spread.js:65:10
    65|   return [42, ...x]; // error
@@ -263,7 +263,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- basic_class.js:12:12
 
-Cannot return `this.x` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `this.x` because `unknown` [1] is incompatible with `Y` [2]. [incompatible-type]
 
    basic_class.js:12:12
    12|     return this.x;
@@ -280,7 +280,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------- basic_class.js:28:14
 
-Cannot return `this.get_bad()` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `this.get_bad()` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
    basic_class.js:28:14
    28|       return this.get_bad();
@@ -331,7 +331,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ basic_function.js:10:12
 
-Cannot return `42` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `42` because `42` [1] is incompatible with `X` [2]. [incompatible-type]
 
    basic_function.js:10:12
    10|     return 42;
@@ -345,7 +345,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ basic_function.js:20:12
 
-Cannot return `42` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `42` because `42` [1] is incompatible with `X` [2]. [incompatible-type]
 
    basic_function.js:20:12
    20|     return 42;
@@ -359,7 +359,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ basic_function.js:31:12
 
-Cannot return `arg[arg.length - 1]` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `arg[arg.length - 1]` because `unknown` [1] is incompatible with `T` [2]. [incompatible-type]
 
    basic_function.js:31:12
    31|     return arg[arg.length - 1];
@@ -481,7 +481,7 @@ References:
 Error ------------------------------------------------------------------------------------- defaulted_type_args.js:61:11
 
 Cannot return array literal because in array element > type argument `TColumnKey` [1]: `string` [2] is incompatible with
-`empty` [3]. [incompatible-type]
+`TColumnKey` [3]. [incompatible-type]
 
    defaulted_type_args.js:61:11
    61|   return [box]; // ERROR
@@ -603,7 +603,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- exact.js:7:16
 
-Cannot cast `42` to `$Exact<X>` because `{}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `42` to `$Exact<X>` because `{}` [1] is incompatible with `$Exact<X>` [2]. [incompatible-type]
 
    exact.js:7:16
    7|   42 as any as {} as $Exact<X>; // nope
@@ -613,6 +613,188 @@ References:
    exact.js:7:22
    7|   42 as any as {} as $Exact<X>; // nope
                            ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- generic_error_message.js:4:8
+
+Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   generic_error_message.js:4:8
+   4|   m(p: this): void {}
+             ^^^^
+
+References:
+   generic_error_message.js:3:7
+   3| class Base {
+            ^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------ generic_error_message.js:7:12
+
+Cannot call `this.m` with `new Base()` bound to `p` because `Base` [1] is incompatible with `this` [2].
+[incompatible-type]
+
+   generic_error_message.js:7:12
+   7|     this.m(new Base()); // error: Base incompatible with this
+                 ^^^^^^^^^^ [1]
+
+References:
+   generic_error_message.js:4:8
+   4|   m(p: this): void {}
+             ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------ generic_error_message.js:8:12
+
+Cannot call `this.m` with `1` bound to `p` because `1` [1] is incompatible with `this` [2]. [incompatible-type]
+
+   generic_error_message.js:8:12
+   8|     this.m(1); // error: 1 incompatible with this
+                 ^ [1]
+
+References:
+   generic_error_message.js:4:8
+   4|   m(p: this): void {}
+             ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:14:13
+
+Cannot call `super.m` with `p` bound to `p` because `Sub` [1] is incompatible with `this` [2]. [incompatible-type]
+
+   generic_error_message.js:14:13
+   14|     super.m(p); // error: Sub incompatible with this
+                   ^
+
+References:
+   generic_error_message.js:13:8
+   13|   m(p: Sub): void {
+              ^^^ [1]
+   generic_error_message.js:4:8
+    4|   m(p: this): void {}
+              ^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:19:10
+
+Cannot return object literal because object literal [1] is incompatible with `$Exact<T>` [2]. [incompatible-type]
+
+   generic_error_message.js:19:10
+   19|   return {a: 1}; // error: incompatible with $Exact<T>
+                ^^^^^^ [1]
+
+References:
+   generic_error_message.js:18:53
+   18| function testExactGeneric<T extends {a: number}>(): $Exact<T> {
+                                                           ^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:25:10
+
+Cannot return array literal because array literal [1] is incompatible with `[number, number]` [2]. [incompatible-type]
+
+   generic_error_message.js:25:10
+   25|   return [1, 2]; // error: incompatible with [number, number] (not ?)
+                ^^^^^^ [1]
+
+References:
+   generic_error_message.js:23:15
+   23|   [K in keyof T]: number,
+                     ^ [2]
+
+
+Error ------------------------------------------------------------------------------------ generic_error_message.js:41:9
+
+Cannot return object literal because in property `ro`: object literal [1] is incompatible with `Readonly<B>` [2].
+[incompatible-type]
+
+   generic_error_message.js:41:9
+   41|     ro: {a: 1}, // error: incompatible with Readonly<B>
+               ^^^^^^ [1]
+
+References:
+   generic_error_message.js:33:16
+   33|   ro: Readonly<B>,
+                      ^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:42:12
+
+Cannot return object literal because in property `exact`: object literal [1] is incompatible with `$Exact<B>` [2].
+[incompatible-type]
+
+   generic_error_message.js:42:12
+   42|     exact: {a: 1}, // error: incompatible with $Exact<B>
+                  ^^^^^^ [1]
+
+References:
+   generic_error_message.js:34:10
+   34|   exact: $Exact<B>,
+                ^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:43:14
+
+Cannot return object literal because in property `partial`: object literal [1] is incompatible with `Partial<B>` [2].
+[incompatible-type]
+
+   generic_error_message.js:43:14
+   43|     partial: {}, // error: incompatible with Partial<B>
+                    ^^ [1]
+
+References:
+   generic_error_message.js:35:20
+   35|   partial: Partial<B>,
+                          ^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:44:10
+
+Cannot return object literal because in property `req`: object literal [1] is incompatible with `Required<B>` [2].
+[incompatible-type]
+
+   generic_error_message.js:44:10
+   44|     req: {a: 1}, // error: incompatible with Required<B>
+                ^^^^^^ [1]
+
+References:
+   generic_error_message.js:36:17
+   36|   req: Required<B>,
+                       ^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:45:15
+
+Cannot return object literal because in property `roSpread`: object literal [1] is incompatible with
+`Readonly<{...A, ...C, readonly a: number, readonly b: string}>` [2]. [incompatible-type]
+
+   generic_error_message.js:45:15
+   45|     roSpread: {a: 1, b: 'x'}, // error: incompatible with Readonly<{...A, ...C, ...}>
+                     ^^^^^^^^^^^^^^ [1]
+
+References:
+   generic_error_message.js:37:22
+   37|   roSpread: Readonly<{...A, ...C}>,
+                            ^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- generic_error_message.js:46:10
+
+Cannot create `Comp` element because `{a: 1}` [1] is incompatible with `{...B, readonly a: number}` [2].
+[incompatible-type]
+
+   generic_error_message.js:46:10
+    46|     el: <Comp a={1} />, // error: incompatible with B
+                 ^^^^
+
+References:
+   generic_error_message.js:46:9
+    46|     el: <Comp a={1} />, // error: incompatible with B
+                ^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:596:72
+   596|   declare export type ComponentType<in P extends {...}> = component(...P);
+                                                                               ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:12:3
@@ -657,7 +839,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:15:3
 
-Cannot cast `x` to `X` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `X` because `null` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:15:3
    15|   x as X; //nope
@@ -674,7 +856,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:15:3
 
-Cannot cast `x` to `X` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `X` because `undefined` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:15:3
    15|   x as X; //nope
@@ -735,7 +917,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:38:3
 
-Cannot cast `z` to `X` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `z` to `X` because `null` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:38:3
    38|   z as X; // nope
@@ -752,7 +934,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:38:3
 
-Cannot cast `z` to `X` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `z` to `X` because `undefined` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:38:3
    38|   z as X; // nope
@@ -791,7 +973,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:50:3
 
-Cannot cast `xu` to `X` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `xu` to `X` because `undefined` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:50:3
    50|   xu as X; //nope
@@ -850,7 +1032,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:60:3
 
-Cannot cast `yu` to `Y` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `yu` to `Y` because `undefined` [1] is incompatible with `Y` [2]. [incompatible-type]
 
    maybe.js:60:3
    60|   yu as Y; // nope
@@ -868,8 +1050,8 @@ References:
 Error ---------------------------------------------------------------------------------------------------- maybe.js:61:3
 
 Cannot cast `yu` to `Y | X` because: [incompatible-type]
- - Either `undefined` [1] is incompatible with `empty` [2].
- - Or `undefined` [1] is incompatible with `empty` [3].
+ - Either `undefined` [1] is incompatible with `Y` [2].
+ - Or `undefined` [1] is incompatible with `X` [3].
 
    maybe.js:61:3
    61|   yu as Y | X; // nope
@@ -911,7 +1093,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:74:3
 
-Cannot cast `zu` to `X` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `zu` to `X` because `null` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:74:3
    74|   zu as X; // nope
@@ -928,7 +1110,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:74:3
 
-Cannot cast `zu` to `X` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `zu` to `X` because `undefined` [1] is incompatible with `X` [2]. [incompatible-type]
 
    maybe.js:74:3
    74|   zu as X; // nope
@@ -945,7 +1127,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- maybe.js:76:3
 
-Cannot cast `zu` to `Z` because `undefined` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `zu` to `Z` because `undefined` [1] is incompatible with `Z` [2]. [incompatible-type]
 
    maybe.js:76:3
    76|   zu as Z; // nope
@@ -985,7 +1167,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- maybe.js:88:3
 
 Cannot cast `b.x` to `Y | void` because: [incompatible-type]
- - Either `number` [1] is incompatible with `empty` [2].
+ - Either `number` [1] is incompatible with `Y` [2].
  - Or `number` [1] is incompatible with `void` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
@@ -1031,7 +1213,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ misc.js:3:3
 
-Cannot cast `x + x` to `X` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x + x` to `X` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
    misc.js:3:3
    3|   x + x as X; // nope
@@ -1045,7 +1227,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ misc.js:6:4
 
-Cannot cast `-x` to `X` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `-x` to `X` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
    misc.js:6:4
    6|   -x as X; // nope
@@ -1062,7 +1244,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ misc.js:9:3
 
-Cannot cast `x * x` to `X` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x * x` to `X` because `number` [1] is incompatible with `X` [2]. [incompatible-type]
 
    misc.js:9:3
    9|   x * x as X;
@@ -1136,7 +1318,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:52:10
 
-Cannot return array literal because array literal [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return array literal because array literal [1] is incompatible with `[string]` [2]. [incompatible-type]
 
    misc.js:52:10
    52|   return ['a']; // error, mapped type doesn't have the unsoundness issue
@@ -1178,7 +1360,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because `{account: {...}, ...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `otherData` because `{account: {...}, ...}` [1] is incompatible with `Readonly<T>` [2].
+[incompatible-type]
 
    misc.js:134:3
    134|   otherData;
@@ -1195,8 +1378,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- misc.js:134:3
 
-Cannot return `otherData` because `{account: {activities: number, ...}, ...}` [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot return `otherData` because `{account: {activities: number, ...}, ...}` [1] is incompatible with
+`Readonly<T>` [2]. [incompatible-type]
 
    misc.js:134:3
    134|   otherData;
@@ -1213,7 +1396,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- misc.js:156:10
 
-Cannot return `p` because `{readonly [string]: unknown}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `p` because `{readonly [string]: unknown}` [1] is incompatible with `T` [2]. [incompatible-type]
 
    misc.js:156:10
    156|   return p; // error
@@ -1230,7 +1413,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- nested.js:8:10
 
-Cannot return `w` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `w` because `unknown` [1] is incompatible with `X` [2]. [incompatible-type]
 
    nested.js:8:10
    8|   return w; // nope
@@ -1247,7 +1430,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- react.js:13:3
 
-Cannot cast `a` to `React.ComponentType<{a: number, ...}>` because in type argument `P` [1]: `empty` [2] is incompatible
+Cannot cast `a` to `React.ComponentType<{a: number, ...}>` because in type argument `P` [1]: `P` [2] is incompatible
 with `{a: number, ...}` [3]. [incompatible-type]
 
    react.js:13:3
@@ -1269,7 +1452,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- react.js:14:3
 
 Cannot cast `b` to `React.Component<P>` because in type argument `Props` [1]: `{readonly a: number, ...}` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `P` [3]. [incompatible-type]
 
    react.js:14:3
      14|   b as React.Component<P>; // nope
@@ -1312,8 +1495,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- react.js:65:13
 
-Cannot create `Component` element because `{commentsConfig: 42}` [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot create `Component` element because `{commentsConfig: 42}` [1] is incompatible with
+`{...TProps, readonly commentsConfig: number, ...}` [2]. [incompatible-type]
 
    react.js:65:13
    65|     return <Component {...props} commentsConfig={42} />;
@@ -1452,7 +1635,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- rest.js:12:3
 
-Cannot cast `rest` to `{...X, ...}` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `rest` to `{...X, ...}` because `{...}` [1] is incompatible with `{...X, ...}` [2]. [incompatible-type]
 
    rest.js:12:3
    12|   rest as {...X, ...}; // no, because X's props could have been overwritten
@@ -1469,7 +1652,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- spreads.js:4:4
 
-Cannot cast object literal to `{...X, ...}` because object literal [1] is incompatible with `empty` [2].
+Cannot cast object literal to `{...X, ...}` because object literal [1] is incompatible with `{...X, ...}` [2].
 [incompatible-type]
 
    spreads.js:4:4
@@ -1484,8 +1667,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- spreads.js:6:4
 
-Cannot cast object literal to `{...Y, ...X, ...}` because object literal [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast object literal to `{...Y, ...X, ...}` because object literal [1] is incompatible with
+`{...Y, ...X, ...}` [2]. [incompatible-type]
 
    spreads.js:6:4
    6|   ({...x}) as {...Y, ...X, ...}; // nope
@@ -1499,8 +1682,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- spreads.js:7:4
 
-Cannot cast object literal to `{...X, ...Y, ...}` because object literal [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast object literal to `{...X, ...Y, ...}` because object literal [1] is incompatible with
+`{...X, ...Y, ...}` [2]. [incompatible-type]
 
    spreads.js:7:4
    7|   ({...y, ...x}) as {...X, ...Y, ...}; // nope, which is different than old generics
@@ -1514,8 +1697,8 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- spreads.js:11:4
 
-Cannot cast object literal to `{...X, ...Z, ...Y, ...}` because object literal [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast object literal to `{...X, ...Z, ...Y, ...}` because object literal [1] is incompatible with
+`{...X, ...Z, ...Y, ...}` [2]. [incompatible-type]
 
    spreads.js:11:4
    11|   ({...x, ...y}) as {...X, ...Z, ...Y, ...}; // nope
@@ -1546,7 +1729,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- spreads.js:41:10
 
-Cannot return `y` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `y` because `{...}` [1] is incompatible with `{...X, ...Y, ...}` [2]. [incompatible-type]
 
    spreads.js:41:10
    41|   return y; // should error
@@ -1563,7 +1746,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- spreads.js:49:10
 
-Cannot return `y` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `y` because `{...}` [1] is incompatible with `Y` [2]. [incompatible-type]
 
    spreads.js:49:10
    49|   return y; // should be an error!
@@ -1580,7 +1763,8 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- spreads.js:53:3
 
-Cannot cast `x` to `{...X & Y, ...}` because `{...}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `{...X & Y, ...}` because `{...}` [1] is incompatible with `{...X, ...Y, ...}` [2].
+[incompatible-type]
 
    spreads.js:53:3
    53|   x as {...X & Y, ...}; // nope
@@ -1615,7 +1799,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ synthetic.js:6:10
 
-Cannot return `x` because `{readonly [string]: unknown}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `x` because `{readonly [string]: unknown}` [1] is incompatible with `Readonly<T>` [2]. [incompatible-type]
 
    synthetic.js:6:10
    6|   return x; // error S incompatible with T
@@ -1683,7 +1867,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- this.js:8:14
 
-Cannot return `this.f2()` because `C` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `this.f2()` because `C` [1] is incompatible with `this` [2]. [incompatible-type]
 
    this.js:8:14
    8|       return this.f2();
@@ -1739,7 +1923,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- union.js:17:5
 
-Cannot cast `y` to `X` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `y` to `X` because `boolean` [1] is incompatible with `X` [2]. [incompatible-type]
 
    union.js:17:5
    17|     y as X; // nope
@@ -1755,4 +1939,4 @@ References:
 
 
 
-Found 99 errors
+Found 111 errors

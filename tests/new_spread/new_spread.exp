@@ -512,7 +512,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- type_empty.js:12:6
 
-Cannot call `fn` with object literal bound to `x` because object literal [1] is incompatible with `empty` [2].
+Cannot call `fn` with object literal bound to `x` because object literal [1] is incompatible with `{...T, ...}` [2].
 [incompatible-type]
 
    type_empty.js:12:6

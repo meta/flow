@@ -17,7 +17,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:11:3
 
-Cannot define method `get` [1] on `I` because `I<This>` [2] is incompatible with `empty` [3]. [incompatible-type]
+Cannot define method `get` [1] on `I` because `I<This>` [2] is incompatible with `This` [3]. [incompatible-type]
 
    test.js:11:3
    11|   get(this: This): void; // error: `I` is incompatible with `This`

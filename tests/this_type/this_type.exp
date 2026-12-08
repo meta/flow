@@ -1,7 +1,7 @@
 Error ----------------------------------------------------------------------------------------- barrel_consumer.js:26:12
 
 Cannot implement `IBarrel` [1] with `BadBarrel` because in property `clone` > the return value: `IBarrel` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    barrel_consumer.js:26:12
    26|   clone(): IBarrel { return this; } // ERROR — must return `this`, not `IBarrel`
@@ -37,7 +37,7 @@ References:
 Error ----------------------------------------------------------------------------------------- barrel_two_step.js:19:12
 
 Cannot implement `IBarrel` [1] with `BadTwoStep` because in property `clone` > the return value: `IBarrel` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    barrel_two_step.js:19:12
    19|   clone(): IBarrel { return this; } // ERROR — must return `this`, not `IBarrel`
@@ -356,7 +356,7 @@ References:
 Error ------------------------------------------------------------------------------------------ default_import.js:26:12
 
 Cannot extend `CDefault` [1] with `BadCloneSub` [2] because in property `clone` > the return value: `CDefault` [3] is
-incompatible with `empty` [4]. [incompatible-type]
+incompatible with `this` [4]. [incompatible-type]
 
    default_import.js:26:12
    26|   clone(): CDefaultV { return this; } // ERROR — must return `this`, not `CDefaultV`
@@ -434,7 +434,7 @@ References:
 Error --------------------------------------------------------------------------------------------------- import.js:8:10
 
 Cannot extend `A1` [1] with `B1` [2] because in property `foo` > the return value: `B1` [3] is incompatible with
-`empty` [4]. [incompatible-type]
+`this` [4]. [incompatible-type]
 
    import.js:8:10
    8|   foo(): B1 { return new B1(); } // ERROR
@@ -458,7 +458,7 @@ References:
 Error -------------------------------------------------------------------------------------------------- import.js:14:10
 
 Cannot extend `A3<X>` [1] with `B3<X>` [2] because in property `foo` > the return value: `B3<X>` [3] is incompatible
-with `empty` [4]. [incompatible-type]
+with `this` [4]. [incompatible-type]
 
    import.js:14:10
    14|   foo(): B3<X> { return new B3(); } // ERROR
@@ -533,7 +533,7 @@ References:
 Error -------------------------------------------------------------------------------------------------- import.js:57:12
 
 Cannot implement `ICloneable` [1] with `BadCloneCM` because in property `clone` > the return value: `ICloneable` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    import.js:57:12
    57|   clone(): ICloneable { return this; }  // ERROR — must return `this`, not `ICloneable`
@@ -601,7 +601,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- interface.js:104:12
 
 Cannot implement `MyBox` [1] with `BadCloneChild` because in property `clone` > the return value: `Cloneable` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    interface.js:104:12
    104|   clone(): Cloneable { return this; } // ERROR: returning `Cloneable` doesn't satisfy `(): this`
@@ -619,7 +619,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- interface.js:109:12
 
 Cannot implement `Cloneable` [1] with `BadCloneSelf` because in property `clone` > the return value: `BadCloneSelf` [2]
-is incompatible with `empty` [3]. [incompatible-type]
+is incompatible with `this` [3]. [incompatible-type]
 
    interface.js:109:12
    109|   clone(): BadCloneSelf { return this; } // ERROR
@@ -637,7 +637,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- interface.js:115:12
 
 Cannot implement `MyBox` [1] with `BadInherited` because in property `clone` > the return value: `BadInherited` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    interface.js:115:12
    115|   clone(): BadInherited { return this; } // ERROR
@@ -655,7 +655,7 @@ References:
 Error ---------------------------------------------------------------------------------------------- interface.js:123:12
 
 Cannot implement `Cloneable` [1] with `LeakBase` because in property `clone` > the return value: `LeakBase` [2] is
-incompatible with `empty` [3]. [incompatible-type]
+incompatible with `this` [3]. [incompatible-type]
 
    interface.js:123:12
    123|   clone(): LeakBase { return this; } // ERROR
@@ -882,7 +882,7 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:20:10
 
 Cannot extend `Base` [1] with `Override` [2] because in property `bar` > the return value: `Override` [3] is
-incompatible with `empty` [4]. [incompatible-type]
+incompatible with `this` [4]. [incompatible-type]
 
    test.js:20:10
    20|   bar(): Override { return new Override; } // error (cf. OK above)
@@ -913,7 +913,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:25:16
 
-Cannot extend `Base` [1] with `Override` [2] because in property `grault` > the first parameter: `empty` [3] is
+Cannot extend `Base` [1] with `Override` [2] because in property `grault` > the first parameter: `this` [3] is
 incompatible with `Base` [4]. [incompatible-type]
 
    test.js:25:16

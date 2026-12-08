@@ -811,7 +811,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- tparams.js:5:3
 
-Cannot cast `42` to `A` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `42` to `A` because `42` [1] is incompatible with `A` [2]. [incompatible-type]
 
    tparams.js:5:3
    5|   42 as A;
@@ -876,7 +876,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- tparams.js:14:3
 
-Cannot cast `42` to `A` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `42` to `A` because `42` [1] is incompatible with `A` [2]. [incompatible-type]
 
    tparams.js:14:3
    14|   42 as A;
@@ -941,7 +941,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:23:14
 
-Cannot return array literal because in index `1`: `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return array literal because in index `1`: `unknown` [1] is incompatible with `B` [2]. [incompatible-type]
 
    tparams.js:23:14
    23|   return [o, p];
@@ -966,7 +966,7 @@ Cannot resolve name `A`. [cannot-resolve-name]
 
 Error ------------------------------------------------------------------------------------------------- tparams.js:48:40
 
-Cannot cast `42` to `X` because `42` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `42` to `X` because `42` [1] is incompatible with `X` [2]. [incompatible-type]
 
    tparams.js:48:40
    48|   function tparam_in_default<X>(x: X = 42 as X) {} // Error: cannot cast 42 to X

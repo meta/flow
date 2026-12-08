@@ -714,7 +714,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------- consistency.js:125:10
 
-Cannot return `Array.isArray(...)` because in array element: `unknown` [1] is incompatible with `empty` [2].
+Cannot return `Array.isArray(...)` because in array element: `unknown` [1] is incompatible with `A` [2].
 [incompatible-type-guard]
 
 The type of `x` [3] at the return expression `Array.isArray(...)` [4] needs to be compatible with the guard type
@@ -1073,7 +1073,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- generic_unions.js:13:5
 
-Cannot cast `x` to `First` because `{bar: string}` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `First` because `{bar: string}` [1] is incompatible with `First` [2]. [incompatible-type]
 
    generic_unions.js:13:5
    13|     x as First; // error Second ~> First
@@ -1090,7 +1090,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- generic_unions.js:22:5
 
-Cannot cast `x` to `T` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot cast `x` to `T` because `number` [1] is incompatible with `T` [2]. [incompatible-type]
 
    generic_unions.js:22:5
    22|     x as T; // error number ~> T
@@ -5182,7 +5182,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- this_generics.js:57:14
 
-Cannot return `true` because `C<X>` [1] is incompatible with `empty` [2]. [incompatible-type-guard]
+Cannot return `true` because `C<X>` [1] is incompatible with `Y` [2]. [incompatible-type-guard]
 
 The type of this [3] at the return expression `true` [4] needs to be compatible with the guard type `Y` [2]. See 1. in
 https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.

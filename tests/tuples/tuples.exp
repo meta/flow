@@ -481,7 +481,7 @@ References:
 Error ------------------------------------------------------------------------------------------------- inexact.js:67:10
 
 Cannot return array literal because in array element: an unknown element of an inexact tuple type [1] is incompatible
-with `empty` [2]. [incompatible-type]
+with `T` [2]. [incompatible-type]
 
    inexact.js:67:10
    67|   return [...x];
@@ -667,7 +667,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- inexact.js:139:5
 
-Cannot call `f` because `[0, ...]` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `[0, ...]` [1] is incompatible with `T` [2]. [incompatible-type]
 
    inexact.js:139:5
    139|     f(0, ...args); // ERROR
@@ -684,7 +684,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------- inexact.js:140:5
 
-Cannot call `f` because `Array<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `Array<unknown>` [1] is incompatible with `T` [2]. [incompatible-type]
 
    inexact.js:140:5
    140|     f(...args, 0); // ERROR

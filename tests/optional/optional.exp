@@ -15,7 +15,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- generic.js:1:22
 
-Cannot assign `0` to `x` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `0` to `x` because `0` [1] is incompatible with `T` [2]. [incompatible-type]
 
    generic.js:1:22
    1| function x<T>(x: T = 0) {}
@@ -29,7 +29,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- generic.js:4:15
 
-Cannot assign `0` to `x` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `0` to `x` because `0` [1] is incompatible with `T` [2]. [incompatible-type]
 
    generic.js:4:15
    4|   x<T>(x: T = 0) {}

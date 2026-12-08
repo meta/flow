@@ -83,7 +83,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- generic_tuple.ts:29:30
 
-Cannot assign `u` to `a5` because `ReadonlyArray<string>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `u` to `a5` because `ReadonlyArray<string>` [1] is incompatible with `S` [2]. [incompatible-type]
 
    generic_tuple.ts:29:30
    29|   const a5: [...S, number] = u; // ERROR
@@ -100,7 +100,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------- generic_tuple.ts:30:17
 
-Cannot assign `x` to `a6` because `Array<S[number] | number>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot assign `x` to `a6` because `Array<S[number] | number>` [1] is incompatible with `S` [2]. [incompatible-type]
 
    generic_tuple.ts:30:17
    30|   const a6: S = x; // ERROR
@@ -494,7 +494,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------ variadic_spread.ts:33:3
 
-Cannot call `f` because `Array<A[number] | 2>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot call `f` because `Array<A[number] | 2>` [1] is incompatible with `A` [2]. [incompatible-type]
 
    variadic_spread.ts:33:3
    33|   f(1, ...a, 2); // ERROR

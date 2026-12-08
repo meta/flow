@@ -142,8 +142,8 @@ No errors!
 === block 21 ===
 Error -------------------------------------------------------------------------- -:12:15
 
-Cannot call `setLayout` with object literal bound to `value` because object literal [1] is incompatible with
-`empty` [2]. [incompatible-type]
+Cannot call `setLayout` with object literal bound to `value` because object literal [1] is incompatible with `T` [2].
+[incompatible-type]
 
    -:12:15
    12|     setLayout({kind: 'row', cols: 3}); // ERROR

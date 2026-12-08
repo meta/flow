@@ -1,6 +1,6 @@
 Error ----------------------------------------------------------------------------------------------------- poly.js:3:36
 
-Cannot return `x` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `x` because `unknown` [1] is incompatible with `S` [2]. [incompatible-type]
 
    poly.js:3:36
    3| function foo2<T,S>(x:T):S { return x; }
@@ -50,7 +50,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- poly.js:20:34
 
-Cannot return `foo5()` because `Array<unknown>` [1] is incompatible with `empty` [2]. [incompatible-type]
+Cannot return `foo5()` because `Array<unknown>` [1] is incompatible with `R` [2]. [incompatible-type]
 
    poly.js:20:34
    20| function foo7<R>(x:R):R { return foo5(); }
