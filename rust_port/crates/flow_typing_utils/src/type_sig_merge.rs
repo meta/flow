@@ -50,7 +50,6 @@ use flow_typing_context::Context;
 use flow_typing_context::ContextArena;
 use flow_typing_context::Cx;
 use flow_typing_context::LazyType;
-use flow_typing_context::LocalDefBindingKind;
 use flow_typing_context::LocalDefEntry;
 use flow_typing_context::ModuleTypeThunk;
 use flow_typing_context::RemoteRefEntry;
@@ -196,7 +195,6 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
                     ));
                     let loc = def.id_loc();
                     let name = def.name().dupe();
-                    let binding_kind = def_binding_kind(&def);
                     let reason = def_reason(&def);
                     let make_type = |const_decl: bool| -> LazyType {
                         let reason_for_tvar = reason.dupe();
@@ -213,7 +211,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
                             )
                         }))
                     };
-                    (loc, name, binding_kind, make_type(false), make_type(true))
+                    (loc, name, make_type(false), make_type(true))
                 }));
             entry
         });
@@ -252,6 +250,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
                                         file,
                                         reason_for_extends,
                                         &remote_ref_for_extends,
+                                        true,
                                     )
                                 },
                             )
@@ -319,7 +318,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
             let type_ = match root {
                 TargetedRoot::LocalDef(index) => {
                     let entry = file.local_defs.get(index).dupe();
-                    let (_, _, _, general, _) = entry.get_forced(cx);
+                    let (_, _, general, _) = entry.get_forced(cx);
                     general.get_forced(cx).dupe()
                 }
                 TargetedRoot::RemoteRef(index) => {
@@ -363,31 +362,6 @@ pub fn def_reason<T>(def: &Def<ALoc, T>) -> Reason {
             reason::mk_reason(RType(def.name().dupe()), def.id_loc())
         }
         Def::NamespaceBinding(_) => reason::mk_reason(None, def.id_loc()),
-    }
-}
-
-pub fn def_binding_kind<T>(def: &Def<ALoc, T>) -> LocalDefBindingKind {
-    let tparams_kind = |tparams: &TParams<ALoc, T>| match tparams {
-        TParams::Mono => LocalDefBindingKind::DefBindingClassLikeMono,
-        TParams::Poly(_) => LocalDefBindingKind::DefBindingClassLikePoly,
-    };
-    match def {
-        Def::Interface(inner) => tparams_kind(&inner.tparams),
-        Def::ClassBinding(inner) => tparams_kind(&inner.def.tparams),
-        Def::DeclareClassBinding(inner) => tparams_kind(&inner.def.tparams),
-        Def::RecordBinding(inner) => tparams_kind(&inner.def.tparams),
-        Def::TypeAlias(_)
-        | Def::OpaqueType(_)
-        | Def::DisabledRecordBinding(_)
-        | Def::FunBinding(_)
-        | Def::DeclareFun(_)
-        | Def::ComponentBinding(_)
-        | Def::DisabledComponentBinding(_)
-        | Def::Variable(_)
-        | Def::Parameter(_)
-        | Def::EnumBinding(_)
-        | Def::DisabledEnumBinding(_)
-        | Def::NamespaceBinding(_) => LocalDefBindingKind::DefBindingOther,
     }
 }
 
@@ -1171,6 +1145,7 @@ pub fn merge_remote_ref_for_extends<'cx>(
     file: &SigFile,
     reason: Reason,
     remote_ref: &Pack::RemoteRef<ALoc>,
+    for_type: bool,
 ) -> Type {
     match remote_ref {
         Pack::RemoteRef::Import {
@@ -1179,16 +1154,23 @@ pub fn merge_remote_ref_for_extends<'cx>(
             index,
             remote,
             strictness_kind,
-        } => import_for_extends(
-            cx,
-            file,
-            reason,
-            index.clone(),
-            type_::ImportKind::ImportValue,
-            remote,
-            name,
-            *strictness_kind,
-        ),
+        } => {
+            let import_kind = if for_type && strictness_kind.is_typescript_loose() {
+                type_::ImportKind::ImportType
+            } else {
+                type_::ImportKind::ImportValue
+            };
+            import_for_extends(
+                cx,
+                file,
+                reason,
+                index.clone(),
+                import_kind,
+                remote,
+                name,
+                *strictness_kind,
+            )
+        }
         Pack::RemoteRef::ImportType {
             id_loc: _,
             name,
@@ -1211,7 +1193,7 @@ pub fn merge_remote_ref_for_extends<'cx>(
             index,
             remote,
             strictness_kind,
-        } => import_for_extends(
+        } => import(
             cx,
             file,
             reason,
@@ -1266,9 +1248,6 @@ pub fn merge_remote_ref_for_extends<'cx>(
     }
 }
 
-/// Like TypeScript, an import in a TypeScript file names every meaning of the export, so in a
-/// type position it is the type export of that name, even when the module also exports a value of
-/// that name.
 pub fn merge_remote_ref_for_type<'cx>(
     cx: &mut Context<'cx>,
     file: &SigFile,
@@ -1324,7 +1303,7 @@ fn merge_ref<'cx, R>(
         Pack::PackedRef::LocalRef(deref!(Pack::PackedRefLocal { ref_loc, index })) => {
             let __rc = file.local_defs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (def_loc, name, _binding_kind, t_general, t_const) = entry;
+            let (def_loc, name, t_general, t_const) = entry;
             let t = if const_decl { t_const } else { t_general }
                 .get_forced(cx)
                 .dupe();
@@ -1501,7 +1480,7 @@ pub fn merge_type_export<'cx>(
         Pack::TypeExport::ExportTypeBinding(index) => {
             let __rc = file.local_defs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (loc, name, _binding_kind, t_general, _t_const) = entry;
+            let (loc, name, t_general, _t_const) = entry;
             let t = t_general.get_forced(cx).dupe();
             let type_ = annotation_inference::assert_export_is_type(cx, reason, name.as_str(), t);
             NamedSymbol::new(Some(loc.dupe()), None, type_, None)
@@ -4550,179 +4529,65 @@ fn merge_op<'cx>(
 }
 
 fn merge_interface_extends<'cx>(
-    bind_this: bool,
     env: &MergeEnv,
     cx: &mut Context<'cx>,
     file: &SigFile,
+    this: Type,
+    strictness_kind: TypeStrictnessKind,
     packed: &Pack::Packed<ALoc>,
-) -> (Type, bool, Option<Vec<Type>>) {
-    #[derive(Clone, Copy)]
-    enum PolymorphicClassKindForExtends {
-        Poly,
-        NonPoly,
-        Other,
-    }
-
+) -> Type {
     let resolve_raw = |cx: &mut Context<'cx>, name: &Pack::TyRef<ALoc>| -> Type {
-        fn aux<'cx>(cx: &mut Context<'cx>, file: &SigFile, name: &Pack::TyRef<ALoc>) -> Type {
-            use flow_common::reason::VirtualReasonDesc::*;
-            match name {
-                Pack::TyRef::Unqualified(
-                    Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })),
-                    _,
-                ) => {
-                    let __rc = file.remote_refs.get(*index).dupe();
-                    let entry = __rc.get_forced(cx);
-                    let (_def_loc, _name, _t, t_for_extends, _t_for_type) = entry;
-                    let t = t_for_extends.get_forced(cx).dupe();
-                    reposition_sig_tvar(cx, ref_loc.dupe(), t)
-                }
-                Pack::TyRef::Qualified(
-                    deref!(Pack::TyRefQualified {
-                        loc,
-                        id_loc,
-                        name,
-                        qualification,
-                        strictness_kind,
-                    }),
-                ) => {
-                    let qual_t = aux(cx, file, qualification);
-                    let name_r = Name::new(name.dupe());
-                    let id_reason = reason::mk_reason(RType(name.dupe()), id_loc.dupe());
-                    let op_reason = reason::mk_reason(RType(name.dupe()), loc.dupe());
-                    let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::GetProperty(
-                        type_::ValueReference::Reason(op_reason.dupe()),
-                    ));
-                    annotation_inference::qualify_type(
-                        cx,
-                        use_op,
-                        id_reason,
-                        op_reason,
-                        name_r,
-                        qual_t,
-                        QualifiedMeaning::Type,
-                        *strictness_kind,
-                    )
-                }
-                Pack::TyRef::Unqualified(..) | Pack::TyRef::ImportType(_) => {
-                    merge_tyref(cx, file, |_, t, _ref_loc, _names| t, name)
-                }
-            }
-        }
-        aux(cx, file, name)
-    };
-    let leaf_binding_kind = |cx: &mut Context<'cx>, name: &Pack::TyRef<ALoc>| match name {
-        Pack::TyRef::Unqualified(
-            Pack::PackedRef::LocalRef(deref!(Pack::PackedRefLocal { index, .. })),
-            _,
-        ) => {
-            let __rc = file.local_defs.get(*index).dupe();
-            let entry = __rc.get_forced(cx);
-            let (_, _, kind, _, _) = entry;
-            Some(*kind)
-        }
-        _ => None,
-    };
-    let polymorphic_class_kind =
-        |cx: &mut Context<'cx>, t: &Type| match flow_js_utils::polymorphic_class_kind(cx, t) {
-            flow_js_utils::PolymorphicClassKind::Poly => PolymorphicClassKindForExtends::Poly,
-            flow_js_utils::PolymorphicClassKind::Mono => PolymorphicClassKindForExtends::NonPoly,
-            flow_js_utils::PolymorphicClassKind::Other => PolymorphicClassKindForExtends::Other,
-        };
-
-    if !bind_this {
-        (merge_impl(env, cx, file, packed, false, false), false, None)
-    } else {
-        match packed {
-            Pack::Packed::TyRef(name) => {
-                let kind = leaf_binding_kind(cx, name);
-                match kind {
-                    Some(LocalDefBindingKind::DefBindingOther) => {
-                        (merge_impl(env, cx, file, packed, false, false), false, None)
-                    }
-                    Some(LocalDefBindingKind::DefBindingClassLikeMono) => {
-                        let raw = resolve_raw(cx, name);
-                        (raw, true, None)
-                    }
-                    Some(LocalDefBindingKind::DefBindingClassLikePoly) => {
-                        (merge_impl(env, cx, file, packed, false, false), false, None)
-                    }
-                    None => {
-                        let raw = resolve_raw(cx, name);
-                        match polymorphic_class_kind(cx, &raw) {
-                            PolymorphicClassKindForExtends::NonPoly => (raw, true, None),
-                            PolymorphicClassKindForExtends::Poly
-                            | PolymorphicClassKindForExtends::Other => {
-                                (merge_impl(env, cx, file, packed, false, false), false, None)
-                            }
-                        }
-                    }
-                }
-            }
-            Pack::Packed::TyRefApp(
-                deref!(Pack::PackedTyRefApp {
-                    loc,
-                    name,
-                    targs,
-                    strictness_kind,
-                }),
+        match name {
+            Pack::TyRef::Unqualified(
+                Pack::PackedRef::RemoteRef(deref!(Pack::PackedRefRemote { ref_loc, index })),
+                _,
             ) => {
-                let targs_t: Vec<Type> = targs
-                    .iter()
-                    .map(|t| merge_impl(env, cx, file, t, false, false))
-                    .collect();
-                let kind = leaf_binding_kind(cx, name);
-                match kind {
-                    Some(LocalDefBindingKind::DefBindingOther) => {
-                        let raw = resolve_raw(cx, name);
-                        let t = type_util::typeapp_annot(
-                            false,
-                            false,
-                            loc.dupe(),
-                            raw,
-                            targs_t,
-                            *strictness_kind,
-                        );
-                        (t, false, None)
-                    }
-                    Some(LocalDefBindingKind::DefBindingClassLikePoly) => {
-                        let raw = resolve_raw(cx, name);
-                        (raw, true, Some(targs_t))
-                    }
-                    Some(LocalDefBindingKind::DefBindingClassLikeMono) => {
-                        let raw = resolve_raw(cx, name);
-                        let t = type_util::typeapp_annot(
-                            false,
-                            false,
-                            loc.dupe(),
-                            raw,
-                            targs_t,
-                            *strictness_kind,
-                        );
-                        (t, false, None)
-                    }
-                    None => {
-                        let raw = resolve_raw(cx, name);
-                        match polymorphic_class_kind(cx, &raw) {
-                            PolymorphicClassKindForExtends::Poly => (raw, true, Some(targs_t)),
-                            PolymorphicClassKindForExtends::NonPoly
-                            | PolymorphicClassKindForExtends::Other => {
-                                let t = type_util::typeapp_annot(
-                                    false,
-                                    false,
-                                    loc.dupe(),
-                                    raw,
-                                    targs_t,
-                                    *strictness_kind,
-                                );
-                                (t, false, None)
-                            }
-                        }
-                    }
-                }
+                let __rc = file.remote_refs.get(*index).dupe();
+                let entry = __rc.get_forced(cx);
+                let (_def_loc, _name, _t, t_for_extends, _t_for_type) = entry;
+                let t = t_for_extends.get_forced(cx).dupe();
+                reposition_sig_tvar(cx, ref_loc.dupe(), t)
             }
-            _ => (merge_impl(env, cx, file, packed, false, false), false, None),
+            Pack::TyRef::Qualified(_)
+            | Pack::TyRef::Unqualified(..)
+            | Pack::TyRef::ImportType(_) => merge_tyref(cx, file, |_, t, _ref_loc, _names| t, name),
         }
+    };
+
+    match packed {
+        Pack::Packed::TyRef(name) => {
+            let raw = resolve_raw(cx, name);
+            let annot_loc = type_util::reason_of_t(&raw).loc().dupe();
+            type_util::this_typeapp(
+                raw,
+                this,
+                None,
+                Some(annot_loc),
+                type_::ThisTypeAppKind::Type(strictness_kind),
+            )
+        }
+        Pack::Packed::TyRefApp(
+            deref!(Pack::PackedTyRefApp {
+                loc,
+                name,
+                targs,
+                strictness_kind,
+            }),
+        ) => {
+            let raw = resolve_raw(cx, name);
+            let targs_t: Vec<Type> = targs
+                .iter()
+                .map(|t| merge_impl(env, cx, file, t, false, false))
+                .collect();
+            type_util::this_typeapp(
+                raw,
+                this,
+                Some(targs_t),
+                Some(loc.dupe()),
+                type_::ThisTypeAppKind::Type(*strictness_kind),
+            )
+        }
+        _ => merge_impl(env, cx, file, packed, false, false),
     }
 }
 
@@ -4770,11 +4635,12 @@ fn merge_interface<'cx>(
     // Inline interfaces use the same polymorphic receiver as named interfaces.
     let build = |cx: &mut Context<'cx>,
                  env: &MergeEnv,
+                 this: &Type,
                  targs: Vec<(SubstName, Reason, Type, Option<Polarity>)>|
-     -> (type_::InstType, Box<dyn FnOnce(Option<Type>) -> Type + 'cx>) {
-        let extends_resolved: Vec<(Type, bool, Option<Vec<Type>>)> = extends
+     -> (type_::InstType, Type) {
+        let mut ts: Vec<Type> = extends
             .iter()
-            .map(|t| merge_interface_extends(true, env, cx, file, t))
+            .map(|t| merge_interface_extends(env, cx, file, this.dupe(), *strictness_kind, t))
             .collect();
         let function_like = !calls.is_empty() || !constructs.is_empty();
         // ObjProtoT stands for the builtin `Object`, so `Object` itself has a null prototype,
@@ -4784,50 +4650,28 @@ fn merge_interface<'cx>(
                 .loc()
                 .source()
                 .is_some_and(|source| cx.is_global_libdef(source));
-        let reason_for_super = reason.dupe();
-        let make_super: Box<dyn FnOnce(Option<Type>) -> Type + 'cx> =
-            Box::new(move |this_opt: Option<Type>| {
-                let super_reason = reason_for_super.replace_desc(None);
-                let mut ts: Vec<Type> = extends_resolved
-                    .into_iter()
-                    .map(
-                        |(t, polymorphic_class, targs_opt)| match (&this_opt, polymorphic_class) {
-                            (Some(this), true) => {
-                                let annot_loc = type_util::reason_of_t(&t).loc().dupe();
-                                type_util::this_typeapp(
-                                    t,
-                                    this.dupe(),
-                                    targs_opt,
-                                    Some(annot_loc),
-                                    type_::ThisTypeAppKind::Value,
-                                )
-                            }
-                            _ => t,
-                        },
-                    )
-                    .collect();
-                if function_like {
-                    ts.insert(
-                        0,
-                        Type::new(type_::TypeInner::FunProtoT(super_reason.dupe())),
-                    );
-                }
-                match ts.len() {
-                    0 if null_proto => Type::new(type_::TypeInner::NullProtoT(super_reason)),
-                    0 => Type::new(type_::TypeInner::ObjProtoT(super_reason)),
-                    1 => ts.into_iter().next().unwrap(),
-                    _ => {
-                        let mut iter = ts.into_iter();
-                        let t0 = iter.next().unwrap();
-                        let t1 = iter.next().unwrap();
-                        let rest: Vec<Type> = iter.collect();
-                        Type::new(type_::TypeInner::IntersectionT(
-                            super_reason,
-                            type_::inter_rep::make(t0, t1, rest.into()),
-                        ))
-                    }
-                }
-            });
+        let super_reason = reason.dupe().replace_desc(None);
+        if function_like {
+            ts.insert(
+                0,
+                Type::new(type_::TypeInner::FunProtoT(super_reason.dupe())),
+            );
+        }
+        let super_ = match ts.len() {
+            0 if null_proto => Type::new(type_::TypeInner::NullProtoT(super_reason)),
+            0 => Type::new(type_::TypeInner::ObjProtoT(super_reason)),
+            1 => ts.into_iter().next().unwrap(),
+            _ => {
+                let mut iter = ts.into_iter();
+                let t0 = iter.next().unwrap();
+                let t1 = iter.next().unwrap();
+                let rest: Vec<Type> = iter.collect();
+                Type::new(type_::TypeInner::IntersectionT(
+                    super_reason,
+                    type_::inter_rep::make(t0, t1, rest.into()),
+                ))
+            }
+        };
         let (own_props, proto_props): (
             type_::properties::PropertiesMap,
             type_::properties::PropertiesMap,
@@ -4955,7 +4799,7 @@ fn merge_interface<'cx>(
             inst_abstract_props: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             strictness_kind: *strictness_kind,
         });
-        (inst, make_super)
+        (inst, super_)
     };
     let this_reason = reason.dupe().replace_desc(None);
     let this_name = SubstName::name(FlowSmolStr::new("this"));
@@ -4981,8 +4825,7 @@ fn merge_interface<'cx>(
     let this = flow_js_utils::generic_of_tparam(cx, |_, x: &Type| x.dupe(), &this_tp);
     let mut env = env.dupe();
     env.tps.insert(FlowSmolStr::new("this"), this.dupe());
-    let (inst, make_super) = build(cx, &env, targs);
-    let super_ = make_super(Some(this));
+    let (inst, super_) = build(cx, &env, &this, targs);
     let instance = type_::InstanceT::new(type_::InstanceTInner {
         inst,
         static_,
@@ -5065,19 +4908,7 @@ fn merge_class_extends<'cx>(
         .collect();
     all.push(super_);
     for packed in interface_extends {
-        let t = match merge_interface_extends(true, env, cx, file, packed) {
-            (t, true, targs) => {
-                let annot_loc = type_util::reason_of_t(&t).loc().dupe();
-                type_util::this_typeapp(
-                    t,
-                    this.dupe(),
-                    targs,
-                    Some(annot_loc),
-                    type_::ThisTypeAppKind::Value,
-                )
-            }
-            (t, false, _) => t,
-        };
+        let t = merge_interface_extends(env, cx, file, this.dupe(), strictness_kind, packed);
         all.push(t);
     }
     let super_ = match all.len() {
@@ -6610,7 +6441,7 @@ pub fn merge_export<'cx>(
         Pack::Export::ExportBinding(index) => {
             let __rc = file.local_defs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (loc, _name, _binding_kind, _t_general, t_const) = entry;
+            let (loc, _name, _t_general, t_const) = entry;
             let type_ = t_const.get_forced(cx).dupe();
             NamedSymbol::new(Some(loc.dupe()), None, type_, None)
         }
@@ -6622,7 +6453,7 @@ pub fn merge_export<'cx>(
         ) => {
             let __rc = file.local_defs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
-            let (loc, _name, _binding_kind, _t_general, t_const) = entry;
+            let (loc, _name, _t_general, t_const) = entry;
             let type_ = t_const.get_forced(cx).dupe();
             NamedSymbol::new(Some(loc.dupe()), None, type_, None)
         }
@@ -6679,11 +6510,20 @@ pub fn classify_ts_pending_export<'cx>(
             export_loc, ref_, ..
         } => {
             let merged = merge_export(cx, file, &Pack::Export::ExportRef(ref_.clone()));
+            let type_for_extends = if matches!(
+                classification,
+                flow_js_utils::ExportClassification::FoundTypeOnly(_)
+                    | flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)
+            ) {
+                merged.type_for_extends.dupe()
+            } else {
+                None
+            };
             NamedSymbol::new(
                 Some(export_loc.dupe()),
                 merged.preferred_def_locs.clone(),
                 merged.type_.dupe(),
-                merged.type_for_extends.dupe(),
+                type_for_extends,
             )
             .with_optional(merged.optional)
         }
@@ -6704,7 +6544,12 @@ pub fn classify_ts_pending_export<'cx>(
                 export_loc.dupe(),
             );
             let type_ = merge_remote_ref(cx, file, reason.dupe(), &remote_ref_node);
-            let type_for_extends = merge_remote_ref_for_extends(cx, file, reason, &remote_ref_node);
+            let for_type = matches!(
+                classification,
+                flow_js_utils::ExportClassification::FoundTypeOnly(_)
+            );
+            let type_for_extends =
+                merge_remote_ref_for_extends(cx, file, reason, &remote_ref_node, for_type);
             NamedSymbol::new(Some(export_loc.dupe()), None, type_, Some(type_for_extends))
         }
     };
@@ -6903,7 +6748,6 @@ pub fn merge_builtins(
             ));
             let loc = def.id_loc();
             let name = def.name().dupe();
-            let binding_kind = def_binding_kind(&def);
             let reason = def_reason(&def);
             let make_type = |const_decl: bool| -> LazyType {
                 let reason = reason.dupe();
@@ -6922,7 +6766,7 @@ pub fn merge_builtins(
                     annotation_inference::mk_sig_tvar(cx, reason_for_tvar, resolved)
                 }))
             };
-            (loc, name, binding_kind, make_type(false), make_type(true))
+            (loc, name, make_type(false), make_type(true))
         }))
     }
 
@@ -6951,7 +6795,7 @@ pub fn merge_builtins(
                 let resolved_for_extends: LazyType =
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                         let file = cx.sig_file(file_id);
-                        merge_remote_ref_for_extends(cx, &file, reason2, &rref2)
+                        merge_remote_ref_for_extends(cx, &file, reason2, &rref2, true)
                     }));
                 let reason3 = reason.dupe();
                 let t_for_extends: LazyType =
@@ -7244,7 +7088,7 @@ pub fn merge_builtins(
             let inner_lazy = local_def_impl(&aloc, file_id, builtins.local_defs.get(*i));
             let lazy_val: flow_typing_builtins::LazyVal<Cx> =
                 Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                    let (loc, _, _, general, _) = inner_lazy.get_forced(cx);
+                    let (loc, _, general, _) = inner_lazy.get_forced(cx);
                     (loc.dupe(), general.get_forced(cx).dupe())
                 }));
             (name.dupe(), lazy_val)
@@ -7258,7 +7102,7 @@ pub fn merge_builtins(
             let inner_lazy = local_def_impl(&aloc, file_id, builtins.local_defs.get(*i));
             let lazy_val: flow_typing_builtins::LazyVal<Cx> =
                 Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                    let (loc, _, _, general, _) = inner_lazy.get_forced(cx);
+                    let (loc, _, general, _) = inner_lazy.get_forced(cx);
                     (loc.dupe(), general.get_forced(cx).dupe())
                 }));
             (name.dupe(), lazy_val)

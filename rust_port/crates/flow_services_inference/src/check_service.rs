@@ -652,7 +652,6 @@ pub fn mk_check_file(
                         ));
                         let loc = def.id_loc();
                         let name = def.name().dupe();
-                        let binding_kind = type_sig_merge::def_binding_kind(&def);
                         let reason = type_sig_merge::def_reason(&def);
                         let type_ = move |const_decl: bool,
                                           cx: &mut Context<'_>,
@@ -682,7 +681,7 @@ pub fn mk_check_file(
                             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                                 type_(true, cx, reason2, def2)
                             }));
-                        (loc, name, binding_kind, general, const_)
+                        (loc, name, general, const_)
                     }));
                 entry
             };
@@ -717,6 +716,7 @@ pub fn mk_check_file(
                                     &cx.sig_file(file_id),
                                     reason2,
                                     &remote_ref2,
+                                    true,
                                 )
                             }));
                         let reason3 = reason.dupe();

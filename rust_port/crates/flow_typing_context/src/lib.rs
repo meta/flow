@@ -703,14 +703,7 @@ pub struct SigFileId {
 
 pub type LazyType = Rc<flow_lazy::Lazy<Cx, Type>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LocalDefBindingKind {
-    DefBindingClassLikeMono,
-    DefBindingClassLikePoly,
-    DefBindingOther,
-}
-
-pub type LocalDefEntry = (ALoc, FlowSmolStr, LocalDefBindingKind, LazyType, LazyType);
+pub type LocalDefEntry = (ALoc, FlowSmolStr, LazyType, LazyType);
 
 /// The location and name of a remote reference, its type, its type in an `extends`, and its type
 /// in a type position.
