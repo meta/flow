@@ -2785,6 +2785,7 @@ pub enum ElabOpenMemoTag {
     UseTType {
         kind: TypeTKind,
         strictness_kind: TypeStrictnessKind,
+        this_t: Option<Type>,
     },
     GetTypeFromNamespace {
         name: Name,
@@ -2878,10 +2879,12 @@ pub fn elab_open_memo_key(op: &Op<Cx>, id: i32) -> Option<ElabOpenMemoKey> {
         OpInner::AnnotUseTTypeT {
             kind,
             strictness_kind,
+            this_t,
             ..
         } => ElabOpenMemoTag::UseTType {
             kind: *kind,
             strictness_kind: *strictness_kind,
+            this_t: this_t.dupe(),
         },
         OpInner::AnnotGetTypeFromNamespaceT(data) => ElabOpenMemoTag::GetTypeFromNamespace {
             name: data.prop_ref.1.clone(),

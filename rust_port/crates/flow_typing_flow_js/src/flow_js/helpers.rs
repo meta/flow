@@ -2025,6 +2025,7 @@ pub(super) fn mk_instance_source<'cx>(
                     kind: type_t_kind,
                     from_typeapp,
                     strictness_kind,
+                    this_t: None,
                     tout: instances.dupe(),
                 },
             ))),

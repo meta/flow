@@ -4413,6 +4413,7 @@ pub fn rec_sub_t<'cx>(
                 type_: c,
                 this_t,
                 targs,
+                kind,
             })),
             _,
         ) => {
@@ -4425,6 +4426,7 @@ pub fn rec_sub_t<'cx>(
                 c,
                 targs.dupe(),
                 this_t,
+                *kind,
                 &Cont::Upper(Box::new(UseT::new(UseT(use_op, u.dupe())))),
             )?;
             Ok(())
@@ -4436,6 +4438,7 @@ pub fn rec_sub_t<'cx>(
                 type_: c,
                 this_t,
                 targs,
+                kind,
             })),
         ) => {
             let reason_op = type_util::reason_of_t(l);
@@ -4447,6 +4450,7 @@ pub fn rec_sub_t<'cx>(
                 c,
                 targs.dupe(),
                 this_t,
+                *kind,
                 &Cont::Lower(use_op, l.dupe()),
             )?;
             Ok(())

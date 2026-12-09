@@ -4318,6 +4318,44 @@ pub fn is_exception_to_react_dro(propref: &flow_typing_type::type_::PropRef) -> 
     }
 }
 
+/// Substitutes `this` into the instance of a this-abstracted class or interface `c`.
+pub fn this_specialize_instance<'cx>(
+    cx: &mut Context<'cx>,
+    c: &Type,
+    inst_r: &Reason,
+    i: &flow_typing_type::type_::InstanceT,
+    subst_name: &flow_common::subst_name::SubstName,
+    this: &Type,
+) -> Type {
+    use flow_data_structure_wrapper::ord_map::FlowOrdMap;
+    use flow_typing_type::type_::DefT;
+    use flow_typing_type::type_::DefTInner;
+
+    use crate::flow_cache;
+    use crate::type_subst;
+
+    if let Some(t) = flow_cache::this_specialize::find(cx, c, this) {
+        return t;
+    }
+    let mut map = FlowOrdMap::new();
+    map.insert(subst_name.dupe(), this.dupe());
+    let i = type_subst::subst_instance_type(
+        cx,
+        None,
+        true,
+        false,
+        type_subst::Purpose::Normal,
+        &map,
+        i,
+    );
+    let t = Type::new(TypeInner::DefT(
+        inst_r.dupe(),
+        DefT::new(DefTInner::InstanceT(std::rc::Rc::new(i))),
+    ));
+    flow_cache::this_specialize::add(cx, c.dupe(), this.dupe(), t.dupe());
+    t
+}
+
 // Fix a this-abstracted instance type by tying a "knot": assume that the
 // fixpoint is some `this`, substitute it as This in the instance type, and
 // finally return the result as `this`.
@@ -5051,7 +5089,16 @@ pub mod value_to_type_reference_transform {
         kind: TypeTKind,
         t: Type,
     ) -> Result<Type, FlowJsException> {
-        run_on_concrete_type_with_env(cx, &FlowJsEnv::entry(), use_op, reason_op, kind, false, t)
+        run_on_concrete_type_with_env(
+            cx,
+            &FlowJsEnv::entry(),
+            use_op,
+            reason_op,
+            kind,
+            false,
+            None,
+            t,
+        )
     }
 
     pub fn run_on_concrete_type_with_env<'cx>(
@@ -5061,6 +5108,7 @@ pub mod value_to_type_reference_transform {
         reason_op: &Reason,
         kind: TypeTKind,
         from_typeapp: bool,
+        this_t: Option<&Type>,
         t: Type,
     ) -> Result<Type, FlowJsException> {
         use flow_data_structure_wrapper::ord_map::FlowOrdMap;
@@ -5131,6 +5179,7 @@ pub mod value_to_type_reference_transform {
                         reason_op,
                         kind,
                         from_typeapp,
+                        this_t,
                         poly,
                     )
                 }
@@ -5201,14 +5250,19 @@ pub mod value_to_type_reference_transform {
                                 is_this,
                                 subst_name: this_name,
                             }),
-                        ) => Ok(fix_this_instance(
-                            cx,
-                            reason_op.dupe(),
-                            inst_r.dupe(),
-                            i,
-                            *is_this,
-                            this_name.dupe(),
-                        )),
+                        ) => match this_t {
+                            Some(this_t) => Ok(super::this_specialize_instance(
+                                cx, &t, inst_r, i, this_name, this_t,
+                            )),
+                            None => Ok(fix_this_instance(
+                                cx,
+                                reason_op.dupe(),
+                                inst_r.dupe(),
+                                i,
+                                *is_this,
+                                this_name.dupe(),
+                            )),
+                        },
                         _ => Ok(it.dupe()),
                     }
                 }
@@ -5270,6 +5324,17 @@ pub mod value_to_type_reference_transform {
                     Ok(any_t::error(reason_of_t(&t).dupe()))
                 }
             },
+
+            TypeInner::ThisInstanceT(
+                deref!(ThisInstanceTData {
+                    reason: inst_r,
+                    instance: i,
+                    subst_name: this_name,
+                    ..
+                }),
+            ) if let Some(this_t) = this_t => Ok(super::this_specialize_instance(
+                cx, &t, inst_r, i, this_name, this_t,
+            )),
 
             // A TS enum used as a bare type is the union of its member literal types. Any
             // other namespace value used as a type is an error and falls through to the
@@ -6221,8 +6286,8 @@ pub mod import_default_t_kit {
         cx: &mut Context<'cx>,
         reason: Reason,
         _import_kind: ImportKind,
-        local_name: &str,
-        module_name: Userland,
+        _local_name: &str,
+        _module_name: Userland,
         is_strict: bool,
         module_: &ModuleType,
     ) -> Result<(Option<ALoc>, Type), FlowJsException> {
@@ -6254,29 +6319,13 @@ pub mod import_default_t_kit {
                             .unwrap_or_else(|| ns.value_t());
                         Ok((ns.name_loc.dupe(), t))
                     }
-                    None => {
-                        let known_exports: Vec<&FlowSmolStr> = exports_tmap
-                            .keys()
-                            .filter_map(|n| n.as_smol_str_opt())
-                            .collect();
-                        let suggestion = typo_suggestion(&known_exports, local_name);
-                        add_output_with_env(
-                            cx,
-                            env,
-                            ErrorMessage::ENoDefaultExport(Box::new((
-                                reason.loc().dupe(),
-                                module_name,
-                                suggestion,
-                            ))),
-                        )?;
-                        Ok((
-                            None,
-                            Type::new(TypeInner::AnyT(
-                                module_reason.dupe(),
-                                AnySource::AnyError(None),
-                            )),
-                        ))
-                    }
+                    None => Ok((
+                        None,
+                        Type::new(TypeInner::AnyT(
+                            module_reason.dupe(),
+                            AnySource::AnyError(None),
+                        )),
+                    )),
                 }
             }
         }
@@ -6643,6 +6692,7 @@ pub mod import_named_t_kit {
         }
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
         let type_only_value_exports_tmap = cx.find_exports(exports.type_only_value_exports_tmap);
+        let has_every_named_export = exports.has_every_named_export;
 
         let export_name_key = Name::new(export_name.dupe());
         let exported_symbol_opt = find_named_export(
@@ -6676,11 +6726,17 @@ pub mod import_named_t_kit {
                                 .unwrap_or_else(|| ns.value_t());
                             Ok((ns.name_loc.dupe(), t))
                         }
+                        None if has_every_named_export => {
+                            Ok((None, Type::new(TypeInner::AnyT(reason, AnySource::Untyped))))
+                        }
                         None => Ok((
                             None,
                             Type::new(TypeInner::AnyT(reason, AnySource::AnyError(None))),
                         )),
                     }
+                }
+                _ if has_every_named_export => {
+                    Ok((None, Type::new(TypeInner::AnyT(reason, AnySource::Untyped))))
                 }
                 _ => Ok((
                     None,

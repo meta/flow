@@ -128,7 +128,6 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::PropertySource;
 use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactDro;
 use flow_typing_type::type_::ReactEffectType;
 use flow_typing_type::type_::ReadPropData;
@@ -141,6 +140,7 @@ use flow_typing_type::type_::SetMode;
 use flow_typing_type::type_::SetPrivatePropTData;
 use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::Targ;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleView;
@@ -811,6 +811,7 @@ impl FlowJs {
         this_t: &Type,
         targs: Option<Rc<[Type]>>,
         t: &Type,
+        kind: ThisTypeAppKind,
         cont: &Cont<Cx>,
     ) -> Result<(), FlowJsException> {
         instantiation_helpers::instantiate_this_class(
@@ -822,6 +823,7 @@ impl FlowJs {
             this_t,
             targs,
             t,
+            kind,
             cont,
         )
     }

@@ -282,6 +282,7 @@ pub fn mk_instance<'a>(
                                 kind: type_t_kind,
                                 from_typeapp: false,
                                 strictness_kind: cx.type_strictness_kind(),
+                                this_t: None,
                                 tout: tout.dupe(),
                             },
                         )));

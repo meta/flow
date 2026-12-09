@@ -1224,6 +1224,7 @@ fn interface_extends_type<'a>(
                 this_t.dupe(),
                 targs_opt.clone(),
                 Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
             )
         }
         (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, Some(_)) => {
@@ -1232,13 +1233,20 @@ fn interface_extends_type<'a>(
                 this_t.dupe(),
                 targs_opt.clone(),
                 Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
             )
         }
         // Like a class's `extends`, a clause without type arguments takes the defaults before
         // `this` is bound.
         (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
             let c = specialize(cx, unknown_use(), None, c.dupe());
-            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
+            type_util::this_typeapp(
+                c,
+                this_t.dupe(),
+                None,
+                Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
+            )
         }
         (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c), _) => {
             type_util::this_typeapp(
@@ -1246,6 +1254,7 @@ fn interface_extends_type<'a>(
                 this_t.dupe(),
                 targs_opt.clone(),
                 Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
             )
         }
         (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), Some(_)) => {
@@ -1254,11 +1263,18 @@ fn interface_extends_type<'a>(
                 this_t.dupe(),
                 targs_opt.clone(),
                 Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
             )
         }
         (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
             let c = specialize(cx, unknown_use(), None, raw_c.dupe());
-            type_util::this_typeapp(c, this_t.dupe(), None, Some(annot_loc.dupe()))
+            type_util::this_typeapp(
+                c,
+                this_t.dupe(),
+                None,
+                Some(annot_loc.dupe()),
+                ThisTypeAppKind::Value,
+            )
         }
         (_, _, None) => {
             let reason = type_util::reason_of_t(c)
@@ -1366,6 +1382,7 @@ fn supertype_with<'a, C: ConfigTypes>(
                         class_super.this_t.dupe(),
                         targs.clone(),
                         Some(annot_loc.dupe()),
+                        ThisTypeAppKind::Value,
                     );
                     // class B extends A {}; B.__proto__ === A. This must stay
                     // eager: `t` mentions the derived class's `this`, and
@@ -1403,6 +1420,7 @@ fn supertype_with<'a, C: ConfigTypes>(
                         class_super.this_t.dupe(),
                         targs.clone(),
                         Some(annot_loc.dupe()),
+                        ThisTypeAppKind::Value,
                     )
                 })
                 .collect();
@@ -1623,6 +1641,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             targs_opt.clone(),
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (class_types::ClassLikeBindingKind::ClassLikePoly, Some(_)) => {
@@ -1631,6 +1650,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             targs_opt.clone(),
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
@@ -1640,6 +1660,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             None,
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c), _) => {
@@ -1648,6 +1669,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             targs_opt.clone(),
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), Some(_)) => {
@@ -1656,6 +1678,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             targs_opt.clone(),
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
@@ -1665,6 +1688,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                             class_super.this_t.dupe(),
                             None,
                             Some(annot_loc.dupe()),
+                            ThisTypeAppKind::Value,
                         )
                     }
                     (
@@ -2824,6 +2848,7 @@ pub fn make_thises<'a, C: ConfigTypes>(
                         class_super.this_t.dupe(),
                         targs.clone(),
                         Some(annot_loc.dupe()),
+                        ThisTypeAppKind::Value,
                     );
                     (t.dupe(), type_util::class_type(t, Some(annot_loc.dupe())))
                 }

@@ -4785,7 +4785,13 @@ fn merge_interface<'cx>(
                         |(t, polymorphic_class, targs_opt)| match (&this_opt, polymorphic_class) {
                             (Some(this), true) => {
                                 let annot_loc = type_util::reason_of_t(&t).loc().dupe();
-                                type_util::this_typeapp(t, this.dupe(), targs_opt, Some(annot_loc))
+                                type_util::this_typeapp(
+                                    t,
+                                    this.dupe(),
+                                    targs_opt,
+                                    Some(annot_loc),
+                                    type_::ThisTypeAppKind::Value,
+                                )
                             }
                             _ => t,
                         },
@@ -5017,7 +5023,13 @@ fn merge_class_extends<'cx>(
                 AnnotationInferenceOperation::ClassExtends,
                 strictness_kind,
             );
-            let t = type_util::this_typeapp(t, this.dupe(), None, Some(loc.dupe()));
+            let t = type_util::this_typeapp(
+                t,
+                this.dupe(),
+                None,
+                Some(loc.dupe()),
+                type_::ThisTypeAppKind::Value,
+            );
             let static_proto = type_util::class_type(t.dupe(), None);
             (t, static_proto)
         }
@@ -5027,7 +5039,13 @@ fn merge_class_extends<'cx>(
                 .iter()
                 .map(|targ| merge_impl(env, cx, file, targ, false, false))
                 .collect();
-            let t = type_util::this_typeapp(t, this.dupe(), Some(targs), Some(loc.dupe()));
+            let t = type_util::this_typeapp(
+                t,
+                this.dupe(),
+                Some(targs),
+                Some(loc.dupe()),
+                type_::ThisTypeAppKind::Value,
+            );
             let static_proto = type_util::class_type(t.dupe(), None);
             (t, static_proto)
         }
@@ -5041,7 +5059,13 @@ fn merge_class_extends<'cx>(
         let t = match merge_interface_extends(true, env, cx, file, packed) {
             (t, true, targs) => {
                 let annot_loc = type_util::reason_of_t(&t).loc().dupe();
-                type_util::this_typeapp(t, this.dupe(), targs, Some(annot_loc))
+                type_util::this_typeapp(
+                    t,
+                    this.dupe(),
+                    targs,
+                    Some(annot_loc),
+                    type_::ThisTypeAppKind::Value,
+                )
             }
             (t, false, _) => t,
         };
@@ -5130,7 +5154,13 @@ fn merge_class_mixin<'cx>(
                 AnnotationInferenceOperation::ClassMixins,
                 strictness_kind,
             );
-            type_util::this_typeapp(t, this, None, Some(loc.dupe()))
+            type_util::this_typeapp(
+                t,
+                this,
+                None,
+                Some(loc.dupe()),
+                type_::ThisTypeAppKind::Value,
+            )
         }
         ClassMixins::ClassMixinApp(deref!((loc, t, targs))) => {
             let t = merge_mixin_ref(cx, file, loc.dupe(), t);
@@ -5138,7 +5168,13 @@ fn merge_class_mixin<'cx>(
                 .iter()
                 .map(|targ| merge_impl(env, cx, file, targ, false, false))
                 .collect();
-            type_util::this_typeapp(t, this, Some(targs), Some(loc.dupe()))
+            type_util::this_typeapp(
+                t,
+                this,
+                Some(targs),
+                Some(loc.dupe()),
+                type_::ThisTypeAppKind::Value,
+            )
         }
     }
 }

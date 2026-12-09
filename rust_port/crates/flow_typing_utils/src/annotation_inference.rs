@@ -49,6 +49,7 @@ use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ThisInstanceTData;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
@@ -1130,21 +1131,22 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                     type_,
                     this_t,
                     targs,
+                    kind,
                 }),
             ),
             OpInner::AnnotUseTTypeT { .. },
         ) => {
-            let reason_tapp = reason.dupe();
-            let reason_op = op.reason();
-            let tc = specialize_class(
+            let t = instantiate_this_typeapp(
                 cx,
-                type_.dupe(),
-                reason_op,
-                reason_tapp.dupe(),
-                targs.clone(),
+                &seen,
+                reason,
+                op.reason(),
+                type_,
+                this_t,
+                targs.as_ref(),
+                *kind,
                 op.error_operation(),
             );
-            let t = this_specialize(cx, reason_tapp, this_t.dupe(), tc);
             elab_t(cx, Some(seen), t, op)
         }
         (
@@ -1182,6 +1184,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 reason,
                 kind,
                 strictness_kind,
+                this_t,
             },
         ) => {
             match def_t.deref() {
@@ -1325,21 +1328,29 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                             is_this,
                             subst_name,
                         }),
-                    ) => {
-                        let fixed = flow_js_utils::fix_this_instance(
-                            cx,
-                            reason.dupe(),
-                            r.dupe(),
-                            i,
-                            *is_this,
-                            subst_name.dupe(),
-                        );
-                        let c = Type::new(TypeInner::DefT(
-                            def_reason.dupe(),
-                            type_::DefT::new(DefTInner::ClassT(fixed)),
-                        ));
-                        elab_t(cx, Some(seen), c, op)
-                    }
+                    ) => match this_t {
+                        Some(this_t) => {
+                            let specialized = flow_js_utils::this_specialize_instance(
+                                cx, &t, r, i, subst_name, this_t,
+                            );
+                            reposition(cx, reason.loc().dupe(), specialized)
+                        }
+                        None => {
+                            let fixed = flow_js_utils::fix_this_instance(
+                                cx,
+                                reason.dupe(),
+                                r.dupe(),
+                                i,
+                                *is_this,
+                                subst_name.dupe(),
+                            );
+                            let c = Type::new(TypeInner::DefT(
+                                def_reason.dupe(),
+                                type_::DefT::new(DefTInner::ClassT(fixed)),
+                            ));
+                            elab_t(cx, Some(seen), c, op)
+                        }
+                    },
                     //  a class value annotation becomes the instance type
                     _ => reposition(cx, reason.loc().dupe(), instance.dupe()),
                 },
@@ -1436,6 +1447,25 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 },
             );
             any_t::error(reason_use)
+        }
+        (
+            TypeInner::ThisInstanceT(
+                deref!(ThisInstanceTData {
+                    reason: r,
+                    instance: i,
+                    subst_name,
+                    ..
+                }),
+            ),
+            OpInner::AnnotUseTTypeT {
+                reason,
+                this_t: Some(this_t),
+                ..
+            },
+        ) => {
+            let specialized =
+                flow_js_utils::this_specialize_instance(cx, &t, r, i, subst_name, this_t);
+            reposition(cx, reason.loc().dupe(), specialized)
         }
         // A this-abstracted instance is fixed before any rule that takes any type looks at it,
         // but where it is specialized as `this` of a derived class.
@@ -1544,21 +1574,22 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                     type_,
                     this_t,
                     targs,
+                    kind,
                 }),
             ),
             _,
         ) => {
-            let reason_tapp = reason.dupe();
-            let reason_op = op.reason();
-            let tc = specialize_class(
+            let t = instantiate_this_typeapp(
                 cx,
-                type_.dupe(),
-                reason_op,
-                reason_tapp.dupe(),
-                targs.clone(),
+                &seen,
+                reason,
+                op.reason(),
+                type_,
+                this_t,
+                targs.as_ref(),
+                *kind,
                 op.error_operation(),
             );
-            let t = this_specialize(cx, reason_tapp, this_t.dupe(), tc);
             elab_t(cx, Some(seen), t, op)
         }
         (
@@ -3490,6 +3521,58 @@ fn this_specialize_constructor<'cx>(
     }
 }
 
+fn instantiate_this_typeapp<'cx>(
+    cx: &mut Context<'cx>,
+    seen: &FlowOrdSet<i32>,
+    reason_tapp: &Reason,
+    reason_op: Reason,
+    type_: &Type,
+    this_t: &Type,
+    targs: Option<&Rc<[Type]>>,
+    kind: ThisTypeAppKind,
+    operation: AnnotationInferenceOperation,
+) -> Type {
+    match kind {
+        ThisTypeAppKind::Value => {
+            let tc = specialize_class(
+                cx,
+                type_.dupe(),
+                reason_op,
+                reason_tapp.dupe(),
+                targs.cloned(),
+                operation,
+            );
+            this_specialize(cx, reason_tapp.dupe(), this_t.dupe(), tc)
+        }
+        ThisTypeAppKind::Type(strictness_kind) => {
+            let target = match targs {
+                Some(ts) => specialize(
+                    cx,
+                    type_.dupe(),
+                    type_::unknown_use(),
+                    reason_op,
+                    reason_tapp.dupe(),
+                    Some(ts.dupe()),
+                    operation,
+                    strictness_kind,
+                ),
+                None => type_.dupe(),
+            };
+            elab_t(
+                cx,
+                Some(seen.dupe()),
+                target,
+                Op::new(OpInner::AnnotUseTTypeT {
+                    reason: reason_tapp.dupe(),
+                    kind: TypeTKind::InstanceKind,
+                    strictness_kind,
+                    this_t: Some(this_t.dupe()),
+                }),
+            )
+        }
+    }
+}
+
 fn specialize_class<'cx>(
     cx: &mut Context<'cx>,
     c: Type,
@@ -3536,6 +3619,7 @@ pub(crate) fn mk_type_reference<'cx>(
                 reason: reason2.dupe(),
                 kind: type_t_kind2,
                 strictness_kind,
+                this_t: None,
             }),
         );
         resolve_id(cx, reason2.dupe(), id, t);
@@ -3581,6 +3665,7 @@ fn mk_instance_raw<'cx>(
             reason: reason_type,
             kind: type_t_kind,
             strictness_kind,
+            this_t: None,
         }),
     );
     Type::new(TypeInner::AnnotT(instance_reason, source, use_desc))

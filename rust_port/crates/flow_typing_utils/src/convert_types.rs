@@ -700,6 +700,7 @@ fn type_to_json_uncached<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, depth: i32, t: &Type
                 this_t,
                 type_,
                 targs,
+                kind: _,
             }),
         ) => {
             let mut fields = vec![

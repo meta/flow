@@ -84,6 +84,7 @@ use flow_typing_type::type_::StandaloneCallThisData;
 use flow_typing_type::type_::SuperTData;
 use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::ThisInstanceTData;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner::*;
@@ -643,34 +644,6 @@ fn maps_as_array<'cx>(
         },
         _ => Ok(false),
     }
-}
-
-/// Substitutes `this` into the instance of a this-abstracted class or interface `c`.
-fn this_specialize_instance<'cx>(
-    cx: &mut Context<'cx>,
-    c: &Type,
-    inst_r: &Reason,
-    i: &InstanceT,
-    subst_name: &SubstName,
-    this: &Type,
-) -> Type {
-    if let Some(t) = flow_cache::this_specialize::find(cx, c, this) {
-        return t;
-    }
-    let mut map = FlowOrdMap::new();
-    map.insert(subst_name.dupe(), this.dupe());
-    let i = type_subst::subst_instance_type(
-        cx,
-        None,
-        true,
-        false,
-        type_subst::Purpose::Normal,
-        &map,
-        i,
-    );
-    let t = Type::new(DefT(inst_r.dupe(), DefT::new(InstanceT(Rc::new(i)))));
-    flow_cache::this_specialize::add(cx, c.dupe(), this.dupe(), t.dupe());
-    t
 }
 
 /// Specializes, without type arguments, a value with a construct signature (or failing that, a
@@ -2250,6 +2223,7 @@ fn __flow_impl<'cx>(
                 c,
                 Some(ts.dupe()),
                 this_t,
+                ThisTypeAppKind::Value,
                 &Cont::Upper(Box::new(u.dupe())),
             )?;
         }
@@ -2271,7 +2245,8 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let def_t = this_specialize_instance(cx, l, inst_r, i, subst_name, this_t);
+            let def_t =
+                flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this_t);
             rec_flow(cx, env, trace, (&def_t, u))?;
         }
         (
@@ -2281,6 +2256,7 @@ fn __flow_impl<'cx>(
                     this_t: this,
                     type_: c,
                     targs: ts,
+                    kind,
                 }),
             ),
             _,
@@ -2303,6 +2279,7 @@ fn __flow_impl<'cx>(
                     c,
                     ts.dupe(),
                     this,
+                    *kind,
                     &Cont::Upper(Box::new(u.dupe())),
                 );
                 if let Some(seen) = seen {
@@ -2643,7 +2620,10 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         // unwrap namespace type into object type, drop all information about types in the namespace
-        (NamespaceT(ns), _) => {
+        (NamespaceT(ns), u_inner)
+            if !(matches!(u_inner, ValueToTypeReferenceT(..))
+                && flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol)) =>
+        {
             rec_flow(cx, env, trace, (&ns.values_type, u))?;
         }
 
@@ -2697,6 +2677,7 @@ fn __flow_impl<'cx>(
                     kind: type_t_kind,
                     from_typeapp,
                     strictness_kind: _,
+                    this_t,
                     tout,
                 }),
             ),
@@ -2709,6 +2690,7 @@ fn __flow_impl<'cx>(
                     reason_op,
                     *type_t_kind,
                     *from_typeapp,
+                    this_t.as_ref(),
                     l.dupe(),
                 )?;
             tout.add(t);
@@ -5505,7 +5487,7 @@ fn __flow_impl<'cx>(
             })))))),
             ThisSpecializeT(r, this, k),
         ) => {
-            let def_t = this_specialize_instance(cx, l, inst_r, i, subst_name, this);
+            let def_t = flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this);
             continue_repos(cx, env, trace, r, false, &def_t, k)?;
         }
         // this-specialize a this-abstracted interface
@@ -5520,7 +5502,7 @@ fn __flow_impl<'cx>(
             ),
             ThisSpecializeT(r, this, k),
         ) => {
-            let def_t = this_specialize_instance(cx, l, inst_r, i, subst_name, this);
+            let def_t = flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this);
             continue_repos(cx, env, trace, r, false, &def_t, k)?;
         }
         // this-specialization of non-this-abstracted classes is a no-op
@@ -11723,6 +11705,7 @@ fn __flow_impl<'cx>(
                 this_t,
                 type_: flow_js_utils::lookup_builtin_type_with_env(cx, env, "Array", reason.dupe()),
                 targs: Some(Rc::from([elem_t.dupe()])),
+                kind: ThisTypeAppKind::Value,
             })));
             rec_flow(cx, env, trace, (&arr_t, u))?;
         }

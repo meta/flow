@@ -299,12 +299,14 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
                 this_t,
                 type_,
                 targs,
+                kind,
             }),
         ) => Type::new(TypeInner::ThisTypeAppT(Box::new(ThisTypeAppTData {
             reason: mod_r!(reason),
             this_t: this_t.dupe(),
             type_: type_.dupe(),
             targs: targs.dupe(),
+            kind: *kind,
         }))),
         TypeInner::TypeAppT(
             deref!(TypeAppTData {
@@ -925,6 +927,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let kind = data.kind.clone();
             let from_typeapp = data.from_typeapp;
             let strictness_kind = data.strictness_kind;
+            let this_t = data.this_t.dupe();
             let tout = data.tout.dupe();
             call_util(&data.use_op, &move |use_op| {
                 UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
@@ -934,6 +937,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         kind: kind.clone(),
                         from_typeapp,
                         strictness_kind,
+                        this_t: this_t.dupe(),
                         tout: tout.dupe(),
                     },
                 )))
@@ -2748,6 +2752,7 @@ pub fn this_typeapp(
     this: Type,
     targs: Option<Vec<Type>>,
     annot_loc: Option<ALoc>,
+    kind: crate::type_::ThisTypeAppKind,
 ) -> Type {
     let reason = reason_of_t(&t).dupe();
     let reason = match annot_loc {
@@ -2759,6 +2764,7 @@ pub fn this_typeapp(
         this_t: this,
         type_: t,
         targs: targs.map(|v| v.into()),
+        kind,
     })))
 }
 

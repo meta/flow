@@ -264,12 +264,23 @@ pub struct ThisInstanceTData {
     pub subst_name: SubstName,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ThisTypeAppKind {
+    /// Class `extends` / `mixins`: `type_` is a value (class or constructor).
+    Value,
+    /// Interface `extends` / class or record `implements`: `type_` is a type
+    /// reference, evaluated via value-to-type-reference with `this_t` bound if
+    /// it resolves to a this-abstracted class or interface.
+    Type(TypeStrictnessKind),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ThisTypeAppTData {
     pub reason: Reason,
     pub this_t: Type,
     pub type_: Type,
     pub targs: Option<Rc<[Type]>>,
+    pub kind: ThisTypeAppKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -2677,6 +2688,9 @@ pub struct ValueToTypeReferenceTData {
     /// The strictness of the code that writes the reference. A reference without type arguments
     /// to a definition whose type parameters all have defaults applies it to them.
     pub strictness_kind: TypeStrictnessKind,
+    /// When set, a this-abstracted class or interface binds `this` to this type instead of
+    /// fixing `this` to itself (used for interface `extends` and class/record `implements`).
+    pub this_t: Option<Type>,
     pub tout: type_collector::TypeCollector,
 }
 
@@ -11832,6 +11846,9 @@ pub mod aconstraint {
             /// As in `ValueToTypeReferenceTData`: the strictness of the code that writes the
             /// reference.
             strictness_kind: TypeStrictnessKind,
+            /// As in `ValueToTypeReferenceTData`: binds `this` when the reference resolves to a
+            /// this-abstracted class or interface.
+            this_t: Option<Type>,
         },
         AnnotGetTypeFromNamespaceT(Box<AnnotGetTypeFromNamespaceTData>),
         AnnotGetEnumT(Reason),

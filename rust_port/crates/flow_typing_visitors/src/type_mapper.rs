@@ -398,6 +398,7 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                 this_t,
                 type_,
                 targs,
+                kind,
             }),
         ) => {
             let this_t_prime = mapper.type_(cx, map_cx, this_t.dupe());
@@ -426,6 +427,7 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                     this_t: this_t_prime,
                     type_: type_prime,
                     targs: targs_prime,
+                    kind: *kind,
                 })))
             }
         }

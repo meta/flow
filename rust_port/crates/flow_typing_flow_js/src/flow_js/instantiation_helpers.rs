@@ -12,6 +12,8 @@ use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_type::type_::SpecializeTData;
+use flow_typing_type::type_::ThisTypeAppKind;
+use flow_typing_type::type_::ValueToTypeReferenceTData;
 
 use super::helpers::*;
 use super::*;
@@ -237,6 +239,7 @@ pub(super) fn instantiate_this_class<'cx>(
     c: &Type,
     ts: Option<Rc<[Type]>>,
     this: &Type,
+    kind: ThisTypeAppKind,
     k: &Cont<Cx>,
 ) -> Result<(), FlowJsException> {
     let side = match k {
@@ -248,23 +251,65 @@ pub(super) fn instantiate_this_class<'cx>(
     else {
         return Ok(());
     };
-    let this_use = UseT::new(UseTInner::ThisSpecializeT(
-        reason_tapp.dupe(),
-        this.dupe(),
-        Box::new(k.clone()),
-    ));
-    let use_t = match ts {
-        None => this_use,
-        Some(ts) => UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-            use_op: unknown_use(),
-            reason: reason_op.dupe(),
-            reason2: reason_tapp.dupe(),
-            targs: Some(ts),
-            upper: Some(Box::new(Cont::Upper(Box::new(this_use)))),
-            from_value: true,
-            // The code being checked instantiates the class.
-            strictness_kind: cx.type_strictness_kind(),
-        }))),
-    };
-    rec_flow(cx, &env, trace, (c, &use_t))
+    match kind {
+        ThisTypeAppKind::Value => {
+            let this_use = UseT::new(UseTInner::ThisSpecializeT(
+                reason_tapp.dupe(),
+                this.dupe(),
+                Box::new(k.clone()),
+            ));
+            let use_t = match ts {
+                None => this_use,
+                Some(ts) => UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
+                    use_op: unknown_use(),
+                    reason: reason_op.dupe(),
+                    reason2: reason_tapp.dupe(),
+                    targs: Some(ts),
+                    upper: Some(Box::new(Cont::Upper(Box::new(this_use)))),
+                    from_value: true,
+                    // The code being checked instantiates the class.
+                    strictness_kind: cx.type_strictness_kind(),
+                }))),
+            };
+            rec_flow(cx, &env, trace, (c, &use_t))
+        }
+        ThisTypeAppKind::Type(strictness_kind) => {
+            let target = match ts {
+                None => c.dupe(),
+                Some(ts) => {
+                    let collector = type_collector::TypeCollector::create();
+                    let spec_use = UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
+                        use_op: unknown_use(),
+                        reason: reason_op.dupe(),
+                        reason2: reason_tapp.dupe(),
+                        targs: Some(ts),
+                        upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                        from_value: false,
+                        strictness_kind,
+                    })));
+                    rec_flow(cx, &env, trace, (c, &spec_use))?;
+                    collector
+                        .union_opt(reason_tapp.dupe())
+                        .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp))
+                }
+            };
+            let instances = type_collector::TypeCollector::create();
+            let vtr_use = UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
+                ValueToTypeReferenceTData {
+                    use_op: unknown_use(),
+                    reason: reason_tapp.dupe(),
+                    kind: TypeTKind::InstanceKind,
+                    from_typeapp: true,
+                    strictness_kind,
+                    this_t: Some(this.dupe()),
+                    tout: instances.dupe(),
+                },
+            )));
+            rec_flow(cx, &env, trace, (&target, &vtr_use))?;
+            let result = instances
+                .union_opt(reason_tapp.dupe())
+                .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp));
+            continue_repos(cx, &env, trace, reason_tapp, false, &result, k)
+        }
+    }
 }
