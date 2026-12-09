@@ -83,6 +83,10 @@ pub fn swap_reason(t2: &Type, t1: &Type) -> Type {
                 })),
             })
         }
+        (TypeInner::OpenT(tv2), TypeInner::OpenT(tv1)) => Type::new(TypeInner::OpenT(
+            tv2.with_reason(tv1.reason().dupe())
+                .with_implicit_type_param(tv1.implicit_type_param().map(Dupe::dupe)),
+        )),
         _ => {
             let r1 = reason_of_t(t1);
             mod_reason_of_t(&|_| r1.dupe(), t2)

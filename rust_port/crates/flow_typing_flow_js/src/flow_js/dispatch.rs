@@ -1076,7 +1076,6 @@ fn __flow_impl<'cx>(
         // * process Y ~> U *
         // ******************
         (OpenT(tvar), _) => {
-            let r = tvar.reason();
             let tvar_id = tvar.id() as i32;
             if !match u.deref() {
                 // We have some simple tvar id based concretization. Bad cyclic types can only
@@ -1099,12 +1098,13 @@ fn __flow_impl<'cx>(
                     }
                     _ => {}
                 }
-                let u = match r.desc(true) {
-                    Some(VirtualReasonDesc::RTypeParam(..)) => type_util::mod_use_op_of_use_t(
+                let u = if tvar.implicit_type_param().is_some() {
+                    type_util::mod_use_op_of_use_t(
                         |op| UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, op.dupe()),
                         u,
-                    ),
-                    _ => u.dupe(),
+                    )
+                } else {
+                    u.dupe()
                 };
                 let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));

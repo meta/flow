@@ -31,6 +31,7 @@ use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
+use flow_typing_type::type_::ImplicitTypeParam;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
@@ -79,6 +80,7 @@ pub mod type_app_expansion {
     #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
     pub enum Root {
         Type(Type),
+        ImplicitTypeArg(Rc<ImplicitTypeParam>),
         Array(ALoc, ALoc),
         ROArray(ALoc, ALoc),
         Tuple(ALoc, ALoc, usize),

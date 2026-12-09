@@ -64,7 +64,6 @@ use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleView;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeDestructorT;
@@ -344,7 +343,7 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             if id_prime == tvar.id() {
                 t
             } else {
-                Type::new(TypeInner::OpenT(Tvar::new(tvar.reason().dupe(), id_prime)))
+                Type::new(TypeInner::OpenT(tvar.with_id(id_prime)))
             }
         }
         TypeInner::DefT(r, def_t) => {

@@ -184,10 +184,9 @@ pub fn mod_reason_of_t(f: &dyn Fn(Reason) -> Reason, t: &Type) -> Type {
         }};
     }
     match t.deref() {
-        TypeInner::OpenT(tvar) => Type::new(TypeInner::OpenT(crate::type_::Tvar::new(
-            mod_r!(tvar.reason()),
-            tvar.id(),
-        ))),
+        TypeInner::OpenT(tvar) => {
+            Type::new(TypeInner::OpenT(tvar.with_reason(mod_r!(tvar.reason()))))
+        }
         TypeInner::AnnotT(reason, inner_t, use_desc) => {
             Type::new(TypeInner::AnnotT(mod_r!(reason), inner_t.dupe(), *use_desc))
         }

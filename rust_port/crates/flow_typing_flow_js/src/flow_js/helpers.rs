@@ -2216,15 +2216,31 @@ fn reposition_inner<'cx>(
                 let r = tvar.reason();
                 let id = tvar.id() as i32;
                 let reason = mod_reason(r.dupe());
+                let implicit = if !matches!(desc, Some(Some(_))) {
+                    tvar.implicit_type_param().duped()
+                } else {
+                    None
+                };
+                let with_implicit = |t: Type| -> Type {
+                    if let Some(implicit) = implicit.dupe()
+                        && let TypeInner::OpenT(tv) = t.deref()
+                    {
+                        Type::new(TypeInner::OpenT(
+                            tv.with_implicit_type_param(Some(implicit)),
+                        ))
+                    } else {
+                        t
+                    }
+                };
                 let constraints = cx.find_constraints(id).clone();
                 if let Some(slot) = seen.get_mut(&id) {
                     return Ok(slot
                         .get_or_insert_with(|| {
-                            flow_typing_tvar::mk_resolved(
+                            with_implicit(flow_typing_tvar::mk_resolved(
                                 cx,
                                 reason.dupe(),
                                 empty_t::why(reason.dupe()),
-                            )
+                            ))
                         })
                         .dupe());
                 }
@@ -2257,9 +2273,9 @@ fn reposition_inner<'cx>(
                                 cx.set_constraints(open_tvar(&tvar).id() as i32, constraints);
                                 Ok(tvar)
                             }
-                            None => Ok(tvar_resolver::mk_fully_resolved_of_type(
+                            None => Ok(with_implicit(tvar_resolver::mk_fully_resolved_of_type(
                                 cx, reason, t_prime,
-                            )),
+                            ))),
                         }
                     }
                     Constraints::FullyResolved(s) => {
@@ -2290,7 +2306,9 @@ fn reposition_inner<'cx>(
                                 );
                                 tvar
                             }
-                            None => flow_typing_tvar::mk_fully_resolved(cx, reason, t_prime),
+                            None => with_implicit(flow_typing_tvar::mk_fully_resolved(
+                                cx, reason, t_prime,
+                            )),
                         };
                         if let TypeInner::OpenT(repositioned_tvar) = t.deref() {
                             cx.report_array_or_object_literal_declaration_reposition(

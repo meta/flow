@@ -10,8 +10,6 @@ use std::ops::Deref;
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
-use flow_common::reason::VirtualReasonDesc;
-use flow_common::reason::locationless_reason;
 use flow_common::reason::mk_reason;
 use flow_typing_context::Context;
 use flow_typing_type::type_::ArrType;
@@ -20,7 +18,6 @@ use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::TupleATData;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
@@ -32,36 +29,8 @@ use flow_typing_visitors::type_visitor::TypeVisitor;
 pub mod implicit_type_argument {
     use super::*;
 
-    pub fn mk_targ_reason(
-        typeparam: &TypeParam,
-        reason_op: &Reason,
-        reason_tapp: &Reason,
-    ) -> Reason {
-        let loc_op = reason_op.loc().dupe();
-        let desc = VirtualReasonDesc::RTypeParam(std::sync::Arc::new((
-            typeparam.name.dupe(),
-            loc_op.dupe(),
-            reason_tapp.def_loc().dupe(),
-        )));
-        mk_reason(desc, typeparam.reason.def_loc().dupe()).reposition(loc_op)
-    }
-
-    /// Abstract a type argument that is created by implicit instantiation
-    /// above. Sometimes, these type arguments are involved in type expansion
-    /// loops, so we abstract them to detect such loops.
-    pub fn abstract_targ(tvar: &Type) -> Option<Type> {
-        let TypeInner::OpenT(tvar) = tvar.deref() else {
-            return None;
-        };
-        let reason = tvar.reason();
-        let desc = reason.desc(true).cloned();
-        match &desc {
-            Some(VirtualReasonDesc::RTypeParam(deref!((_, _, _)))) => {
-                let reason = locationless_reason(desc);
-                Some(Type::new(TypeInner::OpenT(Tvar::new(reason, 0))))
-            }
-            _ => None,
-        }
+    pub fn mk_targ_reason(typeparam: &TypeParam, reason_op: &Reason) -> Reason {
+        mk_reason(None, typeparam.reason.def_loc().dupe()).reposition(reason_op.loc().dupe())
     }
 }
 
@@ -163,13 +132,12 @@ pub mod type_app_expansion {
                     }
                     _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),
                 },
-                TypeInner::OpenT(_) => match implicit_type_argument::abstract_targ(t) {
-                    None => acc,
-                    Some(abstract_t) => {
-                        acc.insert(Root::Type(abstract_t));
-                        acc
+                TypeInner::OpenT(tvar) => {
+                    if let Some(implicit) = tvar.implicit_type_param() {
+                        acc.insert(Root::ImplicitTypeArg(implicit.dupe()));
                     }
-                },
+                    acc
+                }
                 _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),
             }
         }

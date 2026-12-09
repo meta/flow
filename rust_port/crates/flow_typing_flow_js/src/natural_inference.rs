@@ -42,7 +42,6 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::TvarSeenSet;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
@@ -365,7 +364,7 @@ fn literal_array_elem_t<'cx, M: TypeMapper<'cx, LiteralMapCx>>(
                     elem_t.dupe()
                 } else {
                     let id = flow_typing_tvar::mk_fully_resolved_no_wrap(cx, t_prime) as u32;
-                    Type::new(TypeInner::OpenT(Tvar::new(tvar.reason().dupe(), id)))
+                    Type::new(TypeInner::OpenT(tvar.with_id(id)))
                 }
             });
         }

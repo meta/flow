@@ -1421,10 +1421,14 @@ fn identifier_<'a>(
             {
                 t
             }
-            _ if matches!(t.deref(), TypeInner::OpenT(_)) => mod_reason_of_t(
-                &|r| r.replace_desc_new(VirtualReasonDesc::RIdentifier(name.dupe())),
-                &t,
-            ),
+            _ if let TypeInner::OpenT(tvar) = t.deref() => {
+                Type::new(TypeInner::OpenT(type_::Tvar::new(
+                    tvar.reason()
+                        .dupe()
+                        .replace_desc_new(VirtualReasonDesc::RIdentifier(name.dupe())),
+                    tvar.id(),
+                )))
+            }
             _ => {
                 let reason = mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), loc.dupe());
                 tvar_resolver::mk_fully_resolved_of_type(cx, reason, t)

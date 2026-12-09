@@ -1737,15 +1737,26 @@ pub mod kit {
         reason_tapp: &Reason,
         t: &Type,
     ) -> Type {
-        let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(
-            tparam,
-            reason_op,
-            reason_tapp,
-        );
-        match t.deref() {
-            TypeInner::OpenT(tvar) => Type::new(TypeInner::OpenT(Tvar::new(reason, tvar.id()))),
-            _ => crate::tvar_resolver::mk_fully_resolved_of_type(cx, reason, t.dupe()),
-        }
+        let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
+        let implicit = Rc::new(flow_typing_type::type_::ImplicitTypeParam {
+            name: tparam.name.dupe(),
+            loc_op: reason_op.loc().dupe(),
+            tapp_def_loc: reason_tapp.def_loc().dupe(),
+        });
+        let id = match t.deref() {
+            TypeInner::OpenT(tvar) => tvar.id(),
+            _ => {
+                let tvar =
+                    crate::tvar_resolver::mk_fully_resolved_of_type(cx, reason.dupe(), t.dupe());
+                match tvar.deref() {
+                    TypeInner::OpenT(tv) => tv.id(),
+                    _ => unreachable!("mk_fully_resolved_of_type returns OpenT"),
+                }
+            }
+        };
+        Type::new(TypeInner::OpenT(Tvar::new_implicit_type_param(
+            reason, id, implicit,
+        )))
     }
 
     fn instantiate_poly_with_subst_map<'cx>(
@@ -1762,10 +1773,8 @@ pub mod kit {
         let generalized_targ_map: BTreeMap<SubstName, GeneralizedTarg> = subst_map
             .iter()
             .map(|(name, gt)| {
-                // Create an OpenT indirection of inferred result.
-                // We specifically want the inferred type argument to have RTypeParam reason desc,
-                // so that we can detect loops in type expansion.
-                // See Instantiation_utils.ImplicitTypeArgument.abstract_targ.
+                // Create an OpenT indirection of inferred result carrying `ImplicitTypeParam`
+                // metadata so `type_app_expansion` can detect loops in type expansion.
                 //
                 // This OpenT indirection is also needed for performance purposes, since it prevents
                 // unnecessary deep substitution traversals.
@@ -2076,11 +2085,8 @@ pub mod kit {
         // A bound or default may mention the type parameters before it, which are pinned by then.
         let mut pinned: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
         for tparam in tparams.iter() {
-            let targ_reason = instantiation_utils::implicit_type_argument::mk_targ_reason(
-                tparam,
-                reason_op,
-                reason_tapp,
-            );
+            let targ_reason =
+                instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
             let subst_pinned = |cx: &mut Context<'cx>, t: &Type| {
                 type_subst::subst(
                     cx,

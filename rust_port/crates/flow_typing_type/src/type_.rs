@@ -65,12 +65,27 @@ use flow_lazy::ContextFamily;
 pub use flow_parser::ast::types::TypeGuardKind;
 use vec1::Vec1;
 
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ImplicitTypeParam {
+    pub name: SubstName,
+    pub loc_op: ALoc,
+    pub tapp_def_loc: ALoc,
+}
+
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, Hash)]
-pub struct Tvar(Reason, u32);
+pub struct Tvar(Reason, u32, Option<Rc<ImplicitTypeParam>>);
 
 impl Tvar {
     pub fn new(reason: Reason, id: u32) -> Self {
-        Self(reason, id)
+        Self(reason, id, None)
+    }
+
+    pub fn new_implicit_type_param(
+        reason: Reason,
+        id: u32,
+        implicit: Rc<ImplicitTypeParam>,
+    ) -> Self {
+        Self(reason, id, Some(implicit))
     }
 
     pub fn reason(&self) -> &Reason {
@@ -79,6 +94,22 @@ impl Tvar {
 
     pub fn id(&self) -> u32 {
         self.1
+    }
+
+    pub fn implicit_type_param(&self) -> Option<&Rc<ImplicitTypeParam>> {
+        self.2.as_ref()
+    }
+
+    pub fn with_reason(&self, reason: Reason) -> Self {
+        Self(reason, self.1, self.2.dupe())
+    }
+
+    pub fn with_id(&self, id: u32) -> Self {
+        Self(self.0.dupe(), id, self.2.dupe())
+    }
+
+    pub fn with_implicit_type_param(&self, implicit: Option<Rc<ImplicitTypeParam>>) -> Self {
+        Self(self.0.dupe(), self.1, implicit)
     }
 }
 
@@ -92,7 +123,10 @@ impl PartialOrd for Tvar {
 impl Ord for Tvar {
     #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
-        self.1.cmp(&other.1).then_with(|| self.0.cmp(&other.0))
+        self.1
+            .cmp(&other.1)
+            .then_with(|| self.0.cmp(&other.0))
+            .then_with(|| self.2.cmp(&other.2))
     }
 }
 
@@ -13644,7 +13678,7 @@ pub fn ro_of_arrtype(arrtype: &ArrType) -> flow_typing_generics::array_spread::R
 pub fn annot(in_implicit_instantiation: bool, use_desc: bool, t: &Type) -> Type {
     match &**t {
         TypeInner::PlaceholderT(_) if in_implicit_instantiation => t.dupe(),
-        TypeInner::OpenT(Tvar(reason, _)) => Type(Rc::new(TypeInner::AnnotT(
+        TypeInner::OpenT(Tvar(reason, _, _)) => Type(Rc::new(TypeInner::AnnotT(
             reason.dupe(),
             t.dupe(),
             use_desc,

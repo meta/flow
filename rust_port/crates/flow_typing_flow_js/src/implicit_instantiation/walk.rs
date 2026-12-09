@@ -9509,7 +9509,6 @@ fn pin<'cx>(
 ) -> Result<Solution, FlowJsException> {
     let (_, ref reason_op, ref op) = pinning.check.operation;
     let tparams = &pinning.check.poly_t.1;
-    let reason_tapp = type_util::reason_of_t(&pinning.check.lhs).dupe();
     let mut solutions: Vec<Option<Type>> = vec![None; tparams.len()];
     let mut solved = FlowOrdMap::new();
     for index in type_param_pin_order(cx, tparams) {
@@ -9524,11 +9523,8 @@ fn pin<'cx>(
                 (t, Some(Source::Lower))
             }
             Some(name) => {
-                let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(
-                    tparam,
-                    reason_op,
-                    &reason_tapp,
-                );
+                let reason =
+                    instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
                 let polarity = pinning.marked.get(&tparam.name);
                 let bounds = &walker.vars[name];
                 let (t, source) =
