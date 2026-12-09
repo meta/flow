@@ -621,6 +621,7 @@ fn typeof_import_expr(env: &mut ParserEnv) -> Result<types::typeof_::Target<Loc,
     let import_node = types::typeof_::Target::Import(Arc::new(types::generic::ImportType {
         loc: import_loc.dupe(),
         source,
+        from_jsdoc: false,
         comments: mk_comments_opt(Some(leading.into()), None),
     }));
     typeof_qualification(env, import_loc, import_node)
@@ -2375,6 +2376,7 @@ fn constructor_type(
     Ok(types::Type::new(TypeInner::ConstructorType {
         loc,
         abstract_,
+        from_jsdoc: false,
         inner: Arc::new(func),
     }))
 }
@@ -4418,6 +4420,7 @@ fn import_type_generic(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rol
             types::generic::Identifier::ImportTypeAnnot(Arc::new(types::generic::ImportType {
                 loc: import_loc.dupe(),
                 source,
+                from_jsdoc: false,
                 comments: mk_comments_opt(Some(leading.into()), None),
             }));
 
@@ -4802,6 +4805,7 @@ fn add_comments(
         TypeInner::ConstructorType {
             loc,
             abstract_,
+            from_jsdoc,
             inner,
         } => {
             let mut func = (**inner).clone();
@@ -4809,6 +4813,7 @@ fn add_comments(
             types::Type::new(TypeInner::ConstructorType {
                 loc: loc.dupe(),
                 abstract_: *abstract_,
+                from_jsdoc: *from_jsdoc,
                 inner: Arc::new(func),
             })
         }

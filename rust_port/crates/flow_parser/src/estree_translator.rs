@@ -4863,6 +4863,7 @@ fn type_(offset_table: &OffsetTable, config: &Config, ty: &ast::types::Type<Loc,
             loc,
             abstract_,
             inner,
+            ..
         } => constructor_type(offset_table, config, loc, *abstract_, inner),
         TypeInner::Component { loc, inner } => component_type(offset_table, config, loc, inner),
         TypeInner::Object { loc, inner } => object_type(offset_table, config, loc, inner, true),

@@ -6479,6 +6479,7 @@ pub fn typeof_expression<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
             Target::Import(Arc::new(ast::types::generic::ImportType {
                 loc: loc_,
                 source: source_,
+                from_jsdoc: it.from_jsdoc,
                 comments: comments_,
             }))
         }
@@ -6758,6 +6759,7 @@ fn generic_identifier_type<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
             Identifier::ImportTypeAnnot(Arc::new(ast::types::generic::ImportType {
                 loc: loc_,
                 source: source_,
+                from_jsdoc: import_type.from_jsdoc,
                 comments: comments_,
             }))
         }
@@ -6956,10 +6958,12 @@ pub fn type_<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
         TypeInner::ConstructorType {
             loc,
             abstract_,
+            from_jsdoc,
             inner,
         } => TypeInner::ConstructorType {
             loc: mapper.on_type_annot(loc)?,
             abstract_: *abstract_,
+            from_jsdoc: *from_jsdoc,
             inner: Arc::new(function_type(mapper, inner)?),
         },
         TypeInner::Component { loc, inner } => TypeInner::Component {

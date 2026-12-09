@@ -569,7 +569,12 @@ impl<'a> Serializer<'a> {
             TypeInner::TemplateLiteral { loc, inner } => {
                 self.serialize_template_literal_type(loc, inner);
             }
-            TypeInner::ConstructorType { loc, abstract_, inner } => {
+            TypeInner::ConstructorType {
+                loc,
+                abstract_,
+                inner,
+                ..
+            } => {
                 self.serialize_constructor_type(loc, *abstract_, inner);
             }
         }

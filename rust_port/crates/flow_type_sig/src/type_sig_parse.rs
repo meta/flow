@@ -8562,8 +8562,9 @@ fn annot_with_loc<'arena, 'ast>(
         TypeInner::ConstructorType {
             inner: func,
             abstract_,
+            from_jsdoc,
             ..
-        } if opts.tslib_syntax => {
+        } if opts.tslib_syntax || *from_jsdoc => {
             use interface_acc::InterfaceAcc;
             let fsig = function_type(false, opts, scope, scopes, tbls, xs, func);
             let mut acc = InterfaceAcc::empty();

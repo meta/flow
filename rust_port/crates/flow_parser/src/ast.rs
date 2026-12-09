@@ -639,6 +639,7 @@ pub mod types {
         pub struct ImportType<M: Dupe, T: Dupe> {
             pub loc: T,
             pub source: (M, StringLiteral<M>),
+            pub from_jsdoc: bool,
             pub comments: Option<Syntax<M, ()>>,
         }
     }
@@ -1389,6 +1390,7 @@ pub mod types {
         ConstructorType {
             loc: T,
             abstract_: bool,
+            from_jsdoc: bool,
             inner: Arc<Function<M, T>>,
         },
         Component {

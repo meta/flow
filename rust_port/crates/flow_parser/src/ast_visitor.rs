@@ -11319,6 +11319,7 @@ pub fn map_generic_identifier_import_type_default<'ast, Loc: Dupe, Type: Dupe, C
     let ast::types::generic::ImportType {
         loc,
         source,
+        from_jsdoc,
         comments,
     } = import_type;
     let (source_loc, string_lit) = source;
@@ -11327,6 +11328,7 @@ pub fn map_generic_identifier_import_type_default<'ast, Loc: Dupe, Type: Dupe, C
     ast::types::generic::ImportType {
         loc: loc.dupe(),
         source: (source_loc.dupe(), string_lit_),
+        from_jsdoc: *from_jsdoc,
         comments: comments_,
     }
 }
@@ -12821,12 +12823,14 @@ pub fn map_type_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
         TypeInner::ConstructorType {
             loc,
             abstract_,
+            from_jsdoc,
             inner,
         } => {
             let inner_ = visitor.map_function_type(loc, inner);
             ast::types::Type::new(TypeInner::ConstructorType {
                 loc: loc.dupe(),
                 abstract_: *abstract_,
+                from_jsdoc: *from_jsdoc,
                 inner: Arc::new(inner_),
             })
         }

@@ -2207,6 +2207,7 @@ fn convert_inner<'a>(
                         (ast::types::generic::ImportType {
                             loc: (import_loc.dupe(), m),
                             source: source.clone(),
+                            from_jsdoc: import.from_jsdoc,
                             comments: import_comments.clone(),
                         })
                         .into(),
@@ -4042,9 +4043,10 @@ fn convert_inner<'a>(
         TypeInner::ConstructorType {
             loc,
             abstract_,
+            from_jsdoc,
             inner: func,
         } => {
-            if !cx.tslib_syntax() {
+            if !cx.tslib_syntax() && !*from_jsdoc {
                 flow_js_utils::add_output_non_speculating(
                     cx,
                     ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -4186,6 +4188,7 @@ fn convert_inner<'a>(
                 ast::types::Type::new(TypeInner::ConstructorType {
                     loc: (loc.dupe(), with_construct),
                     abstract_: *abstract_,
+                    from_jsdoc: *from_jsdoc,
                     inner: func_ast.into(),
                 })
             }
@@ -4330,7 +4333,7 @@ fn convert_qualification_with_lookup_mode<'a>(
             )
         }
         Identifier::ImportTypeAnnot(import) => {
-            if !cx.tslib_syntax() {
+            if !cx.tslib_syntax() && !import.from_jsdoc {
                 flow_js_utils::add_output_non_speculating(
                     cx,
                     ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -4347,6 +4350,7 @@ fn convert_qualification_with_lookup_mode<'a>(
                         (ast::types::generic::ImportType {
                             loc: (import.loc.dupe(), t),
                             source: import.source.clone(),
+                            from_jsdoc: import.from_jsdoc,
                             comments: import.comments.dupe(),
                         })
                         .into(),
@@ -4396,6 +4400,7 @@ fn convert_qualification_with_lookup_mode<'a>(
                         ast::types::generic::ImportType {
                             loc: (import.loc.dupe(), t),
                             source: import.source.clone(),
+                            from_jsdoc: import.from_jsdoc,
                             comments: import.comments.dupe(),
                         }
                         .into(),
@@ -4662,7 +4667,7 @@ fn convert_typeof<'a>(
             }
         }
         Target::Import(import) => {
-            if !cx.tslib_syntax() {
+            if !cx.tslib_syntax() && !import.from_jsdoc {
                 flow_js_utils::add_output_non_speculating(
                     cx,
                     ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -4722,6 +4727,7 @@ fn convert_typeof<'a>(
                         ast::types::generic::ImportType {
                             loc: (import.loc.dupe(), t),
                             source: import.source.clone(),
+                            from_jsdoc: import.from_jsdoc,
                             comments: import.comments.dupe(),
                         }
                         .into(),
