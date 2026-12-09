@@ -112,47 +112,6 @@ use flow_typing_type::type_util::reason_of_t;
 use flow_utils_concurrency::job_error::JobError;
 use vec1::Vec1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PolymorphicClassKind {
-    Poly,
-    Mono,
-    Other,
-}
-
-pub fn polymorphic_class_kind<'cx>(cx: &mut Context<'cx>, t: &Type) -> PolymorphicClassKind {
-    fn resolve<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
-        match t.deref() {
-            TypeInner::OpenT(tvar) => {
-                let resolved = cx.resolve_tvar(tvar.id() as i32);
-                resolve(cx, &resolved)
-            }
-            TypeInner::AnnotT(_, inner_t, _) => resolve(cx, inner_t),
-            _ => t.dupe(),
-        }
-    }
-
-    match resolve(cx, t).deref() {
-        TypeInner::DefT(_, def_t) => match def_t.deref() {
-            DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => match t_out.deref() {
-                TypeInner::DefT(_, inner_def_t) => match inner_def_t.deref() {
-                    DefTInner::ClassT(inst)
-                        if matches!(inst.deref(), TypeInner::ThisInstanceT(_)) =>
-                    {
-                        PolymorphicClassKind::Poly
-                    }
-                    _ => PolymorphicClassKind::Other,
-                },
-                _ => PolymorphicClassKind::Other,
-            },
-            DefTInner::ClassT(inst) if matches!(inst.deref(), TypeInner::ThisInstanceT(_)) => {
-                PolymorphicClassKind::Mono
-            }
-            _ => PolymorphicClassKind::Other,
-        },
-        _ => PolymorphicClassKind::Other,
-    }
-}
-
 /// Resolves [body], the body of a type alias, to the type it stands for, through the aliases it
 /// only names, as `B` is named in `type A = B`. Returns that type, and the location of the
 /// declaration at the end of the chain: the last alias, or the opaque type (a `@flowCustomError`

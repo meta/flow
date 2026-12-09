@@ -60,7 +60,6 @@ use flow_typing_flow_js::intersection_kit;
 use flow_typing_flow_js::template_literal_type;
 use flow_typing_generics::GenericId;
 use flow_typing_loc_env::func_class_sig_types;
-use flow_typing_loc_env::func_class_sig_types::class::ClassLikeBindingKind;
 use flow_typing_type::type_;
 use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::QualifiedMeaning;
@@ -4082,7 +4081,6 @@ fn convert_inner<'a>(
                     func_class_sig_types::class::InterfaceSuper {
                         inline: true,
                         extends: vec![],
-                        extends_binding_kinds: vec![],
                         function_like: false,
                         this_tparam: None,
                         this_t: None,
@@ -7156,233 +7154,97 @@ fn unapplied_type_identifier_opt<'a>(
     }
 }
 
-pub fn binding_kind_of_generic_id_pre_convert(
-    cx: &mut Context,
-    id: &ast::types::generic::Identifier<ALoc, ALoc>,
-) -> ClassLikeBindingKind {
-    use ast::types::generic::Identifier;
-
-    fn leaf(id: &ast::types::generic::Identifier<ALoc, ALoc>) -> Option<ALoc> {
-        match id {
-            Identifier::Unqualified(ident) => Some(ident.loc.dupe()),
-            Identifier::Qualified(q) => leaf(&q.qualification),
-            Identifier::ImportTypeAnnot(_) => None,
-        }
-    }
-
-    match leaf(id).and_then(|loc| type_env::local_classlike_binding_kind_at_loc(cx, loc)) {
-        None => ClassLikeBindingKind::BindingUnknown,
-        Some(type_env::LocalClasslikeBindingKind::Mono) => ClassLikeBindingKind::ClassLikeMono,
-        Some(type_env::LocalClasslikeBindingKind::Poly) => ClassLikeBindingKind::ClassLikePoly,
-        Some(type_env::LocalClasslikeBindingKind::Other) => ClassLikeBindingKind::BindingOther,
-    }
-}
-
-pub fn binding_kind_of_generic_id_post_convert(
+/// For an unqualified cross-module import in an `extends` or `implements` clause, returns the
+/// un-canonicalized exporter-side type so polymorphic `this` survives across module boundaries.
+/// Every other reference already preserves its raw type in `converted_t`.
+pub fn resolve_import_type_for_extends(
     cx: &mut Context,
     id_pre_convert: &ast::types::generic::Identifier<ALoc, ALoc>,
-    converted_t: &Type,
-) -> Result<ClassLikeBindingKind, flow_utils_concurrency::job_error::JobError> {
+    converted_t: Type,
+) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
     use ast::types::generic::Identifier;
 
-    fn leaf(id: &ast::types::generic::Identifier<ALoc, ALoc>) -> Option<ALoc> {
-        match id {
-            Identifier::Unqualified(ident) => Some(ident.loc.dupe()),
-            Identifier::Qualified(q) => leaf(&q.qualification),
-            Identifier::ImportTypeAnnot(_) => None,
-        }
+    let Identifier::Unqualified(ident) = id_pre_convert else {
+        return Ok(converted_t);
+    };
+    let Some((import_kind_at_loc, import_spec, source, source_loc)) =
+        type_env::import_info_at_loc(cx, ident.loc.dupe())
+    else {
+        return Ok(converted_t);
+    };
+    let effective_kind = match &import_spec {
+        NameDefImport::Named { kind, .. } => kind.unwrap_or(import_kind_at_loc),
+        NameDefImport::Default(_) => import_kind_at_loc,
+        NameDefImport::Namespace(_) => return Ok(converted_t),
+    };
+    if effective_kind == ast::statement::ImportKind::ImportTypeof {
+        return Ok(converted_t);
     }
-
-    fn path(id: &ast::types::generic::Identifier<ALoc, ALoc>) -> Option<(ALoc, Vec<FlowSmolStr>)> {
-        match id {
-            Identifier::Unqualified(ident) => Some((ident.loc.dupe(), vec![])),
-            Identifier::Qualified(q) => {
-                let (leaf_loc, mut path) = path(&q.qualification)?;
-                path.push(q.id.name.dupe());
-                Some((leaf_loc, path))
-            }
-            Identifier::ImportTypeAnnot(_) => None,
+    let module_name = Userland::from_smol_str(source.dupe());
+    let import_kind_for_untyped_import_validation = Some(
+        flow_js_utils::import_export_utils::type_kind_of_kind(&import_kind_at_loc),
+    );
+    let source_module = match flow_js_utils::import_export_utils::get_module_type_or_any(
+        cx,
+        false,
+        import_kind_for_untyped_import_validation,
+        source_loc,
+        module_name.dupe(),
+    ) {
+        Ok(v) => v,
+        Err(flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+            return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
         }
-    }
-
-    let initial = binding_kind_of_generic_id_pre_convert(cx, id_pre_convert);
-    match initial {
-        ClassLikeBindingKind::BindingUnknown => {
-            match leaf(id_pre_convert).and_then(|loc| type_env::import_info_at_loc(cx, loc)) {
-                Some((import_kind_at_loc, import_spec, source, source_loc)) => {
-                    let module_name = Userland::from_smol_str(source.dupe());
-                    let import_kind_for_untyped_import_validation = Some(
-                        flow_js_utils::import_export_utils::type_kind_of_kind(&import_kind_at_loc),
-                    );
-                    let source_module =
-                        match flow_js_utils::import_export_utils::get_module_type_or_any(
-                            cx,
-                            false,
-                            import_kind_for_untyped_import_validation,
-                            source_loc.dupe(),
-                            module_name.dupe(),
-                        ) {
-                            Ok(v) => v,
-                            Err(flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
-                                return Err(flow_utils_concurrency::job_error::JobError::Canceled(
-                                    c,
-                                ));
-                            }
-                            Err(flow_js_utils::FlowJsException::TimedOut(t)) => {
-                                return Err(flow_utils_concurrency::job_error::JobError::TimedOut(
-                                    t,
-                                ));
-                            }
-                            Err(err) => panic!("Should not be under speculation: {:?}", err),
-                        };
-                    let import_reason = type_util::reason_of_t(converted_t).dupe();
-                    let raw_t_opt = match import_spec {
-                        NameDefImport::Named {
-                            kind,
-                            remote,
-                            local: _,
-                        } => {
-                            let import_kind = kind.as_ref().unwrap_or(&import_kind_at_loc);
-                            match flow_js_utils::import_export_utils::import_named_specifier_type_for_extends(
-                                cx,
-                                import_reason,
-                                import_kind,
-                                module_name,
-                                &source_module,
-                                &remote,
-                            ) {
-                                Ok(t) => Some(t),
-                                Err(flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
-                                    return Err(
-                                        flow_utils_concurrency::job_error::JobError::Canceled(c),
-                                    );
-                                }
-                                Err(flow_js_utils::FlowJsException::TimedOut(t)) => {
-                                    return Err(
-                                        flow_utils_concurrency::job_error::JobError::TimedOut(t),
-                                    );
-                                }
-                                Err(err) => panic!("Should not be under speculation: {:?}", err),
-                            }
-                        }
-                        NameDefImport::Default(local_name) => {
-                            match flow_js_utils::import_export_utils::import_default_specifier_type_for_extends(
-                                cx,
-                                import_reason,
-                                &import_kind_at_loc,
-                                module_name,
-                                &source_module,
-                                &local_name,
-                            ) {
-                                Ok(t) => Some(t),
-                                Err(flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
-                                    return Err(
-                                        flow_utils_concurrency::job_error::JobError::Canceled(c),
-                                    );
-                                }
-                                Err(flow_js_utils::FlowJsException::TimedOut(t)) => {
-                                    return Err(
-                                        flow_utils_concurrency::job_error::JobError::TimedOut(t),
-                                    );
-                                }
-                                Err(err) => panic!("Should not be under speculation: {:?}", err),
-                            }
-                        }
-                        NameDefImport::Namespace(_) => None,
-                    };
-                    match raw_t_opt {
-                        None => Ok(ClassLikeBindingKind::BindingUnknown),
-                        Some(raw_t) => {
-                            Ok(match flow_js_utils::polymorphic_class_kind(cx, &raw_t) {
-                                flow_js_utils::PolymorphicClassKind::Mono => {
-                                    ClassLikeBindingKind::ClassLikeRawMono(raw_t)
-                                }
-                                flow_js_utils::PolymorphicClassKind::Poly => {
-                                    ClassLikeBindingKind::ClassLikeRawPoly(raw_t)
-                                }
-                                flow_js_utils::PolymorphicClassKind::Other => {
-                                    ClassLikeBindingKind::BindingUnknown
-                                }
-                            })
-                        }
-                    }
-                }
-                // A name that is neither local nor imported, such as a global or a member of a
-                // global namespace, is a class-like by its type, as in the type-sig merge.
-                None => Ok(
-                    match flow_js_utils::polymorphic_class_kind(cx, converted_t) {
-                        flow_js_utils::PolymorphicClassKind::Mono => {
-                            ClassLikeBindingKind::ClassLikeRawMono(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Poly => {
-                            ClassLikeBindingKind::ClassLikeRawPoly(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Other => {
-                            ClassLikeBindingKind::BindingUnknown
-                        }
-                    },
-                ),
-            }
+        Err(flow_js_utils::FlowJsException::TimedOut(t)) => {
+            return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
         }
-        ClassLikeBindingKind::BindingOther => {
-            if matches!(id_pre_convert, Identifier::Qualified(_)) {
-                if let Some((leaf_loc, path)) = path(id_pre_convert)
-                    && let Some(kind) =
-                        type_env::local_namespace_member_classlike_binding_kind_at_loc(
-                            cx, leaf_loc, &path,
-                        )
-                {
-                    return Ok(match kind {
-                        type_env::LocalClasslikeBindingKind::Mono => {
-                            ClassLikeBindingKind::ClassLikeMono
-                        }
-                        type_env::LocalClasslikeBindingKind::Poly => {
-                            ClassLikeBindingKind::ClassLikePoly
-                        }
-                        type_env::LocalClasslikeBindingKind::Other => {
-                            ClassLikeBindingKind::BindingOther
-                        }
-                    });
-                }
-                Ok(
-                    match flow_js_utils::polymorphic_class_kind(cx, converted_t) {
-                        flow_js_utils::PolymorphicClassKind::Mono => {
-                            ClassLikeBindingKind::ClassLikeRawMono(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Poly => {
-                            ClassLikeBindingKind::ClassLikeRawPoly(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Other => {
-                            ClassLikeBindingKind::BindingOther
-                        }
-                    },
-                )
+        Err(err) => panic!("Should not be under speculation: {:?}", err),
+    };
+    let import_reason = type_util::reason_of_t(&converted_t).dupe();
+    let result = match import_spec {
+        NameDefImport::Named {
+            kind,
+            remote,
+            local: _,
+        } => {
+            let import_kind = kind.unwrap_or(import_kind_at_loc);
+            let lookup_kind = if import_kind == ast::statement::ImportKind::ImportValue
+                && cx.type_strictness_kind().is_typescript_loose()
+            {
+                ast::statement::ImportKind::ImportType
             } else {
-                Ok(ClassLikeBindingKind::BindingOther)
-            }
+                import_kind
+            };
+            flow_js_utils::import_export_utils::import_named_specifier_type_for_extends(
+                cx,
+                import_reason,
+                &lookup_kind,
+                module_name,
+                &source_module,
+                &remote,
+            )
         }
-        ClassLikeBindingKind::ClassLikeMono | ClassLikeBindingKind::ClassLikePoly => {
-            if matches!(id_pre_convert, Identifier::Qualified(_)) {
-                Ok(
-                    match flow_js_utils::polymorphic_class_kind(cx, converted_t) {
-                        flow_js_utils::PolymorphicClassKind::Mono => {
-                            ClassLikeBindingKind::ClassLikeRawMono(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Poly => {
-                            ClassLikeBindingKind::ClassLikeRawPoly(converted_t.dupe())
-                        }
-                        flow_js_utils::PolymorphicClassKind::Other => {
-                            ClassLikeBindingKind::BindingOther
-                        }
-                    },
-                )
-            } else {
-                Ok(initial)
-            }
+        NameDefImport::Default(local_name) => {
+            flow_js_utils::import_export_utils::import_default_specifier_type_for_extends(
+                cx,
+                import_reason,
+                &import_kind_at_loc,
+                module_name,
+                &source_module,
+                &local_name,
+            )
         }
-        ClassLikeBindingKind::ClassLikeRawMono(_) | ClassLikeBindingKind::ClassLikeRawPoly(_) => {
-            Ok(initial)
+        NameDefImport::Namespace(_) => return Ok(converted_t),
+    };
+    match result {
+        Ok(t) => Ok(t),
+        Err(flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+            Err(flow_utils_concurrency::job_error::JobError::Canceled(c))
         }
+        Err(flow_js_utils::FlowJsException::TimedOut(t)) => {
+            Err(flow_utils_concurrency::job_error::JobError::TimedOut(t))
+        }
+        Err(err) => panic!("Should not be under speculation: {:?}", err),
     }
 }
 
@@ -7392,7 +7254,7 @@ fn mk_interface_super<'a>(
     generic_with_loc: &(ALoc, ast::types::Generic<ALoc, ALoc>),
 ) -> Result<
     (
-        ((ALoc, Type, Option<Vec<Type>>), ClassLikeBindingKind),
+        (ALoc, Type, Option<Vec<Type>>),
         (ALoc, ast::types::Generic<ALoc, (ALoc, Type)>),
     ),
     flow_utils_concurrency::job_error::JobError,
@@ -7401,9 +7263,8 @@ fn mk_interface_super<'a>(
     let id = &generic.id;
     let targs = &generic.targs;
     let comments = &generic.comments;
-    let id_pre_convert = id;
     let (c, id_typed) = convert_qualification(cx, id)?;
-    let binding_kind = binding_kind_of_generic_id_post_convert(cx, id_pre_convert, &c)?;
+    let c = resolve_import_type_for_extends(cx, id, c)?;
     let (typeapp, targs_typed) = match targs {
         None => ((loc.dupe(), c, None), None),
         Some(targs_node) => {
@@ -7419,7 +7280,7 @@ fn mk_interface_super<'a>(
         }
     };
     Ok((
-        (typeapp, binding_kind),
+        typeapp,
         (
             loc.dupe(),
             ast::types::Generic {
@@ -7471,14 +7332,13 @@ fn mk_inline_interface_type<'a>(
     env: &mut ConvertEnv,
     loc: &ALoc,
     reason: Reason,
-    extends: Vec<((ALoc, Type, Option<Vec<Type>>), ClassLikeBindingKind)>,
+    extends: Vec<(ALoc, Type, Option<Vec<Type>>)>,
     properties: &[ast::types::object::Property<ALoc, ALoc>],
 ) -> Result<
     (Type, Vec<ast::types::object::Property<ALoc, (ALoc, Type)>>),
     flow_utils_concurrency::job_error::JobError,
 > {
     let id = cx.make_aloc_id(loc);
-    let (extends_types, extends_binding_kinds): (Vec<_>, Vec<_>) = extends.into_iter().unzip();
     let (this_tparam, this) =
         class_sig::mk_this(type_::mixed_t::make(reason.dupe()), cx, reason.dupe());
     env.tparams_map.insert(
@@ -7489,8 +7349,7 @@ fn mk_inline_interface_type<'a>(
     let super_ = func_class_sig_types::class::Super::Interface(
         func_class_sig_types::class::InterfaceSuper {
             inline: true,
-            extends: extends_types,
-            extends_binding_kinds,
+            extends,
             function_like: is_function_like(properties),
             this_tparam: Some(this_tparam),
             this_t,
@@ -9476,7 +9335,7 @@ fn merged_declaration_supers<'a>(
     cx: &mut Context<'a>,
     env: &mut ConvertEnv,
     merged_locs: Option<&Vec<ALoc>>,
-) -> Result<Vec<((ALoc, Type, Option<Vec<Type>>), ClassLikeBindingKind)>, JobError> {
+) -> Result<Vec<(ALoc, Type, Option<Vec<Type>>)>, JobError> {
     let name_defs = cx.environment().name_defs.dupe();
     let mut supers = Vec::new();
     for loc in merged_locs.into_iter().flatten() {
@@ -9515,21 +9374,18 @@ pub fn mk_interface_sig<'a>(
     )?;
     cx.record_interface_tparams(id_loc.dupe(), &tparams, &env.tparams_map);
     let mut extends = Vec::new();
-    let mut extends_binding_kinds = Vec::new();
     let mut extends_ast = Vec::new();
     for ext in decl.extends.iter() {
-        let ((typeapp, binding_kind), ext_ast) = mk_interface_super(cx, &mut env, ext)?;
+        let (typeapp, ext_ast) = mk_interface_super(cx, &mut env, ext)?;
         extends.push(typeapp);
-        extends_binding_kinds.push(binding_kind);
         extends_ast.push(ext_ast);
     }
     let merge_conflicts = cx.environment().var_info.interface_merge_conflicts.dupe();
-    for (typeapp, binding_kind) in
-        merged_declaration_supers(cx, &mut env, merge_conflicts.get(id_loc))?
-    {
-        extends.push(typeapp);
-        extends_binding_kinds.push(binding_kind);
-    }
+    extends.extend(merged_declaration_supers(
+        cx,
+        &mut env,
+        merge_conflicts.get(id_loc),
+    )?);
     let (this_tparam, this_t) =
         class_sig::mk_this(type_::mixed_t::make(reason.dupe()), cx, reason.dupe());
     env.tparams_map.insert(
@@ -9542,7 +9398,6 @@ pub fn mk_interface_sig<'a>(
         func_class_sig_types::class::InterfaceSuper {
             inline: false,
             extends,
-            extends_binding_kinds,
             function_like: is_function_like(&body.properties),
             this_tparam: Some(this_tparam),
             this_t: Some(this_t.dupe()),
@@ -10148,14 +10003,12 @@ pub fn mk_declare_class_sig<'a>(
             .var_info
             .declare_class_interface_merge_conflicts
             .dupe();
-        let (interface_extends, interface_extends_binding_kinds): (Vec<_>, Vec<_>) =
-            merged_declaration_supers(cx, &mut env, merge_conflicts.get(id_loc))?
-                .into_iter()
-                .unzip();
-        let (implements_list, implements_binding_kinds, implements_ast) = match &decl.implements {
-            None => (Vec::new(), Vec::new(), None),
+        let interface_extends =
+            merged_declaration_supers(cx, &mut env, merge_conflicts.get(id_loc))?;
+        let (implements_list, implements_ast) = match &decl.implements {
+            None => (Vec::new(), None),
             Some(impls) => {
-                let (impl_list, ifaces_ast): (Vec<_>, Vec<_>) = try_map_pair_vecs(
+                let (implements, ifaces_ast): (Vec<_>, Vec<_>) = try_map_pair_vecs(
                     &impls.interfaces,
                     |iface| -> Result<_, flow_utils_concurrency::job_error::JobError> {
                         let id = &iface.id;
@@ -10176,17 +10029,15 @@ pub fn mk_declare_class_sig<'a>(
                             }
                             _ => {}
                         }
-                        let id_pre_convert = id;
-                        let (c, id) = convert_qualification(cx, id)?;
-                        let binding_kind =
-                            binding_kind_of_generic_id_post_convert(cx, id_pre_convert, &c)?;
+                        let (c, id_typed) = convert_qualification(cx, id)?;
+                        let c = resolve_import_type_for_extends(cx, id, c)?;
                         let (typeapp, targs_ast) = match &iface.targs {
-                            None => ((iface.loc.dupe(), c.dupe(), None), None),
+                            None => ((iface.loc.dupe(), c, None), None),
                             Some(targs) => {
                                 let (ts, targs_ast) =
                                     convert_list_inner(cx, &mut env, &targs.arguments)?;
                                 (
-                                    (iface.loc.dupe(), c.dupe(), Some(ts)),
+                                    (iface.loc.dupe(), c, Some(ts)),
                                     Some(ast::types::TypeArgs::<ALoc, (ALoc, Type)> {
                                         loc: targs.loc.dupe(),
                                         arguments: targs_ast.into(),
@@ -10196,20 +10047,17 @@ pub fn mk_declare_class_sig<'a>(
                             }
                         };
                         Ok((
-                            (typeapp, binding_kind),
+                            typeapp,
                             ast::class::implements::Interface {
                                 loc: iface.loc.dupe(),
-                                id,
+                                id: id_typed,
                                 targs: targs_ast,
                             },
                         ))
                     },
                 )?;
-                let (implements, implements_binding_kinds): (Vec<_>, Vec<_>) =
-                    impl_list.into_iter().unzip();
                 (
                     implements,
-                    implements_binding_kinds,
                     Some(ast::class::Implements {
                         loc: impls.loc.dupe(),
                         interfaces: ifaces_ast.into(),
@@ -10229,9 +10077,7 @@ pub fn mk_declare_class_sig<'a>(
                 extends: extends_kind,
                 mixins: mixins_list,
                 interface_extends,
-                interface_extends_binding_kinds,
                 implements: implements_list,
-                implements_binding_kinds,
                 this_t: this_t.dupe(),
                 this_tparam,
             })

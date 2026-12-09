@@ -1215,75 +1215,23 @@ fn interface_extends_type<'a>(
     cx: &mut Context<'a>,
     this_t: Option<&Type>,
     (annot_loc, c, targs_opt): &class_types::TypeApp,
-    binding_kind: &class_types::ClassLikeBindingKind,
 ) -> Type {
-    match (this_t, binding_kind, targs_opt) {
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeMono, _) => {
-            type_util::this_typeapp(
-                c.dupe(),
-                this_t.dupe(),
-                targs_opt.clone(),
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, Some(_)) => {
-            type_util::this_typeapp(
-                c.dupe(),
-                this_t.dupe(),
-                targs_opt.clone(),
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        // Like a class's `extends`, a clause without type arguments takes the defaults before
-        // `this` is bound.
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
-            let c = specialize(cx, unknown_use(), None, c.dupe());
-            type_util::this_typeapp(
-                c,
-                this_t.dupe(),
-                None,
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c), _) => {
-            type_util::this_typeapp(
-                raw_c.dupe(),
-                this_t.dupe(),
-                targs_opt.clone(),
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), Some(_)) => {
-            type_util::this_typeapp(
-                raw_c.dupe(),
-                this_t.dupe(),
-                targs_opt.clone(),
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        (Some(this_t), class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
-            let c = specialize(cx, unknown_use(), None, raw_c.dupe());
-            type_util::this_typeapp(
-                c,
-                this_t.dupe(),
-                None,
-                Some(annot_loc.dupe()),
-                ThisTypeAppKind::Value,
-            )
-        }
-        (_, _, None) => {
+    match (this_t, targs_opt) {
+        (Some(this_t), _) => type_util::this_typeapp(
+            c.dupe(),
+            this_t.dupe(),
+            targs_opt.clone(),
+            Some(annot_loc.dupe()),
+            ThisTypeAppKind::Type(cx.type_strictness_kind()),
+        ),
+        (None, None) => {
             let reason = type_util::reason_of_t(c)
                 .dupe()
                 .reposition(annot_loc.dupe())
                 .annotate(annot_loc.dupe());
             type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
         }
-        (_, _, Some(targs)) => type_util::typeapp_annot(
+        (None, Some(targs)) => type_util::typeapp_annot(
             false,
             false,
             annot_loc.dupe(),
@@ -1302,10 +1250,7 @@ fn merged_interface_supertypes<'a>(
     class_super
         .interface_extends
         .iter()
-        .zip(class_super.interface_extends_binding_kinds.iter())
-        .map(|(typeapp, binding_kind)| {
-            interface_extends_type(cx, Some(&class_super.this_t), typeapp, binding_kind)
-        })
+        .map(|typeapp| interface_extends_type(cx, Some(&class_super.this_t), typeapp))
         .collect()
 }
 
@@ -1327,10 +1272,7 @@ fn supertype_with<'a, C: ConfigTypes>(
             let extends: Vec<Type> = iface
                 .extends
                 .iter()
-                .zip(iface.extends_binding_kinds.iter())
-                .map(|(typeapp, binding_kind)| {
-                    interface_extends_type(cx, iface.this_t.as_ref(), typeapp, binding_kind)
-                })
+                .map(|typeapp| interface_extends_type(cx, iface.this_t.as_ref(), typeapp))
                 .collect();
             let extends = if iface.function_like {
                 let mut e = extends;
@@ -1604,7 +1546,24 @@ fn validate_heritage_type_args<'a>(cx: &mut Context<'a>, t: &Type) {
             deref!(ThisTypeAppTData {
                 reason,
                 type_,
+                targs,
+                kind: ThisTypeAppKind::Type(_),
+                ..
+            }),
+        ) => type_annotation_cons_gen::validate_type_args(
+            cx,
+            unknown_use(),
+            reason.dupe(),
+            type_.dupe(),
+            targs.dupe(),
+            false,
+        ),
+        TypeInner::ThisTypeAppT(
+            deref!(ThisTypeAppTData {
+                reason,
+                type_,
                 targs: Some(targs),
+                kind: ThisTypeAppKind::Value,
                 ..
             }),
         ) => type_annotation_cons_gen::validate_type_args(
@@ -1629,92 +1588,14 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
         class_types::Super::Class(class_super) => {
             let this = thistype(cx, x);
             let reason = x.instance.reason.dupe();
-            for ((annot_loc, c, targs_opt), binding_kind) in class_super
-                .implements
-                .iter()
-                .zip(class_super.implements_binding_kinds.iter())
-            {
-                let i = match (binding_kind, targs_opt) {
-                    (class_types::ClassLikeBindingKind::ClassLikeMono, _) => {
-                        type_util::this_typeapp(
-                            c.dupe(),
-                            class_super.this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikePoly, Some(_)) => {
-                        type_util::this_typeapp(
-                            c.dupe(),
-                            class_super.this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
-                        let c = specialize(cx, unknown_use(), None, c.dupe());
-                        type_util::this_typeapp(
-                            c,
-                            class_super.this_t.dupe(),
-                            None,
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikeRawMono(raw_c), _) => {
-                        type_util::this_typeapp(
-                            raw_c.dupe(),
-                            class_super.this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), Some(_)) => {
-                        type_util::this_typeapp(
-                            raw_c.dupe(),
-                            class_super.this_t.dupe(),
-                            targs_opt.clone(),
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
-                        let c = specialize(cx, unknown_use(), None, raw_c.dupe());
-                        type_util::this_typeapp(
-                            c,
-                            class_super.this_t.dupe(),
-                            None,
-                            Some(annot_loc.dupe()),
-                            ThisTypeAppKind::Value,
-                        )
-                    }
-                    (
-                        class_types::ClassLikeBindingKind::BindingOther
-                        | class_types::ClassLikeBindingKind::BindingUnknown,
-                        None,
-                    ) => {
-                        let r = type_util::reason_of_t(c)
-                            .dupe()
-                            .reposition(annot_loc.dupe())
-                            .annotate(annot_loc.dupe());
-                        type_annotation_cons_gen::mk_instance(cx, r, c.dupe(), None, None)
-                    }
-                    (
-                        class_types::ClassLikeBindingKind::BindingOther
-                        | class_types::ClassLikeBindingKind::BindingUnknown,
-                        Some(targs),
-                    ) => type_util::typeapp_annot(
-                        false,
-                        false,
-                        annot_loc.dupe(),
-                        c.dupe(),
-                        targs.clone(),
-                        cx.type_strictness_kind(),
-                    ),
-                };
+            for (annot_loc, c, targs_opt) in &class_super.implements {
+                let i = type_util::this_typeapp(
+                    c.dupe(),
+                    class_super.this_t.dupe(),
+                    targs_opt.clone(),
+                    Some(annot_loc.dupe()),
+                    ThisTypeAppKind::Type(cx.type_strictness_kind()),
+                );
                 let use_op = UseOp::op(RootUseOp::ClassImplementsCheck(Box::new(
                     ClassImplementsCheckData {
                         def: def_reason.dupe(),
@@ -1833,25 +1714,11 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
                 .map(|(annot_loc, c, _)| (annot_loc, c))
                 .collect()
         }
-        // The clauses of an interface with `this` that name a polymorphic class-like.
-        class_types::Super::Interface(iface) if iface.this_t.is_some() => iface
-            .extends
-            .iter()
-            .zip(iface.extends_binding_kinds.iter())
-            .filter_map(
-                |((annot_loc, c, targs), binding_kind)| match (binding_kind, targs) {
-                    (class_types::ClassLikeBindingKind::ClassLikePoly, None) => {
-                        Some((annot_loc, c))
-                    }
-                    (class_types::ClassLikeBindingKind::ClassLikeRawPoly(raw_c), None) => {
-                        Some((annot_loc, raw_c))
-                    }
-                    _ => None,
-                },
-            )
-            .collect(),
         class_types::Super::Interface(_) => Vec::new(),
     };
+    for merged_super in &merged_interface_supers {
+        validate_heritage_type_args(cx, merged_super);
+    }
     for (annot_loc, c) in unspecialized {
         type_annotation_cons_gen::validate_type_args(
             cx,

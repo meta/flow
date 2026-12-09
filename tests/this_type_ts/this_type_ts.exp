@@ -1,3 +1,136 @@
+Error ------------------------------------------------------------------------- class_namespace_cycle_extends.d.ts:91:44
+
+Cannot get `MissingNS.Missing` because property `Missing` is missing in `{}` [1]. [prop-missing]
+
+   class_namespace_cycle_extends.d.ts:91:44
+   91|   export interface Child extends MissingNS.Missing {
+                                                  ^^^^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:90:18
+   90| export namespace MissingNS {
+                        ^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------- class_namespace_cycle_extends_ts_user.ts:17:25
+
+Cannot assign `sd.self()` to `badSelf` because `SubDual` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_ts_user.ts:17:25
+   17| const badSelf: number = sd.self(); // ERROR
+                               ^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends_ts_user.ts:10:18
+   10| export interface SubDual extends DualFoo {
+                        ^^^^^^^ [1]
+   class_namespace_cycle_extends_ts_user.ts:17:16
+   17| const badSelf: number = sd.self(); // ERROR
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:16:1
+
+Cannot cast `p.clone()` to `number` because `Processor` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:16:1
+   16| p.clone() as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:17:13
+   17|   interface Processor extends ESLint.ObjectMetaProperties {
+                   ^^^^^^^^^ [1]
+   class_namespace_cycle_extends_user.js:16:14
+   16| p.clone() as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:20:1
+
+Cannot cast `c.clone()` to `number` because `Child` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:20:1
+   20| c.clone() as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:44:20
+   44|   export interface Child extends C.Base {
+                          ^^^^^ [1]
+   class_namespace_cycle_extends_user.js:20:14
+   20| c.clone() as number; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:24:1
+
+Cannot cast `fc.clone()` to `number` because `Child` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:24:1
+   24| fc.clone() as number; // ERROR
+       ^^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:57:20
+   57|   export interface Child extends f.Base {
+                          ^^^^^ [1]
+   class_namespace_cycle_extends_user.js:24:15
+   24| fc.clone() as number; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:28:1
+
+Cannot cast `ac.clone()` to `number` because `Child` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:28:1
+   28| ac.clone() as number; // ERROR
+       ^^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:66:20
+   66|   export interface Child extends B.Base {
+                          ^^^^^ [1]
+   class_namespace_cycle_extends_user.js:28:15
+   28| ac.clone() as number; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:33:1
+
+Cannot cast `ma.b` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:33:1
+   33| ma.b as number; // ERROR
+       ^^^^
+
+References:
+   class_namespace_cycle_extends.d.ts:85:8
+   85|     b: string;
+              ^^^^^^ [1]
+   class_namespace_cycle_extends_user.js:33:9
+   33| ma.b as number; // ERROR
+               ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- class_namespace_cycle_extends_user.js:38:1
+
+Cannot cast `sd.self()` to `number` because `SubDual` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class_namespace_cycle_extends_user.js:38:1
+   38| sd.self() as number; // ERROR
+       ^^^^^^^^^
+
+References:
+   class_namespace_cycle_extends_ts_user.ts:10:18
+   10| export interface SubDual extends DualFoo {
+                        ^^^^^^^ [1]
+   class_namespace_cycle_extends_user.js:38:14
+   38| sd.self() as number; // ERROR
+                    ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------- declare_class_tparam_bound.d.ts:15:27
 
 Unexpected use of `this` type. [illegal-this]
@@ -109,7 +242,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- heritage_without_targs.ts:25:10
 
-Cannot implement `Chain<number>` [1] with `WrongImpl` because in property `value`: `string` [2] is incompatible with
+Cannot implement `Chain` [1] with `WrongImpl` because in property `value`: `string` [2] is incompatible with
 `number` [3]. [incompatible-type]
 
    heritage_without_targs.ts:25:10
@@ -127,7 +260,7 @@ References:
 
 Error ---------------------------------------------------------------------------------- heritage_without_targs.ts:31:34
 
-Cannot use `NoDefault` [1] with fewer than 1 type argument. [missing-type-arg]
+Cannot use class `NoDefault` [1] without 1 type argument. [missing-type-arg]
 
    heritage_without_targs.ts:31:34
    31| interface MissingTypeArg extends NoDefault {} // ERROR
@@ -209,4 +342,4 @@ References:
 
 
 
-Found 13 errors
+Found 21 errors

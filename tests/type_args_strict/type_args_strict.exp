@@ -56,7 +56,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:54:34
 
-Cannot use `MyInterface` [1] with fewer than 1 type argument. [missing-type-arg]
+Cannot use interface `MyInterface` [1] without 1 type argument. [missing-type-arg]
 
    test.js:54:34
    54| interface MySubinterface extends MyInterface { // error, missing argument list

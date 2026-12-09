@@ -15846,21 +15846,18 @@ pub fn mk_class_sig<'a>(
                 let (mut class_sig, extends_ast_f, implements_ast) = {
                     let id_val = cx.make_aloc_id(&name_loc);
                     let (extends_val, extends_ast_f) = mk_extends(cx, &tparams_map, extends)?;
-                    let (implements_val, implements_binding_kinds, implements_ast) =
-                        match implements {
-                            None => (vec![], vec![], None),
-                            Some(impl_) => {
-                                let implements_loc = &impl_.loc;
-                                let interfaces = &impl_.interfaces;
-                                let impl_comments = &impl_.comments;
-                                let (implements_list, interfaces_ast): (Vec<_>, Vec<_>) =
-                                    try_map_pair_vecs(
-                                        interfaces,
-                                        |i| -> Result<_, CheckExprError> {
-                                            let loc = &i.loc;
-                                            let id = &i.id;
-                                            let targs = &i.targs;
-                                            match id {
+                    let (implements_val, implements_ast) = match implements {
+                        None => (vec![], None),
+                        Some(impl_) => {
+                            let implements_loc = &impl_.loc;
+                            let interfaces = &impl_.interfaces;
+                            let impl_comments = &impl_.comments;
+                            let (implements, interfaces_ast): (Vec<_>, Vec<_>) =
+                                try_map_pair_vecs(interfaces, |i| -> Result<_, CheckExprError> {
+                                    let loc = &i.loc;
+                                    let id = &i.id;
+                                    let targs = &i.targs;
+                                    match id {
                                         ast::types::generic::Identifier::Qualified(_)
                                         | ast::types::generic::Identifier::ImportTypeAnnot(_)
                                             if !cx.tslib_syntax() =>
@@ -15877,68 +15874,55 @@ pub fn mk_class_sig<'a>(
                                         }
                                         _ => {}
                                     }
-                                            let id_pre_convert = id;
-                                            let (c, id) =
-                                                type_annotation::convert_qualification(cx, id)?;
-                                            let binding_kind =
-                                        type_annotation::binding_kind_of_generic_id_post_convert(
-                                            cx,
-                                            id_pre_convert,
-                                            &c,
-                                        )?;
-                                            let (typeapp, targs_ast) = match targs {
-                                                None => ((loc.dupe(), c.dupe(), None), None),
-                                                Some(type_args) => {
-                                                    let targs_loc = &type_args.loc;
-                                                    let (ts, targs_ast_inner) =
-                                                        type_annotation::convert_list(
-                                                            cx,
-                                                            tparams_map.clone(),
-                                                            &type_args.arguments,
-                                                        )?;
-                                                    (
-                                                        (loc.dupe(), c.dupe(), Some(ts)),
-                                                        Some(ast::types::TypeArgs::<
-                                                            ALoc,
-                                                            (ALoc, Type),
-                                                        > {
-                                                            loc: targs_loc.dupe(),
-                                                            arguments: targs_ast_inner.into(),
-                                                            comments: type_args.comments.dupe(),
-                                                        }),
-                                                    )
-                                                }
-                                            };
-                                            Ok((
-                                                (typeapp, binding_kind),
-                                                ast::class::implements::Interface {
-                                                    loc: loc.dupe(),
-                                                    id,
-                                                    targs: targs_ast,
-                                                },
-                                            ))
-                                        },
+                                    let (c, id_typed) =
+                                        type_annotation::convert_qualification(cx, id)?;
+                                    let c = type_annotation::resolve_import_type_for_extends(
+                                        cx, id, c,
                                     )?;
-                                let (implements, implements_binding_kinds): (Vec<_>, Vec<_>) =
-                                    implements_list.into_iter().unzip();
-                                (
-                                    implements,
-                                    implements_binding_kinds,
-                                    Some(ast::class::Implements {
-                                        loc: implements_loc.dupe(),
-                                        interfaces: interfaces_ast.into(),
-                                        comments: impl_comments.clone(),
-                                    }),
-                                )
-                            }
-                        };
+                                    let (typeapp, targs_ast) = match targs {
+                                        None => ((loc.dupe(), c, None), None),
+                                        Some(type_args) => {
+                                            let targs_loc = &type_args.loc;
+                                            let (ts, targs_ast_inner) =
+                                                type_annotation::convert_list(
+                                                    cx,
+                                                    tparams_map.clone(),
+                                                    &type_args.arguments,
+                                                )?;
+                                            (
+                                                (loc.dupe(), c, Some(ts)),
+                                                Some(ast::types::TypeArgs::<ALoc, (ALoc, Type)> {
+                                                    loc: targs_loc.dupe(),
+                                                    arguments: targs_ast_inner.into(),
+                                                    comments: type_args.comments.dupe(),
+                                                }),
+                                            )
+                                        }
+                                    };
+                                    Ok((
+                                        typeapp,
+                                        ast::class::implements::Interface {
+                                            loc: loc.dupe(),
+                                            id: id_typed,
+                                            targs: targs_ast,
+                                        },
+                                    ))
+                                })?;
+                            (
+                                implements,
+                                Some(ast::class::Implements {
+                                    loc: implements_loc.dupe(),
+                                    interfaces: interfaces_ast.into(),
+                                    comments: impl_comments.clone(),
+                                }),
+                            )
+                        }
+                    };
                     let super_ = class_types::Super::Class(class_types::ClassSuper {
                         extends: extends_val,
                         mixins: vec![],
                         interface_extends: vec![],
-                        interface_extends_binding_kinds: vec![],
                         implements: implements_val,
-                        implements_binding_kinds,
                         this_t: this_t.dupe(),
                         this_tparam,
                     });
@@ -18715,9 +18699,9 @@ pub fn mk_record_sig<'a>(
 
                 let (mut class_sig, implements_ast) = {
                     let aloc_id = cx.make_aloc_id(&name_loc);
-                    let (implements, implements_binding_kinds, implements_ast) = {
+                    let (implements, implements_ast) = {
                         match &record.implements {
-                            None => (vec![], vec![], None),
+                            None => (vec![], None),
                             Some(impl_node) => {
                                 let implements_loc = impl_node.loc.dupe();
                                 let interfaces = &impl_node.interfaces;
@@ -18745,17 +18729,14 @@ pub fn mk_record_sig<'a>(
                                             }
                                             _ => {}
                                         }
-                                            let id_pre_convert = id;
-                                            let (c, id) =
+                                            let (c, id_typed) =
                                                 type_annotation::convert_qualification(cx, id)?;
-                                            let binding_kind =
-                                                type_annotation::binding_kind_of_generic_id_post_convert(
-                                                    cx,
-                                                    id_pre_convert,
-                                                    &c,
+                                            let c =
+                                                type_annotation::resolve_import_type_for_extends(
+                                                    cx, id, c,
                                                 )?;
                                             let (typeapp, targs_ast) = match &i.targs {
-                                                None => ((loc.dupe(), c.dupe(), None), None),
+                                                None => ((loc.dupe(), c, None), None),
                                                 Some(targs_node) => {
                                                     let targs_loc = targs_node.loc.dupe();
                                                     let targs_arguments = &targs_node.arguments;
@@ -18770,7 +18751,7 @@ pub fn mk_record_sig<'a>(
                                                             targs_arguments,
                                                         )?;
                                                     (
-                                                        (loc.dupe(), c.dupe(), Some(ts)),
+                                                        (loc.dupe(), c, Some(ts)),
                                                         Some(ast::types::TypeArgs::<
                                                             ALoc,
                                                             (ALoc, Type),
@@ -18783,20 +18764,17 @@ pub fn mk_record_sig<'a>(
                                                 }
                                             };
                                             Ok((
-                                                (typeapp, binding_kind),
+                                                typeapp,
                                                 ast::class::implements::Interface {
                                                     loc: loc.dupe(),
-                                                    id,
+                                                    id: id_typed,
                                                     targs: targs_ast,
                                                 },
                                             ))
                                         },
                                     )?;
-                                let (implements, implements_binding_kinds): (Vec<_>, Vec<_>) =
-                                    implements.into_iter().unzip();
                                 (
                                     implements,
-                                    implements_binding_kinds,
                                     Some(ast::class::Implements {
                                         loc: implements_loc,
                                         interfaces: interfaces_ast.into(),
@@ -18811,9 +18789,7 @@ pub fn mk_record_sig<'a>(
                         extends: class_types::Extends::Implicit { null: false },
                         mixins: vec![],
                         interface_extends: vec![],
-                        interface_extends_binding_kinds: vec![],
                         implements,
-                        implements_binding_kinds,
                         this_t: this_t.dupe(),
                         this_tparam,
                     });

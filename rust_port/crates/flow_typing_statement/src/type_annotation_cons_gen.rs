@@ -83,8 +83,25 @@ pub fn validate_type_args<'a>(
     targs: Option<Rc<[Type]>>,
     from_value: bool,
 ) {
-    let reason_op = reason_of_t(&c).dupe();
     let strictness_kind = cx.type_strictness_kind();
+    if targs.is_none() && !from_value {
+        cx.add_post_inference_validation_flow(
+            c,
+            UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
+                ValueToTypeReferenceTData {
+                    use_op,
+                    reason: reason_tapp,
+                    kind: TypeTKind::InstanceKind,
+                    from_typeapp: false,
+                    strictness_kind,
+                    this_t: None,
+                    tout: TypeCollector::create(),
+                },
+            ))),
+        );
+        return;
+    }
+    let reason_op = reason_of_t(&c).dupe();
     cx.add_post_inference_validation_flow(
         c,
         UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
