@@ -41,6 +41,7 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ThisInstanceTData;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
@@ -642,7 +643,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
     }
 }
 
-fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>) -> Type {
+fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>) -> Option<Type> {
     match t.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::PolyT(
@@ -656,7 +657,7 @@ fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>
                 let maximum_arity = type_params.len();
                 if args.len() > maximum_arity {
                     flow_hh_logger::error!("Instantiating poly type failed");
-                    t
+                    Some(t)
                 } else {
                     let mut map: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
                     let mut ts = args.into_iter();
@@ -684,36 +685,30 @@ fn instantiate_poly_t<'cx>(cx: &mut Context<'cx>, t: Type, args: Option<&[Type]>
                     }
                     if too_few_args {
                         flow_hh_logger::error!("Instantiating poly type failed");
-                        t
+                        Some(t)
                     } else {
-                        flow_js::subst(cx, None, None, None, &map, t_out.dupe())
+                        Some(flow_js::subst(cx, None, None, None, &map, t_out.dupe()))
                     }
                 }
             }
-            DefTInner::EmptyT | DefTInner::MixedT(_, _) => t,
+            DefTInner::EmptyT | DefTInner::MixedT(_, _) => Some(t),
             DefTInner::TypeT(_, inner_t)
                 if matches!(
                     inner_t.deref(),
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
                 ) =>
             {
-                t
+                Some(t)
             }
             _ => match args {
-                None => t,
-                Some(_) => panic!(
-                    "unexpected args passed to instantiate_poly_t: {}",
-                    string_of_ctor(&t)
-                ),
+                None => Some(t),
+                Some(_) => None,
             },
         },
-        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => t,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(t),
         _ => match args {
-            None => t,
-            Some(_) => panic!(
-                "unexpected args passed to instantiate_poly_t: {}",
-                string_of_ctor(&t)
-            ),
+            None => Some(t),
+            Some(_) => None,
         },
     }
 }
@@ -756,7 +751,7 @@ pub fn intersect_members<'cx>(
         .collect()
 }
 
-fn instantiate_type(t: Type) -> Type {
+fn instantiate_type(t: Type) -> Option<Type> {
     match t.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::ClassT(inner) => match inner.deref() {
@@ -766,18 +761,29 @@ fn instantiate_type(t: Type) -> Type {
                         instance,
                         ..
                     }),
-                ) => Type::new(TypeInner::DefT(
+                ) => Some(Type::new(TypeInner::DefT(
                     reason.dupe(),
                     DefT::new(DefTInner::InstanceT(Rc::new(instance.dupe()))),
-                )),
-                _ => inner.dupe(),
+                ))),
+                _ => Some(inner.dupe()),
             },
-            DefTInner::TypeT(_, inner) => inner.dupe(),
-            DefTInner::EmptyT => t,
-            _ => panic!("cannot instantiate non-class type {}", string_of_ctor(&t)),
+            DefTInner::TypeT(_, inner) => Some(inner.dupe()),
+            DefTInner::EnumObjectT { enum_value_t, .. } => Some(enum_value_t.dupe()),
+            DefTInner::EmptyT => Some(t),
+            _ => None,
         },
-        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => t,
-        _ => panic!("cannot instantiate non-class type {}", string_of_ctor(&t)),
+        TypeInner::ThisInstanceT(
+            deref!(ThisInstanceTData {
+                reason,
+                instance,
+                ..
+            }),
+        ) => Some(Type::new(TypeInner::DefT(
+            reason.dupe(),
+            DefT::new(DefTInner::InstanceT(Rc::new(instance.dupe()))),
+        ))),
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Some(t),
+        _ => None,
     }
 }
 
@@ -869,13 +875,38 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
             deref!(ThisTypeAppTData {
                 type_: c,
                 targs: ts_opt,
+                kind,
                 ..
             }),
         ) => {
-            let c = resolve_type(cx, c.dupe());
-            let inst_t = instantiate_poly_t(cx, c, ts_opt.as_deref());
-            let inst_t = instantiate_type(inst_t);
-            extract_type(cx, inst_t)
+            let mut c = resolve_type(cx, c.dupe());
+            if let TypeInner::NamespaceT(ns) = c.deref() {
+                if matches!(kind, ThisTypeAppKind::Type(_))
+                    && ts_opt.is_none()
+                    && flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol)
+                {
+                    let union = flow_js_utils::ts_enum_member_union(
+                        cx,
+                        reason_of_t(&c).dupe(),
+                        ns.types_tmap.dupe(),
+                    );
+                    return extract_type(cx, union);
+                }
+                if !flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) {
+                    c = resolve_type(cx, ns.values_type.dupe());
+                }
+            }
+            if matches!(kind, ThisTypeAppKind::Type(_))
+                && ts_opt.is_none()
+                && let TypeInner::DefT(_, def_t) = c.deref()
+                && let DefTInner::TypeT(_, inner) = def_t.deref()
+            {
+                return extract_type(cx, inner.dupe());
+            }
+            match instantiate_poly_t(cx, c, ts_opt.as_deref()).and_then(instantiate_type) {
+                Some(inst_t) => extract_type(cx, inst_t),
+                None => GenericT::FailureUnhandledType(this_t),
+            }
         }
         TypeInner::TypeAppT(
             deref!(TypeAppTData {
@@ -886,13 +917,17 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
             }),
         ) => {
             let c = resolve_type(cx, type_.dupe());
-            let inst_t = instantiate_poly_t(cx, c, Some(&**targs));
-            let inst_t = if *from_value {
-                inst_t
-            } else {
-                instantiate_type(inst_t)
-            };
-            extract_type(cx, inst_t)
+            let inst_t = instantiate_poly_t(cx, c, Some(&**targs)).and_then(|inst_t| {
+                if *from_value {
+                    Some(inst_t)
+                } else {
+                    instantiate_type(inst_t)
+                }
+            });
+            match inst_t {
+                Some(inst_t) => extract_type(cx, inst_t),
+                None => GenericT::FailureUnhandledType(this_t),
+            }
         }
         TypeInner::IntersectionT(_, _) => GenericT::Success(this_t),
         TypeInner::UnionT(_, _) => GenericT::Success(this_t),
@@ -1015,9 +1050,10 @@ pub fn extract_type<'cx>(cx: &mut Context<'cx>, this_t: Type) -> GenericT<Type, 
                     ),
                 };
                 let array_t = resolve_type(cx, builtin);
-                let inst_t = instantiate_poly_t(cx, array_t, Some(&[elem_t]));
-                let inst_t = instantiate_type(inst_t);
-                extract_type(cx, inst_t)
+                match instantiate_poly_t(cx, array_t, Some(&[elem_t])).and_then(instantiate_type) {
+                    Some(inst_t) => extract_type(cx, inst_t),
+                    None => GenericT::FailureUnhandledType(this_t),
+                }
             }
             DefTInner::EmptyT
             | DefTInner::MixedT(_, _)

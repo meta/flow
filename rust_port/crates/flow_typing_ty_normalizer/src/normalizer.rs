@@ -72,6 +72,7 @@ use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::ThisInstanceTData;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
@@ -1668,7 +1669,7 @@ mod type_converter {
                     from_value,
                     ..
                 }),
-            ) => type_app::<I>(env, state, *from_value, type_, Some(&**targs)),
+            ) => type_app::<I>(env, state, *from_value, false, type_, Some(&**targs)),
             TypeInner::ThisInstanceT(
                 deref!(ThisInstanceTData {
                     reason,
@@ -1680,16 +1681,30 @@ mod type_converter {
                 deref!(ThisTypeAppTData {
                     type_: c,
                     targs: ts,
+                    kind,
                     ..
                 }),
-            ) => match I::constructed_instance(env, t, c, ts.as_deref())? {
-                Some(inherited_t) => {
-                    inherited_instance(env, state, c, &inherited_t, |env, state, t| {
-                        type__::<I>(env, state, None, t)
-                    })
+            ) => {
+                let inherited_t = match kind {
+                    ThisTypeAppKind::Value => I::constructed_instance(env, t, c, ts.as_deref())?,
+                    ThisTypeAppKind::Type(_) => None,
+                };
+                match inherited_t {
+                    Some(inherited_t) => {
+                        inherited_instance(env, state, c, &inherited_t, |env, state, t| {
+                            type__::<I>(env, state, None, t)
+                        })
+                    }
+                    None => type_app::<I>(
+                        env,
+                        state,
+                        false,
+                        matches!(kind, ThisTypeAppKind::Type(_)),
+                        c,
+                        ts.as_deref(),
+                    ),
                 }
-                None => type_app::<I>(env, state, false, c, ts.as_deref()),
-            },
+            }
             TypeInner::KeysT(reason, inner_t) => {
                 keys_t::<I>(type__::<I>, env, state, false, reason, inner_t)
             }
@@ -2591,6 +2606,7 @@ mod type_converter {
         env: &mut Env<'_, 'cx>,
         state: &mut State,
         from_value: bool,
+        from_type_heritage: bool,
         t: &Type,
         targs: Option<&[Type]>,
     ) -> Result<ALocTy, Error> {
@@ -2764,7 +2780,7 @@ mod type_converter {
                                 false
                             };
                             if is_interface {
-                                type_app::<I>(env, state, *from_value, type_, targs)
+                                type_app::<I>(env, state, *from_value, false, type_, targs)
                             } else {
                                 type_t_app::<I>(env, state, r, kind, tparams, targs)
                             }
@@ -2800,7 +2816,7 @@ mod type_converter {
                                 from_value,
                                 ..
                             }),
-                        ) => type_app::<I>(env, state, *from_value, type_, targs),
+                        ) => type_app::<I>(env, state, *from_value, false, type_, targs),
                         _ => {
                             let msg =
                                 format!("PolyT:{}", flow_typing_type::type_::string_of_ctor(t));
@@ -2843,6 +2859,7 @@ mod type_converter {
             env: &mut Env<'_, 'cx>,
             state: &mut State,
             from_value: bool,
+            from_type_heritage: bool,
             targs: Option<&[Type]>,
             t: &Type,
         ) -> Result<ALocTy, Error> {
@@ -2865,6 +2882,48 @@ mod type_converter {
             match t.deref() {
                 TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                     type__::<I>(env, state, None, t)
+                }
+                TypeInner::NamespaceT(ns) => {
+                    if flow_typing_flow_common::flow_js_utils::is_ts_enum_symbol(
+                        &ns.namespace_symbol,
+                    ) {
+                        if targs.is_none() {
+                            let union =
+                                flow_typing_flow_common::flow_js_utils::ts_enum_member_union(
+                                    env.cx,
+                                    type_util::reason_of_t(t).dupe(),
+                                    ns.types_tmap.dupe(),
+                                );
+                            type__::<I>(env, state, None, &union)
+                        } else {
+                            let msg = flow_typing_type::type_::string_of_ctor(t);
+                            Err(terr(ErrorKind::BadTypeApp, Some(msg), None))
+                        }
+                    } else {
+                        type_app::<I>(
+                            env,
+                            state,
+                            from_value,
+                            from_type_heritage,
+                            &ns.values_type,
+                            targs,
+                        )
+                    }
+                }
+                TypeInner::ThisInstanceT(
+                    deref!(ThisInstanceTData {
+                        reason,
+                        instance,
+                        ..
+                    }),
+                ) => {
+                    let synth = Type::new(TypeInner::DefT(
+                        reason.dupe(),
+                        flow_typing_type::type_::DefT::new(DefTInner::InstanceT(std::rc::Rc::new(
+                            instance.clone(),
+                        ))),
+                    ));
+                    type__::<I>(env, state, None, &synth)
                 }
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
                     DefTInner::PolyT(deref!(PolyTData { tparams, t_out, .. })) => {
@@ -2901,6 +2960,14 @@ mod type_converter {
                     // This is likely an error - cannot apply on non-polymorphic type.
                     // E.g type Foo = any; var x: Foo<number>
                     DefTInner::TypeT(_, inner) => type__::<I>(env, state, None, inner),
+                    DefTInner::EnumObjectT { enum_value_t, .. }
+                        if from_type_heritage && targs.is_none() =>
+                    {
+                        type__::<I>(env, state, None, enum_value_t)
+                    }
+                    _ if from_type_heritage && targs.is_none() => {
+                        Ok(Arc::new(ty::Ty::Any(ty::AnyKind::AnyError(None))))
+                    }
                     _ => {
                         let msg = flow_typing_type::type_::string_of_ctor(t);
                         Err(terr(ErrorKind::BadTypeApp, Some(msg), None))
@@ -2911,7 +2978,14 @@ mod type_converter {
                     let members: Vec<Type> = rep.members_iter().map(|t| t.dupe()).collect();
                     let mut tys = Vec::new();
                     for inner_t in &members {
-                        tys.push(singleton::<I>(env, state, from_value, targs, inner_t)?);
+                        tys.push(singleton::<I>(
+                            env,
+                            state,
+                            from_value,
+                            from_type_heritage,
+                            targs,
+                            inner_t,
+                        )?);
                     }
                     match ty::mk_union(true, tys) {
                         Some(arc_ty) => Ok(arc_ty),
@@ -2919,6 +2993,9 @@ mod type_converter {
                             UpperBoundKind::NoUpper,
                         )))),
                     }
+                }
+                _ if from_type_heritage && targs.is_none() => {
+                    Ok(Arc::new(ty::Ty::Any(ty::AnyKind::AnyError(None))))
                 }
                 // This is most likely already a Flow error: E.g.
                 //
@@ -2945,7 +3022,14 @@ mod type_converter {
                 // TypeAppT distributes over multiple lower bounds
                 let mut tys = Vec::new();
                 for inner_t in &ts {
-                    tys.push(singleton::<I>(env, state, from_value, targs, inner_t)?);
+                    tys.push(singleton::<I>(
+                        env,
+                        state,
+                        from_value,
+                        from_type_heritage,
+                        targs,
+                        inner_t,
+                    )?);
                 }
                 match ty::mk_union(true, tys) {
                     Some(arc_ty) => Ok(arc_ty),
@@ -2969,7 +3053,7 @@ mod type_converter {
             name,
             reason.dupe(),
         );
-        type_app::<I>(env, state, false, &builtin, Some(args))
+        type_app::<I>(env, state, false, false, &builtin, Some(args))
     }
 
     fn nominal_t<'cx, I: NormalizerInput>(
@@ -5547,6 +5631,152 @@ mod expand_members {
         }
     }
 
+    fn expand_type_heritage_no_targs<'cx, I: NormalizerInput>(
+        env: &mut Env<'_, 'cx>,
+        state: &mut State,
+        inherited: bool,
+        source: ty::PropSource,
+        imode: InstanceMode,
+        force_instance: bool,
+        allowed_prop_names: Option<&[Name]>,
+        reason: &Reason,
+        strictness_kind: TypeStrictnessKind,
+        t: &Type,
+    ) -> Result<ALocTy, Error> {
+        match t.deref() {
+            TypeInner::OpenT(tvar) => {
+                let root_id = tvar.id() as i32;
+                if is_rec_id(state, IdKey::TVarKey(root_id)) {
+                    return Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Recursive)));
+                }
+                if env.seen_tvar_ids.contains(&root_id) {
+                    add_rec_id(state, IdKey::TVarKey(root_id));
+                    return Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Recursive)));
+                }
+                let old_seen_tvar_ids = env.seen_tvar_ids.dupe();
+                env.seen_tvar_ids.insert(root_id);
+                let result = type_variable(
+                    env,
+                    state,
+                    &mut |env, state, _id, inner| {
+                        expand_type_heritage_no_targs::<I>(
+                            env,
+                            state,
+                            inherited,
+                            source.clone(),
+                            imode,
+                            force_instance,
+                            allowed_prop_names,
+                            reason,
+                            strictness_kind,
+                            inner,
+                        )
+                    },
+                    root_id,
+                );
+                env.seen_tvar_ids = old_seen_tvar_ids;
+                result
+            }
+            TypeInner::AnnotT(_, inner_t, _) => expand_type_heritage_no_targs::<I>(
+                env,
+                state,
+                inherited,
+                source,
+                imode,
+                force_instance,
+                allowed_prop_names,
+                reason,
+                strictness_kind,
+                inner_t,
+            ),
+            TypeInner::NamespaceT(ns) => {
+                if flow_typing_flow_common::flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) {
+                    let union = flow_typing_flow_common::flow_js_utils::ts_enum_member_union(
+                        env.cx,
+                        reason.dupe(),
+                        ns.types_tmap.dupe(),
+                    );
+                    type__::<I>(
+                        env,
+                        state,
+                        None,
+                        inherited,
+                        source,
+                        imode,
+                        force_instance,
+                        allowed_prop_names,
+                        &union,
+                    )
+                } else {
+                    expand_type_heritage_no_targs::<I>(
+                        env,
+                        state,
+                        inherited,
+                        source,
+                        imode,
+                        force_instance,
+                        allowed_prop_names,
+                        reason,
+                        strictness_kind,
+                        &ns.values_type,
+                    )
+                }
+            }
+            TypeInner::DefT(_, def_t)
+                if let DefTInner::PolyT(deref!(PolyTData { tparams, .. })) = def_t.deref()
+                    && tparams.iter().all(|tp| tp.default.is_some()) =>
+            {
+                I::typeapp(
+                    env,
+                    state,
+                    &mut |env, state, t| {
+                        type__::<I>(
+                            env,
+                            state,
+                            None,
+                            inherited,
+                            source.clone(),
+                            imode,
+                            force_instance,
+                            allowed_prop_names,
+                            t,
+                        )
+                    },
+                    &mut |env, state, t| {
+                        type__::<I>(
+                            env,
+                            state,
+                            None,
+                            false,
+                            ty::PropSource::Other,
+                            InstanceMode::IMUnset,
+                            force_instance,
+                            allowed_prop_names,
+                            t,
+                        )
+                    },
+                    app_on_generic,
+                    false,
+                    reason.dupe(),
+                    t.dupe(),
+                    &[],
+                    strictness_kind,
+                )
+            }
+            _ => type__::<I>(
+                env,
+                state,
+                None,
+                inherited,
+                source,
+                imode,
+                force_instance,
+                allowed_prop_names,
+                t,
+            ),
+        }
+    }
+
     fn type__<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
@@ -5609,48 +5839,102 @@ mod expand_members {
             ),
             TypeInner::ThisTypeAppT(
                 deref!(ThisTypeAppTData {
+                    reason,
                     type_: c,
                     targs,
+                    kind,
                     ..
                 }),
-            ) => {
-                // The statics a class inherits are the members of the value it extends, not of
-                // the instance that value constructs.
-                let inherited_t = match imode {
-                    InstanceMode::IMStatic => None,
-                    InstanceMode::IMUnset | InstanceMode::IMInstance => {
-                        I::constructed_instance(env, t, c, targs.as_deref())?
-                    }
-                };
-                match inherited_t {
-                    Some(inherited_t) => {
-                        inherited_instance(env, state, c, &inherited_t, |env, state, t| {
+            ) => match kind {
+                ThisTypeAppKind::Type(strictness_kind) => match targs {
+                    Some(targs) => I::typeapp(
+                        env,
+                        state,
+                        &mut |env, state, t| {
                             type__::<I>(
                                 env,
                                 state,
                                 None,
                                 inherited,
-                                source,
+                                source.clone(),
                                 imode,
                                 force_instance,
                                 allowed_prop_names,
                                 t,
                             )
-                        })
-                    }
-                    None => type__::<I>(
+                        },
+                        &mut |env, state, t| {
+                            type__::<I>(
+                                env,
+                                state,
+                                None,
+                                false,
+                                ty::PropSource::Other,
+                                InstanceMode::IMUnset,
+                                force_instance,
+                                allowed_prop_names,
+                                t,
+                            )
+                        },
+                        app_on_generic,
+                        false,
+                        reason.dupe(),
+                        c.dupe(),
+                        targs,
+                        *strictness_kind,
+                    ),
+                    None => expand_type_heritage_no_targs::<I>(
                         env,
                         state,
-                        None,
                         inherited,
                         source,
                         imode,
                         force_instance,
                         allowed_prop_names,
+                        reason,
+                        *strictness_kind,
                         c,
                     ),
+                },
+                ThisTypeAppKind::Value => {
+                    // The statics a class inherits are the members of the value it extends, not of
+                    // the instance that value constructs.
+                    let inherited_t = match imode {
+                        InstanceMode::IMUnset | InstanceMode::IMInstance => {
+                            I::constructed_instance(env, t, c, targs.as_deref())?
+                        }
+                        InstanceMode::IMStatic => None,
+                    };
+                    match inherited_t {
+                        Some(inherited_t) => {
+                            inherited_instance(env, state, c, &inherited_t, |env, state, t| {
+                                type__::<I>(
+                                    env,
+                                    state,
+                                    None,
+                                    inherited,
+                                    source,
+                                    imode,
+                                    force_instance,
+                                    allowed_prop_names,
+                                    t,
+                                )
+                            })
+                        }
+                        None => type__::<I>(
+                            env,
+                            state,
+                            None,
+                            inherited,
+                            source,
+                            imode,
+                            force_instance,
+                            allowed_prop_names,
+                            c,
+                        ),
+                    }
                 }
-            }
+            },
             TypeInner::DefT(r, def_t) => match def_t.deref() {
                 DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. } => {
                     primitive::<I>(env, state, force_instance, allowed_prop_names, r, "Number")
