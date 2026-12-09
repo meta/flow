@@ -289,7 +289,7 @@ pub mod opts {
             autoimports_ranked_by_usage_boost_exact_match_min_length: 5,
             automatic_require_default: None,
             babel_loose_array_spread: None,
-            ban_literal_dictionary_keys: false,
+            ban_literal_dictionary_keys: true,
             ban_spread_key_props: None,
             component_syntax: true,
             async_component_syntax: false,

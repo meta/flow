@@ -424,6 +424,8 @@ obj[3] = "Justin";
 obj[4] = "Mark";
 ```
 
+Indexer key types cannot be literal types (such as `'a' | 'b'` or a `unique symbol`); use an object type or a [mapped type](./mapped-types.md) instead.
+
 When an object type has an indexer property, property accesses are assumed to
 have the annotated type, even if the object does not have a value in that slot
 at runtime. It is the programmer's responsibility to ensure the access is safe,

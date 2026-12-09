@@ -4,7 +4,6 @@ lib.js
 [options]
 all=true
 builtin_lib=core-only
-experimental.ban_literal_dictionary_keys=true
 experimental.ts_syntax=true
 experimental.tslib_syntax=true
 module.file_ext=.js

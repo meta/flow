@@ -235,7 +235,7 @@ impl Default for FrozenMetadata {
             assert_operator: AssertOperator::Disabled,
             automatic_require_default: false,
             babel_loose_array_spread: false,
-            ban_literal_dictionary_keys: false,
+            ban_literal_dictionary_keys: true,
             ban_spread_key_props: false,
             component_syntax: true,
             async_component_syntax: false,

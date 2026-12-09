@@ -182,7 +182,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         ban_literal_dictionary_keys: bool_config(
             config,
             "experimental.ban_literal_dictionary_keys",
-            false,
+            true,
         ),
         component_syntax: true,
         definite_assignment_assertions: bool_config(
