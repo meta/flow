@@ -388,6 +388,23 @@ mod node {
         }
     }
 
+    fn try_ts_dts_counterpart(
+        transaction: &ModuleResolver<'_>,
+        file_options: &FileOptions,
+        phantom_acc: Option<&mut PhantomAcc>,
+        ts_lib_support: bool,
+        path: &str,
+    ) -> Option<Dependency> {
+        if ts_lib_support {
+            match files::ts_to_dts(path) {
+                Some(dts_path) => path_if_exists(transaction, file_options, phantom_acc, &dts_path),
+                None => None,
+            }
+        } else {
+            None
+        }
+    }
+
     fn path_if_exists_with_file_exts(
         transaction: &ModuleResolver<'_>,
         file_options: &FileOptions,
@@ -488,6 +505,15 @@ mod node {
                 path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
             })
             .or_else(|| {
+                try_ts_dts_counterpart(
+                    transaction,
+                    file_options,
+                    phantom_acc.as_deref_mut(),
+                    ts_lib_support,
+                    &path,
+                )
+            })
+            .or_else(|| {
                 path_if_exists_with_file_exts(
                     transaction,
                     file_options,
@@ -523,6 +549,15 @@ mod node {
             )
             .or_else(|| {
                 path_if_exists(transaction, file_options, phantom_acc.as_deref_mut(), &path)
+            })
+            .or_else(|| {
+                try_ts_dts_counterpart(
+                    transaction,
+                    file_options,
+                    phantom_acc.as_deref_mut(),
+                    ts_lib_support,
+                    &path,
+                )
             })
             .or_else(|| {
                 path_if_exists_with_file_exts(
@@ -739,6 +774,15 @@ mod node {
                 )
             })
             .or_else(|| {
+                try_ts_dts_counterpart(
+                    transaction,
+                    file_options,
+                    phantom_acc.as_deref_mut(),
+                    ts_lib_support,
+                    &full_path,
+                )
+            })
+            .or_else(|| {
                 path_if_exists_with_file_exts(
                     transaction,
                     file_options,
@@ -768,6 +812,15 @@ mod node {
                     transaction,
                     file_options,
                     phantom_acc.as_deref_mut(),
+                    &full_path,
+                )
+            })
+            .or_else(|| {
+                try_ts_dts_counterpart(
+                    transaction,
+                    file_options,
+                    phantom_acc.as_deref_mut(),
+                    ts_lib_support,
                     &full_path,
                 )
             })

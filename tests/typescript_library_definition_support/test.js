@@ -1,7 +1,7 @@
 // @flow
 import { greet, version, helper } from 'my-lib';
 import type { Config } from 'my-lib';
-import { compute } from 'my-lib-js';
+import { compute, jsxFn, tsFn, tsxFn, mtsFn, ctsFn } from 'my-lib-js';
 import { value } from 'my-lib-shadow';
 import { foo } from 'pkg-with-types';
 import { bar } from 'pkg-with-typings';
@@ -21,9 +21,19 @@ greet(42) as string; // ERROR — number not string
 helper(1) as string; // OK
 version as number; // OK
 
-// .js → .d.ts mapping resolves
+// .js / .jsx / .ts / .tsx / .mts / .cts → .d.ts / .d.mts / .d.cts mapping resolves
 compute(1) as number; // OK
 compute("x") as number; // ERROR — string not number
+jsxFn(1) as number; // OK
+jsxFn("x") as number; // ERROR — string not number
+tsFn(1) as number; // OK
+tsFn("x") as number; // ERROR — string not number
+tsxFn(1) as number; // OK
+tsxFn("x") as number; // ERROR — string not number
+mtsFn(1) as number; // OK
+mtsFn("x") as number; // ERROR — string not number
+ctsFn(1) as number; // OK
+ctsFn("x") as number; // ERROR — string not number
 
 // Shadowing: .d.ts types win over .js
 value as number; // OK

@@ -346,12 +346,34 @@ pub fn has_ts_ext(file: &FileKey) -> bool {
 }
 
 pub fn js_to_dts(path: &str) -> Option<String> {
-    if let Some(stem) = path.strip_suffix(".js") {
+    if let Some(stem) = path
+        .strip_suffix(".js")
+        .or_else(|| path.strip_suffix(".jsx"))
+    {
         Some(format!("{}{}", stem, DTS_EXT))
     } else if let Some(stem) = path.strip_suffix(".mjs") {
         Some(format!("{}{}", stem, DMTS_EXT))
     } else {
         path.strip_suffix(".cjs")
+            .map(|stem| format!("{}{}", stem, DCTS_EXT))
+    }
+}
+
+/// Maps a TypeScript source extension (`.ts`, `.tsx`, `.mts`, `.cts`) to its declaration
+/// counterpart (`.d.ts`, `.d.mts`, `.d.cts`), returning `None` for declaration files themselves.
+pub fn ts_to_dts(path: &str) -> Option<String> {
+    if path.ends_with(DTS_EXT) || path.ends_with(DMTS_EXT) || path.ends_with(DCTS_EXT) {
+        return None;
+    }
+    if let Some(stem) = path
+        .strip_suffix(".ts")
+        .or_else(|| path.strip_suffix(".tsx"))
+    {
+        Some(format!("{}{}", stem, DTS_EXT))
+    } else if let Some(stem) = path.strip_suffix(".mts") {
+        Some(format!("{}{}", stem, DMTS_EXT))
+    } else {
+        path.strip_suffix(".cts")
             .map(|stem| format!("{}{}", stem, DCTS_EXT))
     }
 }
