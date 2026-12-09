@@ -1498,6 +1498,8 @@ pub(crate) mod recheck {
         pub unchanged_checked: CheckedSet,
         pub unchanged_files_to_force: CheckedSet,
         pub unchanged_files_to_upgrade: CheckedSet,
+        /// Changed files that no longer have a typed parse, whose exports leave the index.
+        pub unparsed_or_deleted: BTreeSet<FileKey>,
     }
 
     fn reparse_global_scope_changes(
@@ -1825,7 +1827,7 @@ pub(crate) mod recheck {
                 &parsed,
             );
             env.dependency_info_mut()
-                .update(partial_dependency_graph, unparsed_or_deleted);
+                .update(partial_dependency_graph, unparsed_or_deleted.clone());
         });
         check_recheck_canceled()?;
 
@@ -1872,6 +1874,7 @@ pub(crate) mod recheck {
             unchanged_checked,
             unchanged_files_to_force,
             unchanged_files_to_upgrade,
+            unparsed_or_deleted,
         };
         Ok(intermediate_values)
     }
@@ -1984,6 +1987,7 @@ pub(crate) mod recheck {
             unchanged_checked,
             unchanged_files_to_force,
             unchanged_files_to_upgrade,
+            unparsed_or_deleted,
         } = intermediate_values;
         let coverage_for_check = env.take_coverage();
         let all_unordered_libs = Arc::new(env.configured_libs().clone());
@@ -2057,8 +2061,11 @@ pub(crate) mod recheck {
                     check_recheck_canceled()?;
                     flow_hh_logger::info!("Updating index");
                     let updated_exports = with_memory_timer(options, "Indexing", || {
-                        let dirty_files: BTreeSet<FileKey> =
-                            sig_new_or_changed.iter().duped().collect();
+                        let dirty_files: BTreeSet<FileKey> = sig_new_or_changed
+                            .iter()
+                            .duped()
+                            .chain(unparsed_or_deleted.iter().duped())
+                            .collect();
                         flow_services_export::export_service::update(
                             pool,
                             transaction,

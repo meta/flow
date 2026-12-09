@@ -1,0 +1,14 @@
+Auto-imports at startup:
+qqBefore Import from ./modified
+qqDeleted Import from ./deleted
+qqStarredBefore Import from ./reexporter
+qqStarredBefore Import from ./starred
+qqUntyped Import from ./untyped
+
+Rename an export, delete a file, make a file untyped, and rename a re-exported export:
+No errors!
+qqAfter Import from ./modified
+qqStarredAfter Import from ./reexporter
+qqStarredAfter Import from ./starred
+
+Done!

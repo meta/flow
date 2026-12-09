@@ -17,6 +17,7 @@ use flow_common_utils::utils_js;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parse::TypedParse;
 use flow_heap::parsing_heaps::Transaction;
+use flow_heap::resolved_requires::Dependency;
 use flow_heap::resolved_requires::ResolvedRequires;
 use flow_imports_exports::exports::Export;
 use flow_imports_exports::exports::Exports;
@@ -50,6 +51,30 @@ fn inferred_name_of_modulename(module_name: &str) -> FlowSmolStr {
     FlowSmolStr::new(utils_js::camelize(stripped))
 }
 
+/// The heap state an index pass reads. Re-indexing a changed file reads its exports as of the
+/// last commit, to know which entries to remove, and as of this recheck, to know which to add.
+#[derive(Clone, Copy)]
+enum HeapVersion {
+    Committed,
+    Latest,
+}
+
+impl HeapVersion {
+    fn provider(self, transaction: &Transaction, dependency: &Dependency) -> Option<FileKey> {
+        match self {
+            HeapVersion::Committed => transaction.get_provider_committed(dependency),
+            HeapVersion::Latest => transaction.get_provider(dependency),
+        }
+    }
+
+    fn typed_parse(self, transaction: &Transaction, file: &FileKey) -> Option<TypedParse> {
+        match self {
+            HeapVersion::Committed => transaction.get_typed_parse_committed(file),
+            HeapVersion::Latest => transaction.get_typed_parse(file),
+        }
+    }
+}
+
 // In this module, we will generate a stream of resolved module information, for indexing star
 // re-exports.
 // The stream starts from the module we want to export. Given a mref with in the module, it will
@@ -62,19 +87,20 @@ mod module_resolution_lazy_stream {
         pub(super) typed_parse: TypedParse,
         pub(super) file_key: FileKey,
         pub(super) next: Box<dyn Fn(&str) -> Option<StreamResult<'a>> + 'a>,
-        pub(super) transaction: &'a Transaction,
     }
 
     pub(super) fn get_dep_and_next_resolver<'a>(
         transaction: &'a Transaction,
+        version: HeapVersion,
         file_key: FileKey,
         typed_parse: TypedParse,
     ) -> Box<dyn Fn(&str) -> Option<StreamResult<'a>> + 'a> {
-        Box::new(move |mref: &str| next(transaction, &file_key, &typed_parse, mref))
+        Box::new(move |mref: &str| next(transaction, version, &file_key, &typed_parse, mref))
     }
 
     fn next<'a>(
         transaction: &'a Transaction,
+        version: HeapVersion,
         _file_key: &FileKey,
         typed_parse: &TypedParse,
         mref: &str,
@@ -88,19 +114,17 @@ mod module_resolution_lazy_stream {
             .and_then(|i| resolved_modules.get(i))
             .and_then(|rm| rm.to_result().ok());
         let dependency = dependency?;
-        let dep_file_addr = transaction.get_provider(&dependency)?;
-        let dep_parse = transaction.get_typed_parse(&dep_file_addr)?;
-        let dep_file_key = dep_file_addr;
+        let dep_file_key = version.provider(transaction, &dependency)?;
+        let dep_parse = version.typed_parse(transaction, &dep_file_key)?;
         let next_fn: Box<dyn Fn(&str) -> Option<StreamResult<'a>> + 'a> = {
             let dep_file_key = dep_file_key.dupe();
             let dep_parse = dep_parse.dupe();
-            Box::new(move |mref: &str| next(transaction, &dep_file_key, &dep_parse, mref))
+            Box::new(move |mref: &str| next(transaction, version, &dep_file_key, &dep_parse, mref))
         };
         Some(StreamResult {
             typed_parse: dep_parse,
             file_key: dep_file_key,
             next: next_fn,
-            transaction,
         })
     }
 }
@@ -205,16 +229,15 @@ fn with_reexports<'a>(
     match get_dep_and_next_resolver(mref.display()) {
         None => {}
         Some(module_resolution_lazy_stream::StreamResult {
-            typed_parse: _parse,
+            typed_parse,
             file_key,
             next,
-            transaction,
         }) => {
             if visited_deps.contains(&file_key) {
                 return;
             }
             visited_deps.insert(file_key.dupe());
-            let dep_exports = transaction.get_exports_unsafe(&file_key);
+            let dep_exports = typed_parse.exports_unsafe();
             entries_of_exports_helper(
                 module_name,
                 &*next,
@@ -272,6 +295,7 @@ fn add_imports(
     resolved_requires: &ResolvedRequires,
     requires: &[FlowImportSpecifier],
     transaction: &Transaction,
+    version: HeapVersion,
     index: &mut ExportIndex,
 ) {
     for import in imports_list.iter() {
@@ -310,7 +334,7 @@ fn add_imports(
                                     export_index::add(&name, file_key, kind, index);
                                 }
                                 Modulename::Haste(_) => {
-                                    if let Some(file) = transaction.get_provider(&dependency) {
+                                    if let Some(file) = version.provider(transaction, &dependency) {
                                         let file_key = Source::FileKey(file);
                                         export_index::add(&name, file_key, kind, index);
                                     }
@@ -339,13 +363,14 @@ fn add_imports(
 // is used to fetch the module name from [file_key].
 fn add_exports_of_checked_file(
     transaction: &Transaction,
+    version: HeapVersion,
     file_key: &FileKey,
     typed_parse: &TypedParse,
     haste_info: Option<&flow_common_modulename::HasteModuleInfo>,
     index: &mut ExportIndex,
 ) {
     let source = Source::FileKey(file_key.dupe());
-    let exports = transaction.get_exports_unsafe(file_key);
+    let exports = typed_parse.exports_unsafe();
     let module_name = match haste_info {
         Some(info) => Modulename::Haste(info.clone()),
         None => Modulename::Filename(files::chop_flow_ext(file_key)),
@@ -353,6 +378,7 @@ fn add_exports_of_checked_file(
     let module_name_str = module_name.as_str();
     let get_dep_and_next_resolver = module_resolution_lazy_stream::get_dep_and_next_resolver(
         transaction,
+        version,
         file_key.dupe(),
         typed_parse.dupe(),
     );
@@ -411,12 +437,13 @@ fn index_file(
     }
 
     if let Some(old_parse) = transaction.get_typed_parse_committed(file_key) {
-        let old_imports = transaction.get_imports_unsafe(file_key);
+        let old_imports = old_parse.imports_unsafe();
         let old_haste_info = transaction.get_haste_info_committed(file_key);
         let old_resolved_requires = old_parse.resolved_requires_unsafe();
         let old_requires = old_parse.requires();
         add_exports_of_checked_file(
             transaction,
+            HeapVersion::Committed,
             file_key,
             &old_parse,
             old_haste_info.as_ref(),
@@ -427,17 +454,19 @@ fn index_file(
             &old_resolved_requires,
             &old_requires,
             transaction,
+            HeapVersion::Committed,
             imports_to_remove,
         );
     }
 
     if let Some(new_parse) = transaction.get_typed_parse(file_key) {
-        let new_imports = transaction.get_imports_unsafe(file_key);
+        let new_imports = new_parse.imports_unsafe();
         let new_haste_info = transaction.get_haste_info(file_key);
         let new_resolved_requires = new_parse.resolved_requires_unsafe();
         let new_requires = new_parse.requires();
         add_exports_of_checked_file(
             transaction,
+            HeapVersion::Latest,
             file_key,
             &new_parse,
             new_haste_info.as_ref(),
@@ -448,6 +477,7 @@ fn index_file(
             &new_resolved_requires,
             &new_requires,
             transaction,
+            HeapVersion::Latest,
             imports_to_add,
         );
     }
