@@ -366,11 +366,24 @@ pub(super) enum ModuleKind<'arena, 'ast> {
 }
 
 #[derive(Clone)]
+pub(super) enum RefResolution<'arena, 'ast> {
+    Binding(Option<BindingNode<'arena, 'ast>>),
+    /// Type reference to a member of a `namespace` nested inside `declare global`
+    /// or `declare module "spec"`: packs as `TyRef::Qualified` rooted at the
+    /// global builtin (`root = None`) or target module import (`root = Some(...)`)
+    /// so it sees the merged cross-file namespace.
+    QualifiedNamespace {
+        root: Option<BindingNode<'arena, 'ast>>,
+        path: Vec<FlowSmolStr>,
+    },
+}
+
+#[derive(Clone)]
 pub(super) struct Ref<'arena, 'ast> {
     pub(super) ref_loc: LocNode<'arena>,
     pub(super) name: FlowSmolStr,
     pub(super) scope: ScopeId,
-    pub(super) resolved: OnceCell<Option<BindingNode<'arena, 'ast>>>,
+    pub(super) resolved: OnceCell<RefResolution<'arena, 'ast>>,
 }
 
 #[derive(Clone)]
@@ -1140,8 +1153,10 @@ pub(crate) mod scope {
         },
         ModuleAugmentation {
             parent: ScopeId,
+            mref: ModuleRefNode<'arena>,
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+            target_imports: BTreeMap<(bool, FlowSmolStr), BindingNode<'arena, 'ast>>,
         },
         DeclareModule {
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
@@ -1199,12 +1214,58 @@ pub(crate) mod scope {
             self.use_defs = Some(use_defs);
         }
 
+        fn get_or_create_target_import(
+            &mut self,
+            tbls: &mut Tables<'arena, 'ast>,
+            aug_scope: ScopeId,
+            type_only: bool,
+            id_loc: LocNode<'arena>,
+            name: &FlowSmolStr,
+        ) -> Option<BindingNode<'arena, 'ast>> {
+            let mref = match self.get(aug_scope) {
+                Scope::ModuleAugmentation {
+                    mref,
+                    target_imports,
+                    ..
+                } => {
+                    if let Some(existing) = target_imports.get(&(type_only, name.dupe())) {
+                        return Some(existing.dupe());
+                    }
+                    mref.dupe()
+                }
+                _ => return None,
+            };
+            let remote_binding = if type_only {
+                RemoteBinding::ImportTypeBinding {
+                    id_loc,
+                    name: name.dupe(),
+                    mref,
+                    remote: name.dupe(),
+                    strictness_kind: tbls.strictness_kind,
+                }
+            } else {
+                RemoteBinding::ImportBinding {
+                    id_loc,
+                    name: name.dupe(),
+                    mref,
+                    remote: name.dupe(),
+                    strictness_kind: tbls.strictness_kind,
+                }
+            };
+            let node = BindingNode::RemoteBinding(tbls.push_remote_ref(remote_binding));
+            if let Scope::ModuleAugmentation { target_imports, .. } = self.get_mut(aug_scope) {
+                target_imports.insert((type_only, name.dupe()), node.dupe());
+            }
+            Some(node)
+        }
+
         pub(crate) fn lookup_ref(
             &mut self,
             tbls: &mut Tables<'arena, 'ast>,
             ref_: &Ref<'arena, 'ast>,
             type_only: bool,
-        ) -> Option<BindingNode<'arena, 'ast>> {
+            allow_qualified: bool,
+        ) -> RefResolution<'arena, 'ast> {
             let native = if type_only {
                 lookup_type(
                     self,
@@ -1214,30 +1275,72 @@ pub(crate) mod scope {
                 )
             } else {
                 lookup_value(self, ref_.scope, &ref_.name)
+            };
+            if let Some((_, found_scope)) = &native {
+                match self.get(*found_scope) {
+                    Scope::GlobalAugmentation { .. } => {
+                        return RefResolution::Binding(None);
+                    }
+                    Scope::ModuleAugmentation { .. } => {
+                        let target_import = self.get_or_create_target_import(
+                            tbls,
+                            *found_scope,
+                            type_only,
+                            ref_.ref_loc.dupe(),
+                            &ref_.name,
+                        );
+                        return RefResolution::Binding(target_import);
+                    }
+                    Scope::DeclareNamespace { .. } if allow_qualified => {
+                        if let Some((host, path)) = namespace_path_and_host(self, *found_scope)
+                            && let Some(first) = path.first()
+                        {
+                            match self.get(host) {
+                                Scope::GlobalAugmentation { .. } => {
+                                    return RefResolution::QualifiedNamespace { root: None, path };
+                                }
+                                Scope::ModuleAugmentation { .. } => {
+                                    let root = self.get_or_create_target_import(
+                                        tbls,
+                                        host,
+                                        true,
+                                        ref_.ref_loc.dupe(),
+                                        first,
+                                    );
+                                    return RefResolution::QualifiedNamespace { root, path };
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    _ => {}
+                }
             }
-            .map(|(binding, _)| binding);
+            let native = native.map(|(binding, _)| binding);
             let Some(def_locs) = self
                 .use_defs
                 .as_ref()
                 .and_then(|use_defs| use_defs.get(&ref_.ref_loc.0.data()))
             else {
-                return native;
+                return RefResolution::Binding(native);
             };
             if let Some(binding) = &native
                 && super::binding_locs(binding)
                     .iter()
                     .any(|loc| def_locs.contains(&loc.0.data()))
             {
-                return native;
+                return RefResolution::Binding(native);
             }
             // The source declaration has no binding here (e.g. it is local to a
             // function body), but it must still shadow outer names.
-            let def_loc = def_locs.first()?.dupe();
+            let Some(def_loc) = def_locs.first().map(|l| l.dupe()) else {
+                return RefResolution::Binding(None);
+            };
             let id_loc = tbls.push_loc(def_loc.dupe());
             let def = Lazy::new(Box::new(move |_, _, tbls| {
                 Parsed::Annot(Box::new(Annot::Mixed(Box::new(tbls.push_loc(def_loc)))))
             }));
-            Some(BindingNode::LocalBinding(tbls.push_local_def(
+            RefResolution::Binding(Some(BindingNode::LocalBinding(tbls.push_local_def(
                 LocalBinding::ParamBinding {
                     id_loc,
                     name: ref_.name.dupe(),
@@ -1247,7 +1350,7 @@ pub(crate) mod scope {
                     label: false,
                     strictness_kind: tbls.strictness_kind,
                 },
-            )))
+            ))))
         }
 
         pub(super) fn push(&mut self, scope: Scope<'arena, 'ast>) -> ScopeId {
@@ -1390,8 +1493,10 @@ pub(crate) mod scope {
         let mref = tbls.push_module_ref(Userland::from_smol_str(specifier));
         let id = scopes.push(Scope::ModuleAugmentation {
             parent: module_scope,
+            mref: mref.dupe(),
             values: BTreeMap::new(),
             types: BTreeMap::new(),
+            target_imports: BTreeMap::new(),
         });
         if let Scope::Module {
             module_augmentations,
@@ -2828,12 +2933,19 @@ pub(crate) mod scope {
                         id = *parent;
                     }
                 },
-                Scope::Lexical {
+                Scope::GlobalAugmentation {
                     parent,
                     values,
                     types,
-                }
-                | Scope::GlobalAugmentation {
+                } => match lookup_scope(name, values, types, is_ts)
+                    .or_else(|| values.get(name).map(|b| b.dupe()))
+                {
+                    Some(binding) => return Some((binding, id)),
+                    None => {
+                        id = *parent;
+                    }
+                },
+                Scope::Lexical {
                     parent,
                     values,
                     types,

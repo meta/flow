@@ -857,6 +857,42 @@ fn pack_tyapp<'arena, 'ast>(
 fn pack_tyname<'arena, 'ast>(name: &parse::TyName<'arena, 'ast>) -> TyRef<Index<Loc>> {
     match name {
         parse::TyName::Unqualified(ref_, strictness_kind) => {
+            if let Some(parse::RefResolution::QualifiedNamespace { root, path }) =
+                ref_.resolved.get()
+                && let Some((first, rest)) = path.split_first()
+            {
+                let ref_loc = pack_loc(&ref_.ref_loc);
+                let root_ref = match root {
+                    Some(parse::BindingNode::RemoteBinding(b)) => {
+                        PackedRef::RemoteRef(Box::new(PackedRefRemote {
+                            ref_loc,
+                            index: b.0.index_exn(),
+                        }))
+                    }
+                    Some(parse::BindingNode::LocalBinding(b)) => {
+                        PackedRef::LocalRef(Box::new(PackedRefLocal {
+                            ref_loc,
+                            index: b.0.index_exn(),
+                        }))
+                    }
+                    None => PackedRef::BuiltinRef(Box::new(PackedRefBuiltin {
+                        ref_loc,
+                        type_ref: true,
+                        name: first.dupe(),
+                    })),
+                };
+                let mut tyref = TyRef::Unqualified(root_ref, *strictness_kind);
+                for seg in rest.iter().chain(std::iter::once(&ref_.name)) {
+                    tyref = TyRef::Qualified(Box::new(TyRefQualified {
+                        loc: ref_loc,
+                        id_loc: ref_loc,
+                        name: seg.dupe(),
+                        qualification: Box::new(tyref),
+                        strictness_kind: *strictness_kind,
+                    }));
+                }
+                return tyref;
+            }
             TyRef::Unqualified(pack_ref(true, ref_), *strictness_kind)
         }
         parse::TyName::Qualified {
@@ -897,13 +933,13 @@ fn pack_ref(type_ref: bool, ref_: &parse::Ref<'_, '_>) -> PackedRef<Index<Loc>> 
     } = ref_;
     let ref_loc = pack_loc(ref_loc);
     match resolved.get() {
-        Some(Some(parse::BindingNode::LocalBinding(b))) => {
+        Some(parse::RefResolution::Binding(Some(parse::BindingNode::LocalBinding(b)))) => {
             PackedRef::LocalRef(Box::new(PackedRefLocal {
                 ref_loc,
                 index: b.0.index_exn(),
             }))
         }
-        Some(Some(parse::BindingNode::RemoteBinding(b))) => {
+        Some(parse::RefResolution::Binding(Some(parse::BindingNode::RemoteBinding(b)))) => {
             PackedRef::RemoteRef(Box::new(PackedRefRemote {
                 ref_loc,
                 index: b.0.index_exn(),

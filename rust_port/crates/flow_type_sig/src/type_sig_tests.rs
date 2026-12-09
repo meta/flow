@@ -25478,13 +25478,25 @@ fn ts_global_and_module_augmentations() {
                 dep: DepType;
                 alias: LocalAlias;
                 val: typeof localVal;
+                selfWin: Window;
             }
             const myGlobal: DepType;
+            namespace GlobalNs {
+                interface Existing {
+                    b: string;
+                }
+                namespace Inner {
+                    interface Nested {
+                        fromOuter: Existing;
+                    }
+                }
+            }
         }
 
         declare module "./target" {
             interface Foo {
                 extra: DepType;
+                clone(): Foo;
             }
             namespace Foo {
                 export const tag: string;
@@ -25513,19 +25525,32 @@ Locs:
 10. [8:8-11]
 11. [8:13-28]
 12. [8:20-28]
-13. [10:10-18]
-14. [10:20-27]
-15. [12:15-25]
-16. [13:14-17]
-17. [14:8-13]
-18. [14:15-22]
-19. [16:14-17]
-20. [17:21-24]
-21. [17:26-32]
-22. [19:17-22]
-23. [19:24-31]
-24. [23:8-14]
-25. [23:16-23]
+13. [9:8-15]
+14. [9:17-23]
+15. [11:10-18]
+16. [11:20-27]
+17. [12:14-22]
+18. [13:18-26]
+19. [14:12-13]
+20. [14:15-21]
+21. [16:18-23]
+22. [17:22-28]
+23. [18:16-25]
+24. [18:27-35]
+25. [23:15-25]
+26. [24:14-17]
+27. [25:8-13]
+28. [25:15-22]
+29. [26:8-20]
+30. [26:8-13]
+31. [26:17-20]
+32. [28:14-17]
+33. [29:21-24]
+34. [29:26-32]
+35. [31:17-22]
+36. [31:24-31]
+37. [35:8-14]
+38. [35:16-23]
 Type Sig:
 Module {
     module_kind: CJSModule {
@@ -25625,6 +25650,26 @@ Module {
                                 Neutral,
                             ),
                         ),
+                        "selfWin": InterfaceField(
+                            (
+                                Some(
+                                    13,
+                                ),
+                                TyRef(
+                                    Unqualified(
+                                        BuiltinRef(
+                                            PackedRefBuiltin {
+                                                ref_loc: 14,
+                                                type_ref: true,
+                                                name: "Window",
+                                            },
+                                        ),
+                                        TypeScriptLoose,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
                         "val": InterfaceField(
                             (
                                 Some(
@@ -25664,13 +25709,13 @@ Module {
         ),
         Variable(
             DefVariable {
-                id_loc: 13,
+                id_loc: 15,
                 name: "myGlobal",
                 def: TyRef(
                     Unqualified(
                         RemoteRef(
                             PackedRefRemote {
-                                ref_loc: 14,
+                                ref_loc: 16,
                                 index: 0,
                             },
                         ),
@@ -25681,22 +25726,180 @@ Module {
         ),
         Interface(
             DefInterface {
-                id_loc: 16,
+                id_loc: 18,
+                name: "Existing",
+                tparams: Mono,
+                def: InterfaceSig {
+                    extends: [],
+                    props: {
+                        "b": InterfaceField(
+                            (
+                                Some(
+                                    19,
+                                ),
+                                Annot(
+                                    String(
+                                        20,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    calls: [],
+                    constructs: [],
+                    dicts: [],
+                    abstract_: false,
+                    strictness_kind: TypeScriptLoose,
+                },
+            },
+        ),
+        Interface(
+            DefInterface {
+                id_loc: 22,
+                name: "Nested",
+                tparams: Mono,
+                def: InterfaceSig {
+                    extends: [],
+                    props: {
+                        "fromOuter": InterfaceField(
+                            (
+                                Some(
+                                    23,
+                                ),
+                                TyRef(
+                                    Qualified(
+                                        TyRefQualified {
+                                            loc: 24,
+                                            id_loc: 24,
+                                            name: "Existing",
+                                            qualification: Unqualified(
+                                                BuiltinRef(
+                                                    PackedRefBuiltin {
+                                                        ref_loc: 24,
+                                                        type_ref: true,
+                                                        name: "GlobalNs",
+                                                    },
+                                                ),
+                                                TypeScriptLoose,
+                                            ),
+                                            strictness_kind: TypeScriptLoose,
+                                        },
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    calls: [],
+                    constructs: [],
+                    dicts: [],
+                    abstract_: false,
+                    strictness_kind: TypeScriptLoose,
+                },
+            },
+        ),
+        NamespaceBinding(
+            DefNamespaceBinding {
+                id_loc: 21,
+                name: "Inner",
+                values: {},
+                types: {
+                    "Nested": (
+                        22,
+                        Ref(
+                            LocalRef(
+                                PackedRefLocal {
+                                    ref_loc: 22,
+                                    index: 5,
+                                },
+                            ),
+                        ),
+                    ),
+                },
+                strictness_kind: TypeScriptLoose,
+            },
+        ),
+        NamespaceBinding(
+            DefNamespaceBinding {
+                id_loc: 17,
+                name: "GlobalNs",
+                values: {},
+                types: {
+                    "Existing": (
+                        18,
+                        Ref(
+                            LocalRef(
+                                PackedRefLocal {
+                                    ref_loc: 18,
+                                    index: 4,
+                                },
+                            ),
+                        ),
+                    ),
+                    "Inner": (
+                        21,
+                        Ref(
+                            LocalRef(
+                                PackedRefLocal {
+                                    ref_loc: 21,
+                                    index: 6,
+                                },
+                            ),
+                        ),
+                    ),
+                },
+                strictness_kind: TypeScriptLoose,
+            },
+        ),
+        Interface(
+            DefInterface {
+                id_loc: 26,
                 name: "Foo",
                 tparams: Mono,
                 def: InterfaceSig {
                     extends: [],
                     props: {
+                        "clone": InterfaceMethod(
+                            [
+                                (
+                                    30,
+                                    29,
+                                    FunSig {
+                                        tparams: Mono,
+                                        params: [],
+                                        rest_param: None,
+                                        this_param: None,
+                                        return_: TyRef(
+                                            Unqualified(
+                                                RemoteRef(
+                                                    PackedRefRemote {
+                                                        ref_loc: 31,
+                                                        index: 1,
+                                                    },
+                                                ),
+                                                TypeScriptLoose,
+                                            ),
+                                        ),
+                                        type_guard: None,
+                                        effect_: ArbitraryEffect,
+                                        strictness_kind: TypeScriptLoose,
+                                    },
+                                ),
+                            ],
+                        ),
                         "extra": InterfaceField(
                             (
                                 Some(
-                                    17,
+                                    27,
                                 ),
                                 TyRef(
                                     Unqualified(
                                         RemoteRef(
                                             PackedRefRemote {
-                                                ref_loc: 18,
+                                                ref_loc: 28,
                                                 index: 0,
                                             },
                                         ),
@@ -25709,11 +25912,11 @@ Module {
                         "second": InterfaceField(
                             (
                                 Some(
-                                    24,
+                                    37,
                                 ),
                                 Annot(
                                     Boolean(
-                                        25,
+                                        38,
                                     ),
                                 ),
                                 Neutral,
@@ -25731,27 +25934,27 @@ Module {
         ),
         Variable(
             DefVariable {
-                id_loc: 20,
+                id_loc: 33,
                 name: "tag",
                 def: Annot(
                     String(
-                        21,
+                        34,
                     ),
                 ),
             },
         ),
         NamespaceBinding(
             DefNamespaceBinding {
-                id_loc: 19,
+                id_loc: 32,
                 name: "Foo",
                 values: {
                     "tag": (
-                        20,
+                        33,
                         Ref(
                             LocalRef(
                                 PackedRefLocal {
-                                    ref_loc: 20,
-                                    index: 5,
+                                    ref_loc: 33,
+                                    index: 9,
                                 },
                             ),
                         ),
@@ -25763,13 +25966,13 @@ Module {
         ),
         Variable(
             DefVariable {
-                id_loc: 22,
+                id_loc: 35,
                 name: "added",
                 def: TyRef(
                     Unqualified(
                         RemoteRef(
                             PackedRefRemote {
-                                ref_loc: 23,
+                                ref_loc: 36,
                                 index: 0,
                             },
                         ),
@@ -25788,6 +25991,13 @@ Module {
             remote: "DepType",
             strictness_kind: TypeScriptLoose,
         },
+        ImportType {
+            id_loc: 31,
+            name: "Foo",
+            index: 1,
+            remote: "Foo",
+            strictness_kind: TypeScriptLoose,
+        },
     ],
     pattern_defs: [],
     dirty_pattern_defs: [],
@@ -25798,20 +26008,21 @@ Module {
                 "myGlobal": 3,
             },
             types: {
+                "GlobalNs": 7,
                 "Window": 2,
             },
         },
     ),
     module_augmentations: [
         ModuleAugmentation {
-            loc: 15,
+            loc: 25,
             module_ref: 1,
             values: {
-                "Foo": 6,
-                "added": 7,
+                "Foo": 10,
+                "added": 11,
             },
             types: {
-                "Foo": 4,
+                "Foo": 8,
             },
         },
     ],

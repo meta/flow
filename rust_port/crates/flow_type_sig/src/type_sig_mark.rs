@@ -166,7 +166,8 @@ fn mark_parsed<'arena, 'ast>(
             ref_,
         } => {
             resolve_value_ref(opts, scopes, tbls, marker, ref_);
-            if let Some(Some(parse::BindingNode::LocalBinding(node))) = ref_.resolved.get()
+            if let Some(parse::RefResolution::Binding(Some(parse::BindingNode::LocalBinding(node)))) =
+                ref_.resolved.get()
                 && matches!(
                     &*node.0.data(),
                     parse::LocalBinding::LetConstBinding { is_const: true, .. }
@@ -181,13 +182,15 @@ fn mark_parsed<'arena, 'ast>(
         parse::Parsed::ValRef {
             lookup: parse::ValRefLookup::TypeRefLookup,
             ref_,
-        } => resolve_type_ref(opts, scopes, tbls, marker, ref_),
+        } => resolve_type_ref(opts, scopes, tbls, marker, ref_, false),
         parse::Parsed::ValRef {
             lookup: parse::ValRefLookup::TypeofRefLookup(import),
             ref_,
         } => {
             resolve_typeof_ref(opts, scopes, tbls, marker, ref_);
-            if let Some(Some(parse::BindingNode::RemoteBinding(node))) = ref_.resolved.get()
+            if let Some(parse::RefResolution::Binding(Some(parse::BindingNode::RemoteBinding(
+                node,
+            )))) = ref_.resolved.get()
                 && let parse::RemoteBinding::ImportTypeBinding {
                     mref,
                     remote,
@@ -224,7 +227,9 @@ fn mark_tyname<'arena, 'ast>(
     tyname: &parse::TyName<'arena, 'ast>,
 ) {
     match tyname {
-        parse::TyName::Unqualified(ref_, _) => resolve_type_ref(opts, scopes, tbls, marker, ref_),
+        parse::TyName::Unqualified(ref_, _) => {
+            resolve_type_ref(opts, scopes, tbls, marker, ref_, true)
+        }
         parse::TyName::Qualified {
             loc,
             id_loc,
@@ -691,15 +696,11 @@ fn resolve_value_ref<'arena, 'ast>(
     ref_: &parse::Ref<'arena, 'ast>,
 ) {
     mark_loc(marker, &ref_.ref_loc);
-    match scopes.lookup_ref(tbls, ref_, false) {
-        Some(binding) => {
-            mark_binding(opts, scopes, tbls, marker, &binding);
-            let _ = ref_.resolved.set(Some(binding));
-        }
-        None => {
-            let _ = ref_.resolved.set(None);
-        }
+    let resolution = scopes.lookup_ref(tbls, ref_, false, false);
+    if let parse::RefResolution::Binding(Some(binding)) = &resolution {
+        mark_binding(opts, scopes, tbls, marker, binding);
     }
+    ref_.resolved.get_or_init(|| resolution);
 }
 
 fn resolve_type_ref<'arena, 'ast>(
@@ -708,29 +709,33 @@ fn resolve_type_ref<'arena, 'ast>(
     tbls: &mut parse::Tables<'arena, 'ast>,
     marker: &mut Marker<'_>,
     ref_: &parse::Ref<'arena, 'ast>,
+    allow_qualified: bool,
 ) {
     mark_loc(marker, &ref_.ref_loc);
-    match scopes.lookup_ref(tbls, ref_, true) {
-        Some(binding) => {
-            mark_binding(opts, scopes, tbls, marker, &binding);
-            let _ = ref_.resolved.set(Some(binding));
+    let resolution = scopes.lookup_ref(tbls, ref_, true, allow_qualified);
+    match &resolution {
+        parse::RefResolution::Binding(Some(binding)) => {
+            mark_binding(opts, scopes, tbls, marker, binding);
             // Keep alive a co-existing value-side binding for the same name (e.g. an
             // `import { X }` next to an `interface X`). The check phase eagerly
             // resolves every parsed module ref regardless of marking, so dropping the
             // import here would leave the dep file out of the sig dep graph and the
             // merge set, causing workers to fail with Parsing_heaps.Leader_not_found
             // when checking reaches the unmerged dep.
-            match parse::scope::lookup_value(scopes, ref_.scope, &ref_.name) {
-                Some((value_binding, _)) => {
-                    mark_binding(opts, scopes, tbls, marker, &value_binding);
-                }
-                None => {}
+            if let Some((value_binding, _)) =
+                parse::scope::lookup_value(scopes, ref_.scope, &ref_.name)
+            {
+                mark_binding(opts, scopes, tbls, marker, &value_binding);
             }
         }
-        None => {
-            let _ = ref_.resolved.set(None);
+        parse::RefResolution::QualifiedNamespace { root, .. } => {
+            if let Some(binding) = root {
+                mark_binding(opts, scopes, tbls, marker, binding);
+            }
         }
+        parse::RefResolution::Binding(None) => {}
     }
+    ref_.resolved.get_or_init(|| resolution);
 }
 
 fn binding_allowed_in_typeof<'arena, 'ast>(binding: &parse::BindingNode<'arena, 'ast>) -> bool {
@@ -758,18 +763,21 @@ fn resolve_typeof_ref<'arena, 'ast>(
     ref_: &parse::Ref<'arena, 'ast>,
 ) {
     mark_loc(marker, &ref_.ref_loc);
-    match scopes.lookup_ref(tbls, ref_, false) {
-        Some(binding) => {
+    match scopes.lookup_ref(tbls, ref_, false, false) {
+        parse::RefResolution::Binding(Some(binding)) => {
             mark_binding(opts, scopes, tbls, marker, &binding);
-            let _ = ref_.resolved.set(Some(binding));
+            ref_.resolved
+                .get_or_init(|| parse::RefResolution::Binding(Some(binding)));
         }
-        None => match scopes.lookup_ref(tbls, ref_, true) {
-            Some(binding) if binding_allowed_in_typeof(&binding) => {
+        _ => match scopes.lookup_ref(tbls, ref_, true, false) {
+            parse::RefResolution::Binding(Some(binding)) if binding_allowed_in_typeof(&binding) => {
                 mark_binding(opts, scopes, tbls, marker, &binding);
-                let _ = ref_.resolved.set(Some(binding));
+                ref_.resolved
+                    .get_or_init(|| parse::RefResolution::Binding(Some(binding)));
             }
             _ => {
-                let _ = ref_.resolved.set(None);
+                ref_.resolved
+                    .get_or_init(|| parse::RefResolution::Binding(None));
             }
         },
     }
@@ -814,7 +822,7 @@ fn mark_export_type<'arena, 'ast>(
 ) {
     match export {
         parse::ExportType::ExportTypeRef(ref_) => {
-            resolve_type_ref(opts, scopes, tbls, marker, ref_)
+            resolve_type_ref(opts, scopes, tbls, marker, ref_, false)
         }
         parse::ExportType::ExportTypeBinding(binding) => {
             marker.mark_local_binding(opts, scopes, tbls, binding);
