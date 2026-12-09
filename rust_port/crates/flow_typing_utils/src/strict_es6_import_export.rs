@@ -17,6 +17,7 @@ use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
+use flow_parser::file_key::has_dts_ext;
 use flow_typing_context::Context;
 use flow_typing_context::Metadata;
 use flow_typing_errors::error_message::EExportRenamedDefaultData;
@@ -822,7 +823,7 @@ pub fn detect_errors<'cx>(
     ast: &ast::Program<ALoc, ALoc>,
     metadata: &Metadata,
 ) {
-    if metadata.frozen.strict_es6_import_export {
+    if metadata.frozen.strict_es6_import_export && !has_dts_ext(cx.file().as_str()) {
         detect_errors_from_ast(cx, scope_info, ast)
     }
 }

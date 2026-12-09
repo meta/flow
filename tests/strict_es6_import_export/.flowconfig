@@ -1,6 +1,7 @@
 [options]
 all=true
 experimental.strict_es6_import_export=true
+experimental.typescript_library_definition_support=true
 builtin_lib=core-only
 
 [lints]
