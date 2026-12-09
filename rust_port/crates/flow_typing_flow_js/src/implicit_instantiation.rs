@@ -193,7 +193,7 @@ fn get_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
     let no_lowers = |_cx: &mut Context, r: &Reason| unsoundness::merged_any(r.dupe());
     match t.deref() {
         TypeInner::OpenT(tvar) => {
-            flow_js_utils::merge_tvar(cx, false, no_lowers, tvar.reason(), tvar.id() as i32)
+            flow_js_utils::merge_tvar(cx, no_lowers, tvar.reason(), tvar.id() as i32)
         }
         _ => t.dupe(),
     }
@@ -1898,13 +1898,11 @@ pub mod kit {
             match (return_hint.1)(cx, false, true, None, reason_op.dupe())? {
                 HintEvalResult::HintAvailable(t, kind) => (true, Some((t, kind))),
                 HintEvalResult::DecompositionError => (true, None),
-                HintEvalResult::EncounteredPlaceholder(Some(t)) => (
+                HintEvalResult::EncounteredPlaceholder(t) => (
                     false,
                     Some((t, flow_common::hint::HintKind::BestEffortHint)),
                 ),
-                HintEvalResult::NoHint | HintEvalResult::EncounteredPlaceholder(None) => {
-                    (false, None)
-                }
+                HintEvalResult::NoHint => (false, None),
             };
 
         // The `has_syntactic_hint` flag will inform the decision on whether to keep

@@ -2815,7 +2815,6 @@ pub fn resolve_env_entry<'cx>(
                             let id = tvar.id() as i32;
                             flow_js_utils::merge_tvar(
                                 cx,
-                                false,
                                 |_cx, r| {
                                     Type::new(TypeInner::DefT(
                                         r.dupe(),

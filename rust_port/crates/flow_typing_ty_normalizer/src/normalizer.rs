@@ -765,7 +765,7 @@ fn should_eval_skip_aliases<'cx>(env: &mut Env<'_, 'cx>) -> bool {
 fn unwrap_unless_aliased<'cx>(env: &mut Env<'_, 'cx>, t: &Type) -> Option<Type> {
     match t.deref() {
         TypeInner::OpenT(tvar) => {
-            flow_typing_flow_common::flow_js_utils::merge_tvar_opt(env.cx, false, tvar.id() as i32)
+            flow_typing_flow_common::flow_js_utils::merge_tvar_opt(env.cx, tvar.id() as i32)
                 .and_then(|t| unwrap_unless_aliased(env, &t))
         }
         TypeInner::EvalT { id, .. } if should_eval_skip_aliases(env) => env

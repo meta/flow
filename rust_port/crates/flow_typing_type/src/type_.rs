@@ -751,7 +751,7 @@ pub enum HintInstantiation {
 pub enum HintEvalResult {
     HintAvailable(Type, HintKind),
     NoHint,
-    EncounteredPlaceholder(Option<Type>),
+    EncounteredPlaceholder(Type),
     DecompositionError,
 }
 
@@ -11544,22 +11544,7 @@ pub mod constraint {
         nodes: Vec<C>,
     }
 
-    impl<C> Default for Graph<C> {
-        fn default() -> Self {
-            Self::new()
-        }
-    }
-
     impl<C> Graph<C> {
-        pub fn new() -> Self {
-            Graph {
-                base: 0,
-                direct: Vec::new(),
-                indices: Default::default(),
-                nodes: Vec::new(),
-            }
-        }
-
         pub fn with_capacity(capacity: usize) -> Self {
             Graph {
                 base: 0,
@@ -11571,10 +11556,6 @@ pub mod constraint {
 
         pub fn len(&self) -> usize {
             self.nodes.len()
-        }
-
-        pub fn is_empty(&self) -> bool {
-            self.nodes.is_empty()
         }
 
         pub fn insert(&mut self, id: i32, node: C) {

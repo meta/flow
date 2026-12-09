@@ -3197,7 +3197,7 @@ fn flow_obj_to_obj<'cx>(
         [] => {}
         [(name, l_prop_t, u_prop_t)] => {
             let lower_loc = match l_prop_t.deref() {
-                OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
+                OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                     Some(t) => type_util::loc_of_t(&t).dupe(),
                     None => tvar.reason().loc().dupe(),
                 },
@@ -3253,13 +3253,7 @@ fn flow_obj_to_obj<'cx>(
         properties => {
             let t1 = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
             let t2 = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
-            let lower_loc = match t1.deref() {
-                OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
-                    Some(t) => type_util::loc_of_t(&t).dupe(),
-                    None => tvar.reason().loc().dupe(),
-                },
-                _ => type_util::loc_of_t(&t1).dupe(),
-            };
+            let lower_loc = type_util::loc_of_t(&t1).dupe();
             let upper_loc = type_util::loc_of_t(&t2).dupe();
             let properties: Vec<Name> = properties.iter().map(|(p, _, _)| p.dupe()).collect();
             let explanation =

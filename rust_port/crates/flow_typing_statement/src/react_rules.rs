@@ -2395,7 +2395,6 @@ pub fn check_react_rules<'cx>(
                     let r = flow_typing_type::type_util::reason_of_t(t);
                     flow_js_utils::merge_tvar(
                         cx,
-                        false,
                         |_cx, r| type_::unsoundness::merged_any(r.dupe()),
                         r,
                         tvar.id() as i32,

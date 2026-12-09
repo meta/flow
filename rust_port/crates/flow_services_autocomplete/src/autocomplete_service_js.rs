@@ -725,13 +725,9 @@ fn local_value_identifiers(
 
     fn is_record_type(cx: &mut Context, t: &Type) -> Option<BTreeSet<String>> {
         let t = match &**t {
-            TypeInner::OpenT(tvar) => flow_js_utils::merge_tvar(
-                cx,
-                false,
-                |_, _| t.dupe(),
-                tvar.reason(),
-                tvar.id() as i32,
-            ),
+            TypeInner::OpenT(tvar) => {
+                flow_js_utils::merge_tvar(cx, |_, _| t.dupe(), tvar.reason(), tvar.id() as i32)
+            }
             _ => t.dupe(),
         };
         match &*t {

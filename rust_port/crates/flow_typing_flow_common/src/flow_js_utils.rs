@@ -1393,7 +1393,7 @@ pub fn collect_lowers<'cx>(
     }
 }
 
-pub fn merge_tvar_opt<'cx>(cx: &mut Context<'cx>, filter_empty: bool, id: i32) -> Option<Type> {
+pub fn merge_tvar_opt<'cx>(cx: &mut Context<'cx>, id: i32) -> Option<Type> {
     let mut t = cx.resolve_tvar(id);
     if let TypeInner::OpenT(tvar) = t.deref() {
         let mut seen = BTreeSet::new();
@@ -1410,29 +1410,14 @@ pub fn merge_tvar_opt<'cx>(cx: &mut Context<'cx>, filter_empty: bool, id: i32) -
             }
         }
     }
-    if filter_empty
-        && matches!(
-            t.deref(),
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
-        )
-    {
-        None
-    } else {
-        Some(t)
-    }
+    Some(t)
 }
 
-pub fn merge_tvar<'cx, F>(
-    cx: &mut Context<'cx>,
-    filter_empty: bool,
-    no_lowers: F,
-    reason: &Reason,
-    id: i32,
-) -> Type
+pub fn merge_tvar<'cx, F>(cx: &mut Context<'cx>, no_lowers: F, reason: &Reason, id: i32) -> Type
 where
     F: FnOnce(&mut Context, &Reason) -> Type,
 {
-    match merge_tvar_opt(cx, filter_empty, id) {
+    match merge_tvar_opt(cx, id) {
         Some(t) => t,
         None => no_lowers(cx, reason),
     }

@@ -137,12 +137,10 @@ fn add_invariant_subtyping_error<'cx>(
     let upper_desc = TypeOrTypeDescT::Type(t2.dupe());
     let lower_loc = {
         match t1.deref() {
-            TypeInner::OpenT(tvar) => {
-                match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
-                    Some(t) => loc_of_t(&t).dupe(),
-                    None => tvar.reason().loc().dupe(),
-                }
-            }
+            TypeInner::OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
+                Some(t) => loc_of_t(&t).dupe(),
+                None => tvar.reason().loc().dupe(),
+            },
             _ => loc_of_t(t1).dupe(),
         }
     };

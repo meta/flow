@@ -3434,16 +3434,6 @@ impl<'a> Context<'a> {
         t
     }
 
-    pub fn resolve_constraints(
-        &mut self,
-        constraints: &type_::constraint::Constraints<Cx>,
-    ) -> Type {
-        match constraints {
-            type_::constraint::Constraints::Resolved(t) => t.dupe(),
-            type_::constraint::Constraints::FullyResolved(s) => self.force_fully_resolved_tvar(s),
-        }
-    }
-
     pub fn resolve_tvar(&mut self, id: i32) -> Type {
         match self.find_constraints(id) {
             type_::constraint::Constraints::Resolved(t) => t.dupe(),

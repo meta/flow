@@ -483,7 +483,6 @@ fn get_t<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
                 TypeInner::OpenT(tvar) if depth >= 0 => {
                     let merged = flow_js_utils::merge_tvar(
                         cx,
-                        false,
                         |_cx, r| Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::EmptyT))),
                         tvar.reason(),
                         tvar.id() as i32,
@@ -745,7 +744,7 @@ fn instantiate_callee<'cx>(
                                             HintEvalResult::HintAvailable(t, k) => Some((t, k)),
                                             // A partial hint, with placeholders, says what it
                                             // reaches (see `walk_return_hint`).
-                                            HintEvalResult::EncounteredPlaceholder(Some(t))
+                                            HintEvalResult::EncounteredPlaceholder(t)
                                                 if opts.instantiation
                                                     == HintInstantiation::Implicit =>
                                             {
@@ -2066,7 +2065,7 @@ fn fully_resolve_final_result<'cx>(
                 flow_typing_debug::dump_t(Some(3), cx, &t),
             )]
         });
-        HintEvalResult::EncounteredPlaceholder(Some(t))
+        HintEvalResult::EncounteredPlaceholder(t)
     } else {
         HintEvalResult::HintAvailable(t, kind)
     }
