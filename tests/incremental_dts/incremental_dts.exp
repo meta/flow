@@ -1,0 +1,894 @@
+======initial state======
+Error ------------------------------------------------------------------------------------------------- consumer.js:3:26
+
+Cannot resolve module `./standalone`. [cannot-resolve-module]
+
+   3| import {standalone} from './standalone';
+                               ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 5 errors
+
+
+======adding an external .d.ts stays incremental======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+no full reinit
+
+
+======adding a .d.ts shadowing a relative .js stays incremental======
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 3 errors
+no full reinit
+
+
+======adding a .d.ts shadowing a Haste .js stays incremental======
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 2 errors
+no full reinit
+
+
+======editing an external .d.ts stays incremental======
+Error -------------------------------------------------------------------------------------------------- consumer.js:7:1
+
+Cannot cast `standalone` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:7:1
+   7| standalone as number;
+      ^^^^^^^^^^
+
+References:
+   standalone.d.ts:1:34
+   1| export declare const standalone: string;
+                                       ^^^^^^ [1]
+   consumer.js:7:15
+   7| standalone as number;
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 3 errors
+no full reinit
+
+
+======breaking an external .d.ts stays incremental======
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- standalone.d.ts:1:35
+
+Unexpected token `;` [ParseError]
+
+   1| export declare const standalone = ;
+                                        ^
+
+
+
+Found 3 errors
+no full reinit
+
+
+======fixing an invalid .d.ts into external stays incremental======
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 2 errors
+no full reinit
+
+
+======deleting external .d.ts files stays incremental======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+no full reinit
+
+
+======adding and deleting an empty .d.mts stays incremental======
+no full reinit
+
+
+======promoting external .d.ts to global libdef triggers full reinit======
+Error ------------------------------------------------------------------------------------------------- consumer.js:3:26
+
+Cannot import `./standalone` because `standalone.d.ts` is a global library definition file, so it is not a module. Its
+declarations are already available in global scope; remove this import and reference them directly.
+[cannot-resolve-module]
+
+   3| import {standalone} from './standalone';
+                               ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======editing a global .d.ts triggers full reinit======
+Error ------------------------------------------------------------------------------------------------- consumer.js:3:26
+
+Cannot import `./standalone` because `standalone.d.ts` is a global library definition file, so it is not a module. Its
+declarations are already available in global scope; remove this import and reference them directly.
+[cannot-resolve-module]
+
+   3| import {standalone} from './standalone';
+                               ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot cast `LiveGlobal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   global_use.js:1:1
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+References:
+   standalone.d.ts:1:25
+   1| declare var LiveGlobal: string;
+                              ^^^^^^ [1]
+   global_use.js:1:15
+   1| LiveGlobal as number;
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 5 errors
+full reinit
+
+
+======demoting global .d.ts to external triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======adding declare global to external .d.ts triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 3 errors
+full reinit
+
+
+======removing declare global from external .d.ts triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======adding export as namespace to external .d.ts triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+`LiveUmd` refers to a UMD global declared with `export as namespace`, which cannot be used as a value in a module.
+Import it instead. [umd-global-value-access]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======removing export as namespace from external .d.ts triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======adding and deleting a new global .d.ts triggers full reinit======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 3 errors
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:1:1
+
+Cannot resolve name `LiveGlobal`. [cannot-resolve-name]
+
+   1| LiveGlobal as number;
+      ^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ global_use.js:2:1
+
+Cannot resolve name `LiveUmd`. [cannot-resolve-name]
+
+   2| LiveUmd.x as number;
+      ^^^^^^^
+
+
+
+Found 4 errors
+full reinit
+
+
+======lazy mode adding external .d.ts stays incremental======
+Error -------------------------------------------------------------------------------------------------- consumer.js:5:1
+
+Cannot cast `val` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:5:1
+   5| val as number;
+      ^^^
+
+References:
+   dep.js:1:19
+   1| export const val: string = "from-js";
+                        ^^^^^^ [1]
+   consumer.js:5:8
+   5| val as number;
+             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error -------------------------------------------------------------------------------------------------- consumer.js:6:1
+
+Cannot cast `hasteVal` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:6:1
+   6| hasteVal as number;
+      ^^^^^^^^
+
+References:
+   HasteDep.js:1:24
+   1| export const hasteVal: string = "from-haste-js";
+                             ^^^^^^ [1]
+   consumer.js:6:13
+   6| hasteVal as number;
+                  ^^^^^^ [2]
+
+
+
+Found 1 error
+no full reinit

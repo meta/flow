@@ -136,6 +136,12 @@ pub fn string_of_saved_state_fetcher(options: &Options) -> &'static str {
 fn exit_on_recheck_error(error: RecheckError) -> ! {
     let msg = match error {
         RecheckError::TooSlow => "Unhandled exception: recheck was too slow".to_string(),
+        RecheckError::GlobalDeclarationChanged(files) => {
+            format!(
+                "Unhandled exception: global declaration files changed during recheck: {:?}",
+                files
+            )
+        }
         RecheckError::Canceled(files) => {
             format!(
                 "Unhandled exception: recheck canceled for files: {:?}",

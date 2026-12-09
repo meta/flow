@@ -149,6 +149,10 @@ Cannot resolve name `ReinitGlobal`. [cannot-resolve-name]
 Found 1 error
 
 
+======Adding an external .d.ts still reinits when incremental_dts is off======
+External .d.ts addition triggered full reinit: yes
+
+
 ======A batch can add multiple globals and an ordinary provider======
 Error ------------------------------------------------------------------------------------------------- batch-use.js:3:1
 

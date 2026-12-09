@@ -53,6 +53,17 @@ rm live.d.ts
 assert_ok "$FLOW" force-recheck live.d.ts
 assert_errors "$FLOW" status .
 
+printf "\n\n======Adding an external .d.ts still reinits when incremental_dts is off======\n"
+before=$(awk 'index($0, "Will require full check reinit") { count++ } END { print count + 0 }' "$FLOW_LOG_FILE")
+cp external.d.ts.ignored live.d.ts
+assert_ok "$FLOW" force-recheck live.d.ts
+assert_errors "$FLOW" status . > /dev/null
+after=$(awk 'index($0, "Will require full check reinit") { count++ } END { print count + 0 }' "$FLOW_LOG_FILE")
+printf "External .d.ts addition triggered full reinit: "
+[ "$after" -gt "$before" ] && echo "yes" || echo "no"
+rm live.d.ts
+assert_ok "$FLOW" force-recheck live.d.ts
+
 printf "\n\n======A batch can add multiple globals and an ordinary provider======\n"
 cp batch-a.d.ts.ignored batch-a.d.ts
 cp batch-b-number.d.ts.ignored batch-b.d.ts

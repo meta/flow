@@ -93,7 +93,7 @@ fn recheck(
     env: server_env::EnvRef,
     files_to_force: CheckedSet,
     find_ref_command: &mut Option<FindRefCommand>,
-    incompatible_lib_change: Option<server_monitor_listener_state::IncompatibleLibChange>,
+    incompatible_lib_change: &mut Option<server_monitor_listener_state::IncompatibleLibChange>,
     changed_mergebase: Option<bool>,
     missed_changes: bool,
     will_be_checked_files: &mut CheckedSet,
@@ -116,29 +116,43 @@ fn recheck(
 
     send_start_recheck(&env);
 
-    if incompatible_lib_change.is_some() {
-        flow_flowlib::extract_if_missing_or_exit(options.file_options.default_lib_dir.as_ref());
-    }
-
     let recheck_profiling = profiling_js::Running::new("Recheck");
-    let recheck_result = profiling_js::with_current(&recheck_profiling, || {
-        memory_utils::with_committed_heap(orchestrator.heap().dupe(), || {
-            type_service::recheck(
-                Some(orchestrator),
-                workers,
-                orchestrator.heap(),
-                options,
-                &updates,
-                &find_ref_request,
-                files_to_force,
-                incompatible_lib_change,
-                changed_mergebase,
-                missed_changes,
-                will_be_checked_files,
-                env,
-            )
+    let run_recheck = |incompatible_lib_change: Option<
+        server_monitor_listener_state::IncompatibleLibChange,
+    >,
+                       will_be_checked_files: &mut CheckedSet| {
+        if incompatible_lib_change.is_some() {
+            flow_flowlib::extract_if_missing_or_exit(options.file_options.default_lib_dir.as_ref());
+        }
+        profiling_js::with_current(&recheck_profiling, || {
+            memory_utils::with_committed_heap(orchestrator.heap().dupe(), || {
+                type_service::recheck(
+                    Some(orchestrator),
+                    workers,
+                    orchestrator.heap(),
+                    options,
+                    &updates,
+                    &find_ref_request,
+                    files_to_force.dupe(),
+                    incompatible_lib_change,
+                    changed_mergebase,
+                    missed_changes,
+                    will_be_checked_files,
+                    env.dupe(),
+                )
+            })
         })
-    });
+    };
+    let recheck_result = match run_recheck(incompatible_lib_change.dupe(), will_be_checked_files) {
+        Err(type_service::RecheckError::GlobalDeclarationChanged(changed_declaration_files)) => {
+            let change = server_monitor_listener_state::IncompatibleLibChange {
+                changed_declaration_files,
+            };
+            *incompatible_lib_change = Some(change.dupe());
+            run_recheck(Some(change), will_be_checked_files)
+        }
+        other => other,
+    };
     let (log_recheck_event, recheck_stats, find_ref_results, prepared) = match recheck_result {
         Ok((log_event, stats, results, prepared)) => (log_event, stats, results, prepared),
         Err(type_service::RecheckError::Canceled(changed_files)) => {
@@ -146,6 +160,9 @@ fn recheck(
         }
         Err(type_service::RecheckError::TooSlow) => {
             unreachable!("TooSlow is handled inside type_service::recheck");
+        }
+        Err(type_service::RecheckError::GlobalDeclarationChanged(_)) => {
+            unreachable!("GlobalDeclarationChanged is handled inside rechecker::recheck");
         }
     };
     recheck_profiling.with_timer(should_print_summary, "CommitRecheck", || {
@@ -266,6 +283,9 @@ where
         Err(type_service::RecheckError::TooSlow) => {
             unreachable!("TooSlow is handled inside type_service::recheck");
         }
+        Err(type_service::RecheckError::GlobalDeclarationChanged(_)) => {
+            unreachable!("GlobalDeclarationChanged is handled inside rechecker::recheck");
+        }
     }
 }
 
@@ -345,7 +365,6 @@ fn recheck_single_attempt(
 
     let did_change_mergebase = workload.metadata.changed_mergebase.unwrap_or(false);
     let missed_changes = workload.metadata.missed_changes;
-    let incompatible_lib_change = workload.incompatible_lib_change.dupe();
     let recheck_epoch = workload.recheck_epoch;
 
     let mut files_to_recheck_set = CheckedSet::empty();
@@ -364,7 +383,7 @@ fn recheck_single_attempt(
         files_to_recheck_set.add(Some(env.checked_files.focused().clone()), None, None);
     }
 
-    if incompatible_lib_change.is_none()
+    if workload.incompatible_lib_change.is_none()
         && !did_change_mergebase
         && files_to_recheck_set.is_empty()
         && workload.files_to_force.is_empty()
@@ -432,7 +451,7 @@ fn recheck_single_attempt(
             env,
             workload.files_to_force.dupe(),
             &mut workload.find_ref_command,
-            incompatible_lib_change,
+            &mut workload.incompatible_lib_change,
             workload.metadata.changed_mergebase,
             missed_changes,
             &mut will_be_checked_files_for_recheck,
@@ -448,6 +467,9 @@ fn recheck_single_attempt(
                 Err(type_service::RecheckError::Canceled(_changed_files))
             }
             Err(type_service::RecheckError::TooSlow) => Err(type_service::RecheckError::TooSlow),
+            Err(type_service::RecheckError::GlobalDeclarationChanged(files)) => {
+                Err(type_service::RecheckError::GlobalDeclarationChanged(files))
+            }
         }
     };
     let workload_cell_for_cancel = workload_cell.clone();

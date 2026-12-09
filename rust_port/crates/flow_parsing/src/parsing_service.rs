@@ -38,6 +38,7 @@ use flow_parser::dts_file_kind::has_top_level_declare_global;
 use flow_parser::dts_file_kind::has_top_level_namespace_export;
 use flow_parser::dts_file_kind::is_external_module;
 use flow_parser::file_key::FileKey;
+use flow_parser::file_key::FileKeyInner;
 use flow_parser::file_key::has_dts_ext;
 use flow_parser::loc::Loc;
 use flow_parser::parse_error::ParseError;
@@ -459,11 +460,33 @@ fn file_has_ts_global_augmentation(options: &Options, file: &FileKey, content: &
     parse_errors.is_empty() && has_ts_global_augmentation(options, false, file, &ast)
 }
 
+fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: &str) -> bool {
+    if !matches!(file.inner(), FileKeyInner::SourceFile(_)) {
+        return false;
+    }
+    let (docblock_errors, _docblock) = crate::docblock_parser::parse_docblock(
+        options.max_header_tokens as usize,
+        &options.file_options,
+        file,
+        content,
+    );
+    if !docblock_errors.is_empty() {
+        return false;
+    }
+    let (ast, parse_errors) = parse_source_file(options, Ok(content), file, false);
+    if !parse_errors.is_empty() {
+        return false;
+    }
+    dts_file_kind(file, &ast) == Some(DtsFileKind::GlobalLibdef)
+        || has_ts_global_augmentation(options, false, file, &ast)
+}
+
 /// The declaration files among `files` whose bytes on disk no longer match the parse heap.
 ///
 /// Existing TypeScript global augmentation contributors are also included. A changed TypeScript
 /// module that was not previously a contributor is parsed directly to determine whether it became
-/// one.
+/// one. When `experimental.incremental_dts` is enabled, declaration files are checked the same
+/// way so external-module `.d.ts` files recheck incrementally instead of forcing a full reinit.
 pub fn changed_declaration_files<'a>(
     options: &Options,
     transaction: &Transaction,
@@ -472,18 +495,38 @@ pub fn changed_declaration_files<'a>(
     files
         .into_iter()
         .filter(|file| {
-            if files::is_configured_lib_file(&options.file_options, file.as_str()) {
+            if file.is_lib_file()
+                || files::is_configured_lib_file(&options.file_options, &file.to_absolute())
+            {
                 return false;
             }
 
-            let (content_changed, content) = read_content_and_check_if_changed(transaction, file);
-            content_changed
-                && (has_dts_ext(file.as_str())
-                    || transaction.has_ts_global_augmentation(file)
-                    || (files::has_ts_ext(file)
-                        && content.is_some_and(|content| {
-                            file_has_ts_global_augmentation(options, file, &content)
-                        })))
+            if options.incremental_dts {
+                let was_global = transaction.get_dts_file_kind(file)
+                    == Some(DtsFileKind::GlobalLibdef)
+                    || transaction.has_ts_global_augmentation(file);
+                let is_ts_or_dts = has_dts_ext(file.as_str()) || files::has_ts_ext(file);
+                if !was_global && !is_ts_or_dts {
+                    return false;
+                }
+                let (content_changed, content) =
+                    read_content_and_check_if_changed(transaction, file);
+                content_changed
+                    && (was_global
+                        || content.is_some_and(|content| {
+                            file_contributes_to_global_scope(options, file, &content)
+                        }))
+            } else {
+                let (content_changed, content) =
+                    read_content_and_check_if_changed(transaction, file);
+                content_changed
+                    && (has_dts_ext(file.as_str())
+                        || transaction.has_ts_global_augmentation(file)
+                        || (files::has_ts_ext(file)
+                            && content.is_some_and(|content| {
+                                file_has_ts_global_augmentation(options, file, &content)
+                            })))
+            }
         })
         .duped()
         .collect()

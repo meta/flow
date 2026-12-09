@@ -1,0 +1,5 @@
+[options]
+all=true
+experimental.incremental_dts=true
+experimental.typescript_library_definition_support=true
+module.system=haste

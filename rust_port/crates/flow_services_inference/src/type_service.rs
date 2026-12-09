@@ -100,6 +100,7 @@ use crate::symlink_changes;
 pub enum RecheckError {
     TooSlow,
     Canceled(Vec<FileKey>),
+    GlobalDeclarationChanged(FlowOrdSet<FileKey>),
 }
 
 /// Whether an `ensure_parsed` announces its progress on the server status line.
@@ -1499,6 +1500,36 @@ pub(crate) mod recheck {
         pub unchanged_files_to_upgrade: CheckedSet,
     }
 
+    fn reparse_global_scope_changes(
+        transaction: &Transaction,
+        env: &EnvTransaction,
+        locs_to_dirtify_empty: bool,
+        parse_results: &CollatedParseResults,
+    ) -> FlowOrdSet<FileKey> {
+        let discovered_after = parse_results.discovered_global_libdefs();
+        let mut changed = FlowOrdSet::new();
+        for file in parse_results
+            .parsed
+            .iter()
+            .chain(parse_results.unparsed.iter())
+            .chain(parse_results.not_found.iter())
+        {
+            let was_discovered = env.discovered_global_libdefs().contains(file);
+            let was_aug = env.global_augmentation_files().contains(file);
+            let is_discovered = discovered_after.contains(file);
+            let is_aug = parse_results.ts_global_augmentation_files.contains(file);
+            let membership_changed = was_discovered != is_discovered || was_aug != is_aug;
+            let global_content_changed = (was_discovered || was_aug)
+                && (locs_to_dirtify_empty
+                    || transaction.get_file_hash_committed(file)
+                        != transaction.get_file_hash(file));
+            if membership_changed || global_content_changed {
+                changed.insert(file.dupe());
+            }
+        }
+        changed
+    }
+
     pub(crate) fn recheck_parse_and_update_dependency_info(
         orchestrator: Option<&ServerOrchestratorHandle>,
         pool: &ThreadPool,
@@ -1548,6 +1579,21 @@ pub(crate) mod recheck {
                 ));
             }),
         );
+        let parse_results = reparse(pool, transaction, options, def_info, modified_next);
+        check_recheck_canceled()?;
+        if options.incremental_dts {
+            let locs_to_dirtify_empty =
+                flow_services_get_def::get_def_utils::all_locs_of_def_info(def_info).is_empty();
+            let changed_globals = reparse_global_scope_changes(
+                transaction,
+                env,
+                locs_to_dirtify_empty,
+                &parse_results,
+            );
+            if !changed_globals.is_empty() {
+                return Err(RecheckError::GlobalDeclarationChanged(changed_globals));
+            }
+        }
         let CollatedParseResults {
             parsed: parsed_set,
             unparsed: unparsed_set,
@@ -1559,8 +1605,7 @@ pub(crate) mod recheck {
             all_unordered_libs: discovered_libs,
             dts_file_kinds: _,
             ts_global_augmentation_files: _,
-        } = reparse(pool, transaction, options, def_info, modified_next);
-        check_recheck_canceled()?;
+        } = parse_results;
 
         let changed_files: Vec<FileKey> = modified_set
             .iter()
@@ -3504,36 +3549,73 @@ pub fn init(
     // Init works on the heap the saved state brought, when there was one, so point memory sampling
     // at that heap: its timers should measure the heap being built, not the empty one the
     // orchestrator still has in force.
-    let init_heap = match &loaded {
-        Ok((transaction, ..)) => transaction.committed_heap(),
-        Err(_) => committed_heap.dupe(),
-    };
-    flow_profiling::memory_utils::with_committed_heap(init_heap.dupe(), || {
-        let (transaction, env, libs_ok) = match loaded {
-            Ok((transaction, _loaded_heap, saved_state, updates)) => {
-                // We loaded a saved state successfully! We are awesome!
-                let (env, libs_ok) = init_from_saved_state(
-                    pool,
-                    &transaction.handle(),
-                    options,
-                    saved_state,
-                    &updates,
-                    None,
-                );
-                let (env, transaction) = handle_updates_since_saved_state(
-                    orchestrator,
-                    pool,
-                    transaction,
-                    options,
-                    libs_ok,
-                    &updates,
-                    env,
-                )?;
-                (transaction, env, libs_ok)
+    let (transaction, env, libs_ok) = match loaded {
+        Ok((transaction, loaded_heap, saved_state, updates)) => {
+            let saved_state_result =
+                flow_profiling::memory_utils::with_committed_heap(loaded_heap.dupe(), || {
+                    // We loaded a saved state successfully! We are awesome!
+                    let (env, libs_ok) = init_from_saved_state(
+                        pool,
+                        &transaction.handle(),
+                        options,
+                        saved_state,
+                        &updates,
+                        None,
+                    );
+                    handle_updates_since_saved_state(
+                        orchestrator,
+                        pool,
+                        transaction,
+                        options,
+                        libs_ok,
+                        &updates,
+                        env,
+                    )
+                    .map(|(env, transaction)| (transaction, env, libs_ok))
+                });
+            match saved_state_result {
+                Ok(result) => result,
+                Err(RecheckError::GlobalDeclarationChanged(changed_files)) => {
+                    drop(loaded_heap);
+                    files::node_modules_containers
+                        .write()
+                        .expect("node_modules_containers lock should not be poisoned")
+                        .clear();
+                    let messages = changed_files
+                        .iter()
+                        .rev()
+                        .map(|file| {
+                            format!("Modified global library definition: {}", file.as_str())
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let msg = format!(
+                        "{messages}\nGlobal library definitions changed in an incompatible way"
+                    );
+                    flow_hh_logger::error!(
+                        "The saved state is no longer valid due to file changes: {}",
+                        msg
+                    );
+                    exit_if_no_fallback(Some(&msg), options);
+                    flow_profiling::memory_utils::with_committed_heap(committed_heap.dupe(), || {
+                        let transaction = ActiveTransaction::new(committed_heap.dupe());
+                        let (env, libs_ok) = init_from_scratch(
+                            options,
+                            pool,
+                            &transaction.handle(),
+                            options.root.as_path(),
+                            None,
+                        );
+                        (transaction, env, libs_ok)
+                    })
+                }
+                Err(err) => return Err(err),
             }
-            Err(msg) => {
-                // Either there is no saved state or we failed to load it for some reason
-                flow_hh_logger::info!("Failed to load saved state: {}", msg);
+        }
+        Err(msg) => {
+            // Either there is no saved state or we failed to load it for some reason
+            flow_hh_logger::info!("Failed to load saved state: {}", msg);
+            flow_profiling::memory_utils::with_committed_heap(committed_heap.dupe(), || {
                 let transaction = ActiveTransaction::new(committed_heap.dupe());
                 let (env, libs_ok) = init_from_scratch(
                     options,
@@ -3543,8 +3625,11 @@ pub fn init(
                     None,
                 );
                 (transaction, env, libs_ok)
-            }
-        };
+            })
+        }
+    };
+    let init_heap = transaction.committed_heap();
+    flow_profiling::memory_utils::with_committed_heap(init_heap.dupe(), || {
         let init_time = start_time.elapsed().as_secs_f64();
         recheck_stats::init(options, init_time, env.files.len() as i64);
 
@@ -3983,6 +4068,9 @@ pub fn recheck(
                         env_for_reinit,
                     ))
                 }
+                Err(RecheckError::GlobalDeclarationChanged(changed_declaration_files)) => Err(
+                    RecheckError::GlobalDeclarationChanged(changed_declaration_files),
+                ),
                 Err(RecheckError::Canceled(changed_files)) => {
                     Err(RecheckError::Canceled(changed_files))
                 }
