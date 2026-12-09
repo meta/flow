@@ -63,6 +63,7 @@ pub struct FileSigOptions {
     pub project_options: Arc<ProjectsOptions>,
     pub relay_integration_module_prefix: Option<FlowSmolStr>,
     pub is_lib_file: bool,
+    pub ts_augmentation_support: bool,
 }
 
 // We track information about dependencies for each unique module reference in a

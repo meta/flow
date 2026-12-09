@@ -218,6 +218,7 @@ pub struct FrozenMetadata {
     pub strip_root: bool,
     pub stylex_shorthand_prop: Option<String>,
     pub export_star_excludes_default: bool,
+    pub ts_augmentation_support: bool,
     pub ts_syntax: bool,
     pub tslib_syntax: bool,
     pub typescript_library_definition_support: bool,
@@ -278,6 +279,7 @@ impl Default for FrozenMetadata {
             strip_root: true,
             stylex_shorthand_prop: None,
             export_star_excludes_default: false,
+            ts_augmentation_support: false,
             ts_syntax: false,
             tslib_syntax: false,
             typescript_library_definition_support: false,
@@ -1014,6 +1016,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             strip_root: options.strip_root,
             stylex_shorthand_prop: options.stylex_shorthand_prop.clone(),
             export_star_excludes_default: options.export_star_excludes_default,
+            ts_augmentation_support: options.ts_augmentation_support,
             ts_syntax: options.ts_syntax,
             tslib_syntax: options.tslib_syntax,
             typescript_library_definition_support: options.typescript_library_definition_support,
@@ -1831,6 +1834,10 @@ impl<'a> Context<'a> {
 
     pub fn package_boundary(&self) -> bool {
         self.inner().metadata.frozen.package_boundary
+    }
+
+    pub fn ts_augmentation_support(&self) -> bool {
+        self.inner().metadata.frozen.ts_augmentation_support
     }
 
     pub fn ts_syntax(&self) -> bool {

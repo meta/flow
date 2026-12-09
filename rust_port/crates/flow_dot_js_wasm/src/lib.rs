@@ -248,6 +248,7 @@ fn builtin_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         tslib_syntax: true,
+        ts_augmentation_support: false,
         is_lib_file: true,
     }
 }
@@ -263,6 +264,7 @@ fn file_sig_options(options: &Options) -> FileSigOptions {
         project_options: options.projects_options.dupe(),
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
+        ts_augmentation_support: options.ts_augmentation_support,
     }
 }
 

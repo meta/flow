@@ -250,6 +250,7 @@ pub mod opts {
         pub strict_es6_import_export: bool,
         pub strict_property_initialization: bool,
         pub export_star_excludes_default: Option<bool>,
+        pub ts_augmentation_support: bool,
         pub ts_syntax: Option<bool>,
         pub tslib_syntax: Option<bool>,
         pub typescript_library_definition_support: bool,
@@ -403,6 +404,7 @@ pub mod opts {
             strict_es6_import_export: false,
             strict_property_initialization: false,
             export_star_excludes_default: None,
+            ts_augmentation_support: false,
             ts_syntax: None,
             tslib_syntax: None,
             typescript_library_definition_support: false,
@@ -2261,6 +2263,16 @@ pub mod opts {
                 "experimental.implicit_instantiation_walk",
                 |values, config| parse_boolean(|_opts, _v| Ok(()), values, config),
             ),
+            ("experimental.ts_augmentation_support", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.ts_augmentation_support = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             ("experimental.ts_syntax", |values, config| {
                 parse_boolean(
                     |opts, v| {

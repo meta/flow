@@ -687,6 +687,10 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.stylex_shorthand_prop()
     }
 
+    fn ts_augmentation_support(&self) -> bool {
+        self.0.ts_augmentation_support()
+    }
+
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool)) {
         self.0.add_exhaustive_check(loc, cases);
     }

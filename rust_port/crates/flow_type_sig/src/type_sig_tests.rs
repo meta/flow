@@ -61,6 +61,7 @@ fn default_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         tslib_syntax: false,
+        ts_augmentation_support: false,
         is_lib_file: false,
     }
 }
