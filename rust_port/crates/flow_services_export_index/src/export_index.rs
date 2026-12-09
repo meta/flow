@@ -315,66 +315,6 @@ pub fn map(f: impl Fn(&i32) -> i32, t: &ExportIndex) -> ExportIndex {
         .collect()
 }
 
-// Returns tuple of two disjoint index: (addition_index, removal_index),
-// to be passed to [merge] and [subtract].
-pub fn diff(old_index: &ExportIndex, new_index: &ExportIndex) -> (ExportIndex, ExportIndex) {
-    if old_index.ptr_eq(new_index) || old_index == new_index {
-        return (empty(), empty());
-    }
-    let exist_in_index = |export_name: &str, export_key: &Export, map: &ExportIndex| -> bool {
-        match map.get(export_name) {
-            None => false,
-            Some(map) => map.contains_key(export_key),
-        }
-    };
-    let diff_index = |l: &ExportIndex, r: &ExportIndex| -> ExportIndex {
-        let mut acc = empty();
-        for (export_name, map) in l.iter() {
-            for export_key in map.keys() {
-                if exist_in_index(export_name, export_key, r) {
-                } else {
-                    let Export(s, k) = export_key;
-                    add(export_name, s.clone(), k.clone(), &mut acc);
-                }
-            }
-        }
-        acc
-    };
-    (
-        diff_index(new_index, old_index),
-        diff_index(old_index, new_index),
-    )
-}
-
-// [subtract to_remove t] removes all of the exports in [to_remove] from [t], and
-// also returns a list of keys that no longer are exported by any file.
-pub fn subtract(old_t: &ExportIndex, t: &ExportIndex) -> (ExportIndex, Vec<FlowSmolStr>) {
-    if old_t.is_empty() || t.is_empty() {
-        return (t.dupe(), Vec::new());
-    }
-    let mut result = t.dupe();
-    let mut dead_names: Vec<FlowSmolStr> = Vec::new();
-    for (name, files_to_remove) in old_t.iter() {
-        match result.get(name) {
-            Some(files) => {
-                let updated: ExportMap<i32> = files
-                    .iter()
-                    .filter(|(key, _value)| !files_to_remove.contains_key(*key))
-                    .map(|(k, v)| (k.clone(), *v))
-                    .collect();
-                if updated.is_empty() {
-                    result.remove(name);
-                    dead_names.push(name.dupe());
-                } else {
-                    result.insert(name.dupe(), Arc::new(updated));
-                }
-            }
-            None => {}
-        }
-    }
-    (result, dead_names)
-}
-
 pub fn subtract_count(rem: &ExportIndex, t: &ExportIndex) -> ExportIndex {
     if rem.is_empty() || t.is_empty() {
         return t.dupe();
@@ -388,6 +328,26 @@ pub fn subtract_count(rem: &ExportIndex, t: &ExportIndex) -> ExportIndex {
                     *n -= rem_count;
                 }
             }
+        }
+    }
+    acc
+}
+
+/// Removes the entries of [names] whose count is no longer positive, which no file exports or
+/// imports anymore, and the names left without an entry.
+pub fn remove_unused<'a>(
+    names: impl IntoIterator<Item = &'a FlowSmolStr>,
+    t: &ExportIndex,
+) -> ExportIndex {
+    let mut acc = t.dupe();
+    for name in names {
+        let Some(exports) = acc.get_mut(name) else {
+            continue;
+        };
+        let exports = Arc::make_mut(exports);
+        exports.retain(|_, count| *count > 0);
+        if exports.is_empty() {
+            acc.remove(name);
         }
     }
     acc

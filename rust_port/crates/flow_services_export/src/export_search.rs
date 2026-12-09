@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -96,36 +97,41 @@ pub fn init(index: ExportIndex) -> ExportSearch {
     }
 }
 
-pub fn merge_available_exports(
-    old_available_exports_index: &ExportIndex,
-    new_available_exports_index: &ExportIndex,
+/// Applies a recheck to [search]. [removed] holds the exports and imports of the rechecked files
+/// as of the last commit, [exports] and [imports] their current ones. An entry stays while some
+/// file exports or imports it, as in an index built from scratch.
+pub fn update(
+    removed: &ExportIndex,
+    exports: &ExportIndex,
+    imports: &ExportIndex,
     search: &ExportSearch,
 ) -> ExportSearch {
-    let (addition_index, removal_index) =
-        export_index::diff(old_available_exports_index, new_available_exports_index);
-    let (index, dead_candidates) = export_index::subtract(&removal_index, &search.index);
-    search
+    let index = export_index::subtract_count(removed, &search.index);
+    let index = export_index::merge(exports, &index);
+    let index = export_index::merge_export_import(imports, &index);
+    let names: BTreeSet<&FlowSmolStr> = removed
+        .keys()
+        .chain(exports.keys())
+        .chain(imports.keys())
+        .collect();
+    let index = export_index::remove_unused(names.iter().copied(), &index);
+    let mut value_matcher = search
         .value_matcher
         .lock()
-        .expect("export search value matcher mutex poisoned")
-        .remove_candidates(&dead_candidates);
-    search
+        .expect("export search value matcher mutex poisoned");
+    let mut type_matcher = search
         .type_matcher
         .lock()
-        .expect("export search type matcher mutex poisoned")
-        .remove_candidates(&dead_candidates);
-    let index = export_index::merge(&addition_index, &index);
-    let Candidates { values, types } = partition_candidates(&addition_index);
-    search
-        .value_matcher
-        .lock()
-        .expect("export search value matcher mutex poisoned")
-        .add_candidates(values);
-    search
-        .type_matcher
-        .lock()
-        .expect("export search type matcher mutex poisoned")
-        .add_candidates(types);
+        .expect("export search type matcher mutex poisoned");
+    for name in names {
+        let (has_value, has_type, weight) = index
+            .get(name)
+            .map_or((false, false, 0), |exports| summarize_exports(exports));
+        update_candidate(&mut value_matcher, name, has_value, weight);
+        update_candidate(&mut type_matcher, name, has_type, weight);
+    }
+    drop(value_matcher);
+    drop(type_matcher);
     ExportSearch {
         index,
         value_matcher: search.value_matcher.dupe(),
@@ -133,22 +139,11 @@ pub fn merge_available_exports(
     }
 }
 
-pub fn subtract_count(removed_imports: &ExportIndex, search: &ExportSearch) -> ExportSearch {
-    let index = export_index::subtract_count(removed_imports, &search.index);
-    ExportSearch {
-        index,
-        value_matcher: search.value_matcher.dupe(),
-        type_matcher: search.type_matcher.dupe(),
-    }
-}
-
-// Merge_import
-pub fn merge_export_import(new_index: &ExportIndex, search: &ExportSearch) -> ExportSearch {
-    let index = export_index::merge_export_import(new_index, &search.index);
-    ExportSearch {
-        index,
-        value_matcher: search.value_matcher.dupe(),
-        type_matcher: search.type_matcher.dupe(),
+fn update_candidate(matcher: &mut FuzzyPath, name: &FlowSmolStr, present: bool, weight: i32) {
+    if present {
+        matcher.add_candidates(vec![(name.dupe(), weight)]);
+    } else {
+        matcher.remove_candidate(name);
     }
 }
 

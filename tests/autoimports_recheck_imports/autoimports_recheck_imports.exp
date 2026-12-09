@@ -1,0 +1,20 @@
+Auto-imports at startup:
+qqDropped Import from ./untyped
+qqRemoved Import from ./lib
+
+Drop the only import of qqDropped, add the module waiter.js imports, and stop exporting qqRemoved, which keeper.js still imports:
+Error ---------------------------------------------------------------------------------------------------- keeper.js:2:9
+
+Cannot import `qqRemoved` because there is no `qqRemoved` export in `./lib`. [missing-export]
+
+   2| import {qqRemoved} from './lib';
+              ^^^^^^^^^
+
+
+
+Found 1 error
+qqKept Import from ./lib
+qqRemoved Import from ./lib
+qqResolved Import from ./later
+
+Done!

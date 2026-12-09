@@ -2064,7 +2064,9 @@ pub(crate) mod recheck {
                         let dirty_files: BTreeSet<FileKey> = sig_new_or_changed
                             .iter()
                             .duped()
+                            .chain(freshparsed.dupe().all().iter().duped())
                             .chain(unparsed_or_deleted.iter().duped())
+                            .chain(dirty_direct_dependents.iter().duped())
                             .collect();
                         flow_services_export::export_service::update(
                             pool,

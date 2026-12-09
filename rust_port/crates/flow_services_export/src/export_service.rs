@@ -644,13 +644,8 @@ pub fn update(
 ) -> ExportSearch {
     let (new_available_exports, old_available_exports, imports_to_add, imports_to_remove) =
         index(pool, transaction, dirty_files);
-    let result = export_search::merge_available_exports(
-        &old_available_exports,
-        &new_available_exports,
-        previous,
-    );
-    let result = export_search::subtract_count(&imports_to_remove, &result);
-    let result = export_search::merge_export_import(&imports_to_add, &result);
+    let removed = export_index::merge(&old_available_exports, &imports_to_remove);
+    let result = export_search::update(&removed, &new_available_exports, &imports_to_add, previous);
     monitor_rpc::status_update(server_status::Event::IndexingEnd);
     result
 }
