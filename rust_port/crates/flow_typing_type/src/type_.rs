@@ -10231,9 +10231,10 @@ pub mod object {
         Or,
     }
 
-    // This location is that of the entire intersection/union, not just the location of the &/| symbol
+    // This location is that of the entire intersection/union, not just the location of the &/| symbol.
+    // The unions are those the intersection being resolved was distributed over.
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    pub struct Join(pub ALoc, pub JoinOp);
+    pub struct Join(pub ALoc, pub JoinOp, pub Rc<[union_rep::UnionRep]>);
     // A union type resolves to a resolved spread with more than one element
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub struct Resolved(pub Vec1<Slice>);

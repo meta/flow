@@ -34,3 +34,9 @@ declare const intersectionOfMaybe: ?P & Q;
 type MaybeOf<T> = ?T;
 declare const unionWithMaybe: Q | MaybeOf<P>;
 ({...unionWithMaybe}) as {p?: number}; // error: `q` is extra
+// `(A | B) & (A | B)` is `A | B`, as in tsc.
+type AorB = {a: 1} | {b: 1};
+declare const spreadOfTwice: {...(AorB & AorB)};
+spreadOfTwice as {...AorB}; // ok
+declare const readOnlyOfTwice: Readonly<AorB & AorB>;
+readOnlyOfTwice as Readonly<AorB>; // ok

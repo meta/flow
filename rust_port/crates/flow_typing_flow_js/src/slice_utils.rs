@@ -3263,12 +3263,54 @@ fn resolve_with_env<'cx, A>(
                         .collect::<Result<Vec<_>, _>>()?;
                     return Ok(join_outputs(cx, reason, outputs));
                 }
+                // A union that the intersection being resolved was already distributed over:
+                // `(A | B) & (A | B)` is `A | B`, so it adds nothing to the member chosen from it.
+                object::Resolve::List(todo, done_rev, join)
+                    if join.1 == object::JoinOp::And
+                        && join
+                            .2
+                            .iter()
+                            .any(|distributed| distributed.same_source(rep)) =>
+                {
+                    let (object::Resolved(x), done_rev) = done_rev.split_off_first();
+                    let resolve_tool = match (
+                        Vec1::try_from_vec(done_rev),
+                        Vec1::try_from_vec(todo.to_vec()),
+                    ) {
+                        (Ok(done_rev), _) => object::Resolve::List(todo, done_rev, join),
+                        (Err(_), Ok(todo)) => object::Resolve::List0(todo, join),
+                        (Err(_), Err(_)) => object::Resolve::Next,
+                    };
+                    return resolved(
+                        next,
+                        recurse,
+                        cx,
+                        env,
+                        use_op,
+                        reason,
+                        resolve_tool,
+                        tool,
+                        x,
+                    );
+                }
                 // A union that is a member of an intersection being resolved: each of its members
                 // goes on with the intersection.
-                object::Resolve::List0(_, object::Join(_, object::JoinOp::And))
-                | object::Resolve::List(_, _, object::Join(_, object::JoinOp::And))
+                object::Resolve::List0(_, object::Join(_, object::JoinOp::And, _))
+                | object::Resolve::List(_, _, object::Join(_, object::JoinOp::And, _))
                     if !members_filtered.is_empty() =>
                 {
+                    let distributing = |object::Join(loc, op, distributed): object::Join| {
+                        object::Join(loc, op, distributed.iter().chain([rep]).duped().collect())
+                    };
+                    let resolve_tool = match resolve_tool {
+                        object::Resolve::List0(types, join) => {
+                            object::Resolve::List0(types, distributing(join))
+                        }
+                        object::Resolve::List(todo, done_rev, join) => {
+                            object::Resolve::List(todo, done_rev, distributing(join))
+                        }
+                        object::Resolve::Next => object::Resolve::Next,
+                    };
                     let outputs = members_filtered
                         .iter()
                         .map(|t| {
@@ -3345,7 +3387,7 @@ fn resolve_with_env<'cx, A>(
                     let rest_vec1 = Vec1::try_from_vec(rest.to_vec()).unwrap();
                     let resolve_tool_new = object::ResolveTool::Resolve(object::Resolve::List0(
                         rest_vec1,
-                        object::Join(union_loc, object::JoinOp::Or),
+                        object::Join(union_loc, object::JoinOp::Or, Rc::from([])),
                     ));
                     recurse(
                         cx,
@@ -3370,7 +3412,7 @@ fn resolve_with_env<'cx, A>(
             let todo: Vec<Type> = members.collect();
             let resolve_tool_new = object::ResolveTool::Resolve(object::Resolve::List0(
                 Vec1::try_from_vec(todo).unwrap(),
-                object::Join(intersection_loc, object::JoinOp::And),
+                object::Join(intersection_loc, object::JoinOp::And, Rc::from([])),
             ));
             let output = recurse(
                 cx,
@@ -3385,7 +3427,7 @@ fn resolve_with_env<'cx, A>(
             // An intersection that is a member of a union being resolved is resolved on its own
             // above, and the union goes on with its other members.
             let others = match resolve_tool {
-                object::Resolve::List0(types, join @ object::Join(_, object::JoinOp::Or)) => {
+                object::Resolve::List0(types, join @ object::Join(_, object::JoinOp::Or, _)) => {
                     let (t, types) = types.split_off_first();
                     let resolve_tool = match Vec1::try_from_vec(types) {
                         Ok(types) => object::Resolve::List0(types, join),
@@ -3404,7 +3446,7 @@ fn resolve_with_env<'cx, A>(
                 object::Resolve::List(
                     todo,
                     done_rev,
-                    join @ object::Join(_, object::JoinOp::Or),
+                    join @ object::Join(_, object::JoinOp::Or, _),
                 ) => Some(match &*todo {
                     [] => {
                         let (object::Resolved(x), done_rev) = done_rev.split_off_first();
