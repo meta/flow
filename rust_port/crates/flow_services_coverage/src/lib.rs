@@ -160,21 +160,15 @@ impl CoverageVisitor {
     }
 
     fn tvar<'a>(&mut self, cx: &mut Context<'a>, id: u32) -> Kind {
-        let (root_id, constraints) = cx.find_constraints(id as i32);
-        let root_id = root_id as u32;
-        if id != root_id {
-            self.tvar(cx, root_id)
-        } else {
-            match self.tvar_cache.get(&root_id) {
-                Some(TvarStatus::Started) => Kind::Any,
-                Some(&TvarStatus::Done(cov)) => cov,
-                None => {
-                    self.tvar_cache.insert(root_id, TvarStatus::Started);
-                    let t = cx.resolve_constraints(&constraints);
-                    let cov = self.type_(cx, &t);
-                    self.tvar_cache.insert(root_id, TvarStatus::Done(cov));
-                    cov
-                }
+        match self.tvar_cache.get(&id) {
+            Some(TvarStatus::Started) => Kind::Any,
+            Some(&TvarStatus::Done(cov)) => cov,
+            None => {
+                self.tvar_cache.insert(id, TvarStatus::Started);
+                let t = cx.resolve_tvar(id as i32);
+                let cov = self.type_(cx, &t);
+                self.tvar_cache.insert(id, TvarStatus::Done(cov));
+                cov
             }
         }
     }

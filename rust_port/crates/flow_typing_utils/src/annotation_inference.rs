@@ -144,10 +144,9 @@ fn primitive_promoting_op(op: &OpInner<Cx>) -> bool {
     }
 }
 
-fn get_fully_resolved_type_state<'cx>(cx: &mut Context<'cx>, id: i32) -> ForcingState<Cx> {
-    let (_, constraints) = cx.find_constraints(id);
-    match constraints {
-        Constraints::FullyResolved(s) => s,
+fn get_fully_resolved_type_state<'cx>(cx: &Context<'cx>, id: i32) -> ForcingState<Cx> {
+    match cx.find_constraints(id) {
+        Constraints::FullyResolved(s) => s.clone(),
         Constraints::Resolved(_) => {
             panic!("unexpected non-fully-resolved constraint in annotation inference")
         }
@@ -677,8 +676,7 @@ fn mk_lazy_tvar<'cx>(
         ensure_annot_resolved(cx2, reason2.dupe(), id)
     };
     let forcing_state = ForcingState::<Cx>::of_lazy_t(reason.dupe(), lazy_fn);
-    let node = flow_utils_union_find::Node::create_root(Constraints::FullyResolved(forcing_state));
-    cx.add_fresh_tvar(id, node);
+    cx.add_fresh_tvar(id, Constraints::FullyResolved(forcing_state));
     tvar
 }
 
@@ -709,7 +707,7 @@ fn resolve_id<'cx>(cx: &mut Context<'cx>, reason: Reason, id: i32, t: Type) {
                 _ => t,
             };
             cx.remove_avar(id);
-            if cx.graph().get(&id).is_some()
+            if cx.graph().get(id).is_some()
                 && !get_fully_resolved_type_state(cx, id).already_forced_with_cyclic_error()
             {
                 // It is possible that this tvar is cyclic in a bad way, and at this point,
@@ -723,9 +721,7 @@ fn resolve_id<'cx>(cx: &mut Context<'cx>, reason: Reason, id: i32, t: Type) {
                 // t = AnnotT(OpenT(id=1)), the work is undone.
                 cx.add_tvar(
                     id,
-                    flow_utils_union_find::Node::create_root(Constraints::FullyResolved(
-                        ForcingState::of_non_lazy_t(t.dupe()),
-                    )),
+                    Constraints::FullyResolved(ForcingState::of_non_lazy_t(t.dupe())),
                 );
             }
             let dependents1 = constraints1.deps();

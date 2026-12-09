@@ -1329,13 +1329,13 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
         let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         let t = singleton_concrete_type_for_inspection(cx, env, reason, &result)?;
         Ok(match t.deref() {
-            TypeInner::OpenT(tvar) => {
-                let (_, constraints) = cx.find_constraints(tvar.id() as i32);
-                match constraints {
-                    constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-                    _ => t,
+            TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
+                constraint::Constraints::FullyResolved(s) => {
+                    let s = s.clone();
+                    cx.force_fully_resolved_tvar(&s)
                 }
-            }
+                _ => t,
+            },
             _ => t,
         })
     }

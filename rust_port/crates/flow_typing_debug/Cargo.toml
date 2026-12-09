@@ -17,4 +17,3 @@ flow_typing_default = { path = "../flow_typing_default" }
 flow_typing_errors = { path = "../flow_typing_errors" }
 flow_typing_generics = { path = "../flow_typing_generics" }
 flow_typing_type = { path = "../flow_typing_type" }
-flow_utils_union_find = { path = "../flow_utils_union_find" }

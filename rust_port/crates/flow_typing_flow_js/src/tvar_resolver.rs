@@ -67,31 +67,30 @@ where
         r: &Reason,
         id: i32,
     ) -> Acc {
-        let (root_id, constraints) = cx.find_constraints(id);
-        match constraints {
+        match cx.find_constraints(id) {
             Constraints::FullyResolved(_) => seen,
             Constraints::Resolved(_) => {
                 let (mut seen_tvars, seen_placeholders) = seen;
-                if let Some(&seen_placeholders_in_map) = seen_tvars.get(&root_id) {
+                if let Some(&seen_placeholders_in_map) = seen_tvars.get(&id) {
                     // A finished tvar without placeholders is fully resolved, so only a tvar
                     // that is still being resolved maps to `false` here.
                     self.reached_unfinished_tvar |= !seen_placeholders_in_map;
                     return (seen_tvars, seen_placeholders_in_map);
                 }
-                seen_tvars.insert(root_id, false);
-                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, root_id) {
+                seen_tvars.insert(id, false);
+                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, id) {
                     Some(t) => t,
                     None => (self.no_lowers)(r),
                 };
                 let (mut seen_tvars, seen_placeholders_in_t) =
                     self.type_(cx, pole, (seen_tvars, false), &t);
-                seen_tvars.insert(root_id, seen_placeholders_in_t);
+                seen_tvars.insert(id, seen_placeholders_in_t);
                 let constraints = if seen_placeholders_in_t {
                     Constraints::Resolved(t)
                 } else {
                     Constraints::FullyResolved(ForcingState::of_non_lazy_t(t))
                 };
-                cx.set_constraints(root_id, constraints);
+                cx.set_constraints(id, constraints);
                 (seen_tvars, seen_placeholders || seen_placeholders_in_t)
             }
         }
@@ -250,19 +249,18 @@ impl AbortableResolver {
         if self.aborted {
             return seen;
         }
-        let (root_id, constraints) = cx.find_constraints(id);
-        match constraints {
+        match cx.find_constraints(id) {
             Constraints::FullyResolved(_) => seen,
             Constraints::Resolved(_) => {
                 let (mut seen_tvars, seen_placeholders) = seen;
-                if let Some(&seen_placeholders_in_map) = seen_tvars.get(&root_id) {
+                if let Some(&seen_placeholders_in_map) = seen_tvars.get(&id) {
                     // A finished tvar without placeholders is fully resolved, so only a tvar
                     // that is still being resolved maps to `false` here.
                     self.reached_unfinished_tvar |= !seen_placeholders_in_map;
                     return (seen_tvars, seen_placeholders_in_map);
                 }
-                seen_tvars.insert(root_id, false);
-                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, root_id) {
+                seen_tvars.insert(id, false);
+                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, id) {
                     Some(t) => t,
                     None => {
                         self.aborted = true;
@@ -274,13 +272,13 @@ impl AbortableResolver {
                 if self.aborted {
                     return (seen_tvars, seen_placeholders);
                 }
-                seen_tvars.insert(root_id, seen_placeholders_in_t);
+                seen_tvars.insert(id, seen_placeholders_in_t);
                 let constraints = if seen_placeholders_in_t {
                     Constraints::Resolved(t)
                 } else {
                     Constraints::FullyResolved(ForcingState::of_non_lazy_t(t))
                 };
-                cx.set_constraints(root_id, constraints);
+                cx.set_constraints(id, constraints);
                 (seen_tvars, seen_placeholders || seen_placeholders_in_t)
             }
         }

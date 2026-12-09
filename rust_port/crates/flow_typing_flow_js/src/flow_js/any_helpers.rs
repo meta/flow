@@ -250,9 +250,11 @@ pub(super) fn any_prop_obj<'cx>(
 
 // FullyResolved tvars cannot contain non-FullyResolved parts, so there's no need to
 // deeply traverse them!
-pub(super) fn any_prop_tvar<'cx>(cx: &mut Context<'cx>, tvar: i32) -> bool {
-    let (_, constraints) = cx.find_constraints(tvar);
-    matches!(constraints, constraint::Constraints::FullyResolved(_))
+pub(super) fn any_prop_tvar<'cx>(cx: &Context<'cx>, tvar: i32) -> bool {
+    matches!(
+        cx.find_constraints(tvar),
+        constraint::Constraints::FullyResolved(_)
+    )
 }
 
 pub(super) fn any_prop_to_type_args<'cx>(

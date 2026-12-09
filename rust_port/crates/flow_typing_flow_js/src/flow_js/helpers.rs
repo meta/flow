@@ -2213,7 +2213,7 @@ fn reposition_inner<'cx>(
                 let r = tvar.reason();
                 let id = tvar.id() as i32;
                 let reason = mod_reason(r.dupe());
-                let (_, constraints) = cx.find_constraints(id);
+                let constraints = cx.find_constraints(id).clone();
                 if let Some(slot) = seen.get_mut(&id) {
                     return Ok(slot
                         .get_or_insert_with(|| {

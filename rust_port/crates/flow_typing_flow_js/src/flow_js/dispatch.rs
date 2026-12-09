@@ -1112,8 +1112,7 @@ fn __flow_impl<'cx>(
                     ),
                     _ => u.dupe(),
                 };
-                let (_, constraints) = cx.find_constraints(tvar_id);
-                let (l, u) = flow_constraint_node_to_use(cx, constraints, &u);
+                let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
             }
         }

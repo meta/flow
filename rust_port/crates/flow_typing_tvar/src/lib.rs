@@ -15,12 +15,10 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::constraint::forcing_state::ForcingState;
-use flow_utils_union_find::Node;
 
 fn mk_fully_resolved_helper<'cx>(cx: &mut Context<'cx>, state: ForcingState<Cx>) -> i32 {
     let id = mk_id() as i32;
-    let node = Node::create_root(constraint::Constraints::FullyResolved(state));
-    cx.graph_mut().insert_fresh(id, node);
+    cx.add_fresh_tvar(id, constraint::Constraints::FullyResolved(state));
     id
 }
 
@@ -55,8 +53,6 @@ pub fn mk_fully_resolved<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) ->
 
 pub fn mk_resolved<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) -> Type {
     let id = mk_id() as i32;
-    let constraints = constraint::Constraints::Resolved(t);
-    let node = Node::create_root(constraints);
-    cx.graph_mut().insert_fresh(id, node);
+    cx.add_fresh_tvar(id, constraint::Constraints::Resolved(t));
     Type::new(TypeInner::OpenT(Tvar::new(reason, id as u32)))
 }

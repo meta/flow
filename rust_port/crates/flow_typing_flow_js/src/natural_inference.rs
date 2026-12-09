@@ -106,18 +106,16 @@ fn is_builtin_promise<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     fn loop_<'cx>(cx: &mut Context<'cx>, seen: &mut BTreeSet<i32>, t: &Type) -> bool {
         match t.deref() {
             TypeInner::OpenT(tvar) => {
-                let (root_id, constraints) = cx.find_constraints(tvar.id() as i32);
-                if seen.contains(&root_id) {
+                let id = tvar.id() as i32;
+                if seen.contains(&id) {
                     false
+                } else if let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id) {
+                    let s = s.clone();
+                    let t = cx.force_fully_resolved_tvar(&s);
+                    seen.insert(id);
+                    loop_(cx, seen, &t)
                 } else {
-                    match constraints {
-                        constraint::Constraints::FullyResolved(s) => {
-                            let t = cx.force_fully_resolved_tvar(&s);
-                            seen.insert(root_id);
-                            loop_(cx, seen, &t)
-                        }
-                        _ => false,
-                    }
+                    false
                 }
             }
             TypeInner::DefT(_, def_t)
@@ -314,23 +312,22 @@ fn literal_type_mapper_tvar<'cx>(
     map_cx: &LiteralMapCx,
     id: u32,
 ) -> u32 {
-    match cx.find_constraints(id as i32) {
-        (root_id, constraint::Constraints::FullyResolved(s)) => {
-            if map_cx.contains(&root_id) {
+    let tvar_id = id as i32;
+    if let constraint::Constraints::FullyResolved(s) = cx.find_constraints(tvar_id)
+        && !map_cx.contains(&tvar_id)
+    {
+        let s = s.clone();
+        map_cx.with_added(tvar_id, || {
+            let t = cx.force_fully_resolved_tvar(&s);
+            let t_prime = type_fn(cx, map_cx, t.dupe());
+            if t.ptr_eq(&t_prime) {
                 id
             } else {
-                map_cx.with_added(root_id, || {
-                    let t = cx.force_fully_resolved_tvar(&s);
-                    let t_prime = type_fn(cx, map_cx, t.dupe());
-                    if t.ptr_eq(&t_prime) {
-                        id
-                    } else {
-                        flow_typing_tvar::mk_fully_resolved_no_wrap(cx, t_prime) as u32
-                    }
-                })
+                flow_typing_tvar::mk_fully_resolved_no_wrap(cx, t_prime) as u32
             }
-        }
-        _ => id,
+        })
+    } else {
+        id
     }
 }
 
@@ -353,15 +350,16 @@ fn literal_array_elem_t<'cx, M: TypeMapper<'cx, LiteralMapCx>>(
     elem_t: Type,
 ) -> Type {
     if let TypeInner::OpenT(tvar) = elem_t.deref()
-        && let (root_id, constraint::Constraints::FullyResolved(s)) =
-            cx.find_constraints(tvar.id() as i32)
-        && !map_cx.contains(&root_id)
+        && let tvar_id = tvar.id() as i32
+        && !map_cx.contains(&tvar_id)
+        && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(tvar_id)
     {
+        let s = s.clone();
         let t = cx.force_fully_resolved_tvar(&s);
         if let TypeInner::UnionT(_, rep) = t.deref()
             && let UnionKind::ResolvedKind = rep.union_kind()
         {
-            return map_cx.with_added(root_id, || {
+            return map_cx.with_added(tvar_id, || {
                 let t_prime = type_mapper::type_default(mapper, cx, map_cx, t.dupe());
                 if t.ptr_eq(&t_prime) {
                     elem_t.dupe()
@@ -627,18 +625,19 @@ pub fn convert_literal_type<'cx>(
 
 fn is_literal_type<'cx>(cx: &mut Context<'cx>, seen: &mut BTreeSet<i32>, t: &Type) -> bool {
     match t.deref() {
-        TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-            (root_id, constraint::Constraints::FullyResolved(s)) => {
-                if seen.contains(&root_id) {
-                    false
-                } else {
-                    let t = cx.force_fully_resolved_tvar(&s);
-                    seen.insert(root_id);
-                    is_literal_type(cx, seen, &t)
-                }
+        TypeInner::OpenT(tvar) => {
+            let id = tvar.id() as i32;
+            if !seen.contains(&id)
+                && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
+            {
+                let s = s.clone();
+                let t = cx.force_fully_resolved_tvar(&s);
+                seen.insert(id);
+                is_literal_type(cx, seen, &t)
+            } else {
+                false
             }
-            _ => false,
-        },
+        }
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::ArrT(arr) => arr.literal().is_literal(),
             DefTInner::ObjT(o) => o.literal.is_literal(),
@@ -960,19 +959,20 @@ fn is_generalization_candidate_inner<'cx>(
         {
             true
         }
-        TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-            (root_id, constraint::Constraints::FullyResolved(s)) => {
-                if seen.contains(&root_id) {
-                    false
-                } else {
-                    seen.with_added(root_id, |seen| {
-                        let t = cx.force_fully_resolved_tvar(&s);
-                        is_generalization_candidate_inner(cx, seen, &t)
-                    })
-                }
+        TypeInner::OpenT(tvar) => {
+            let id = tvar.id() as i32;
+            if !seen.contains(&id)
+                && let constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
+            {
+                let s = s.clone();
+                seen.with_added(id, |seen| {
+                    let t = cx.force_fully_resolved_tvar(&s);
+                    is_generalization_candidate_inner(cx, seen, &t)
+                })
+            } else {
+                false
             }
-            _ => false,
-        },
+        }
         TypeInner::UnionT(_, rep) => rep
             .members_iter()
             .any(|member| is_generalization_candidate_inner(cx, seen, member)),

@@ -11,4 +11,3 @@ flow_common = { path = "../flow_common" }
 flow_typing_context = { path = "../flow_typing_context" }
 flow_typing_type = { path = "../flow_typing_type" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
-flow_utils_union_find = { path = "../flow_utils_union_find" }

@@ -115,7 +115,6 @@ use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_utils_concurrency::check_budget::CheckBudget;
 use flow_utils_concurrency::job_error::JobError;
-use flow_utils_union_find::TvarNotFound;
 use regex::Regex;
 use vec1::Vec1;
 
@@ -1110,7 +1109,7 @@ fn empty_sig_cx() -> TypeContext<Cx> {
         static CACHED_EVALUATED: type_::eval::Map<Type> = Default::default();
     }
     TypeContext {
-        graph: flow_utils_union_find::Graph::with_capacity(16),
+        graph: type_::constraint::Graph::with_capacity(16),
         property_maps: ExactIdMap::new(),
         call_props: IntHashMap::with_capacity_and_hasher(128, Default::default()),
         export_maps: IntHashMap::with_capacity_and_hasher(4, Default::default()),
@@ -1696,26 +1695,13 @@ impl<'a> Context<'a> {
         resolve_require(self, mref)
     }
 
-    pub fn find_tvar(
-        &self,
-        id: i32,
-    ) -> flow_utils_union_find::Node<type_::constraint::Constraints<Cx>> {
-        self.ccx()
-            .sig_cx
-            .graph
-            .get(&id)
-            .cloned()
-            .ok_or(TvarNotFound(id))
-            .unwrap()
-    }
-
-    pub fn graph(&self) -> &flow_utils_union_find::Graph<type_::constraint::Constraints<Cx>> {
+    pub fn graph(&self) -> &type_::constraint::Graph<type_::constraint::Constraints<Cx>> {
         &self.ccx().sig_cx.graph
     }
 
     pub fn graph_mut(
         &mut self,
-    ) -> &mut flow_utils_union_find::Graph<type_::constraint::Constraints<Cx>> {
+    ) -> &mut type_::constraint::Graph<type_::constraint::Constraints<Cx>> {
         &mut self.ccx_mut().sig_cx.graph
     }
 
@@ -2476,20 +2462,12 @@ impl<'a> Context<'a> {
         self.ccx_mut().sig_cx.export_maps.insert(id, tmap);
     }
 
-    pub fn add_tvar(
-        &mut self,
-        id: i32,
-        bounds: flow_utils_union_find::Node<type_::constraint::Constraints<Cx>>,
-    ) {
-        self.graph_mut().insert(id, bounds);
+    pub fn add_tvar(&mut self, id: i32, constraints: type_::constraint::Constraints<Cx>) {
+        self.graph_mut().insert(id, constraints);
     }
 
-    pub fn add_fresh_tvar(
-        &mut self,
-        id: i32,
-        bounds: flow_utils_union_find::Node<type_::constraint::Constraints<Cx>>,
-    ) {
-        self.graph_mut().insert_fresh(id, bounds);
+    pub fn add_fresh_tvar(&mut self, id: i32, constraints: type_::constraint::Constraints<Cx>) {
+        self.graph_mut().insert_fresh(id, constraints);
     }
 
     pub fn set_synthesis_produced_uncacheable_result(&mut self) {
@@ -3390,74 +3368,23 @@ impl<'a> Context<'a> {
         type_::poly::Id::of_aloc_id(type_sig, aloc_id)
     }
 
-    pub fn find_graph(&mut self, id: i32) -> type_::constraint::Constraints<Cx> {
-        self.graph_mut().find_graph(id).unwrap().clone()
-    }
-
-    pub fn find_constraints(&mut self, id: i32) -> (i32, type_::constraint::Constraints<Cx>) {
-        let file = self.file().dupe();
-        let (id, c) = self.graph_mut().find_constraints(id).unwrap_or_else(|e| {
-            panic!("find_constraints: TvarNotFound({}) in file {:?}", e.0, file,)
-        });
-        (id, c.clone())
+    pub fn find_constraints(&self, id: i32) -> &type_::constraint::Constraints<Cx> {
+        self.graph().get(id).unwrap_or_else(|| {
+            panic!(
+                "find_constraints: TvarNotFound({}) in file {:?}",
+                id,
+                self.file()
+            )
+        })
     }
 
     pub fn set_constraints(&mut self, id: i32, constraints: type_::constraint::Constraints<Cx>) {
-        let (root_id, _) = self.find_constraints(id);
-        self.set_root_constraints(root_id, constraints);
-    }
-
-    /// Read-only inspection of constraints without cloning.
-    /// The closure receives (root_id, &Constraints).
-    pub fn inspect_constraints<R>(
-        &mut self,
-        id: i32,
-        f: impl FnOnce(i32, &type_::constraint::Constraints<Cx>) -> R,
-    ) -> R {
         let file = self.file().dupe();
-        let (root_id, c) = self.graph_mut().find_constraints(id).unwrap_or_else(|e| {
-            panic!(
-                "inspect_constraints: TvarNotFound({}) in file {:?}",
-                e.0, file,
-            )
-        });
-        f(root_id, c)
-    }
-
-    pub fn find_root(
-        &mut self,
-        id: i32,
-    ) -> (
-        i32,
-        flow_utils_union_find::Root<type_::constraint::Constraints<Cx>>,
-    ) {
-        let file = self.file().dupe();
-        let (id, root) = self
+        let slot = self
             .graph_mut()
-            .find_root(id)
-            .unwrap_or_else(|e| panic!("find_root: TvarNotFound({}) in file {:?}", e.0, file,));
-        (id, root.clone())
-    }
-
-    pub fn set_root_constraints(
-        &mut self,
-        id: i32,
-        constraints: type_::constraint::Constraints<Cx>,
-    ) {
-        let (_root_id, root) = self.graph_mut().find_root(id).unwrap();
-        root.constraints = constraints;
-    }
-
-    pub fn set_root_rank(&mut self, id: i32, rank: i32) {
-        let (_root_id, root) = self.graph_mut().find_root(id).unwrap();
-        root.rank = rank;
-    }
-
-    pub fn find_root_id(&mut self, id: i32) -> i32 {
-        let file = self.file().dupe();
-        self.graph_mut()
-            .find_root_id(id)
-            .unwrap_or_else(|e| panic!("find_root_id: TvarNotFound({}) in file {:?}", e.0, file,))
+            .get_mut(id)
+            .unwrap_or_else(|| panic!("set_constraints: TvarNotFound({}) in file {:?}", id, file));
+        *slot = constraints;
     }
 
     pub fn on_cyclic_tvar_error(&mut self, reason: Reason) -> Type {
@@ -3512,8 +3439,13 @@ impl<'a> Context<'a> {
     }
 
     pub fn resolve_tvar(&mut self, id: i32) -> Type {
-        let (_, constraints) = self.find_constraints(id);
-        self.resolve_constraints(&constraints)
+        match self.find_constraints(id) {
+            type_::constraint::Constraints::Resolved(t) => t.dupe(),
+            type_::constraint::Constraints::FullyResolved(s) => {
+                let s = s.clone();
+                self.force_fully_resolved_tvar(&s)
+            }
+        }
     }
 
     pub fn find_resolved(&mut self, t_in: &Type) -> Type {
@@ -3701,7 +3633,6 @@ mod tests {
     use flow_aloc::ALocTable;
     use flow_common::reason::locationless_reason;
     use flow_typing_type::type_::constraint::Constraints;
-    use flow_utils_union_find::Node;
 
     use super::*;
 
@@ -3733,15 +3664,12 @@ mod tests {
         let id = flow_common::reason::mk_id() as i32;
         // The state forces itself through the graph, which owns it.
         let active = ForcingState::of_lazy_t(reason, move |cx: &mut Context<'_>| {
-            let Constraints::FullyResolved(state) = cx.find_graph(id) else {
+            let Constraints::FullyResolved(state) = cx.find_constraints(id).clone() else {
                 panic!("the tvar was added as fully resolved");
             };
             cx.force_fully_resolved_tvar(&state)
         });
-        cx.add_tvar(
-            id,
-            Node::create_root(Constraints::FullyResolved(active.clone())),
-        );
+        cx.add_tvar(id, Constraints::FullyResolved(active.clone()));
 
         cx.force_fully_resolved_tvar(&active);
         assert!(active.already_forced_with_cyclic_error());

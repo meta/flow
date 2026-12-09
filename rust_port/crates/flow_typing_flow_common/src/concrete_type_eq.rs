@@ -175,12 +175,7 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
     }
 
     match (t1.deref(), t2.deref()) {
-        (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2))
-            if cx.find_constraints(tvar1.id() as i32).0
-                == cx.find_constraints(tvar2.id() as i32).0 =>
-        {
-            true
-        }
+        (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2)) if tvar1.id() == tvar2.id() => true,
         (TypeInner::OpenT(tvar1), _) => {
             let resolved_t1 = cx.resolve_tvar(tvar1.id() as i32);
             eq_with_env(cx, env, &resolved_t1, t2)

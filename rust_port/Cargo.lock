@@ -2034,7 +2034,6 @@ dependencies = [
  "flow_typing_visitors",
  "flow_utils_concurrency",
  "flow_utils_find",
- "flow_utils_union_find",
  "serde_json",
  "vec1",
 ]
@@ -2073,7 +2072,6 @@ dependencies = [
  "flow_typing_spread_cache",
  "flow_typing_type",
  "flow_utils_concurrency",
- "flow_utils_union_find",
  "regex",
  "vec1",
 ]
@@ -2093,7 +2091,6 @@ dependencies = [
  "flow_typing_errors",
  "flow_typing_generics",
  "flow_typing_type",
- "flow_utils_union_find",
 ]
 
 [[package]]
@@ -2184,7 +2181,6 @@ dependencies = [
  "flow_typing_type",
  "flow_typing_visitors",
  "flow_utils_concurrency",
- "flow_utils_union_find",
  "vec1",
 ]
 
@@ -2297,7 +2293,6 @@ dependencies = [
  "flow_typing_context",
  "flow_typing_type",
  "flow_utils_concurrency",
- "flow_utils_union_find",
 ]
 
 [[package]]
@@ -2332,7 +2327,6 @@ dependencies = [
  "flow_parser",
  "flow_typing_generics",
  "flow_utils_concurrency",
- "flow_utils_union_find",
  "serde",
  "vec1",
 ]
@@ -2368,7 +2362,6 @@ dependencies = [
  "flow_typing_type",
  "flow_typing_visitors",
  "flow_utils_concurrency",
- "flow_utils_union_find",
  "serde_json",
  "vec1",
 ]
@@ -2413,13 +2406,6 @@ version = "0.0.0"
 [[package]]
 name = "flow_utils_tty"
 version = "0.0.0"
-
-[[package]]
-name = "flow_utils_union_find"
-version = "0.0.0"
-dependencies = [
- "flow_data_structure_wrapper",
-]
 
 [[package]]
 name = "flow_watchman"

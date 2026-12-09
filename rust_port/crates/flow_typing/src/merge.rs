@@ -128,7 +128,6 @@ use flow_typing_utils::type_sig_merge;
 use flow_typing_visitors::type_visitor;
 use flow_typing_visitors::type_visitor::TypeVisitor;
 use flow_utils_concurrency::job_error::JobError;
-use flow_utils_union_find::Node;
 
 fn force_lazy_tvars<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
     cx.force_post_component_tvars()
@@ -2117,39 +2116,30 @@ impl type_visitor::TypeVisitor<()> for CopierVisitor {
     // if the thunk is forced.
     fn tvar<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), _r: &Reason, id: u32) {
         let id = id as i32;
-        if cx.switch_to(self.dst).graph().get(&id).is_some() {
+        if cx.switch_to(self.dst).graph().get(id).is_some() {
             return;
         }
-        let (root_id, constraints) = cx.find_constraints(id);
-        if id == root_id {
-            let state = match constraints {
-                Constraints::Resolved(_) => {
-                    panic!("unexpected non-fully-resolved constraint")
-                }
-                Constraints::FullyResolved(s) => {
-                    let src = self.src;
-                    s.copy(
-                        move |dst_cx: &mut Context<'_>, src_state: &ForcingState<Cx>| {
-                            let dst = dst_cx.id();
-                            let mut src_cx = dst_cx.switch_to(src);
-                            let t = src_state.force(&mut src_cx, |src_cx, r| {
-                                src_cx.on_cyclic_tvar_error(r.dupe())
-                            });
-                            CopierVisitor::new(src, dst).type_(&mut src_cx, pole, (), &t);
-                            t
-                        },
-                    )
-                }
-            };
-            cx.switch_to(self.dst)
-                .graph_mut()
-                .insert_fresh(id, Node::create_root(Constraints::FullyResolved(state)));
-        } else {
-            cx.switch_to(self.dst)
-                .graph_mut()
-                .insert_fresh(id, Node::create_goto(root_id));
-            self.tvar(cx, pole, (), _r, root_id as u32);
-        }
+        let state = match cx.find_constraints(id) {
+            Constraints::Resolved(_) => {
+                panic!("unexpected non-fully-resolved constraint")
+            }
+            Constraints::FullyResolved(s) => {
+                let src = self.src;
+                s.copy(
+                    move |dst_cx: &mut Context<'_>, src_state: &ForcingState<Cx>| {
+                        let dst = dst_cx.id();
+                        let mut src_cx = dst_cx.switch_to(src);
+                        let t = src_state.force(&mut src_cx, |src_cx, r| {
+                            src_cx.on_cyclic_tvar_error(r.dupe())
+                        });
+                        CopierVisitor::new(src, dst).type_(&mut src_cx, pole, (), &t);
+                        t
+                    },
+                )
+            }
+        };
+        cx.switch_to(self.dst)
+            .add_fresh_tvar(id, Constraints::FullyResolved(state));
     }
 
     fn props<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: properties::Id) {

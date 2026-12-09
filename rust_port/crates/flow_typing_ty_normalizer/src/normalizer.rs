@@ -228,15 +228,15 @@ pub mod lookahead {
         ) -> Result<(), RecursiveError> {
             match t.deref() {
                 TypeInner::OpenT(tvar) => {
-                    let (root_id, constraints) = cx.find_constraints(tvar.id() as i32);
-                    if seen.contains(&root_id) {
+                    let id = tvar.id() as i32;
+                    if seen.contains(&id) {
                         return Err(RecursiveError);
                     }
-                    let inserted = seen.insert(root_id);
-                    let t = cx.resolve_constraints(&constraints);
+                    let inserted = seen.insert(id);
+                    let t = cx.resolve_tvar(id);
                     loop_(cx, acc, seen, &t)?;
                     if inserted {
-                        seen.remove(&root_id);
+                        seen.remove(&id);
                     }
                     Ok(())
                 }
@@ -529,7 +529,7 @@ fn inherited_instance<'cx>(
     let TypeInner::OpenT(tvar) = c.deref() else {
         return normalize(env, state, instance);
     };
-    let (root_id, _) = env.cx.find_constraints(tvar.id() as i32);
+    let root_id = tvar.id() as i32;
     if is_rec_id(state, IdKey::TVarKey(root_id)) {
         return Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Recursive)));
     }
@@ -1327,7 +1327,7 @@ mod type_converter {
         id: Option<IdKey>,
         node_id: i32,
     ) -> Result<ALocTy, Error> {
-        let (root_id, _) = env.cx.find_constraints(node_id);
+        let root_id = node_id;
         if id == Some(IdKey::TVarKey(root_id)) {
             return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
                 UpperBoundKind::NoUpper,
@@ -5560,8 +5560,7 @@ mod expand_members {
     ) -> Result<ALocTy, Error> {
         match t.deref() {
             TypeInner::OpenT(tvar) => {
-                let id_ = tvar.id() as i32;
-                let (root_id, _) = env.cx.find_constraints(id_);
+                let root_id = tvar.id() as i32;
                 if id == Some(IdKey::TVarKey(root_id)) {
                     return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
                         UpperBoundKind::NoUpper,
@@ -5592,7 +5591,7 @@ mod expand_members {
                             t,
                         )
                     },
-                    id_,
+                    root_id,
                 );
                 env.seen_tvar_ids = old_seen_tvar_ids;
                 result
@@ -6044,7 +6043,7 @@ mod expand_literal_union {
         descend(env, t)?;
         match t.deref() {
             TypeInner::OpenT(tvar) => {
-                let (root_id, _) = env.cx.find_constraints(tvar.id() as i32);
+                let root_id = tvar.id() as i32;
                 if id == Some(IdKey::TVarKey(root_id)) {
                     return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
                         UpperBoundKind::NoUpper,

@@ -1579,12 +1579,12 @@ pub mod invalid_cyclic_type_validation {
             match self.variant {
                 TvarVisitingVariant::ValidateLocalType => {
                     let (mut seen, in_lazy_tvar) = acc;
-                    let (root_id, constraints) = cx.find_constraints(id as i32);
-                    let s = get_fully_resolved_state(cx, r, id as i32, constraints);
-                    if !seen.contains(&root_id)
-                        && (in_lazy_tvar || cx.delayed_forcing_tvars().contains(&root_id))
+                    let id = id as i32;
+                    let s = get_fully_resolved_state(cx, r, id);
+                    if !seen.contains(&id)
+                        && (in_lazy_tvar || cx.delayed_forcing_tvars().contains(&id))
                     {
-                        seen.insert(root_id);
+                        seen.insert(id);
                         let forced_t = cx.force_fully_resolved_tvar(&s);
                         let (seen, _) = self.type_(cx, pole, (seen, true), &forced_t);
                         (seen, in_lazy_tvar)
@@ -1594,10 +1594,10 @@ pub mod invalid_cyclic_type_validation {
                 }
                 TvarVisitingVariant::ValidateTypeSigType => {
                     let (mut seen, in_lazy_tvar) = acc;
-                    let (root_id, constraints) = cx.find_constraints(id as i32);
-                    let s = get_fully_resolved_state(cx, r, id as i32, constraints);
-                    if !seen.contains(&root_id) {
-                        seen.insert(root_id);
+                    let id = id as i32;
+                    let s = get_fully_resolved_state(cx, r, id);
+                    if !seen.contains(&id) {
+                        seen.insert(id);
                         let forced_t = s.force(cx, |cx, reason| {
                             let msg = flow_typing_errors::error_message::ErrorMessage::ETrivialRecursiveDefinition(reason.loc().dupe());
                             super::add_annot_inference_error(cx, msg);
@@ -1612,20 +1612,15 @@ pub mod invalid_cyclic_type_validation {
         }
     }
 
-    fn get_fully_resolved_state<'cx>(
-        cx: &mut Context<'cx>,
-        r: &Reason,
-        id: i32,
-        constraints: Constraints<Cx>,
-    ) -> ForcingState<Cx> {
-        match constraints {
-            Constraints::FullyResolved(s) => s,
+    fn get_fully_resolved_state<'cx>(cx: &Context<'cx>, r: &Reason, id: i32) -> ForcingState<Cx> {
+        match cx.find_constraints(id) {
+            Constraints::FullyResolved(s) => s.clone(),
             Constraints::Resolved(t) => {
                 panic!(
                     "tvar ({}, {}) = {} is resolved but not fully resolved",
                     flow_typing_debug::dump_reason(cx, r),
                     id,
-                    flow_typing_debug::dump_t(Some(3), cx, &t),
+                    flow_typing_debug::dump_t(Some(3), cx, t),
                 )
             }
         }
@@ -1652,8 +1647,11 @@ pub fn unwrap_fully_resolved_open_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Typ
         TypeInner::OpenT(tvar) => {
             let r = tvar.reason();
             let id = tvar.id() as i32;
-            match cx.find_constraints(id).1 {
-                Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
+            match cx.find_constraints(id) {
+                Constraints::FullyResolved(s) => {
+                    let s = s.clone();
+                    cx.force_fully_resolved_tvar(&s)
+                }
                 Constraints::Resolved(resolved_t) => {
                     panic!(
                         "tvar ({:?}, {}) = {:?} is resolved but not fully resolved",
@@ -1935,13 +1933,15 @@ pub mod tvar_visitors {
             id: i32,
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
-            let (root_id, constraints) = cx.find_constraints(id);
-            if !seen.tvars.insert(root_id) {
+            if !seen.tvars.insert(id) {
                 return Ok(seen);
             }
-            match constraints {
+            match cx.find_constraints(id) {
                 Constraints::FullyResolved(_) => Ok(seen),
-                Constraints::Resolved(t) => self.type_(cx, pole, Ok(seen), &t),
+                Constraints::Resolved(t) => {
+                    let t = t.dupe();
+                    self.type_(cx, pole, Ok(seen), &t)
+                }
             }
         }
     }
@@ -3794,9 +3794,9 @@ pub fn is_builtin_class_id<'cx>(
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
                 let id = tvar.id();
-                let (_, constraints) = cx.find_constraints(id as i32);
-                if let Constraints::FullyResolved(s) = &constraints {
-                    let forced = cx.force_fully_resolved_tvar(s);
+                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
+                    let s = s.clone();
+                    let forced = cx.force_fully_resolved_tvar(&s);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         match def_t.deref() {
                             DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => {
@@ -3863,9 +3863,9 @@ pub fn builtin_react_element_nominal_id<'cx>(
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
                 let id = tvar.id();
-                let (_, constraints) = cx.find_constraints(id as i32);
-                if let Constraints::FullyResolved(s) = &constraints {
-                    let forced = cx.force_fully_resolved_tvar(s);
+                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
+                    let s = s.clone();
+                    let forced = cx.force_fully_resolved_tvar(&s);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         if let DefTInner::PolyT(deref!(PolyTData { t_out, .. })) = def_t.deref() {
                             if let TypeInner::DefT(_, inner_def_t) = t_out.deref() {
@@ -3897,9 +3897,10 @@ pub fn builtin_react_element_type<'cx>(cx: &mut Context<'cx>) -> Option<Type> {
     let TypeInner::OpenT(tvar) = t.deref() else {
         return None;
     };
-    let (_, Constraints::FullyResolved(s)) = cx.find_constraints(tvar.id() as i32) else {
+    let Constraints::FullyResolved(s) = cx.find_constraints(tvar.id() as i32) else {
         return None;
     };
+    let s = s.clone();
     let forced = cx.force_fully_resolved_tvar(&s);
     let TypeInner::DefT(_, def_t) = forced.deref() else {
         return None;
@@ -3921,9 +3922,9 @@ pub fn builtin_react_renders_exactly_nominal_id<'cx>(
         Some((_, t)) => {
             if let TypeInner::OpenT(tvar) = t.deref() {
                 let id = tvar.id();
-                let (_, constraints) = cx.find_constraints(id as i32);
-                if let Constraints::FullyResolved(s) = &constraints {
-                    let forced = cx.force_fully_resolved_tvar(s);
+                if let Constraints::FullyResolved(s) = cx.find_constraints(id as i32) {
+                    let s = s.clone();
+                    let forced = cx.force_fully_resolved_tvar(&s);
                     if let TypeInner::DefT(_, def_t) = forced.deref() {
                         if let DefTInner::PolyT(deref!(PolyTData { t_out, .. })) = def_t.deref() {
                             if let TypeInner::DefT(_, inner_def_t) = t_out.deref() {
@@ -11692,12 +11693,12 @@ pub fn wraps_utility_type<'cx>(cx: &mut Context<'cx>, tin: &Type) -> bool {
                 _ => false,
             },
             TypeInner::OpenT(tvar) => {
-                let (root_id, constraints) = cx.find_constraints(tvar.id() as i32);
-                if seen_open_id.contains(&root_id) {
+                let id = tvar.id() as i32;
+                if seen_open_id.contains(&id) {
                     false
                 } else {
-                    seen_open_id.insert(root_id);
-                    let resolved = cx.resolve_constraints(&constraints);
+                    seen_open_id.insert(id);
+                    let resolved = cx.resolve_tvar(id);
                     loop_inner(cx, &resolved, seen_open_id, seen_eval_id)
                 }
             }

@@ -16,6 +16,5 @@ flow_lazy = { path = "../flow_lazy" }
 flow_parser = { path = "../flow_parser" }
 flow_typing_generics = { path = "../flow_typing_generics" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
-flow_utils_union_find = { path = "../flow_utils_union_find" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 vec1 = { version = "1.12.1", features = ["serde"] }

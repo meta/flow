@@ -180,11 +180,11 @@ fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
     let mut seen = BTreeSet::new();
     let mut t = t.dupe();
     while let TypeInner::OpenT(tvar) = t.deref() {
-        let (root, constraints) = cx.find_constraints(tvar.id() as i32);
-        if !seen.insert(root) {
+        let id = tvar.id() as i32;
+        if !seen.insert(id) {
             return None;
         }
-        t = cx.resolve_constraints(&constraints);
+        t = cx.resolve_tvar(id);
     }
     Some(t)
 }
@@ -848,7 +848,8 @@ impl TypeVisitor<()> for MarkerVisitor<'_> {
             // come from the same counter, can't have them.
             TypeInner::OpenT(tvar) if self.made_after_markers(tvar.id() as i32) => {
                 if let constraint::Constraints::FullyResolved(s) =
-                    cx.find_constraints(tvar.id() as i32).1
+                    cx.find_constraints(tvar.id() as i32)
+                    && let s = s.clone()
                     && let resolved = cx.force_fully_resolved_tvar(&s)
                     && let TypeInner::DefT(_, d) = resolved.deref()
                     && let DefTInner::InstanceT(i) = d.deref()
@@ -8335,8 +8336,8 @@ fn keeps_literals<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                 self.incomplete += 1;
                 return;
             }
-            let t = match cx.find_constraints(id as i32).1 {
-                constraint::Constraints::Resolved(t) => t,
+            let t = match cx.find_constraints(id as i32) {
+                constraint::Constraints::Resolved(t) => t.dupe(),
                 constraint::Constraints::FullyResolved(s) if let Some(t) = s.forced() => t,
                 constraint::Constraints::FullyResolved(_) => {
                     self.found = true;

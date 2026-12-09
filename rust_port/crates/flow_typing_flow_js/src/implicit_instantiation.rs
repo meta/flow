@@ -756,18 +756,22 @@ fn force_type_arguments(cx: &mut Context<'_>, targs: &[Targ]) {
             if reason.loc().source() != Some(cx.file()) {
                 return;
             }
-            let (root_id, constraints) = cx.find_constraints(id as i32);
-            if cx.is_fully_forced_tvar(root_id) || !self.seen.insert(root_id) {
+            let id = id as i32;
+            if cx.is_fully_forced_tvar(id) || !self.seen.insert(id) {
                 return;
             }
-            match constraints {
+            match cx.find_constraints(id) {
                 constraint::Constraints::FullyResolved(state)
-                    if !cx.is_active_tvar_forcing_state(&state) =>
+                    if !cx.is_active_tvar_forcing_state(state) =>
                 {
+                    let state = state.clone();
                     let t = cx.force_fully_resolved_tvar(&state);
                     self.type_(cx, pole, (), &t);
                 }
-                constraint::Constraints::Resolved(t) => self.type_(cx, pole, (), &t),
+                constraint::Constraints::Resolved(t) => {
+                    let t = t.dupe();
+                    self.type_(cx, pole, (), &t);
+                }
                 _ => self.incomplete = true,
             }
         }

@@ -11499,6 +11499,129 @@ pub mod constraint {
         Resolved(Type),
         FullyResolved(forcing_state::ForcingState<CX>),
     }
+
+    const EMPTY_INDEX: u32 = u32::MAX;
+    const MAX_DIRECT_GAP: usize = 4096;
+    const MAX_DIRECT_LEN: usize = 1 << 24;
+
+    /// Flat map from tvar id to constraints, using a dense direct-indexed
+    /// table for contiguous ids and a hash map overflow for sparse ids.
+    #[derive(Debug, Clone)]
+    pub struct Graph<C> {
+        base: i32,
+        direct: Vec<u32>,
+        indices: flow_data_structure_wrapper::int_map::IntHashMap<i32, u32>,
+        nodes: Vec<C>,
+    }
+
+    impl<C> Default for Graph<C> {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
+
+    impl<C> Graph<C> {
+        pub fn new() -> Self {
+            Graph {
+                base: 0,
+                direct: Vec::new(),
+                indices: Default::default(),
+                nodes: Vec::new(),
+            }
+        }
+
+        pub fn with_capacity(capacity: usize) -> Self {
+            Graph {
+                base: 0,
+                direct: Vec::with_capacity(capacity.min(256)),
+                indices: Default::default(),
+                nodes: Vec::with_capacity(capacity.min(256)),
+            }
+        }
+
+        pub fn len(&self) -> usize {
+            self.nodes.len()
+        }
+
+        pub fn is_empty(&self) -> bool {
+            self.nodes.is_empty()
+        }
+
+        pub fn insert(&mut self, id: i32, node: C) {
+            if let Some(index) = self.node_index(id) {
+                self.nodes[index] = node;
+                return;
+            }
+            self.insert_fresh(id, node);
+        }
+
+        pub fn insert_fresh(&mut self, id: i32, node: C) {
+            let index =
+                u32::try_from(self.nodes.len()).expect("graph should fit in u32 dense indices");
+            if self.direct.is_empty() {
+                self.base = id;
+                self.direct.push(index);
+                self.nodes.push(node);
+                return;
+            }
+            let off = id.wrapping_sub(self.base) as u32 as usize;
+            if off < self.direct.len() {
+                let slot = &mut self.direct[off];
+                if cfg!(debug_assertions) && *slot != EMPTY_INDEX {
+                    debug_assert!(false, "fresh graph id should be new");
+                    self.nodes[*slot as usize] = node;
+                    return;
+                }
+                *slot = index;
+                self.nodes.push(node);
+                return;
+            }
+            if off - self.direct.len() <= MAX_DIRECT_GAP
+                && off <= self.nodes.len().saturating_mul(8).saturating_add(256)
+                && off < MAX_DIRECT_LEN
+            {
+                self.direct.resize(off, EMPTY_INDEX);
+                self.direct.push(index);
+                self.nodes.push(node);
+                return;
+            }
+            if cfg!(debug_assertions) {
+                let old_index = self.indices.insert(id, index);
+                debug_assert!(old_index.is_none(), "fresh graph id should be new");
+                if let Some(old_index) = old_index {
+                    self.indices.insert(id, old_index);
+                    self.nodes[old_index as usize] = node;
+                    return;
+                }
+            } else {
+                self.indices.insert(id, index);
+            }
+            self.nodes.push(node);
+        }
+
+        pub fn get(&self, id: i32) -> Option<&C> {
+            self.node_index(id).and_then(|index| self.nodes.get(index))
+        }
+
+        pub fn get_mut(&mut self, id: i32) -> Option<&mut C> {
+            let index = self.node_index(id)?;
+            self.nodes.get_mut(index)
+        }
+
+        #[inline]
+        fn node_index(&self, id: i32) -> Option<usize> {
+            let off = id.wrapping_sub(self.base) as u32 as usize;
+            if let Some(&idx) = self.direct.get(off)
+                && idx != EMPTY_INDEX
+            {
+                return Some(idx as usize);
+            }
+            if self.indices.is_empty() {
+                return None;
+            }
+            self.indices.get(&id).map(|&index| index as usize)
+        }
+    }
 }
 
 pub mod aconstraint {
@@ -12015,8 +12138,8 @@ pub enum UnifyCause {
 
 #[derive(Debug, Clone)]
 pub struct TypeContext<CX: ContextFamily = ()> {
-    /// map from tvar ids to nodes (type info structures)
-    pub graph: flow_utils_union_find::Graph<constraint::Constraints<CX>>,
+    /// map from tvar ids to constraints
+    pub graph: constraint::Graph<constraint::Constraints<CX>>,
     /// obj types point to mutable property maps
     pub property_maps: crate::source_or_generated_id::ExactIdMap<properties::PropertiesMap>,
     /// indirection to support context opt

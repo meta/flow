@@ -3846,17 +3846,11 @@ pub fn resolve_component<'cx>(
                 },
                 None => None,
             };
-            if let Some(id) = tvar_id {
-                let fully_resolved = cx.inspect_constraints(id, |root_id, constraints| {
-                    if let type_::constraint::Constraints::FullyResolved(s) = constraints {
-                        Some((root_id, s.clone()))
-                    } else {
-                        None
-                    }
-                });
-                if let Some((root_id, s)) = fully_resolved {
-                    cx.add_post_component_tvar_forcing_state(root_id, s);
-                }
+            if let Some(id) = tvar_id
+                && let type_::constraint::Constraints::FullyResolved(s) = cx.find_constraints(id)
+            {
+                let s = s.clone();
+                cx.add_post_component_tvar_forcing_state(id, s);
             }
         }
         cx.force_post_component_tvars()?;

@@ -110,7 +110,6 @@ members = [
   "crates/flow_utils_concurrency",
   "crates/flow_utils_find",
   "crates/flow_utils_tty",
-  "crates/flow_utils_union_find",
   "crates/flow_watchman",
 ]
 resolver = "3"

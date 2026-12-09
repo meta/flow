@@ -95,12 +95,12 @@ pub fn process_type_request<'cx>(
     ) -> Result<ALoc, String> {
         match &**t {
             TypeInner::OpenT(tvar) => {
-                let root = cx.find_root_id(tvar.id() as i32);
-                if seen.contains(&root) {
+                let id = tvar.id() as i32;
+                if seen.contains(&id) {
                     Ok(def_loc_of_t(t))
                 } else {
-                    let t_prime = cx.resolve_tvar(root);
-                    seen.insert(root);
+                    let t_prime = cx.resolve_tvar(id);
+                    seen.insert(id);
                     loop_fn(cx, purpose, seen, &t_prime)
                 }
             }

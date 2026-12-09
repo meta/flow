@@ -1720,7 +1720,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
 }
 
 fn dump_tvar_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, id: i32) -> String {
-    use flow_utils_union_find::Node;
     use type_::constraint::Constraints;
 
     if tvars.contains(&id) {
@@ -1728,26 +1727,21 @@ fn dump_tvar_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, id: i32) -> S
     }
     tvars.insert(id);
 
-    match cx.find_tvar(id) {
-        Node::Goto { parent } => {
-            format!("{}, Goto {}", id, parent)
+    match cx.find_constraints(id) {
+        Constraints::Resolved(t) => {
+            format!(
+                "{}, Resolved {}",
+                id,
+                dump_t_(depth.saturating_sub(1), tvars, cx, t)
+            )
         }
-        Node::Root(root) => match &root.constraints {
-            Constraints::Resolved(t) => {
-                format!(
-                    "{}, Resolved {}",
-                    id,
-                    dump_t_(depth.saturating_sub(1), tvars, cx, t)
-                )
-            }
-            Constraints::FullyResolved(s) => {
-                let payload = match s.forced() {
-                    None => "unevaluated".to_string(),
-                    Some(t) => dump_t_(depth.saturating_sub(1), tvars, cx, &t),
-                };
-                format!("{}, FullyResolved {}", id, payload)
-            }
-        },
+        Constraints::FullyResolved(s) => {
+            let payload = match s.forced() {
+                None => "unevaluated".to_string(),
+                Some(t) => dump_t_(depth.saturating_sub(1), tvars, cx, &t),
+            };
+            format!("{}, FullyResolved {}", id, payload)
+        }
     }
 }
 

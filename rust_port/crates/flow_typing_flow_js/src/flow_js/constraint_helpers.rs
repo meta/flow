@@ -18,20 +18,18 @@ pub(super) fn flow_constraint_nodes<'cx>(
     id1: i32,
     id2: i32,
 ) -> Result<(), FlowJsException> {
-    let (_, constraints1) = cx.find_constraints(id1);
-    let (_, constraints2) = cx.find_constraints(id2);
-    let t2 = cx.resolve_constraints(&constraints2);
-    let t1 = cx.resolve_constraints(&constraints1);
+    let t2 = cx.resolve_tvar(id2);
+    let t1 = cx.resolve_tvar(id1);
     let t2_use = flow_use_op(env, unknown_use(), UseT::new(UseTInner::UseT(use_op, t2)));
     rec_flow(cx, env, trace, (&t1, &t2_use))
 }
 
 pub(super) fn flow_constraint_node_to_use<'cx>(
     cx: &mut Context<'cx>,
-    constraints: constraint::Constraints<Cx>,
+    id: i32,
     u: &UseT<Cx>,
 ) -> (Type, UseT<Cx>) {
-    (cx.resolve_constraints(&constraints), u.dupe())
+    (cx.resolve_tvar(id), u.dupe())
 }
 
 pub(super) fn flow_type_to_constraint_node<'cx>(
