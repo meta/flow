@@ -40,3 +40,14 @@ declare const spreadOfTwice: {...(AorB & AorB)};
 spreadOfTwice as {...AorB}; // ok
 declare const readOnlyOfTwice: Readonly<AorB & AorB>;
 readOnlyOfTwice as Readonly<AorB>; // ok
+// tsc accepts the TypeScript form of each of these.
+type IdAndA = {id?: string} & ({a?: void} | {a: string});
+declare const spreadOfNested: {...(IdAndA & {other?: number})};
+spreadOfNested.other as ?number; // ok
+declare const readOnlyOfNested: Readonly<IdAndA & {other?: number}>;
+readOnlyOfNested.other as ?number; // ok
+declare const ComponentOfNested: component(...(IdAndA & {other?: number}));
+ComponentOfNested as component(other: number); // ok
+type Mapped<T> = {[K in keyof T]: T[K]};
+declare const mappedOfNested: Mapped<IdAndA & {other?: number}>;
+mappedOfNested.other as ?number; // ok

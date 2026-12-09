@@ -3409,6 +3409,43 @@ fn resolve_with_env<'cx, A>(
                 .members_iter()
                 .map(|member| with_innermost_bound(generic_t, member.dupe()));
             let t_first = members.next().unwrap();
+            match resolve_tool {
+                // An intersection that is a member of an intersection being resolved: its members
+                // join that intersection.
+                object::Resolve::List0(types, join @ object::Join(_, object::JoinOp::And, _)) => {
+                    let types = Vec1::try_from_vec(members.chain(types.iter().duped()).collect())
+                        .expect("should be non-empty, as an intersection has two members");
+                    return recurse(
+                        cx,
+                        env,
+                        use_op,
+                        reason,
+                        object::ResolveTool::Resolve(object::Resolve::List0(types, join)),
+                        tool,
+                        t_first,
+                    );
+                }
+                object::Resolve::List(
+                    todo,
+                    done_rev,
+                    join @ object::Join(_, object::JoinOp::And, _),
+                ) => {
+                    return recurse(
+                        cx,
+                        env,
+                        use_op,
+                        reason,
+                        object::ResolveTool::Resolve(object::Resolve::List(
+                            members.chain(todo.iter().duped()).collect(),
+                            done_rev,
+                            join,
+                        )),
+                        tool,
+                        t_first,
+                    );
+                }
+                _ => {}
+            }
             let todo: Vec<Type> = members.collect();
             let resolve_tool_new = object::ResolveTool::Resolve(object::Resolve::List0(
                 Vec1::try_from_vec(todo).unwrap(),
