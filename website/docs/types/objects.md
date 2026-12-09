@@ -459,17 +459,17 @@ type WriteOnly = {writeonly [key: string]: number};
 
 ### Symbol indexers {#toc-symbol-indexers}
 
-An indexer keyed by `symbol` accepts any symbol. Writing `typeof id` as the indexer key limits it to `id`. Neither indexer requires a key to be present. In contrast, a [symbol-keyed property](#toc-symbol-keyed-properties) `{[id]: T}` is required:
+An indexer keyed by `symbol` accepts any symbol and does not require a key to be present. In contrast, a [symbol-keyed property](#toc-symbol-keyed-properties) `{[id]: T}` is required (make it optional with `{[id]?: T}` if it may be absent):
 
 ```js flow-check
 const id = Symbol('id');
 
 type Named = {[id]: number}; // a required property
-type Indexed = {[key: typeof id]: number}; // an indexer accepting only `id`
+type OptionalNamed = {[id]?: number}; // an optional property
 type Dictionary = {[key: symbol]: number}; // an indexer accepting any symbol
 
 const named: Named = {}; // Error! Missing property
-const indexed: Indexed = {}; // Works: indexers don't require keys
+const optionalNamed: OptionalNamed = {}; // Works
 const dict: Dictionary = {};
 dict[Symbol()] = 1; // Works
 dict[id] = 2; // Works
