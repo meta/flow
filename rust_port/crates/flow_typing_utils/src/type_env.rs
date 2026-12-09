@@ -1803,7 +1803,6 @@ fn possibly_refined_write_state_of_state<'cx>(
         val_id,
         refi,
     )?;
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &state.t);
     if let Some(ref locs) = state.actually_refined_refining_locs {
         if val_kind != ValKind::Internal {
             cx.add_refined_location(loc, locs.clone());
@@ -2804,7 +2803,6 @@ pub fn resolve_env_entry<'cx>(
                     );
                 }
             }
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
             let t_clone = t.dupe();
             let new_state: flow_lazy::Lazy<Cx, Type> =
                 flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {

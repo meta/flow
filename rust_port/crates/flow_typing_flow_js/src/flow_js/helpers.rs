@@ -2033,7 +2033,11 @@ pub(super) fn mk_instance_source<'cx>(
     let t = instances
         .union_opt(instance_reason.dupe())
         .unwrap_or_else(|| tvar_resolver::default_no_lowers(instance_reason));
-    Ok(flow_typing_tvar::mk_resolved(cx, instance_reason.dupe(), t))
+    Ok(tvar_resolver::mk_fully_resolved_of_type(
+        cx,
+        instance_reason.dupe(),
+        t,
+    ))
 }
 
 pub(super) fn mk_instance_raw<'cx>(
@@ -2241,13 +2245,21 @@ fn reposition_inner<'cx>(
                         let t_prime = t_prime?;
                         match cycle {
                             Some(tvar) => {
-                                cx.set_constraints(
-                                    open_tvar(&tvar).id() as i32,
-                                    Constraints::Resolved(t_prime),
-                                );
+                                let constraints =
+                                    if flow_js_utils::tvar_visitors::has_placeholders(cx, &t_prime)
+                                    {
+                                        Constraints::Resolved(t_prime)
+                                    } else {
+                                        Constraints::FullyResolved(ForcingState::of_non_lazy_t(
+                                            t_prime,
+                                        ))
+                                    };
+                                cx.set_constraints(open_tvar(&tvar).id() as i32, constraints);
                                 Ok(tvar)
                             }
-                            None => Ok(flow_typing_tvar::mk_resolved(cx, reason, t_prime)),
+                            None => Ok(tvar_resolver::mk_fully_resolved_of_type(
+                                cx, reason, t_prime,
+                            )),
                         }
                     }
                     Constraints::FullyResolved(s) => {
@@ -2341,7 +2353,6 @@ fn reposition_inner<'cx>(
                             );
                             return Err(err);
                         }
-                        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
                         let repositioned =
                             tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
                         flow_cache::eval::add_repos(

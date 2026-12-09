@@ -1887,20 +1887,6 @@ pub mod tvar_visitors {
         poly_keepalive: Vec<DefT>,
     }
 
-    fn props_once<'cx, V: TypeVisitor<Result<Seen, TvarVisitorResult>>>(
-        visitor: &mut V,
-        cx: &mut Context<'cx>,
-        pole: Polarity,
-        acc: Result<Seen, TvarVisitorResult>,
-        props_id: properties::Id,
-    ) -> Result<Seen, TvarVisitorResult> {
-        let mut seen = acc?;
-        if cx.is_property_map_fully_resolved(&props_id) || !seen.props.insert(props_id.dupe()) {
-            return Ok(seen);
-        }
-        props_default(visitor, cx, pole, Ok(seen), props_id)
-    }
-
     fn def_type_once<'cx, V: TypeVisitor<Result<Seen, TvarVisitorResult>>>(
         visitor: &mut V,
         cx: &mut Context<'cx>,
@@ -1922,6 +1908,12 @@ pub mod tvar_visitors {
     struct HasPlaceholdersVisitor {
         /// Whether only the placeholders for reached type parameters count.
         reached_only: bool,
+        /// Whether the walk encountered a `Constraints::Resolved` tvar (which may still be
+        /// under construction and therefore hide placeholders from maps that reach it).
+        visited_resolved_tvar: bool,
+        /// Whether the walk hit an already-seen property map (which may still be on the active
+        /// stack and therefore not yet proven placeholder-free).
+        reached_seen_props: bool,
     }
 
     impl HasPlaceholdersVisitor {
@@ -1933,12 +1925,13 @@ pub mod tvar_visitors {
             id: i32,
         ) -> Result<Seen, TvarVisitorResult> {
             let mut seen = acc?;
-            if !seen.tvars.insert(id) {
-                return Ok(seen);
-            }
             match cx.find_constraints(id) {
                 Constraints::FullyResolved(_) => Ok(seen),
                 Constraints::Resolved(t) => {
+                    self.visited_resolved_tvar = true;
+                    if !seen.tvars.insert(id) {
+                        return Ok(seen);
+                    }
                     let t = t.dupe();
                     self.type_(cx, pole, Ok(seen), &t)
                 }
@@ -1988,7 +1981,24 @@ pub mod tvar_visitors {
             acc: Result<Seen, TvarVisitorResult>,
             props_id: properties::Id,
         ) -> Result<Seen, TvarVisitorResult> {
-            props_once(self, cx, pole, acc, props_id)
+            let mut seen = acc?;
+            if cx.is_property_map_fully_resolved(&props_id) {
+                return Ok(seen);
+            }
+            if !seen.props.insert(props_id.dupe()) {
+                self.reached_seen_props = true;
+                return Ok(seen);
+            }
+            let prev_seen_props = std::mem::replace(&mut self.reached_seen_props, false);
+            let prev_resolved_tvar = std::mem::replace(&mut self.visited_resolved_tvar, false);
+            let res = props_default(self, cx, pole, Ok(seen), props_id.dupe());
+            let clean = !self.reached_seen_props && !self.visited_resolved_tvar;
+            self.reached_seen_props |= prev_seen_props;
+            self.visited_resolved_tvar |= prev_resolved_tvar;
+            if !self.reached_only && res.is_ok() && clean {
+                cx.mark_property_map_fully_resolved(props_id);
+            }
+            res
         }
 
         fn def_type<'cx>(
@@ -2006,12 +2016,29 @@ pub mod tvar_visitors {
         if type_util::is_atomic_leaf_type(t) {
             return false;
         }
+        if let TypeInner::OpenT(tvar) = t.deref()
+            && matches!(
+                cx.find_constraints(tvar.id() as i32),
+                Constraints::FullyResolved(_)
+            )
+        {
+            return false;
+        }
         let mut visitor = HasPlaceholdersVisitor {
             reached_only: false,
+            visited_resolved_tvar: false,
+            reached_seen_props: false,
         };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
-            _ => false,
+            Ok(seen) => {
+                if !visitor.visited_resolved_tvar {
+                    for props_id in seen.props {
+                        cx.mark_property_map_fully_resolved(props_id);
+                    }
+                }
+                false
+            }
         }
     }
 
@@ -2021,10 +2048,22 @@ pub mod tvar_visitors {
         if type_util::is_atomic_leaf_type(t) {
             return false;
         }
-        let mut visitor = HasPlaceholdersVisitor { reached_only: true };
+        if let TypeInner::OpenT(tvar) = t.deref()
+            && matches!(
+                cx.find_constraints(tvar.id() as i32),
+                Constraints::FullyResolved(_)
+            )
+        {
+            return false;
+        }
+        let mut visitor = HasPlaceholdersVisitor {
+            reached_only: true,
+            visited_resolved_tvar: false,
+            reached_seen_props: false,
+        };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
-            _ => false,
+            Ok(_) => false,
         }
     }
 }

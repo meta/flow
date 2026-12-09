@@ -1744,7 +1744,7 @@ pub mod kit {
         );
         match t.deref() {
             TypeInner::OpenT(tvar) => Type::new(TypeInner::OpenT(Tvar::new(reason, tvar.id()))),
-            _ => flow_typing_tvar::mk_resolved(cx, reason, t.dupe()),
+            _ => crate::tvar_resolver::mk_fully_resolved_of_type(cx, reason, t.dupe()),
         }
     }
 

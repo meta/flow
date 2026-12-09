@@ -255,15 +255,7 @@ fn in_sandbox_cx<'cx>(
     cx.run_and_rolled_back_cache(|cx| {
         let original_errors = cx.errors();
         cx.reset_errors(ErrorSet::empty());
-        let resolved = tvar_resolver::resolved_t_abortable(false, cx, t.dupe());
-        let resolved = match resolved {
-            None => {
-                cx.reset_errors(original_errors);
-                return Ok(None);
-            }
-            Some(t) => t,
-        };
-        match f(cx, resolved) {
+        match f(cx, t.dupe()) {
             Err(SandboxError::SpeculationSingleton)
             | Err(SandboxError::UnconstrainedTvar(_))
             | Err(SandboxError::DecompFuncParamOutOfBounds(_))
@@ -2074,12 +2066,9 @@ fn fully_resolve_final_result<'cx>(
                 flow_typing_debug::dump_t(Some(3), cx, &t),
             )]
         });
-        HintEvalResult::EncounteredPlaceholder(tvar_resolver::resolved_t_abortable(false, cx, t))
+        HintEvalResult::EncounteredPlaceholder(Some(t))
     } else {
-        match tvar_resolver::resolved_t_abortable(false, cx, t) {
-            None => HintEvalResult::DecompositionError,
-            Some(resolved) => HintEvalResult::HintAvailable(resolved, kind),
-        }
+        HintEvalResult::HintAvailable(t, kind)
     }
 }
 

@@ -2944,9 +2944,6 @@ fn __flow_impl<'cx>(
                     }),
                 ),
             )?;
-            if let UseT(_, t) = u.deref() {
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
-            }
         }
         (
             GenericT(deref!(GenericTData { reason, bound, .. })),

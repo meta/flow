@@ -282,13 +282,6 @@ fn flowed<'cx>(
     )))
 }
 
-/// Fully resolves `tvar` if it is an `OpenT`.
-fn resolve_result<'cx>(cx: &mut Context<'cx>, tvar: &Type) {
-    if matches!(tvar.deref(), TypeInner::OpenT(_)) {
-        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tvar);
-    }
-}
-
 /// `reverse_obj_spread` of `l`, with the result of each step resolved.
 fn reverse_spread<'cx>(
     cx: &mut Context<'cx>,
@@ -9377,10 +9370,7 @@ fn solve_targs_in_snapshot<'cx>(
             .map(|tparam| solution[&tparam.name].generalized.dupe())
             .collect();
         let failed = run_keeping_clean_flows(cx, env, preserve, |cx| {
-            let tout = check_instantiation(cx, env, check, &solution)?;
-            if let Some(tout) = tout {
-                resolve_result(cx, &tout);
-            }
+            check_instantiation(cx, env, check, &solution)?;
             Ok(!errors.ptr_eq(&cx.errors()))
         });
         cx.reset_errors(errors);

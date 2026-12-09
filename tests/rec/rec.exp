@@ -511,7 +511,7 @@ Error -------------------------------------------------------- trivially_recursi
 
 `match` hasn't checked all possible cases of the input type. To fix, add the missing patterns:
 - `null` to match `null` [1]
-- `_` to match `any` [2] [match-not-exhaustive]
+- `_` to match `any` [1] [match-not-exhaustive]
 
    trivially_recursive_with_typeapps_concretization.js:19:13
    19|   const r = match (m) { 1 => 1 }; // error: `null` is not checked
@@ -521,9 +521,6 @@ References:
    trivially_recursive_with_typeapps_concretization.js:18:31
    18| function f<T extends {}>(m: W<Bad<T>>) {
                                      ^^^^^^ [1]
-   trivially_recursive_with_typeapps_concretization.js:16:15
-   16| type Bad<X> = X['missing'] | null;
-                     ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------- trivially_recursive_with_union_intersections.js:1:12

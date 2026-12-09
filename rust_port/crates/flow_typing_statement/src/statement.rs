@@ -1427,7 +1427,7 @@ fn identifier_<'a>(
             ),
             _ => {
                 let reason = mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), loc.dupe());
-                flow_typing_tvar::mk_resolved(cx, reason, t)
+                tvar_resolver::mk_fully_resolved_of_type(cx, reason, t)
             }
         })
     };
@@ -6064,8 +6064,6 @@ fn object_<'a>(
                     let t = collector
                         .union_opt(reason.dupe())
                         .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason));
-                    let t =
-                        tvar_resolver::resolved_t(tvar_resolver::default_no_lowers, true, cx, t);
                     let acc = acc.add_proto(t);
                     prop_asts.push(Property::NormalProperty(NormalProperty::Init {
                         loc: prop_loc.dupe(),
@@ -6523,26 +6521,6 @@ fn expression_inner<'a>(
             res
         }
     };
-    // We need to fully resolve all types attached to AST,
-    // because the post inference pass might inspect them.
-    let (_, t) = res.loc();
-    let t = t.dupe();
-    match &*res {
-        expression::ExpressionInner::OptionalCall { inner, .. } => {
-            let (_, extra_t) = &inner.filtered_out;
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, extra_t);
-        }
-        expression::ExpressionInner::OptionalMember { inner, .. } => {
-            let (_, extra_t) = &inner.filtered_out;
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, extra_t);
-        }
-        expression::ExpressionInner::Yield { inner, .. } => {
-            let (_, extra_t) = &inner.result_out;
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, extra_t);
-        }
-        _ => {}
-    }
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
     if let (Some(threshold), Some(start_time)) = (threshold, start_time) {
         let run_time = start_time.elapsed().as_secs_f64();
         if run_time > threshold {
@@ -6866,7 +6844,6 @@ fn expression_<'a>(
                 lower: Box::new(mk_expression_reference(&inner.expression)),
                 upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t)),
             });
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
             flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
                 cx, use_op, &infer_t, &t,
             ))?;
@@ -6893,7 +6870,6 @@ fn expression_<'a>(
                 lower: Box::new(mk_expression_reference(&inner.expression)),
                 upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t)),
             });
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
             flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
                 cx, use_op, &infer_t, &t,
             ))?;
@@ -6949,7 +6925,6 @@ fn expression_<'a>(
                     lower: Box::new(mk_expression_reference(&inner.expression)),
                     upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t_annot)),
                 });
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &infer_t);
                 flow_js_utils::flow_js_result_to_job_error(
                     type_operation_utils::perform_type_cast(cx, use_op, &infer_t, &t_annot),
                 )?;
@@ -8657,15 +8632,12 @@ pub fn optional_chain<'a>(
     let e: &ExpressionInner<ALoc, ALoc> = expr.deref();
     let ex = expr;
 
-    let normalize_voided_out = |cx: &mut Context<'a>, t: Type| -> Result<Vec<Type>, JobError> {
-        let ts = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(&t), &t),
-        )?;
-        for t in &ts {
-            tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
-        }
-        Ok(ts)
-    };
+    let normalize_voided_out =
+        |cx: &mut Context<'a>, t: Type| -> Result<Vec<Type>, JobError> {
+            flow_js_utils::flow_js_result_to_job_error(
+                FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(&t), &t),
+            )
+        };
 
     let factor_out_optional = |cx: &mut Context<'a>,
                                e: &ExpressionInner<ALoc, ALoc>|
@@ -9519,13 +9491,9 @@ pub fn optional_chain<'a>(
         let voided_out_ts: Vec<Type> = voided_out_collector.collect_to_vec();
         let voided_out = {
             let t = union_of_ts(reason.dupe(), voided_out_ts, None);
-            let ts = flow_js_utils::flow_js_result_to_job_error(
+            flow_js_utils::flow_js_result_to_job_error(
                 FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(&t), &t),
-            )?;
-            for t in &ts {
-                tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, t);
-            }
-            ts
+            )?
         };
         let lhs_t = join_optional_branches(&voided_out, &mem_t);
         Ok((
@@ -12729,7 +12697,6 @@ fn jsx<'a>(
     };
     let (t, typed_opening, typed_children, typed_closing) =
         jsx_title(cx, &e.opening_element, children, closing_element, locs)?;
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
     Ok((
         t,
         ast::jsx::Element {
@@ -12842,7 +12809,6 @@ fn jsx_fragment<'a>(
         props,
         unresolved_params,
     )?;
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &t);
     Ok((
         t,
         ast::jsx::Fragment {
@@ -14559,8 +14525,6 @@ fn static_method_call_object<'a>(
             let proto = collector
                 .union_opt(proto_reason.dupe())
                 .unwrap_or_else(|| tvar_resolver::default_no_lowers(&proto_reason));
-            let proto =
-                tvar_resolver::resolved_t(tvar_resolver::default_no_lowers, true, cx, proto);
             let t = obj_type::mk_with_proto(
                 cx,
                 reason.dupe(),
@@ -15635,12 +15599,6 @@ pub fn mk_class_sig<'a>(
                                             flow_js_utils::type_or_type_desc_for_error(&t_c),
                                         ),
                                     });
-                                    tvar_resolver::resolve(
-                                        cx,
-                                        tvar_resolver::default_no_lowers,
-                                        true,
-                                        &infer_t,
-                                    );
                                     flow_js_utils::flow_js_result_to_job_error(
                                         type_operation_utils::perform_type_cast(
                                             cx, use_op, &infer_t, &t_c,
@@ -15731,12 +15689,6 @@ pub fn mk_class_sig<'a>(
                                                 ),
                                             ),
                                         });
-                                        tvar_resolver::resolve(
-                                            cx,
-                                            tvar_resolver::default_no_lowers,
-                                            true,
-                                            &infer_t,
-                                        );
                                         flow_js_utils::flow_js_result_to_job_error(
                                             type_operation_utils::perform_type_cast(
                                                 cx, use_op, &infer_t, &t_annot,

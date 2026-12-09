@@ -1324,7 +1324,11 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
         let t = tout
             .union_opt(reason.dupe())
             .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
-        Ok(flow_typing_tvar::mk_resolved(cx, reason.dupe(), t))
+        Ok(crate::tvar_resolver::mk_fully_resolved_of_type(
+            cx,
+            reason.dupe(),
+            t,
+        ))
     } else {
         let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         let t = singleton_concrete_type_for_inspection(cx, env, reason, &result)?;

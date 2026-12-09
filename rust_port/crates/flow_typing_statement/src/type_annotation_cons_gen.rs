@@ -126,12 +126,7 @@ pub fn obj_test_proto<'a>(cx: &mut Context<'a>, reason: Reason, t: Type) -> Type
         let t = collector
             .union_opt(reason_inner.dupe())
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner));
-        Ok(tvar_resolver::resolved_t(
-            tvar_resolver::default_no_lowers,
-            true,
-            cx,
-            t,
-        ))
+        Ok(t)
     };
     map_on_resolved_type(cx, reason, t, f)
 }
@@ -304,12 +299,7 @@ pub fn mk_instance<'a>(
                         concrete,
                     ),
                 )?;
-                Ok(tvar_resolver::resolved_t(
-                    tvar_resolver::default_no_lowers,
-                    true,
-                    cx,
-                    t,
-                ))
+                Ok(t)
             }
         }
     };

@@ -1731,9 +1731,9 @@ References:
    union_member_disagrees_with_arguments.js:21:30
    21| declare const booleans: Task<boolean>;
                                     ^^^^^^^ [3]
-   union_member_disagrees_with_arguments.js:14:16
+   union_member_disagrees_with_arguments.js:14:21
    14|   then<R1 = T, R2 = empty>(
-                      ^^ [4]
+                           ^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------- union_member_partial_reversal.js:12:1

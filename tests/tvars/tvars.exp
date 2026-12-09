@@ -32,5 +32,23 @@ References:
             ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
+Error -------------------------------------------------------------------------------- reposition_resolved_eval.js:31:13
 
-Found 2 errors
+Cannot call `makeValCond` because `T` [1] is underconstrained by call of `makeValCond` [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   reposition_resolved_eval.js:31:13
+   31|     wrapArr(makeValCond()),
+                   ^^^^^^^^^^^
+
+References:
+   reposition_resolved_eval.js:5:30
+    5| declare function makeValCond<T>(): {
+                                    ^ [1]
+   reposition_resolved_eval.js:31:13
+   31|     wrapArr(makeValCond()),
+                   ^^^^^^^^^^^^^ [2]
+
+
+
+Found 3 errors

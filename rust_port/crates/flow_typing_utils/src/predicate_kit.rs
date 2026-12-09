@@ -3946,19 +3946,7 @@ fn run_predicate_track_changes_with_env<'cx>(
             predicate_no_concretization(cx, env, trace, rc, l, &p_clone, &rhs_concretizations)
         },
     ))?;
-    let collected: Vec<Type> = result_collector
-        .collector
-        .collect()
-        .into_iter()
-        .map(|t| {
-            flow_typing_flow_js::tvar_resolver::resolved_t(
-                flow_typing_flow_js::tvar_resolver::default_no_lowers,
-                true,
-                cx,
-                t,
-            )
-        })
-        .collect();
+    let collected: Vec<Type> = result_collector.collector.collect().into_iter().collect();
     let result_t = type_util::union_of_ts(result_reason, collected, None);
     if *changed.borrow() {
         Ok(PredicateResult::TypeChanged(result_t))

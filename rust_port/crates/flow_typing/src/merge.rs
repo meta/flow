@@ -82,7 +82,6 @@ use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js::check_polarity;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
-use flow_typing_flow_js::tvar_resolver;
 use flow_typing_statement::exists_marker;
 use flow_typing_statement::module_info_analyzer;
 use flow_typing_statement::react_rules;
@@ -1190,15 +1189,9 @@ fn detect_unnecessary_optional_chains<'cx>(cx: &mut Context<'cx>) {
 
 fn detect_unused_promises<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
     for (loc, t, async_) in cx.maybe_unused_promises().iter() {
-        let t = tvar_resolver::resolved_t(
-            |r| any_t::make(AnySource::Untyped, r.dupe()),
-            false,
-            cx,
-            t.dupe(),
-        );
         let reason = flow_common::reason::mk_reason(None, loc.dupe());
         let concrete_types = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_unused_promise_check(cx, &reason, &t),
+            FlowJs::possible_concrete_types_for_unused_promise_check(cx, &reason, t),
         )?;
         if concrete_types.iter().any(|t| {
             if let TypeInner::DefT(_, def_t) = t.deref()
@@ -1539,14 +1532,6 @@ fn check_multiplatform_conformance<'cx>(
                         self_module_type.module_reason.dupe(),
                         Some(&self_module_type),
                     );
-                    // We need to fully resolve the type to prevent tvar widening.
-                    tvar_resolver::resolve(
-                        cx,
-                        tvar_resolver::default_no_lowers,
-                        true,
-                        &interface_t,
-                    );
-                    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, &self_t);
                     let use_op = UseOp::op(RootUseOp::ConformToCommonInterface(Box::new(
                         ConformToCommonInterfaceData {
                             self_sig_loc,
