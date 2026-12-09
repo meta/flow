@@ -4,5 +4,6 @@ libs/defs.d.ts
 [options]
 all=true
 builtin_lib=core-only
+experimental.ban_literal_dictionary_keys=false
 experimental.tslib_syntax=true
 pattern_matching=true

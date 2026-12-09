@@ -1,2 +1,3 @@
 [options]
 all=true
+experimental.ban_literal_dictionary_keys=false

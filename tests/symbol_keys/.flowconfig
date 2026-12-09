@@ -1,6 +1,7 @@
 [options]
 all=true
 builtin_lib=core-only
+experimental.ban_literal_dictionary_keys=false
 experimental.ts_syntax=true
 module.file_ext=.js
 module.file_ext=.d.ts

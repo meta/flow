@@ -1,4 +1,4 @@
-// Default (`experimental.ban_literal_dictionary_keys` off): literal dictionary keys are allowed.
+// Explicit opt-out (`experimental.ban_literal_dictionary_keys=false`): literal dictionary keys are allowed.
 type Single = {[key: 'a']: number}; // ok
 type Union = {[key: 'a' | 'b']: number}; // ok
 interface I {
