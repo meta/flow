@@ -3209,35 +3209,6 @@ fn resolve<'cx>(
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
     };
 
-    fn has_array_or_object_without_hint(expr: &ast::expression::Expression<ALoc, ALoc>) -> bool {
-        match expr.deref() {
-            ast::expression::ExpressionInner::Array { .. }
-            | ast::expression::ExpressionInner::Object { .. } => true,
-            ast::expression::ExpressionInner::Conditional { inner, .. } => {
-                let ast::expression::Conditional {
-                    consequent,
-                    alternate,
-                    ..
-                } = inner.as_ref();
-                has_array_or_object_without_hint(consequent)
-                    || has_array_or_object_without_hint(alternate)
-            }
-            _ => false,
-        }
-    }
-    let add_array_or_object_literal_declaration_tracking = match def {
-        Def::Binding(deref!(Binding::Root(Root::ObjectValue(_)))) => true,
-        Def::Binding(deref!(Binding::Root(Root::EmptyArray(_)))) => true,
-        Def::Binding(
-            deref!(Binding::Root(Root::Value(deref!(name_def_types::Value {
-                hints: _,
-                expr,
-                decl_kind: Some(_),
-                as_const: _,
-            })))),
-        ) if has_array_or_object_without_hint(expr) => true,
-        _ => false,
-    };
     flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
         vec![format!(
             "Setting variable at {} to {}",
@@ -3245,13 +3216,7 @@ fn resolve<'cx>(
             flow_typing_debug::dump_t(None, cx, &t),
         )]
     });
-    type_env::resolve_env_entry(
-        cx,
-        t,
-        def_kind,
-        add_array_or_object_literal_declaration_tracking,
-        id_loc,
-    );
+    type_env::resolve_env_entry(cx, t, def_kind, id_loc);
     Ok(())
 }
 
@@ -3743,7 +3708,6 @@ pub fn resolve_component<'cx>(
                 cx,
                 any_t::at(AnySource::AnyError(None), loc.dupe()),
                 kind,
-                false,
                 loc,
             );
         }

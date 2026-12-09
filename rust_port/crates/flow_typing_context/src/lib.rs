@@ -521,10 +521,6 @@ pub struct ComponentT {
     // eventually not use unresolved tvars to represent unannotated parameters. We use an ALocFuzzyMap
     // because we may compare keyed and concrete locations
     missing_local_annot_lower_bounds: ALocFuzzyMap<Vec<Type>>,
-    // Used to power an autofix that takes the upper bounds of array & object literal declarations,
-    // and turn them into annotations.
-    array_or_object_literal_declaration_upper_bounds: IntHashMap<i32, (ALoc, Vec<Type>)>,
-    array_or_object_literal_declaration_reposition_tracking: IntHashMap<i32, i32>,
     // Used to power a code action to automatically insert appropriate render type.
     // It is key-ed by the body_loc of components.
     inferred_component_return: ALocFuzzyMap<Vec1<Type>>,
@@ -1148,8 +1144,6 @@ fn make_ccx() -> ComponentT {
         env_value_cache: IntHashMap::default(),
         env_type_cache: IntHashMap::default(),
         missing_local_annot_lower_bounds: BTreeMap::new(),
-        array_or_object_literal_declaration_upper_bounds: IntHashMap::default(),
-        array_or_object_literal_declaration_reposition_tracking: IntHashMap::default(),
         inferred_component_return: BTreeMap::new(),
         errors: ErrorSet::empty(),
         error_suppressions: ErrorSuppressions::empty(),
@@ -2236,14 +2230,6 @@ impl<'a> Context<'a> {
         &self.ccx().missing_local_annot_lower_bounds
     }
 
-    pub fn array_or_object_literal_declaration_upper_bounds(&self) -> Vec<(ALoc, Vec<Type>)> {
-        self.ccx()
-            .array_or_object_literal_declaration_upper_bounds
-            .values()
-            .cloned()
-            .collect()
-    }
-
     pub fn inferred_component_return(&self) -> &ALocFuzzyMap<Vec1<Type>> {
         &self.ccx().inferred_component_return
     }
@@ -2587,42 +2573,6 @@ impl<'a> Context<'a> {
             .entry(ALocFuzzy(loc))
             .or_insert_with(Vec::new)
             .push(t);
-    }
-
-    pub fn add_array_or_object_literal_declaration_tracking(&mut self, tvar_id: i32, loc: ALoc) {
-        self.ccx_mut()
-            .array_or_object_literal_declaration_upper_bounds
-            .insert(tvar_id, (loc, Vec::new()));
-    }
-
-    pub fn report_array_or_object_literal_declaration_reposition(
-        &mut self,
-        repositioned_tvar_id: i32,
-        tvar_id: i32,
-    ) {
-        let ccx = self.ccx_mut();
-        if ccx
-            .array_or_object_literal_declaration_upper_bounds
-            .contains_key(&tvar_id)
-        {
-            ccx.array_or_object_literal_declaration_reposition_tracking
-                .insert(repositioned_tvar_id, tvar_id);
-        }
-    }
-
-    pub fn add_array_or_object_literal_declaration_upper_bound(&mut self, tvar_id: i32, t: Type) {
-        let ccx = self.ccx_mut();
-        let tvar_id = ccx
-            .array_or_object_literal_declaration_reposition_tracking
-            .get(&tvar_id)
-            .copied()
-            .unwrap_or(tvar_id);
-        if let Some((_, bounds)) = ccx
-            .array_or_object_literal_declaration_upper_bounds
-            .get_mut(&tvar_id)
-        {
-            bounds.push(t);
-        }
     }
 
     pub fn add_inferred_component_return(&mut self, loc: ALoc, t: Type) {

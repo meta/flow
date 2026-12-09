@@ -73,7 +73,6 @@ use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetPropertyData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SwitchRefinementCheckData;
-use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeArgCompatibilityData;
 use flow_typing_type::type_::TypeGuardIncompatibilityData;
@@ -2311,12 +2310,6 @@ fn reposition_inner<'cx>(
                                 cx, reason, t_prime,
                             )),
                         };
-                        if let TypeInner::OpenT(repositioned_tvar) = t.deref() {
-                            cx.report_array_or_object_literal_declaration_reposition(
-                                repositioned_tvar.id() as i32,
-                                id,
-                            );
-                        }
                         Ok(t)
                     }
                 }
@@ -2401,30 +2394,6 @@ fn reposition_inner<'cx>(
                 })?;
                 Ok(Type::new(TypeInner::UnionT(r, rep)))
             }
-            TypeInner::AnnotT(r, inner_t, use_desc) => Ok(Type::new(TypeInner::AnnotT(
-                mod_reason(r.dupe()),
-                inner_t.dupe(),
-                *use_desc,
-            ))),
-            TypeInner::TypeAppT(
-                deref!(TypeAppTData {
-                    reason,
-                    use_op,
-                    type_,
-                    targs,
-                    from_value,
-                    use_desc,
-                    strictness_kind,
-                }),
-            ) => Ok(Type::new(TypeInner::TypeAppT(Box::new(TypeAppTData {
-                reason: mod_reason(reason.dupe()),
-                use_op: use_op.dupe(),
-                type_: type_.dupe(),
-                targs: targs.dupe(),
-                from_value: *from_value,
-                use_desc: *use_desc,
-                strictness_kind: *strictness_kind,
-            })))),
             TypeInner::NominalT {
                 reason: r,
                 nominal_type,

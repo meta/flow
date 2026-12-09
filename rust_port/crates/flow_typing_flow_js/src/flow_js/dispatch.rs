@@ -1032,10 +1032,6 @@ fn __flow_impl<'cx>(
         // * process X ~> Y *
         // ******************
         (OpenT(tvar1), UseT(use_op, t_upper)) if let OpenT(tvar2) = t_upper.deref() => {
-            cx.add_array_or_object_literal_declaration_upper_bound(
-                tvar1.id() as i32,
-                t_upper.dupe(),
-            );
             flow_constraint_nodes(
                 cx,
                 env,
@@ -1065,12 +1061,6 @@ fn __flow_impl<'cx>(
                 }
                 _ => false,
             } {
-                match u.deref() {
-                    UseT(_, t2) => {
-                        cx.add_array_or_object_literal_declaration_upper_bound(tvar_id, t2.dupe());
-                    }
-                    _ => {}
-                }
                 let u = if tvar.implicit_type_param().is_some() {
                     type_util::mod_use_op_of_use_t(
                         |op| UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, op.dupe()),

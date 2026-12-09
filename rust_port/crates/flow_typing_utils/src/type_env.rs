@@ -2748,13 +2748,7 @@ pub fn make_env_entries_under_resolution<'cx>(cx: &mut Context<'cx>, entries: En
 
 // Resolve `t` with the entry in the loc_env's map. This allows it to be looked up for Write
 // entries reported by the name_resolver as well as providers for the provider analysis
-pub fn resolve_env_entry<'cx>(
-    cx: &mut Context<'cx>,
-    t: Type,
-    kind: DefLocType,
-    add_array_or_object_literal_declaration_tracking: bool,
-    loc: ALoc,
-) {
+pub fn resolve_env_entry<'cx>(cx: &mut Context<'cx>, t: Type, kind: DefLocType, loc: ALoc) {
     use std::ops::Deref;
 
     use flow_typing_errors::error_message::ErrorMessage;
@@ -2793,16 +2787,7 @@ pub fn resolve_env_entry<'cx>(
                 ))),
             );
         }
-        (_, Some(type_entry)) => {
-            let existing_t = type_entry.t;
-            if add_array_or_object_literal_declaration_tracking {
-                if let TypeInner::OpenT(tvar) = existing_t.deref() {
-                    cx.add_array_or_object_literal_declaration_tracking(
-                        tvar.id() as i32,
-                        loc.dupe(),
-                    );
-                }
-            }
+        (_, Some(_)) => {
             let t_clone = t.dupe();
             let new_state: flow_lazy::Lazy<Cx, Type> =
                 flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
@@ -2888,7 +2873,7 @@ pub fn set_var<'cx>(
 }
 
 pub fn bind_function_param<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::FunctionParamLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::FunctionParamLoc, loc)
 }
 
 /// Writes the labeled function type parameter at `loc`, of type `t`, where `tparams` are in
@@ -2899,13 +2884,7 @@ pub fn bind_function_type_param<'cx>(
     loc: ALoc,
     tparams: &FlowOrdMap<SubstName, Type>,
 ) {
-    resolve_env_entry(
-        cx,
-        t.dupe(),
-        DefLocType::FunctionParamLoc,
-        false,
-        loc.dupe(),
-    );
+    resolve_env_entry(cx, t.dupe(), DefLocType::FunctionParamLoc, loc.dupe());
     record_param_type_view(cx, DefLocType::FunctionParamLoc, loc, t, tparams);
 }
 
@@ -2954,28 +2933,28 @@ pub fn param_type_view<'cx>(
 
 pub fn bind_function_this<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
     if matches!(cx.typing_mode(), TypingMode::CheckingMode) {
-        resolve_env_entry(cx, t, DefLocType::FunctionThisLoc, false, loc)
+        resolve_env_entry(cx, t, DefLocType::FunctionThisLoc, loc)
     }
 }
 
 pub fn bind_class_instance_this<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::ClassInstanceThisLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::ClassInstanceThisLoc, loc)
 }
 
 pub fn bind_class_static_this<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::ClassStaticThisLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::ClassStaticThisLoc, loc)
 }
 
 pub fn bind_class_instance_super<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::ClassInstanceSuperLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::ClassInstanceSuperLoc, loc)
 }
 
 pub fn bind_class_static_super<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::ClassStaticSuperLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::ClassStaticSuperLoc, loc)
 }
 
 pub fn bind_class_self_type<'cx>(cx: &mut Context<'cx>, t: Type, loc: ALoc) {
-    resolve_env_entry(cx, t, DefLocType::ClassSelfLoc, false, loc)
+    resolve_env_entry(cx, t, DefLocType::ClassSelfLoc, loc)
 }
 
 pub fn init_var<'cx>(
