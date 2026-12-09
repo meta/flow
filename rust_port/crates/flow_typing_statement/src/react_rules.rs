@@ -130,10 +130,8 @@ pub fn check_ref_use<'a>(
                 vec![]
             }
             TypeInner::OpenT(tvar) => seen.with_added(tvar.id(), |seen| {
-                flow_js_utils::possible_types(cx, tvar.id() as i32)
-                    .iter()
-                    .flat_map(|t| recur_id(cx, rrid, in_hook, usage, kind, seen, t))
-                    .collect()
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                recur_id(cx, rrid, in_hook, usage, kind, seen, &t)
             }),
             TypeInner::UnionT(_, rep) => rep
                 .members_iter()
@@ -306,10 +304,8 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
             }
             TypeInner::OpenT(tvar) if seen.contains(&tvar.id()) => HookResult::AnyCallee,
             TypeInner::OpenT(tvar) => seen.with_added(tvar.id(), |seen| {
-                flow_js_utils::possible_types(cx, tvar.id() as i32)
-                    .iter()
-                    .map(|t| recur_id(cx, seen, t))
-                    .fold(HookResult::AnyCallee, merge)
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                recur_id(cx, seen, &t)
             }),
             TypeInner::UnionT(_, rep) => {
                 rep.members_iter().fold(HookResult::AnyCallee, |acc, t| {
@@ -840,8 +836,8 @@ fn is_initializing(ev_cx: &EffectVisitorContext, cx: &mut Context<'_>, loc: &ALo
         match t.deref() {
             TypeInner::OpenT(tvar) if seen.contains(&tvar.id()) => false,
             TypeInner::OpenT(tvar) => seen.with_added(tvar.id(), |seen| {
-                let possible = flow_js_utils::possible_types(cx, tvar.id() as i32);
-                !possible.is_empty() && possible.iter().all(|t| is_nullish(cx, seen, t))
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                is_nullish(cx, seen, &t)
             }),
             TypeInner::UnionT(_, rep) => rep.members_iter().all(|t| is_nullish(cx, seen, t)),
             TypeInner::DefT(_, def_t)

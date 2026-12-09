@@ -8092,10 +8092,7 @@ fn expression_<'a>(
                             // unions fold eagerly, matching TypeScript.
                             let types = expressions
                                 .iter()
-                                .map(|e| {
-                                    let t = e.loc().1.dupe();
-                                    cx.find_resolved(&t).unwrap_or(t)
-                                })
+                                .map(|e| cx.find_resolved(&e.loc().1))
                                 .collect();
                             template_literal_type::resolve_for_value(
                                 quasis,

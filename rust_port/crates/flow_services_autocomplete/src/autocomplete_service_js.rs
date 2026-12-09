@@ -59,7 +59,6 @@ use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::ModuleType;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_util;
 use flow_typing_utils::type_env;
@@ -799,11 +798,8 @@ fn expected_concrete_type_of_t(cx: &mut Context, lb_type: &Type) -> Type {
                     None
                 } else {
                     seen.insert(id);
-                    let use_ = match cx.find_graph(id as i32) {
-                        Constraints::Resolved(t) => Some(t),
-                        Constraints::FullyResolved(s) => Some(cx.force_fully_resolved_tvar(&s)),
-                    };
-                    use_.and_then(|t| unwrap(cx, seen, &t))
+                    let resolved = cx.resolve_tvar(id as i32);
+                    unwrap(cx, seen, &resolved)
                 }
             }
             _ => Some(t.dupe()),

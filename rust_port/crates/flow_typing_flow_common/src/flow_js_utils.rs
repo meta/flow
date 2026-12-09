@@ -30,7 +30,6 @@ use flow_parser::loc_sig::LocSig;
 use flow_parser_utils::signature_utils;
 use flow_typing_context::Context;
 use flow_typing_context::ContextId;
-use flow_typing_context::Cx;
 use flow_typing_errors::error_message::EArithmeticOperandData;
 use flow_typing_errors::error_message::EBuiltinModuleLookupFailedData;
 use flow_typing_errors::error_message::EBuiltinNameLookupFailedData;
@@ -107,34 +106,11 @@ use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
-use flow_typing_type::type_::union_rep;
-use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
 use flow_utils_concurrency::job_error::JobError;
 use vec1::Vec1;
-
-// For any constraints, return a list of def types that form either the lower
-// bounds of the solution, or a singleton containing the solution itself.
-pub fn types_of<'cx>(cx: &mut Context<'cx>, constraints: &Constraints<Cx>) -> Vec<Type> {
-    match constraints {
-        Constraints::Resolved(t) => vec![t.dupe()],
-        Constraints::FullyResolved(s) => vec![cx.force_fully_resolved_tvar(s)],
-    }
-}
-
-pub fn uses_of<'cx>(cx: &mut Context<'cx>, constraints: &Constraints<Cx>) -> Vec<UseT<Cx>> {
-    match constraints {
-        Constraints::Resolved(t) => vec![UseT::new(UseTInner::UseT(unknown_use(), t.dupe()))],
-        Constraints::FullyResolved(s) => {
-            vec![UseT::new(UseTInner::UseT(
-                unknown_use(),
-                cx.force_fully_resolved_tvar(s),
-            ))]
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolymorphicClassKind {
@@ -146,14 +122,9 @@ pub enum PolymorphicClassKind {
 pub fn polymorphic_class_kind<'cx>(cx: &mut Context<'cx>, t: &Type) -> PolymorphicClassKind {
     fn resolve<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
         match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                match cx.find_constraints(node.id()).1 {
-                    Constraints::Resolved(t) => resolve(cx, &t),
-                    Constraints::FullyResolved(s) => {
-                        let forced = cx.force_fully_resolved_tvar(&s);
-                        resolve(cx, &forced)
-                    }
-                }
+            TypeInner::OpenT(tvar) => {
+                let resolved = cx.resolve_tvar(tvar.id() as i32);
+                resolve(cx, &resolved)
             }
             TypeInner::AnnotT(_, inner_t, _) => resolve(cx, inner_t),
             _ => t.dupe(),
@@ -182,31 +153,12 @@ pub fn polymorphic_class_kind<'cx>(cx: &mut Context<'cx>, t: &Type) -> Polymorph
     }
 }
 
-// These possible_* functions would ideally be in constraint.rs, but since they use
-// Context and Context depends on Constraint we need to extract these functions
-// to a separate module in order to avoid a circular dependency
-//
-// Def types that describe the solution of a type variable.
-pub fn possible_types<'cx>(cx: &mut Context<'cx>, id: i32) -> Vec<Type> {
-    let (_, constraints) = cx.find_constraints(id);
-    types_of(cx, &constraints)
-}
-
-pub fn possible_types_of_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Vec<Type> {
-    match type_util::constraint_node_id(t) {
-        Some(node) => possible_types(cx, node.id()),
-        None => Vec::new(),
-    }
-}
-
 /// Resolves [body], the body of a type alias, to the type it stands for, through the aliases it
 /// only names, as `B` is named in `type A = B`. Returns that type, and the location of the
 /// declaration at the end of the chain: the last alias, or the opaque type (a `@flowCustomError`
 /// alias is one too), class, interface or enum it names.
 pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Type, Option<ALoc>) {
-    let Some(t) = cx.find_resolved(body) else {
-        return (body.dupe(), None);
-    };
+    let t = cx.find_resolved(body);
     let loc = match t.deref() {
         TypeInner::NominalT { .. } => Some(reason_of_t(&t).def_loc().dupe()),
         _ if let Some(VirtualReasonDesc::RTypeAlias(deref!((_, Some(name_loc), _)))) =
@@ -225,11 +177,6 @@ pub fn unaliased_type_alias_body<'cx>(cx: &mut Context<'cx>, body: &Type) -> (Ty
         _ => None,
     };
     (t, loc)
-}
-
-pub fn possible_uses<'cx>(cx: &mut Context<'cx>, id: i32) -> Vec<UseT<Cx>> {
-    let (_, constraints) = cx.find_constraints(id);
-    uses_of(cx, &constraints)
 }
 
 // Does [t] carry an [abstract] bit? Any-abstract over both connectives: a
@@ -1421,23 +1368,18 @@ pub fn collect_lowers<'cx>(
 ) {
     let mut work_list = VecDeque::from(ts);
     while let Some(t) = work_list.pop_front() {
-        match type_util::constraint_node_id(&t) {
-            Some(node) => {
-                let id = node.id();
+        match t.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
                 if seen.contains(&id) {
                     // already unwrapped, continue
                     continue;
                 } else {
                     seen.insert(id);
-                    let new_types = possible_types(cx, id);
-                    for t in new_types.into_iter().rev() {
-                        work_list.push_front(t);
-                    }
+                    work_list.push_front(cx.resolve_tvar(id));
                 }
             }
-            None if let TypeInner::DefT(_, def_t) = t.deref()
-                && filter_empty =>
-            {
+            TypeInner::DefT(_, def_t) if filter_empty => {
                 if matches!(def_t.deref(), DefTInner::EmptyT) {
                     continue;
                 } else {
@@ -1451,31 +1393,32 @@ pub fn collect_lowers<'cx>(
     }
 }
 
-pub fn merge_tvar_opt<'cx>(
-    cx: &mut Context<'cx>,
-    filter_empty: bool,
-    union_kind: UnionKind,
-    reason: &Reason,
-    id: i32,
-) -> Option<Type> {
-    let mut seen = BTreeSet::new();
-    seen.insert(id);
-    let mut lowers = Vec::new();
-    let types = possible_types(cx, id);
-    collect_lowers(filter_empty, cx, &mut seen, &mut lowers, types);
-    match lowers.len() {
-        1 => Some(lowers.into_iter().next().unwrap()),
-        n if n >= 2 => {
-            let mut iter = lowers.into_iter();
-            let t0 = iter.next().unwrap();
-            let t1 = iter.next().unwrap();
-            let ts: Vec<Type> = iter.collect();
-            Some(Type::new(TypeInner::UnionT(
-                reason.dupe(),
-                union_rep::make(None, union_kind, t0, t1, ts.into()),
-            )))
+pub fn merge_tvar_opt<'cx>(cx: &mut Context<'cx>, filter_empty: bool, id: i32) -> Option<Type> {
+    let mut t = cx.resolve_tvar(id);
+    if let TypeInner::OpenT(tvar) = t.deref() {
+        let mut seen = BTreeSet::new();
+        seen.insert(id);
+        let mut next_id = tvar.id() as i32;
+        loop {
+            if !seen.insert(next_id) {
+                return None;
+            }
+            t = cx.resolve_tvar(next_id);
+            match t.deref() {
+                TypeInner::OpenT(tvar) => next_id = tvar.id() as i32,
+                _ => break,
+            }
         }
-        _ => None,
+    }
+    if filter_empty
+        && matches!(
+            t.deref(),
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+        )
+    {
+        None
+    } else {
+        Some(t)
     }
 }
 
@@ -1489,7 +1432,7 @@ pub fn merge_tvar<'cx, F>(
 where
     F: FnOnce(&mut Context, &Reason) -> Type,
 {
-    match merge_tvar_opt(cx, filter_empty, UnionKind::ResolvedKind, reason, id) {
+    match merge_tvar_opt(cx, filter_empty, id) {
         Some(t) => t,
         None => no_lowers(cx, reason),
     }
@@ -1705,10 +1648,10 @@ pub mod invalid_cyclic_type_validation {
 }
 
 pub fn unwrap_fully_resolved_open_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
-    let unwrapped = match type_util::constraint_node_id(t) {
-        Some(node) => {
-            let r = type_util::reason_of_t(t);
-            let id = node.id();
+    let unwrapped = match t.deref() {
+        TypeInner::OpenT(tvar) => {
+            let r = tvar.reason();
+            let id = tvar.id() as i32;
             match cx.find_constraints(id).1 {
                 Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
                 Constraints::Resolved(resolved_t) => {
@@ -1719,7 +1662,7 @@ pub fn unwrap_fully_resolved_open_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Typ
                 }
             }
         }
-        None => t.dupe(),
+        _ => t.dupe(),
     };
     invalid_cyclic_type_validation::validate_local_type(cx, &unwrapped);
     unwrapped
@@ -1744,12 +1687,8 @@ where
 
 // some types need to be resolved before proceeding further
 pub fn needs_resolution(t: &Type) -> bool {
-    if type_util::constraint_node_id(t).is_some() {
-        return true;
-    }
-
     match t.deref() {
-        TypeInner::UnionT(_, _) => true,
+        TypeInner::OpenT(_) | TypeInner::UnionT(_, _) => true,
         TypeInner::AnnotT(_, _, _) => true,
         TypeInner::NominalT { nominal_type, .. } => {
             matches!(
@@ -2024,8 +1963,8 @@ pub mod tvar_visitors {
                     Err(TvarVisitorResult::EncounteredPlaceholderType)
                 }
                 TypeInner::PlaceholderT(_) => Ok(seen),
-                _ if let Some(node) = type_util::constraint_node_id(t) => {
-                    self.constraint_node(cx, pole, Ok(seen), node.id())
+                TypeInner::OpenT(tvar) => {
+                    self.constraint_node(cx, pole, Ok(seen), tvar.id() as i32)
                 }
                 _ => type_default(self, cx, pole, Ok(seen), t),
             }
@@ -2504,16 +2443,17 @@ pub fn union_representative_use_op(
     use flow_typing_type::type_::VirtualUseOp;
     use flow_typing_type::type_util;
 
-    match cx.find_resolved(representative) {
-        Some(resolved) if matches!(&*resolved, TypeInner::UnionT(_, _)) => use_op,
-        _ => VirtualUseOp::frame(
+    if matches!(&*cx.find_resolved(representative), TypeInner::UnionT(_, _)) {
+        use_op
+    } else {
+        VirtualUseOp::frame(
             VirtualFrameUseOp::UnionRepresentative(Box::new(UnionRepresentativeData {
                 loc: type_util::loc_of_t(l).dupe(),
                 reference_loc: type_util::ref_loc_of_t(l).dupe(),
                 union: type_or_type_desc_for_error(l),
             })),
             use_op,
-        ),
+        )
     }
 }
 
@@ -3044,7 +2984,7 @@ where
     type TypeSet = BTreeSet<Type>;
 
     fn unwrap_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
-        cx.find_resolved(t).unwrap_or_else(|| t.dupe())
+        cx.find_resolved(t)
     }
 
     fn union_compare<'cx, F2>(
@@ -4939,7 +4879,7 @@ pub fn mk_distributive_tparam_replacement<'cx>(cx: &mut Context<'cx>, distribute
 
     if type_util::is_atomic_leaf_type(&distributed_t) {
         flow_typing_tvar::mk_fully_resolved(cx, reason_of_t(&distributed_t).dupe(), distributed_t)
-    } else if type_util::constraint_node_id(&distributed_t).is_some()
+    } else if matches!(distributed_t.deref(), TypeInner::OpenT(_))
         || !free_var_finder(cx, None, &distributed_t).is_empty()
     {
         distributed_t
@@ -11632,13 +11572,8 @@ pub fn is_same_instance_type(
 /// annotation site of an interface gets its own `this`-specialized copy of the instance, so
 /// this compares nominally, as `InstanceT ~> InstanceT` does.
 pub fn is_same_non_generic_instance_annot(cx: &mut Context<'_>, t1: &Type, t2: &Type) -> bool {
-    let mut resolve = |t: &Type| match t.deref() {
-        TypeInner::AnnotT(_, t, _) => cx.find_resolved(t),
-        _ => cx.find_resolved(t),
-    };
-    let (Some(t1), Some(t2)) = (resolve(t1), resolve(t2)) else {
-        return false;
-    };
+    let t1 = cx.find_resolved(t1);
+    let t2 = cx.find_resolved(t2);
     match (t1.deref(), t2.deref()) {
         (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) => match (d1.deref(), d2.deref()) {
             (DefTInner::InstanceT(i1), DefTInner::InstanceT(i2)) => {
@@ -11682,7 +11617,6 @@ pub fn wraps_utility_type<'cx>(cx: &mut Context<'cx>, tin: &Type) -> bool {
         use flow_typing_type::type_::Destructor;
         use flow_typing_type::type_::DestructorConditionalTypeData;
         use flow_typing_type::type_::PolyTData;
-        use flow_typing_type::type_::constraint::Constraints;
 
         match t.deref() {
             TypeInner::EvalT {
@@ -11757,21 +11691,14 @@ pub fn wraps_utility_type<'cx>(cx: &mut Context<'cx>, tin: &Type) -> bool {
                 }
                 _ => false,
             },
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                let (root_id, constraints) = cx.find_constraints(node.id());
+            TypeInner::OpenT(tvar) => {
+                let (root_id, constraints) = cx.find_constraints(tvar.id() as i32);
                 if seen_open_id.contains(&root_id) {
                     false
                 } else {
                     seen_open_id.insert(root_id);
-                    match &constraints {
-                        Constraints::FullyResolved(s) => {
-                            let resolved = cx.force_fully_resolved_tvar(s);
-                            loop_inner(cx, &resolved, seen_open_id, seen_eval_id)
-                        }
-                        Constraints::Resolved(inner_t) => {
-                            loop_inner(cx, inner_t, seen_open_id, seen_eval_id)
-                        }
-                    }
+                    let resolved = cx.resolve_constraints(&constraints);
+                    loop_inner(cx, &resolved, seen_open_id, seen_eval_id)
                 }
             }
             TypeInner::TypeAppT(

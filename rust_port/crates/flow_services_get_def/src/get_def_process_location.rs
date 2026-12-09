@@ -99,15 +99,9 @@ pub fn process_type_request<'cx>(
                 if seen.contains(&root) {
                     Ok(def_loc_of_t(t))
                 } else {
-                    let possible = flow_js_utils::possible_types_of_type(cx, t);
-                    match possible.as_slice() {
-                        [t_prime] => {
-                            seen.insert(root);
-                            loop_fn(cx, purpose, seen, t_prime)
-                        }
-                        [] => Err("No possible types".into()),
-                        _ => Err("More than one possible type".into()),
-                    }
+                    let t_prime = cx.resolve_tvar(root);
+                    seen.insert(root);
+                    loop_fn(cx, purpose, seen, &t_prime)
                 }
             }
             // Go to Definition on an alias whose body only names another declaration, as in

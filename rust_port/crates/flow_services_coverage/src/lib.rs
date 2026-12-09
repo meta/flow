@@ -24,7 +24,6 @@ use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::Type as FlowType;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::eval;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,13 +170,8 @@ impl CoverageVisitor {
                 Some(&TvarStatus::Done(cov)) => cov,
                 None => {
                     self.tvar_cache.insert(root_id, TvarStatus::Started);
-                    let cov = match &constraints {
-                        Constraints::Resolved(t) => self.type_(cx, t),
-                        Constraints::FullyResolved(s) => {
-                            let t = cx.force_fully_resolved_tvar(s);
-                            self.type_(cx, &t)
-                        }
-                    };
+                    let t = cx.resolve_constraints(&constraints);
+                    let cov = self.type_(cx, &t);
                     self.tvar_cache.insert(root_id, TvarStatus::Done(cov));
                     cov
                 }

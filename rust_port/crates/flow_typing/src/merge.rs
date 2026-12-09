@@ -229,12 +229,10 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                     TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => cur_checks,
                     TypeInner::OpenT(tvar) => {
                         let id = tvar.id() as i32;
-                        match cx.find_resolved(t) {
-                            Some(resolved) => seen.with_added(id, |seen| {
-                                make_checks(cx, seen, cur_checks, loc, &resolved)
-                            }),
-                            None => cur_checks,
-                        }
+                        let resolved = cx.find_resolved(t);
+                        seen.with_added(id, |seen| {
+                            make_checks(cx, seen, cur_checks, loc, &resolved)
+                        })
                     }
                     // Ignore AnyTs for sketchy null checks; otherwise they'd always trigger the lint.
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => cur_checks,
@@ -1334,12 +1332,8 @@ fn detect_non_voidable_properties<'cx>(cx: &mut Context<'cx>) {
                 if seen_ids.contains(&id) {
                     false
                 } else {
-                    match flow_js_utils::possible_types(cx, id).as_slice() {
-                        [] => flow_js_utils::possible_uses(cx, id).is_empty(),
-                        // tvar is resolved: look at voidability of the resolved type
-                        [t] => seen_ids.with_added(id, |seen_ids| is_voidable(cx, seen_ids, t)),
-                        _ => false,
-                    }
+                    let t = cx.resolve_tvar(id);
+                    seen_ids.with_added(id, |seen_ids| is_voidable(cx, seen_ids, &t))
                 }
             }
             // a union is voidable if any of its members are voidable
@@ -1657,10 +1651,9 @@ fn check_spread_prop_keys<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<ALoc, 
             TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => {}
             TypeInner::OpenT(tvar) => {
                 let id = tvar.id() as i32;
+                let t = cx.resolve_tvar(id);
                 seen.with_added(id, |seen| {
-                    for t in flow_js_utils::possible_types(cx, id) {
-                        find_key_prop(cx, seen, spread, &t);
-                    }
+                    find_key_prop(cx, seen, spread, &t);
                 });
             }
             TypeInner::AnnotT(_, t, _) => find_key_prop(cx, seen, spread, t),

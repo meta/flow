@@ -3407,50 +3407,6 @@ impl<'a> Context<'a> {
         self.set_root_constraints(root_id, constraints);
     }
 
-    pub fn find_constraints_pair(
-        &mut self,
-        id1: i32,
-        id2: i32,
-    ) -> (
-        (i32, type_::constraint::Constraints<Cx>),
-        (i32, type_::constraint::Constraints<Cx>),
-    ) {
-        let file = self.file().dupe();
-        let graph = self.graph_mut();
-        let (root_id1, c1) = graph.find_constraints(id1).unwrap_or_else(|e| {
-            panic!(
-                "find_constraints_pair: TvarNotFound({}) in file {:?}",
-                e.0, file,
-            )
-        });
-        let c1 = c1.clone();
-        let (root_id2, c2) = graph.find_constraints(id2).unwrap_or_else(|e| {
-            panic!(
-                "find_constraints_pair: TvarNotFound({}) in file {:?}",
-                e.0, file,
-            )
-        });
-        ((root_id1, c1), (root_id2, c2.clone()))
-    }
-
-    /// Mutate the constraints of a tvar's root in-place, avoiding the
-    /// clone-modify-writeback overhead of find_constraints + set_root_constraints.
-    /// The closure receives (root_id, &mut Constraints).
-    pub fn modify_constraints<R>(
-        &mut self,
-        id: i32,
-        f: impl FnOnce(i32, &mut type_::constraint::Constraints<Cx>) -> R,
-    ) -> R {
-        let file = self.file().dupe();
-        let (root_id, c) = self.graph_mut().find_constraints(id).unwrap_or_else(|e| {
-            panic!(
-                "modify_constraints: TvarNotFound({}) in file {:?}",
-                e.0, file,
-            )
-        });
-        f(root_id, c)
-    }
-
     /// Read-only inspection of constraints without cloning.
     /// The closure receives (root_id, &Constraints).
     pub fn inspect_constraints<R>(
@@ -3545,35 +3501,39 @@ impl<'a> Context<'a> {
         t
     }
 
-    pub fn find_resolved(&mut self, t_in: &Type) -> Option<Type> {
+    pub fn resolve_constraints(
+        &mut self,
+        constraints: &type_::constraint::Constraints<Cx>,
+    ) -> Type {
+        match constraints {
+            type_::constraint::Constraints::Resolved(t) => t.dupe(),
+            type_::constraint::Constraints::FullyResolved(s) => self.force_fully_resolved_tvar(s),
+        }
+    }
+
+    pub fn resolve_tvar(&mut self, id: i32) -> Type {
+        let (_, constraints) = self.find_constraints(id);
+        self.resolve_constraints(&constraints)
+    }
+
+    pub fn find_resolved(&mut self, t_in: &Type) -> Type {
         fn find_resolved_inner<'a>(
             cx: &mut Context<'a>,
             seen: &mut BTreeSet<i32>,
             t_in: &Type,
-        ) -> Option<Type> {
-            if let Some(node) = flow_typing_type::type_util::constraint_node_id(t_in) {
-                let id = node.id();
-                if seen.contains(&id) {
-                    Some(t_in.dupe())
-                } else {
-                    use flow_typing_type::type_::constraint::Constraints;
-                    match cx.find_constraints(id).1 {
-                        Constraints::Resolved(t) => {
-                            seen.insert(id);
-                            find_resolved_inner(cx, seen, &t)
-                        }
-                        Constraints::FullyResolved(s) => {
-                            seen.insert(id);
-                            let forced = cx.force_fully_resolved_tvar(&s);
-                            find_resolved_inner(cx, seen, &forced)
-                        }
+        ) -> Type {
+            match &**t_in {
+                TypeInner::OpenT(tvar) => {
+                    let id = tvar.id() as i32;
+                    if !seen.insert(id) {
+                        t_in.dupe()
+                    } else {
+                        let t = cx.resolve_tvar(id);
+                        find_resolved_inner(cx, seen, &t)
                     }
                 }
-            } else {
-                match &**t_in {
-                    TypeInner::AnnotT(_, t, _) => find_resolved_inner(cx, seen, t),
-                    _ => Some(t_in.dupe()),
-                }
+                TypeInner::AnnotT(_, t, _) => find_resolved_inner(cx, seen, t),
+                _ => t_in.dupe(),
             }
         }
 

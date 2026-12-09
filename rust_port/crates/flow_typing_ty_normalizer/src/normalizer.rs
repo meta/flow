@@ -205,8 +205,6 @@ pub mod lookahead {
     use flow_typing_context::Context;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::constraint::Constraints;
-    use flow_typing_type::type_util;
 
     #[derive(Debug, Clone)]
     pub enum Lookahead {
@@ -229,19 +227,14 @@ pub mod lookahead {
             t: &Type,
         ) -> Result<(), RecursiveError> {
             match t.deref() {
-                _ if let Some(node) = type_util::constraint_node_id(t) => {
-                    let (root_id, constraints) = cx.find_constraints(node.id());
+                TypeInner::OpenT(tvar) => {
+                    let (root_id, constraints) = cx.find_constraints(tvar.id() as i32);
                     if seen.contains(&root_id) {
                         return Err(RecursiveError);
                     }
                     let inserted = seen.insert(root_id);
-                    match constraints {
-                        Constraints::Resolved(t) => loop_(cx, acc, seen, &t)?,
-                        Constraints::FullyResolved(s) => {
-                            let t = cx.force_fully_resolved_tvar(&s);
-                            loop_(cx, acc, seen, &t)?;
-                        }
-                    }
+                    let t = cx.resolve_constraints(&constraints);
+                    loop_(cx, acc, seen, &t)?;
                     if inserted {
                         seen.remove(&root_id);
                     }
@@ -310,8 +303,8 @@ pub trait NormalizerInput {
         targs: &[Type],
         strictness_kind: TypeStrictnessKind,
     ) -> Result<A, Error> {
-        match env.cx.find_resolved(&t).as_deref() {
-            Some(TypeInner::DefT(_, def_t))
+        match env.cx.find_resolved(&t).deref() {
+            TypeInner::DefT(_, def_t)
                 if let DefTInner::PolyT(
                     deref!(PolyTData {
                         kind,
@@ -533,10 +526,10 @@ fn inherited_instance<'cx>(
     instance: &Type,
     normalize: impl FnOnce(&mut Env<'_, 'cx>, &mut State, &Type) -> Result<ALocTy, Error>,
 ) -> Result<ALocTy, Error> {
-    let Some(node) = type_util::constraint_node_id(c) else {
+    let TypeInner::OpenT(tvar) = c.deref() else {
         return normalize(env, state, instance);
     };
-    let (root_id, _) = env.cx.find_constraints(node.id());
+    let (root_id, _) = env.cx.find_constraints(tvar.id() as i32);
     if is_rec_id(state, IdKey::TVarKey(root_id)) {
         return Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Recursive)));
     }
@@ -771,14 +764,10 @@ fn should_eval_skip_aliases<'cx>(env: &mut Env<'_, 'cx>) -> bool {
 // printing giant types repeatedly. See should_force_eval_to_avoid_giant_types below.
 fn unwrap_unless_aliased<'cx>(env: &mut Env<'_, 'cx>, t: &Type) -> Option<Type> {
     match t.deref() {
-        TypeInner::OpenT(tvar) => flow_typing_flow_common::flow_js_utils::merge_tvar_opt(
-            env.cx,
-            false,
-            flow_typing_type::type_::union_rep::UnionKind::ResolvedKind,
-            tvar.reason(),
-            tvar.id() as i32,
-        )
-        .and_then(|t| unwrap_unless_aliased(env, &t)),
+        TypeInner::OpenT(tvar) => {
+            flow_typing_flow_common::flow_js_utils::merge_tvar_opt(env.cx, false, tvar.id() as i32)
+                .and_then(|t| unwrap_unless_aliased(env, &t))
+        }
         TypeInner::EvalT { id, .. } if should_eval_skip_aliases(env) => env
             .cx
             .evaluated()
@@ -1083,16 +1072,8 @@ fn type_variable<'cx>(
     ) -> Result<ALocTy, Error>,
     id: i32,
 ) -> Result<ALocTy, Error> {
-    use flow_typing_type::type_::constraint::Constraints;
-
-    let (_, constraints) = env.cx.find_constraints(id);
-    match constraints {
-        Constraints::Resolved(t) => cont(env, state, Some(IdKey::TVarKey(id)), &t),
-        Constraints::FullyResolved(s) => {
-            let t = env.cx.force_fully_resolved_tvar(&s);
-            cont(env, state, Some(IdKey::TVarKey(id)), &t)
-        }
-    }
+    let t = env.cx.resolve_tvar(id);
+    cont(env, state, Some(IdKey::TVarKey(id)), &t)
 }
 
 fn keys_t<'cx, I: NormalizerInput>(
@@ -2222,7 +2203,7 @@ mod type_converter {
         /// Whether a method type takes the receiver it is called on rather than
         /// an explicitly annotated `this`.
         fn has_implicit_receiver(cx: &mut Context<'_>, t: &Type) -> bool {
-            let t = cx.find_resolved(t).unwrap_or_else(|| t.dupe());
+            let t = cx.find_resolved(t);
             match t.deref() {
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
                     DefTInner::FunT(_, ft) => {
@@ -5512,7 +5493,7 @@ mod expand_members {
         c: &Type,
         targs: Option<&[Type]>,
     ) -> Option<Type> {
-        let c = cx.find_resolved(c)?;
+        let c = cx.find_resolved(c);
         let TypeInner::DefT(_, def_t) = c.deref() else {
             return None;
         };
@@ -5520,13 +5501,11 @@ mod expand_members {
             return None;
         };
         let construct_t = cx.find_call(instance.inst.inst_construct_t?);
-        let construct_t = cx.find_resolved(&construct_t)?;
+        let construct_t = cx.find_resolved(&construct_t);
         let construct_t = match construct_t.deref() {
             TypeInner::IntersectionT(_, rep) => {
-                let construct_ts = rep
-                    .members_iter()
-                    .map(|t| cx.find_resolved(t))
-                    .collect::<Option<Vec<_>>>()?;
+                let construct_ts: Vec<_> =
+                    rep.members_iter().map(|t| cx.find_resolved(t)).collect();
                 flow_typing_flow_common::flow_js_utils::construct_ts_for_targs(
                     &construct_ts,
                     targs.map_or(0, |targs| targs.len()),
@@ -5556,7 +5535,7 @@ mod expand_members {
                     &map,
                     t_out.dupe(),
                 );
-                cx.find_resolved(&t_out)?
+                cx.find_resolved(&t_out)
             }
             _ => construct_t,
         };
@@ -5580,8 +5559,8 @@ mod expand_members {
         t: &Type,
     ) -> Result<ALocTy, Error> {
         match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                let id_ = node.id();
+            TypeInner::OpenT(tvar) => {
+                let id_ = tvar.id() as i32;
                 let (root_id, _) = env.cx.find_constraints(id_);
                 if id == Some(IdKey::TVarKey(root_id)) {
                     return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
@@ -6064,8 +6043,8 @@ mod expand_literal_union {
     ) -> Result<ALocTy, Error> {
         descend(env, t)?;
         match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                let (root_id, _) = env.cx.find_constraints(node.id());
+            TypeInner::OpenT(tvar) => {
+                let (root_id, _) = env.cx.find_constraints(tvar.id() as i32);
                 if id == Some(IdKey::TVarKey(root_id)) {
                     return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
                         UpperBoundKind::NoUpper,

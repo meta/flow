@@ -282,8 +282,8 @@ fn assertion_of_function(function: &flow_typing_type::type_::FunType) -> Option<
 
 /// Resolve tvars/annotations and evaluate deferred heads.
 /// Runs under error suppression; the reason only labels inspection diagnostics.
-fn normalized_assertion_head(cx: &mut Context<'_>, reason: &Reason, type_: &Type) -> Option<Type> {
-    let type_ = cx.find_resolved(type_)?;
+fn normalized_assertion_head(cx: &mut Context<'_>, reason: &Reason, type_: &Type) -> Type {
+    let type_ = cx.find_resolved(type_);
     let type_ = annotation_inference::concretize_type(cx, reason.dupe(), type_);
     cx.find_resolved(&type_)
 }
@@ -348,7 +348,7 @@ fn assertion_info_of_type(
     reason: &Reason,
     type_: &Type,
 ) -> Option<AssertionInfo> {
-    let type_ = normalized_assertion_head(cx, reason, type_)?;
+    let type_ = normalized_assertion_head(cx, reason, type_);
     match type_.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::FunT(_, function) => assertion_of_function(function),
@@ -378,7 +378,7 @@ fn callee_type_for_classification(
     root_type: &Type,
     prefix: usize,
 ) -> Option<Type> {
-    let root_type = cx.find_resolved(root_type)?;
+    let root_type = cx.find_resolved(root_type);
     let reason = reason::mk_reason(None, candidate.callee_loc.dupe());
     for index in &candidate.optional_receiver_paths {
         // An import namespace is non-nullish; selecting an export consumes
@@ -405,9 +405,7 @@ fn callee_type_for_classification(
 }
 
 fn definitely_nonnullish(cx: &mut Context<'_>, reason: &Reason, type_: &Type) -> bool {
-    let Some(type_) = normalized_assertion_head(cx, reason, type_) else {
-        return false;
-    };
+    let type_ = normalized_assertion_head(cx, reason, type_);
     match type_.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::FunT(..)
@@ -430,7 +428,7 @@ fn receiver_type(
     if matches!(kind, CalleeRootKind::Binding | CalleeRootKind::StaticThis) {
         return Some(type_.dupe());
     }
-    let type_ = normalized_assertion_head(cx, reason, type_)?;
+    let type_ = normalized_assertion_head(cx, reason, type_);
     if let TypeInner::DefT(_, def_t) = type_.deref()
         && let DefTInner::PolyT(poly) = def_t.deref()
     {
@@ -439,7 +437,7 @@ fn receiver_type(
     let strictness_kind = cx.type_strictness_kind();
     let instance =
         annotation_inference::mk_instance(cx, None, reason.dupe(), None, type_, strictness_kind);
-    let instance = normalized_assertion_head(cx, reason, &instance)?;
+    let instance = normalized_assertion_head(cx, reason, &instance);
     match kind {
         CalleeRootKind::InstanceThis => Some(instance),
         CalleeRootKind::InstanceSuper | CalleeRootKind::StaticSuper => {
@@ -449,7 +447,7 @@ fn receiver_type(
             let DefTInner::InstanceT(inner) = def_t.deref() else {
                 return None;
             };
-            let parent = normalized_assertion_head(cx, reason, &inner.super_)?;
+            let parent = normalized_assertion_head(cx, reason, &inner.super_);
             if kind == CalleeRootKind::InstanceSuper {
                 return Some(parent);
             }

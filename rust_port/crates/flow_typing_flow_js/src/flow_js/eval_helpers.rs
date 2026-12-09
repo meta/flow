@@ -199,7 +199,7 @@ fn evaluate_type_destructor_<'cx>(
     // once to an annotation instead of a tvar that gets a bound on both sides.
     let t = super::helpers::drop_resolved(cx, t);
     match t.deref() {
-        _ if type_util::constraint_node_id(&t).is_some() => {
+        TypeInner::OpenT(_) => {
             let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
                 EvalTypeDestructorTData {
                     destructor_use_op: use_op,
@@ -219,7 +219,7 @@ fn evaluate_type_destructor_<'cx>(
                 id,
                 no_infer,
             }),
-        ) if type_util::constraint_node_id(bound).is_some() => {
+        ) if matches!(bound.deref(), TypeInner::OpenT(_)) => {
             let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
                 EvalTypeDestructorTData {
                     destructor_use_op: use_op,
@@ -1329,8 +1329,8 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
         let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
         let t = singleton_concrete_type_for_inspection(cx, env, reason, &result)?;
         Ok(match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(&t) => {
-                let (_, constraints) = cx.find_constraints(node.id());
+            TypeInner::OpenT(tvar) => {
+                let (_, constraints) = cx.find_constraints(tvar.id() as i32);
                 match constraints {
                     constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
                     _ => t,

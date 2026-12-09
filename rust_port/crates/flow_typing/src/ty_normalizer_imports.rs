@@ -278,16 +278,14 @@ pub type NamespaceMember = (FlowSmolStr, ALoc, ImportMode, ALoc);
 /// is printed by the symbol of its declaration, which a re-export such as
 /// `declare export const Component: typeof React.Component` does not share.
 fn class_def_loc(cx: &mut Context<'_>, t: &Type) -> Option<ALoc> {
-    let t = cx.find_resolved(t).unwrap_or_else(|| t.dupe());
+    let t = cx.find_resolved(t);
     let TypeInner::DefT(_, def_t) = t.deref() else {
         return None;
     };
     match def_t.deref() {
         DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => class_def_loc(cx, t_out),
         DefTInner::ClassT(instance) => {
-            let instance = cx
-                .find_resolved(instance)
-                .unwrap_or_else(|| instance.dupe());
+            let instance = cx.find_resolved(instance);
             let inst = match instance.deref() {
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
                     DefTInner::InstanceT(instance_t) => &instance_t.inst,

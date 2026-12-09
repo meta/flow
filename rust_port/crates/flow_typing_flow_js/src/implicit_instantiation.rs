@@ -191,11 +191,11 @@ impl GeneralizedTarg {
 
 fn get_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
     let no_lowers = |_cx: &mut Context, r: &Reason| unsoundness::merged_any(r.dupe());
-    match type_util::constraint_node_id(t) {
-        Some(node) => {
-            flow_js_utils::merge_tvar(cx, false, no_lowers, type_util::reason_of_t(t), node.id())
+    match t.deref() {
+        TypeInner::OpenT(tvar) => {
+            flow_js_utils::merge_tvar(cx, false, no_lowers, tvar.reason(), tvar.id() as i32)
         }
-        None => t.dupe(),
+        _ => t.dupe(),
     }
 }
 
@@ -1719,13 +1719,10 @@ pub mod kit {
             let t = match &**arg {
                 CallArgInner::Arg(t) | CallArgInner::SpreadArg(t) => t,
             };
-            match cx.find_resolved(t) {
-                Some(resolved) => matches!(
-                    resolved.deref(),
-                    TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::PolyT(_))
-                ),
-                None => false,
-            }
+            matches!(
+                cx.find_resolved(t).deref(),
+                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::PolyT(_))
+            )
         })
     }
 

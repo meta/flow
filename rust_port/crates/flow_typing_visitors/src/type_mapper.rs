@@ -77,7 +77,6 @@ use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::TypeParamInner;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
-use flow_typing_type::type_::constraint;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::exports;
 use flow_typing_type::type_::nominal;
@@ -85,7 +84,6 @@ use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::union_rep;
-use flow_typing_type::type_util;
 
 /// NOTE: While union flattening could be performed at any time, it is most effective when we know
 /// that all tvars have been resolved.
@@ -110,19 +108,14 @@ pub fn union_flatten<'cx>(cx: &mut Context<'cx>, ts: impl IntoIterator<Item = Ty
         out: &mut Vec<Type>,
     ) {
         match &*t {
-            _ if let Some(node) = type_util::constraint_node_id(&t) => {
-                let id = node.id();
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
                 if seen.contains(&id) {
                     return;
                 }
                 seen.insert(id);
-                match cx.find_constraints(id).1 {
-                    constraint::Constraints::Resolved(inner) => flatten_into(cx, seen, inner, out),
-                    constraint::Constraints::FullyResolved(s) => {
-                        let forced = cx.force_fully_resolved_tvar(&s);
-                        flatten_into(cx, seen, forced, out)
-                    }
-                }
+                let resolved = cx.resolve_tvar(id);
+                flatten_into(cx, seen, resolved, out)
             }
             TypeInner::AnnotT(_, inner_t, _) => flatten_into(cx, seen, inner_t.dupe(), out),
             TypeInner::UnionT(_, rep) => {

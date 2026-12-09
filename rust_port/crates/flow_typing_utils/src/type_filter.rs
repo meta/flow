@@ -47,7 +47,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
-use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
@@ -97,12 +96,7 @@ fn resolved(cx: &mut Context<'_>, t: &Type) -> Type {
                     None => break,
                 }
             }
-            TypeInner::OpenT(tvar) if seen.insert(tvar.id()) => {
-                match cx.find_constraints(tvar.id() as i32).1 {
-                    Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-                    Constraints::Resolved(resolved) => resolved,
-                }
-            }
+            TypeInner::OpenT(tvar) if seen.insert(tvar.id()) => cx.resolve_tvar(tvar.id() as i32),
             _ => break,
         };
     }

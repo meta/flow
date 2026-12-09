@@ -279,7 +279,7 @@ fn strict_computed_lookup_failed<'cx>(
     action: &LookupAction,
 ) -> Result<(), FlowJsException> {
     match elem_t.deref() {
-        _ if constraint_node_id(elem_t).is_some() => {
+        OpenT(_) => {
             let loc = loc_of_t(elem_t);
             flow_js_utils::add_output_with_env(
                 cx,
@@ -1056,37 +1056,40 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             ),
-        ) => match constraint_node_id(l) {
-            Some(node) => {
-                for lower in flow_js_utils::possible_types(cx, node.id()) {
-                    collector.add_including_empty(lower);
-                }
-            }
-            None => collector.add_including_empty(l.dupe()),
+        ) => match l.deref() {
+            OpenT(tvar) => collector.add_including_empty(cx.resolve_tvar(tvar.id() as i32)),
+            _ => collector.add_including_empty(l.dupe()),
         },
 
         // ******************
         // * process X ~> Y *
         // ******************
-        (_, UseT(use_op, t_upper))
-            if let Some(node1) = constraint_node_id(l)
-                && let Some(node2) = constraint_node_id(t_upper) =>
-        {
-            cx.add_array_or_object_literal_declaration_upper_bound(node1.id(), t_upper.dupe());
-            flow_constraint_nodes(cx, env, trace, use_op.dupe(), node1, node2)?;
+        (OpenT(tvar1), UseT(use_op, t_upper)) if let OpenT(tvar2) = t_upper.deref() => {
+            cx.add_array_or_object_literal_declaration_upper_bound(
+                tvar1.id() as i32,
+                t_upper.dupe(),
+            );
+            flow_constraint_nodes(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                tvar1.id() as i32,
+                tvar2.id() as i32,
+            )?;
         }
         // ******************
         // * process Y ~> U *
         // ******************
-        (_, _) if let Some(node) = constraint_node_id(l) => {
-            let r = reason_of_t(l);
+        (OpenT(tvar), _) => {
+            let r = tvar.reason();
+            let tvar_id = tvar.id() as i32;
             if !match u.deref() {
                 // We have some simple tvar id based concretization. Bad cyclic types can only
                 // come from indirections through OpenT, most of them are already defended with
                 // Flow_js_utils.InvalidCyclicTypeValidation and turned to any, but there are gaps
                 // (especially EvalT from type sig), so we defend it again here.
                 ConcretizeT(deref!(ConcretizeTData { seen, .. })) => {
-                    let tvar_id = node.id();
                     if seen.contains(&tvar_id) {
                         true
                     } else {
@@ -1098,10 +1101,7 @@ fn __flow_impl<'cx>(
             } {
                 match u.deref() {
                     UseT(_, t2) => {
-                        cx.add_array_or_object_literal_declaration_upper_bound(
-                            node.id(),
-                            t2.dupe(),
-                        );
+                        cx.add_array_or_object_literal_declaration_upper_bound(tvar_id, t2.dupe());
                     }
                     _ => {}
                 }
@@ -1112,7 +1112,7 @@ fn __flow_impl<'cx>(
                     ),
                     _ => u.dupe(),
                 };
-                let (_, constraints) = constraint_node_constraints(cx, node);
+                let (_, constraints) = cx.find_constraints(tvar_id);
                 let (l, u) = flow_constraint_node_to_use(cx, constraints, &u);
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
             }
@@ -1120,8 +1120,8 @@ fn __flow_impl<'cx>(
         // ******************
         // * process L ~> X *
         // ******************
-        (_, UseT(use_op, t_open)) if let Some(node) = constraint_node_id(t_open) => {
-            let (l, u) = flow_type_to_constraint_node(cx, use_op.dupe(), l, node);
+        (_, UseT(use_op, deref!(OpenT(tvar)))) => {
+            let (l, u) = flow_type_to_constraint_node(cx, use_op.dupe(), l, tvar.id() as i32);
             return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
         }
         // A restrictive check sees a placeholder as rigid: only the placeholder itself flows

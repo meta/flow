@@ -79,13 +79,7 @@ where
                     return (seen_tvars, seen_placeholders_in_map);
                 }
                 seen_tvars.insert(root_id, false);
-                let t = match flow_js_utils::merge_tvar_opt(
-                    cx,
-                    self.filter_empty,
-                    UnionKind::ResolvedKind,
-                    r,
-                    root_id,
-                ) {
+                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, root_id) {
                     Some(t) => t,
                     None => (self.no_lowers)(r),
                 };
@@ -149,8 +143,8 @@ where
                     }
                 }
             }
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                self.constraint_node(cx, pole, seen, type_util::reason_of_t(t), node.id())
+            TypeInner::OpenT(tvar) => {
+                self.constraint_node(cx, pole, seen, tvar.reason(), tvar.id() as i32)
             }
             _ => type_visitor::type_default(self, cx, pole, seen, t),
         }
@@ -250,7 +244,7 @@ impl AbortableResolver {
         cx: &mut Context<'cx>,
         pole: Polarity,
         seen: Acc,
-        r: &Reason,
+        _r: &Reason,
         id: i32,
     ) -> Acc {
         if self.aborted {
@@ -268,13 +262,7 @@ impl AbortableResolver {
                     return (seen_tvars, seen_placeholders_in_map);
                 }
                 seen_tvars.insert(root_id, false);
-                let t = match flow_js_utils::merge_tvar_opt(
-                    cx,
-                    self.filter_empty,
-                    UnionKind::ResolvedKind,
-                    r,
-                    root_id,
-                ) {
+                let t = match flow_js_utils::merge_tvar_opt(cx, self.filter_empty, root_id) {
                     Some(t) => t,
                     None => {
                         self.aborted = true;
@@ -341,8 +329,8 @@ impl TypeVisitor<Acc> for AbortableResolver {
                     }
                 }
             }
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                self.constraint_node(cx, pole, seen, type_util::reason_of_t(t), node.id())
+            TypeInner::OpenT(tvar) => {
+                self.constraint_node(cx, pole, seen, tvar.reason(), tvar.id() as i32)
             }
             _ => type_visitor::type_default(self, cx, pole, seen, t),
         }
@@ -421,7 +409,7 @@ pub fn resolved_t_abortable<'cx>(
 fn merge_types_for_resolve<'cx>(cx: &mut Context<'cx>, reason: &Reason, ts: Vec<Type>) -> Type {
     match ts.as_slice() {
         [] => default_no_lowers(reason),
-        [t] if type_util::constraint_node_id(t).is_none() => {
+        [t] if !matches!(t.deref(), TypeInner::OpenT(_)) => {
             if matches!(
                 t.deref(),
                 TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)

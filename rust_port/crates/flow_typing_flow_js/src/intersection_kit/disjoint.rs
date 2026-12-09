@@ -135,9 +135,10 @@ pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
         TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
             tag_of_inst(&instance.inst)
         }
-        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => cx
-            .find_resolved(t)
-            .and_then(|resolved| tag_of_t(cx, &resolved)),
+        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
+            let resolved = cx.find_resolved(t);
+            tag_of_t(cx, &resolved)
+        }
         TypeInner::NominalT {
             reason,
             nominal_type,

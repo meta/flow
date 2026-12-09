@@ -88,7 +88,6 @@ use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisStatus;
 use flow_typing_type::type_::TupleView;
-use flow_typing_type::type_::Tvar;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeGuard;
@@ -489,15 +488,13 @@ fn get_t<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
                     depth -= 1;
                     t = inner_t.dupe();
                 }
-                _ if depth >= 0
-                    && let Some(node) = type_util::constraint_node_id(&t) =>
-                {
+                TypeInner::OpenT(tvar) if depth >= 0 => {
                     let merged = flow_js_utils::merge_tvar(
                         cx,
                         false,
                         |_cx, r| Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::EmptyT))),
-                        type_util::reason_of_t(&t),
-                        node.id(),
+                        tvar.reason(),
+                        tvar.id() as i32,
                     );
                     depth -= 1;
                     t = merged;

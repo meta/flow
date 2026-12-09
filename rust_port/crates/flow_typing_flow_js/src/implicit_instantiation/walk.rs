@@ -184,10 +184,7 @@ fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
         if !seen.insert(root) {
             return None;
         }
-        t = match constraints {
-            constraint::Constraints::Resolved(t) => t,
-            constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-        };
+        t = cx.resolve_constraints(&constraints);
     }
     Some(t)
 }
@@ -285,14 +282,11 @@ fn flowed<'cx>(
     )))
 }
 
-/// Fully resolves `tvar` and says whether it has a type.
-fn resolve_result<'cx>(cx: &mut Context<'cx>, tvar: &Type) -> bool {
-    let Some(node) = type_util::constraint_node_id(tvar) else {
-        return true;
-    };
-    let lowers = flow_js_utils::possible_types(cx, node.id());
-    tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tvar);
-    !lowers.is_empty()
+/// Fully resolves `tvar` if it is an `OpenT`.
+fn resolve_result<'cx>(cx: &mut Context<'cx>, tvar: &Type) {
+    if matches!(tvar.deref(), TypeInner::OpenT(_)) {
+        tvar_resolver::resolve(cx, tvar_resolver::default_no_lowers, true, tvar);
+    }
 }
 
 /// `reverse_obj_spread` of `l`, with the result of each step resolved.
@@ -1355,10 +1349,7 @@ impl<'e> Walker<'e> {
         let TypeInner::OpenT(tvar) = t.deref() else {
             return t.dupe();
         };
-        match cx.find_constraints(tvar.id() as i32).1 {
-            constraint::Constraints::Resolved(r) => r,
-            constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-        }
+        cx.resolve_tvar(tvar.id() as i32)
     }
 
     /// `t` resolved as a lower bound: as in subtyping, an annotation repositions the object,
@@ -8107,14 +8098,7 @@ fn key_markers_seen<'cx>(
                     for _ in 0..16 {
                         let next = match resolved.deref() {
                             TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-                            TypeInner::OpenT(tvar) => {
-                                match cx.find_constraints(tvar.id() as i32).1 {
-                                    constraint::Constraints::Resolved(t) => t,
-                                    constraint::Constraints::FullyResolved(s) => {
-                                        cx.force_fully_resolved_tvar(&s)
-                                    }
-                                }
-                            }
+                            TypeInner::OpenT(tvar) => cx.resolve_tvar(tvar.id() as i32),
                             _ => break,
                         };
                         resolved = next;
@@ -8453,10 +8437,7 @@ fn find_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type, templates: bool) -> 
                 self.incomplete += 1;
                 return;
             }
-            let t = match cx.find_constraints(id as i32).1 {
-                constraint::Constraints::Resolved(t) => t,
-                constraint::Constraints::FullyResolved(s) => cx.force_fully_resolved_tvar(&s),
-            };
+            let t = cx.resolve_tvar(id as i32);
             let before = self.incomplete;
             self.type_(cx, pole, (), &t);
             if self.found || self.incomplete == before {

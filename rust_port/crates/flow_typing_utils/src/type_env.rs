@@ -198,7 +198,7 @@ fn recorded_declare_namespace_member_opt<'cx>(
         use flow_typing_type::type_::property;
         use flow_typing_type::type_util;
 
-        let namespace_t = cx.find_resolved(namespace_t)?;
+        let namespace_t = cx.find_resolved(namespace_t);
         match namespace_t.deref() {
             TypeInner::NamespaceT(ns) => {
                 let props = cx.find_props_opt(ns.types_tmap.dupe())?;
@@ -232,7 +232,7 @@ fn recorded_declare_namespace_member_opt<'cx>(
             use flow_typing_type::type_::property;
             use flow_typing_type::type_util;
 
-            let obj_t = cx.find_resolved(obj_t)?;
+            let obj_t = cx.find_resolved(obj_t);
             match obj_t.deref() {
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
                     DefTInner::ObjT(obj) => {
@@ -253,7 +253,7 @@ fn recorded_declare_namespace_member_opt<'cx>(
 
         use flow_typing_type::type_::TypeInner;
 
-        let namespace_t = cx.find_resolved(namespace_t)?;
+        let namespace_t = cx.find_resolved(namespace_t);
         match namespace_t.deref() {
             TypeInner::NamespaceT(ns) => {
                 object_value_member_opt(cx, &ns.values_type, name, use_loc)
@@ -2015,40 +2015,38 @@ fn read_entry<'cx>(
                     id,
                     None,
                 )?;
-                let ts_import_resolved_to_type_only = match cx.find_resolved(&t) {
-                    Some(resolved) => {
-                        use std::ops::Deref;
+                let ts_import_resolved_to_type_only = {
+                    use std::ops::Deref;
 
-                        use flow_typing_type::type_::DefTInner;
-                        use flow_typing_type::type_::PolyTData;
-                        use flow_typing_type::type_::TypeInner;
-                        match resolved.deref() {
-                            TypeInner::DefT(_, def_t) => match def_t.deref() {
-                                DefTInner::ClassT(_) => false,
-                                DefTInner::PolyT(deref!(PolyTData { t_out, .. }))
-                                    if matches!(t_out.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::ClassT(_))) =>
-                                {
-                                    false
-                                }
-                                DefTInner::EnumObjectT { .. } => false,
-                                DefTInner::ReactAbstractComponentT(_) => false,
-                                _ => {
-                                    flow_typing_flow_common::flow_js_utils::import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), &resolved).is_some()
-                                }
-                            },
-                            TypeInner::NamespaceT(_) => matches!(
-                                flow_typing_flow_common::flow_js_utils::import_export_utils::classify_ts_import(cx, def_loc),
-                                Some(
-                                    flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnly(_)
-                                        | flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)
-                                )
-                            ),
+                    use flow_typing_type::type_::DefTInner;
+                    use flow_typing_type::type_::PolyTData;
+                    use flow_typing_type::type_::TypeInner;
+                    let resolved = cx.find_resolved(&t);
+                    match resolved.deref() {
+                        TypeInner::DefT(_, def_t) => match def_t.deref() {
+                            DefTInner::ClassT(_) => false,
+                            DefTInner::PolyT(deref!(PolyTData { t_out, .. }))
+                                if matches!(t_out.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::ClassT(_))) =>
+                            {
+                                false
+                            }
+                            DefTInner::EnumObjectT { .. } => false,
+                            DefTInner::ReactAbstractComponentT(_) => false,
                             _ => {
                                 flow_typing_flow_common::flow_js_utils::import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), &resolved).is_some()
                             }
+                        },
+                        TypeInner::NamespaceT(_) => matches!(
+                            flow_typing_flow_common::flow_js_utils::import_export_utils::classify_ts_import(cx, def_loc),
+                            Some(
+                                flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnly(_)
+                                    | flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)
+                            )
+                        ),
+                        _ => {
+                            flow_typing_flow_common::flow_js_utils::import_type_t_kit::canonicalize_imported_type(cx, reason.dupe(), &resolved).is_some()
                         }
                     }
-                    None => false,
                 };
                 if ts_import_resolved_to_type_only {
                     flow_js::add_output_non_speculating(

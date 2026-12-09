@@ -145,26 +145,6 @@ pub fn reason_of_t(t: &Type) -> &Reason {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum ConstraintNodeId {
-    OpenT(i32),
-}
-
-impl ConstraintNodeId {
-    pub fn id(self) -> i32 {
-        match self {
-            Self::OpenT(id) => id,
-        }
-    }
-}
-
-pub fn constraint_node_id(t: &Type) -> Option<ConstraintNodeId> {
-    match t.deref() {
-        TypeInner::OpenT(tvar) => Some(ConstraintNodeId::OpenT(tvar.id() as i32)),
-        _ => None,
-    }
-}
-
 pub fn reason_of_defer_use_t(defer_use_t: &TypeDestructorT) -> &Reason {
     &defer_use_t.1
 }

@@ -358,7 +358,7 @@ fn try_property_method_bivariant<'cx>(
         PropertyInner::Field(field) => (&field.type_, field.optional),
         _ => return Ok(false),
     };
-    let ut = cx.find_resolved(ut).unwrap_or_else(|| ut.dupe());
+    let ut = cx.find_resolved(ut);
     if !matches!(upper_property.deref(), PropertyInner::Method { .. }) && !is_method(&ut) {
         return Ok(false);
     }
@@ -369,7 +369,7 @@ fn try_property_method_bivariant<'cx>(
         ),
         _ => return Ok(false),
     };
-    let lt = cx.find_resolved(&lt).unwrap_or(lt);
+    let lt = cx.find_resolved(&lt);
     try_method_bivariant(cx, env, trace, use_op, &lt, &ut)
 }
 
@@ -986,33 +986,33 @@ fn bivariant_param_flow<'cx>(
     ) -> Result<(), FlowJsException> {
         let lower_value = type_util::slot_value_t(lower, lower_optional);
         let upper_use = type_util::slot_use_t(use_op.dupe(), upper.dupe(), upper_optional);
-        match (cx.find_resolved(lower), cx.find_resolved(upper)) {
-            (Some(lower_resolved), Some(upper_resolved)) if !lower_optional && !upper_optional => {
-                match (lower_resolved.deref(), upper_resolved.deref()) {
-                    (DefT(lreason, deref!(FunT(_, ft1))), DefT(ureason, deref!(FunT(_, ft2)))) => {
-                        funt_to_funt_check(
-                            cx,
-                            env,
-                            trace,
-                            use_op.dupe(),
-                            &lower_resolved,
-                            &upper_resolved,
-                            lreason,
-                            ft1,
-                            ureason,
-                            ft2,
-                            &|_, use_op| funt_to_funt_check_this_ignore(use_op),
-                            &|cx, use_op| {
-                                funt_to_funt_check_params_contravariant(
-                                    cx, env, trace, ureason, ft1, ft2, use_op,
-                                )
-                            },
-                        )
-                    }
-                    _ => FlowJs::rec_flow_with_env(cx, env, trace, &lower_value, &upper_use),
-                }
-            }
-            _ => FlowJs::rec_flow_with_env(cx, env, trace, &lower_value, &upper_use),
+        let lower_resolved = cx.find_resolved(lower);
+        let upper_resolved = cx.find_resolved(upper);
+        if !lower_optional
+            && !upper_optional
+            && let (DefT(lreason, deref!(FunT(_, ft1))), DefT(ureason, deref!(FunT(_, ft2)))) =
+                (lower_resolved.deref(), upper_resolved.deref())
+        {
+            funt_to_funt_check(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                &lower_resolved,
+                &upper_resolved,
+                lreason,
+                ft1,
+                ureason,
+                ft2,
+                &|_, use_op| funt_to_funt_check_this_ignore(use_op),
+                &|cx, use_op| {
+                    funt_to_funt_check_params_contravariant(
+                        cx, env, trace, ureason, ft1, ft2, use_op,
+                    )
+                },
+            )
+        } else {
+            FlowJs::rec_flow_with_env(cx, env, trace, &lower_value, &upper_use)
         }
     }
 
@@ -3199,19 +3199,10 @@ fn flow_obj_to_obj<'cx>(
         [] => {}
         [(name, l_prop_t, u_prop_t)] => {
             let lower_loc = match l_prop_t.deref() {
-                _ if let Some(node) = type_util::constraint_node_id(l_prop_t) => {
-                    let reason = type_util::reason_of_t(l_prop_t);
-                    match flow_js_utils::merge_tvar_opt(
-                        cx,
-                        false,
-                        union_rep::UnionKind::ResolvedKind,
-                        reason,
-                        node.id(),
-                    ) {
-                        Some(t) => type_util::loc_of_t(&t).dupe(),
-                        None => reason.loc().dupe(),
-                    }
-                }
+                OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
+                    Some(t) => type_util::loc_of_t(&t).dupe(),
+                    None => tvar.reason().loc().dupe(),
+                },
                 _ => type_util::loc_of_t(l_prop_t).dupe(),
             };
             let upper_loc = type_util::loc_of_t(u_prop_t).dupe();
@@ -3265,18 +3256,10 @@ fn flow_obj_to_obj<'cx>(
             let t1 = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
             let t2 = Type::new(DefT(ureason.dupe(), DefT::new(ObjT(u_obj.dupe()))));
             let lower_loc = match t1.deref() {
-                OpenT(tvar) => {
-                    match flow_js_utils::merge_tvar_opt(
-                        cx,
-                        false,
-                        union_rep::UnionKind::ResolvedKind,
-                        tvar.reason(),
-                        tvar.id() as i32,
-                    ) {
-                        Some(t) => type_util::loc_of_t(&t).dupe(),
-                        None => tvar.reason().loc().dupe(),
-                    }
-                }
+                OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
+                    Some(t) => type_util::loc_of_t(&t).dupe(),
+                    None => tvar.reason().loc().dupe(),
+                },
                 _ => type_util::loc_of_t(&t1).dupe(),
             };
             let upper_loc = type_util::loc_of_t(&t2).dupe();

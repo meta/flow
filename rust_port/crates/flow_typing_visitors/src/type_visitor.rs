@@ -38,7 +38,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
-use flow_typing_type::type_util;
 
 fn pole_todo() -> Polarity {
     Polarity::Neutral
@@ -319,7 +318,7 @@ pub fn type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
         } => {
             let acc = visitor.type_(cx, Polarity::Positive, acc, type_);
             let acc = visitor.defer_use_type(cx, acc, defer_use_t);
-            let eval_pole = if type_util::constraint_node_id(type_).is_some() {
+            let eval_pole = if matches!(type_.deref(), TypeInner::OpenT(_)) {
                 Polarity::Neutral
             } else {
                 Polarity::Positive

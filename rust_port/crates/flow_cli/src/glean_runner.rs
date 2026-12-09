@@ -62,9 +62,9 @@ use flow_type_sig::type_sig_pack;
 use flow_type_sig::type_sig_pack::PackedDef;
 use flow_typing::ty_normalizer_flow;
 use flow_typing_context::Context;
-use flow_typing_flow_common::flow_js_utils;
 use flow_typing_ty_normalizer::env::Options as TyNormalizerOptions;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_util;
 use serde_json::Value;
 
@@ -687,12 +687,9 @@ fn type_declaration_references(
             loop {
                 let def_loc = loc_of_aloc(type_util::def_loc_of_t(&t));
                 if Loc::contains(&def_loc, &loc) {
-                    let possible = flow_js_utils::possible_types_of_type(cx, &t);
-                    match possible.as_slice() {
-                        [t_prime] => t = t_prime.dupe(),
-                        _ => {
-                            return None;
-                        }
+                    match &*t {
+                        TypeInner::OpenT(tvar) => t = cx.resolve_tvar(tvar.id() as i32),
+                        _ => return None,
                     }
                 } else {
                     return Some(def_loc);

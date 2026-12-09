@@ -88,8 +88,6 @@ use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_propagated;
-use super::constraint_helpers::constraint_node_constraints;
-use super::constraint_helpers::constraint_node_id;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
@@ -308,7 +306,7 @@ pub(super) fn perform_lookup_action<'cx>(
             }),
         ) => {
             let react_dro = match obj_t.deref() {
-                _ if constraint_node_id(obj_t).is_some() => panic!("Expected concrete type"),
+                TypeInner::OpenT(_) => panic!("Expected concrete type"),
                 TypeInner::DefT(_, def_t) if let DefTInner::InstanceT(inst) = def_t.deref() => {
                     inst.inst.inst_react_dro.clone()
                 }
@@ -475,7 +473,7 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 ..
             }),
         ) => false,
-        UseTInner::UseT(_, t) if type_util::constraint_node_id(t).is_some() => false,
+        UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::OpenT(_)) => false,
         UseTInner::EvalTypeDestructorT(..) => false,
         UseTInner::UseT(_, t)
             if matches!(
@@ -503,12 +501,9 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
 }
 
 fn is_concrete(t: &Type) -> bool {
-    if type_util::constraint_node_id(t).is_some() {
-        return false;
-    }
-
     match t.deref() {
-        TypeInner::EvalT { .. }
+        TypeInner::OpenT(_)
+        | TypeInner::EvalT { .. }
         | TypeInner::AnnotT(..)
         | TypeInner::TypeAppT(..)
         | TypeInner::ThisTypeAppT(..) => false,
@@ -2195,7 +2190,6 @@ fn reposition_inner<'cx>(
     use flow_typing_type::type_util::mod_reason_of_defer_use_t;
     use flow_typing_type::type_util::mod_reason_of_t;
     use flow_typing_type::type_util::reason_of_defer_use_t;
-    use flow_typing_type::type_util::reason_of_t;
 
     let mod_reason = |reason: Reason| -> Reason {
         match desc {
@@ -2215,11 +2209,11 @@ fn reposition_inner<'cx>(
         t: &Type,
     ) -> Result<Type, FlowJsException> {
         match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                let r = reason_of_t(t);
-                let id = node.id();
+            TypeInner::OpenT(tvar) => {
+                let r = tvar.reason();
+                let id = tvar.id() as i32;
                 let reason = mod_reason(r.dupe());
-                let (_, constraints) = constraint_node_constraints(cx, node);
+                let (_, constraints) = cx.find_constraints(id);
                 if let Some(slot) = seen.get_mut(&id) {
                     return Ok(slot
                         .get_or_insert_with(|| {
@@ -3358,31 +3352,16 @@ pub(super) fn singleton_concrete_type<'cx>(
     }
 }
 
-fn find_resolved_opt<'cx, T, F>(cx: &mut Context<'cx>, f: F, id: i32) -> T
-where
-    F: FnOnce(&mut Context<'cx>, &Type) -> T,
-{
-    use flow_typing_type::type_::constraint::Constraints;
-    match cx.find_constraints(id).1 {
-        Constraints::Resolved(t) => f(cx, &t),
-        Constraints::FullyResolved(s) => {
-            let t = cx.force_fully_resolved_tvar(&s);
-            f(cx, &t)
-        }
-    }
-}
-
 // Unwrap resolved tvars (and resolved [GenericT] bounds) to their solution
 // without otherwise concretizing. Used as a local optimization by
 // [evaluate_type_destructor_] so a resolved tvar is evaluated once to an
 // annotation rather than getting a bound on both sides.
 pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
     match t.deref() {
-        _ if let Some(node) = type_util::constraint_node_id(t) => find_resolved_opt(
-            cx,
-            |cx, resolved_t| drop_resolved(cx, resolved_t),
-            node.id(),
-        ),
+        TypeInner::OpenT(tvar) => {
+            let resolved_t = cx.resolve_tvar(tvar.id() as i32);
+            drop_resolved(cx, &resolved_t)
+        }
         TypeInner::GenericT(
             deref!(GenericTData {
                 reason,
@@ -3391,19 +3370,16 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
                 bound,
                 no_infer,
             }),
-        ) if let Some(node) = constraint_node_id(bound) => find_resolved_opt(
-            cx,
-            |cx, resolved_t| {
-                Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                    reason: reason.dupe(),
-                    name: name.dupe(),
-                    id: g_id.clone(),
-                    bound: drop_resolved(cx, resolved_t),
-                    no_infer: *no_infer,
-                })))
-            },
-            node.id(),
-        ),
+        ) if let TypeInner::OpenT(tvar) = bound.deref() => {
+            let resolved_t = cx.resolve_tvar(tvar.id() as i32);
+            Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                reason: reason.dupe(),
+                name: name.dupe(),
+                id: g_id.clone(),
+                bound: drop_resolved(cx, &resolved_t),
+                no_infer: *no_infer,
+            })))
+        }
         _ => t.dupe(),
     }
 }
@@ -3551,7 +3527,6 @@ pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
     _reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    use flow_typing_type::type_::constraint::Constraints;
     fn resolve<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -3562,15 +3537,9 @@ pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
                 let repositioned = reposition_reason(cx, env, None, r, *use_desc, inner)?;
                 resolve(cx, env, &repositioned)
             }
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                let (_root_id, constraints) = cx.find_constraints(node.id());
-                match constraints {
-                    Constraints::Resolved(t1) => resolve(cx, env, &t1),
-                    Constraints::FullyResolved(s1) => {
-                        let t1 = cx.force_fully_resolved_tvar(&s1);
-                        resolve(cx, env, &t1)
-                    }
-                }
+            TypeInner::OpenT(tvar) => {
+                let t1 = cx.resolve_tvar(tvar.id() as i32);
+                resolve(cx, env, &t1)
             }
             _ => Ok(t.dupe()),
         }

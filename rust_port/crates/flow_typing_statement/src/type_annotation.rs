@@ -1076,9 +1076,7 @@ fn is_type_name_value(cx: &mut Context, t: &Type) -> bool {
     use flow_typing_type::type_::PolyTData;
     use flow_typing_type::type_::TypeInner;
 
-    let Some(resolved) = cx.find_resolved(t) else {
-        return false;
-    };
+    let resolved = cx.find_resolved(t);
     match resolved.deref() {
         TypeInner::NamespaceT(_) => true,
         TypeInner::DefT(_, def_t) => match def_t.deref() {
@@ -1109,9 +1107,7 @@ fn names_namespace_type(cx: &mut Context, key_ast: &ast::types::Type<ALoc, (ALoc
     let Identifier::Qualified(qualified) = &inner.id else {
         return false;
     };
-    let Some(namespace_t) = cx.find_resolved(type_of_type_name(&qualified.qualification)) else {
-        return false;
-    };
+    let namespace_t = cx.find_resolved(type_of_type_name(&qualified.qualification));
     let TypeInner::NamespaceT(ns) = namespace_t.deref() else {
         return false;
     };

@@ -9411,7 +9411,7 @@ pub mod union_rep {
         where
             F2: Fn(&mut C, &Type, &Type) -> bool,
             F3: FnOnce(&mut C, &mut dyn Iterator<Item = &Type>) -> Vec<Type>,
-            F4: Fn(&mut C, &Type) -> Option<Type>,
+            F4: Fn(&mut C, &Type) -> Type,
             F5: Fn(&mut C, properties::Id) -> PropertiesMap,
         {
             let mut members = self.members_iter();
@@ -9453,7 +9453,7 @@ pub mod union_rep {
         ) where
             F2: Fn(&mut C, &Type, &Type) -> bool,
             F3: FnOnce(&mut C, &mut dyn Iterator<Item = &Type>) -> Vec<Type>,
-            F4: Fn(&mut C, &Type) -> Option<Type>,
+            F4: Fn(&mut C, &Type) -> Type,
             F5: Fn(&mut C, properties::Id) -> PropertiesMap,
         {
             let opt = self.optimize_(cx, reasonless_eq, flatten, find_resolved, find_props);
@@ -9726,20 +9726,20 @@ pub mod union_rep {
 
     fn canon_prop<C, F>(cx: &mut C, find_resolved: &F, p: &Property) -> Option<UnionEnum>
     where
-        F: Fn(&mut C, &Type) -> Option<Type>,
+        F: Fn(&mut C, &Type) -> Type,
     {
-        property::read_t(p)
-            .and_then(|t| find_resolved(cx, &t))
-            .and_then(|t| canon(&t))
+        let t = property::read_t(p)?;
+        let t = find_resolved(cx, &t);
+        canon(&t)
     }
 
     fn base_prop<C, F>(cx: &mut C, find_resolved: &F, p: &Property) -> Option<UnionEnum>
     where
-        F: Fn(&mut C, &Type) -> Option<Type>,
+        F: Fn(&mut C, &Type) -> Type,
     {
-        property::read_t(p)
-            .and_then(|t| find_resolved(cx, &t))
-            .and_then(|t| if is_base(&t) { canon(&t) } else { None })
+        let t = property::read_t(p)?;
+        let t = find_resolved(cx, &t);
+        if is_base(&t) { canon(&t) } else { None }
     }
 
     fn props_of<C, F>(cx: &mut C, find_props: &F, t: &Type) -> Option<PropertiesMap>
@@ -9764,7 +9764,7 @@ pub mod union_rep {
     ) -> Result<FinallyOptimizedRep, OptimizedError<ALoc>>
     where
         ReasonlessEq: Fn(&mut C, &Type, &Type) -> bool,
-        FindResolved: Fn(&mut C, &Type) -> Option<Type>,
+        FindResolved: Fn(&mut C, &Type) -> Type,
         FindProps: Fn(&mut C, properties::Id) -> PropertiesMap,
     {
         fn base_props_of<C, F2, F3>(
@@ -9774,7 +9774,7 @@ pub mod union_rep {
             t: &Type,
         ) -> Option<BTreeMap<Name, (UnionEnum, Type)>>
         where
-            F2: Fn(&mut C, &Type) -> Option<Type>,
+            F2: Fn(&mut C, &Type) -> Type,
             F3: Fn(&mut C, properties::Id) -> PropertiesMap,
         {
             props_of(cx, find_props, t).map(|prop_map: PropertiesMap| {
@@ -9800,7 +9800,7 @@ pub mod union_rep {
             ts: &[Type],
         ) -> (Vec<BTreeMap<Name, (UnionEnum, Type)>>, bool)
         where
-            F2: Fn(&mut C, &Type) -> Option<Type>,
+            F2: Fn(&mut C, &Type) -> Type,
             F3: Fn(&mut C, properties::Id) -> PropertiesMap,
         {
             let mut candidates = Vec::new();
@@ -9988,7 +9988,7 @@ pub mod union_rep {
         map: &BTreeMap<Name, UnionEnumMap>,
     ) -> QuickMemResult
     where
-        F: Fn(&mut C, &Type) -> Option<Type>,
+        F: Fn(&mut C, &Type) -> Type,
     {
         let mut acc = QuickMemResult::Unknown;
         for (key, idx) in map.iter() {
@@ -10031,7 +10031,7 @@ pub mod union_rep {
     // we know that l is an object type or exact object type
     pub fn quick_mem_disjoint_union<C>(
         cx: &mut C,
-        find_resolved: impl Fn(&mut C, &Type) -> Option<Type>,
+        find_resolved: impl Fn(&mut C, &Type) -> Type,
         find_props: impl Fn(&mut C, properties::Id) -> PropertiesMap,
         quick_subtype: impl FnOnce(&mut C, &Type, &Type) -> bool,
         l: &Type,
@@ -11052,62 +11052,6 @@ pub fn name_of_propref(propref: &PropRef) -> Option<Name> {
 
 pub mod constraint {
     use super::*;
-
-    pub type SpeculationId = i32;
-    pub type CaseId = i32;
-
-    pub struct UseTypeKey<CX: ContextFamily = ()> {
-        pub use_t: UseT<CX>,
-        pub assoc: Option<(SpeculationId, CaseId)>,
-    }
-
-    impl<CX: ContextFamily> Clone for UseTypeKey<CX> {
-        fn clone(&self) -> Self {
-            UseTypeKey {
-                use_t: self.use_t.clone(),
-                assoc: self.assoc,
-            }
-        }
-    }
-
-    impl<CX: ContextFamily> PartialEq for UseTypeKey<CX> {
-        fn eq(&self, other: &Self) -> bool {
-            self.use_t == other.use_t && self.assoc == other.assoc
-        }
-    }
-
-    impl<CX: ContextFamily> Eq for UseTypeKey<CX> {}
-
-    impl<CX: ContextFamily> std::hash::Hash for UseTypeKey<CX> {
-        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-            self.use_t.hash(state);
-            self.assoc.hash(state);
-        }
-    }
-
-    impl<CX: ContextFamily> std::fmt::Debug for UseTypeKey<CX> {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("UseTypeKey")
-                .field("use_t", &self.use_t)
-                .field("assoc", &self.assoc)
-                .finish()
-        }
-    }
-
-    impl<CX: ContextFamily> PartialOrd for UseTypeKey<CX> {
-        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-            Some(self.cmp(other))
-        }
-    }
-
-    impl<CX: ContextFamily> Ord for UseTypeKey<CX> {
-        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-            match self.assoc.cmp(&other.assoc) {
-                std::cmp::Ordering::Equal => self.use_t.cmp(&other.use_t),
-                other_ord => other_ord,
-            }
-        }
-    }
 
     pub mod forcing_state {
         use std::cell::UnsafeCell;

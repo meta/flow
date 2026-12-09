@@ -1493,10 +1493,7 @@ fn concrete_types_for_inspection<'cx>(
 /// Whether `t` has `any` as an element type, a type argument or the type of a property.
 fn has_shallow_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     fn resolves_to_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-        match cx.find_resolved(t) {
-            Some(t) => is_any_t(&t),
-            None => is_any_t(t),
-        }
+        is_any_t(&cx.find_resolved(t))
     }
     match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
@@ -1928,8 +1925,7 @@ fn intersect_type_guard<'cx>(
         let t1 = t1_conc.unwrap();
         // A predicate over a union runs once per member, so avoid concretizing the
         // entire guard union below when its enum index can prove membership.
-        let resolved_t2 = cx.find_resolved(t2);
-        let quick_t2 = resolved_t2.as_ref().unwrap_or(t2);
+        let quick_t2 = cx.find_resolved(t2);
         if let TypeInner::UnionT(_, rep) = quick_t2.deref() {
             if matches!(
                 union_rep::quick_mem_enum(

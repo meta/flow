@@ -152,12 +152,6 @@ impl<C> Graph<C> {
         self.nodes.get_mut(index)
     }
 
-    /// Iterate over all nodes in the graph mutably.
-    /// Used to walk the graph for cycle-breaking cleanup.
-    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Node<C>> {
-        self.nodes.iter_mut()
-    }
-
     pub fn find_root(&mut self, id: Ident) -> Result<(Ident, &mut Root<C>), TvarNotFound> {
         let (root_id, root_index) = self.find_root_id_and_index_inner(id)?;
         match &mut self.nodes[root_index] {

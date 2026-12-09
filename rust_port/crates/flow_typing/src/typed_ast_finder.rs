@@ -1122,26 +1122,23 @@ pub mod type_at_pos {
                     // implicit `any` reports bare instead.
                     Some(t) => {
                         let resolved = self.cx.find_resolved(&t);
-                        let settled = match &resolved {
-                            Some(resolved) => !matches!(
-                                resolved.deref(),
-                                ConstraintTypeInner::OpenT(_)
-                                    | ConstraintTypeInner::AnyT(
-                                        _,
-                                        AnySource::AnyError(_)
-                                            | AnySource::Unsound(_)
-                                            | AnySource::Untyped,
-                                    )
-                            ),
-                            None => false,
-                        };
+                        let settled = !matches!(
+                            resolved.deref(),
+                            ConstraintTypeInner::OpenT(_)
+                                | ConstraintTypeInner::AnyT(
+                                    _,
+                                    AnySource::AnyError(_)
+                                        | AnySource::Unsound(_)
+                                        | AnySource::Untyped,
+                                )
+                        );
                         if settled {
                             // The props object is structural, so the binder
                             // has no nominal owner, even when the element
                             // sits lexically inside a class body.
                             self.find_binder_with_owner(
                                 loc,
-                                resolved.as_ref().unwrap_or(&t),
+                                &resolved,
                                 BinderKind::Property,
                                 &ident.name,
                                 None,

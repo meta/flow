@@ -392,9 +392,7 @@ pub(super) fn any_propagated<'cx>(
             u: inner_u,
         } => any_propagated(cx, env, trace, any, inner_u),
         UseTInner::UseT(use_op, t) => match t.deref() {
-            _ if let Some(node) = type_util::constraint_node_id(t) => {
-                Ok(any_prop_tvar(cx, node.id()))
-            }
+            TypeInner::OpenT(tvar) => Ok(any_prop_tvar(cx, tvar.id() as i32)),
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::ArrT(arr_t) => {
                     // read-only arrays are covariant

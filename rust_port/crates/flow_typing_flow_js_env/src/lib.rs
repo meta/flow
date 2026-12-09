@@ -210,14 +210,6 @@ impl FlowJsEnv {
         path.into_iter()
     }
 
-    /// The (speculation id, case id) of every enclosing branch, innermost
-    /// first. An edge recorded under any of these is already on the path to the
-    /// current branch, so callers ask whether one is there rather than where.
-    pub fn speculation_path(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
-        self.branches()
-            .map(|branch| (branch.speculation_id, branch.case.case_id))
-    }
-
     /// Record an error against the innermost branch, to be replayed if that
     /// branch turns out to be the one that wins. A no-op when not speculating.
     pub fn defer_error(&self, msg: ErrorMessage<ALoc>) {

@@ -137,17 +137,10 @@ fn add_invariant_subtyping_error<'cx>(
     let upper_desc = TypeOrTypeDescT::Type(t2.dupe());
     let lower_loc = {
         match t1.deref() {
-            _ if let Some(node) = constraint_node_id(t1) => {
-                let r = reason_of_t(t1);
-                match flow_js_utils::merge_tvar_opt(
-                    cx,
-                    false,
-                    union_rep::UnionKind::ResolvedKind,
-                    r,
-                    node.id(),
-                ) {
+            TypeInner::OpenT(tvar) => {
+                match flow_js_utils::merge_tvar_opt(cx, false, tvar.id() as i32) {
                     Some(t) => loc_of_t(&t).dupe(),
-                    None => r.loc().dupe(),
+                    None => tvar.reason().loc().dupe(),
                 }
             }
             _ => loc_of_t(t1).dupe(),
@@ -273,23 +266,14 @@ fn __unify_inner<'cx>(
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
     match (t1.deref(), t2.deref()) {
-        (_, _)
-            if let Some(node1) = constraint_node_id(t1)
-                && let Some(node2) = constraint_node_id(t2) =>
-        {
-            merge_constraint_nodes(cx, env, trace, use_op, node1, node2)?;
+        (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2)) => {
+            merge_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
         }
-        (_, _)
-            if let Some(node) = constraint_node_id(t1)
-                && ok_unify(unify_any, t2) =>
-        {
-            resolve_constraint_node(cx, env, trace, use_op, node, t2)?;
+        (TypeInner::OpenT(tvar), _) if ok_unify(unify_any, t2) => {
+            resolve_constraint_node(cx, env, trace, use_op, tvar.id() as i32, t2)?;
         }
-        (_, _)
-            if let Some(node) = constraint_node_id(t2)
-                && ok_unify(unify_any, t1) =>
-        {
-            resolve_constraint_node(cx, env, trace, unify_flip(use_op), node, t1)?;
+        (_, TypeInner::OpenT(tvar)) if ok_unify(unify_any, t1) => {
+            resolve_constraint_node(cx, env, trace, unify_flip(use_op), tvar.id() as i32, t1)?;
         }
         (TypeInner::DefT(r1, def1), TypeInner::DefT(r2, def2)) => {
             match (def1.deref(), def2.deref()) {
@@ -663,56 +647,25 @@ fn __unify_inner<'cx>(
             // them, we might accidentally resolve one of the tvars to the type definition of the other,
             // which would lead to confusing behavior.
             //
-            // On the other hand, if the tvars are already resolved, then we can do something
-            // interesting...
-            match (cx.find_graph(id1), cx.find_graph(id2)) {
-                (
-                    constraint::Constraints::Resolved(rt1),
-                    constraint::Constraints::Resolved(rt2),
-                ) if reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) => {
-                    naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
-                }
-                (
-                    constraint::Constraints::Resolved(rt1),
-                    constraint::Constraints::FullyResolved(s2),
-                ) if let rt2 = cx.force_fully_resolved_tvar(&s2)
-                    && reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) =>
-                {
-                    naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
-                }
-                (
-                    constraint::Constraints::FullyResolved(s1),
-                    constraint::Constraints::Resolved(rt2),
-                ) if let rt1 = cx.force_fully_resolved_tvar(&s1)
-                    && reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) =>
-                {
-                    naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
-                }
-                (
-                    constraint::Constraints::FullyResolved(s1),
-                    constraint::Constraints::FullyResolved(s2),
-                ) if let rt1 = cx.force_fully_resolved_tvar(&s1)
-                    && let rt2 = cx.force_fully_resolved_tvar(&s2)
-                    && reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) =>
-                {
-                    // Can we unify these types? Tempting, again, but annotations can refer to recursive type
-                    // definitions, and we might get into an infinite loop (which could perhaps be avoided by
-                    // a unification cache, but we'd rather not cache if we can get away with it).
-                    //
-                    // The alternative is to do naive unification, but we must be careful. In particular, it
-                    // could cause confusing errors: recall that the naive unification of annotations goes
-                    // through repositioning over these types.
-                    //
-                    // But if we simulate the same repositioning here, we won't really save anything. For
-                    // example, these types could be essentially the same union, and repositioning them would
-                    // introduce differences in their representations that would kill other
-                    // optimizations. Thus, we focus on the special case where these types have the same
-                    // reason, and then do naive unification.
-                    naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
-                }
-                _ => {
-                    naive_unify(cx, env, trace, use_op, t1, t2)?;
-                }
+            // Can we unify these types? Tempting, again, but annotations can refer to recursive type
+            // definitions, and we might get into an infinite loop (which could perhaps be avoided by
+            // a unification cache, but we'd rather not cache if we can get away with it).
+            //
+            // The alternative is to do naive unification, but we must be careful. In particular, it
+            // could cause confusing errors: recall that the naive unification of annotations goes
+            // through repositioning over these types.
+            //
+            // But if we simulate the same repositioning here, we won't really save anything. For
+            // example, these types could be essentially the same union, and repositioning them would
+            // introduce differences in their representations that would kill other
+            // optimizations. Thus, we focus on the special case where these types have the same
+            // reason, and then do naive unification.
+            let rt1 = cx.resolve_tvar(id1);
+            let rt2 = cx.resolve_tvar(id2);
+            if reason_of_t(&rt1).concretize_equal(reason_of_t(&rt2), cx.aloc_tables()) {
+                naive_unify(cx, env, trace, use_op, &rt1, &rt2)?;
+            } else {
+                naive_unify(cx, env, trace, use_op, t1, t2)?;
             }
         }
         _ => {

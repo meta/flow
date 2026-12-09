@@ -25,7 +25,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
-use flow_typing_type::type_util;
 use flow_typing_visitors::type_visitor::TypeVisitor;
 
 // instantiation utils
@@ -51,8 +50,10 @@ pub mod implicit_type_argument {
     /// above. Sometimes, these type arguments are involved in type expansion
     /// loops, so we abstract them to detect such loops.
     pub fn abstract_targ(tvar: &Type) -> Option<Type> {
-        type_util::constraint_node_id(tvar)?;
-        let reason = type_util::reason_of_t(tvar);
+        let TypeInner::OpenT(tvar) = tvar.deref() else {
+            return None;
+        };
+        let reason = tvar.reason();
         let desc = reason.desc(true).cloned();
         match &desc {
             Some(VirtualReasonDesc::RTypeParam(deref!((_, _, _)))) => {
@@ -162,15 +163,13 @@ pub mod type_app_expansion {
                     }
                     _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),
                 },
-                _ if type_util::constraint_node_id(t).is_some() => {
-                    match implicit_type_argument::abstract_targ(t) {
-                        None => acc,
-                        Some(abstract_t) => {
-                            acc.insert(Root::Type(abstract_t));
-                            acc
-                        }
+                TypeInner::OpenT(_) => match implicit_type_argument::abstract_targ(t) {
+                    None => acc,
+                    Some(abstract_t) => {
+                        acc.insert(Root::Type(abstract_t));
+                        acc
                     }
-                }
+                },
                 _ => flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t),
             }
         }

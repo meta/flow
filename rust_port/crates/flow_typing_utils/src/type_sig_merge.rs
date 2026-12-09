@@ -2020,12 +2020,10 @@ fn resolve_computed_key<'cx>(
     // pipeline reads a computed key the same way, and a key that widened to
     // `string` would name no property at all.
     let key_t = merge_impl(env, cx, file, key, false, true);
-    match cx.find_resolved(&key_t) {
-        Some(resolved_t) => match flow_js_utils::propref_for_elem_t(cx, &resolved_t) {
-            type_::PropRef::Named { name, .. } => Some(name),
-            type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
-        },
-        None => None,
+    let resolved_t = cx.find_resolved(&key_t);
+    match flow_js_utils::propref_for_elem_t(cx, &resolved_t) {
+        type_::PropRef::Named { name, .. } => Some(name),
+        type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
     }
 }
 

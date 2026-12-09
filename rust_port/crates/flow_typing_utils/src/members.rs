@@ -835,27 +835,10 @@ fn find_props<'cx>(cx: &mut Context<'cx>, id: properties::Id) -> BTreeMap<FlowSm
     result
 }
 
-fn resolve_tvar<'cx>(cx: &mut Context<'cx>, id: i32) -> Type {
-    let ts = flow_js_utils::possible_types(cx, id);
-    // The list of types returned by possible_types is often empty, and the
-    // most common reason is that we don't have enough type coverage to
-    // resolve id. Thus, we take the unit of merging to be `any`. (Something
-    // similar happens when summarizing exports in ContextOptimizer.)
-    //
-    // In the future, we might report errors in some cases where
-    // possible_types returns an empty list: e.g., when we detect unreachable
-    // code, or even we don't have enough type coverage. Irrespective of these
-    // changes, the above decision would continue to make sense: as errors
-    // become stricter, type resolution should become even more lenient to
-    // improve failure tolerance.
-    let init = flow_typing_type::type_::unsoundness::unresolved_any(locationless_reason(None));
-    ts.into_iter().fold(init, |u, t| merge_type(cx, (t, u)))
-}
-
 pub fn resolve_type<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
     match t.deref() {
         TypeInner::OpenT(tvar) => {
-            let resolved = resolve_tvar(cx, tvar.id() as i32);
+            let resolved = cx.resolve_tvar(tvar.id() as i32);
             resolve_type(cx, resolved)
         }
         TypeInner::AnnotT(_, inner, _) => resolve_type(cx, inner.dupe()),

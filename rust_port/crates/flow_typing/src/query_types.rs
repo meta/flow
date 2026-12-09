@@ -390,9 +390,7 @@ fn binder_of_member_reference(
     // A receiver like `super` can still be an open type variable after
     // checking, which member expansion sees opaquely. Resolve settled
     // constraints first, falling back to the type as found.
-    let resolved = cx
-        .find_resolved(object_type)
-        .unwrap_or_else(|| object_type.dupe());
+    let resolved = cx.find_resolved(object_type);
     let object_type = &resolved;
     // A `super` (or `this`) receiver resolves to a type application over its
     // class, which member expansion otherwise reads as the class object.
