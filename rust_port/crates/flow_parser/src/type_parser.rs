@@ -426,8 +426,19 @@ fn anon_function_without_parens_with(
 }
 
 fn prefix(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
+    let in_jsdoc = env.in_jsdoc_type();
     match peek::token(env) {
         TokenKind::TPling => {
+            if in_jsdoc && peek::token_after_current_is_jsdoc_wildcard_delimiter(env) {
+                let loc = peek::loc(env).dupe();
+                let leading = peek::comments(env);
+                expect::token(env, TokenKind::TPling)?;
+                let trailing = eat::trailing_comments(env);
+                return Ok(types::Type::new(TypeInner::Any {
+                    loc,
+                    comments: mk_comments_opt(Some(leading.into()), Some(trailing.into())),
+                }));
+            }
             let (loc, nullable) = with_loc(None, env, |env| {
                 let leading = peek::comments(env);
                 expect::token(env, TokenKind::TPling)?;
@@ -440,6 +451,25 @@ fn prefix(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
             Ok(types::Type::new(TypeInner::Nullable {
                 loc,
                 inner: Arc::new(nullable),
+            }))
+        }
+        TokenKind::TNot if in_jsdoc => {
+            eat::token(env)?;
+            env.with_function_type_parens_context(None, prefix)
+        }
+        TokenKind::TEllipsis if in_jsdoc => {
+            let (loc, arr) = with_loc(None, env, |env| {
+                let leading = peek::comments(env);
+                expect::token(env, TokenKind::TEllipsis)?;
+                let argument = env.with_function_type_parens_context(None, prefix)?;
+                Ok(types::Array {
+                    argument,
+                    comments: mk_comments_opt(Some(leading.into()), None),
+                })
+            })?;
+            Ok(types::Type::new(TypeInner::Array {
+                loc,
+                inner: Arc::new(arr),
             }))
         }
         _ => postfix(env),
@@ -462,6 +492,8 @@ fn postfix_with(
         return Ok(t);
     }
 
+    let in_jsdoc = env.in_jsdoc_type();
+    let no_cond = env.no_conditional_type();
     match peek::token(env) {
         TokenKind::TPlingPeriod => {
             eat::token(env)?;
@@ -474,6 +506,31 @@ fn postfix_with(
         TokenKind::TLbracket => {
             eat::token(env)?;
             postfix_brackets(env, in_optional_indexed_access, false, start_loc, t)
+        }
+        TokenKind::TNot if in_jsdoc => {
+            eat::token(env)?;
+            postfix_with(env, in_optional_indexed_access, start_loc, t)
+        }
+        TokenKind::TPling if in_jsdoc && !no_cond => {
+            if peek::token_after_current_is_jsdoc_postfix_pling_delimiter(env) {
+                let q_loc = peek::loc(env).dupe();
+                eat::token(env)?;
+                let loc = Loc::between(&start_loc, &q_loc);
+                let null_t = types::Type::new(TypeInner::Null {
+                    loc: q_loc,
+                    comments: None,
+                });
+                let nullable = types::Type::new(TypeInner::Union {
+                    loc,
+                    inner: Arc::new(types::Union {
+                        types: (t, null_t, Vec::new()),
+                        comments: None,
+                    }),
+                });
+                postfix_with(env, in_optional_indexed_access, start_loc, nullable)
+            } else {
+                Ok(t)
+            }
         }
         TokenKind::TPeriod => {
             if peek::current_token_is_followed_by_lbracket(env) {
@@ -830,6 +887,9 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                     inner: Arc::new(g),
                 }))
             }
+        }
+        TokenKind::TIdentifier { raw, .. } if raw == "function" && env.in_jsdoc_type() => {
+            jsdoc_function_type(env)
         }
         TokenKind::TIdentifier { .. } | TokenKind::TExtends | TokenKind::TStatic => {
             // `extends` is reserved, but recover by treating it as an identifier
@@ -1321,7 +1381,7 @@ fn tuple(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                         Ok(ElementResult::InexactTupleMarker)
                     }
                     _ => {
-                        let annot = type_annotation_before_label(env)?;
+                        let annot = env.with_in_tuple_type(true, type_annotation_before_label)?;
                         let (name, annot) = match peek::token(env) {
                             TokenKind::TPling | TokenKind::TColon => {
                                 let name = reparse_type_annotation_as_identifier(env, &annot)?;
@@ -1375,7 +1435,7 @@ fn tuple(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                     Ok(())
                 };
 
-                let annot = type_annotation_before_label(env)?;
+                let annot = env.with_in_tuple_type(true, type_annotation_before_label)?;
                 let readonly_type_prefix =
                     readonly_loc.is_some() && matches!(annot.deref(), TypeInner::ReadOnly { .. });
                 let (variance, annot) = match (readonly_loc, annot.deref()) {
@@ -4350,6 +4410,13 @@ fn raw_generic_with_identifier(
         let id = (id.loc.dupe(), types::generic::Identifier::Unqualified(id));
         let (_, id) = identifier_helper(env, id)?;
 
+        if env.in_jsdoc_type()
+            && peek::token(env) == &TokenKind::TPeriod
+            && peek::token_after_current_is_less_than(env)
+        {
+            eat::token(env)?;
+        }
+
         let has_targs = type_reference_args_follow(env);
         let id = if !has_targs {
             id
@@ -4445,6 +4512,12 @@ fn import_type_generic(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rol
         }
 
         let (_, id) = qualification;
+        if env.in_jsdoc_type()
+            && peek::token(env) == &TokenKind::TPeriod
+            && peek::token_after_current_is_less_than(env)
+        {
+            eat::token(env)?;
+        }
         let has_targs = type_reference_args_follow(env);
         let id = if !has_targs {
             id
@@ -4953,6 +5026,271 @@ fn wrap<T, F: FnOnce(&mut ParserEnv) -> Result<T, Rollback>>(
 
 pub(super) fn parse_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
     wrap(env, type_inner)
+}
+
+fn jsdoc_function_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
+    let start_loc = peek::loc(env).dupe();
+    let leading = peek::comments(env);
+    expect::identifier(env, "function")?;
+    if peek::token(env) != &TokenKind::TLparen {
+        let trailing = eat::trailing_comments(env);
+        let comments = mk_comments_opt(Some(leading.into()), Some(trailing.into()));
+        let id = Identifier::new(IdentifierInner {
+            loc: start_loc.dupe(),
+            name: FlowSmolStr::new_inline("Function"),
+            comments: comments.clone(),
+        });
+        return Ok(types::Type::new(TypeInner::Generic {
+            loc: start_loc,
+            inner: Arc::new(types::Generic {
+                id: types::generic::Identifier::Unqualified(id),
+                targs: None,
+                comments,
+            }),
+        }));
+    }
+
+    let params_start_loc = peek::loc(env).dupe();
+    expect::token(env, TokenKind::TLparen)?;
+
+    let mut params = Vec::new();
+    let mut this_param: Option<types::function::ThisParam<Loc, Loc>> = None;
+    let mut new_return: Option<types::Type<Loc, Loc>> = None;
+    let mut rest_param: Option<types::function::RestParam<Loc, Loc>> = None;
+    let mut param_idx: usize = 0;
+
+    while peek::token(env) != &TokenKind::TRparen && peek::token(env) != &TokenKind::TEof {
+        let is_first = params.is_empty()
+            && this_param.is_none()
+            && new_return.is_none()
+            && rest_param.is_none();
+
+        let is_this_param = is_first
+            && matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "this")
+            && peek::token_after_current_is_colon(env);
+        if is_this_param {
+            let (this_loc, annot_t) = with_loc(None, env, |env| {
+                eat::token(env)?;
+                expect::token(env, TokenKind::TColon)?;
+                type_inner(env)
+            })?;
+            this_param = Some(types::function::ThisParam {
+                loc: this_loc,
+                annot: types::Annotation {
+                    loc: annot_t.loc().dupe(),
+                    annotation: annot_t,
+                },
+                comments: None,
+            });
+        } else if is_first
+            && peek::token(env) == &TokenKind::TNew
+            && peek::token_after_current_is_colon(env)
+        {
+            eat::token(env)?;
+            expect::token(env, TokenKind::TColon)?;
+            new_return = Some(type_inner(env)?);
+        } else if peek::token(env) == &TokenKind::TEllipsis {
+            let (rest_loc, (name, annot)) = with_loc(None, env, |env| {
+                expect::token(env, TokenKind::TEllipsis)?;
+                if peek::is_identifier(env) && peek::token_after_current_is_colon(env) {
+                    let name = main_parser::parse_identifier(env, None)?;
+                    expect::token(env, TokenKind::TColon)?;
+                    let annot = type_inner(env)?;
+                    Ok((name, annot))
+                } else {
+                    let elem = type_inner(env)?;
+                    let elem_loc = elem.loc().dupe();
+                    let arr = types::Type::new(TypeInner::Array {
+                        loc: elem_loc.dupe(),
+                        inner: Arc::new(types::Array {
+                            argument: elem,
+                            comments: None,
+                        }),
+                    });
+                    let name = Identifier::new(IdentifierInner {
+                        loc: elem_loc,
+                        name: FlowSmolStr::from(format!("arg{param_idx}")),
+                        comments: None,
+                    });
+                    param_idx += 1;
+                    Ok((name, arr))
+                }
+            })?;
+            rest_param = Some(types::function::RestParam {
+                loc: rest_loc.dupe(),
+                argument: types::function::Param {
+                    loc: rest_loc,
+                    param: types::function::ParamKind::Labeled {
+                        name,
+                        annot,
+                        optional: false,
+                    },
+                },
+                comments: None,
+            });
+            eat::maybe(env, TokenKind::TComma)?;
+            break;
+        } else {
+            let named_optional = if peek::is_identifier(env) {
+                try_parse::to_parse(env, |env| {
+                    let (param_loc, (name, annot)) = with_loc(None, env, |env| {
+                        let name = main_parser::parse_identifier(env, None)?;
+                        if !eat::maybe(env, TokenKind::TPling)? {
+                            return Err(Rollback);
+                        }
+                        if !eat::maybe(env, TokenKind::TColon)? {
+                            return Err(Rollback);
+                        }
+                        let annot = type_inner(env)?;
+                        Ok((name, annot))
+                    })?;
+                    Ok(types::function::Param {
+                        loc: param_loc,
+                        param: types::function::ParamKind::Labeled {
+                            name,
+                            annot,
+                            optional: true,
+                        },
+                    })
+                })
+            } else {
+                try_parse::ParseResult::FailedToParse
+            };
+
+            match named_optional {
+                try_parse::ParseResult::ParsedSuccessfully(p) => {
+                    params.push(p);
+                }
+                try_parse::ParseResult::FailedToParse => {
+                    if peek::is_identifier(env) && peek::token_after_current_is_colon(env) {
+                        let (param_loc, (name, annot, optional)) = with_loc(None, env, |env| {
+                            let name = main_parser::parse_identifier(env, None)?;
+                            expect::token(env, TokenKind::TColon)?;
+                            let annot = type_inner(env)?;
+                            let optional = eat::maybe(env, TokenKind::TAssign)?
+                                || eat::maybe(env, TokenKind::TNotEqual)?;
+                            Ok((name, annot, optional))
+                        })?;
+                        params.push(types::function::Param {
+                            loc: param_loc,
+                            param: types::function::ParamKind::Labeled {
+                                name,
+                                annot,
+                                optional,
+                            },
+                        });
+                    } else {
+                        let (param_loc, (annot, optional)) = with_loc(None, env, |env| {
+                            let annot = type_inner(env)?;
+                            let optional = eat::maybe(env, TokenKind::TAssign)?
+                                || eat::maybe(env, TokenKind::TNotEqual)?;
+                            Ok((annot, optional))
+                        })?;
+                        let name = Identifier::new(IdentifierInner {
+                            loc: param_loc.dupe(),
+                            name: FlowSmolStr::from(format!("arg{param_idx}")),
+                            comments: None,
+                        });
+                        param_idx += 1;
+                        params.push(types::function::Param {
+                            loc: param_loc,
+                            param: types::function::ParamKind::Labeled {
+                                name,
+                                annot,
+                                optional,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        if !eat::maybe(env, TokenKind::TComma)? {
+            break;
+        }
+    }
+
+    let rparen_loc = peek::loc(env).dupe();
+    expect::token(env, TokenKind::TRparen)?;
+    let params_loc = Loc::between(&params_start_loc, &rparen_loc);
+    let func_params = types::function::Params {
+        loc: params_loc,
+        params: params.into(),
+        this: this_param,
+        rest: rest_param,
+        comments: None,
+    };
+
+    if let Some(ret_t) = new_return {
+        let loc = Loc::between(&start_loc, &rparen_loc);
+        let return_ = types::function::ReturnAnnotation::Available(types::Annotation {
+            loc: ret_t.loc().dupe(),
+            annotation: ret_t,
+        });
+        return Ok(types::Type::new(TypeInner::ConstructorType {
+            loc,
+            abstract_: false,
+            from_jsdoc: true,
+            inner: Arc::new(types::Function {
+                tparams: None,
+                params: func_params,
+                return_,
+                comments: mk_comments_opt(Some(leading.into()), None),
+                effect: function::Effect::Arbitrary,
+            }),
+        }));
+    }
+
+    let (loc, return_) = if eat::maybe(env, TokenKind::TColon)? {
+        let (loc, ret) = with_loc(Some(start_loc), env, function_return_type)?;
+        (loc, ret)
+    } else {
+        let loc = Loc::between(&start_loc, &rparen_loc);
+        let ret = types::function::ReturnAnnotation::Available(types::Annotation {
+            loc: rparen_loc.dupe(),
+            annotation: types::Type::new(TypeInner::Any {
+                loc: rparen_loc,
+                comments: None,
+            }),
+        });
+        (loc, ret)
+    };
+
+    Ok(types::Type::new(TypeInner::Function {
+        loc,
+        inner: Arc::new(types::Function {
+            tparams: None,
+            params: func_params,
+            return_,
+            comments: mk_comments_opt(Some(leading.into()), None),
+            effect: function::Effect::Arbitrary,
+        }),
+    }))
+}
+
+pub(super) fn parse_jsdoc_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
+    wrap(env, |env| {
+        let start_loc = peek::loc(env).dupe();
+        let mut t = type_inner(env)?;
+        if matches!(peek::token(env), TokenKind::TAssign | TokenKind::TNotEqual) {
+            let eq_loc = peek::loc(env).dupe();
+            eat::token(env)?;
+            let loc = Loc::between(&start_loc, &eq_loc);
+            let undef = types::Type::new(TypeInner::Undefined {
+                loc: eq_loc,
+                comments: None,
+            });
+            t = types::Type::new(TypeInner::Union {
+                loc,
+                inner: Arc::new(types::Union {
+                    types: (t, undef, Vec::new()),
+                    comments: None,
+                }),
+            });
+        }
+        expect::token(env, TokenKind::TEof)?;
+        Ok(t)
+    })
 }
 
 pub(super) fn parse_type_params(

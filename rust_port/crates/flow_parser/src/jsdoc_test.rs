@@ -572,4 +572,203 @@ mod tests {
             None,
         );
     }
+
+    #[test]
+    fn parse_type_tag_and_locs() {
+        use std::ops::Deref;
+
+        use crate::ast::types;
+        use crate::ast::types::TypeInner;
+        use crate::loc::Loc;
+        use crate::loc::Position;
+
+        let comment_loc = Loc {
+            source: None,
+            start: Position { line: 1, column: 0 },
+            end: Position {
+                line: 1,
+                column: 21,
+            },
+        };
+        let doc = jsdoc::parse("* @type {string} ").expect("should parse jsdoc");
+        let Some(jsdoc::ParsedType::Type(annot)) = doc.parse_type(&comment_loc) else {
+            panic!("expected ParsedType::Type");
+        };
+        assert!(matches!(annot.annotation.deref(), TypeInner::String { .. }));
+        assert_eq!(
+            annot.loc.start,
+            Position {
+                line: 1,
+                column: 11
+            }
+        );
+        assert_eq!(
+            annot.loc.end,
+            Position {
+                line: 1,
+                column: 17
+            }
+        );
+
+        // Multiline object type with `*` margin preserves exact line/column locs.
+        let multi = "*\n * @type {{\n *   a: string,\n *   b: number,\n * }}\n ";
+        let doc = jsdoc::parse(multi).expect("should parse multiline jsdoc");
+        let Some(jsdoc::ParsedType::Type(annot)) = doc.parse_type(&comment_loc) else {
+            panic!("expected multiline ParsedType::Type");
+        };
+        let TypeInner::Object { inner: obj, .. } = annot.annotation.deref() else {
+            panic!("expected Object type");
+        };
+        assert_eq!(obj.properties.len(), 2);
+        let types::object::Property::NormalProperty(p0) = &obj.properties[0] else {
+            panic!("expected normal property");
+        };
+        let types::object::PropertyValue::Init(Some(t0)) = &p0.value else {
+            panic!("expected init value");
+        };
+        assert_eq!(t0.loc().start, Position { line: 3, column: 8 });
+        assert_eq!(
+            t0.loc().end,
+            Position {
+                line: 3,
+                column: 14
+            }
+        );
+    }
+
+    #[test]
+    fn parse_type_tag_syntax_and_normalization() {
+        use std::ops::Deref;
+
+        use crate::ast::types;
+        use crate::ast::types::TypeInner;
+        use crate::loc::Loc;
+        use crate::loc::Position;
+
+        let loc = Loc {
+            source: None,
+            start: Position { line: 1, column: 0 },
+            end: Position {
+                line: 1,
+                column: 40,
+            },
+        };
+        let parse_ty = |comment: &str| -> types::Type<Loc, Loc> {
+            let doc = jsdoc::parse(comment).expect("should parse jsdoc");
+            let Some(jsdoc::ParsedType::Type(annot)) = doc.parse_type(&loc) else {
+                panic!("expected ParsedType::Type for `{comment}`");
+            };
+            annot.annotation
+        };
+
+        assert!(matches!(
+            jsdoc::parse("* @type {const} ").unwrap().parse_type(&loc),
+            Some(jsdoc::ParsedType::Const)
+        ));
+        assert!(matches!(
+            parse_ty("* @type {*} ").deref(),
+            TypeInner::Any { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {?} ").deref(),
+            TypeInner::Any { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {?number} ").deref(),
+            TypeInner::Union { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {number?} ").deref(),
+            TypeInner::Union { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {!number} ").deref(),
+            TypeInner::Number { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {number!=} ").deref(),
+            TypeInner::Union { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {String} ").deref(),
+            TypeInner::String { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {object} ").deref(),
+            TypeInner::Interface { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {Object.<string, number>} ").deref(),
+            TypeInner::Object { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {function(string, number=): boolean} ").deref(),
+            TypeInner::Function { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {function(new: Date, string)} ").deref(),
+            TypeInner::ConstructorType {
+                from_jsdoc: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {string?[]} ").deref(),
+            TypeInner::Array { .. }
+        ));
+        assert!(matches!(
+            parse_ty("* @type {\n  * | string\n} ").deref(),
+            TypeInner::Union { inner, .. } if matches!(inner.types.0.deref(), TypeInner::Any { .. })
+        ));
+
+        // Labels named `object` / `String` are preserved as identifiers.
+        let fn_t = parse_ty("* @type {(a?: number, object: string, String: boolean) => void} ");
+        let TypeInner::Function { inner: fn_ty, .. } = fn_t.deref() else {
+            panic!("expected Function");
+        };
+        assert_eq!(fn_ty.params.params.len(), 3);
+        assert!(matches!(
+            &fn_ty.params.params[1].param,
+            types::function::ParamKind::Labeled { name, .. } if name.name == "object"
+        ));
+        assert!(matches!(
+            &fn_ty.params.params[2].param,
+            types::function::ParamKind::Labeled { name, .. } if name.name == "String"
+        ));
+
+        // Import types are marked `from_jsdoc: true`.
+        let import_t = parse_ty("* @type {import('./types').Pet} ");
+        let TypeInner::Generic { inner: g, .. } = import_t.deref() else {
+            panic!("expected Generic");
+        };
+        let types::generic::Identifier::Qualified(q) = &g.id else {
+            panic!("expected Qualified");
+        };
+        assert!(matches!(
+            &q.qualification,
+            types::generic::Identifier::ImportTypeAnnot(it) if it.from_jsdoc
+        ));
+
+        // Combined tags (`@flow` / `@deprecated` + `@type`) and nested braces in `@param`.
+        let combined = jsdoc::parse("*\n * @flow\n * @deprecated old\n * @type {number}\n ")
+            .expect("should parse combined");
+        assert_eq!(combined.deprecated().map(String::as_str), Some(" old"));
+        assert!(matches!(
+            combined.parse_type(&loc),
+            Some(jsdoc::ParsedType::Type(a)) if matches!(a.annotation.deref(), TypeInner::Number { .. })
+        ));
+
+        let nested_param =
+            jsdoc::parse("* @param {{a: number}} x desc").expect("should parse nested param");
+        assert_eq!(nested_param.params().0.len(), 1);
+        assert_eq!(nested_param.params().0[0].0, "x");
+
+        // Malformed `@type` yields None silently.
+        assert!(
+            jsdoc::parse("* @type {not valid !!!} ")
+                .unwrap()
+                .parse_type(&loc)
+                .is_none()
+        );
+    }
 }

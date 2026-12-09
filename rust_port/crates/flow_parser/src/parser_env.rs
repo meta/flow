@@ -74,6 +74,19 @@ pub(crate) mod wrapped_lex_env {
             }
         }
 
+        pub(crate) fn new_at(
+            source: Option<FileKey>,
+            content: &'a str,
+            enable_types_in_comments: bool,
+            start_pos: crate::loc::Position,
+        ) -> Self {
+            Self {
+                source: content,
+                lex_env: lex_env::LexEnv::new_at(source, enable_types_in_comments, start_pos),
+                lexer: logos::Lexer::new(content),
+            }
+        }
+
         pub(crate) fn source(&self) -> Option<FileKey> {
             self.lex_env.source()
         }
@@ -368,6 +381,8 @@ pub(crate) struct ParserEnvFlags {
     has_simple_parameters: bool,
     allow_super: AllowedSuper,
     in_ambient_context: bool,
+    in_jsdoc_type: bool,
+    in_tuple_type: bool,
 }
 
 pub struct ParserEnv<'a> {
@@ -444,6 +459,30 @@ pub fn init_env<'a, E>(
     }
     let enable_types_in_comments = parse_options.types && parse_options.enable_types_in_comments;
     let lex_env = wrapped_lex_env::WrappedLexEnv::new(source, content, enable_types_in_comments);
+    init_env_with_lex_env(token_sink, parse_options, lex_env, errors, false)
+}
+
+pub(crate) fn init_jsdoc_type_env<'a>(
+    source: Option<FileKey>,
+    content: &'a str,
+    start_pos: Position,
+) -> ParserEnv<'a> {
+    let parse_options = ParseOptions {
+        enable_types_in_comments: false,
+        oxc_type_feature_parser_rules: false,
+        ..PERMISSIVE_PARSE_OPTIONS
+    };
+    let lex_env = wrapped_lex_env::WrappedLexEnv::new_at(source, content, false, start_pos);
+    init_env_with_lex_env(None, parse_options, lex_env, Vec::new(), true)
+}
+
+fn init_env_with_lex_env<'a>(
+    token_sink: Option<&'a mut dyn FnMut(TokenSinkResult)>,
+    parse_options: ParseOptions,
+    lex_env: wrapped_lex_env::WrappedLexEnv<'a>,
+    errors: Vec<(Loc, ParseError)>,
+    in_jsdoc_type: bool,
+) -> ParserEnv<'a> {
     let lookahead = lookahead::Lookahead::new(LexMode::Normal, lex_env);
 
     ParserEnv {
@@ -476,6 +515,8 @@ pub fn init_env<'a, E>(
             allow_directive: false,
             allow_super: AllowedSuper::NoSuper,
             in_ambient_context: false,
+            in_jsdoc_type,
+            in_tuple_type: false,
         },
         error_callback: None,
         error_callback_rejected: false,
@@ -578,6 +619,26 @@ impl<'a> ParserEnv<'a> {
 
     pub(crate) fn in_ambient_context(&self) -> bool {
         self.flags.in_ambient_context
+    }
+
+    pub(crate) fn in_jsdoc_type(&self) -> bool {
+        self.flags.in_jsdoc_type
+    }
+
+    pub(crate) fn in_tuple_type(&self) -> bool {
+        self.flags.in_tuple_type
+    }
+
+    pub(crate) fn with_in_tuple_type<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
+        &mut self,
+        in_tuple_type: bool,
+        f: F,
+    ) -> T {
+        let saved_flags = self.flags;
+        self.flags.in_tuple_type = in_tuple_type;
+        let result = f(self);
+        self.flags = saved_flags;
+        result
     }
 
     pub(crate) fn has_simple_parameters(&self) -> bool {
@@ -1808,6 +1869,52 @@ pub(crate) mod peek {
 
     pub(crate) fn token_after_current_is_lparen(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, |token| token == &TokenKind::TLparen)
+    }
+
+    pub(crate) fn token_after_current_is_less_than(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| token == &TokenKind::TLessThan)
+    }
+
+    pub(crate) fn token_after_current_is_jsdoc_wildcard_delimiter(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| {
+            matches!(
+                token,
+                TokenKind::TEof
+                    | TokenKind::TRparen
+                    | TokenKind::TComma
+                    | TokenKind::TGreaterThan
+                    | TokenKind::TRbracket
+                    | TokenKind::TRcurly
+                    | TokenKind::TBitOr
+                    | TokenKind::TBitAnd
+                    | TokenKind::TColon
+                    | TokenKind::TAssign
+                    | TokenKind::TSemicolon
+                    | TokenKind::TArrow
+                    | TokenKind::TExtends
+            )
+        })
+    }
+
+    pub(crate) fn token_after_current_is_jsdoc_postfix_pling_delimiter(
+        env: &mut ParserEnv,
+    ) -> bool {
+        let in_tuple = env.in_tuple_type();
+        lexer_lookahead1_matches(env, |token| match token {
+            TokenKind::TComma => !in_tuple,
+            TokenKind::TEof
+            | TokenKind::TRparen
+            | TokenKind::TGreaterThan
+            | TokenKind::TRcurly
+            | TokenKind::TBitOr
+            | TokenKind::TBitAnd
+            | TokenKind::TAssign
+            | TokenKind::TSemicolon
+            | TokenKind::TLbracket
+            | TokenKind::TArrow
+            | TokenKind::TExtends => true,
+            _ => false,
+        })
     }
 
     pub(crate) fn identifier_token_is_followed_by_namespace(env: &mut ParserEnv) -> bool {

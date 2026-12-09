@@ -20,6 +20,7 @@ use crate::parse_error::ParseError;
 pub(super) struct Bol {
     pub(super) line: u32,
     pub(super) offset: u32,
+    pub(super) col_offset: u32,
 }
 
 /// Lexer state containing accumulated errors
@@ -85,10 +86,37 @@ impl LexEnv {
     pub fn new(lex_source: Option<FileKey>, enable_types_in_comments: bool) -> Self {
         Self {
             source: lex_source,
-            lex_bol: Bol { line: 1, offset: 0 },
+            lex_bol: Bol {
+                line: 1,
+                offset: 0,
+                col_offset: 0,
+            },
             comment_syntax_enabled: enable_types_in_comments,
             in_comment_syntax: false,
             last_loc: INITIAL_LAST_LOC,
+        }
+    }
+
+    pub fn new_at(
+        lex_source: Option<FileKey>,
+        enable_types_in_comments: bool,
+        start_pos: Position,
+    ) -> Self {
+        let initial_last_loc = Loc {
+            source: lex_source.dupe(),
+            start: start_pos,
+            end: start_pos,
+        };
+        Self {
+            source: lex_source,
+            lex_bol: Bol {
+                line: start_pos.line.max(1) as u32,
+                offset: 0,
+                col_offset: start_pos.column.max(0) as u32,
+            },
+            comment_syntax_enabled: enable_types_in_comments,
+            in_comment_syntax: false,
+            last_loc: initial_last_loc,
         }
     }
 
@@ -109,6 +137,7 @@ impl LexEnv {
         let lex_bol = Bol {
             line: self.lex_bol.line + 1,
             offset: span.end as u32,
+            col_offset: 0,
         };
         self.lex_bol = lex_bol
     }
@@ -116,7 +145,7 @@ impl LexEnv {
     pub(super) fn pos_at_offset(&self, offset: usize) -> Position {
         Position {
             line: self.lex_bol.line as i32,
-            column: ((offset as u32) - self.lex_bol.offset) as i32,
+            column: ((offset as u32) - self.lex_bol.offset + self.lex_bol.col_offset) as i32,
         }
     }
 
