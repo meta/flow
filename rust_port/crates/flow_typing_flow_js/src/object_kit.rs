@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use flow_common::name_utils;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
@@ -26,12 +27,14 @@ use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::EvalMappedTypeData;
+use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::Flags;
 use flow_typing_type::type_::MappedTypeFlags;
 use flow_typing_type::type_::MappedTypeKeyCompatibilityData;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::Property;
+use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
@@ -252,6 +255,77 @@ fn dispatch_substituted_name<'cx>(
     Ok((dests, idx_keys))
 }
 
+fn substitute_mapped_name_type<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: &UseOp,
+    name_type: &Type,
+    key_t: Type,
+    strictness_kind: TypeStrictnessKind,
+) -> Type {
+    match name_type.deref() {
+        TypeInner::DefT(_, def_t)
+            if let flow_typing_type::type_::DefTInner::PolyT(
+                deref!(flow_typing_type::type_::PolyTData { tparams, t_out, .. }),
+            ) = def_t.deref()
+                && tparams.len() == 1 =>
+        {
+            let kt = &tparams[0];
+            let map = flow_data_structure_wrapper::ord_map::FlowOrdMap::from_iter([(
+                kt.name.dupe(),
+                key_t,
+            )]);
+            flow_typing_flow_common::type_subst::subst(
+                cx,
+                Some(use_op.dupe()),
+                false,
+                false,
+                flow_typing_flow_common::type_subst::Purpose::Normal,
+                &map,
+                t_out.dupe(),
+            )
+        }
+        _ => type_util::typeapp_with_use_op(
+            false,
+            false,
+            type_util::reason_of_t(name_type).dupe(),
+            use_op.dupe(),
+            name_type.dupe(),
+            vec![key_t],
+            strictness_kind,
+        ),
+    }
+}
+
+fn check_remapped_keys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    remapped: &[Type],
+) -> Result<(), FlowJsException> {
+    match remapped {
+        [] => {}
+        [t] => {
+            partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, t)?;
+        }
+        [t0, t1, ts @ ..] => {
+            let union = Type::new(TypeInner::UnionT(
+                reason.dupe(),
+                union_rep::make(
+                    None,
+                    union_rep::UnionKind::UnknownKind,
+                    t0.dupe(),
+                    t1.dupe(),
+                    ts.iter().duped().collect::<Rc<[_]>>(),
+                ),
+            ));
+            partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, &union)?;
+        }
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn compute_name_remap<'cx>(
     cx: &mut Context<'cx>,
@@ -289,38 +363,7 @@ fn compute_name_remap<'cx>(
         ))
     };
     let substitute_name_for_t = |cx: &mut Context<'cx>, key_t: Type| -> Type {
-        match name_type.deref() {
-            TypeInner::DefT(_, def_t)
-                if let flow_typing_type::type_::DefTInner::PolyT(
-                    deref!(flow_typing_type::type_::PolyTData { tparams, t_out, .. }),
-                ) = def_t.deref()
-                    && tparams.len() == 1 =>
-            {
-                let kt = &tparams[0];
-                let map = flow_data_structure_wrapper::ord_map::FlowOrdMap::from_iter([(
-                    kt.name.dupe(),
-                    key_t,
-                )]);
-                flow_typing_flow_common::type_subst::subst(
-                    cx,
-                    Some(use_op.dupe()),
-                    false,
-                    false,
-                    flow_typing_flow_common::type_subst::Purpose::Normal,
-                    &map,
-                    t_out.dupe(),
-                )
-            }
-            _ => type_util::typeapp_with_use_op(
-                false,
-                false,
-                type_util::reason_of_t(name_type).dupe(),
-                use_op.dupe(),
-                name_type.dupe(),
-                vec![key_t],
-                strictness_kind,
-            ),
-        }
+        substitute_mapped_name_type(cx, use_op, name_type, key_t, strictness_kind)
     };
     let mut per_source: std::collections::BTreeMap<Name, slice_utils::PerSourceDispatch> =
         std::collections::BTreeMap::new();
@@ -427,25 +470,7 @@ fn compute_name_remap<'cx>(
         combined.append(&mut acc);
         combined
     };
-    match all_substituted.as_slice() {
-        [] => {}
-        [t] => {
-            partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, t)?;
-        }
-        [t0, t1, ts @ ..] => {
-            let union = Type::new(TypeInner::UnionT(
-                reason.dupe(),
-                union_rep::make(
-                    None,
-                    union_rep::UnionKind::UnknownKind,
-                    t0.dupe(),
-                    t1.dupe(),
-                    ts.iter().duped().collect::<Rc<[_]>>(),
-                ),
-            ));
-            partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, &union)?;
-        }
-    }
+    check_remapped_keys(cx, env, trace, use_op, reason, &all_substituted)?;
     Ok(slice_utils::NameRemap {
         per_source,
         source_indexers,
@@ -511,6 +536,175 @@ pub fn slice_of_keys(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn mapped_type_of_remapped_keys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    keys: &Type,
+    property_type: &Type,
+    name_type: &Type,
+    mapped_type_flags: &MappedTypeFlags,
+    strictness_kind: TypeStrictnessKind,
+) -> Result<Type, FlowJsException> {
+    // When an `as` key-remapping clause is present, the source domain can be any union
+    // (e.g. `[Node in Rule.Node as Node["type"]]`); only the remapped keys must be
+    // subtypes of `string | number | symbol`.
+    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, keys)?;
+    let possible = expand_template_literal_keys(cx, env, possible)?;
+    // As in TypeScript, `boolean` distributes into `true | false` over a remapped mapped type.
+    let possible: Vec<Type> = possible
+        .into_iter()
+        .flat_map(|t| match t.deref() {
+            TypeInner::DefT(r, def_t) if matches!(def_t.deref(), DefTInner::BoolGeneralT) => {
+                vec![
+                    Type::new(TypeInner::DefT(
+                        r.dupe(),
+                        flow_typing_type::type_::DefT::new(DefTInner::SingletonBoolT {
+                            from_annot: true,
+                            value: true,
+                        }),
+                    )),
+                    Type::new(TypeInner::DefT(
+                        r.dupe(),
+                        flow_typing_type::type_::DefT::new(DefTInner::SingletonBoolT {
+                            from_annot: true,
+                            value: false,
+                        }),
+                    )),
+                ]
+            }
+            _ => vec![t],
+        })
+        .collect();
+    let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
+        crate::flow_js::filter_optional_with_env(cx, env, reason, &t)
+    };
+    let polarity = slice_utils::mk_variance(mapped_type_flags.variance, Polarity::Neutral);
+    let mut out_props: std::collections::BTreeMap<Name, Property> =
+        std::collections::BTreeMap::new();
+    let mut idx_entries: Vec<(Type, Type, Type, Polarity)> = Vec::new();
+    let mut all_remapped: Vec<Type> = Vec::new();
+    let mut generics = flow_typing_generics::spread_empty();
+
+    for m in possible {
+        if matches!(
+            m.deref(),
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+        ) {
+            continue;
+        }
+        let remapped =
+            substitute_mapped_name_type(cx, &use_op, name_type, m.dupe(), strictness_kind);
+        let (dest_names, idx_keys) = dispatch_substituted_name(cx, env, reason, &remapped)?;
+        all_remapped.push(remapped.dupe());
+        if dest_names.is_empty() && idx_keys.is_empty() {
+            continue;
+        }
+        // When the source member is an abstract type parameter (or foreign opaque type) and
+        // `as` transformed it through its upper bound (e.g. `N['type']` for `N extends A | B`),
+        // its bound's keys are not guaranteed to exist on every instantiation of `N`. Record the
+        // generic identity so the resulting mapped object stays opaque until instantiated.
+        let abstract_expanded_via_bound = match m.deref() {
+            TypeInner::GenericT(g) => {
+                let kept_as_self = dest_names.is_empty()
+                    && matches!(
+                        idx_keys.as_slice(),
+                        [k] if matches!(k.deref(), TypeInner::GenericT(kg) if kg.id == g.id)
+                    );
+                if !kept_as_self {
+                    generics = flow_typing_generics::spread_append(&generics, &g.id.make_spread());
+                    true
+                } else {
+                    false
+                }
+            }
+            TypeInner::NominalT { nominal_type, .. }
+                if matches!(
+                    nominal_type.underlying_t,
+                    flow_typing_type::type_::nominal::UnderlyingT::FullyOpaque
+                ) =>
+            {
+                let kept_as_self = dest_names.is_empty()
+                    && matches!(
+                        idx_keys.as_slice(),
+                        [k] if matches!(
+                            k.deref(),
+                            TypeInner::NominalT { nominal_type: kn, .. }
+                                if kn.nominal_id == nominal_type.nominal_id
+                        )
+                    );
+                !kept_as_self
+            }
+            _ => false,
+        };
+        if abstract_expanded_via_bound {
+            continue;
+        }
+        let key_loc = type_util::loc_of_t(&m).dupe();
+        let (val_t, optional) = slice_utils::mk_mapped_prop_type(
+            cx,
+            &filter_optional,
+            &use_op,
+            &mapped_type_flags.optional,
+            property_type,
+            m.dupe(),
+            false,
+            strictness_kind,
+        )?;
+        if !dest_names.is_empty() {
+            let field = Property::new(PropertyInner::Field(FieldData {
+                preferred_def_locs: None,
+                key_loc: Some(key_loc),
+                type_: val_t.dupe(),
+                polarity,
+                optional,
+            }));
+            for (dest_name, _) in dest_names {
+                name_utils::map::update(
+                    dest_name,
+                    |existing| slice_utils::merge_field(reason, existing, &field),
+                    &mut out_props,
+                );
+            }
+        }
+        if !idx_keys.is_empty() {
+            let dict_val = type_util::slot_value_t(&val_t, optional);
+            for idx_key in idx_keys {
+                idx_entries.push((m.dupe(), idx_key, dict_val.dupe(), polarity));
+            }
+        }
+    }
+
+    check_remapped_keys(cx, env, trace, &use_op, reason, &all_remapped)?;
+
+    let out_dicts = slice_utils::merge_mapped_indexer_entries(cx, env, reason, idx_entries);
+    let obj_kind = obj_type::obj_kind_from_dicts(out_dicts, ObjKind::Exact);
+    let id = cx.generate_property_map(out_props.into());
+    let proto = Type::new(TypeInner::ObjProtoT(reason.dupe()));
+    let flags = Flags {
+        obj_kind,
+        react_dro: None,
+    };
+    Ok(slice_utils::mk_object_type(
+        cx,
+        reason,
+        false,
+        true,
+        None,
+        subst_name::OpKind::MappedObject,
+        &flags,
+        None,
+        id,
+        proto,
+        generics,
+        strictness_kind,
+        ObjLiteral::NonLiteral,
+    ))
+}
+
 pub fn mapped_type_of_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -523,29 +717,29 @@ pub fn mapped_type_of_keys<'cx>(
     mapped_type_flags: &MappedTypeFlags,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<Type, FlowJsException> {
+    if let Some(nt) = name_type {
+        return mapped_type_of_remapped_keys(
+            cx,
+            env,
+            trace,
+            use_op,
+            reason,
+            keys,
+            property_type,
+            nt,
+            mapped_type_flags,
+            strictness_kind,
+        );
+    }
     let (keys_with_reasons, indexers) =
         partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, keys)?;
     let slice = slice_of_keys(reason, strictness_kind, &keys_with_reasons, &indexers);
     let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
         crate::flow_js::filter_optional_with_env(cx, env, reason, &t)
     };
-    let name_remap = match name_type {
-        None => None,
-        Some(nt) => Some(compute_name_remap(
-            cx,
-            env,
-            trace,
-            &use_op,
-            reason,
-            nt,
-            None,
-            &slice,
-            strictness_kind,
-        )?),
-    };
     slice_utils::map_object(
         &filter_optional,
-        name_remap.as_ref(),
+        None,
         property_type,
         mapped_type_flags,
         strictness_kind,

@@ -123,3 +123,76 @@ const _sd_val: number = sd.foo; // OK - string indexer retained
 
 // Tuple/array source rejected in v1
 type TupRen = {[K in keyof [string, number] as K]: [string, number][K]}; // ERROR - v1 limitation
+
+// Non-key union source with `as` key remapping (e.g. ESLint NodeListener)
+type ASTNode =
+  | {type: 'Identifier', name: string}
+  | {type: 'Literal', value: number};
+type NodeListener = {
+  [Node in ASTNode as Node['type']]?: (node: Node) => void,
+};
+declare const nl: NodeListener;
+nl.Identifier as ?((node: {type: 'Identifier', name: string}) => void); // OK
+nl.Literal as ?((node: {type: 'Literal', value: number}) => void); // OK
+nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+nl.Missing; // ERROR
+
+// Non-key union remapping to multiple keys via template literal
+type NodeEnterExit = {
+  [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
+};
+declare const nee: NodeEnterExit;
+nee['Identifier:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // OK
+nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+
+// Conditional filtering on non-key union
+type OnlyNamed = {
+  [Node in ASTNode as Node extends {name: string, ...} ? Node['type'] : empty]: Node,
+};
+declare const on_: OnlyNamed;
+on_.Identifier as {type: 'Identifier', name: string}; // OK
+on_.Literal; // ERROR - filtered out
+
+// Colliding remapped keys from a non-key union merge by unioning values
+type SameTag = {type: 'Same', a: number} | {type: 'Same', b: string};
+type MergedTag = {[Node in SameTag as Node['type']]: Node};
+declare const mt: MergedTag;
+mt.Same as SameTag; // OK
+mt.Same as {type: 'Same', a: number}; // ERROR
+
+// Non-key union whose remapped key is not a valid property key still errors
+type BadNonKeyRemap = {[Node in ASTNode as Node]: Node}; // ERROR
+
+// `boolean` distributes into `true | false`
+type BoolMap = {[B in boolean as B extends true ? 'yes' : 'no']: B};
+declare const bm: BoolMap;
+bm.yes as true; // OK
+bm.no as false; // OK
+bm.yes as false; // ERROR
+
+type BoolKeys = {[B in boolean as `${B}`]: B};
+declare const bk: BoolKeys;
+bk.true as true; // OK
+bk.false as false; // OK
+
+// Non-broad indexer keys (template literals / opaques) stay reflexive under subtyping
+type TplA = {type: `a${string}`, v: number};
+type TplB = {type: `b${string}`, v: string};
+type TplMapped = {[N in TplA | TplB as N['type']]: N['v']};
+declare const tplVal: TplMapped;
+const _tplRefl: TplMapped = tplVal; // OK
+
+// Generic non-key source must not fabricate bound properties before instantiation
+type GenericRemap<N extends ASTNode> = {[K in N as K['type']]: K};
+function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
+  const _refl: GenericRemap<N> = m; // OK
+  return m.Literal; // ERROR - property Literal is not guaranteed on every N
+}
+declare const instId: GenericRemap<{type: 'Identifier', name: string}>;
+instId.Identifier as {type: 'Identifier', name: string}; // OK
+instId.Literal; // ERROR - not in instantiated union
+
+// Cross-file generic unspecialized mapped type must not leak N via distributive_tparam_name
+export type ExportedGrouped<N extends ASTNode> = {
+  [K in N as K['type']]: {item: K, whole: N},
+};

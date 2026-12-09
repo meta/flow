@@ -3496,23 +3496,32 @@ fn merge_annot<'cx>(
                     _ => (source_type, type_::MappedTypeHomomorphicFlag::Unspecialized),
                 }
             };
-            let distributive_tparam_name: Option<SubstName> = match &*source_type {
-                type_::TypeInner::GenericT(deref!(GenericTData { name, .. })) => Some(name.dupe()),
-                type_::TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-                    type_::constraint::Constraints::FullyResolved(s) => {
-                        let s = s.clone();
-                        let forced = cx.force_fully_resolved_tvar(&s);
-                        match &*forced {
-                            type_::TypeInner::GenericT(deref!(GenericTData { name, .. })) => {
-                                Some(name.dupe())
-                            }
-                            _ => None,
+            let distributive_tparam_name: Option<SubstName> =
+                if matches!(homomorphic, type_::MappedTypeHomomorphicFlag::Unspecialized) {
+                    None
+                } else {
+                    match &*source_type {
+                        type_::TypeInner::GenericT(deref!(GenericTData { name, .. })) => {
+                            Some(name.dupe())
                         }
+                        type_::TypeInner::OpenT(tvar) => {
+                            match cx.find_constraints(tvar.id() as i32) {
+                                type_::constraint::Constraints::FullyResolved(s) => {
+                                    let s = s.clone();
+                                    let forced = cx.force_fully_resolved_tvar(&s);
+                                    match &*forced {
+                                        type_::TypeInner::GenericT(
+                                            deref!(GenericTData { name, .. }),
+                                        ) => Some(name.dupe()),
+                                        _ => None,
+                                    }
+                                }
+                                _ => None,
+                            }
+                        }
+                        _ => None,
                     }
-                    _ => None,
-                },
-                _ => None,
-            };
+                };
             Type::new(type_::TypeInner::EvalT {
                 type_: source_type,
                 defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(

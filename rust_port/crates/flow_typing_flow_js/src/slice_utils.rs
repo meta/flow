@@ -3906,6 +3906,132 @@ pub fn mapped_type_meet_polarity(p1: Polarity, p2: Polarity) -> Polarity {
     }
 }
 
+pub(crate) fn merge_mapped_indexer_entries<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    entries: Vec<(Type, Type, Type, Polarity)>,
+) -> Vec<DictType> {
+    let is_broad_key = |key_t: &Type| -> bool {
+        matches!(key_t.deref(), TypeInner::AnyT(_, _))
+            || matches!(
+                key_t.deref(),
+                TypeInner::DefT(_, d)
+                    if matches!(
+                        d.deref(),
+                        DefTInner::NumGeneralT(Literal::AnyLiteral)
+                            | DefTInner::StrGeneralT(Literal::AnyLiteral)
+                            | DefTInner::SymbolT
+                    )
+            )
+    };
+    let mut broad: Vec<(DictType, bool)> = Vec::new();
+    let mut rest: Vec<(Type, Type, Polarity, bool)> = Vec::new();
+    for (orig_key, key, value, dict_polarity) in entries {
+        let non_identity = !slice_keys_equiv(cx, env, &orig_key, &key);
+        if !is_broad_key(&key) {
+            rest.push((key, value, dict_polarity, non_identity));
+            continue;
+        }
+        let mut merged = false;
+        for (existing, existing_non_identity) in broad.iter_mut() {
+            if slice_keys_equiv(cx, env, &existing.key, &key) {
+                existing.value = type_util::union_of_ts(
+                    reason.dupe(),
+                    vec![existing.value.dupe(), value.dupe()],
+                    None,
+                );
+                existing.dict_polarity =
+                    mapped_type_meet_polarity(existing.dict_polarity, dict_polarity);
+                *existing_non_identity |= non_identity;
+                merged = true;
+                break;
+            }
+        }
+        if !merged {
+            broad.push((
+                DictType {
+                    dict_name: None,
+                    key,
+                    value,
+                    dict_polarity,
+                },
+                non_identity,
+            ));
+        }
+    }
+    // Fold non-broad keys into any covering non-`any` broad dict (unioning values), and collapse
+    // all remaining non-broad entries into a single union-keyed dict so disjoint template-literal
+    // or opaque keys stay reflexive under subtyping.
+    let mut uncovered_keys: Vec<Type> = Vec::new();
+    let mut uncovered_vals: Vec<Type> = Vec::new();
+    let mut uncovered_pol: Option<Polarity> = None;
+    let mut uncovered_ni = false;
+    for (key, value, pol, ni) in rest {
+        let mut covered_by_broad = false;
+        for (b_dict, b_ni) in broad.iter_mut() {
+            if !matches!(b_dict.key.deref(), TypeInner::AnyT(_, _))
+                && flow_js_utils::annot_key_subtype(&key, &b_dict.key)
+            {
+                b_dict.value = type_util::union_of_ts(
+                    reason.dupe(),
+                    vec![b_dict.value.dupe(), value.dupe()],
+                    None,
+                );
+                b_dict.dict_polarity = mapped_type_meet_polarity(b_dict.dict_polarity, pol);
+                *b_ni |= ni;
+                covered_by_broad = true;
+            }
+        }
+        if !covered_by_broad {
+            uncovered_keys.push(key);
+            uncovered_vals.push(value);
+            uncovered_pol = Some(match uncovered_pol {
+                None => pol,
+                Some(p) => mapped_type_meet_polarity(p, pol),
+            });
+            uncovered_ni |= ni;
+        }
+    }
+    if !uncovered_keys.is_empty() {
+        let key = match uncovered_keys.as_slice() {
+            [k] => k.dupe(),
+            _ => type_util::union_of_ts(reason.dupe(), uncovered_keys, None),
+        };
+        let value = match uncovered_vals.as_slice() {
+            [v] => v.dupe(),
+            _ => type_util::union_of_ts(reason.dupe(), uncovered_vals, None),
+        };
+        broad.push((
+            DictType {
+                dict_name: None,
+                key,
+                value,
+                dict_polarity: uncovered_pol.unwrap_or(Polarity::Neutral),
+            },
+            uncovered_ni,
+        ));
+    }
+    let orig_vals: Vec<(Type, Type, Polarity, bool)> = broad
+        .iter()
+        .map(|(d, ni)| (d.key.dupe(), d.value.dupe(), d.dict_polarity, *ni))
+        .collect();
+    for (i, (di, ni_i)) in broad.iter_mut().enumerate() {
+        for (j, (kj, vj, pj, ni_j)) in orig_vals.iter().enumerate() {
+            if i != j
+                && (*ni_i || *ni_j)
+                && slice_key_sub(&di.key, kj)
+                && !slice_key_sub(kj, &di.key)
+            {
+                di.value =
+                    type_util::union_of_ts(reason.dupe(), vec![di.value.dupe(), vj.dupe()], None);
+                di.dict_polarity = mapped_type_meet_polarity(di.dict_polarity, *pj);
+            }
+        }
+    }
+    broad.into_iter().map(|(d, _)| d).collect()
+}
+
 /* Merge two field props from the same destination key — used when multiple source keys remap to
  * the same destination, or when a source key remaps to multiple names that collide. The merged
  * property is optional if any contributor is. */

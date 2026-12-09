@@ -1431,6 +1431,350 @@ Key remapping (`as`) on tuple/array sources is not yet supported in mapped types
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:137:1
+
+Cannot cast `nl.Identifier` to `?(node: {type: "Literal", value: number}) => void` because in the first parameter:
+property `name` is missing in `{type: "Literal", value: number}` [1] but exists in
+`{name: string, type: "Identifier"}` [2]. [incompatible-type]
+
+   mapped_type_as.js:137:1
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+        ^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:137:27
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:132:12
+   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
+                   ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:137:1
+
+Cannot cast `nl.Identifier` to `?(node: {type: "Literal", value: number}) => void` because in the first parameter:
+property `value` is extra in `{type: "Literal", value: number}` [1] but missing in
+`{name: string, type: "Identifier"}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   mapped_type_as.js:137:1
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+        ^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:137:27
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:132:12
+   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
+                   ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:137:1
+
+Cannot cast `nl.Identifier` to `?(node: {type: "Literal", value: number}) => void` because in the first parameter >
+property `type`: `"Literal"` [1] is not exactly the same as `"Identifier"` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
+- Either make `{type: "Literal", value: number}` [3] and `{name: string, type: "Identifier"}` [4] exactly the same
+- Or make property `type` in `{name: string, type: "Identifier"}` [5] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   mapped_type_as.js:137:1
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+        ^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:137:34
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+                                         ^^^^^^^^^ [1]
+   mapped_type_as.js:129:12
+   129|   | {type: 'Identifier', name: string}
+                   ^^^^^^^^^^^^ [2]
+   mapped_type_as.js:137:27
+   137| nl.Identifier as ?((node: {type: 'Literal', value: number}) => void); // ERROR
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   mapped_type_as.js:129:5
+   129|   | {type: 'Identifier', name: string}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   mapped_type_as.js:132:12
+   132|   [Node in ASTNode as Node['type']]?: (node: Node) => void,
+                   ^^^^^^^ [5]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:138:4
+
+Cannot get `nl.Missing` because property `Missing` is missing in
+`{Identifier?: (node: {name: string, type: "Identifier"}) => void, Literal?: (node: {type: "Literal",...` [1].
+[prop-missing]
+
+   mapped_type_as.js:138:4
+   138| nl.Missing; // ERROR
+           ^^^^^^^
+
+References:
+   mapped_type_as.js:134:19
+   134| declare const nl: NodeListener;
+                          ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
+
+Cannot cast `nee['Literal:exit']` to `?(node: {name: string, type: "Identifier"}) => void` because in the first
+parameter: property `name` is extra in `{name: string, type: "Identifier"}` [1] but missing in
+`{type: "Literal", value: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   mapped_type_as.js:146:1
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:146:33
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:142:12
+   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
+                   ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
+
+Cannot cast `nee['Literal:exit']` to `?(node: {name: string, type: "Identifier"}) => void` because in the first
+parameter: property `value` is missing in `{name: string, type: "Identifier"}` [1] but exists in
+`{type: "Literal", value: number}` [2]. [incompatible-type]
+
+   mapped_type_as.js:146:1
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:146:33
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as.js:142:12
+   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
+                   ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:146:1
+
+Cannot cast `nee['Literal:exit']` to `?(node: {name: string, type: "Identifier"}) => void` because in the first
+parameter > property `type`: `"Identifier"` [1] is not exactly the same as `"Literal"` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
+- Either make `{name: string, type: "Identifier"}` [3] and `{type: "Literal", value: number}` [4] exactly the same
+- Or make property `type` in `{type: "Literal", value: number}` [5] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   mapped_type_as.js:146:1
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+        ^^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as.js:146:40
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+                                               ^^^^^^^^^^^^ [1]
+   mapped_type_as.js:130:12
+   130|   | {type: 'Literal', value: number};
+                   ^^^^^^^^^ [2]
+   mapped_type_as.js:146:33
+   146| nee['Literal:exit'] as ?((node: {type: 'Identifier', name: string}) => void); // ERROR
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   mapped_type_as.js:130:5
+   130|   | {type: 'Literal', value: number};
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   mapped_type_as.js:142:12
+   142|   [Node in ASTNode as Node['type'] | `${Node['type']}:exit`]?: (node: Node) => void,
+                   ^^^^^^^ [5]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:154:5
+
+Cannot get `on_.Literal` because property `Literal` is missing in
+`{Identifier: {name: string, type: "Identifier"}}` [1]. [prop-missing]
+
+   mapped_type_as.js:154:5
+   154| on_.Literal; // ERROR - filtered out
+            ^^^^^^^
+
+References:
+   mapped_type_as.js:152:20
+   152| declare const on_: OnlyNamed;
+                           ^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:161:1
+
+Cannot cast `mt.Same` to `{a: number, type: "Same"}` because property `a` is missing in `{b: string, type: "Same"}` [1]
+but exists in `{a: number, type: "Same"}` [2]. [incompatible-type]
+
+   mapped_type_as.js:161:1
+   161| mt.Same as {type: 'Same', a: number}; // ERROR
+        ^^^^^^^
+
+References:
+   mapped_type_as.js:158:54
+   158| type MergedTag = {[Node in SameTag as Node['type']]: Node};
+                                                             ^^^^ [1]
+   mapped_type_as.js:161:12
+   161| mt.Same as {type: 'Same', a: number}; // ERROR
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:161:1
+
+Cannot cast `mt.Same` to `{a: number, type: "Same"}` because property `b` is extra in `{b: string, type: "Same"}` [1]
+but missing in `{a: number, type: "Same"}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   mapped_type_as.js:161:1
+   161| mt.Same as {type: 'Same', a: number}; // ERROR
+        ^^^^^^^
+
+References:
+   mapped_type_as.js:158:54
+   158| type MergedTag = {[Node in SameTag as Node['type']]: Node};
+                                                             ^^^^ [1]
+   mapped_type_as.js:161:12
+   161| mt.Same as {type: 'Same', a: number}; // ERROR
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- mapped_type_as.js:164:23
+
+Cannot instantiate `{[Node in ASTNode as Node]: Node}` [1] because
+`{name: string, type: "Identifier"} | {type: "Literal", value: number}` [1] is incompatible with
+`string | number | symbol`, so it cannot be used to generate keys for `{[Node in ASTNode as Node]: Node}` [1].
+[incompatible-type]
+
+   164| type BadNonKeyRemap = {[Node in ASTNode as Node]: Node}; // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:171:1
+
+Cannot cast `bm.yes` to `false` because `true` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   mapped_type_as.js:171:1
+   171| bm.yes as false; // ERROR
+        ^^^^^^
+
+References:
+   mapped_type_as.js:167:66
+   167| type BoolMap = {[B in boolean as B extends true ? 'yes' : 'no']: B};
+                                                                         ^ [1]
+   mapped_type_as.js:171:11
+   171| bm.yes as false; // ERROR
+                  ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- mapped_type_as.js:189:12
+
+Cannot get `m.Literal` because property `Literal` is missing in `{}` [1]. [prop-missing]
+
+   mapped_type_as.js:189:12
+   189|   return m.Literal; // ERROR - property Literal is not guaranteed on every N
+                   ^^^^^^^
+
+References:
+   mapped_type_as.js:187:47
+   187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
+                                                      ^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- mapped_type_as.js:189:10
+
+Cannot return `m.Literal` because `undefined` [1] is incompatible with `N` [2]. [incompatible-type]
+
+   mapped_type_as.js:189:10
+   189|   return m.Literal; // ERROR - property Literal is not guaranteed on every N
+                 ^^^^^^^^^ [1]
+
+References:
+   mapped_type_as.js:187:65
+   187| function badGenericRead<N extends ASTNode>(m: GenericRemap<N>): N {
+                                                                        ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ mapped_type_as.js:193:8
+
+Cannot get `instId.Literal` because property `Literal` is missing in
+`{Identifier: {name: string, type: "Identifier"}}` [1]. [prop-missing]
+
+   mapped_type_as.js:193:8
+   193| instId.Literal; // ERROR - not in instantiated union
+               ^^^^^^^
+
+References:
+   mapped_type_as.js:191:23
+   191| declare const instId: GenericRemap<{type: 'Identifier', name: string}>;
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- mapped_type_as_import.js:5:1
+
+Cannot cast `g.Identifier.whole` to `{type: "Literal", value: number}` because property `name` is extra in
+`{name: string, type: "Identifier"}` [1] but missing in `{type: "Literal", value: number}` [2]. Exact objects do not
+accept extra props. [incompatible-type]
+
+   mapped_type_as_import.js:5:1
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as_import.js:3:34
+   3| declare const g: ExportedGrouped<{type: 'Identifier', name: string}>;
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as_import.js:5:23
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- mapped_type_as_import.js:5:1
+
+Cannot cast `g.Identifier.whole` to `{type: "Literal", value: number}` because property `value` is missing in
+`{name: string, type: "Identifier"}` [1] but exists in `{type: "Literal", value: number}` [2]. [incompatible-type]
+
+   mapped_type_as_import.js:5:1
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as_import.js:3:34
+   3| declare const g: ExportedGrouped<{type: 'Identifier', name: string}>;
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   mapped_type_as_import.js:5:23
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- mapped_type_as_import.js:5:1
+
+Cannot cast `g.Identifier.whole` to `{type: "Literal", value: number}` because in property `type`: `"Identifier"` [1] is
+not exactly the same as `"Literal"` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `type` is invariantly typed. To fix the error,
+- Either make `{name: string, type: "Identifier"}` [3] and `{type: "Literal", value: number}` [4] exactly the same
+- Or make property `type` in `{type: "Literal", value: number}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   mapped_type_as_import.js:5:1
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+      ^^^^^^^^^^^^^^^^^^
+
+References:
+   mapped_type_as_import.js:3:41
+   3| declare const g: ExportedGrouped<{type: 'Identifier', name: string}>;
+                                              ^^^^^^^^^^^^ [1]
+   mapped_type_as_import.js:5:30
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+                                   ^^^^^^^^^ [2]
+   mapped_type_as_import.js:3:34
+   3| declare const g: ExportedGrouped<{type: 'Identifier', name: string}>;
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   mapped_type_as_import.js:5:23
+   5| g.Identifier.whole as {type: 'Literal', value: number}; // ERROR
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------- mapped_type_minus_optional.js:14:3
 
 Cannot assign `'x'` to `f.bar` because property `bar` is not writable. [cannot-write]
@@ -2416,4 +2760,4 @@ References:
 
 
 
-Found 160 errors
+Found 178 errors
