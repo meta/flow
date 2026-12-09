@@ -61,6 +61,7 @@ use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedParam;
 use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::ThisInstanceTData;
+use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleViewKind;
@@ -4439,12 +4440,25 @@ impl<'e> Walker<'e> {
     /// The class or interface that the application `t` applies, if it applies one, and what it
     /// stands for without the type arguments.
     fn class_of_app<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<(Type, Type)> {
-        let type_ = match t.deref() {
-            TypeInner::TypeAppT(a) => a.type_.dupe(),
-            TypeInner::ThisTypeAppT(a) => a.type_.dupe(),
+        let (type_, is_bare_type_heritage) = match t.deref() {
+            TypeInner::TypeAppT(a) => (a.type_.dupe(), false),
+            TypeInner::ThisTypeAppT(a) => (
+                a.type_.dupe(),
+                matches!(a.kind, ThisTypeAppKind::Type(_)) && a.targs.is_none(),
+            ),
             _ => return None,
         };
-        let class = self.resolve(cx, &type_);
+        let mut class = self.resolve(cx, &type_);
+        if let TypeInner::NamespaceT(ns) = class.deref()
+            && !flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol)
+        {
+            class = self.resolve(cx, &ns.values_type);
+        }
+        if is_bare_type_heritage
+            && matches!(class.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::TypeT(_, _)))
+        {
+            return None;
+        }
         // A class imported as a type.
         let class = match class.deref() {
             TypeInner::DefT(_, d) if let DefTInner::TypeT(_, inner) = d.deref() => {
@@ -4494,9 +4508,19 @@ impl<'e> Walker<'e> {
             None => Vec::new(),
         };
         if matches!(i.inst.inst_kind, InstanceKind::InterfaceKind { .. }) {
-            let sup = self.resolve(cx, &i.super_);
-            if flow_js_utils::is_class_value(&sup) {
-                signatures.push(sup);
+            let mut supers = vec![i.super_.dupe()];
+            while let Some(sup) = supers.pop() {
+                let sup = self.resolve(cx, &sup);
+                match sup.deref() {
+                    TypeInner::IntersectionT(_, rep) => supers.extend(rep.members_iter().duped()),
+                    TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_) => {
+                        if let Some(t) = self.expand_typeapp(cx, &sup) {
+                            supers.push(t);
+                        }
+                    }
+                    _ if flow_js_utils::is_class_value(&sup) => signatures.push(sup),
+                    _ => {}
+                }
             }
         }
         signatures
@@ -4508,7 +4532,7 @@ impl<'e> Walker<'e> {
     fn constructed<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
         let (type_, targs) = match t.deref() {
             TypeInner::TypeAppT(a) => (a.type_.dupe(), a.targs.dupe()),
-            TypeInner::ThisTypeAppT(a) => (
+            TypeInner::ThisTypeAppT(a) if matches!(a.kind, ThisTypeAppKind::Value) => (
                 a.type_.dupe(),
                 a.targs.clone().unwrap_or_else(|| Rc::from([])),
             ),
@@ -4570,9 +4594,12 @@ impl<'e> Walker<'e> {
                 TypeInner::ThisTypeAppT(a) => self.resolve(cx, &a.type_),
                 _ => return matches!(sup.deref(), TypeInner::AnyT(..)).then_some(sup),
             };
-            // An application of `Class<any>` makes an instance that is `any`.
+            // An application of `Class<any>` or a type alias of `any` makes an instance that is `any`.
             let sup = match class.deref() {
-                TypeInner::DefT(_, d) if let DefTInner::ClassT(instance) = d.deref() => {
+                TypeInner::DefT(_, d)
+                    if let DefTInner::ClassT(instance) | DefTInner::TypeT(_, instance) =
+                        d.deref() =>
+                {
                     self.resolve(cx, instance)
                 }
                 _ => class,
@@ -6254,26 +6281,65 @@ impl<'e> Walker<'e> {
     }
 
     fn expand_typeapp_uncached<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
-        let (type_, targs, from_value, this_t, use_op, strictness_kind) = match t.deref() {
-            TypeInner::TypeAppT(a) => (
-                a.type_.dupe(),
-                Some(a.targs.dupe()),
-                a.from_value,
-                None,
-                Some(a.use_op.dupe()),
-                Some(a.strictness_kind),
-            ),
-            TypeInner::ThisTypeAppT(a) => (
-                a.type_.dupe(),
-                a.targs.clone(),
-                false,
-                Some(a.this_t.dupe()),
-                None,
-                None,
-            ),
-            _ => return None,
-        };
-        let c = self.resolve(cx, &type_);
+        let (type_, targs, from_value, this_t, use_op, strictness_kind, is_type_heritage) =
+            match t.deref() {
+                TypeInner::TypeAppT(a) => (
+                    a.type_.dupe(),
+                    Some(a.targs.dupe()),
+                    a.from_value,
+                    None,
+                    Some(a.use_op.dupe()),
+                    Some(a.strictness_kind),
+                    false,
+                ),
+                TypeInner::ThisTypeAppT(a) => {
+                    let (strictness_kind, is_type_heritage) = match a.kind {
+                        ThisTypeAppKind::Value => (None, false),
+                        ThisTypeAppKind::Type(s) => (Some(s), true),
+                    };
+                    (
+                        a.type_.dupe(),
+                        a.targs.clone(),
+                        false,
+                        Some(a.this_t.dupe()),
+                        None,
+                        strictness_kind,
+                        is_type_heritage,
+                    )
+                }
+                _ => return None,
+            };
+        let mut c = self.resolve(cx, &type_);
+        if let TypeInner::NamespaceT(ns) = c.deref() {
+            if is_type_heritage
+                && targs.is_none()
+                && flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol)
+            {
+                return Some(flow_js_utils::ts_enum_member_union(
+                    cx,
+                    type_util::reason_of_t(t).dupe(),
+                    ns.types_tmap.dupe(),
+                ));
+            }
+            if !flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) {
+                c = self.resolve(cx, &ns.values_type);
+            }
+        }
+        // A type-heritage reference without type arguments (`interface Sub extends Alias`)
+        // unwraps `TypeT` directly to the aliased type (e.g. `typeof Base` -> `PolyT`/`ClassT`,
+        // or an object type alias -> `ObjT`) without re-applying `ClassT`/`PolyT` unwrapping.
+        if is_type_heritage && targs.is_none() {
+            if let TypeInner::DefT(_, d) = c.deref()
+                && let DefTInner::TypeT(_, inner) = d.deref()
+            {
+                return Some(inner.dupe());
+            }
+            if let TypeInner::ThisInstanceT(d) = c.deref()
+                && let Some(this) = &this_t
+            {
+                return Some(this_specialize(cx, d, this));
+            }
+        }
         // A class imported as a type.
         let c = match c.deref() {
             TypeInner::DefT(_, d) if let DefTInner::TypeT(_, inner) = d.deref() => {
