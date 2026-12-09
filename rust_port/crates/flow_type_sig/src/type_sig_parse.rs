@@ -1133,6 +1133,16 @@ pub(crate) mod scope {
             parent: ScopeId,
             global_target: ScopeId,
         },
+        GlobalAugmentation {
+            parent: ScopeId,
+            values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+            types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        },
+        ModuleAugmentation {
+            parent: ScopeId,
+            values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+            types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        },
         DeclareModule {
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
@@ -1155,6 +1165,8 @@ pub(crate) mod scope {
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             types: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
             exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+            global_augmentation: Option<ScopeId>,
+            module_augmentations: Vec<(LocNode<'arena>, ModuleRefNode<'arena>, ScopeId)>,
         },
         Lexical {
             values: BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
@@ -1260,6 +1272,8 @@ pub(crate) mod scope {
             for scope in &self.scopes {
                 let values = match scope {
                     Scope::Global { values, .. }
+                    | Scope::GlobalAugmentation { values, .. }
+                    | Scope::ModuleAugmentation { values, .. }
                     | Scope::DeclareModule { values, .. }
                     | Scope::DeclareNamespace { values, .. }
                     | Scope::Module { values, .. }
@@ -1303,6 +1317,8 @@ pub(crate) mod scope {
             values: BTreeMap::new(),
             types: BTreeMap::new(),
             exports: Exports::create(strict, platform_availability_set, strictness_kind),
+            global_augmentation: None,
+            module_augmentations: Vec::new(),
         })
     }
 
@@ -1316,7 +1332,125 @@ pub(crate) mod scope {
             values: BTreeMap::new(),
             types: BTreeMap::new(),
             exports: Exports::create(true, None, strictness_kind),
+            global_augmentation: None,
+            module_augmentations: Vec::new(),
         })
+    }
+
+    pub(super) fn get_or_push_global_augmentation<'arena, 'ast>(
+        scopes: &mut Scopes<'arena, 'ast>,
+        module_scope: ScopeId,
+    ) -> Option<ScopeId> {
+        let existing = match scopes.get(module_scope) {
+            Scope::Module {
+                global_augmentation,
+                ..
+            } => *global_augmentation,
+            _ => return None,
+        };
+        if let Some(id) = existing {
+            return Some(id);
+        }
+        let id = scopes.push(Scope::GlobalAugmentation {
+            parent: module_scope,
+            values: BTreeMap::new(),
+            types: BTreeMap::new(),
+        });
+        if let Scope::Module {
+            global_augmentation,
+            ..
+        } = scopes.get_mut(module_scope)
+        {
+            *global_augmentation = Some(id);
+        }
+        Some(id)
+    }
+
+    pub(super) fn get_or_push_module_augmentation<'arena, 'ast>(
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        module_scope: ScopeId,
+        loc: Loc,
+        specifier: FlowSmolStr,
+    ) -> Option<ScopeId> {
+        let existing = match scopes.get(module_scope) {
+            Scope::Module {
+                module_augmentations,
+                ..
+            } => module_augmentations
+                .iter()
+                .find(|(_, mref, _)| mref.0.data().as_str() == specifier.as_str())
+                .map(|(_, _, scope_id)| *scope_id),
+            _ => return None,
+        };
+        if let Some(id) = existing {
+            return Some(id);
+        }
+        let loc_node = tbls.push_loc(loc);
+        let mref = tbls.push_module_ref(Userland::from_smol_str(specifier));
+        let id = scopes.push(Scope::ModuleAugmentation {
+            parent: module_scope,
+            values: BTreeMap::new(),
+            types: BTreeMap::new(),
+        });
+        if let Scope::Module {
+            module_augmentations,
+            ..
+        } = scopes.get_mut(module_scope)
+        {
+            module_augmentations.push((loc_node, mref, id));
+        }
+        Some(id)
+    }
+
+    pub(crate) fn global_augmentations<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        module_scope: ScopeId,
+    ) -> Option<(
+        BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+    )> {
+        let Scope::Module {
+            global_augmentation: Some(aug_id),
+            ..
+        } = scopes.get(module_scope)
+        else {
+            return None;
+        };
+        let Scope::GlobalAugmentation { values, types, .. } = scopes.get(*aug_id) else {
+            return None;
+        };
+        if values.is_empty() && types.is_empty() {
+            return None;
+        }
+        Some((values.clone(), types.clone()))
+    }
+
+    pub(crate) fn module_augmentations<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        module_scope: ScopeId,
+    ) -> Vec<(
+        LocNode<'arena>,
+        ModuleRefNode<'arena>,
+        BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+        BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>,
+    )> {
+        let Scope::Module {
+            module_augmentations,
+            ..
+        } = scopes.get(module_scope)
+        else {
+            return Vec::new();
+        };
+        module_augmentations
+            .iter()
+            .filter_map(|(loc, mref, aug_id)| {
+                let Scope::ModuleAugmentation { values, types, .. } = scopes.get(*aug_id) else {
+                    return None;
+                };
+                Some((loc.dupe(), mref.dupe(), values.clone(), types.clone()))
+            })
+            .collect()
     }
 
     pub(crate) fn push_declare_global<'arena, 'ast>(
@@ -1960,6 +2094,8 @@ pub(crate) mod scope {
             }
             Scope::DeclareNamespace { .. }
             | Scope::DeclareGlobal { .. }
+            | Scope::GlobalAugmentation { .. }
+            | Scope::ModuleAugmentation { .. }
             | Scope::Global { .. }
             | Scope::Lexical { .. }
             | Scope::ConditionalTypeExtends(_) => {}
@@ -2245,6 +2381,8 @@ pub(crate) mod scope {
         ) -> CheckBindResult<'arena, 'ast> {
             match scopes.get(id) {
                 Scope::Global { values, types, .. }
+                | Scope::GlobalAugmentation { values, types, .. }
+                | Scope::ModuleAugmentation { values, types, .. }
                 | Scope::DeclareModule { values, types, .. }
                 | Scope::DeclareNamespace { values, types, .. }
                 | Scope::Module { values, types, .. }
@@ -2255,7 +2393,9 @@ pub(crate) mod scope {
                             existing: existing.dupe(),
                             in_global_scope: matches!(
                                 scopes.get(id),
-                                Scope::Global { .. } | Scope::DeclareGlobal { .. }
+                                Scope::Global { .. }
+                                    | Scope::DeclareGlobal { .. }
+                                    | Scope::GlobalAugmentation { .. }
                             ),
                         }
                     } else {
@@ -2289,6 +2429,8 @@ pub(crate) mod scope {
         };
         match scopes.get_mut(id) {
             Scope::Global { values, types, .. }
+            | Scope::GlobalAugmentation { values, types, .. }
+            | Scope::ModuleAugmentation { values, types, .. }
             | Scope::DeclareModule { values, types, .. }
             | Scope::DeclareNamespace { values, types, .. }
             | Scope::Module { values, types, .. }
@@ -2338,7 +2480,9 @@ pub(crate) mod scope {
                         id = *parent;
                     }
                 },
-                Scope::Lexical { parent, values, .. } => match values.get(name) {
+                Scope::Lexical { parent, values, .. }
+                | Scope::GlobalAugmentation { parent, values, .. }
+                | Scope::ModuleAugmentation { parent, values, .. } => match values.get(name) {
                     Some(binding) => return Some((binding.dupe(), id)),
                     None => {
                         id = *parent;
@@ -2374,6 +2518,8 @@ pub(crate) mod scope {
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(id) {
             Scope::Global { values, .. }
+            | Scope::GlobalAugmentation { values, .. }
+            | Scope::ModuleAugmentation { values, .. }
             | Scope::DeclareModule { values, .. }
             | Scope::DeclareNamespace { values, .. }
             | Scope::Module { values, .. }
@@ -2548,6 +2694,8 @@ pub(crate) mod scope {
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(id) {
             Scope::Global { values, types, .. }
+            | Scope::GlobalAugmentation { values, types, .. }
+            | Scope::ModuleAugmentation { values, types, .. }
             | Scope::DeclareModule { values, types, .. }
             | Scope::DeclareNamespace { values, types, .. }
             | Scope::Module { values, types, .. }
@@ -2576,6 +2724,8 @@ pub(crate) mod scope {
                 }
                 Scope::Global { .. }
                 | Scope::DeclareGlobal { .. }
+                | Scope::GlobalAugmentation { .. }
+                | Scope::ModuleAugmentation { .. }
                 | Scope::DeclareModule { .. }
                 | Scope::Module { .. } => {
                     path.reverse();
@@ -2682,6 +2832,17 @@ pub(crate) mod scope {
                     parent,
                     values,
                     types,
+                }
+                | Scope::GlobalAugmentation {
+                    parent,
+                    values,
+                    types,
+                }
+                | Scope::ModuleAugmentation {
+                    parent,
+                    values,
+                    types,
+                    ..
                 } => match lookup_scope(name, values, types, is_ts) {
                     Some(binding) => return Some((binding, id)),
                     None => {
@@ -2783,6 +2944,8 @@ pub(crate) mod scope {
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(binding_scope(scopes, id)) {
             Scope::Global { types, .. }
+            | Scope::GlobalAugmentation { types, .. }
+            | Scope::ModuleAugmentation { types, .. }
             | Scope::DeclareModule { types, .. }
             | Scope::DeclareNamespace { types, .. }
             | Scope::Module { types, .. }
@@ -2798,6 +2961,8 @@ pub(crate) mod scope {
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(binding_scope(scopes, id)) {
             Scope::Global { values, .. }
+            | Scope::GlobalAugmentation { values, .. }
+            | Scope::ModuleAugmentation { values, .. }
             | Scope::DeclareModule { values, .. }
             | Scope::DeclareNamespace { values, .. }
             | Scope::Module { values, .. }
@@ -2811,6 +2976,8 @@ pub(crate) mod scope {
             match scopes.get(id) {
                 Scope::Global { .. }
                 | Scope::DeclareGlobal { .. }
+                | Scope::GlobalAugmentation { .. }
+                | Scope::ModuleAugmentation { .. }
                 | Scope::DeclareModule { .. }
                 | Scope::DeclareNamespace { .. }
                 | Scope::Module { .. } => return id,
@@ -2842,6 +3009,8 @@ pub(crate) mod scope {
             match scopes.get(id) {
                 Scope::Global { .. }
                 | Scope::DeclareGlobal { .. }
+                | Scope::GlobalAugmentation { .. }
+                | Scope::ModuleAugmentation { .. }
                 | Scope::DeclareModule { .. }
                 | Scope::DeclareNamespace { .. }
                 | Scope::Module { .. } => return None,
@@ -5717,6 +5886,8 @@ pub(crate) mod scope {
             }
             Scope::DeclareNamespace { .. }
             | Scope::DeclareGlobal { .. }
+            | Scope::GlobalAugmentation { .. }
+            | Scope::ModuleAugmentation { .. }
             | Scope::Global { .. }
             | Scope::Lexical { .. }
             | Scope::ConditionalTypeExtends(_) => {
@@ -6822,6 +6993,8 @@ pub(crate) mod scope {
         let parent = binding_scope(scopes, parent);
         let (values, types) = match scopes.get_mut(parent) {
             Scope::Global { values, types, .. }
+            | Scope::GlobalAugmentation { values, types, .. }
+            | Scope::ModuleAugmentation { values, types, .. }
             | Scope::DeclareModule { values, types, .. }
             | Scope::DeclareNamespace { values, types, .. }
             | Scope::Module { values, types, .. }
@@ -6938,6 +7111,17 @@ pub(crate) mod scope {
                 values.insert(name, BindingNode::LocalBinding(node.dupe()));
                 merge_namespace_into_local_binding_node(scopes, tbls, &node, ns_values, ns_types);
             }
+            (false, None, Some(_)) if tbls.strictness_kind.is_typescript_loose() => {
+                let def = LocalBinding::NamespaceBinding {
+                    id_loc,
+                    name: name.clone(),
+                    values: ns_values,
+                    types: ns_types,
+                    strictness_kind: tbls.strictness_kind,
+                };
+                let node = tbls.push_local_def(def);
+                values.insert(name, BindingNode::LocalBinding(node));
+            }
             (false, None, Some(_)) => {}
         }
     }
@@ -6968,6 +7152,8 @@ pub(crate) mod scope {
                 let parent = binding_scope(scopes, parent);
                 let (parent_values, parent_types) = match scopes.get_mut(parent) {
                     Scope::Global { values, types, .. }
+                    | Scope::GlobalAugmentation { values, types, .. }
+                    | Scope::ModuleAugmentation { values, types, .. }
                     | Scope::DeclareModule { values, types, .. }
                     | Scope::DeclareNamespace { values, types, .. }
                     | Scope::Module { values, types, .. }
@@ -15305,6 +15491,11 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             if let Some(global_target) = scope::declare_module_global_target(scopes, scope) {
                 let augmentation_scope = scope::push_declare_global(scopes, scope, global_target);
                 declare_global(opts, augmentation_scope, scopes, tbls, decl);
+            } else if opts.ts_augmentation_support
+                && let Some(augmentation_scope) =
+                    scope::get_or_push_global_augmentation(scopes, scope)
+            {
+                declare_global(opts, augmentation_scope, scopes, tbls, decl);
             }
         }
         ast::statement::declare_namespace::Id::Local(id) => {
@@ -16590,6 +16781,30 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
         S::DeclareModule { loc: _, inner } => {
             let ast::statement::DeclareModule { id, body, .. } = inner.as_ref();
             use ast::statement::declare_module::Id;
+            if opts.ts_augmentation_support
+                && let Id::Literal((lit_loc, lit)) = id
+                && !flow_common::flow_import_specifier::has_multiple_wildcards(lit.value.as_str())
+                && let Some(aug_scope) = scope::get_or_push_module_augmentation(
+                    scopes,
+                    tbls,
+                    scope,
+                    lit_loc.dupe(),
+                    lit.value.dupe(),
+                )
+            {
+                let (_, block) = body;
+                for stmt in block.body.iter() {
+                    if ast_utils::acceptable_statement_in_declaration_context(
+                        ast_utils::DeclarationContext::ModuleAugmentation,
+                        stmt,
+                    )
+                    .is_ok()
+                    {
+                        statement(opts, aug_scope, scopes, tbls, stmt);
+                    }
+                }
+                return;
+            }
             let (loc, name) = match id {
                 Id::Identifier(id_inner) => {
                     (tbls.push_loc(id_inner.loc.dupe()), id_inner.name.dupe())

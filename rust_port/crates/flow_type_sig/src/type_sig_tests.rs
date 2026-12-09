@@ -109,7 +109,33 @@ where
         loc_string.push('\n');
     }
 
-    let mut output = format!("Locs:\n{}Type Sig:\n{:#?}", loc_string, module);
+    struct ModuleDisplay<'a, Loc>(&'a crate::packed_type_sig::Module<Loc>);
+    impl<Loc: std::fmt::Debug> std::fmt::Debug for ModuleDisplay<'_, Loc> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            let m = self.0;
+            let mut s = f.debug_struct("Module");
+            s.field("module_kind", &m.module_kind)
+                .field("module_refs", &m.module_refs)
+                .field("local_defs", &m.local_defs)
+                .field("dirty_local_defs", &m.dirty_local_defs)
+                .field("remote_refs", &m.remote_refs)
+                .field("pattern_defs", &m.pattern_defs)
+                .field("dirty_pattern_defs", &m.dirty_pattern_defs)
+                .field("patterns", &m.patterns);
+            if m.global_augmentations.is_some() {
+                s.field("global_augmentations", &m.global_augmentations);
+            }
+            if !m.module_augmentations.is_empty() {
+                s.field("module_augmentations", &m.module_augmentations);
+            }
+            s.finish()
+        }
+    }
+    let mut output = format!(
+        "Locs:\n{}Type Sig:\n{:#?}",
+        loc_string,
+        ModuleDisplay(&module)
+    );
 
     if !errors.is_empty() {
         output.push_str("\n\nErrors:\n");
@@ -25436,6 +25462,371 @@ ESModule {
         dedent_trim(&print_builtins_with_global_augmentations(
             vec![builtins],
             vec![taken, first, second],
+        ))
+    )
+}
+
+#[test]
+fn ts_global_and_module_augmentations() {
+    let contents = r#"
+        import type {DepType} from "./dep";
+        type LocalAlias = DepType;
+        const localVal: number = 1;
+
+        declare global {
+            interface Window {
+                dep: DepType;
+                alias: LocalAlias;
+                val: typeof localVal;
+            }
+            const myGlobal: DepType;
+        }
+
+        declare module "./target" {
+            interface Foo {
+                extra: DepType;
+            }
+            namespace Foo {
+                export const tag: string;
+            }
+            export const added: DepType;
+        }
+
+        declare module "./target" {
+            interface Foo {
+                second: boolean;
+            }
+        }
+    "#;
+    let expected_output = r#"
+Locs:
+0. [1:13-20]
+1. [2:5-15]
+2. [2:18-25]
+3. [3:6-14]
+4. [3:16-22]
+5. [5:14-20]
+6. [6:8-11]
+7. [6:13-20]
+8. [7:8-13]
+9. [7:15-25]
+10. [8:8-11]
+11. [8:13-28]
+12. [8:20-28]
+13. [10:10-18]
+14. [10:20-27]
+15. [12:15-25]
+16. [13:14-17]
+17. [14:8-13]
+18. [14:15-22]
+19. [16:14-17]
+20. [17:21-24]
+21. [17:26-32]
+22. [19:17-22]
+23. [19:24-31]
+24. [23:8-14]
+25. [23:16-23]
+Type Sig:
+Module {
+    module_kind: CJSModule {
+        type_exports: [],
+        exports: None,
+        info: CJSModuleInfo {
+            type_export_keys: [],
+            type_stars: [],
+            strict: true,
+            platform_availability_set: None,
+            strictness_kind: TypeScriptLoose,
+        },
+    },
+    module_refs: [
+        Userland(
+            "./dep",
+        ),
+        Userland(
+            "./target",
+        ),
+    ],
+    local_defs: [
+        TypeAlias(
+            DefTypeAlias {
+                id_loc: 1,
+                custom_error_loc_opt: None,
+                name: "LocalAlias",
+                tparams: Mono,
+                body: TyRef(
+                    Unqualified(
+                        RemoteRef(
+                            PackedRefRemote {
+                                ref_loc: 2,
+                                index: 0,
+                            },
+                        ),
+                        TypeScriptLoose,
+                    ),
+                ),
+                strictness_kind: TypeScriptLoose,
+            },
+        ),
+        Variable(
+            DefVariable {
+                id_loc: 3,
+                name: "localVal",
+                def: Annot(
+                    Number(
+                        4,
+                    ),
+                ),
+            },
+        ),
+        Interface(
+            DefInterface {
+                id_loc: 5,
+                name: "Window",
+                tparams: Mono,
+                def: InterfaceSig {
+                    extends: [],
+                    props: {
+                        "alias": InterfaceField(
+                            (
+                                Some(
+                                    8,
+                                ),
+                                TyRef(
+                                    Unqualified(
+                                        LocalRef(
+                                            PackedRefLocal {
+                                                ref_loc: 9,
+                                                index: 0,
+                                            },
+                                        ),
+                                        TypeScriptLoose,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                        "dep": InterfaceField(
+                            (
+                                Some(
+                                    6,
+                                ),
+                                TyRef(
+                                    Unqualified(
+                                        RemoteRef(
+                                            PackedRefRemote {
+                                                ref_loc: 7,
+                                                index: 0,
+                                            },
+                                        ),
+                                        TypeScriptLoose,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                        "val": InterfaceField(
+                            (
+                                Some(
+                                    10,
+                                ),
+                                Annot(
+                                    Typeof(
+                                        AnnotTypeof {
+                                            loc: 11,
+                                            qname: [
+                                                "localVal",
+                                            ],
+                                            t: Ref(
+                                                LocalRef(
+                                                    PackedRefLocal {
+                                                        ref_loc: 12,
+                                                        index: 1,
+                                                    },
+                                                ),
+                                            ),
+                                            targs: None,
+                                        },
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    calls: [],
+                    constructs: [],
+                    dicts: [],
+                    abstract_: false,
+                    strictness_kind: TypeScriptLoose,
+                },
+            },
+        ),
+        Variable(
+            DefVariable {
+                id_loc: 13,
+                name: "myGlobal",
+                def: TyRef(
+                    Unqualified(
+                        RemoteRef(
+                            PackedRefRemote {
+                                ref_loc: 14,
+                                index: 0,
+                            },
+                        ),
+                        TypeScriptLoose,
+                    ),
+                ),
+            },
+        ),
+        Interface(
+            DefInterface {
+                id_loc: 16,
+                name: "Foo",
+                tparams: Mono,
+                def: InterfaceSig {
+                    extends: [],
+                    props: {
+                        "extra": InterfaceField(
+                            (
+                                Some(
+                                    17,
+                                ),
+                                TyRef(
+                                    Unqualified(
+                                        RemoteRef(
+                                            PackedRefRemote {
+                                                ref_loc: 18,
+                                                index: 0,
+                                            },
+                                        ),
+                                        TypeScriptLoose,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                        "second": InterfaceField(
+                            (
+                                Some(
+                                    24,
+                                ),
+                                Annot(
+                                    Boolean(
+                                        25,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    calls: [],
+                    constructs: [],
+                    dicts: [],
+                    abstract_: false,
+                    strictness_kind: TypeScriptLoose,
+                },
+            },
+        ),
+        Variable(
+            DefVariable {
+                id_loc: 20,
+                name: "tag",
+                def: Annot(
+                    String(
+                        21,
+                    ),
+                ),
+            },
+        ),
+        NamespaceBinding(
+            DefNamespaceBinding {
+                id_loc: 19,
+                name: "Foo",
+                values: {
+                    "tag": (
+                        20,
+                        Ref(
+                            LocalRef(
+                                PackedRefLocal {
+                                    ref_loc: 20,
+                                    index: 5,
+                                },
+                            ),
+                        ),
+                    ),
+                },
+                types: {},
+                strictness_kind: TypeScriptLoose,
+            },
+        ),
+        Variable(
+            DefVariable {
+                id_loc: 22,
+                name: "added",
+                def: TyRef(
+                    Unqualified(
+                        RemoteRef(
+                            PackedRefRemote {
+                                ref_loc: 23,
+                                index: 0,
+                            },
+                        ),
+                        TypeScriptLoose,
+                    ),
+                ),
+            },
+        ),
+    ],
+    dirty_local_defs: [],
+    remote_refs: [
+        ImportType {
+            id_loc: 0,
+            name: "DepType",
+            index: 0,
+            remote: "DepType",
+            strictness_kind: TypeScriptLoose,
+        },
+    ],
+    pattern_defs: [],
+    dirty_pattern_defs: [],
+    patterns: [],
+    global_augmentations: Some(
+        GlobalAugmentations {
+            values: {
+                "myGlobal": 3,
+            },
+            types: {
+                "Window": 2,
+            },
+        },
+    ),
+    module_augmentations: [
+        ModuleAugmentation {
+            loc: 15,
+            module_ref: 1,
+            values: {
+                "Foo": 6,
+                "added": 7,
+            },
+            types: {
+                "Foo": 4,
+            },
+        },
+    ],
+}
+    "#;
+    assert_eq!(
+        dedent_trim(expected_output),
+        dedent_trim(&print_sig_with_parse_and_sig_options(
+            contents,
+            Some(flow_parser::PERMISSIVE_PARSE_OPTIONS),
+            Some(|opts: &mut TypeSigOptions| {
+                opts.is_ts_file = true;
+                opts.tslib_syntax = true;
+                opts.ts_augmentation_support = true;
+            }),
         ))
     )
 }

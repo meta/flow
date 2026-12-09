@@ -15,8 +15,11 @@
 // collector, the marking process is used to detect what values are reachable so
 // the remainder can be discarded.
 
+use std::collections::BTreeMap;
+
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::loc::Loc;
 
 use crate::signature_error::BindingValidation;
@@ -902,6 +905,26 @@ pub(super) fn mark_exports<'arena, 'ast>(
                     mark_star(marker, star);
                 }
             }
+        }
+    });
+}
+
+pub(super) fn mark_augmentation_bindings<'arena, 'ast>(
+    opts: &TypeSigOptions,
+    scopes: &mut parse::scope::Scopes<'arena, 'ast>,
+    tbls: &mut parse::Tables<'arena, 'ast>,
+    marker: &mut Marker<'_>,
+    module_loc_and_ref: Option<(&LocNode<'arena>, &parse::ModuleRefNode<'arena>)>,
+    values: &BTreeMap<FlowSmolStr, parse::BindingNode<'arena, 'ast>>,
+    types: &BTreeMap<FlowSmolStr, parse::BindingNode<'arena, 'ast>>,
+) {
+    marker.mark_skip_visit_loc(|marker| {
+        if let Some((loc, mref)) = module_loc_and_ref {
+            mark_loc(marker, loc);
+            mark_mref(mref);
+        }
+        for b in values.values().chain(types.values()) {
+            mark_binding(opts, scopes, tbls, marker, b);
         }
     });
 }

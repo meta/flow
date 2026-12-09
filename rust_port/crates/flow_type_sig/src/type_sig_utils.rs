@@ -24,7 +24,9 @@ use flow_parser_utils::file_sig::FileSig;
 use crate::compact_table::Index;
 use crate::compact_table::Table;
 use crate::packed_type_sig::Builtins;
+use crate::packed_type_sig::GlobalAugmentations;
 use crate::packed_type_sig::Module;
+use crate::packed_type_sig::ModuleAugmentation;
 use crate::packed_type_sig::ModuleDef;
 use crate::packed_type_sig::TargetedModule;
 use crate::packed_type_sig::TargetedRoot;
@@ -283,11 +285,17 @@ fn parse_module<'arena: 'ast, 'ast>(
         strictness_kind,
     );
     let mut tbls = parse::Tables::new(arenas, strictness_kind);
+    let allow_augmentations = opts.ts_augmentation_support
+        && (opts.is_ts_file || opts.is_dts_file)
+        && !opts.is_lib_file
+        && flow_parser::dts_file_kind::is_external_module(ast);
+    let mut parse_opts = opts.clone();
+    parse_opts.ts_augmentation_support = allow_augmentations;
     let file_loc = tbls.push_loc(Loc { source, ..LOC_NONE });
     for stmt in ast.statements.iter() {
-        parse::statement(opts, scope, &mut scopes, &mut tbls, stmt);
+        parse::statement(&parse_opts, scope, &mut scopes, &mut tbls, stmt);
     }
-    parse::scope::resolve_module_exports(opts, &mut scopes, &tbls, scope);
+    parse::scope::resolve_module_exports(&parse_opts, &mut scopes, &tbls, scope);
     let exports = parse::scope::exports_exn(&mut scopes, scope);
     (scope, scopes, tbls, file_loc, exports)
 }
@@ -353,7 +361,7 @@ fn pack<'arena, 'ast>(
     opts: &TypeSigOptions,
     locs_to_dirtify: &[Loc],
     source: Option<FileKey>,
-    (_scope, mut scopes, mut tbls, file_loc, exports): (
+    (scope, mut scopes, mut tbls, file_loc, exports): (
         parse::ScopeId,
         parse::scope::Scopes<'arena, 'ast>,
         parse::Tables<'arena, 'ast>,
@@ -361,6 +369,9 @@ fn pack<'arena, 'ast>(
         Rc<RefCell<parse::Exports<'arena, 'ast>>>,
     ),
 ) -> (Vec<Errno<Index<Loc>>>, Table<Loc>, Module<Loc>) {
+    let global_augs = parse::scope::global_augmentations(&scopes, scope);
+    let module_augs = parse::scope::module_augmentations(&scopes, scope);
+
     // mark
     let mut marker = mark::Marker::new(locs_to_dirtify);
     mark::mark_exports(
@@ -371,6 +382,28 @@ fn pack<'arena, 'ast>(
         &file_loc,
         &exports.borrow(),
     );
+    if let Some((ref values, ref types)) = global_augs {
+        mark::mark_augmentation_bindings(
+            opts,
+            &mut scopes,
+            &mut tbls,
+            &mut marker,
+            None,
+            values,
+            types,
+        );
+    }
+    for (loc, mref, values, types) in &module_augs {
+        mark::mark_augmentation_bindings(
+            opts,
+            &mut scopes,
+            &mut tbls,
+            &mut marker,
+            Some((loc, mref)),
+            values,
+            types,
+        );
+    }
     mark::mark_errors(&mut marker, &tbls.additional_errors);
 
     // Destructure tbls after marking is complete
@@ -417,6 +450,32 @@ fn pack<'arena, 'ast>(
         )
     };
 
+    let global_augmentations = global_augs.map(|(values, types)| GlobalAugmentations {
+        values: values
+            .into_iter()
+            .map(|(k, b)| (k, pack::pack_builtin(b)))
+            .collect(),
+        types: types
+            .into_iter()
+            .map(|(k, b)| (k, pack::pack_builtin(b)))
+            .collect(),
+    });
+    let module_augmentations = module_augs
+        .into_iter()
+        .map(|(loc, mref, values, types)| ModuleAugmentation {
+            loc: loc.0.index_exn(),
+            module_ref: mref.0.index_exn(),
+            values: values
+                .into_iter()
+                .map(|(k, b)| (k, pack::pack_builtin(b)))
+                .collect(),
+            types: types
+                .into_iter()
+                .map(|(k, b)| (k, pack::pack_builtin(b)))
+                .collect(),
+        })
+        .collect();
+
     let module = Module {
         module_kind,
         module_refs,
@@ -426,6 +485,8 @@ fn pack<'arena, 'ast>(
         pattern_defs,
         dirty_pattern_defs,
         patterns,
+        global_augmentations,
+        module_augmentations,
     };
 
     (cx.take_errs(), locs, module)
@@ -512,6 +573,8 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
                     pattern_defs: Table::empty(),
                     dirty_pattern_defs: vec![],
                     patterns: Table::empty(),
+                    global_augmentations: None,
+                    module_augmentations: vec![],
                 },
                 roots: BTreeMap::new(),
             },
@@ -612,6 +675,8 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
         pattern_defs,
         dirty_pattern_defs,
         patterns,
+        global_augmentations: None,
+        module_augmentations: vec![],
     };
 
     (

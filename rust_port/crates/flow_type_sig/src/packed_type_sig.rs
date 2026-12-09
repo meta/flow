@@ -32,6 +32,24 @@ pub struct TargetedModule<Loc: Ord> {
     pub roots: BTreeMap<Loc, TargetedRoot<Loc>>,
 }
 
+/// Declarations contributed to the global scope by top-level `declare global` blocks
+/// in a TypeScript external module.
+#[derive(Debug, Clone, Hash, serde::Serialize, serde::Deserialize)]
+pub struct GlobalAugmentations<Loc> {
+    pub values: BTreeMap<FlowSmolStr, Index<PackedDef<Loc>>>,
+    pub types: BTreeMap<FlowSmolStr, Index<PackedDef<Loc>>>,
+}
+
+/// Declarations contributed to a target module by top-level `declare module "spec"` blocks
+/// in a TypeScript external module.
+#[derive(Debug, Clone, Hash, serde::Serialize, serde::Deserialize)]
+pub struct ModuleAugmentation<Loc> {
+    pub loc: Loc,
+    pub module_ref: Index<Userland>,
+    pub values: BTreeMap<FlowSmolStr, Index<PackedDef<Loc>>>,
+    pub types: BTreeMap<FlowSmolStr, Index<PackedDef<Loc>>>,
+}
+
 #[derive(Debug, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Module<Loc> {
     pub module_kind: ModuleKind<Index<Loc>>,
@@ -42,6 +60,8 @@ pub struct Module<Loc> {
     pub pattern_defs: Table<Packed<Index<Loc>>>,
     pub dirty_pattern_defs: Vec<usize>,
     pub patterns: Table<Pattern<Index<Loc>>>,
+    pub global_augmentations: Option<GlobalAugmentations<Index<Loc>>>,
+    pub module_augmentations: Vec<ModuleAugmentation<Index<Loc>>>,
 }
 
 #[derive(Debug, Hash, serde::Serialize, serde::Deserialize)]
