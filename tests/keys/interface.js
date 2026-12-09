@@ -1,5 +1,5 @@
 interface WithDict {
-  [key: 'x' | 'y']: number;
+  [key: number]: number;
 }
 
 interface WithProps {
@@ -8,19 +8,19 @@ interface WithProps {
 }
 
 interface WithBoth {
-  [key: 'x' | 'y']: number;
+  [key: number]: number;
   a: number;
   method(): void; // non-own and ignored
 }
 
-declare const xy: 'x' | 'y';
+declare const n: number;
 
-xy as keyof WithDict; // OK
+n as keyof WithDict; // OK
 'xxx' as keyof WithDict; // ERROR
 
 'a' as keyof WithProps; // OK
 'xxx' as keyof WithProps; // ERROR
 
 'a' as keyof WithBoth; // OK
-xy as keyof WithBoth; // OK
+n as keyof WithBoth; // OK
 'xxx' as keyof WithBoth; // ERROR

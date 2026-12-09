@@ -135,9 +135,9 @@ function f1() {
   };
 }
 {
-  declare const dict: {[key: 'a' | 'b']: number};
+  declare const dict: {[key: StringPrefix<'a'> | StringPrefix<'b'>]: number};
   dict[match (x) {
     1 => 'b', // OK
-    2 => 'xxx', // ERROR: 'xxx' is not a subtype of 'a' | 'b'
+    2 => 'xxx', // ERROR: 'xxx' is not a subtype of StringPrefix<'a'> | StringPrefix<'b'>
   }];
 }

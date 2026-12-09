@@ -2390,9 +2390,9 @@ Cannot cast `d[key1]` to `number` because `boolean` [1] is incompatible with `nu
        ^^^^^^^
 
 References:
-   unique_symbol_keys.js:27:34
-   27| type Dict = {[key: typeof key1]: boolean};
-                                        ^^^^^^^ [1]
+   unique_symbol_keys.js:27:29
+   27| type Dict = {[key: symbol]: boolean};
+                                   ^^^^^^^ [1]
    unique_symbol_keys.js:30:12
    30| d[key1] as number; // ERROR: boolean is incompatible with number
                   ^^^^^^ [2]

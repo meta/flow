@@ -192,7 +192,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:14:4
 
-Cannot get `o2.qux` because property `qux` is missing in `{[key: Key2]: number}` [1]. [prop-missing]
+Cannot get `o2.qux` because property `qux` is missing in `{bar?: number, foo?: number}` [1]. [prop-missing]
 
    test.js:14:4
    14| o2.qux; // error: qux not found
@@ -200,8 +200,8 @@ Cannot get `o2.qux` because property `qux` is missing in `{[key: Key2]: number}`
 
 References:
    test.js:12:9
-   12| var o2: {[key: Key2]: number} = { foo: 0 }; // OK to leave out bar
-               ^^^^^^^^^^^^^^^^^^^^^ [1]
+   12| var o2: {[K in Key2]?: number} = { foo: 0 }; // OK to leave out bar
+               ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1

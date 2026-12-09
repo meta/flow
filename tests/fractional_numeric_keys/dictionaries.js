@@ -14,7 +14,7 @@
   o as {readonly [key: number]: unknown}; // OK
   o as {[key: number]: boolean}; // OK
   o as {[key: number]: string}; // ERROR
-  o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+  o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
 }
 
 // Mutable unknown dictionaries use exactly unknown-valued fields and canonical keys.

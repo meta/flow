@@ -24,4 +24,4 @@ labeled as DataAttributes; // OK
 ({label: 'x', 'data-testid': 1}) as ButtonProps; // ERROR: number vs string
 
 // Flow-declared targets keep checking every property against the indexer.
-labeled as {[key: 'data-a' | 'data-b']: string, ...}; // ERROR: `label` vs indexer
+labeled as {[key: StringPrefix<'data-'>]: string, ...}; // ERROR: `label` vs indexer

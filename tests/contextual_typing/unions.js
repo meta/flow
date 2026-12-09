@@ -1,7 +1,7 @@
 //@flow
 
 {
-  const x: {[key: 'A' | 'B']: (x: number) => number} = {[42]: v => v}; // ERROR
+  const x: {[key: StringPrefix<'A'> | StringPrefix<'B'>]: (x: number) => number} = {[42]: v => v}; // ERROR
 }
 {
   const x: {['A']: (x: number) => number} = {[42]: v => v}; // ERROR

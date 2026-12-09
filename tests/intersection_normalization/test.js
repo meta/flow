@@ -20,10 +20,10 @@ mergedReadonlyObject.left = 'changed'; // ERROR: normalization preserves propert
 declare const ComputedLeft: 'computedLeft';
 declare const ComputedRight: 'computedRight';
 type MergedComputedObject = {
-  readonly [key: typeof ComputedLeft]: string,
+  readonly [ComputedLeft]: string,
   ...,
 } & {
-  readonly [key: typeof ComputedRight]: number,
+  readonly [ComputedRight]: number,
   ...,
 };
 declare const mergedComputedObject: MergedComputedObject;
@@ -33,9 +33,9 @@ mergedComputedObject.computedRight as number;
 type ComputedUnionKeys = 'computedUnionLeft' | 'computedUnionRight';
 declare const ComputedExtra: 'computedExtra';
 type MergedComputedUnionObject = {
-  readonly [key: ComputedUnionKeys]: string,
+  ...{readonly [K in ComputedUnionKeys]: string}, ...,
 } & {
-  readonly [key: typeof ComputedExtra]: number,
+  readonly [ComputedExtra]: number,
   ...,
 };
 declare const mergedComputedUnionObject: MergedComputedUnionObject;
@@ -247,3 +247,15 @@ if (maybeUnionProps.p != null) {
   maybeUnionProps.p.l as number; // ok: `p` is `({l: number} & {r: string}) | null | undefined`
   maybeUnionProps.p.r as string; // ok
 }
+
+type DifferingIndexers = {
+  readonly [key: number]: string,
+  ...,
+} & {
+  readonly [key: symbol]: number,
+  ...,
+};
+declare const differingIndexers: DifferingIndexers;
+declare const diffSym: symbol;
+differingIndexers[0] as string;
+differingIndexers[diffSym] as number;

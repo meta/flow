@@ -1251,31 +1251,32 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                               ^
 
 
-Error --------------------------------------------------------------------------------------------------- unions.js:4:56
+Error --------------------------------------------------------------------------------------------------- unions.js:4:84
 
-Cannot assign object literal to `x` because property `42` is missing in `{[key: "A" | "B"]: (x: number) => number}` [1]
-but exists in object literal [2]. Any property that does not exist in `{[key: "A" | "B"]: (x: number) => number}` [1]
-must be compatible with its indexer `"A" | "B"` [3]. [incompatible-type]
+Cannot assign object literal to `x` because property `42` is missing in
+`{[key: StringPrefix<"A"> | StringPrefix<"B">]: (x: number) => number}` [1] but exists in object literal [2]. Any
+property that does not exist in `{[key: StringPrefix<"A"> | StringPrefix<"B">]: (x: number) => number}` [1] must be
+compatible with its indexer `StringPrefix<"A"> | StringPrefix<"B">` [3]. [incompatible-type]
 
-   unions.js:4:56
-   4|   const x: {[key: 'A' | 'B']: (x: number) => number} = {[42]: v => v}; // ERROR
-                                                             ^^^^^^^^^^^^^^ [2]
+   unions.js:4:84
+   4|   const x: {[key: StringPrefix<'A'> | StringPrefix<'B'>]: (x: number) => number} = {[42]: v => v}; // ERROR
+                                                                                         ^^^^^^^^^^^^^^ [2]
 
 References:
    unions.js:4:12
-   4|   const x: {[key: 'A' | 'B']: (x: number) => number} = {[42]: v => v}; // ERROR
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   4|   const x: {[key: StringPrefix<'A'> | StringPrefix<'B'>]: (x: number) => number} = {[42]: v => v}; // ERROR
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    unions.js:4:19
-   4|   const x: {[key: 'A' | 'B']: (x: number) => number} = {[42]: v => v}; // ERROR
-                        ^^^^^^^^^ [3]
+   4|   const x: {[key: StringPrefix<'A'> | StringPrefix<'B'>]: (x: number) => number} = {[42]: v => v}; // ERROR
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------------- unions.js:4:63
+Error --------------------------------------------------------------------------------------------------- unions.js:4:91
 
 An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
 
-   4|   const x: {[key: 'A' | 'B']: (x: number) => number} = {[42]: v => v}; // ERROR
-                                                                    ^
+   4|   const x: {[key: StringPrefix<'A'> | StringPrefix<'B'>]: (x: number) => number} = {[42]: v => v}; // ERROR
+                                                                                                ^
 
 
 Error --------------------------------------------------------------------------------------------------- unions.js:7:45

@@ -30,8 +30,9 @@ const y: {readonly [key: string | number]: string | number} = w;
 const z: {[key: string | number]: string | number} = {...x, ...y}; // ok
 
 
+declare opaque type SubStr: string;
 const a2: {[key: string]: unknown} = {};
-const b2: {[key: 'a' | 'b']: unknown} = {};
+const b2: {[key: SubStr]: unknown} = {};
 const c2: {[key: string]: unknown} = {...a2, ...b2}; // Ok
 
 const d2: {[key: string]: number} = {};

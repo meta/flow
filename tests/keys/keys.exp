@@ -122,7 +122,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ interface.js:19:1
 
-Cannot cast `'xxx'` to `keyof WithDict` because `"xxx"` [1] is incompatible with `"x" | "y"` [2]. [incompatible-type]
+Cannot cast `'xxx'` to `keyof WithDict` because `"xxx"` [1] is incompatible with `number` [2]. [incompatible-type]
 
    interface.js:19:1
    19| 'xxx' as keyof WithDict; // ERROR
@@ -130,8 +130,8 @@ Cannot cast `'xxx'` to `keyof WithDict` because `"xxx"` [1] is incompatible with
 
 References:
    interface.js:2:9
-    2|   [key: 'x' | 'y']: number;
-               ^^^^^^^^^ [2]
+    2|   [key: number]: number;
+               ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ interface.js:22:1
@@ -150,7 +150,7 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ interface.js:26:1
 
-Cannot cast `'xxx'` to `keyof WithBoth` because `"xxx"` [1] is incompatible with `"x" | "y"` [2]. [incompatible-type]
+Cannot cast `'xxx'` to `keyof WithBoth` because `"xxx"` [1] is incompatible with `number` [2]. [incompatible-type]
 
    interface.js:26:1
    26| 'xxx' as keyof WithBoth; // ERROR
@@ -158,8 +158,8 @@ Cannot cast `'xxx'` to `keyof WithBoth` because `"xxx"` [1] is incompatible with
 
 References:
    interface.js:11:9
-   11|   [key: 'x' | 'y']: number;
-               ^^^^^^^^^ [2]
+   11|   [key: number]: number;
+               ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:11:1
@@ -311,58 +311,58 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:43:3
 
-Cannot cast `str` to `keyof StrLitDict` because `string` [1] is incompatible with `"hi"` [2]. [incompatible-type]
+Cannot cast `str` to `keyof SymDict` because `string` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
    keys.js:43:3
-   43|   str as keyof StrLitDict; // Error: Not all strings are allowed
+   43|   str as keyof SymDict; // Error: Strings are not allowed
          ^^^ [1]
 
 References:
-   keys.js:41:26
-   41| type StrLitDict = {[key: 'hi']: unknown};
-                                ^^^^ [2]
+   keys.js:41:23
+   41| type SymDict = {[key: symbol]: unknown};
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:45:5
 
-Cannot cast `str` to `keyof StrLitDict` because `string` [1] is incompatible with `"hi"` [2]. [incompatible-type]
+Cannot cast `str` to `keyof SymDict` because `string` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
    keys.js:45:5
-   45|     str as keyof StrLitDict; // Error: Not all truthy strings are allowed
+   45|     str as keyof SymDict; // Error: Truthy strings are not allowed
            ^^^ [1]
 
 References:
-   keys.js:41:26
-   41| type StrLitDict = {[key: 'hi']: unknown};
-                                ^^^^ [2]
+   keys.js:41:23
+   41| type SymDict = {[key: symbol]: unknown};
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:48:3
 
-Cannot cast `'bye'` to `keyof StrLitDict` because `"bye"` [1] is incompatible with `"hi"` [2]. [incompatible-type]
+Cannot cast `'bye'` to `keyof SymDict` because `"bye"` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
    keys.js:48:3
-   48|   'bye' as keyof StrLitDict; // Error: The wrong string literal is not allowed
+   48|   'bye' as keyof SymDict; // Error: String literals are not allowed
          ^^^^^ [1]
 
 References:
-   keys.js:41:26
-   41| type StrLitDict = {[key: 'hi']: unknown};
-                                ^^^^ [2]
+   keys.js:41:23
+   41| type SymDict = {[key: symbol]: unknown};
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:50:3
 
-Cannot cast `123` to `keyof StrLitDict` because `123` [1] is incompatible with `"hi"` [2]. [incompatible-type]
+Cannot cast `123` to `keyof SymDict` because `123` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
    keys.js:50:3
-   50|   123 as keyof StrLitDict; // Error: number -> keys of StrLitDict
+   50|   123 as keyof SymDict; // Error: number -> keys of SymDict
          ^^^ [1]
 
 References:
-   keys.js:41:26
-   41| type StrLitDict = {[key: 'hi']: unknown};
-                                ^^^^ [2]
+   keys.js:41:23
+   41| type SymDict = {[key: symbol]: unknown};
+                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- keys.js:55:3

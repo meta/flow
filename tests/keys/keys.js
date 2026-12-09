@@ -38,16 +38,16 @@ function testKeysOfStrDict(str: string, lit: 'hi') {
   123 as keyof StrDict; // Error: number -> keys of StrDict
 }
 
-type StrLitDict = {[key: 'hi']: unknown};
-function testKeysOfStrLitDict(str: string, lit: 'hi') {
-  str as keyof StrLitDict; // Error: Not all strings are allowed
+type SymDict = {[key: symbol]: unknown};
+function testKeysOfSymDict(str: string, sym: symbol) {
+  str as keyof SymDict; // Error: Strings are not allowed
   if (str) {
-    str as keyof StrLitDict; // Error: Not all truthy strings are allowed
+    str as keyof SymDict; // Error: Truthy strings are not allowed
   }
-  'hi' as keyof StrLitDict; // The right string literal is allowed
-  'bye' as keyof StrLitDict; // Error: The wrong string literal is not allowed
+  sym as keyof SymDict; // Symbols are allowed
+  'bye' as keyof SymDict; // Error: String literals are not allowed
 
-  123 as keyof StrLitDict; // Error: number -> keys of StrLitDict
+  123 as keyof SymDict; // Error: number -> keys of SymDict
 }
 
 type ObjLit = {hi: unknown};

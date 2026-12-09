@@ -21,7 +21,7 @@ interface PropAndIndexer {
 }
 
 // Variance
-type Keys = 'a' | 'b';
+type Keys = StringPrefix<'a'> | StringPrefix<'b'>;
 
 interface Invariant {
   [key: Keys]: number | string;

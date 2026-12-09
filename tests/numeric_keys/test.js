@@ -7,11 +7,11 @@
   o as {[key: string]: boolean}; // OK
   o as {[key: symbol]: boolean}; // ERROR
 
-  o as {[key: 1 | 2]: boolean}; // OK
-  o as {[key: '1' | '2']: boolean}; // OK
+  o as {[K in 1 | 2]: boolean}; // OK
+  o as {[K in '1' | '2']: boolean}; // OK
 
-  o as {[key: 1 | 2 | 3]: boolean}; // OK
-  o as {[key: '1' | '2' | '3']: boolean}; // OK
+  o as {readonly [K in 1 | 2 | 3]?: boolean}; // OK
+  o as {readonly [K in '1' | '2' | '3']?: boolean}; // OK
 
   o as {[1]: boolean}; // ERROR
   o as {['1']: boolean}; // ERROR
@@ -21,7 +21,7 @@
   o as {'1': true, [key: number]: true}; // ERROR
 
   '1' as keyof typeof o; // OK
-  o as {[key: keyof typeof o]: boolean}; // OK
+  o as {[K in keyof typeof o]: boolean}; // OK
   '3' as keyof typeof o; // ERROR
   const x: keyof typeof o = 1; // ERROR
 

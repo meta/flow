@@ -31,16 +31,16 @@ class Bar extends Foo {
 Object.keys(new Bar()) as Array<'error'>; // error: bar_prop ~> error
 
 var tests = [
-  // dictionary of string literals -> array of string literals
-  function(dict: {[key: 'hi']: unknown}) {
-    Object.keys(dict) as Array<'hi'>;
+  // dictionary of prefix strings -> array of prefix strings
+  function(dict: {[key: StringPrefix<'hi_'>]: unknown}) {
+    Object.keys(dict) as Array<StringPrefix<'hi_'>>;
     Object.keys(dict) as Array<'bye'>; // error
   },
 
-  // dictionary of number literals -> array of generic strings (for now)
-  function(dict: {[key: 123]: unknown}) {
+  // dictionary of numbers -> array of generic strings
+  function(dict: {[key: number]: unknown}) {
     Object.keys(dict) as Array<string>;
-    Object.keys(dict) as Array<'123'>; // error: not supported yet
+    Object.keys(dict) as Array<'123'>; // error: wider than '123'
   },
 
   // a literal computed key is a named property, so its own name comes back
@@ -58,12 +58,12 @@ var tests = [
 
 // Interfaces
 declare const iface: interface {a: number, b: string};
-declare const ifaceDict: interface {[key: 'x' | 'y']: boolean};
-declare const ifaceBoth: interface {[key: 'x' | 'y']: boolean, z: number};
+declare const ifaceDict: interface {[key: StringPrefix<'x_'> | StringPrefix<'y_'>]: boolean};
+declare const ifaceBoth: interface {[key: StringPrefix<'x_'> | StringPrefix<'y_'>]: boolean, z: number};
 
 Object.keys(iface) as Array<'a' | 'b'>; // OK
-Object.keys(ifaceDict) as Array<'x' | 'y'>; // OK
-Object.keys(ifaceBoth) as Array<'x' | 'y' | 'z'>; // OK
+Object.keys(ifaceDict) as Array<StringPrefix<'x_'> | StringPrefix<'y_'>>; // OK
+Object.keys(ifaceBoth) as Array<StringPrefix<'x_'> | StringPrefix<'y_'> | 'z'>; // OK
 Object.keys(ifaceDict) as Array<'$value' | '$key'>; // ERROR
 
 // Invalid values
@@ -105,9 +105,9 @@ declare opaque type OpaqueKeyWithSupertype4: string | A<string>;
   Object.keys(opaqueDict)[0] as OpaqueKeyWithSupertype4; // OK
 }
 
-opaque type OpaqueKeyWithSupertypeAndLocal: keyof {a: number; b: number} = 'a';
+opaque type OpaqueKeyWithSupertypeAndLocal: StringPrefix<'a_'> | StringPrefix<'b_'> = StringPrefix<'a_'>;
 {
   declare const opaqueDict: {[key: OpaqueKeyWithSupertypeAndLocal]: number};
   const x = Object.keys(opaqueDict)[0];
-  x as 'a'; // OK
+  x as StringPrefix<'a_'>; // OK
 }

@@ -1196,17 +1196,17 @@ References:
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `-0.5` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `-0.5` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1222,24 +1222,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `-1.5` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `-1.5` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1255,24 +1252,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `0` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `0` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1288,24 +1282,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `1.7976931348623157e+308` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `1.7976931348623157e+308` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1321,24 +1312,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `1e+21` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `1e+21` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1354,24 +1342,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `1e-7` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `1e-7` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1387,24 +1372,21 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:17:3
 
-Cannot cast `o` to `{readonly [key: 0.5 | 1.5]: boolean}` because property `9007199254740992` is missing in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
-`{readonly [key: 0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [3]. [incompatible-type]
+Cannot cast `o` to `{readonly [K in 0.5 | 1.5]: boolean}` because property `9007199254740992` is missing in
+`{readonly [0.5 | 1.5]: boolean}` [1] but exists in object literal [2]. Any property that does not exist in
+`{readonly [0.5 | 1.5]: boolean}` [1] must be compatible with its indexer `0.5 | 1.5` [1]. [incompatible-type]
 
    dictionaries.js:17:3
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
          ^
 
 References:
    dictionaries.js:17:8
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
+   17|   o as {readonly [K in 0.5 | 1.5]: boolean}; // ERROR: other keys are present
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    dictionaries.js:3:13
                    v
@@ -1420,9 +1402,6 @@ References:
    12|     '1.7976931348623157e+308': true,
    13|   }; // OK
          ^ [2]
-   dictionaries.js:17:24
-   17|   o as {readonly [key: 0.5 | 1.5]: boolean}; // ERROR: other keys are present
-                              ^^^^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------- dictionaries.js:36:3

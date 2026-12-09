@@ -37,9 +37,9 @@ declare const conditionalLast: {
 };
 export const conditionalLastProp = conditionalLast.abc;
 
-// tsc: TS1337 (literal index signature parameter). Checking picks the member
-// by speculating against the access; annotation inference cannot speculate.
-type IndexedByIntersection = {[k: 'a' & {}]: number};
+// Checking picks the member by speculating against the access; annotation
+// inference cannot speculate.
+type IndexedByIntersection = {[k in 'a' & {}]: number};
 declare const accessedByIntersection: {a: {p: number}}[keyof IndexedByIntersection];
 export const accessedByIntersectionProp = accessedByIntersection.p;
 

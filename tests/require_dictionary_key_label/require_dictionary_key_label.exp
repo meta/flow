@@ -90,8 +90,8 @@ Error --------------------------------------------------------------------------
 
 Missing a label on this dictionary key. Write it as `[key: Type]`. [missing-dictionary-key-label]
 
-   10| type Union = {['a' | 'b']: number}; // error
-                      ^^^^^^^^^
+   10| type Union = {[string | number]: number}; // error
+                      ^^^^^^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------- object_type.js:19:14

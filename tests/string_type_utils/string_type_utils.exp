@@ -250,11 +250,11 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:36:3
 
-Cannot cast `x` to `keyof {[key: "xxx"]: unknown}` because `string` [1] is incompatible with `"xxx"` [2].
-[incompatible-type]
+Cannot cast `x` to `keyof {[key: StringPrefix<"xxx-">]: unknown}` because `string` [1] is incompatible with
+`` `${"xxx-"}${string}` `` [2]. [incompatible-type]
 
    prefix.js:36:3
-   36|   x as keyof {[key: 'xxx']: unknown}; // ERROR
+   36|   x as keyof {[key: StringPrefix<'xxx-'>]: unknown}; // ERROR
          ^
 
 References:
@@ -262,8 +262,8 @@ References:
    34|   declare const x: DataProp;
                           ^^^^^^^^ [1]
    prefix.js:36:21
-   36|   x as keyof {[key: 'xxx']: unknown}; // ERROR
-                           ^^^^^ [2]
+   36|   x as keyof {[key: StringPrefix<'xxx-'>]: unknown}; // ERROR
+                           ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:57:5

@@ -37,7 +37,7 @@ class IntersectionFields {
 }
 
 declare const moreDefinitions: {[key: DefinitionKey]: number};
-const definitions = {...moreDefinitions, alpha: 1};
+const definitions = {...moreDefinitions};
 type DefinitionKey = keyof typeof definitions;
 const numberKey: DefinitionKey = 42; // Flow accepts any value as a `DefinitionKey`
 

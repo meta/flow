@@ -123,16 +123,17 @@ References:
 
 Error --------------------------------------------------------------------------------------------- expression.js:141:10
 
-Cannot get `dict[match]` because property `xxx` is missing in `{[key: "a" | "b"]: number}` [1]. [prop-missing]
+Cannot get `dict[match]` because property `xxx` is missing in
+`{[key: StringPrefix<"a"> | StringPrefix<"b">]: number}` [1]. [prop-missing]
 
    expression.js:141:10
-   141|     2 => 'xxx', // ERROR: 'xxx' is not a subtype of 'a' | 'b'
+   141|     2 => 'xxx', // ERROR: 'xxx' is not a subtype of StringPrefix<'a'> | StringPrefix<'b'>
                  ^^^^^
 
 References:
    expression.js:138:23
-   138|   declare const dict: {[key: 'a' | 'b']: number};
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   138|   declare const dict: {[key: StringPrefix<'a'> | StringPrefix<'b'>]: number};
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------- instance-pattern-interface.js:26:5

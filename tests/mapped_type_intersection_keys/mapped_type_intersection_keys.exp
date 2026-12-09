@@ -178,9 +178,9 @@ computed property [2]. [invalid-exported-annotation]
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:
-   export_values.js:42:35
-   42| type IndexedByIntersection = {[k: 'a' & {}]: number};
-                                         ^^^^^^^^ [1]
+   export_values.js:42:37
+   42| type IndexedByIntersection = {[k in 'a' & {}]: number};
+                                           ^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- export_values.js:54:48

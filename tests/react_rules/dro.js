@@ -43,11 +43,11 @@ component Foo2(...rest: {bar: number, baz: Array<string>, qux:[number, Array<str
 component A(x: {bar: number}) { return <A x={x} />; }; // ok
 
 export type Union = 'A' | 'B';
-
+type UnionKey = StringPrefix<'A'> | StringPrefix<'B'>;
 component UnionToElemTShortcut(
-    key: Union,
+    key: UnionKey,
     data: {
-      [key: Union]: {
+      [key: UnionKey]: {
         prop?: number,
       },
     },

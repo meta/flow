@@ -338,25 +338,25 @@ References:
 
 Error -------------------------------------------------------------------------------- indexer_key_pattern_usage.js:27:1
 
-Cannot cast `labeled` to `{[key: "data-a" | "data-b"]: string}` because property `label` is missing in
-`{[key: "data-a" | "data-b"]: string}` [1] but exists in `{label: string}` [2]. Any property that does not exist in
-`{[key: "data-a" | "data-b"]: string}` [1] must be compatible with its indexer `"data-a" | "data-b"` [3].
+Cannot cast `labeled` to `{[key: StringPrefix<"data-">]: string}` because property `label` is missing in
+`{[key: StringPrefix<"data-">]: string}` [1] but exists in `{label: string}` [2]. Any property that does not exist in
+`{[key: StringPrefix<"data-">]: string}` [1] must be compatible with its indexer `StringPrefix<"data-">` [3].
 [incompatible-type]
 
    indexer_key_pattern_usage.js:27:1
-   27| labeled as {[key: 'data-a' | 'data-b']: string, ...}; // ERROR: `label` vs indexer
+   27| labeled as {[key: StringPrefix<'data-'>]: string, ...}; // ERROR: `label` vs indexer
        ^^^^^^^
 
 References:
    indexer_key_pattern_usage.js:27:12
-   27| labeled as {[key: 'data-a' | 'data-b']: string, ...}; // ERROR: `label` vs indexer
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   27| labeled as {[key: StringPrefix<'data-'>]: string, ...}; // ERROR: `label` vs indexer
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    indexer_key_pattern_usage.js:14:24
    14| declare const labeled: {label: string};
                               ^^^^^^^^^^^^^^^ [2]
    indexer_key_pattern_usage.js:27:19
-   27| labeled as {[key: 'data-a' | 'data-b']: string, ...}; // ERROR: `label` vs indexer
-                         ^^^^^^^^^^^^^^^^^^^ [3]
+   27| labeled as {[key: StringPrefix<'data-'>]: string, ...}; // ERROR: `label` vs indexer
+                         ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
 Error ----------------------------------------------------------------------------- indexer_optional_props_usage.js:16:1

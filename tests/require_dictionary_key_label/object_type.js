@@ -7,7 +7,7 @@ type Nested = {[key: string]: {[number]: string}}; // error on the inner key
 type Alias = string;
 type AliasKey = {[Alias]: number}; // error
 type Generic<K extends string> = {[K]: number}; // error
-type Union = {['a' | 'b']: number}; // error
+type Union = {[string | number]: number}; // error
 type Mapped<O extends {...}> = {[K in keyof O]: O[K]}; // ok
 
 // A computed key names one property, so it is not a dictionary.

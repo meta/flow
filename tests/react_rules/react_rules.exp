@@ -240,7 +240,7 @@ References:
    dro.js:49:5
            v------
    49|     data: {
-   50|       [key: Union]: {
+   50|       [key: UnionKey]: {
    51|         prop?: number,
    52|       },
    53|     },

@@ -389,11 +389,11 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- object_keys.js:37:5
 
-Cannot cast `Object.keys(...)` to `Array<"bye">` because in array element: `"hi"` [1] is not exactly the same as
-`"bye"` [2]. [incompatible-type]
+Cannot cast `Object.keys(...)` to `Array<"bye">` because in array element: `` `${"hi_"}${string}` `` [1] is not exactly
+the same as `"bye"` [2]. [incompatible-type]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
-- Either make `Array<"hi">` [1] and `Array<"bye">` [3] exactly the same
+- Either make ``Array<`${"hi_"}${string}`>`` [1] and `Array<"bye">` [3] exactly the same
 - Or make `Array<"bye">` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
@@ -421,15 +421,15 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    object_keys.js:43:5
-   43|     Object.keys(dict) as Array<'123'>; // error: not supported yet
+   43|     Object.keys(dict) as Array<'123'>; // error: wider than '123'
            ^^^^^^^^^^^^^^^^^ [1]
 
 References:
    object_keys.js:43:32
-   43|     Object.keys(dict) as Array<'123'>; // error: not supported yet
+   43|     Object.keys(dict) as Array<'123'>; // error: wider than '123'
                                       ^^^^^ [2]
    object_keys.js:43:26
-   43|     Object.keys(dict) as Array<'123'>; // error: not supported yet
+   43|     Object.keys(dict) as Array<'123'>; // error: wider than '123'
                                 ^^^^^^^^^^^^ [3]
 
 
@@ -481,11 +481,12 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- object_keys.js:67:1
 
-Cannot cast `Object.keys(...)` to `Array<"$value" | "$key">` because in array element: `"x" | "y"` [1] is not exactly
-the same as `"$value" | "$key"` [2]. [incompatible-type]
+Cannot cast `Object.keys(...)` to `Array<"$value" | "$key">` because in array element:
+`` `${"x_"}${string}` | `${"y_"}${string}` `` [1] is not exactly the same as `"$value" | "$key"` [2].
+[incompatible-type]
 
 The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
-- Either make `Array<"x" | "y">` [1] and `Array<"$value" | "$key">` [3] exactly the same
+- Either make ``Array<`${"x_"}${string}` | `${"y_"}${string}`>`` [1] and `Array<"$value" | "$key">` [3] exactly the same
 - Or make `Array<"$value" | "$key">` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 

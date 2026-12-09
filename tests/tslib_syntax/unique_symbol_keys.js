@@ -22,9 +22,9 @@ o[key2] as number; // ERROR: string is incompatible with number
 // A distinct unique symbol is a distinct key, so it is missing.
 o[key3]; // ERROR: property is missing
 
-// A unique symbol used as a key type is an indexer that a matching symbol
-// access resolves through.
-type Dict = {[key: typeof key1]: boolean};
+// A symbol index signature handles unique symbol accesses and resolves them
+// through the indexer.
+type Dict = {[key: symbol]: boolean};
 declare const d: Dict;
 d[key1] as boolean; // OK
 d[key1] as number; // ERROR: boolean is incompatible with number
