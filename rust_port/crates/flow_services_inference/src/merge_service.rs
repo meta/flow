@@ -790,7 +790,7 @@ pub type CheckFileAccs = (
     ErrorSet,
     ErrorSet,
     ErrorSuppressions,
-    FileCoverage,
+    Option<FileCoverage>,
     Result<Vec<flow_services_references::find_refs_types::SingleRef>, String>,
     f64,
 );
@@ -802,6 +802,7 @@ pub struct Checker {
     find_ref_request: flow_services_references::find_refs_types::Request,
     check_file_and_comp_env: check_service::CheckFileAndCompEnv,
     cache: CheckCache,
+    compute_coverage: bool,
 }
 
 impl Checker {
@@ -850,6 +851,7 @@ impl Checker {
                     compute_env: _,
                 },
             cache,
+            compute_coverage,
         } = self;
         let start_time = Instant::now();
         let parse = match transaction.get_typed_parse(&file) {
@@ -956,7 +958,7 @@ impl Checker {
                 }
             };
             drop(ast_ref);
-            let coverage = file_coverage(&mut cx, &typed_ast);
+            let coverage = compute_coverage.then(|| file_coverage(&mut cx, &typed_ast));
             let errors = cx.errors();
             let errors = if tolerable_errors.is_empty() {
                 errors
@@ -1348,6 +1350,7 @@ pub fn mk_check(
     find_ref_request: flow_services_references::find_refs_types::Request,
 ) -> Checker {
     let mut cache = CheckCache::create(10_000_000);
+    let compute_coverage = options.compute_coverage;
     let check_file_and_comp_env = check_service::mk_check_file(
         transaction.dupe(),
         options,
@@ -1360,6 +1363,7 @@ pub fn mk_check(
         find_ref_request,
         check_file_and_comp_env,
         cache,
+        compute_coverage,
     }
 }
 

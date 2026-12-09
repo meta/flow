@@ -2669,6 +2669,11 @@ fn batch_coverage(
             "Batch coverage cannot be run in lazy mode.\n\nRestart the Flow server with '--no-lazy' to enable this command."
                 .to_string(),
         )
+    } else if !options.compute_coverage {
+        Err(
+            "Batch coverage needs a server that computes coverage.\n\nRestart the Flow server with '--coverage' to enable this command."
+                .to_string(),
+        )
     } else {
         let batch: Vec<_> = batch
             .iter()

@@ -777,7 +777,7 @@ type CheckResult = Result<
         ErrorSet,
         ErrorSet,
         ErrorSuppressions,
-        flow_services_coverage::FileCoverage,
+        Option<flow_services_coverage::FileCoverage>,
         Result<Vec<flow_services_references::find_refs_types::SingleRef>, String>,
         f64,
     )>,
@@ -825,7 +825,9 @@ fn update_check_results(mut acc: CheckAcc, (file, result): (FileKey, CheckResult
             update_errset(errors, file.dupe(), new_errors);
             update_errset(warnings, file.dupe(), new_warnings);
             suppressions.update_suppressions(new_suppressions);
-            coverage.insert(file.dupe(), new_coverage);
+            if let Some(new_coverage) = new_coverage {
+                coverage.insert(file.dupe(), new_coverage);
+            }
             *find_ref_results = match (
                 std::mem::replace(find_ref_results, Ok(Vec::new())),
                 new_find_ref_results,
