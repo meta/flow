@@ -87,7 +87,7 @@ use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::symbol_t;
 
-use super::any_helpers::any_propagated;
+use super::any_helpers::any_short_circuits;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
@@ -1251,7 +1251,6 @@ pub(super) fn handle_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    l: &Type,
     tvar: &PlaceholderTData,
     u: &UseT<Cx>,
 ) -> Result<bool, FlowJsException> {
@@ -1324,7 +1323,7 @@ pub(super) fn handle_placeholder<'cx>(
             tout.add(derived);
             Ok(true)
         }
-        _ if !env.restrictive_placeholders() => any_propagated(cx, env, trace, l, u),
+        _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::HasOwnPropT(..)

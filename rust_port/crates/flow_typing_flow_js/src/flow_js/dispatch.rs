@@ -886,28 +886,22 @@ fn __flow_impl<'cx>(
     // Expect that l is a def type. On the other hand, u may be a use type or a
     // def type: the latter typically when we have annotations.
     if match l.deref() {
-        AnyT(_, _) => {
-            // Either propagate AnyT through the use type, or short-circuit
-            any_propagated(cx, env, trace, l, u)?
-        }
+        AnyT(_, _) => any_short_circuits(u),
         _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
             handle_bounded(cx, env, trace, reason, &bound, &bounded_id, u)?
         }
         // No solve infers a placeholder.
         PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
-            handle_placeholder(cx, env, trace, l, data, u)?
+            handle_placeholder(cx, env, trace, data, u)?
         }
         _ => false,
     } {
-        // Either propagate AnyT through the def type, or short-circuit because l <: any trivially
         return Ok(None);
     }
     if match u.deref() {
-        UseT(use_op, any @ deref!(AnyT(_, _))) => {
-            any_propagated_use(cx, env, trace, use_op, any, l)?
-        }
-        UseT(use_op, any @ deref!(PlaceholderT(_))) if !env.restrictive_placeholders() => {
-            any_propagated_use(cx, env, trace, use_op, any, l)?
+        UseT(_, deref!(AnyT(_, _))) => any_use_short_circuits(l),
+        UseT(_, deref!(PlaceholderT(_))) if !env.restrictive_placeholders() => {
+            any_use_short_circuits(l)
         }
         _ => false,
     } {
@@ -7692,13 +7686,11 @@ fn __flow_impl<'cx>(
         (DefT(reason_obj, deref!(ObjT(o))), ObjRestT(reason_op, xs, t, id, literal)) => {
             let props_tmap = o.props_tmap.dupe();
             let obj_kind = &o.flags.obj_kind;
-            let reachable_targs = &o.reachable_targs;
             let guard_key = ObjRestGuardKey {
                 loc: reason_obj.loc().dupe(),
                 def_loc: reason_obj.def_loc().dupe(),
                 annot_loc: reason_obj.annot_loc().map(Dupe::dupe),
                 props: cx.find_props(props_tmap.dupe()),
-                reachable_targs: reachable_targs.dupe(),
                 obj_kind: obj_kind.clone(),
             };
             const_fold_expansion::guard_obj_rest(cx, *id, guard_key, |cx, count| {
@@ -7711,7 +7703,6 @@ fn __flow_impl<'cx>(
                             cx,
                             env,
                             props_tmap.dupe(),
-                            Some(reachable_targs.dupe()),
                             obj_kind.clone(),
                             reason_op,
                             reason_obj,
@@ -7764,7 +7755,6 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 inst.own_props.dupe(),
-                Some(Rc::from([])),
                 ObjKind::Exact,
                 reason_op,
                 reason,
@@ -7819,7 +7809,6 @@ fn __flow_impl<'cx>(
                 cx,
                 reason.dupe(),
                 ObjKind::Exact,
-                None,
                 None,
                 None,
                 None,
@@ -9439,7 +9428,6 @@ fn __flow_impl<'cx>(
                 flags: _,
                 call_t,
                 proto_t: _,
-                reachable_targs: _,
                 strictness_kind: _,
                 literal: _,
             } = obj.as_ref();

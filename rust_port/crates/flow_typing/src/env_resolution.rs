@@ -1035,7 +1035,6 @@ fn resolve_function_statics<'cx>(
         reason.dupe(),
         type_::ObjKind::Inexact,
         None,
-        None,
         Some(props),
         None,
         Type::new(TypeInner::FunProtoT(reason)),

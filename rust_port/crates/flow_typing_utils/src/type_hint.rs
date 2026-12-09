@@ -1248,7 +1248,6 @@ fn type_of_hint_decomposition<'cx>(
             None,
             None,
             None,
-            None,
             Type::new(TypeInner::FunProtoT(reason.dupe())),
             ObjLiteral::Literal,
         );

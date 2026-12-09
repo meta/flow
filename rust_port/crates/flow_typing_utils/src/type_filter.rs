@@ -1373,7 +1373,6 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                     None,
                     None,
                     None,
-                    None,
                     proto,
                     ObjLiteral::NonLiteral,
                 );

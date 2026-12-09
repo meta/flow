@@ -608,7 +608,6 @@ pub mod object_expression_acc {
                         reason.dupe(),
                         obj_kind,
                         None,
-                        None,
                         Some(slice_pmap),
                         None,
                         proto,
@@ -648,7 +647,6 @@ pub mod object_expression_acc {
                                                     .collect::<Vec<_>>()
                                                     .into(),
                                                 generics: flow_typing_generics::spread_empty(),
-                                                reachable_targs: vec![].into(),
                                             },
                                         )),
                                     })
@@ -674,7 +672,6 @@ pub mod object_expression_acc {
                                                     .collect::<Vec<_>>()
                                                     .into(),
                                                 generics: flow_typing_generics::spread_empty(),
-                                                reachable_targs: vec![].into(),
                                             });
                                         let ts: flow_data_structure_wrapper::list::FlowOcamlList<
                                             spread::Operand,
@@ -696,7 +693,6 @@ pub mod object_expression_acc {
                                                             generics:
                                                                 flow_typing_generics::spread_empty(
                                                                 ),
-                                                            reachable_targs: vec![].into(),
                                                         },
                                                     ),
                                                 ),
@@ -12828,7 +12824,6 @@ fn jsx_fragment<'a>(
                     reason_props,
                     type_::ObjKind::Exact,
                     None,
-                    None,
                     Some(props_map),
                     None,
                     proto,
@@ -14573,7 +14568,6 @@ fn static_method_call_object<'a>(
                 None,
                 None,
                 None,
-                None,
                 proto,
                 type_::ObjLiteral::NonLiteral,
             );
@@ -16083,7 +16077,6 @@ pub fn mk_class_sig<'a>(
                             cx,
                             record_reason.dupe(),
                             type_::ObjKind::Exact,
-                            None,
                             None,
                             Some(props),
                             None,
@@ -18934,7 +18927,6 @@ pub fn mk_record_sig<'a>(
                             record_reason.dupe(),
                             type_::ObjKind::Exact,
                             None,
-                            None,
                             Some(props),
                             None,
                             null_proto,
@@ -20564,7 +20556,6 @@ pub fn mk_func_sig<'a>(
             cx,
             reason.dupe(),
             type_::ObjKind::Inexact,
-            None,
             None,
             Some(props),
             None,

@@ -952,10 +952,6 @@ pub fn obj_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
         props_tmap,
         proto_t,
         call_t,
-        // We intentionally do not visit reachable_targs. By definition, they are already reachable
-        // by traversing the other fields. Until substitution keeps track of polarity, visitng the
-        // other fields will be more accurate
-        reachable_targs: _,
         strictness_kind: _,
         literal: _,
     } = obj;
@@ -1143,8 +1139,6 @@ pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?
         prop_map,
         generics: _,
         dicts,
-        // See obj_type for why we don't visit reachable targs
-        reachable_targs: _,
     } = &**slice;
     let acc = prop_map.values().fold(acc, |acc, prop| {
         use flow_typing_type::type_::PropertyInner;

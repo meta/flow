@@ -1607,23 +1607,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
         |a, b| a == b,
         slice.dicts.dupe(),
     );
-    let reachable_targs_prime = list_utils::ident_map(
-        |tup| {
-            let (inner_t, p) = tup;
-            let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-            if inner_t.ptr_eq(&inner_t_prime) {
-                tup.dupe()
-            } else {
-                (inner_t_prime, *p)
-            }
-        },
-        |a, b| a.0.ptr_eq(&b.0),
-        slice.reachable_targs.dupe(),
-    );
-    if slice.prop_map.ptr_eq(&prop_map_prime)
-        && Rc::ptr_eq(&slice.dicts, &dicts_prime)
-        && Rc::ptr_eq(&slice.reachable_targs, &reachable_targs_prime)
-    {
+    if slice.prop_map.ptr_eq(&prop_map_prime) && Rc::ptr_eq(&slice.dicts, &dicts_prime) {
         slice
     } else {
         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
@@ -1631,7 +1615,6 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
             prop_map: prop_map_prime,
             dicts: dicts_prime,
             generics: slice.generics.clone(),
-            reachable_targs: reachable_targs_prime,
         })
     }
 }
@@ -1733,24 +1716,10 @@ pub fn obj_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         |a, b| a == b,
         t.call_t,
     );
-    let reachable_targs_prime = list_utils::ident_map(
-        |tup| {
-            let (inner_t, p) = tup;
-            let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-            if inner_t.ptr_eq(&inner_t_prime) {
-                tup.dupe()
-            } else {
-                (inner_t_prime, *p)
-            }
-        },
-        |a, b| a.0.ptr_eq(&b.0),
-        t.reachable_targs.dupe(),
-    );
     if flags_prime == t.flags
         && props_tmap_prime == t.props_tmap
         && t.proto_t.ptr_eq(&proto_t_prime)
         && t.call_t == call_t_prime
-        && Rc::ptr_eq(&t.reachable_targs, &reachable_targs_prime)
     {
         t
     } else {
@@ -1759,7 +1728,6 @@ pub fn obj_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             props_tmap: props_tmap_prime,
             proto_t: proto_t_prime,
             call_t: call_t_prime,
-            reachable_targs: reachable_targs_prime,
             strictness_kind: t.strictness_kind,
             literal: t.literal,
         })

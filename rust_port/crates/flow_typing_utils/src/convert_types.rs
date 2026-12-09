@@ -1627,18 +1627,6 @@ fn json_of_slice<'cx>(
         [dict] => json_of_dicttype(cx, depth, dict),
         ds => Json::Array(ds.iter().map(|d| json_of_dicttype(cx, depth, d)).collect()),
     };
-    let reachable_targs_json = Json::Array(
-        slice
-            .reachable_targs
-            .iter()
-            .map(|(t, polarity)| {
-                json!({
-                    "type": type_to_json(cx, depth - 1, t),
-                    "polarity": polarity_to_string(polarity),
-                })
-            })
-            .collect(),
-    );
     // TODO: prop_map needs more investigation
     let generics_json = Json::Array(
         slice
@@ -1656,7 +1644,6 @@ fn json_of_slice<'cx>(
             ),
             ("generics", generics_json),
             ("dict", dict_json),
-            ("reachable_targs", reachable_targs_json),
         ],
     )
 }

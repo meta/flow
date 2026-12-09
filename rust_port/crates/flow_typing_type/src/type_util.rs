@@ -2535,7 +2535,6 @@ pub fn make_exact_object(
             props_tmap: obj.props_tmap.dupe(),
             proto_t: obj.proto_t.dupe(),
             call_t: obj.call_t,
-            reachable_targs: obj.reachable_targs.dupe(),
             strictness_kind: obj.strictness_kind,
             literal: obj.literal,
         }))),

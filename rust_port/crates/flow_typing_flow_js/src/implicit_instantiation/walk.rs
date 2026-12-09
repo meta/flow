@@ -2009,7 +2009,6 @@ impl<'e> Walker<'e> {
                         props_tmap: cx.generate_property_map(pmap),
                         proto_t: dummy_prototype(),
                         call_t: uo.call_t,
-                        reachable_targs: Rc::from([]),
                         strictness_kind: uo.strictness_kind,
                         literal: uo.literal,
                     };
@@ -3507,7 +3506,6 @@ impl<'e> Walker<'e> {
             cx,
             reason.dupe(),
             o.flags.obj_kind.clone(),
-            Some(o.reachable_targs.dupe()),
             None,
             Some(properties::PropertiesMap::from_btree_map(kept)),
             None,

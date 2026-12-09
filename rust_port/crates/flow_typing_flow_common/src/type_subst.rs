@@ -663,15 +663,13 @@ struct PolyMemoEntry {
     force: bool,
     purpose: Purpose,
     use_op: Option<UseOp>,
-    has_targs: bool,
     result: DefT,
     change_id: bool,
-    reachable_targs: Vec<(Type, Polarity)>,
 }
 
 struct Substituter {
     change_id: bool,
-    obj_reachable_targs: Option<Vec<(Type, Polarity)>>,
+    in_obj_type: bool,
     cached_fvs: Option<(ReplacementMap, FlowOrdSet<SubstName>)>,
     /// How many polymorphic types the substitution is inside of.
     poly_depth: usize,
@@ -689,7 +687,7 @@ impl Substituter {
     fn new() -> Self {
         Self {
             change_id: false,
-            obj_reachable_targs: None,
+            in_obj_type: false,
             cached_fvs: None,
             poly_depth: 0,
             obj_memo: BTreeMap::new(),
@@ -702,8 +700,7 @@ impl Substituter {
     /// Only maps in which a substituted type parameter occurs free are substituted this way, so
     /// that, as when substituting them right away, the result is a new map exactly when a property
     /// changes. Under a polymorphic type, whether something was substituted decides the id of that
-    /// type, and in an object, the substitution collects the type arguments the object reaches, so
-    /// both are substituted right away.
+    /// type, so it is substituted right away; object property maps are kept eager as well.
     fn lazy_props(
         &mut self,
         cx: &mut Context<'_>,
@@ -712,7 +709,7 @@ impl Substituter {
         free_vars: &[SubstName],
     ) -> Option<properties::Id> {
         let (map, _, placeholder_no_infer, _, _) = map_cx;
-        if self.poly_depth > 0 || self.obj_reachable_targs.is_some() || *placeholder_no_infer {
+        if self.poly_depth > 0 || self.in_obj_type || *placeholder_no_infer {
             return None;
         }
         if free_vars
@@ -919,8 +916,8 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                                 let reason = reason_of_t(param_t);
                                 cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false)
                             }
-                            _ => match (&mut self.obj_reachable_targs, &**param_t) {
-                                (_, TypeInner::GenericT(..)) => mod_reason_of_t(
+                            _ => match &**param_t {
+                                TypeInner::GenericT(..) => mod_reason_of_t(
                                     &|param_reason| {
                                         param_reason
                                             .reposition(annot_loc.dupe())
@@ -928,10 +925,6 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                                     },
                                     param_t,
                                 ),
-                                (Some(targs), TypeInner::OpenT(_)) => {
-                                    targs.push((param_t.dupe(), Polarity::Neutral));
-                                    param_t.dupe()
-                                }
                                 _ => param_t.dupe(),
                             },
                         }
@@ -962,18 +955,13 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 {
                     let memoize = !placeholder_no_infer && self.cached_fvs.is_none();
                     let key = def_t.as_ptr() as usize;
-                    let has_targs = self.obj_reachable_targs.is_some();
                     if memoize
                         && let Some(entry) = self.poly_memo.get(&key)
                         && entry.map.ptr_eq(map)
                         && entry.force == *force
                         && entry.purpose == *purpose
                         && opt_use_op_ptr_eq(&entry.use_op, use_op)
-                        && entry.has_targs == has_targs
                     {
-                        if let Some(targs) = &mut self.obj_reachable_targs {
-                            targs.extend(entry.reachable_targs.iter().map(|(t, p)| (t.dupe(), *p)));
-                        }
                         self.change_id |= entry.change_id;
                         if entry.result.ptr_eq(def_t) {
                             t.dupe()
@@ -984,11 +972,6 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                         let prev_change_id = self.change_id;
                         self.change_id = false;
                         self.poly_depth += 1;
-                        let outer_targs = if memoize && has_targs {
-                            self.obj_reachable_targs.replace(Vec::new())
-                        } else {
-                            None
-                        };
                         let mut xs_new: Option<Vec<TypeParam>> = None;
                         let mut current_map = map.dupe();
                         let mut changed = false;
@@ -1084,18 +1067,6 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                             poly_id.dupe()
                         };
                         self.change_id = prev_change_id || poly_change_id;
-                        let poly_targs = match outer_targs {
-                            Some(mut outer) => {
-                                let collected = self
-                                    .obj_reachable_targs
-                                    .take()
-                                    .expect("reachable targs present");
-                                outer.extend(collected.iter().map(|(t, p)| (t.dupe(), *p)));
-                                self.obj_reachable_targs = Some(outer);
-                                collected
-                            }
-                            None => Vec::new(),
-                        };
                         let new_def_t = if changed {
                             DefT::new(DefTInner::PolyT(Box::new(PolyTData {
                                 kind: *poly_kind,
@@ -1117,10 +1088,8 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                                     force: *force,
                                     purpose: *purpose,
                                     use_op: use_op.dupe(),
-                                    has_targs,
                                     result: new_def_t.dupe(),
                                     change_id: poly_change_id,
-                                    reachable_targs: poly_targs,
                                 },
                             );
                         }
@@ -1334,44 +1303,13 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
             && memo_map.ptr_eq(map)
         {
             let (t_prime, change_id) = (t_prime.dupe(), *change_id);
-            if let Some(targs) = &mut self.obj_reachable_targs {
-                targs.extend(t_prime.reachable_targs.iter().map(|(t, p)| (t.dupe(), *p)));
-            }
             self.change_id |= change_id;
             return t_prime;
         }
         let outer_change_id = std::mem::replace(&mut self.change_id, false);
-        let old_obj_reachable_targs = self.obj_reachable_targs.replace(Vec::new());
-        let t_prime = type_mapper::obj_type_default(self, cx, map_cx, t.dupe());
-        let reachable_targs = self
-            .obj_reachable_targs
-            .take()
-            .expect("Invariant violation: reachable targs are None after visiting an object");
-        self.obj_reachable_targs = match old_obj_reachable_targs {
-            Some(mut targs) => {
-                targs.extend(reachable_targs.iter().map(|(t, p)| (t.dupe(), *p)));
-                Some(targs)
-            }
-            None => None,
-        };
-        let targs_same = reachable_targs.len() == t_prime.reachable_targs.len()
-            && reachable_targs
-                .iter()
-                .zip(t_prime.reachable_targs.iter())
-                .all(|((t1, p1), (t2, p2))| t1.ptr_eq(t2) && p1 == p2);
-        let result = if targs_same {
-            t_prime
-        } else {
-            Rc::new(ObjType {
-                flags: t_prime.flags.clone(),
-                props_tmap: t_prime.props_tmap.dupe(),
-                proto_t: t_prime.proto_t.dupe(),
-                call_t: t_prime.call_t,
-                reachable_targs: reachable_targs.into(),
-                strictness_kind: t_prime.strictness_kind,
-                literal: t_prime.literal,
-            })
-        };
+        let prev_in_obj_type = std::mem::replace(&mut self.in_obj_type, true);
+        let result = type_mapper::obj_type_default(self, cx, map_cx, t.dupe());
+        self.in_obj_type = prev_in_obj_type;
         let change_id = self.change_id;
         self.change_id |= outer_change_id;
         if memoize {

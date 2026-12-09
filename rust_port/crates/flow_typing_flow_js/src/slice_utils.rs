@@ -102,7 +102,6 @@ pub fn mk_object_type<'cx>(
     wrap_on_exact_obj: bool,
     invalidate_aliases: bool,
     interface: Option<(Type, InstType)>,
-    reachable_targs: &[(Type, Polarity)],
     kind: flow_common::subst_name::OpKind,
     flags: &Flags,
     call: Option<i32>,
@@ -164,7 +163,6 @@ pub fn mk_object_type<'cx>(
                 reason.dupe(),
                 DefT::new(DefTInner::ObjT(Rc::new(mk_objecttype_with_strictness(
                     Some(flags.clone()),
-                    Some(Rc::from(reachable_targs)),
                     call,
                     id,
                     proto,
@@ -258,7 +256,6 @@ fn object_type_of_slice<'cx>(cx: &mut Context<'cx>, slice: &object::Slice) -> Ty
         frozen: _,
         generics,
         interface,
-        reachable_targs,
         literal,
         exact_object_type: _,
     } = slice;
@@ -269,7 +266,6 @@ fn object_type_of_slice<'cx>(cx: &mut Context<'cx>, slice: &object::Slice) -> Ty
         false,
         false,
         interface.clone(),
-        reachable_targs,
         flow_common::subst_name::OpKind::Spread,
         flags,
         None,
@@ -465,7 +461,6 @@ pub fn object_slice<'cx>(
     flags: &Flags,
     dict_polarity_override: Option<Polarity>,
     frozen: bool,
-    reachable_targs: Rc<[(Type, Polarity)]>,
     generics: object::GenericSpreadId,
     strictness_kind: TypeStrictnessKind,
     literal: ObjLiteral,
@@ -493,7 +488,6 @@ pub fn object_slice<'cx>(
         frozen,
         generics,
         interface,
-        reachable_targs,
         literal,
         exact_object_type: false,
     }
@@ -711,7 +705,6 @@ fn spread2<'cx>(
             frozen: frozen1,
             generics: generics1,
             interface: _,
-            reachable_targs: targs1,
             literal: _,
             exact_object_type: exact_object_type1,
         },
@@ -727,7 +720,6 @@ fn spread2<'cx>(
             frozen: frozen2,
             generics: generics2,
             interface: _,
-            reachable_targs: targs2,
             literal: _,
             exact_object_type: exact_object_type2,
         },
@@ -933,8 +925,6 @@ fn spread2<'cx>(
     };
     let frozen = *frozen1 && *frozen2;
     let generics = flow_typing_generics::spread_append(generics1, generics2);
-    let mut reachable_targs = targs1.to_vec();
-    reachable_targs.extend_from_slice(targs2);
     let inexact_slice = match (exact1, exact2) {
         // If the inexact slice is None, that means we still haven't hit an inexact object yet, so we can
         // take that slice to propagate as the source of the accumulator's inexactness.
@@ -961,7 +951,6 @@ fn spread2<'cx>(
                 frozen,
                 generics,
                 interface: None,
-                reachable_targs: reachable_targs.into(),
                 literal,
                 exact_object_type,
             },
@@ -1015,7 +1004,6 @@ pub fn spread<'cx>(
                             frozen: false,
                             generics: inline.generics.clone(),
                             interface: None,
-                            reachable_targs: inline.reachable_targs.dupe(),
                             literal,
                             exact_object_type: false,
                         },
@@ -1053,7 +1041,6 @@ pub fn spread_mk_object<'cx>(
         frozen: _,
         generics,
         interface: _,
-        reachable_targs,
         literal: _,
         exact_object_type,
     } = slice;
@@ -1130,7 +1117,6 @@ pub fn spread_mk_object<'cx>(
         true,
         true,
         None,
-        &reachable_targs,
         flow_common::subst_name::OpKind::Spread,
         &flags,
         call,
@@ -1375,7 +1361,6 @@ fn check_config2<'cx>(
     let props = &slice.props;
     let flags = &slice.flags;
     let generics = slice.generics.clone();
-    let reachable_targs = &slice.reachable_targs;
     let dicts = obj_type::get_dicts(&flags.obj_kind);
     let mut duplicate_props_in_spread: Vec<(ALoc, Name, ALoc)> = vec![];
     // Project any Property into a slice-shape Property (flattening Get/Set/GetSet via
@@ -1421,7 +1406,6 @@ fn check_config2<'cx>(
         false,
         true,
         None,
-        reachable_targs,
         flow_common::subst_name::OpKind::CheckConfig,
         &flags,
         call,
@@ -1566,7 +1550,6 @@ pub fn object_rest_with_env<'cx, A>(
                     frozen: _,
                     generics: generics1,
                     interface,
-                    reachable_targs,
                     literal: literal1,
                     exact_object_type: _,
                 }: &object::Slice,
@@ -1578,7 +1561,6 @@ pub fn object_rest_with_env<'cx, A>(
                     frozen: _,
                     generics: generics2,
                     interface: _,
-                    reachable_targs: _,
                     literal: _,
                     exact_object_type: _,
                 }: &object::Slice|
@@ -1676,9 +1658,6 @@ pub fn object_rest_with_env<'cx, A>(
             false,
             true,
             rest_interface.clone(),
-            // Keep the reachable targs from o1,
-            // because we don't know whether all appearences of them were removed
-            reachable_targs,
             flow_common::subst_name::OpKind::Spread,
             &flags,
             call,
@@ -1737,7 +1716,6 @@ pub fn object_make_exact<'cx>(
                                frozen: _,
                                generics,
                                interface,
-                               reachable_targs,
                                literal,
                                exact_object_type: _,
                            }: &object::Slice|
@@ -1799,7 +1777,6 @@ pub fn object_make_exact<'cx>(
                     false,
                     true,
                     None,
-                    reachable_targs,
                     flow_common::subst_name::OpKind::MakeExact,
                     &flags,
                     call,
@@ -1844,7 +1821,6 @@ pub fn object_read_only<'cx>(
                                    frozen: _,
                                    generics,
                                    interface,
-                                   reachable_targs,
                                    literal,
                                    exact_object_type: _,
                                }: &object::Slice|
@@ -1869,7 +1845,6 @@ pub fn object_read_only<'cx>(
             false,
             true,
             interface.clone(),
-            reachable_targs,
             flow_common::subst_name::OpKind::ReadOnly,
             &flags,
             call,
@@ -1917,7 +1892,6 @@ pub fn object_update_optionality<'cx>(
                          frozen,
                          generics,
                          interface,
-                         reachable_targs,
                          literal,
                          exact_object_type: _,
                      }: &object::Slice|
@@ -1965,7 +1939,6 @@ pub fn object_update_optionality<'cx>(
             false,
             true,
             interface.clone(),
-            reachable_targs,
             op_kind,
             flags,
             call,
@@ -2104,7 +2077,6 @@ fn intersect_slice_contents<'cx>(
         frozen: frozen1,
         generics: generics1,
         interface: _,
-        reachable_targs: targs1,
         literal: _,
         exact_object_type: _,
     }: &object::Slice,
@@ -2116,7 +2088,6 @@ fn intersect_slice_contents<'cx>(
         frozen: frozen2,
         generics: generics2,
         interface: _,
-        reachable_targs: targs2,
         literal: _,
         exact_object_type: _,
     }: &object::Slice,
@@ -2125,7 +2096,6 @@ fn intersect_slice_contents<'cx>(
     Flags,
     bool,
     object::GenericSpreadId,
-    Rc<[(Type, Polarity)]>,
 ) {
     let dicts1 = obj_type::get_dicts(&flags1.obj_kind);
     let dicts2 = obj_type::get_dicts(&flags2.obj_kind);
@@ -2340,9 +2310,7 @@ fn intersect_slice_contents<'cx>(
     };
     let frozen = *frozen1 || *frozen2;
     let generics = flow_typing_generics::spread_append(generics1, generics2);
-    let mut reachable_targs = targs1.to_vec();
-    reachable_targs.extend_from_slice(targs2);
-    (props, flags, frozen, generics, reachable_targs.into())
+    (props, flags, frozen, generics)
 }
 
 pub fn intersect2_with_reason<'cx>(
@@ -2370,8 +2338,7 @@ pub(crate) fn intersect_slices<'cx>(
     x1: &object::Slice,
     x2: &object::Slice,
 ) -> object::Slice {
-    let (props, flags, frozen, generics, reachable_targs) =
-        intersect_slice_contents(cx, policy, x1, x2);
+    let (props, flags, frozen, generics) = intersect_slice_contents(cx, policy, x1, x2);
     object::Slice {
         reason: reason.dupe(),
         strictness_kind: x1.strictness_kind.join(x2.strictness_kind),
@@ -2380,7 +2347,6 @@ pub(crate) fn intersect_slices<'cx>(
         frozen,
         generics,
         interface: None,
-        reachable_targs,
         literal: ObjLiteral::NonLiteral,
         exact_object_type: false,
     }
@@ -2508,7 +2474,6 @@ pub fn interface_slice<'cx>(
         &flags,
         dict_polarity_override,
         false,
-        Rc::from([]),
         generics,
         strictness_kind,
         ObjLiteral::NonLiteral,
@@ -2683,7 +2648,6 @@ fn resolve_with_env<'cx, A>(
                 &obj.flags,
                 dict_polarity_override,
                 false,
-                obj.reachable_targs.dupe(),
                 t_generic_id,
                 obj.strictness_kind,
                 obj.literal,
@@ -2716,7 +2680,6 @@ fn resolve_with_env<'cx, A>(
                     &obj.flags,
                     dict_polarity_override,
                     false,
-                    obj.reachable_targs.dupe(),
                     t_generic_id,
                     obj.strictness_kind,
                     obj.literal,
@@ -2913,7 +2876,6 @@ fn resolve_with_env<'cx, A>(
                     frozen: true,
                     generics: t_generic_id,
                     interface: None,
-                    reachable_targs: Rc::from([]),
                     literal,
                     exact_object_type: false,
                 });
@@ -2949,7 +2911,6 @@ fn resolve_with_env<'cx, A>(
                     frozen: true,
                     generics: t_generic_id,
                     interface: None,
-                    reachable_targs: Rc::from([]),
                     literal,
                     exact_object_type: false,
                 });
@@ -2989,7 +2950,6 @@ fn resolve_with_env<'cx, A>(
                             frozen: true,
                             generics: t_generic_id.clone(),
                             interface: None,
-                            reachable_targs: Rc::from([]),
                             literal,
                             exact_object_type: false,
                         })
@@ -3012,7 +2972,6 @@ fn resolve_with_env<'cx, A>(
                             frozen: true,
                             generics: t_generic_id.clone(),
                             interface: None,
-                            reachable_targs: Rc::from([]),
                             literal,
                             exact_object_type: false,
                         })
@@ -3623,7 +3582,6 @@ pub fn super_<'cx, A>(
                         &obj.flags,
                         object_tool_dict_polarity_override(tool),
                         false,
-                        obj.reachable_targs.dupe(),
                         flow_typing_generics::spread_empty(),
                         obj.strictness_kind,
                         obj.literal,
@@ -3645,7 +3603,7 @@ pub fn super_<'cx, A>(
                 }
                 _ => return finish(cx, use_op, acc, pending),
             };
-            let (props, flags, frozen, generics, reachable_targs) = intersect_slice_contents(
+            let (props, flags, frozen, generics) = intersect_slice_contents(
                 cx,
                 &ObjectKitInheritance(ObjectKitIntersection {
                     env,
@@ -3674,7 +3632,6 @@ pub fn super_<'cx, A>(
                 frozen,
                 generics,
                 interface,
-                reachable_targs,
                 literal: acc.literal,
                 exact_object_type: false,
             };
@@ -3941,7 +3898,6 @@ pub fn map_object<'cx>(
         frozen,
         generics,
         interface,
-        reachable_targs,
         literal: _,
         exact_object_type: _,
     } = slice;
@@ -4434,7 +4390,6 @@ pub fn map_object<'cx>(
         false,
         true,
         interface.clone(),
-        reachable_targs,
         flow_common::subst_name::OpKind::MappedObject,
         &flags,
         call,

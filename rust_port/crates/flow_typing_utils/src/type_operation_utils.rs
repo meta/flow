@@ -1533,7 +1533,6 @@ pub mod special_cased_functions {
                         None,
                         None,
                         None,
-                        None,
                         proto,
                         ObjLiteral::NonLiteral,
                     );

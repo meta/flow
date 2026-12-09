@@ -638,7 +638,6 @@ fn add_record_constructor<'cx>(
         record_reason.dupe(),
         type_::ObjKind::Exact,
         None,
-        None,
         Some(props),
         None,
         Type::new(type_::TypeInner::NullProtoT(record_reason)),
@@ -1673,7 +1672,6 @@ pub fn merge_exports<'cx>(
                         cx,
                         reason.dupe(),
                         type_::ObjKind::Exact,
-                        None,
                         None,
                         None,
                         None,
@@ -3184,7 +3182,6 @@ fn merge_annot<'cx>(
                 cx.add_property_map(id.dupe(), props_map.dupe());
                 let obj_type = type_::mk_objecttype_with_strictness(
                     Some(flags),
-                    None,
                     call,
                     id,
                     proto,
@@ -3289,7 +3286,6 @@ fn merge_annot<'cx>(
                     prop_map,
                     generics: flow_typing_generics::spread_empty(),
                     dicts,
-                    reachable_targs: vec![].into(),
                 })
             };
             let merge_elem = |elem: &ObjSpreadAnnotElem<ALoc, Pack::Packed<ALoc>>| match elem {
@@ -3873,7 +3869,6 @@ fn merge_declare_module_implicitly_exported_object<'cx>(
         reason,
         type_::ObjKind::Exact,
         None,
-        None,
         Some(props_map),
         None,
         proto,
@@ -3916,7 +3911,6 @@ fn merge_object_lit<'cx>(
         reason,
         type_::ObjKind::Exact,
         None,
-        None,
         Some(props_map),
         None,
         proto_t,
@@ -3957,7 +3951,6 @@ fn merge_obj_spread_lit<'cx>(
                 prop_map: prop_map.into_iter().collect(),
                 generics: flow_typing_generics::spread_empty(),
                 dicts: Rc::from([]),
-                reachable_targs: vec![].into(),
             })
         };
     let merge_elem = |elem: &ObjValueSpreadElem<ALoc, Pack::Packed<ALoc>>| match elem {
@@ -4758,7 +4751,6 @@ fn merge_interface<'cx>(
             static_reason,
             type_::ObjKind::Inexact,
             None,
-            None,
             Some(props),
             None,
             proto,
@@ -5247,7 +5239,6 @@ fn merge_this_class_t<'cx>(
                 static_reason,
                 type_::ObjKind::Inexact,
                 None,
-                None,
                 Some(props),
                 None,
                 static_proto,
@@ -5480,7 +5471,6 @@ fn merge_fun_statics<'cx, 'sig>(
         reason.dupe(),
         type_::ObjKind::Inexact,
         None,
-        None,
         Some(props),
         None,
         Type::new(type_::TypeInner::FunProtoT(reason)),
@@ -5694,7 +5684,6 @@ fn merge_component<'cx>(
                 cx,
                 config_reason.dupe(),
                 type_::ObjKind::Exact,
-                None,
                 None,
                 None,
                 None,
@@ -6007,7 +5996,6 @@ fn merge_declare_class<'cx>(
                 cx,
                 static_reason,
                 type_::ObjKind::Inexact,
-                None,
                 call,
                 Some(props),
                 None,

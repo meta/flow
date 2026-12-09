@@ -506,7 +506,6 @@ pub fn slice_of_keys(
         frozen: false,
         generics,
         interface,
-        reachable_targs: Rc::from([]),
         literal: ObjLiteral::NonLiteral,
         exact_object_type: false,
     }
@@ -815,7 +814,6 @@ pub(super) fn run_with_env<'cx>(
                 frozen: _,
                 generics,
                 interface: _,
-                reachable_targs,
                 literal,
                 exact_object_type: _,
             } = slice;
@@ -841,7 +839,6 @@ pub(super) fn run_with_env<'cx>(
                 false,
                 true,
                 None,
-                reachable_targs,
                 subst_name::OpKind::CreateElement,
                 &new_flags,
                 call,
@@ -898,7 +895,6 @@ pub(super) fn run_with_env<'cx>(
                 frozen: _,
                 generics: config_generics,
                 interface: _,
-                reachable_targs: config_targs,
                 literal: _,
                 exact_object_type: _,
             } = config;
@@ -934,11 +930,10 @@ pub(super) fn run_with_env<'cx>(
             //
             // NOTE: React will copy any enumerable prop whether or not it
             // is own to the config.
-            let (props_map, flags, generics, reachable_targs): (
+            let (props_map, flags, generics): (
                 properties::PropertiesMap,
                 Flags,
                 object::GenericSpreadId,
-                Rc<[(Type, Polarity)]>,
             ) = match defaults {
                 // If we have some default props then we want to add the types for those
                 // default props to our final props object.
@@ -951,7 +946,6 @@ pub(super) fn run_with_env<'cx>(
                         frozen: _,
                         generics: defaults_generics,
                         interface: _,
-                        reachable_targs: defaults_targs,
                         literal: _,
                         exact_object_type: _,
                     } = defaults_slice;
@@ -1129,9 +1123,7 @@ pub(super) fn run_with_env<'cx>(
                     };
                     let generics =
                         flow_typing_generics::spread_append(config_generics, defaults_generics);
-                    let mut targs: Vec<(Type, Polarity)> = config_targs.to_vec();
-                    targs.extend(defaults_targs.iter().cloned());
-                    (merged_props, flags, generics, targs.into())
+                    (merged_props, flags, generics)
                 }
                 // Otherwise turn our slice props map into an object props.
                 None => {
@@ -1184,12 +1176,7 @@ pub(super) fn run_with_env<'cx>(
                         obj_kind,
                         react_dro: None,
                     };
-                    (
-                        props_map,
-                        flags,
-                        config_generics.clone(),
-                        config_targs.dupe(),
-                    )
+                    (props_map, flags, config_generics.clone())
                 }
             };
             let call = None;
@@ -1205,7 +1192,6 @@ pub(super) fn run_with_env<'cx>(
                 false,
                 false,
                 None,
-                &reachable_targs,
                 subst_name::OpKind::ReactConfig,
                 &flags,
                 call,

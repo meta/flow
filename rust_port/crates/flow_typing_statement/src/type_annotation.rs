@@ -3479,7 +3479,6 @@ fn convert_inner<'a>(
                 None,
                 None,
                 None,
-                None,
                 fun_proto_t,
                 type_::ObjLiteral::NonLiteral,
             );
@@ -5006,7 +5005,6 @@ fn convert_object<'a>(
         let reason = reason::mk_annot_reason(None, loc);
         let obj_t = type_::mk_objecttype_with_strictness(
             Some(flags),
-            None,
             call_id,
             pmap_id,
             proto,
@@ -5884,7 +5882,6 @@ fn convert_object<'a>(
                             prop_map: pmap.dupe(),
                             dicts: dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
-                            reachable_targs: Rc::from([]),
                         }),
                     ),
                 }
@@ -5926,7 +5923,6 @@ fn convert_object<'a>(
                             prop_map: head_pmap.dupe(),
                             dicts: head_dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
-                            reachable_targs: Rc::from([]),
                         });
                     let operands: flow_data_structure_wrapper::list::FlowOcamlList<
                         object::spread::Operand,

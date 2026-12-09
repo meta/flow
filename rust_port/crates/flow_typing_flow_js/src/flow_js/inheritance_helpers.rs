@@ -133,7 +133,6 @@ pub(super) fn inst_type_to_obj_type<'cx>(
         // Interfaces have no prototype
         proto_t: Type::new(TypeInner::ObjProtoT(reason_struct.dupe())),
         call_t: call_id,
-        reachable_targs: Rc::from([]),
         strictness_kind,
         literal: ObjLiteral::NonLiteral,
     };
@@ -175,7 +174,6 @@ pub(super) fn structural_subtype<'cx>(
             let lprops = l_obj.props_tmap.dupe();
             let lproto = &l_obj.proto_t;
             let lcall = l_obj.call_t;
-            let lreachable_targs = &l_obj.reachable_targs;
             let o = inst_type_to_obj_type(
                 cx,
                 reason_of_t(upper).dupe(),
@@ -195,7 +193,6 @@ pub(super) fn structural_subtype<'cx>(
                     props_tmap: lprops,
                     proto_t: lproto.dupe(),
                     call_t: lcall,
-                    reachable_targs: lreachable_targs.dupe(),
                     strictness_kind: l_obj.strictness_kind,
                     literal: l_obj.literal,
                 }))),

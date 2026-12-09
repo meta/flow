@@ -2564,7 +2564,6 @@ fn flow_obj_to_obj<'cx>(
         call_t: lcall,
         props_tmap: lflds,
         proto_t: lproto,
-        reachable_targs: _,
         strictness_kind: lstrictness_kind,
         literal: _,
     } = &**l_obj;
@@ -2573,7 +2572,6 @@ fn flow_obj_to_obj<'cx>(
         call_t: ucall,
         props_tmap: uflds,
         proto_t: uproto,
-        reachable_targs: _,
         strictness_kind: ustrictness_kind,
         literal: _,
     } = &**u_obj;
@@ -5963,7 +5961,6 @@ pub fn rec_sub_t<'cx>(
                     props_tmap: id,
                     proto_t: dummy_prototype(),
                     call_t: obj.call_t,
-                    reachable_targs: Rc::from([]),
                     strictness_kind: obj.strictness_kind,
                     literal: obj.literal,
                 };
@@ -7504,7 +7501,6 @@ pub fn rec_sub_t<'cx>(
                 props_tmap: o.props_tmap.dupe(),
                 proto_t: o.proto_t.dupe(),
                 call_t: None,
-                reachable_targs: o.reachable_targs.dupe(),
                 strictness_kind: o.strictness_kind,
                 literal: o.literal,
             };

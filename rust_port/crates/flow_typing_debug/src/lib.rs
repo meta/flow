@@ -9,7 +9,6 @@
 
 use std::collections::BTreeSet;
 use std::ops::Deref;
-use std::rc::Rc;
 
 use flow_aloc::ALoc;
 use flow_common::flow_symbol::dump_symbol;
@@ -1144,7 +1143,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             frozen: false,
             generics: flow_typing_generics::spread_empty(),
             interface: None,
-            reachable_targs: Rc::from([]),
             literal: type_::ObjLiteral::NonLiteral,
             exact_object_type: false,
         };

@@ -1069,7 +1069,6 @@ fn statictype<'a, C: crate::func_params_intf::Config>(
         cx,
         s.reason.dupe(),
         ObjKind::Inexact,
-        None,
         call,
         Some(props),
         None,

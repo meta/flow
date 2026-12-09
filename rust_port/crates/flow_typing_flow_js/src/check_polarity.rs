@@ -680,7 +680,6 @@ fn check_polarity_impl<'cx>(
                     props_tmap,
                     proto_t,
                     call_t,
-                    reachable_targs: _,
                     strictness_kind,
                     literal: _,
                 } = obj.deref();

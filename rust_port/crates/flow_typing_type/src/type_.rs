@@ -6265,10 +6265,6 @@ pub struct ObjType {
     pub props_tmap: properties::Id,
     pub proto_t: Type,
     pub call_t: Option<i32>,
-    /// reachable_targs is populated during substitution. We use those reachable
-    /// targs to avoid traversing the full objtype structure during any-propagation
-    /// and instead pollute the reachable_targs directly.
-    pub reachable_targs: Rc<[(Type, Polarity)]>,
     pub strictness_kind: TypeStrictnessKind,
     pub literal: ObjLiteral,
 }
@@ -10251,7 +10247,6 @@ pub mod object {
         pub frozen: bool,
         pub generics: GenericSpreadId,
         pub interface: Option<(Type, InstType)>,
-        pub reachable_targs: Rc<[(Type, Polarity)]>,
         pub literal: ObjLiteral,
         /// The props beyond `props` of an inexact slice belong to an exact object, an
         /// `ExactObjectType`.
@@ -10272,7 +10267,6 @@ pub mod object {
             pub prop_map: properties::PropertiesMap,
             pub generics: GenericSpreadId,
             pub dicts: Dicts,
-            pub reachable_targs: Rc<[(Type, Polarity)]>,
         }
 
         #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -12402,7 +12396,6 @@ pub struct ObjRestGuardKey {
     pub def_loc: ALoc,
     pub annot_loc: Option<ALoc>,
     pub props: properties::PropertiesMap,
-    pub reachable_targs: Rc<[(Type, Polarity)]>,
     pub obj_kind: ObjKind,
 }
 
@@ -13896,26 +13889,16 @@ pub fn default_flags() -> Flags {
 
 pub fn mk_objecttype(
     flags: Option<Flags>,
-    reachable_targs: Option<Rc<[(Type, Polarity)]>>,
     call: Option<i32>,
     pmap: properties::Id,
     proto: Type,
     literal: ObjLiteral,
 ) -> ObjType {
-    mk_objecttype_with_strictness(
-        flags,
-        reachable_targs,
-        call,
-        pmap,
-        proto,
-        TypeStrictnessKind::Flow,
-        literal,
-    )
+    mk_objecttype_with_strictness(flags, call, pmap, proto, TypeStrictnessKind::Flow, literal)
 }
 
 pub fn mk_objecttype_with_strictness(
     flags: Option<Flags>,
-    reachable_targs: Option<Rc<[(Type, Polarity)]>>,
     call: Option<i32>,
     pmap: properties::Id,
     proto: Type,
@@ -13927,7 +13910,6 @@ pub fn mk_objecttype_with_strictness(
         proto_t: proto,
         props_tmap: pmap,
         call_t: call,
-        reachable_targs: reachable_targs.unwrap_or_else(|| Rc::from([])),
         strictness_kind,
         literal,
     }
@@ -13945,7 +13927,6 @@ pub fn mk_object_def_type(
         reason,
         DefT::new(DefTInner::ObjT(Rc::new(mk_objecttype(
             flags,
-            None,
             call,
             pmap,
             proto,

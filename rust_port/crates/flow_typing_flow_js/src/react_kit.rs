@@ -663,7 +663,6 @@ pub fn get_config<'cx>(
                     prop_map: [(Name::new("ref"), ref_prop)].into_iter().collect(),
                     generics: flow_typing_generics::spread_empty(),
                     dicts: Rc::from([]),
-                    reachable_targs: Rc::from([]),
                 })
             };
             let strictness_kind = cx.type_strictness_kind();

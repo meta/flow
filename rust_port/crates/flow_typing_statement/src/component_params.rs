@@ -152,7 +152,6 @@ pub fn config<'a, C: Config>(
             None,
             None,
             None,
-            None,
             Type::new(TypeInner::ObjProtoT(config_reason.dupe())),
             ObjLiteral::NonLiteral,
         ),

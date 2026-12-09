@@ -8,7 +8,6 @@
 use std::rc::Rc;
 
 use dupe::Dupe;
-use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
 use flow_typing_type::type_::DefT;
@@ -42,7 +41,6 @@ pub fn mk_with_proto(
     cx: &mut Context,
     reason: Reason,
     obj_kind: ObjKind,
-    reachable_targs: Option<Rc<[(Type, Polarity)]>>,
     call: Option<Type>,
     props: Option<properties::PropertiesMap>,
     id: Option<properties::Id>,
@@ -53,7 +51,6 @@ pub fn mk_with_proto(
         cx,
         reason,
         obj_kind,
-        reachable_targs,
         call,
         props,
         id,
@@ -67,7 +64,6 @@ pub fn mk_with_proto_and_strictness(
     cx: &mut Context,
     reason: Reason,
     obj_kind: ObjKind,
-    reachable_targs: Option<Rc<[(Type, Polarity)]>>,
     call: Option<Type>,
     props: Option<properties::PropertiesMap>,
     id: Option<properties::Id>,
@@ -95,7 +91,6 @@ pub fn mk_with_proto_and_strictness(
         reason,
         DefT::new(DefTInner::ObjT(Rc::new(mk_objecttype_with_strictness(
             Some(flags),
-            reachable_targs,
             call,
             pmap,
             proto,
@@ -110,7 +105,6 @@ pub fn mk(obj_kind: ObjKind, cx: &mut Context, reason: Reason, literal: ObjLiter
         cx,
         reason.dupe(),
         obj_kind,
-        None,
         None,
         None,
         None,
@@ -130,7 +124,6 @@ pub fn mk_exact_object_type(
         cx,
         upper_reason.dupe(),
         ObjKind::Inexact,
-        None,
         None,
         None,
         None,

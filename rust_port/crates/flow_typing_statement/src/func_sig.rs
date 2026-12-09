@@ -410,7 +410,6 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
             None,
             None,
             None,
-            None,
             Type::new(type_::TypeInner::FunProtoT(reason.dupe())),
             type_::ObjLiteral::of_literal(x.literal),
         ),

@@ -1117,7 +1117,6 @@ fn mk_module_type<'a>(
                         reason.dupe(),
                         ObjKind::Exact,
                         None,
-                        None,
                         Some(props),
                         None,
                         proto,

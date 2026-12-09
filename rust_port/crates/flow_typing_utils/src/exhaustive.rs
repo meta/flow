@@ -2434,7 +2434,6 @@ fn visit_mixed<'cx>(
         let obj_type = flow_typing_type::type_::mk_objecttype(
             Some(flags),
             None,
-            None,
             id,
             flow_typing_type::type_::dummy_prototype(),
             flow_typing_type::type_::ObjLiteral::NonLiteral,
