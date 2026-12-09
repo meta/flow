@@ -3398,6 +3398,9 @@ impl<'a> Context<'a> {
     }
 
     pub fn force_fully_resolved_tvar(&mut self, s: &ForcingState<Cx>) -> Type {
+        if let Some(t) = s.forced() {
+            return t;
+        }
         let len = self.ccx().active_tvar_forcing_states.len();
         self.ccx_mut().active_tvar_forcing_states.push(s.clone());
         let t = s.force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
@@ -3421,6 +3424,9 @@ impl<'a> Context<'a> {
         &mut self,
         s: &ForcingState<Cx>,
     ) -> Result<Type, JobError> {
+        if s.forced().is_some() {
+            return s.try_force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
+        }
         let len = self.ccx().active_tvar_forcing_states.len();
         self.ccx_mut().active_tvar_forcing_states.push(s.clone());
         let t = s.try_force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
@@ -3442,6 +3448,9 @@ impl<'a> Context<'a> {
         match self.find_constraints(id) {
             type_::constraint::Constraints::Resolved(t) => t.dupe(),
             type_::constraint::Constraints::FullyResolved(s) => {
+                if let Some(t) = s.forced() {
+                    return t;
+                }
                 let s = s.clone();
                 self.force_fully_resolved_tvar(&s)
             }
