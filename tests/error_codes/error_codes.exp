@@ -469,7 +469,7 @@ References:
                                  ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:119:1
+Error ---------------------------------------------------------------------------------------------------- test.js:119:8
 
 Cannot cast `any` to `{bar: string}` because: [incompatible-type]
  - Either property `bar` is missing in `{}` [1] but exists in `{bar: string}` [2].
@@ -478,9 +478,9 @@ Cannot cast `any` to `{bar: string}` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   test.js:119:1
+   test.js:119:8
    119| any as {} & number as {bar:string}; // error
-        ^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^
 
 References:
    test.js:119:8
@@ -502,7 +502,7 @@ Suppression is missing a code. Please update this suppression to use an error co
         ^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:122:1
+Error ---------------------------------------------------------------------------------------------------- test.js:122:8
 
 Cannot cast `any` to `{bar: string}` because: [incompatible-type]
  - Either property `bar` is missing in `{}` [1] but exists in `{bar: string}` [2].
@@ -511,9 +511,9 @@ Cannot cast `any` to `{bar: string}` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   test.js:122:1
+   test.js:122:8
    122| any as {} & number as {bar:string};  // error not suppressed, missing code
-        ^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^
 
 References:
    test.js:122:8
@@ -527,7 +527,7 @@ References:
                     ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:131:1
+Error ---------------------------------------------------------------------------------------------------- test.js:131:8
 
 Cannot cast `any` to `{bar: string}` because: [incompatible-type]
  - Either property `bar` is missing in `{}` [1] but exists in `{bar: string}` [2].
@@ -536,9 +536,9 @@ Cannot cast `any` to `{bar: string}` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   test.js:131:1
+   test.js:131:8
    131| any as {} & number as {bar:string};  // error + unused suppression
-        ^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^
 
 References:
    test.js:131:8

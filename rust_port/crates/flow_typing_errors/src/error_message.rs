@@ -10943,7 +10943,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EIncompatibleTypesWithUseOpData {
                     lower_loc,
                     lower_def_loc,
-                    upper_loc,
+                    upper_loc: _,
                     upper_def_loc,
                     lower_desc,
                     upper_desc,
@@ -10955,7 +10955,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 if !branches.is_empty() {
                     Speculation(Box::new(SpeculationData {
-                        loc: upper_loc,
+                        loc: lower_loc,
                         use_op,
                         branches,
                     }))

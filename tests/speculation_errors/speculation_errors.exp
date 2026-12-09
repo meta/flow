@@ -60,47 +60,15 @@ References:
                      ^ [2]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:24:8
-
-Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `a`: [incompatible-type]
- - Either `boolean` [1] is incompatible with `1` [2].
- - Or `string` [3] is incompatible with `1` [2].
-
-   errors_intersection.js:24:8
-              v
-   24| any as {
-   25|   readonly b: Bool & Str,
-   26|   readonly a: Bool & Str,
-   27|   readonly c: Bool & Str,
-   28| } as {readonly b: 2, readonly a: 1, readonly c: 3};
-       ^
-
-References:
-   errors_intersection.js:26:15
-   26|   readonly a: Bool & Str,
-                     ^^^^ [1]
-   errors_intersection.js:28:34
-   28| } as {readonly b: 2, readonly a: 1, readonly c: 3};
-                                        ^ [2]
-   errors_intersection.js:26:22
-   26|   readonly a: Bool & Str,
-                            ^^^ [3]
-
-
-Error -------------------------------------------------------------------------------------- errors_intersection.js:24:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:25:15
 
 Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `b`: [incompatible-type]
  - Either `boolean` [1] is incompatible with `2` [2].
  - Or `string` [3] is incompatible with `2` [2].
 
-   errors_intersection.js:24:8
-              v
-   24| any as {
+   errors_intersection.js:25:15
    25|   readonly b: Bool & Str,
-   26|   readonly a: Bool & Str,
-   27|   readonly c: Bool & Str,
-   28| } as {readonly b: 2, readonly a: 1, readonly c: 3};
-       ^
+                     ^^^^^^^^^^
 
 References:
    errors_intersection.js:25:15
@@ -114,20 +82,37 @@ References:
                             ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:24:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:26:15
+
+Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `a`: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `1` [2].
+ - Or `string` [3] is incompatible with `1` [2].
+
+   errors_intersection.js:26:15
+   26|   readonly a: Bool & Str,
+                     ^^^^^^^^^^
+
+References:
+   errors_intersection.js:26:15
+   26|   readonly a: Bool & Str,
+                     ^^^^ [1]
+   errors_intersection.js:28:34
+   28| } as {readonly b: 2, readonly a: 1, readonly c: 3};
+                                        ^ [2]
+   errors_intersection.js:26:22
+   26|   readonly a: Bool & Str,
+                            ^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- errors_intersection.js:27:15
 
 Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `c`: [incompatible-type]
  - Either `boolean` [1] is incompatible with `3` [2].
  - Or `string` [3] is incompatible with `3` [2].
 
-   errors_intersection.js:24:8
-              v
-   24| any as {
-   25|   readonly b: Bool & Str,
-   26|   readonly a: Bool & Str,
+   errors_intersection.js:27:15
    27|   readonly c: Bool & Str,
-   28| } as {readonly b: 2, readonly a: 1, readonly c: 3};
-       ^
+                     ^^^^^^^^^^
 
 References:
    errors_intersection.js:27:15
@@ -138,33 +123,6 @@ References:
                                                        ^ [2]
    errors_intersection.js:27:22
    27|   readonly c: Bool & Str,
-                            ^^^ [3]
-
-
-Error -------------------------------------------------------------------------------------- errors_intersection.js:31:8
-
-Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `a`: [incompatible-type]
- - Either `boolean` [1] is incompatible with `1` [2].
- - Or `string` [3] is incompatible with `1` [2].
-
-   errors_intersection.js:31:8
-              v
-   31| any as {
-   32|   readonly b: boolean,
-   33|   readonly a: Bool & Str,
-   34|   readonly c: boolean,
-   35| } as {
-       ^
-
-References:
-   errors_intersection.js:33:15
-   33|   readonly a: Bool & Str,
-                     ^^^^ [1]
-   errors_intersection.js:37:15
-   37|   readonly a: 1,
-                     ^ [2]
-   errors_intersection.js:33:22
-   33|   readonly a: Bool & Str,
                             ^^^ [3]
 
 
@@ -183,6 +141,28 @@ References:
                      ^ [2]
 
 
+Error ------------------------------------------------------------------------------------- errors_intersection.js:33:15
+
+Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `a`: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `1` [2].
+ - Or `string` [3] is incompatible with `1` [2].
+
+   errors_intersection.js:33:15
+   33|   readonly a: Bool & Str,
+                     ^^^^^^^^^^
+
+References:
+   errors_intersection.js:33:15
+   33|   readonly a: Bool & Str,
+                     ^^^^ [1]
+   errors_intersection.js:37:15
+   37|   readonly a: 1,
+                     ^ [2]
+   errors_intersection.js:33:22
+   33|   readonly a: Bool & Str,
+                            ^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------- errors_intersection.js:34:15
 
 Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `c`: `boolean` [1] is
@@ -198,20 +178,15 @@ References:
                      ^ [2]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:42:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:43:15
 
 Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `b`: [incompatible-type]
  - Either `boolean` [1] is incompatible with `2` [2].
  - Or `string` [3] is incompatible with `2` [2].
 
-   errors_intersection.js:42:8
-              v
-   42| any as {
+   errors_intersection.js:43:15
    43|   readonly b: Bool & Str,
-   44|   readonly a: boolean,
-   45|   readonly c: boolean,
-   46| } as {
-       ^
+                     ^^^^^^^^^^
 
 References:
    errors_intersection.js:43:15
@@ -255,33 +230,6 @@ References:
                      ^ [2]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:53:8
-
-Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `c`: [incompatible-type]
- - Either `boolean` [1] is incompatible with `3` [2].
- - Or `string` [3] is incompatible with `3` [2].
-
-   errors_intersection.js:53:8
-              v
-   53| any as {
-   54|   readonly b: boolean,
-   55|   readonly a: boolean,
-   56|   readonly c: Bool & Str,
-   57| } as {
-       ^
-
-References:
-   errors_intersection.js:56:15
-   56|   readonly c: Bool & Str,
-                     ^^^^ [1]
-   errors_intersection.js:60:15
-   60|   readonly c: 3,
-                     ^ [2]
-   errors_intersection.js:56:22
-   56|   readonly c: Bool & Str,
-                            ^^^ [3]
-
-
 Error ------------------------------------------------------------------------------------- errors_intersection.js:54:15
 
 Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `b`: `boolean` [1] is
@@ -312,6 +260,28 @@ References:
                      ^ [2]
 
 
+Error ------------------------------------------------------------------------------------- errors_intersection.js:56:15
+
+Cannot cast `any` to `{readonly a: 1, readonly b: 2, readonly c: 3}` because in property `c`: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `3` [2].
+ - Or `string` [3] is incompatible with `3` [2].
+
+   errors_intersection.js:56:15
+   56|   readonly c: Bool & Str,
+                     ^^^^^^^^^^
+
+References:
+   errors_intersection.js:56:15
+   56|   readonly c: Bool & Str,
+                     ^^^^ [1]
+   errors_intersection.js:60:15
+   60|   readonly c: 3,
+                     ^ [2]
+   errors_intersection.js:56:22
+   56|   readonly c: Bool & Str,
+                            ^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------- errors_intersection.js:64:34
 
 Cannot cast `any` to `{readonly a: {readonly b: 42}}` because in property `a.b`: `boolean` [1] is incompatible with
@@ -327,7 +297,7 @@ References:
                                                                                ^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:68:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:68:21
 
 Cannot cast `any` to `{readonly a: {readonly b: 42}}` because in property `a`: [incompatible-type]
  - Either in property `b`: `boolean` [1] is incompatible with `42` [2].
@@ -336,9 +306,9 @@ Cannot cast `any` to `{readonly a: {readonly b: 42}}` because in property `a`: [
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:68:8
+   errors_intersection.js:68:21
    68| any as {readonly a: boolean & {readonly b: boolean & {}}} as {
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:68:44
@@ -366,7 +336,7 @@ References:
                          ^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:73:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:73:8
 
 Cannot cast `any` to `42` because: [incompatible-type]
  - Either `boolean` [1] is incompatible with `42` [2].
@@ -375,9 +345,9 @@ Cannot cast `any` to `42` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:73:1
+   errors_intersection.js:73:8
    73| any as {} & {} & {} & boolean as 42; // Error: number ~> boolean
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:73:23
@@ -391,7 +361,7 @@ References:
               ^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:74:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:74:8
 
 Cannot cast `any` to `42` because: [incompatible-type]
  - Either `boolean` [1] is incompatible with `42` [2].
@@ -400,9 +370,9 @@ Cannot cast `any` to `42` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:74:1
+   errors_intersection.js:74:8
    74| any as {} & ({} & ({} & boolean)) as 42; // Error: number ~> boolean
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:74:25
@@ -416,15 +386,15 @@ References:
               ^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:76:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:76:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
  - Or `string` [3] is incompatible with `true` [2].
 
-   errors_intersection.js:76:1
+   errors_intersection.js:76:8
    76| any as Num & Str as true; // Error
-       ^^^^^^^^^^^^^^^^
+              ^^^^^^^^^
 
 References:
    errors_intersection.js:76:8
@@ -438,7 +408,7 @@ References:
                     ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:77:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:77:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -447,9 +417,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:77:1
+   errors_intersection.js:77:8
    77| any as Num & Str & {} as true; // Error: should not show the {} branch
-       ^^^^^^^^^^^^^^^^^^^^^
+              ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:77:8
@@ -463,7 +433,7 @@ References:
                     ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:78:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:78:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -472,9 +442,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:78:1
+   errors_intersection.js:78:8
    78| any as {} & Num & Str as true; // Error: should not show the {} branch
-       ^^^^^^^^^^^^^^^^^^^^^
+              ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:78:13
@@ -488,7 +458,7 @@ References:
                          ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:79:1
+Error -------------------------------------------------------------------------------------- errors_intersection.js:79:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -497,9 +467,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:79:1
+   errors_intersection.js:79:8
    79| any as Num & {} & Str as true; // Error: should not show the {} branch
-       ^^^^^^^^^^^^^^^^^^^^^
+              ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:79:8
@@ -513,15 +483,15 @@ References:
                          ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:81:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:81:21
 
 Cannot cast `any` to `{readonly a: true}` because in property `a`: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
  - Or `string` [3] is incompatible with `true` [2].
 
-   errors_intersection.js:81:8
+   errors_intersection.js:81:21
    81| any as {readonly a: Num & Str} as {readonly a: true}; // Error
-              ^^^^^^^^^^^^^^^^^^^^^^^
+                           ^^^^^^^^^
 
 References:
    errors_intersection.js:81:21
@@ -535,22 +505,16 @@ References:
                                  ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:83:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:84:15
 
 Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, readonly d: true}` because in property `a`:
 [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
  - Or `string` [3] is incompatible with `true` [2].
 
-   errors_intersection.js:83:8
-              v
-   83| any as {
+   errors_intersection.js:84:15
    84|   readonly a: Num & Str,
-   85|   readonly b: {} & Num & Str,
-   86|   readonly c: Num & {} & Str,
-   87|   readonly d: Num & Str & {},
-   88| } as {
-       ^
+                     ^^^^^^^^^
 
 References:
    errors_intersection.js:84:15
@@ -564,7 +528,7 @@ References:
                            ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:83:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:85:15
 
 Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, readonly d: true}` because in property `b`:
 [incompatible-type]
@@ -574,15 +538,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, rea
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:83:8
-              v
-   83| any as {
-   84|   readonly a: Num & Str,
+   errors_intersection.js:85:15
    85|   readonly b: {} & Num & Str,
-   86|   readonly c: Num & {} & Str,
-   87|   readonly d: Num & Str & {},
-   88| } as {
-       ^
+                     ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:85:20
@@ -596,7 +554,7 @@ References:
                                 ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:83:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:86:15
 
 Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, readonly d: true}` because in property `c`:
 [incompatible-type]
@@ -606,15 +564,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, rea
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:83:8
-              v
-   83| any as {
-   84|   readonly a: Num & Str,
-   85|   readonly b: {} & Num & Str,
+   errors_intersection.js:86:15
    86|   readonly c: Num & {} & Str,
-   87|   readonly d: Num & Str & {},
-   88| } as {
-       ^
+                     ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:86:15
@@ -628,7 +580,7 @@ References:
                                 ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:83:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:87:15
 
 Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, readonly d: true}` because in property `d`:
 [incompatible-type]
@@ -638,15 +590,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true, readonly c: true, rea
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:83:8
-              v
-   83| any as {
-   84|   readonly a: Num & Str,
-   85|   readonly b: {} & Num & Str,
-   86|   readonly c: Num & {} & Str,
+   errors_intersection.js:87:15
    87|   readonly d: Num & Str & {},
-   88| } as {
-       ^
+                     ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:87:15
@@ -660,22 +606,16 @@ References:
                            ^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:96:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:97:15
 
 Cannot cast `any` to `{readonly a: [true], readonly b: [true], readonly c: [true], readonly d: [true]}` because in
 property `a`: [incompatible-type]
  - Either in index `0`: `number` [1] is incompatible with `true` [2].
  - Or in index `0`: `string` [3] is incompatible with `true` [2].
 
-   errors_intersection.js:96:8
-               v
-    96| any as {
+   errors_intersection.js:97:15
     97|   readonly a: [number] & [string],
-    98|   readonly b: [{}] & [number] & [string],
-    99|   readonly c: [number] & [{}] & [string],
-   100|   readonly d: [number] & [string] & [{}],
-   101| } as {
-        ^
+                      ^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:97:16
@@ -689,7 +629,7 @@ References:
                                   ^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:96:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:98:15
 
 Cannot cast `any` to `{readonly a: [true], readonly b: [true], readonly c: [true], readonly d: [true]}` because in
 property `b`: [incompatible-type]
@@ -699,15 +639,9 @@ property `b`: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:96:8
-               v
-    96| any as {
-    97|   readonly a: [number] & [string],
+   errors_intersection.js:98:15
     98|   readonly b: [{}] & [number] & [string],
-    99|   readonly c: [number] & [{}] & [string],
-   100|   readonly d: [number] & [string] & [{}],
-   101| } as {
-        ^
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:98:23
@@ -721,7 +655,7 @@ References:
                                          ^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:96:8
+Error ------------------------------------------------------------------------------------- errors_intersection.js:99:15
 
 Cannot cast `any` to `{readonly a: [true], readonly b: [true], readonly c: [true], readonly d: [true]}` because in
 property `c`: [incompatible-type]
@@ -731,15 +665,9 @@ property `c`: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:96:8
-               v
-    96| any as {
-    97|   readonly a: [number] & [string],
-    98|   readonly b: [{}] & [number] & [string],
+   errors_intersection.js:99:15
     99|   readonly c: [number] & [{}] & [string],
-   100|   readonly d: [number] & [string] & [{}],
-   101| } as {
-        ^
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:99:16
@@ -753,7 +681,7 @@ References:
                                          ^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------- errors_intersection.js:96:8
+Error ------------------------------------------------------------------------------------ errors_intersection.js:100:15
 
 Cannot cast `any` to `{readonly a: [true], readonly b: [true], readonly c: [true], readonly d: [true]}` because in
 property `d`: [incompatible-type]
@@ -763,15 +691,9 @@ property `d`: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:96:8
-               v
-    96| any as {
-    97|   readonly a: [number] & [string],
-    98|   readonly b: [{}] & [number] & [string],
-    99|   readonly c: [number] & [{}] & [string],
+   errors_intersection.js:100:15
    100|   readonly d: [number] & [string] & [{}],
-   101| } as {
-        ^
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:100:16
@@ -785,16 +707,16 @@ References:
                                   ^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:108:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:108:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
  - Or `string` [3] is incompatible with `true` [2].
  - Or `false` [4] is incompatible with `true` [2].
 
-   errors_intersection.js:108:1
+   errors_intersection.js:108:8
    108| any as Num & (Str & False) as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:108:8
@@ -811,16 +733,16 @@ References:
                             ^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:109:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:109:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `string` [1] is incompatible with `true` [2].
  - Or `false` [3] is incompatible with `true` [2].
  - Or `number` [4] is incompatible with `true` [2].
 
-   errors_intersection.js:109:1
+   errors_intersection.js:109:8
    109| any as (Str & False) & Num as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:109:9
@@ -837,7 +759,7 @@ References:
                                ^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:110:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:110:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -847,9 +769,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:110:1
+   errors_intersection.js:110:8
    110| any as {} & Num & (Str & False) as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:110:13
@@ -866,7 +788,7 @@ References:
                                  ^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:111:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:111:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -876,9 +798,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:111:1
+   errors_intersection.js:111:8
    111| any as Num & (Str & False) & {} as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:111:8
@@ -895,7 +817,7 @@ References:
                             ^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:112:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:112:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -905,9 +827,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:112:1
+   errors_intersection.js:112:8
    112| any as Num & (Str & {} & False) as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:112:8
@@ -924,7 +846,7 @@ References:
                                  ^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:114:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:114:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -932,9 +854,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
  - Or `number` [4] is incompatible with `true` [2].
  - Or `string` [5] is incompatible with `true` [2].
 
-   errors_intersection.js:114:1
+   errors_intersection.js:114:8
    114| any as Num & Num & Num & Str as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:114:8
@@ -954,7 +876,7 @@ References:
                                  ^^^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:115:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:115:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -962,9 +884,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
  - Or `number` [4] is incompatible with `true` [2].
  - Or `string` [5] is incompatible with `true` [2].
 
-   errors_intersection.js:115:1
+   errors_intersection.js:115:8
    115| any as Num & Num & (Num & Str) as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:115:8
@@ -984,7 +906,7 @@ References:
                                   ^^^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:116:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:116:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -992,9 +914,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
  - Or `number` [4] is incompatible with `true` [2].
  - Or `string` [5] is incompatible with `true` [2].
 
-   errors_intersection.js:116:1
+   errors_intersection.js:116:8
    116| any as Num & (Num & (Num & Str)) as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:116:8
@@ -1014,7 +936,7 @@ References:
                                    ^^^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:117:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:117:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `string` [1] is incompatible with `true` [2].
@@ -1022,9 +944,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
  - Or `number` [4] is incompatible with `true` [2].
  - Or `number` [5] is incompatible with `true` [2].
 
-   errors_intersection.js:117:1
+   errors_intersection.js:117:8
    117| any as (Str & Num) & Num & Num as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:117:9
@@ -1044,7 +966,7 @@ References:
                                    ^^^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:118:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:118:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `string` [1] is incompatible with `true` [2].
@@ -1052,9 +974,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
  - Or `number` [4] is incompatible with `true` [2].
  - Or `number` [5] is incompatible with `true` [2].
 
-   errors_intersection.js:118:1
+   errors_intersection.js:118:8
    118| any as ((Str & Num) & Num) & Num as true; // Error: should be flattened
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:118:10
@@ -1074,7 +996,7 @@ References:
                                      ^^^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:120:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:120:8
 
 Cannot cast `any` to `true` because: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -1083,9 +1005,9 @@ Cannot cast `any` to `true` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:120:1
+   errors_intersection.js:120:8
    120| any as number & {} as true; // Error
-        ^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^
 
 References:
    errors_intersection.js:120:8
@@ -1099,7 +1021,7 @@ References:
                         ^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:121:8
+Error ------------------------------------------------------------------------------------ errors_intersection.js:121:21
 
 Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property `a`: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -1108,9 +1030,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:121:8
+   errors_intersection.js:121:21
    121| any as {readonly a: number & {}, readonly b: number & {}} as {
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                            ^^^^^^^^^^^
 
 References:
    errors_intersection.js:121:21
@@ -1124,7 +1046,7 @@ References:
                                      ^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:121:8
+Error ------------------------------------------------------------------------------------ errors_intersection.js:121:46
 
 Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property `b`: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -1133,9 +1055,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:121:8
+   errors_intersection.js:121:46
    121| any as {readonly a: number & {}, readonly b: number & {}} as {
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                     ^^^^^^^^^^^
 
 References:
    errors_intersection.js:121:46
@@ -1149,7 +1071,7 @@ References:
                                                               ^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:125:8
+Error ------------------------------------------------------------------------------------ errors_intersection.js:125:21
 
 Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property `a`: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -1158,9 +1080,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:125:8
+   errors_intersection.js:125:21
    125| any as {readonly a: Num & Str & {}, readonly b: number & {}} as {
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                            ^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:125:21
@@ -1174,7 +1096,7 @@ References:
                                   ^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:125:8
+Error ------------------------------------------------------------------------------------ errors_intersection.js:125:49
 
 Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property `b`: [incompatible-type]
  - Either `number` [1] is incompatible with `true` [2].
@@ -1183,9 +1105,9 @@ Cannot cast `any` to `{readonly a: true, readonly b: true}` because in property 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:125:8
+   errors_intersection.js:125:49
    125| any as {readonly a: Num & Str & {}, readonly b: number & {}} as {
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                        ^^^^^^^^^^^
 
 References:
    errors_intersection.js:125:49
@@ -1199,7 +1121,7 @@ References:
                                                                  ^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:131:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:131:8
 
 Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
  - Either in index `0` > index `1`: `A` [1] is incompatible with `number` [2].
@@ -1207,9 +1129,9 @@ Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
  - Or in index `0` > index `1`: `C` [4] is incompatible with `number` [2].
  - Or in index `0` > index `1`: `D` [5] is incompatible with `number` [2].
 
-   errors_intersection.js:131:1
+   errors_intersection.js:131:8
    131| any as [[null, A] & [null, B]] & [[null, C] & [null, D]] as [[null, number]];
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:131:16
@@ -1229,7 +1151,7 @@ References:
                                                              ^ [5]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:134:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:134:8
 
 Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
  - Either in index `0` > index `1`: `A` [1] is incompatible with `number` [2].
@@ -1239,9 +1161,9 @@ Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:134:1
+   errors_intersection.js:134:8
    134| any as [[null, A] & {}] & [[null, C] & [null, D]] as [[null, number]];
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:134:16
@@ -1258,7 +1180,7 @@ References:
                                                       ^ [4]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:137:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:137:8
 
 Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
  - Either in index `0` > index `1`: `A` [1] is incompatible with `number` [2].
@@ -1267,9 +1189,9 @@ Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:137:1
+   errors_intersection.js:137:8
    137| any as [[null, A] & {}] & [[null, C] & {}] as [[null, number]];
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:137:16
@@ -1283,7 +1205,7 @@ References:
                                           ^ [3]
 
 
-Error ------------------------------------------------------------------------------------- errors_intersection.js:140:1
+Error ------------------------------------------------------------------------------------- errors_intersection.js:140:8
 
 Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
  - Either in index `0` > index `1`: `C` [1] is incompatible with `number` [2].
@@ -1292,9 +1214,9 @@ Cannot cast `any` to `[[null, number]]` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   errors_intersection.js:140:1
+   errors_intersection.js:140:8
    140| any as {} & [[null, C] & {}] as [[null, number]];
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               ^^^^^^^^^^^^^^^^^^^^^
 
 References:
    errors_intersection.js:140:21

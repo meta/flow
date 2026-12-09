@@ -110,7 +110,7 @@ References:
    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------- esm_conformance_errors.android.js:1:16
+Error --------------------------------------------------------------------------- esm_conformance_errors.android.js:4:25
 
 Cannot conform to common interface module because in property `foo`: [incompatible-type]
  - Either in the return value: `boolean` [1] is incompatible with `string` [2].
@@ -118,9 +118,9 @@ Cannot conform to common interface module because in property `foo`: [incompatib
 
 Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
 
-   esm_conformance_errors.android.js:1:16
-   1| export default 3;
-                     ^
+   esm_conformance_errors.android.js:4:25
+   4| declare export function foo(): number;
+                              ^^^
 
 References:
    esm_conformance_errors.android.js:3:32
@@ -132,30 +132,6 @@ References:
    esm_conformance_errors.android.js:4:32
    4| declare export function foo(): number;
                                      ^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------- esm_conformance_errors.ios.js:1:14
-
-Cannot conform to common interface module because in property `foo`: [incompatible-type]
- - Either in the return value: `string` [1] is incompatible with `number` [2].
- - Or in the return value: `boolean` [3] is incompatible with `number` [2].
-
-Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
-
-   esm_conformance_errors.ios.js:1:14
-   1| export const a = 3;
-                   ^
-
-References:
-   esm_conformance_errors.ios.js:4:32
-   4| declare export function foo(): string;
-                                     ^^^^^^ [1]
-   esm_conformance_errors.js.flow:4:32
-   4| declare export function foo(): number;
-                                     ^^^^^^ [2]
-   esm_conformance_errors.ios.js:5:32
-   5| declare export function foo(): boolean;
-                                     ^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------- esm_conformance_errors.ios.js:1:18
@@ -173,6 +149,30 @@ References:
    esm_conformance_errors.js.flow:1:25
    1| declare export const a: string;
                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- esm_conformance_errors.ios.js:5:25
+
+Cannot conform to common interface module because in property `foo`: [incompatible-type]
+ - Either in the return value: `string` [1] is incompatible with `number` [2].
+ - Or in the return value: `boolean` [3] is incompatible with `number` [2].
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   esm_conformance_errors.ios.js:5:25
+   5| declare export function foo(): boolean;
+                              ^^^
+
+References:
+   esm_conformance_errors.ios.js:4:32
+   4| declare export function foo(): string;
+                                     ^^^^^^ [1]
+   esm_conformance_errors.js.flow:4:32
+   4| declare export function foo(): number;
+                                     ^^^^^^ [2]
+   esm_conformance_errors.ios.js:5:32
+   5| declare export function foo(): boolean;
+                                     ^^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------- missing_one_impl.js.flow:0:1
