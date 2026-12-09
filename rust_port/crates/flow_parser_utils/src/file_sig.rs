@@ -163,7 +163,10 @@ pub enum RequireBindings {
 // We can extract the observable interface of a module by extracting information
 // about what it requires and what it exports.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub struct FileSig(Vec<Require>);
+pub struct FileSig {
+    requires: Vec<Require>,
+    module_augmentations: Vec<Source>,
+}
 
 fn require_bindings_to_debug_string(bindings: &RequireBindings) -> String {
     match bindings {
@@ -182,13 +185,16 @@ fn require_bindings_to_debug_string(bindings: &RequireBindings) -> String {
 
 impl FileSig {
     pub fn empty() -> Self {
-        Self(Vec::new())
+        Self {
+            requires: Vec::new(),
+            module_augmentations: Vec::new(),
+        }
     }
 
     /// Use for debugging; not for exposing info to the end user
     pub fn to_debug_string(&self) -> String {
         let items: Vec<String> = self
-            .0
+            .requires
             .iter()
             .map(|req| match req {
                 Require::Require {
@@ -271,7 +277,7 @@ impl FileSig {
 
     pub fn require_loc_map(&self) -> BTreeMap<FlowImportSpecifier, Vec<Loc>> {
         let mut map: BTreeMap<FlowImportSpecifier, Vec<Loc>> = BTreeMap::new();
-        for req in &self.0 {
+        for req in &self.requires {
             match req {
                 Require::ImportSyntheticUserland { source } => {
                     let specifier = FlowImportSpecifier::userland(source.dupe());
@@ -302,6 +308,12 @@ impl FileSig {
                 }
             }
         }
+        for Source(loc, mref) in &self.module_augmentations {
+            let specifier = FlowImportSpecifier::userland(mref.dupe());
+            map.entry(specifier)
+                .or_insert_with(Vec::new)
+                .push(loc.dupe());
+        }
         map
     }
 
@@ -310,7 +322,11 @@ impl FileSig {
     }
 
     pub fn requires(&self) -> &[Require] {
-        &self.0
+        &self.requires
+    }
+
+    pub fn module_augmentations(&self) -> &[Source] {
+        &self.module_augmentations
     }
 
     pub fn from_program(
@@ -319,11 +335,27 @@ impl FileSig {
         opts: &FileSigOptions,
     ) -> Self {
         let mut calc = RequiresCalculator::new(file_key, ast, opts);
+        let mut module_augmentations = Vec::new();
         if !opts.is_lib_file {
             calc.add_multiplatform_synthetic_imports();
             let Ok(()) = calc.program(ast);
+            if opts.ts_augmentation_support
+                && flow_common::files::has_ts_ext(file_key)
+                && flow_parser::dts_file_kind::is_external_module(ast)
+            {
+                for stmt in ast.statements.iter() {
+                    if let ast::statement::StatementInner::DeclareModule { inner, .. } = &**stmt
+                        && let ast::statement::declare_module::Id::Literal((loc, lit)) = &inner.id
+                    {
+                        module_augmentations.push(Source(loc.dupe(), lit.value.dupe()));
+                    }
+                }
+            }
         }
-        Self(calc.requires)
+        Self {
+            requires: calc.requires,
+            module_augmentations,
+        }
     }
 }
 

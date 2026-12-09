@@ -999,3 +999,38 @@ fn test_declare_export_ns() {
         _ => panic!("Unexpected require structure"),
     }
 }
+
+#[test]
+fn test_ts_module_augmentations() {
+    init_roots();
+    let source = "export {};\ndeclare module 'yjs' { interface XmlElement { x: number; } }\n";
+    let (ast, _) = parse_program_without_file(false, None, None, Ok(source));
+    let dts_file = FileKey::new(FileKeyInner::SourceFile("aug.d.ts".to_string()));
+    let js_file = FileKey::new(FileKeyInner::SourceFile("aug.js".to_string()));
+
+    // Flag off: not collected
+    let off_sig = FileSig::from_program(&dts_file, &ast, &FileSigOptions::default());
+    assert!(off_sig.module_augmentations().is_empty());
+    assert!(off_sig.require_loc_map().is_empty());
+
+    // Flag on in TS external module: collected in module_augmentations & require_loc_map, not requires
+    let on_opts = FileSigOptions {
+        ts_augmentation_support: true,
+        ..Default::default()
+    };
+    let on_sig = FileSig::from_program(&dts_file, &ast, &on_opts);
+    assert!(on_sig.requires().is_empty());
+    assert_eq!(on_sig.module_augmentations().len(), 1);
+    assert_eq!(on_sig.module_augmentations()[0].name().as_str(), "yjs");
+    assert_eq!(on_sig.require_loc_map().len(), 1);
+
+    // Flag on in JS file: not collected
+    let js_sig = FileSig::from_program(&js_file, &ast, &on_opts);
+    assert!(js_sig.module_augmentations().is_empty());
+
+    // Flag on in TS script (no import/export): not collected
+    let script_source = "declare module 'yjs' { interface XmlElement { x: number; } }\n";
+    let (script_ast, _) = parse_program_without_file(false, None, None, Ok(script_source));
+    let script_sig = FileSig::from_program(&dts_file, &script_ast, &on_opts);
+    assert!(script_sig.module_augmentations().is_empty());
+}

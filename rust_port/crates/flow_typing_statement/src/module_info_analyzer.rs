@@ -1346,7 +1346,8 @@ pub fn analyze_declare_namespace<'a>(
             }
             Err(kind) => {
                 let unsupported_statement = match declaration_context {
-                    ast_utils::DeclarationContext::DeclareModule => {
+                    ast_utils::DeclarationContext::DeclareModule
+                    | ast_utils::DeclarationContext::ModuleAugmentation => {
                         ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
                             FlowSmolStr::from(kind),
                         )

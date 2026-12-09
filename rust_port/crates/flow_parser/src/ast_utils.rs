@@ -692,6 +692,7 @@ pub enum DeclarationContext {
     DeclareModule,
     DeclareNamespace,
     DeclareGlobal,
+    ModuleAugmentation,
 }
 
 pub fn is_ambient_variable_declaration<M: Dupe, T: Dupe>(
@@ -759,6 +760,13 @@ pub fn acceptable_statement_in_declaration_context<M: Dupe, T: Dupe>(
         }
         statement::StatementInner::ExportNamedDeclaration { inner, .. } => match context {
             DeclarationContext::DeclareGlobal => Err("export declaration"),
+            DeclarationContext::ModuleAugmentation => {
+                if let Some(declaration) = &inner.declaration {
+                    acceptable_statement_in_declaration_context(context, declaration)
+                } else {
+                    Err("export declaration")
+                }
+            }
             _ => {
                 if let Some(declaration) = &inner.declaration {
                     acceptable_statement_in_declaration_context(context, declaration)
@@ -813,35 +821,50 @@ pub fn acceptable_statement_in_declaration_context<M: Dupe, T: Dupe>(
                 Err("declare module.exports")
             }
         }
-        statement::StatementInner::DeclareExportDeclaration { .. }
-            if context == DeclarationContext::DeclareGlobal =>
+        statement::StatementInner::DeclareExportDeclaration { inner, .. }
+            if context == DeclarationContext::DeclareGlobal
+                || (context == DeclarationContext::ModuleAugmentation
+                    && (inner.default.is_some() || inner.declaration.is_none())) =>
         {
             Err("declare export")
         }
         statement::StatementInner::ExportAssignment { .. }
-            if context == DeclarationContext::DeclareGlobal =>
+            if matches!(
+                context,
+                DeclarationContext::DeclareGlobal | DeclarationContext::ModuleAugmentation
+            ) =>
         {
             Err("export assignment")
         }
         statement::StatementInner::NamespaceExportDeclaration { .. }
-            if context == DeclarationContext::DeclareGlobal =>
+            if matches!(
+                context,
+                DeclarationContext::DeclareGlobal | DeclarationContext::ModuleAugmentation
+            ) =>
         {
             Err("namespace export")
         }
         statement::StatementInner::ImportEqualsDeclaration { .. }
-            if context == DeclarationContext::DeclareGlobal =>
+            if matches!(
+                context,
+                DeclarationContext::DeclareGlobal | DeclarationContext::ModuleAugmentation
+            ) =>
         {
             Err("import-equals declaration")
         }
         statement::StatementInner::DeclareModule { inner, .. }
-            if context == DeclarationContext::DeclareGlobal
-                && matches!(inner.id, statement::declare_module::Id::Literal(_)) =>
+            if matches!(
+                context,
+                DeclarationContext::DeclareGlobal | DeclarationContext::ModuleAugmentation
+            ) && matches!(inner.id, statement::declare_module::Id::Literal(_)) =>
         {
             Err("string-named module declaration")
         }
         statement::StatementInner::DeclareNamespace { inner, .. }
-            if context == DeclarationContext::DeclareGlobal
-                && matches!(inner.id, statement::declare_namespace::Id::Global(_)) =>
+            if matches!(
+                context,
+                DeclarationContext::DeclareGlobal | DeclarationContext::ModuleAugmentation
+            ) && matches!(inner.id, statement::declare_namespace::Id::Global(_)) =>
         {
             Err("nested declare global")
         }
