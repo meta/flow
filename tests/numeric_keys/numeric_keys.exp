@@ -50,6 +50,209 @@ making positive the number literal. Consider using a string literal key name to 
           ^
 
 
+Error ---------------------------------------------------------------------------------------------------- class.js:39:3
+
+Cannot cast `a[0]` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:39:3
+   39|   a[0] as empty; // ERROR
+         ^^^^
+
+References:
+   class.js:3:7
+    3|   0 = 1;
+             ^ [1]
+   class.js:39:11
+   39|   a[0] as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:40:3
+
+Cannot cast `a[1.5]` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:40:3
+   40|   a[1.5] as empty; // ERROR
+         ^^^^^^
+
+References:
+   class.js:5:9
+    5|   1.5 = true;
+               ^^^^ [1]
+   class.js:40:13
+   40|   a[1.5] as empty; // ERROR
+                   ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:41:3
+
+Cannot cast `A[0]` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:41:3
+   41|   A[0] as empty; // ERROR
+         ^^^^
+
+References:
+   class.js:7:14
+    7|   static 0 = 'static-zero';
+                    ^^^^^^^^^^^^^ [1]
+   class.js:41:11
+   41|   A[0] as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:42:3
+
+Cannot cast `A[1]()` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:42:3
+   42|   A[1]() as empty; // ERROR
+         ^^^^^^
+
+References:
+   class.js:8:15
+    8|   static 1(): boolean {
+                     ^^^^^^^ [1]
+   class.js:42:13
+   42|   A[1]() as empty; // ERROR
+                   ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:43:8
+
+Cannot call `a[2]` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:43:8
+   43|   a[2]('bad'); // ERROR
+              ^^^^^ [1]
+
+References:
+   class.js:11:8
+   11|   2(x: number): string {
+              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:44:3
+
+Cannot cast `a[3]` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:44:3
+   44|   a[3] as empty; // ERROR
+         ^^^^
+
+References:
+   class.js:14:12
+   14|   get 3(): number {
+                  ^^^^^^ [1]
+   class.js:44:11
+   44|   a[3] as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:45:10
+
+Cannot assign `'bad'` to `a[3]` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:45:10
+   45|   a[3] = 'bad'; // ERROR
+                ^^^^^ [1]
+
+References:
+   class.js:17:12
+   17|   set 3(v: number) {}
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:46:5
+
+Cannot assign `5` to `a[4]` because property `4` is not writable. [cannot-write]
+
+   46|   a[4] = 5; // ERROR: read-only
+           ^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:47:5
+
+Cannot get `a[5]` because an index signature declaring the expected key / value type is not readable. [cannot-read]
+
+   47|   a[5] as string; // ERROR: write-only
+           ^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:52:4
+
+Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
+making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
+
+   52|   +0: number = 1; // ERROR: ambiguous numeric key with variance
+          ^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:53:4
+
+Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
+making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
+
+   53|   -1: string = 'a'; // ERROR: ambiguous numeric key with variance
+          ^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:54:3
+
+Unsupported key in class. Only finite number literals are allowed. [illegal-key]
+
+   54|   1e309 = 1; // ERROR: non-finite number literal
+         ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:55:3
+
+Unsupported key in class. Only finite number literals are allowed. [illegal-key]
+
+   55|   1e309(): void {} // ERROR: non-finite number literal
+         ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:56:3
+
+Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+
+   56|   1n = 1; // ERROR: bigint key unsupported
+         ^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:57:3
+
+Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+
+   57|   1n(): void {} // ERROR: bigint key unsupported
+         ^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:63:3
+
+`0` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
+
+   63|   '0' = 2; // ERROR: duplicate
+         ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:65:3
+
+`1` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
+
+   65|   1 = 2; // ERROR: duplicate
+         ^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:75:10
+
+Cannot assign `'bad'` to `this[0]` because property `0` is not writable. [cannot-write]
+
+   75|     this[0] = 'bad'; // ERROR: read-only outside constructor
+                ^
+
+
 Error -------------------------------------------------------------------------------------------- declare_class.js:13:3
 
 Cannot cast `a[0]` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -65,6 +268,100 @@ References:
    declare_class.js:13:11
    13|   a[0] as empty; // ERROR
                  ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:12:1
+
+Cannot cast `c[0]` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:12:1
+   12| c[0] as empty; // ERROR
+       ^^^^
+
+References:
+   export_class.js:2:7
+    2|   0 = 1;
+             ^ [1]
+   import_class.js:12:9
+   12| c[0] as empty; // ERROR
+               ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:13:1
+
+Cannot cast `c[1.5]` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:13:1
+   13| c[1.5] as empty; // ERROR
+       ^^^^^^
+
+References:
+   export_class.js:3:8
+    3|   1.5: string = 'half';
+              ^^^^^^ [1]
+   import_class.js:13:11
+   13| c[1.5] as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:14:1
+
+Cannot cast `ExportedNumericClass[0]` to `empty` because `boolean` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   import_class.js:14:1
+   14| ExportedNumericClass[0] as empty; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   export_class.js:4:14
+    4|   static 0 = true;
+                    ^^^^ [1]
+   import_class.js:14:28
+   14| ExportedNumericClass[0] as empty; // ERROR
+                                  ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:15:1
+
+Cannot cast `c[2]()` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:15:1
+   15| c[2]() as empty; // ERROR
+       ^^^^^^
+
+References:
+   export_class.js:5:8
+    5|   2(): number {
+              ^^^^^^ [1]
+   import_class.js:15:11
+   15| c[2]() as empty; // ERROR
+                 ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:16:1
+
+Cannot cast `c[3]` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:16:1
+   16| c[3] as empty; // ERROR
+       ^^^^
+
+References:
+   export_class.js:8:12
+    8|   get 3(): string {
+                  ^^^^^^ [1]
+   import_class.js:16:9
+   16| c[3] as empty; // ERROR
+               ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:17:3
+
+Cannot assign `5` to `c[4]` because property `4` is not writable. [cannot-write]
+
+   17| c[4] = 5; // ERROR: read-only
+         ^
 
 
 Error ---------------------------------------------------------------------------------------- import_numeric_key.js:7:1
@@ -714,4 +1011,4 @@ References:
 
 
 
-Found 40 errors
+Found 64 errors

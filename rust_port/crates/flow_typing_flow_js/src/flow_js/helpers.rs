@@ -1709,6 +1709,7 @@ pub(super) fn perform_elem_action<'cx>(
                 deref!(WriteElemData {
                     tin,
                     mode: SetMode::Assign,
+                    ..
                 }),
             ),
             _,
@@ -1718,6 +1719,7 @@ pub(super) fn perform_elem_action<'cx>(
                 deref!(WriteElemData {
                     tin,
                     mode: SetMode::Delete,
+                    ..
                 }),
             ),
             true,
@@ -1737,6 +1739,7 @@ pub(super) fn perform_elem_action<'cx>(
                 deref!(WriteElemData {
                     tin,
                     mode: SetMode::Delete,
+                    ..
                 }),
             ),
             false,

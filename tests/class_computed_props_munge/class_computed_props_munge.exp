@@ -1,9 +1,9 @@
-Error ------------------------------------------------------------------------------------------------- consumer.js:10:3
+Error ------------------------------------------------------------------------------------------------- consumer.js:12:3
 
 Cannot get `c._ident` because property `_ident` is missing in `C` [1]. [prop-missing]
 
-   consumer.js:10:3
-   10| c._ident; // ERROR: non-computed identifier member is munged
+   consumer.js:12:3
+   12| c._ident; // ERROR: non-computed identifier member is munged
          ^^^^^^
 
 References:

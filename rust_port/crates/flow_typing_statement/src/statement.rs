@@ -12100,6 +12100,13 @@ fn assign_member<'a>(
         expression::member::Property::PropertyExpression(index) => {
             let iloc: &ALoc = index.loc();
             let comments = &lhs.comments;
+            let wr_ctx = match (lhs.object.deref(), type_env::var_scope_kind(cx)) {
+                (
+                    expression::ExpressionInner::This { .. },
+                    flow_env_builder::name_def_types::ScopeKind::Ctor,
+                ) => WriteCtx::ThisInCtor,
+                _ => WriteCtx::Normal,
+            };
             let reason = mk_reason(None, lhs_loc.dupe());
             let lhs_reason = mk_reason(None, lhs.object.loc().dupe());
             let lhs_expression = flow_js_utils::expression_reference_for_error(&lhs.object);
@@ -12131,6 +12138,7 @@ fn assign_member<'a>(
                     reason,
                     key_t: i,
                     set_mode: mode,
+                    write_ctx: wr_ctx,
                     tin: t.dupe(),
                 }))),
             )?;
@@ -14891,13 +14899,15 @@ fn check_property_initialization<'a>(
     let env_values = &var_info.env_values;
     for element in c.body.body.iter() {
         let (decl_loc, name, field) = match element {
-            BodyElement::Property(prop) => match property_key_name(&prop.key) {
-                Some((name, loc)) => {
-                    let field = class_sig.instance.fields.get(&Name::new(name.dupe()));
-                    (loc, name, field)
+            BodyElement::Property(prop) => {
+                match property_key_name(&prop.key, prop.variance.as_ref()) {
+                    Some((name, loc)) => {
+                        let field = class_sig.instance.fields.get(&Name::new(name.dupe()));
+                        (loc, name, field)
+                    }
+                    None => continue,
                 }
-                None => continue,
-            },
+            }
             BodyElement::PrivateField(field) => (
                 &field.key.loc,
                 FlowSmolStr::from(format!("#{}", field.key.name)),
@@ -14963,7 +14973,7 @@ fn declared_type_includes_void(cx: &mut Context<'_>, field_t: &Type) -> Result<b
 /// The key of a class method declared without a body, kept to build its typed AST node.
 #[derive(Clone)]
 enum DeclareMethodKey {
-    Identifier(ast::Identifier<ALoc, ALoc>),
+    Named(expression::object::Key<ALoc, ALoc>),
     Computed(
         ast::ComputedKey<ALoc, ALoc>,
         expression::Expression<ALoc, (ALoc, Type)>,
@@ -14971,15 +14981,9 @@ enum DeclareMethodKey {
 }
 
 impl DeclareMethodKey {
-    fn typed(self, id_loc: ALoc, t: Type) -> expression::object::Key<ALoc, (ALoc, Type)> {
+    fn typed(self, t: Type) -> expression::object::Key<ALoc, (ALoc, Type)> {
         match self {
-            DeclareMethodKey::Identifier(id) => {
-                expression::object::Key::Identifier(ast::Identifier::new(ast::IdentifierInner {
-                    loc: (id_loc, t),
-                    name: id.name.dupe(),
-                    comments: id.comments.dupe(),
-                }))
-            }
+            DeclareMethodKey::Named(key) => translate_identifier_or_literal_key(t, &key),
             DeclareMethodKey::Computed(computed_key, typed) => {
                 expression::object::Key::Computed(ast::ComputedKey {
                     loc: computed_key.loc,
@@ -14988,6 +14992,60 @@ impl DeclareMethodKey {
                 })
             }
         }
+    }
+}
+
+/// Resolves an identifier or literal key on a class member (`Method`, `Property`,
+/// `DeclareMethod`, `AbstractMethod`, `AbstractProperty`), emitting the appropriate diagnostic
+/// for unsupported literal keys (bigint, non-finite number, or `+/-` variance on a number key).
+fn resolve_class_member_literal_or_ident_key(
+    cx: &mut Context<'_>,
+    key: &expression::object::Key<ALoc, ALoc>,
+    variance: Option<&ast::Variance<ALoc>>,
+) -> Option<(ALoc, FlowSmolStr)> {
+    use ast::expression::object::Key;
+    match key {
+        Key::Identifier(id) => Some((id.loc.dupe(), id.name.dupe())),
+        Key::StringLiteral((loc, lit)) => Some((loc.dupe(), lit.value.dupe())),
+        Key::NumberLiteral((loc, lit)) => {
+            if matches!(
+                variance,
+                Some(ast::Variance {
+                    kind: ast::VarianceKind::Plus | ast::VarianceKind::Minus,
+                    ..
+                })
+            ) {
+                flow_js::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::EAmbiguousNumericKeyWithVariance(loc.dupe()),
+                );
+                None
+            } else if let Some(name) = numeric_property_name(lit.value) {
+                Some((loc.dupe(), name))
+            } else {
+                flow_js::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::EUnsupportedKeyInObject {
+                        loc: loc.dupe(),
+                        obj_kind: intermediate_error_types::ObjKind::Class,
+                        key_error_kind: InvalidObjKey::NumberNonFinite,
+                    },
+                );
+                None
+            }
+        }
+        Key::BigIntLiteral((loc, _)) => {
+            flow_js::add_output_non_speculating(
+                cx,
+                ErrorMessage::EUnsupportedKeyInObject {
+                    loc: loc.dupe(),
+                    obj_kind: intermediate_error_types::ObjKind::Class,
+                    key_error_kind: InvalidObjKey::Other,
+                },
+            );
+            None
+        }
+        Key::PrivateName(_) | Key::Computed(_) => None,
     }
 }
 
@@ -16813,10 +16871,11 @@ pub fn mk_class_sig<'a>(
                                         }),
                                     )?;
                                 }
-                                Key::Identifier(id_pair) => {
+                                Key::Identifier(_)
+                                | Key::StringLiteral(_)
+                                | Key::NumberLiteral(_)
+                                | Key::BigIntLiteral(_) => {
                                     let method_loc = &method.loc;
-                                    let id_loc = &id_pair.loc;
-                                    let name = &id_pair.name;
                                     let (func_loc, func) = &method.value;
                                     let kind = method.kind;
                                     let static_ = method.static_;
@@ -16849,8 +16908,27 @@ pub fn mk_class_sig<'a>(
                                         continue;
                                     }
 
-                                    let id_loc_c = id_loc.dupe();
-                                    let id_pair_c = id_pair.clone();
+                                    let Some((id_loc, name)) =
+                                        resolve_class_member_literal_or_ident_key(
+                                            cx,
+                                            &method.key,
+                                            None,
+                                        )
+                                    else {
+                                        let elem_c = elem.clone();
+                                        rev_elements.push(Box::new(
+                                            move |_cx: &mut Context<'_>| {
+                                                let Ok(v) = polymorphic_ast_mapper::class_element(
+                                                    &mut typed_ast_utils::ErrorMapper,
+                                                    &elem_c,
+                                                );
+                                                Ok(v)
+                                            },
+                                        ));
+                                        continue;
+                                    };
+
+                                    let key_c = method.key.clone();
                                     add_method_sig_and_element(
                                         cx,
                                         &tparams_map_with_this,
@@ -16859,8 +16937,8 @@ pub fn mk_class_sig<'a>(
                                         &mut public_seen_names,
                                         class_kind,
                                         method_loc.dupe(),
-                                        Name::new(name.dupe()),
-                                        id_loc.dupe(),
+                                        Name::new(name),
+                                        id_loc,
                                         func_loc.dupe(),
                                         func,
                                         kind,
@@ -16871,35 +16949,9 @@ pub fn mk_class_sig<'a>(
                                         decorators,
                                         method_comments.clone(),
                                         Box::new(move |_cx, func_t| {
-                                            expression::object::Key::Identifier(
-                                                ast::Identifier::new(ast::IdentifierInner {
-                                                    loc: (id_loc_c, func_t),
-                                                    name: id_pair_c.name.dupe(),
-                                                    comments: id_pair_c.comments.dupe(),
-                                                }),
-                                            )
+                                            translate_identifier_or_literal_key(func_t, &key_c)
                                         }),
                                     )?;
-                                }
-                                Key::StringLiteral(_)
-                                | Key::NumberLiteral(_)
-                                | Key::BigIntLiteral(_) => {
-                                    let loc = &method.loc;
-                                    flow_js::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::ClassPropertyLiteral,
-                                        ))),
-                                    );
-                                    let elem_c = elem.clone();
-                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                        let Ok(v) = polymorphic_ast_mapper::class_element(
-                                            &mut typed_ast_utils::ErrorMapper,
-                                            &elem_c,
-                                        );
-                                        Ok(v)
-                                    }));
                                 }
                                 Key::Computed(computed_key) => {
                                     let method_loc = &method.loc;
@@ -17039,10 +17091,11 @@ pub fn mk_class_sig<'a>(
                             Key::PrivateName(_) => {
                                 panic!("Internal Error: Found non-private field with private name");
                             }
-                            Key::Identifier(id_pair) => {
+                            Key::Identifier(_)
+                            | Key::StringLiteral(_)
+                            | Key::NumberLiteral(_)
+                            | Key::BigIntLiteral(_) => {
                                 let loc = &prop.loc;
-                                let id_loc = &id_pair.loc;
-                                let name = &id_pair.name;
                                 let annot = &prop.annot;
                                 let value = &prop.value;
                                 let static_ = prop.static_;
@@ -17087,6 +17140,25 @@ pub fn mk_class_sig<'a>(
                                     );
                                 }
                                 check_definite_assignment_assertion(cx, loc, definite);
+
+                                let Some((id_loc, name)) =
+                                    resolve_class_member_literal_or_ident_key(
+                                        cx,
+                                        &prop.key,
+                                        variance.as_ref(),
+                                    )
+                                else {
+                                    let elem_c = elem.clone();
+                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
+                                        let Ok(v) = polymorphic_ast_mapper::class_element(
+                                            &mut typed_ast_utils::ErrorMapper,
+                                            &elem_c,
+                                        );
+                                        Ok(v)
+                                    }));
+                                    continue;
+                                };
+
                                 let field_reason = mk_reason(None, loc.dupe());
                                 let polarity = type_annotation::polarity(
                                         cx,
@@ -17124,8 +17196,7 @@ pub fn mk_class_sig<'a>(
                                 )?;
                                 let loc_c = loc.dupe();
                                 let annot_t_c = annot_t.dupe();
-                                let id_loc_c = id_loc.dupe();
-                                let id_pair_c = id_pair.clone();
+                                let key_c = prop.key.clone();
                                 let static_c = static_;
                                 let override_c = override_;
                                 let variance_c = variance.clone();
@@ -17138,12 +17209,8 @@ pub fn mk_class_sig<'a>(
                                     > {
                                         Ok(BodyElement::Property(Property {
                                             loc: (loc_c, annot_t_c.dupe()),
-                                            key: expression::object::Key::Identifier(
-                                                ast::Identifier::new(ast::IdentifierInner {
-                                                    loc: (id_loc_c, annot_t_c),
-                                                    name: id_pair_c.name.dupe(),
-                                                    comments: id_pair_c.comments.dupe(),
-                                                }),
+                                            key: translate_identifier_or_literal_key(
+                                                annot_t_c, &key_c,
                                             ),
                                             annot: annot_ast,
                                             value: get_value(),
@@ -17171,34 +17238,14 @@ pub fn mk_class_sig<'a>(
                                     static_,
                                     false,
                                     override_,
-                                    Name::new(name.dupe()),
-                                    id_loc.dupe(),
+                                    Name::new(name),
+                                    id_loc,
                                     polarity,
                                     field,
                                     optional,
                                     &mut class_sig,
                                 );
                                 rev_elements.push(get_element);
-                            }
-                            Key::StringLiteral(_)
-                            | Key::NumberLiteral(_)
-                            | Key::BigIntLiteral(_) => {
-                                let loc = &prop.loc;
-                                flow_js::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        loc.dupe(),
-                                        UnsupportedSyntax::ClassPropertyLiteral,
-                                    ))),
-                                );
-                                let elem_c = elem.clone();
-                                rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                    let Ok(v) = polymorphic_ast_mapper::class_element(
-                                        &mut typed_ast_utils::ErrorMapper,
-                                        &elem_c,
-                                    );
-                                    Ok(v)
-                                }));
                             }
                             Key::Computed(computed_key) => {
                                 let loc = &prop.loc;
@@ -17557,11 +17604,33 @@ pub fn mk_class_sig<'a>(
                             // a body: a key that resolves to a single literal or `unique symbol`.
                             let resolved_key: Option<(ALoc, Name, DeclareMethodKey)> = match &dm.key
                             {
-                                ast::expression::object::Key::Identifier(id) => Some((
-                                    id.loc.dupe(),
-                                    Name::new(id.name.dupe()),
-                                    DeclareMethodKey::Identifier(id.clone()),
-                                )),
+                                ast::expression::object::Key::Identifier(_)
+                                | ast::expression::object::Key::StringLiteral(_)
+                                | ast::expression::object::Key::NumberLiteral(_)
+                                | ast::expression::object::Key::BigIntLiteral(_) => {
+                                    let Some((id_loc, name)) =
+                                        resolve_class_member_literal_or_ident_key(
+                                            cx, &dm.key, None,
+                                        )
+                                    else {
+                                        let elem_c = elem.clone();
+                                        rev_elements.push(Box::new(
+                                            move |_cx: &mut Context<'_>| {
+                                                let Ok(v) = polymorphic_ast_mapper::class_element(
+                                                    &mut typed_ast_utils::ErrorMapper,
+                                                    &elem_c,
+                                                );
+                                                Ok(v)
+                                            },
+                                        ));
+                                        continue;
+                                    };
+                                    Some((
+                                        id_loc,
+                                        Name::new(name),
+                                        DeclareMethodKey::Named(dm.key.clone()),
+                                    ))
+                                }
                                 ast::expression::object::Key::Computed(computed_key) => {
                                     let id_loc = computed_key.expression.loc().dupe();
                                     let k_typed = expression(
@@ -17695,7 +17764,6 @@ pub fn mk_class_sig<'a>(
                                             ClassMemberKind::ClassMemberField,
                                         );
                                         let elem_loc_c = elem_loc.dupe();
-                                        let id_loc_c = id_loc.dupe();
                                         let key_c = key.clone();
                                         let annot_loc_c = annot_loc.dupe();
                                         let func_annot_loc_c = func_annot_loc.dupe();
@@ -17714,8 +17782,7 @@ pub fn mk_class_sig<'a>(
                                                     ast::class::DeclareMethod {
                                                         loc: (elem_loc_c, optional_t_c.dupe()),
                                                         kind,
-                                                        key: key_c
-                                                            .typed(id_loc_c, optional_t_c.dupe()),
+                                                        key: key_c.typed(optional_t_c.dupe()),
                                                         annot: ast::types::Annotation {
                                                             loc: annot_loc_c,
                                                             annotation: ast::types::Type::new(
@@ -17750,7 +17817,6 @@ pub fn mk_class_sig<'a>(
                                             Rc::new(move |t| *func_t_ref_c.borrow_mut() = Some(t));
                                         let id_loc_for_get = id_loc.dupe();
                                         let elem_loc_c = elem_loc.dupe();
-                                        let id_loc_c = id_loc.dupe();
                                         let key_c = key.clone();
                                         let annot_loc_c = annot_loc.dupe();
                                         let func_annot_loc_c = func_annot_loc.dupe();
@@ -17773,7 +17839,7 @@ pub fn mk_class_sig<'a>(
                                                     ast::class::DeclareMethod {
                                                         loc: (elem_loc_c, func_t.dupe()),
                                                         kind,
-                                                        key: key_c.typed(id_loc_c, func_t.dupe()),
+                                                        key: key_c.typed(func_t.dupe()),
                                                         annot: ast::types::Annotation {
                                                             loc: annot_loc_c,
                                                             annotation: ast::types::Type::new(
@@ -17967,6 +18033,14 @@ pub fn mk_class_sig<'a>(
                                 // also flag every subclass as missing the implementation.
                                 let name = match &abs_meth.key {
                                     ast::expression::object::Key::Identifier(id) => id.name.dupe(),
+                                    ast::expression::object::Key::StringLiteral((_, lit)) => {
+                                        lit.value.dupe()
+                                    }
+                                    ast::expression::object::Key::NumberLiteral((_, lit))
+                                        if let Some(name) = numeric_property_name(lit.value) =>
+                                    {
+                                        name
+                                    }
                                     _ => FlowSmolStr::new("<unknown>"),
                                 };
                                 flow_js_utils::add_output_non_speculating(
@@ -18000,9 +18074,28 @@ pub fn mk_class_sig<'a>(
                                 // that error-mappers the element). Under the gate, [override]
                                 // is a real modifier; thread it through the adder below.
                                 match key {
-                                    ast::expression::object::Key::Identifier(id) => {
-                                        let id_loc = &id.loc;
-                                        let name = &id.name;
+                                    ast::expression::object::Key::Identifier(_)
+                                    | ast::expression::object::Key::StringLiteral(_)
+                                    | ast::expression::object::Key::NumberLiteral(_)
+                                    | ast::expression::object::Key::BigIntLiteral(_) => {
+                                        let Some((id_loc, name)) =
+                                            resolve_class_member_literal_or_ident_key(
+                                                cx, key, None,
+                                            )
+                                        else {
+                                            let elem_c = elem.clone();
+                                            rev_elements.push(Box::new(
+                                                move |_cx: &mut Context<'_>| {
+                                                    let Ok(v) =
+                                                        polymorphic_ast_mapper::class_element(
+                                                            &mut typed_ast_utils::ErrorMapper,
+                                                            &elem_c,
+                                                        );
+                                                    Ok(v)
+                                                },
+                                            ));
+                                            continue;
+                                        };
                                         if !abstract_ {
                                             flow_js_utils::add_output_non_speculating(
                                                 cx,
@@ -18047,15 +18140,14 @@ pub fn mk_class_sig<'a>(
                                         check_duplicate_name(
                                             cx,
                                             &mut public_seen_names,
-                                            id_loc.dupe(),
-                                            &Name::new(name.dupe()),
+                                            id_loc,
+                                            &Name::new(name),
                                             false,
                                             false,
                                             ClassMemberKind::ClassMemberMethod,
                                         );
                                         let loc_c = loc.dupe();
-                                        let id_loc_c = id_loc.dupe();
-                                        let id_c = id.clone();
+                                        let key_c = key.clone();
                                         let func_annot_loc_c = func_annot_loc.dupe();
                                         let typed_func_c = typed_func.clone();
                                         let func_t_c = func_t.dupe();
@@ -18070,21 +18162,9 @@ pub fn mk_class_sig<'a>(
                                                 Ok(ast::class::BodyElement::AbstractMethod(
                                                     ast::class::AbstractMethod {
                                                         loc: (loc_c, func_t_c.dupe()),
-                                                        key:
-                                                            ast::expression::object::Key::Identifier(
-                                                                ast::Identifier::new(
-                                                                    ast::IdentifierInner {
-                                                                        loc: (
-                                                                            id_loc_c,
-                                                                            func_t_c.dupe(),
-                                                                        ),
-                                                                        name: id_c.name.dupe(),
-                                                                        comments: id_c
-                                                                            .comments
-                                                                            .dupe(),
-                                                                    },
-                                                                ),
-                                                            ),
+                                                        key: translate_identifier_or_literal_key(
+                                                            func_t_c, &key_c,
+                                                        ),
                                                         annot: (func_annot_loc_c, typed_func_c),
                                                         override_: override_c,
                                                         ts_accessibility: ts_accessibility_c,
@@ -18140,6 +18220,14 @@ pub fn mk_class_sig<'a>(
                                 // branch above. Same rationale here for fields.
                                 let name = match &abs_prop.key {
                                     ast::expression::object::Key::Identifier(id) => id.name.dupe(),
+                                    ast::expression::object::Key::StringLiteral((_, lit)) => {
+                                        lit.value.dupe()
+                                    }
+                                    ast::expression::object::Key::NumberLiteral((_, lit))
+                                        if let Some(name) = numeric_property_name(lit.value) =>
+                                    {
+                                        name
+                                    }
                                     _ => FlowSmolStr::new("<unknown>"),
                                 };
                                 flow_js_utils::add_output_non_speculating(
@@ -18173,9 +18261,30 @@ pub fn mk_class_sig<'a>(
                                 // the element). Under the gate, [override] is a real
                                 // modifier; thread it through the adder below.
                                 match key {
-                                    ast::expression::object::Key::Identifier(id) => {
-                                        let id_loc = &id.loc;
-                                        let name = &id.name;
+                                    ast::expression::object::Key::Identifier(_)
+                                    | ast::expression::object::Key::StringLiteral(_)
+                                    | ast::expression::object::Key::NumberLiteral(_)
+                                    | ast::expression::object::Key::BigIntLiteral(_) => {
+                                        let Some((id_loc, name)) =
+                                            resolve_class_member_literal_or_ident_key(
+                                                cx,
+                                                key,
+                                                variance.as_ref(),
+                                            )
+                                        else {
+                                            let elem_c = elem.clone();
+                                            rev_elements.push(Box::new(
+                                                move |_cx: &mut Context<'_>| {
+                                                    let Ok(v) =
+                                                        polymorphic_ast_mapper::class_element(
+                                                            &mut typed_ast_utils::ErrorMapper,
+                                                            &elem_c,
+                                                        );
+                                                    Ok(v)
+                                                },
+                                            ));
+                                            continue;
+                                        };
                                         if !abstract_ {
                                             flow_js_utils::add_output_non_speculating(
                                                 cx,
@@ -18222,15 +18331,14 @@ pub fn mk_class_sig<'a>(
                                         check_duplicate_name(
                                             cx,
                                             &mut public_seen_names,
-                                            id_loc.dupe(),
-                                            &Name::new(name.dupe()),
+                                            id_loc,
+                                            &Name::new(name),
                                             false,
                                             false,
                                             ClassMemberKind::ClassMemberField,
                                         );
                                         let loc_c = loc.dupe();
-                                        let id_loc_c = id_loc.dupe();
-                                        let id_c = id.clone();
+                                        let key_c = key.clone();
                                         let annot_t_c = annot_t.dupe();
                                         let override_c = override_;
                                         let ts_accessibility_c = ts_accessibility.clone();
@@ -18244,21 +18352,9 @@ pub fn mk_class_sig<'a>(
                                                 Ok(ast::class::BodyElement::AbstractProperty(
                                                     ast::class::AbstractProperty {
                                                         loc: (loc_c, annot_t_c.dupe()),
-                                                        key:
-                                                            ast::expression::object::Key::Identifier(
-                                                                ast::Identifier::new(
-                                                                    ast::IdentifierInner {
-                                                                        loc: (
-                                                                            id_loc_c,
-                                                                            annot_t_c.dupe(),
-                                                                        ),
-                                                                        name: id_c.name.dupe(),
-                                                                        comments: id_c
-                                                                            .comments
-                                                                            .dupe(),
-                                                                    },
-                                                                ),
-                                                            ),
+                                                        key: translate_identifier_or_literal_key(
+                                                            annot_t_c, &key_c,
+                                                        ),
                                                         annot: annot_ast,
                                                         override_: override_c,
                                                         ts_accessibility: ts_accessibility_c,

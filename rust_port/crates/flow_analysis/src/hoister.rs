@@ -786,7 +786,8 @@ pub fn field_init_bindings<Loc: Dupe>(
             BodyElement::Property(prop)
                 if matches!(prop.value, Value::Uninitialized) && !prop.definite =>
             {
-                property_key_name(&prop.key).map(|(name, loc)| (name, false, loc))
+                property_key_name(&prop.key, prop.variance.as_ref())
+                    .map(|(name, loc)| (name, false, loc))
             }
             BodyElement::PrivateField(field)
                 if matches!(field.value, Value::Uninitialized) && !field.definite =>
@@ -804,16 +805,31 @@ pub fn field_init_bindings<Loc: Dupe>(
 }
 
 /// The name of the property that a class property key declares, when the key states it: an
-/// identifier, or a string or number literal in brackets (`["x"]`, `[0]`, `[1.5]`). Returns the
-/// name as property reads spell it (`this.x`, `this[0]`), and the key's location.
-pub fn property_key_name<Loc: Dupe>(
-    key: &ast::expression::object::Key<Loc, Loc>,
-) -> Option<(FlowSmolStr, &Loc)> {
+/// identifier, a string or finite number literal (`"x"`, `0`, `1.5`), or one in brackets (`["x"]`,
+/// `[0]`, `[1.5]`). Returns the name as property reads spell it (`this.x`, `this[0]`), and the
+/// key's location.
+pub fn property_key_name<'a, Loc: Dupe>(
+    key: &'a ast::expression::object::Key<Loc, Loc>,
+    variance: Option<&ast::Variance<Loc>>,
+) -> Option<(FlowSmolStr, &'a Loc)> {
     use ast::expression::ExpressionInner;
     use ast::expression::object::Key;
 
     match key {
         Key::Identifier(id) => Some((id.name.dupe(), &id.loc)),
+        Key::StringLiteral((loc, lit)) => Some((lit.value.dupe(), loc)),
+        Key::NumberLiteral((loc, lit)) => {
+            if matches!(
+                variance,
+                Some(ast::Variance {
+                    kind: ast::VarianceKind::Plus | ast::VarianceKind::Minus,
+                    ..
+                })
+            ) {
+                return None;
+            }
+            Some((numeric_property_name(lit.value)?, loc))
+        }
         Key::Computed(computed) => {
             let name = match computed.expression.deref() {
                 ExpressionInner::StringLiteral { inner, .. } => inner.value.dupe(),

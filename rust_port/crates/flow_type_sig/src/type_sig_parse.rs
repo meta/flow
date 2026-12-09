@@ -13152,14 +13152,30 @@ fn class_def<'arena: 'ast, 'ast>(
             )
         };
 
-    // The name of a method signature keyed by an identifier.
-    let declare_method_name = |key: &ObjKey<Loc, Loc>| -> Option<(FlowSmolStr, Loc)> {
+    // The name and key loc of a class member keyed by an identifier or a string/number literal.
+    // Only identifier keys are subject to underscore munging: string and number literal keys
+    // stay public at runtime, matching computed literal keys.
+    let resolve_named_class_key = |key: &ObjKey<Loc, Loc>,
+                                   variance: Option<&ast::Variance<Loc>>|
+     -> Option<(FlowSmolStr, Loc)> {
         match key {
             ObjKey::Identifier(id)
                 if !(opts.munge
                     && flow_parser_utils::signature_utils::is_munged_property_string(&id.name)) =>
             {
                 Some((id.name.dupe(), id.loc.dupe()))
+            }
+            ObjKey::StringLiteral((loc, lit)) => Some((lit.value.dupe(), loc.dupe())),
+            ObjKey::NumberLiteral((loc, lit))
+                if !matches!(
+                    variance,
+                    Some(ast::Variance {
+                        kind: ast::VarianceKind::Plus | ast::VarianceKind::Minus,
+                        ..
+                    })
+                ) && let Some(name) = numeric_property_name(lit.value) =>
+            {
+                Some((name, loc.dupe()))
             }
             _ => None,
         }
@@ -13240,14 +13256,8 @@ fn class_def<'arena: 'ast, 'ast>(
                 loc: fn_loc,
                 ..
             }) => {
-                if let ObjKey::Identifier(id) = key {
-                    if opts.munge
-                        && flow_parser_utils::signature_utils::is_munged_property_string(&id.name)
-                    {
-                        continue;
-                    } else if is_ts_private(ts_accessibility)
-                        && *kind != class::MethodKind::Constructor
-                    {
+                if let Some((name, key_loc)) = resolve_named_class_key(key, None) {
+                    if is_ts_private(ts_accessibility) && *kind != class::MethodKind::Constructor {
                         // TS-private non-constructor members have no public interface.
                         // Private constructors are kept so the merge layer doesn't
                         // synthesize a default zero-arg constructor (which would make
@@ -13255,9 +13265,8 @@ fn class_def<'arena: 'ast, 'ast>(
                         // constructible via `new C()`).
                         continue;
                     }
-                    let name = id.name.dupe();
                     let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                    let id_loc = tbls.push_loc(id.loc.dupe());
+                    let id_loc = tbls.push_loc(key_loc);
                     let async_ = fn_val.async_;
                     let generator = fn_val.generator;
                     let uses_this = *is_static
@@ -13438,7 +13447,7 @@ fn class_def<'arena: 'ast, 'ast>(
                         }
                     }
                 }
-                // Skip literal, bigint, and private-name keys.
+                // Skip unsupported literal (bigint, non-finite number) and private-name keys.
             }
             class::BodyElement::Property(class::Property {
                 key,
@@ -13456,67 +13465,50 @@ fn class_def<'arena: 'ast, 'ast>(
                     continue;
                 }
                 let polarity_val = polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                match key {
-                    ObjKey::Identifier(id) => {
-                        if opts.munge
-                            && flow_parser_utils::signature_utils::is_munged_property_string(
-                                &id.name,
-                            )
-                        {
-                            continue;
+                if let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) {
+                    let (id_loc_node, parsed_t) = match t {
+                        ast::types::AnnotationOrHint::Available(annot_t) => {
+                            let id_loc_node = tbls.push_loc(key_loc);
+                            let parsed =
+                                annot(opts, scope, scopes, tbls, &mut xs, &annot_t.annotation);
+                            (id_loc_node, parsed)
                         }
-
-                        let name = id.name.dupe();
-                        let (id_loc_node, parsed_t) = match t {
-                            ast::types::AnnotationOrHint::Available(annot_t) => {
-                                let id_loc_node = tbls.push_loc(id.loc.dupe());
-                                let parsed =
-                                    annot(opts, scope, scopes, tbls, &mut xs, &annot_t.annotation);
-                                (id_loc_node, parsed)
-                            }
-                            ast::types::AnnotationOrHint::Missing(_) => {
-                                let prop_loc_node = tbls.push_loc(prop_loc.dupe());
-                                let id_loc_node = tbls.push_loc(id.loc.dupe());
-                                let res = match value {
-                                    class::property::Value::Initialized(e) => expression(
-                                        opts,
-                                        scope,
-                                        scopes,
-                                        tbls,
-                                        FrozenKind::NotFrozen,
-                                        e,
-                                    ),
-                                    class::property::Value::Declared
-                                    | class::property::Value::Uninitialized => Parsed::Err(
-                                        prop_loc_node.dupe(),
-                                        Errno::SigError(Box::new(
-                                            signature_error::SignatureError::ExpectedAnnotation(
-                                                prop_loc_node,
-                                                ExpectedAnnotationSort::Property {
-                                                    name: name.clone(),
-                                                },
-                                            ),
-                                        )),
-                                    ),
-                                };
-                                (id_loc_node, res)
-                            }
-                        };
-                        acc.add_field(
-                            *is_static,
-                            name,
-                            id_loc_node,
-                            polarity_val,
-                            optional_class_field(*optional, parsed_t),
-                        );
-                    }
+                        ast::types::AnnotationOrHint::Missing(_) => {
+                            let prop_loc_node = tbls.push_loc(prop_loc.dupe());
+                            let id_loc_node = tbls.push_loc(key_loc);
+                            let res = match value {
+                                class::property::Value::Initialized(e) => {
+                                    expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, e)
+                                }
+                                class::property::Value::Declared
+                                | class::property::Value::Uninitialized => Parsed::Err(
+                                    prop_loc_node.dupe(),
+                                    Errno::SigError(Box::new(
+                                        signature_error::SignatureError::ExpectedAnnotation(
+                                            prop_loc_node,
+                                            ExpectedAnnotationSort::Property { name: name.dupe() },
+                                        ),
+                                    )),
+                                ),
+                            };
+                            (id_loc_node, res)
+                        }
+                    };
+                    acc.add_field(
+                        *is_static,
+                        name,
+                        id_loc_node,
+                        polarity_val,
+                        optional_class_field(*optional, parsed_t),
+                    );
+                } else if let ObjKey::Computed(ck) = key {
                     // Match the typing pipeline (statement.rs): a computed key is a
                     // field only when it resolves to a single literal string or
                     // finite number, either directly or through a value
                     // reference. bigint keys, symbol keys, and everything else are
                     // unsupported and reported at the declaration site, so they are
                     // dropped here rather than emitting a duplicate signature error.
-                    ObjKey::Computed(ck) => match ck.expression.deref() {
+                    match ck.expression.deref() {
                         // Computed keys are never munged: the name-munging transform
                         // only rewrites non-computed identifier keys, so a computed
                         // underscore-prefixed key stays public at runtime.
@@ -13620,12 +13612,10 @@ fn class_def<'arena: 'ast, 'ast>(
                                 optional_class_field(*optional, parsed_t),
                             );
                         }
-                    },
-                    // Skip string/number/bigint literal and private-name keys:
-                    // these are unsupported class members flagged by the typing
-                    // pipeline.
-                    _ => {}
+                    }
                 }
+                // Skip unsupported literal (bigint, non-finite number, ambiguous +/- number)
+                // and private-name keys: flagged by the typing pipeline.
             }
             class::BodyElement::PrivateField(_) => {
                 // Private fields are unreachable from exports
@@ -13644,7 +13634,7 @@ fn class_def<'arena: 'ast, 'ast>(
                 static_: is_static,
                 optional,
                 ..
-            }) if let Some((name, name_loc)) = declare_method_name(key) => {
+            }) if let Some((name, name_loc)) = resolve_named_class_key(key, None) => {
                 if let TypeInner::Function { inner: f, .. } = annotation.deref() {
                     if *optional {
                         let id_loc_node = tbls.push_loc(name_loc);
@@ -13782,19 +13772,15 @@ fn class_def<'arena: 'ast, 'ast>(
                 // unsupported DeclareMethod key types
             }
             class::BodyElement::AbstractMethod(class::AbstractMethod {
-                key: ObjKey::Identifier(id),
+                key,
                 annot: (fn_loc, f),
                 ts_accessibility,
                 ..
-            }) if opts.tslib_syntax => {
-                if (opts.munge
-                    && flow_parser_utils::signature_utils::is_munged_property_string(&id.name))
-                    || is_ts_private(ts_accessibility)
-                {
-                    continue;
-                }
-                let name = id.name.dupe();
-                let id_loc = tbls.push_loc(id.loc.dupe());
+            }) if opts.tslib_syntax
+                && !is_ts_private(ts_accessibility)
+                && let Some((name, key_loc)) = resolve_named_class_key(key, None) =>
+            {
+                let id_loc = tbls.push_loc(key_loc);
                 let fn_loc = tbls.push_loc(fn_loc.dupe());
                 let def = function_type(true, opts, scope, scopes, tbls, &mut xs, f);
                 acc.add_method(false, name.dupe(), id_loc, fn_loc, false, false, false, def);
@@ -13802,29 +13788,19 @@ fn class_def<'arena: 'ast, 'ast>(
             }
             class::BodyElement::AbstractMethod(_) => {
                 // Reached when [tslib_syntax] is off OR when the key is
-                // non-Identifier (computed / string-literal / number-literal).
-                // Match the precedent for regular Method/Property with computed
-                // keys above (silent drop): the type-sig pipeline doesn't carry
-                // a slot for non-Identifier abstract members, so cross-module
-                // consumers won't see the obligation. The typing pipeline
-                // ([statement.rs]) still flags abstract-modifier issues at the
-                // declaration site within the file.
+                // unsupported / computed / munged / private.
             }
             class::BodyElement::AbstractProperty(class::AbstractProperty {
-                key: ObjKey::Identifier(id),
+                key,
                 annot: t,
                 ts_accessibility,
                 variance,
                 ..
-            }) if opts.tslib_syntax => {
-                if (opts.munge
-                    && flow_parser_utils::signature_utils::is_munged_property_string(&id.name))
-                    || is_ts_private(ts_accessibility)
-                {
-                    continue;
-                }
-                let name = id.name.dupe();
-                let id_loc = tbls.push_loc(id.loc.dupe());
+            }) if opts.tslib_syntax
+                && !is_ts_private(ts_accessibility)
+                && let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) =>
+            {
+                let id_loc = tbls.push_loc(key_loc);
                 let t = match t {
                     ast::types::AnnotationOrHint::Available(annot_t) => {
                         annot(opts, scope, scopes, tbls, &mut xs, &annot_t.annotation)

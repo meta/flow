@@ -1502,7 +1502,8 @@ fn field_name(
 
     match element {
         BodyElement::Property(prop) => {
-            flow_analysis::hoister::property_key_name(&prop.key).map(|(name, _)| (name, false))
+            flow_analysis::hoister::property_key_name(&prop.key, prop.variance.as_ref())
+                .map(|(name, _)| (name, false))
         }
         BodyElement::PrivateField(field) => Some((field.key.name.dupe(), true)),
         _ => None,

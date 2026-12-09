@@ -367,7 +367,13 @@ pub(super) fn elem_action_on_obj<'cx>(
                 }))),
             ),
         ),
-        ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => rec_flow(
+        ElemAction::WriteElem(
+            deref!(WriteElemData {
+                tin,
+                mode,
+                write_ctx,
+            }),
+        ) => rec_flow(
             cx,
             env,
             trace,
@@ -378,7 +384,7 @@ pub(super) fn elem_action_on_obj<'cx>(
                     reason_op.dupe(),
                     Box::new(propref),
                     mode.clone(),
-                    WriteCtx::Normal,
+                    *write_ctx,
                     tin.dupe(),
                     None,
                 )),

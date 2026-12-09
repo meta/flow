@@ -27,10 +27,22 @@ class WithDestructuringParams {
   optionalArrayParam([a]?: [number]): void;
 }
 
+class WithLiteralMethods {
+  'lit-method'(x: number): string;
+  0(x: boolean): number;
+  'over'(x: number): number;
+  'over'(x: string): string;
+  static 'static-lit'(): boolean;
+  get 'acc'(): number;
+  set 'acc'(v: number): void;
+  1n(): void; // ERROR: unsupported key
+}
+
 export {
   MyClass,
   DuplicateFieldMethod,
   DuplicateGetterMethod,
   WithRestParam,
   WithDestructuringParams,
+  WithLiteralMethods,
 };

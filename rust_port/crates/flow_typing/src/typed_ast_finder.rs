@@ -1436,9 +1436,7 @@ pub mod type_at_pos {
             method: &'ast ast::class::Method<ALoc, (ALoc, Type)>,
         ) -> Result<(), FoundResult> {
             if let Some(kind) = Self::binder_kind_of_method(method)
-                && let ast::expression::object::Key::Identifier(id) = &method.key
-                && let (loc, t) = &id.loc
-                && self.covers_target(loc)
+                && let Some((loc, t, key_name)) = self.key_binder(&method.key)
             {
                 // The `constructor` keyword names no binding of its own, so a
                 // constructor is reported under its class's name. An anonymous
@@ -1450,7 +1448,7 @@ pub mod type_at_pos {
                     };
                     name
                 } else {
-                    &id.name
+                    &key_name
                 };
                 return self.find_binder(loc, t, kind, name);
             }
@@ -1470,11 +1468,8 @@ pub mod type_at_pos {
             &mut self,
             prop: &'ast ast::class::Property<ALoc, (ALoc, Type)>,
         ) -> Result<(), FoundResult> {
-            if let ast::expression::object::Key::Identifier(id) = &prop.key
-                && let (loc, t) = &id.loc
-                && self.covers_target(loc)
-            {
-                return self.find_binder(loc, t, BinderKind::Property, &id.name);
+            if let Some((loc, t, name)) = self.key_binder(&prop.key) {
+                return self.find_binder(loc, t, BinderKind::Property, &name);
             }
             ast_visitor::class_property_default(self, prop)
         }

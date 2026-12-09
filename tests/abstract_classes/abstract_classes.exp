@@ -274,6 +274,94 @@ References:
                   ^ [1]
 
 
+Error --------------------------------------------------------------------------------------------- literal_keys.js:14:1
+
+Non-`abstract` class `ConcreteMissing` does not implement inherited `abstract` member lit-prop [1]. [invalid-abstract]
+
+   literal_keys.js:14:1
+   14| class ConcreteMissing extends AbstractLiteralBase {} // ERROR: missing abstract members
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   literal_keys_lib.js:2:12
+    2|   abstract 'lit-prop': number;
+                  ^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- literal_keys.js:14:1
+
+Non-`abstract` class `ConcreteMissing` does not implement inherited `abstract` member lit-meth [1]. [invalid-abstract]
+
+   literal_keys.js:14:1
+   14| class ConcreteMissing extends AbstractLiteralBase {} // ERROR: missing abstract members
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   literal_keys_lib.js:3:12
+    3|   abstract 'lit-meth'(): string;
+                  ^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- literal_keys.js:14:1
+
+Non-`abstract` class `ConcreteMissing` does not implement inherited `abstract` member 0 [1]. [invalid-abstract]
+
+   literal_keys.js:14:1
+   14| class ConcreteMissing extends AbstractLiteralBase {} // ERROR: missing abstract members
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   literal_keys_lib.js:4:12
+    4|   abstract 0: boolean;
+                  ^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- literal_keys.js:14:1
+
+Non-`abstract` class `ConcreteMissing` does not implement inherited `abstract` member 1 [1]. [invalid-abstract]
+
+   literal_keys.js:14:1
+   14| class ConcreteMissing extends AbstractLiteralBase {} // ERROR: missing abstract members
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   literal_keys_lib.js:5:12
+    5|   abstract 1(): number;
+                  ^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- literal_keys.js:17:3
+
+The `abstract` modifier cannot be used with `private` member `priv-prop`. [invalid-abstract]
+
+   17|   private abstract 'priv-prop': number; // ERROR: abstract private member
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- literal_keys.js:18:3
+
+The `abstract` modifier cannot be used with `private` member `0`. [invalid-abstract]
+
+   18|   private abstract 0(): void; // ERROR: abstract private member
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- literal_keys.js:20:12
+
+Unsupported key in class. Only finite number literals are allowed. [illegal-key]
+
+   20|   abstract 1e309: number; // ERROR: non-finite number literal
+                  ^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- literal_keys.js:21:12
+
+Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+
+   21|   abstract 1n: number; // ERROR: unsupported key
+                  ^^
+
+
 Error ------------------------------------------------------------------------------------------ private_abstract.js:8:3
 
 The `abstract` modifier cannot be used with `private` member `priv`. [invalid-abstract]
@@ -383,4 +471,4 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 
 
-Found 35 errors
+Found 43 errors

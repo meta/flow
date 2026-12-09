@@ -59,6 +59,14 @@ Error --------------------------------------------------------------------------
          ^^^
 
 
+Error ------------------------------------------------------------------------------------- declare_methods.js.flow:38:3
+
+Unsupported key in class. Only identifier, string literal, and number literal keys are allowed. [illegal-key]
+
+   38|   1n(): void; // ERROR: unsupported key
+         ^^
+
+
 Error ----------------------------------------------------------------------------------------------- not_ambient.js:3:7
 
 Const must be initialized [ParseError]
@@ -127,13 +135,13 @@ References:
                                                         ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:13:17
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:14:17
 
 Cannot call `instance.method` with `"not a number"` bound to `x` because `"not a number"` [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   use_declare_methods.js:13:17
-   13| instance.method("not a number"); // ERROR: string ~> number
+   use_declare_methods.js:14:17
+   14| instance.method("not a number"); // ERROR: string ~> number
                        ^^^^^^^^^^^^^^ [1]
 
 References:
@@ -142,48 +150,48 @@ References:
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:14:27
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:15:27
 
 Cannot assign `MyClass.staticMethod()` to `badStatic` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   use_declare_methods.js:14:27
-   14| const badStatic: number = MyClass.staticMethod(); // ERROR: string ~> number
+   use_declare_methods.js:15:27
+   15| const badStatic: number = MyClass.staticMethod(); // ERROR: string ~> number
                                  ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    declare_methods.js.flow:3:26
     3|   static staticMethod(): string;
                                 ^^^^^^ [1]
-   use_declare_methods.js:14:18
-   14| const badStatic: number = MyClass.staticMethod(); // ERROR: string ~> number
+   use_declare_methods.js:15:18
+   15| const badStatic: number = MyClass.staticMethod(); // ERROR: string ~> number
                         ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:22:28
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:23:28
 
 Cannot assign `instance.generic<...>(...)` to `badGeneric` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   use_declare_methods.js:22:28
-   22| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
+   use_declare_methods.js:23:28
+   23| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   use_declare_methods.js:22:45
-   22| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
+   use_declare_methods.js:23:45
+   23| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
                                                    ^^^^^^ [1]
-   use_declare_methods.js:22:19
-   22| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
+   use_declare_methods.js:23:19
+   23| const badGeneric: string = instance.generic<number>(42); // ERROR: number ~> string
                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:26:21
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:27:21
 
 Cannot call `WithConstructor` because `(x: string) => void` [1] requires another argument. [incompatible-type]
 
-   use_declare_methods.js:26:21
-   26| const badCtor = new WithConstructor(); // ERROR: missing argument
+   use_declare_methods.js:27:21
+   27| const badCtor = new WithConstructor(); // ERROR: missing argument
                            ^^^^^^^^^^^^^^^
 
 References:
@@ -192,35 +200,35 @@ References:
          ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:31:25
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:32:25
 
 Cannot call `WithOverloadedConstructor` because: [incompatible-type]
  - Either `(x: string) => void` [1] requires another argument from new `WithOverloadedConstructor` [2].
  - Or `(x: number) => void` [3] requires another argument from new `WithOverloadedConstructor` [2].
 
-   use_declare_methods.js:31:25
-   31| const badOverCtor = new WithOverloadedConstructor(); // ERROR: missing argument (both overloads require one)
+   use_declare_methods.js:32:25
+   32| const badOverCtor = new WithOverloadedConstructor(); // ERROR: missing argument (both overloads require one)
                                ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    declare_constructors.d.ts:6:3
     6|   constructor(x: string);
          ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   use_declare_methods.js:31:21
-   31| const badOverCtor = new WithOverloadedConstructor(); // ERROR: missing argument (both overloads require one)
+   use_declare_methods.js:32:21
+   32| const badOverCtor = new WithOverloadedConstructor(); // ERROR: missing argument (both overloads require one)
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    declare_constructors.d.ts:7:3
     7|   constructor(x: number);
          ^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- use_declare_methods.js:36:21
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:37:21
 
 Cannot call `restInstance.method` because in array element: `"not a number"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   use_declare_methods.js:36:21
-   36| restInstance.method("not a number"); // ERROR: string ~> number
+   use_declare_methods.js:37:21
+   37| restInstance.method("not a number"); // ERROR: string ~> number
                            ^^^^^^^^^^^^^^ [1]
 
 References:
@@ -229,39 +237,82 @@ References:
                                ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- use_declare_methods.js:46:1
+Error -------------------------------------------------------------------------------------- use_declare_methods.js:47:1
 
 Cannot cast `withCtor` to `empty` because `WithConstructor` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   use_declare_methods.js:46:1
-   46| withCtor as empty; // ERROR: WithConstructor ~> empty
+   use_declare_methods.js:47:1
+   47| withCtor as empty; // ERROR: WithConstructor ~> empty
        ^^^^^^^^
 
 References:
-   use_declare_methods.js:25:18
-   25| const withCtor = new WithConstructor("hello");
+   use_declare_methods.js:26:18
+   26| const withCtor = new WithConstructor("hello");
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   use_declare_methods.js:46:13
-   46| withCtor as empty; // ERROR: WithConstructor ~> empty
+   use_declare_methods.js:47:13
+   47| withCtor as empty; // ERROR: WithConstructor ~> empty
                    ^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- use_declare_methods.js:47:1
+Error -------------------------------------------------------------------------------------- use_declare_methods.js:48:1
 
 Cannot cast `overCtorNum` to `empty` because `WithOverloadedConstructor` [1] is incompatible with `empty` [2].
 [incompatible-type]
 
-   use_declare_methods.js:47:1
-   47| overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
+   use_declare_methods.js:48:1
+   48| overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
        ^^^^^^^^^^^
 
 References:
-   use_declare_methods.js:30:21
-   30| const overCtorNum = new WithOverloadedConstructor(42);
+   use_declare_methods.js:31:21
+   31| const overCtorNum = new WithOverloadedConstructor(42);
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   use_declare_methods.js:47:16
-   47| overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
+   use_declare_methods.js:48:16
+   48| overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
                       ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:53:23
+
+Cannot call `litInst['lit-method']` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   use_declare_methods.js:53:23
+   53| litInst['lit-method']('bad'); // ERROR
+                             ^^^^^ [1]
+
+References:
+   declare_methods.js.flow:31:19
+   31|   'lit-method'(x: number): string;
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:55:12
+
+Cannot call `litInst[0]` with `1` bound to `x` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   use_declare_methods.js:55:12
+   55| litInst[0](1); // ERROR
+                  ^ [1]
+
+References:
+   declare_methods.js.flow:32:8
+   32|   0(x: boolean): number;
+              ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- use_declare_methods.js:61:15
+
+Cannot assign `'bad'` to `litInst.acc` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   use_declare_methods.js:61:15
+   61| litInst.acc = 'bad'; // ERROR
+                     ^^^^^ [1]
+
+References:
+   declare_methods.js.flow:37:16
+   37|   set 'acc'(v: number): void;
+                      ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------- use_export_namespace.js:4:1
@@ -964,4 +1015,4 @@ References:
 
 
 
-Found 59 errors
+Found 63 errors

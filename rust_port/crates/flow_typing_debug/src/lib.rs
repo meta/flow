@@ -2962,6 +2962,7 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 IntermediateObjKind::Literal => "object literal",
                 IntermediateObjKind::Interface => "interface",
                 IntermediateObjKind::DeclareClass => "declare class",
+                IntermediateObjKind::Class => "class",
             };
             format!(
                 "EUnsupportedKeyInObject ({}, {}, {})",

@@ -11,4 +11,6 @@ export class C {
   ['_meth'](): number { return 3; }
   [p]: number = 4;
   ['kept']: number = 5;
+  '_str_prop': number = 6;
+  '_str_meth'(): number { return 7; }
 }

@@ -1,3 +1,280 @@
+Error ---------------------------------------------------------------------------------------------------- class.js:15:3
+
+Cannot cast `a['1prop']` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   class.js:15:3
+   15|   a['1prop'] as string; // ERROR
+         ^^^^^^^^^^
+
+References:
+   class.js:3:13
+    3|   '1prop' = 1;
+                   ^ [1]
+   class.js:15:17
+   15|   a['1prop'] as string; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:16:3
+
+Cannot cast `a['2prop']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:16:3
+   16|   a['2prop'] as number; // ERROR
+         ^^^^^^^^^^
+
+References:
+   class.js:4:13
+    4|   '2prop' = 'a';
+                   ^^^ [1]
+   class.js:16:17
+   16|   a['2prop'] as number; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:17:3
+
+Cannot cast `a['some-value']` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:17:3
+   17|   a['some-value'] as number; // ERROR
+         ^^^^^^^^^^^^^^^
+
+References:
+   class.js:5:17
+    5|   'some-value': null;
+                       ^^^^ [1]
+   class.js:17:22
+   17|   a['some-value'] as number; // ERROR
+                            ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:18:3
+
+Cannot cast `a['with space']` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:18:3
+   18|   a['with space'] as number; // ERROR
+         ^^^^^^^^^^^^^^^
+
+References:
+   class.js:6:17
+    6|   'with space': null;
+                       ^^^^ [1]
+   class.js:18:22
+   18|   a['with space'] as number; // ERROR
+                            ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:47:3
+
+Cannot cast `B['static-field']` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:47:3
+   47|   B['static-field'] as empty; // ERROR
+         ^^^^^^^^^^^^^^^^^
+
+References:
+   class.js:23:27
+   23|   static 'static-field' = 42;
+                                 ^^ [1]
+   class.js:47:24
+   47|   B['static-field'] as empty; // ERROR
+                              ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:48:3
+
+Cannot cast `B['static-method']()` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:48:3
+   48|   B['static-method']() as empty; // ERROR
+         ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   class.js:24:29
+   24|   static 'static-method'(): string {
+                                   ^^^^^^ [1]
+   class.js:48:27
+   48|   B['static-method']() as empty; // ERROR
+                                 ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:49:16
+
+Cannot call `b['foo-bar']` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   class.js:49:16
+   49|   b['foo-bar']('bad'); // ERROR
+                      ^^^^^ [1]
+
+References:
+   class.js:27:16
+   27|   'foo-bar'(x: number): string {
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:50:5
+
+Cannot assign `2` to `b.ro` because property `ro` is not writable. [cannot-write]
+
+   50|   b.ro = 2; // ERROR: read-only
+           ^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:51:5
+
+Cannot get `b.wo` because property `wo` is not readable. [cannot-read]
+
+   51|   b.wo as string; // ERROR: write-only
+           ^^
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:52:3
+
+Cannot cast `b.acc` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:52:3
+   52|   b.acc as empty; // ERROR
+         ^^^^^
+
+References:
+   class.js:32:16
+   32|   get 'acc'(): number {
+                      ^^^^^^ [1]
+   class.js:52:12
+   52|   b.acc as empty; // ERROR
+                  ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:53:11
+
+Cannot assign `'bad'` to `b.acc` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   class.js:53:11
+   53|   b.acc = 'bad'; // ERROR
+                 ^^^^^ [1]
+
+References:
+   class.js:35:16
+   35|   set 'acc'(v: number) {}
+                      ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:67:10
+
+Cannot assign `2` to `this['ro-ctor']` because property `ro-ctor` is not writable. [cannot-write]
+
+   67|     this['ro-ctor'] = 2; // ERROR: read-only outside constructor
+                ^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:80:12
+
+Cannot call `Ctor` with `123` bound to `x` because `123` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   class.js:80:12
+   80|   new Ctor(123, 1); // ERROR
+                  ^^^ [1]
+
+References:
+   class.js:61:20
+   61|   'constructor'(x: string, n: number) {
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:81:3
+
+Cannot cast `Ctor['make']()` to `empty` because `Class<Ctor>` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:81:3
+   81|   Ctor['make']() as empty; // ERROR
+         ^^^^^^^^^^^^^^
+
+References:
+   class.js:69:20
+   69|   static 'make'(): Class<this> {
+                          ^^^^^^^^^^^ [1]
+   class.js:81:21
+   81|   Ctor['make']() as empty; // ERROR
+                           ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- class.js:92:3
+
+Cannot cast `Gen['s-meth']()` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:92:3
+   92|   Gen['s-meth']() as empty; // ERROR
+         ^^^^^^^^^^^^^^^
+
+References:
+   class.js:86:22
+   86|   static 's-meth'(): number {
+                            ^^^^^^ [1]
+   class.js:92:22
+   92|   Gen['s-meth']() as empty; // ERROR
+                            ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:115:3
+
+Cannot cast `s['k-meth']()` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   class.js:115:3
+   115|   s['k-meth']() as empty; // ERROR
+          ^^^^^^^^^^^^^
+
+References:
+   class.js:107:15
+   107|   'k-meth'(): string {
+                      ^^^^^^ [1]
+   class.js:115:20
+   115|   s['k-meth']() as empty; // ERROR
+                           ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:121:3
+
+`dup` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
+
+   121|   'dup' = 2; // ERROR: duplicate
+          ^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:123:3
+
+`ident` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
+
+   123|   'ident' = 2; // ERROR: duplicate
+          ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:125:4
+
+`comp` has already been declared in this class. Class member names must be unique. [duplicate-class-member]
+
+   125|   ['comp'] = 2; // ERROR: duplicate
+           ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:130:3
+
+Missing an annotation on property `unannot`. [missing-local-annot]
+
+   130|   'unannot'; // ERROR
+          ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- class.js:131:9
+
+Missing an annotation on property `expr`. [missing-local-annot]
+
+   131|   'expr' = 1 + 2; // ERROR
+                
+
+
 Error -------------------------------------------------------------------------------------------- declare_class.js:13:3
 
 Cannot cast `a.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -80,6 +357,156 @@ References:
                    ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- export_class.js:19:3
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at property `missing`: [signature-verification-failure]
+
+   19|   'missing'; // ERROR: signature-verification-failure + missing-local-annot
+         ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- export_class.js:19:3
+
+Missing an annotation on property `missing`. [missing-local-annot]
+
+   19|   'missing'; // ERROR: signature-verification-failure + missing-local-annot
+         ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:4:19
+
+Cannot call `ExportedClass` with `42` bound to `x` because `42` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   import_class.js:4:19
+   4| new ExportedClass(42); // ERROR
+                        ^^ [1]
+
+References:
+   export_class.js:5:20
+   5|   'constructor'(x: string) {}
+                         ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:14:1
+
+Cannot cast `c['1prop']` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:14:1
+   14| c['1prop'] as empty; // ERROR
+       ^^^^^^^^^^
+
+References:
+   export_class.js:2:13
+    2|   '1prop' = 1;
+                   ^ [1]
+   import_class.js:14:15
+   14| c['1prop'] as empty; // ERROR
+                     ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:15:1
+
+Cannot cast `c['some-value']` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:15:1
+   15| c['some-value'] as empty; // ERROR
+       ^^^^^^^^^^^^^^^
+
+References:
+   export_class.js:3:17
+    3|   'some-value': null;
+                       ^^^^ [1]
+   import_class.js:15:20
+   15| c['some-value'] as empty; // ERROR
+                          ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:16:1
+
+Cannot cast `ExportedClass['static-prop']` to `empty` because `string` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   import_class.js:16:1
+   16| ExportedClass['static-prop'] as empty; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   export_class.js:4:26
+    4|   static 'static-prop' = 's';
+                                ^^^ [1]
+   import_class.js:16:33
+   16| ExportedClass['static-prop'] as empty; // ERROR
+                                       ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:17:1
+
+Cannot cast `c['foo-bar'](...)` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:17:1
+   17| c['foo-bar'](1) as empty; // ERROR
+       ^^^^^^^^^^^^^^^
+
+References:
+   export_class.js:6:25
+    6|   'foo-bar'(x: number): boolean {
+                               ^^^^^^^ [1]
+   import_class.js:17:20
+   17| c['foo-bar'](1) as empty; // ERROR
+                          ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:18:1
+
+Cannot cast `ExportedClass['static-meth']()` to `empty` because `number` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   import_class.js:18:1
+   18| ExportedClass['static-meth']() as empty; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   export_class.js:9:27
+    9|   static 'static-meth'(): number {
+                                 ^^^^^^ [1]
+   import_class.js:18:35
+   18| ExportedClass['static-meth']() as empty; // ERROR
+                                         ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:19:1
+
+Cannot cast `c.acc` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   import_class.js:19:1
+   19| c.acc as empty; // ERROR
+       ^^^^^
+
+References:
+   export_class.js:12:16
+   12|   get 'acc'(): string {
+                      ^^^^^^ [1]
+   import_class.js:19:10
+   19| c.acc as empty; // ERROR
+                ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- import_class.js:20:9
+
+Cannot assign `1` to `c.acc` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   import_class.js:20:9
+   20| c.acc = 1; // ERROR
+               ^ [1]
+
+References:
+   export_class.js:15:16
+   15|   set 'acc'(v: string) {}
+                      ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------ interface.js:15:3
 
 Cannot cast `a.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -149,4 +576,4 @@ References:
 
 
 
-Found 9 errors
+Found 40 errors

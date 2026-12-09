@@ -66,3 +66,29 @@ class NonIntegerNumberNameReadEarly {
     this[0.5] = 1;
   }
 }
+
+class DirectLiteralNames {
+  'unassigned-lit': string; // error
+  0: number; // error
+  1.5: number; // error
+  'assigned-lit': string;
+  1: number;
+  2.5: number;
+  constructor() {
+    this['assigned-lit'] = 'a';
+    this[1] = 1;
+    this[2.5] = 2.5;
+  }
+}
+
+class DirectLiteralNameReadEarly {
+  'early-lit': number;
+  constructor() {
+    this['early-lit']; // error
+    this['early-lit'] = 1;
+  }
+}
+
+class DirectLiteralAmbiguousVariance {
+  +0: void; // error: illegal-key only, no spurious uninitialized-property
+}

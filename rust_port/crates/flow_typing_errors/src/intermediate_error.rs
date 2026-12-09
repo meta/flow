@@ -9896,6 +9896,7 @@ where
                     ObjKind::Literal => "object literal",
                     ObjKind::Interface => "interface",
                     ObjKind::DeclareClass => "declare class",
+                    ObjKind::Class => "class",
                 };
                 let mut features = vec![text("Unsupported key in "), text(obj_kind_str), text(".")];
                 features.extend(suffix);
@@ -10004,9 +10005,6 @@ where
                     ]),
                     CatchParameterDeclaration => {
                         friendly::Message(vec![text("Unsupported catch parameter declaration.")])
-                    }
-                    ClassPropertyLiteral => {
-                        friendly::Message(vec![text("Literal properties not yet supported.")])
                     }
                     ClassStaticBlock => {
                         friendly::Message(vec![text("Class static blocks are not supported.")])

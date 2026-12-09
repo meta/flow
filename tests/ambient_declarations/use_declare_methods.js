@@ -2,6 +2,7 @@ import {
   MyClass,
   WithRestParam,
   WithDestructuringParams,
+  WithLiteralMethods,
 } from './declare_methods';
 import {WithConstructor, WithOverloadedConstructor} from './declare_constructors';
 
@@ -45,3 +46,16 @@ destInstance.optionalArrayParam(); // OK: optional
 // `new` of a declared constructor gives the instance
 withCtor as empty; // ERROR: WithConstructor ~> empty
 overCtorNum as empty; // ERROR: WithOverloadedConstructor ~> empty
+
+// Literal-keyed declared methods
+const litInst = new WithLiteralMethods();
+litInst['lit-method'](1) as string; // OK
+litInst['lit-method']('bad'); // ERROR
+litInst[0](true) as number; // OK
+litInst[0](1); // ERROR
+litInst['over'](1) as number; // OK
+litInst['over']('a') as string; // OK
+WithLiteralMethods['static-lit']() as boolean; // OK
+litInst.acc as number; // OK
+litInst.acc = 2; // OK
+litInst.acc = 'bad'; // ERROR

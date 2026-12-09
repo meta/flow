@@ -694,3 +694,23 @@ Flags:
 (property) B.#f: string
 private_members.js:34:17,34:18
 
+literal_members.js:2:4
+Flags:
+(property) LiteralMembers.'1prop': number
+literal_members.js:2:3,2:9
+
+literal_members.js:4:3
+Flags:
+(property) LiteralMembers.0: string
+literal_members.js:4:3,4:3
+
+literal_members.js:6:4
+Flags:
+(method) LiteralMembers.'foo-bar'(this: this, x: number): string
+literal_members.js:6:3,6:11
+
+literal_members.js:10:4
+Flags:
+constructor LiteralMembers(x: number): undefined
+literal_members.js:10:3,10:15
+

@@ -606,6 +606,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let r = data.reason.dupe();
             let t1 = data.key_t.clone();
             let m = data.set_mode.clone();
+            let wr_ctx = data.write_ctx;
             let t2 = data.tin.clone();
             call_util(&data.use_op, &move |op| {
                 UseT::new(UseTInner::SetElemT(Box::new(SetElemTData {
@@ -613,6 +614,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     reason: r.dupe(),
                     key_t: t1.clone(),
                     set_mode: m.clone(),
+                    write_ctx: wr_ctx,
                     tin: t2.clone(),
                 })))
             })

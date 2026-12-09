@@ -375,6 +375,47 @@ Property `0.5` is used before being assigned. [uninitialized-property]
            ^^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------------------- member_forms.js:71:3
+
+Property `unassigned-lit` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
+
+   71|   'unassigned-lit': string; // error
+         ^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- member_forms.js:72:3
+
+Property `0` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
+
+   72|   0: number; // error
+         ^
+
+
+Error --------------------------------------------------------------------------------------------- member_forms.js:73:3
+
+Property `1.5` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
+
+   73|   1.5: number; // error
+         ^^^
+
+
+Error --------------------------------------------------------------------------------------------- member_forms.js:87:5
+
+Property `early-lit` is used before being assigned. [uninitialized-property]
+
+   87|     this['early-lit']; // error
+           ^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- member_forms.js:93:4
+
+Cannot mix number literal keys and variance annotations, as the variance annotation could be interpreted as negating or
+making positive the number literal. Consider using a string literal key name to disambiguate. [illegal-key]
+
+   93|   +0: void; // error: illegal-key only, no spurious uninitialized-property
+          ^
+
+
 Error ------------------------------------------------------------------------------------------ optional_chains.js:12:3
 
 Property `value` has no initializer and is not definitely assigned in the constructor. [uninitialized-property]
@@ -616,4 +657,4 @@ Property `value` has no initializer and is not definitely assigned in the constr
 
 
 
-Found 77 errors
+Found 82 errors

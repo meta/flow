@@ -241,7 +241,6 @@ pub enum UnsupportedSyntax {
     MetaPropertyExpression,
     ObjectPropertyGetSet,
     ObjectPropertyComputedGetSet,
-    ClassPropertyLiteral,
     ClassStaticBlock,
     ClassDeclareMethod,
     ClassIndexSignature,
@@ -1436,6 +1435,7 @@ pub enum ObjKind {
     Literal,
     Interface,
     DeclareClass,
+    Class,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

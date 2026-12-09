@@ -2516,6 +2516,7 @@ pub struct SetElemTData {
     pub reason: Reason,
     pub key_t: Type,
     pub set_mode: SetMode,
+    pub write_ctx: WriteCtx,
     pub tin: Type,
 }
 
@@ -6617,6 +6618,7 @@ pub struct ReadElemData {
 pub struct WriteElemData {
     pub tin: Type,
     pub mode: SetMode,
+    pub write_ctx: WriteCtx,
 }
 
 pub enum ElemAction<CX: ContextFamily = ()> {
@@ -6643,12 +6645,17 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                 access_iterables: *access_iterables,
                 tout: tout.clone(),
             })),
-            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => {
-                ElemAction::WriteElem(Box::new(WriteElemData {
-                    tin: tin.clone(),
-                    mode: mode.clone(),
-                }))
-            }
+            ElemAction::WriteElem(
+                deref!(WriteElemData {
+                    tin,
+                    mode,
+                    write_ctx,
+                }),
+            ) => ElemAction::WriteElem(Box::new(WriteElemData {
+                tin: tin.clone(),
+                mode: mode.clone(),
+                write_ctx: *write_ctx,
+            })),
             ElemAction::CallElem(a, b) => ElemAction::CallElem(a.clone(), b.clone()),
         }
     }
@@ -6678,9 +6685,21 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                 ),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
             (
-                ElemAction::WriteElem(deref!(WriteElemData { tin: a1, mode: c1 })),
-                ElemAction::WriteElem(deref!(WriteElemData { tin: a2, mode: c2 })),
-            ) => a1 == a2 && c1 == c2,
+                ElemAction::WriteElem(
+                    deref!(WriteElemData {
+                        tin: a1,
+                        mode: c1,
+                        write_ctx: w1,
+                    }),
+                ),
+                ElemAction::WriteElem(
+                    deref!(WriteElemData {
+                        tin: a2,
+                        mode: c2,
+                        write_ctx: w2,
+                    }),
+                ),
+            ) => a1 == a2 && c1 == c2 && w1 == w2,
             (ElemAction::CallElem(a1, b1), ElemAction::CallElem(a2, b2)) => a1 == a2 && b1 == b2,
             _ => false,
         }
@@ -6708,9 +6727,16 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                 access_iterables.hash(state);
                 tout.hash(state);
             }
-            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => {
+            ElemAction::WriteElem(
+                deref!(WriteElemData {
+                    tin,
+                    mode,
+                    write_ctx,
+                }),
+            ) => {
                 tin.hash(state);
                 mode.hash(state);
+                write_ctx.hash(state);
             }
             ElemAction::CallElem(a, b) => {
                 a.hash(state);
@@ -6766,9 +6792,21 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
             (
-                ElemAction::WriteElem(deref!(WriteElemData { tin: a1, mode: c1 })),
-                ElemAction::WriteElem(deref!(WriteElemData { tin: a2, mode: c2 })),
-            ) => a1.cmp(a2).then_with(|| c1.cmp(c2)),
+                ElemAction::WriteElem(
+                    deref!(WriteElemData {
+                        tin: a1,
+                        mode: c1,
+                        write_ctx: w1,
+                    }),
+                ),
+                ElemAction::WriteElem(
+                    deref!(WriteElemData {
+                        tin: a2,
+                        mode: c2,
+                        write_ctx: w2,
+                    }),
+                ),
+            ) => a1.cmp(a2).then_with(|| c1.cmp(c2)).then_with(|| w1.cmp(w2)),
             (ElemAction::CallElem(a1, b1), ElemAction::CallElem(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
@@ -6796,10 +6834,17 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                 .field("access_iterables", access_iterables)
                 .field("tout", tout)
                 .finish(),
-            ElemAction::WriteElem(deref!(WriteElemData { tin, mode })) => f
+            ElemAction::WriteElem(
+                deref!(WriteElemData {
+                    tin,
+                    mode,
+                    write_ctx,
+                }),
+            ) => f
                 .debug_struct("WriteElem")
                 .field("tin", tin)
                 .field("mode", mode)
+                .field("write_ctx", write_ctx)
                 .finish(),
             ElemAction::CallElem(a, b) => f.debug_tuple("CallElem").field(a).field(b).finish(),
         }

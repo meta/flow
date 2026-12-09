@@ -1433,17 +1433,9 @@ fn def_of_component(
 }
 
 fn func_scope_kind(
-    key: Option<&ast::expression::object::Key<ALoc, ALoc>>,
+    is_constructor: bool,
     function: &ast::function::Function<ALoc, ALoc>,
 ) -> ScopeKind {
-    use ast::expression::object::Key;
-
-    let is_constructor = if let Some(Key::Identifier(id)) = key {
-        id.name.as_str() == "constructor"
-    } else {
-        false
-    };
-
     match (function.async_, function.generator, is_constructor) {
         (false, false, true) => ScopeKind::Ctor,
         (true, true, _) => ScopeKind::AsyncGenerator,
@@ -2539,7 +2531,7 @@ impl<'a> DefFinder<'a> {
         let params = &expr.params;
         let body = &expr.body;
 
-        let scope_kind = func_scope_kind(None, expr);
+        let scope_kind = func_scope_kind(false, expr);
         if flow_parser_utils::signature_utils::this_finder::missing_this_annotation(
             has_this_def,
             body,
@@ -2634,7 +2626,7 @@ impl<'a> DefFinder<'a> {
         let params = &expr.params;
         let body = &expr.body;
 
-        let scope_kind = func_scope_kind(None, expr);
+        let scope_kind = func_scope_kind(false, expr);
 
         self.in_new_tparams_env(false, |this| {
             if flow_parser_utils::signature_utils::this_finder::missing_this_annotation(
@@ -4096,7 +4088,7 @@ impl<'a> DefFinder<'a> {
             }
             ast::expression::ExpressionInner::ArrowFunction { inner, .. } => {
                 let inner_fn: ast::function::Function<ALoc, ALoc> = (**inner).clone();
-                let scope_kind = func_scope_kind(None, &inner_fn);
+                let scope_kind = func_scope_kind(false, &inner_fn);
                 let hints_clone = hints.clone();
                 let hints_before = hints_before_synthesizable_check.clone();
                 let loc = loc.dupe();
@@ -6249,7 +6241,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         _loc: &ALoc,
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        let scope_kind = func_scope_kind(None, expr);
+        let scope_kind = func_scope_kind(false, expr);
         self.in_new_tparams_env(false, |this| {
             this.visit_function(&scope_kind, &vec![], &vec![], expr)?;
             Ok(())
@@ -6338,7 +6330,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         let decorators = &meth.decorators;
 
         self.object_key(key)?;
-        let scope_kind = func_scope_kind(Some(key), value);
+        let scope_kind = func_scope_kind(meth.kind == ast::class::MethodKind::Constructor, value);
         self.in_new_tparams_env(true, |this| {
             this.visit_function(&scope_kind, &vec![], &vec![], value)?;
             Ok(())

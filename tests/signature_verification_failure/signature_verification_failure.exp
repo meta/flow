@@ -51,14 +51,6 @@ Missing an annotation on this parameter. [missing-local-annot]
                         ^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- class.js:6:3
-
-Literal properties not yet supported. [unsupported-syntax]
-
-   6|   'b' = 5;
-        ^^^^^^^^
-
-
 Error ---------------------------------------------------------------------------------------------------- class.js:13:4
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Expected
@@ -368,4 +360,4 @@ annotation at declaration of variable `x`: [signature-verification-failure]
 
 
 
-Found 37 errors
+Found 36 errors

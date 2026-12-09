@@ -5696,7 +5696,7 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if flow_js_utils::object_like_op(u) =>
+        ) if flow_js_utils::object_like_op(u) || matches!(u.deref(), CallElemT(..)) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
@@ -8178,6 +8178,7 @@ fn __flow_impl<'cx>(
                     reason,
                     key_t: key,
                     set_mode: mode,
+                    write_ctx,
                     tin,
                 }),
             ),
@@ -8185,6 +8186,7 @@ fn __flow_impl<'cx>(
             let action = ElemAction::WriteElem(Box::new(WriteElemData {
                 tin: tin.dupe(),
                 mode: mode.clone(),
+                write_ctx: *write_ctx,
             }));
             rec_flow(
                 cx,
@@ -8209,6 +8211,7 @@ fn __flow_impl<'cx>(
                     reason,
                     key_t: key,
                     set_mode: mode,
+                    write_ctx,
                     tin,
                 }),
             ),
@@ -8216,6 +8219,7 @@ fn __flow_impl<'cx>(
             let action = ElemAction::WriteElem(Box::new(WriteElemData {
                 tin: tin.dupe(),
                 mode: mode.clone(),
+                write_ctx: *write_ctx,
             }));
             rec_flow(
                 cx,
@@ -8307,7 +8311,7 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))),
+            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | ClassT(_))),
             CallElemT(
                 deref!(CallElemTData {
                     use_op,
@@ -8406,7 +8410,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
-                    obj: obj @ deref!(DefT(_, deref!(ObjT(_) | InstanceT(_)))),
+                    obj: obj @ deref!(DefT(_, deref!(ObjT(_) | InstanceT(_) | ClassT(_)))),
                     action,
                 }),
             ),
