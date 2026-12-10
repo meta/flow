@@ -8,6 +8,7 @@
 use crate::vcs::FileChange;
 pub use crate::vcs_utils::ErrorStatus;
 use crate::vcs_utils::exec;
+use crate::vcs_utils::exec_with_deadline;
 use crate::vcs_utils::split_null_terminated_lines;
 
 async fn git(cwd: Option<&str>, args: &[&str]) -> Result<String, ErrorStatus> {
@@ -25,6 +26,19 @@ pub async fn merge_base(cwd: Option<&str>, a: &str, b: &str) -> Result<String, E
         }
         Err(err) => Err(err),
     }
+}
+
+pub async fn merge_base_with_deadline(
+    cwd: Option<&str>,
+    a: &str,
+    b: &str,
+    deadline: std::time::Instant,
+) -> Result<String, ErrorStatus> {
+    let stdout = exec_with_deadline(None, cwd, "git", &["merge-base", a, b], deadline).await?;
+    stdout
+        .get(..40)
+        .map(str::to_owned)
+        .ok_or_else(|| ErrorStatus::Errored("Malformed merge-base".to_owned()))
 }
 
 pub async fn merge_base_and_timestamp(

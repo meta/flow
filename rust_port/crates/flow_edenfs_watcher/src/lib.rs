@@ -31,6 +31,8 @@ pub use flow_facebook_edenfs_watcher::InstanceGetChangesAsyncTelemetry;
 #[cfg(fbcode_build)]
 pub use flow_facebook_edenfs_watcher::Settings;
 #[cfg(fbcode_build)]
+pub use flow_facebook_edenfs_watcher::ShutdownHandle;
+#[cfg(fbcode_build)]
 pub use flow_facebook_edenfs_watcher::TranslationTelemetry;
 #[cfg(fbcode_build)]
 pub use flow_facebook_edenfs_watcher::WatchSpec;
@@ -48,6 +50,10 @@ pub use flow_facebook_edenfs_watcher::init;
 pub use flow_facebook_edenfs_watcher::is_available;
 #[cfg(fbcode_build)]
 pub use flow_facebook_edenfs_watcher::is_instance_destroyed;
+#[cfg(fbcode_build)]
+pub use flow_facebook_edenfs_watcher::shutdown_handle;
+#[cfg(fbcode_build)]
+pub use flow_facebook_edenfs_watcher::sync_to_now;
 #[cfg(fbcode_build)]
 pub use flow_facebook_edenfs_watcher::watch_spec;
 
@@ -140,6 +146,25 @@ mod stub {
         pub handle: InstanceHandleFfi,
     }
 
+    #[derive(Clone, Default)]
+    pub struct ShutdownHandle(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+    impl ShutdownHandle {
+        pub fn new() -> Self {
+            Self::default()
+        }
+        pub fn request(&self) {
+            self.0.store(true, std::sync::atomic::Ordering::Release);
+        }
+        pub fn is_requested(&self) -> bool {
+            self.0.load(std::sync::atomic::Ordering::Acquire)
+        }
+    }
+
+    pub fn shutdown_handle(_instance: &Instance) -> ShutdownHandle {
+        ShutdownHandle::new()
+    }
+
     pub struct InstanceHandleFfi;
 
     pub fn init(_settings: Settings) -> Result<(Instance, Clock), EdenfsWatcherError> {
@@ -156,6 +181,17 @@ mod stub {
         _instance: &Instance,
     ) -> Result<std::os::raw::c_int, EdenfsWatcherError> {
         panic!("not implemented")
+    }
+
+    pub fn sync_to_now(
+        _instance: &Instance,
+        _deadline: Option<std::time::Instant>,
+    ) -> Result<bool, EdenfsWatcherError> {
+        // Fail closed rather than crash: `--wait-for-filesystem` can reach this on a non-fbcode_build
+        // build, and its contract is to surface an error the caller handles, not to panic.
+        Err(EdenfsWatcherError::EdenfsWatcherError(
+            "sync_to_now is not available outside fbcode_build".to_string(),
+        ))
     }
 
     pub fn is_available() -> bool {
@@ -200,6 +236,8 @@ pub use stub::InstanceGetChangesAsyncTelemetry;
 #[cfg(not(fbcode_build))]
 pub use stub::Settings;
 #[cfg(not(fbcode_build))]
+pub use stub::ShutdownHandle;
+#[cfg(not(fbcode_build))]
 pub use stub::TranslationTelemetry;
 #[cfg(not(fbcode_build))]
 pub use stub::WatchSpec;
@@ -217,5 +255,9 @@ pub use stub::init;
 pub use stub::is_available;
 #[cfg(not(fbcode_build))]
 pub use stub::is_instance_destroyed;
+#[cfg(not(fbcode_build))]
+pub use stub::shutdown_handle;
+#[cfg(not(fbcode_build))]
+pub use stub::sync_to_now;
 #[cfg(not(fbcode_build))]
 pub use stub::watch_spec;
