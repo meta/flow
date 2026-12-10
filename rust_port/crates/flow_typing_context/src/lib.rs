@@ -378,6 +378,8 @@ pub type SubstProperty = Rc<dyn for<'a> Fn(&mut Context<'a>, &type_::Property) -
 struct LazyPropertyMap {
     source: type_::properties::Id,
     subst: SubstProperty,
+    /// The types `subst` puts in place of the free type parameters of `source`.
+    targs: Rc<[Type]>,
     substituted: HashMap<Name, type_::Property>,
 }
 
@@ -1644,6 +1646,7 @@ impl<'a> Context<'a> {
         id: type_::properties::Id,
         source: type_::properties::Id,
         subst: SubstProperty,
+        targs: Rc<[Type]>,
         free_vars: Rc<[SubstName]>,
     ) {
         let ccx = self.ccx_mut();
@@ -1654,9 +1657,19 @@ impl<'a> Context<'a> {
             LazyPropertyMap {
                 source,
                 subst,
+                targs,
                 substituted: HashMap::new(),
             },
         );
+    }
+
+    /// The source and the substituted types of the property map `id`, if it is lazy and not forced.
+    pub fn lazy_property_map_parts(
+        &self,
+        id: &type_::properties::Id,
+    ) -> Option<(type_::properties::Id, Rc<[Type]>)> {
+        let lazy = self.ccx().lazy_property_maps.get(id)?;
+        Some((lazy.source.dupe(), lazy.targs.dupe()))
     }
 
     pub fn property_map_free_vars(&self, id: &type_::properties::Id) -> Option<Rc<[SubstName]>> {

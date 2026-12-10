@@ -728,6 +728,13 @@ impl Substituter {
                 Some(Replacement::AlphaRename(name_prime)) => vec![name_prime.dupe()],
             })
             .collect();
+        let targs = free_vars
+            .iter()
+            .filter_map(|name| match map.get(name) {
+                Some(Replacement::TypeSubst(t, _)) => Some(t.dupe()),
+                _ => None,
+            })
+            .collect();
         let new_id = properties::Id::generate_id();
         let map_cx = map_cx.clone();
         cx.add_lazy_property_map(
@@ -738,6 +745,7 @@ impl Substituter {
                 property::ident_map_t(|t| substituter.type_(cx, &map_cx, t.dupe()), prop)
                     .into_owned()
             }),
+            targs,
             substituted_free_vars.into_iter().collect(),
         );
         Some(new_id)

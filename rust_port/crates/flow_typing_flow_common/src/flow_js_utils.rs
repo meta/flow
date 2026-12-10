@@ -1939,7 +1939,15 @@ pub mod tvar_visitors {
             }
             let prev_seen_props = std::mem::replace(&mut self.reached_seen_props, false);
             let prev_resolved_tvar = std::mem::replace(&mut self.visited_resolved_tvar, false);
-            let res = props_default(self, cx, pole, Ok(seen), props_id.dupe());
+            // A lazy map has placeholders only where its source or the substituted types do.
+            let res = match cx.lazy_property_map_parts(&props_id) {
+                Some((source, targs)) => targs
+                    .iter()
+                    .fold(self.props(cx, pole, Ok(seen), source), |acc, t| {
+                        self.type_(cx, pole, acc, t)
+                    }),
+                None => props_default(self, cx, pole, Ok(seen), props_id.dupe()),
+            };
             let clean = !self.reached_seen_props && !self.visited_resolved_tvar;
             self.reached_seen_props |= prev_seen_props;
             self.visited_resolved_tvar |= prev_resolved_tvar;
