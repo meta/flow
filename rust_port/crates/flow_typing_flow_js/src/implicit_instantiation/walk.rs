@@ -2053,11 +2053,24 @@ impl<'e> Walker<'e> {
             // with the markers open and whose evidence agrees, as in speculation. A bare marker
             // among the members (here, in a contravariant position, as a parameter type) is a
             // candidate only if it is the only one.
-            (TypeInner::IntersectionT(_, rep), _) => {
+            (TypeInner::IntersectionT(r, rep), _) => {
                 let members: Vec<Type> = rep.members_iter().duped().collect();
                 let bare = (members.iter())
                     .filter(|m| self.marker_through_identity(cx, m).is_some())
                     .count();
+                let is_structural_target = matches!(
+                    u.deref(),
+                    TypeInner::DefT(_, d)
+                        if matches!(d.deref(), DefTInner::ObjT(_))
+                            || matches!(
+                                d.deref(),
+                                DefTInner::InstanceT(ui)
+                                    if matches!(
+                                        ui.inst.inst_kind,
+                                        InstanceKind::InterfaceKind { .. }
+                                    )
+                            )
+                );
                 for m in members {
                     if bare > 1 && self.marker_through_identity(cx, &m).is_some() {
                         continue;
@@ -2071,6 +2084,16 @@ impl<'e> Walker<'e> {
                         return Ok(());
                     }
                     self.restore(snapshot);
+                }
+                if is_structural_target
+                    && !self.mentions(cx, &l)
+                    && let Some(Some(merged)) = sandbox(cx, self.env, self.preserve, |cx| {
+                        crate::intersection_kit::Normalizer::new(self.env, r)
+                            .normalize_apparent_for_subtyping(cx, &l, &u)
+                    })?
+                    && !matches!(merged.deref(), TypeInner::IntersectionT(..))
+                {
+                    self.walk(cx, &merged, &u)?;
                 }
                 Ok(())
             }

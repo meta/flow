@@ -21,6 +21,7 @@
 //!
 //! Any other intersection evaluates to itself.
 
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::Deref;
@@ -35,14 +36,21 @@ use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EInvalidExactObjectIntersectionData;
 use flow_typing_flow_common::flow_cache;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::tvar_visitors;
 use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
+use flow_typing_type::type_::ArrType;
+use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
+use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::InstanceKind;
+use flow_typing_type::type_::ROArrayATData;
+use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeDestructorT;
@@ -113,6 +121,190 @@ impl<'a> Normalizer<'a> {
             return Ok(Normalization::Normalized(t));
         }
         objects::normalize(cx, self, &members, &mut concretize)
+    }
+
+    /// Computes the apparent structural type of an intersection `t` for subtyping or inference
+    /// against an object or structural interface `target`, mirroring TypeScript's
+    /// `getApparentType(source)` + merged structural comparison (`relater.go:3816, 3861`,
+    /// `checker.go:21207-21564`, `inference.go:289-301`):
+    ///
+    /// - Flattens nested intersections and unwraps `GenericT` / bounded `NominalT` constraints
+    ///   (`getBaseConstraintOfType`).
+    /// - Drops `mixed` (`unknown`), which is the identity of intersection.
+    /// - Reduces `empty` (`never`), `any`, and disjoint scalars (`scalars::normalize`).
+    /// - Promotes primitives to boxed wrappers when `target` is TS-loose and accepts primitives,
+    ///   and turns arrays/tuples into their builtin `Array`/`ReadonlyArray` instances.
+    /// - Merges properties, indexers, and call/construct signatures across all object, interface,
+    ///   class, and callable constituents into one structural type.
+    pub fn normalize_apparent_for_subtyping<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        target: &Type,
+    ) -> Result<Option<Type>, FlowJsException> {
+        let TypeInner::IntersectionT(_, rep) = t.deref() else {
+            return Ok(None);
+        };
+        let (target_class_id, allow_class_members, promote_primitives, target_is_ts_loose) =
+            match target.deref() {
+                TypeInner::DefT(_, d) => match d.deref() {
+                    DefTInner::ObjT(obj) => (
+                        None,
+                        obj.strictness_kind.is_typescript_loose(),
+                        obj.strictness_kind.is_typescript_loose(),
+                        obj.strictness_kind.is_typescript_loose(),
+                    ),
+                    DefTInner::InstanceT(inst)
+                        if let InstanceKind::InterfaceKind {
+                            reject_primitives, ..
+                        } = inst.inst.inst_kind =>
+                    {
+                        let class_id =
+                            (!inst.inst.type_args.is_empty()).then_some(&inst.inst.class_id);
+                        (
+                            class_id,
+                            true,
+                            !reject_primitives && inst.inst.strictness_kind.is_typescript_loose(),
+                            inst.inst.strictness_kind.is_typescript_loose(),
+                        )
+                    }
+                    _ => return Ok(None),
+                },
+                _ => return Ok(None),
+            };
+
+        let mut stack: Vec<Type> = rep.members_iter().duped().collect();
+        stack.reverse();
+        let mut seen: BTreeSet<Type> = BTreeSet::new();
+        let mut apparent_members: Vec<Type> = Vec::new();
+        let mut steps = 0;
+
+        while let Some(member) = stack.pop() {
+            steps += 1;
+            if steps > 64 {
+                return Ok(None);
+            }
+            if !seen.insert(member.dupe()) {
+                continue;
+            }
+            let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                self.env,
+                self.reason,
+                &member,
+            )?;
+            let [concrete] = concrete.as_slice() else {
+                return Ok(None);
+            };
+            match concrete.deref() {
+                TypeInner::IntersectionT(_, nested_rep) => {
+                    let nested: Vec<Type> = nested_rep.members_iter().duped().collect();
+                    for n in nested.into_iter().rev() {
+                        stack.push(n);
+                    }
+                }
+                TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
+                    stack.push(bound.dupe());
+                }
+                TypeInner::NominalT { nominal_type, .. } => {
+                    if let Some(upper) = &nominal_type.upper_t {
+                        stack.push(upper.dupe());
+                    }
+                }
+                TypeInner::ThisInstanceT(data) => {
+                    let fixed = flow_js_utils::fix_this_instance(
+                        cx,
+                        data.reason.dupe(),
+                        data.reason.dupe(),
+                        &data.instance,
+                        data.is_this,
+                        data.subst_name.dupe(),
+                    );
+                    stack.push(fixed);
+                }
+                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::MixedT(_, _)) => {}
+                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {
+                    return Ok(Some(concrete.dupe()));
+                }
+                TypeInner::AnyT(_, _) => {
+                    return Ok(Some(concrete.dupe()));
+                }
+                TypeInner::DefT(r, deref!(DefTInner::ArrT(arr))) => {
+                    let (name, elem_t) = match arr.deref() {
+                        ArrType::ArrayAT(deref!(ArrayATData { elem_t, .. })) => ("Array", elem_t),
+                        ArrType::TupleAT(deref!(TupleATData { elem_t, .. }))
+                        | ArrType::ROArrayAT(deref!(ROArrayATData { elem_t, .. })) => {
+                            ("ReadonlyArray", elem_t)
+                        }
+                    };
+                    let builtin = FlowJs::get_builtin_typeapp_with_env(
+                        cx,
+                        self.env,
+                        r,
+                        None,
+                        name,
+                        vec![elem_t.dupe()],
+                    );
+                    stack.push(builtin);
+                }
+                _ => apparent_members.push(concrete.dupe()),
+            }
+        }
+
+        // Reduce scalars BEFORE promoting primitives to boxed builtins (matching `tsgo`:
+        // `string & number = never`, `1 & 2 = never`).
+        if apparent_members.len() > 1 {
+            if let Some(scalar) = scalars::normalize(cx, self, &apparent_members) {
+                return Ok(Some(scalar));
+            }
+        }
+
+        if promote_primitives {
+            for m in apparent_members.iter_mut() {
+                let builtin_name = match m.deref() {
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. }),
+                    ) => Some("Boolean"),
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }),
+                    ) => Some("Number"),
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::BigIntGeneralT(_) | DefTInner::SingletonBigIntT { .. }),
+                    ) => Some("BigInt"),
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::SymbolT | DefTInner::UniqueSymbolT(_)),
+                    ) => Some("Symbol"),
+                    TypeInner::DefT(
+                        _,
+                        deref!(DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. }),
+                    ) => Some("String"),
+                    _ => None,
+                };
+                if let Some(name) = builtin_name {
+                    let r = type_util::reason_of_t(m).dupe();
+                    let builtin =
+                        FlowJs::get_builtin_type_with_env(cx, self.env, None, &r, None, name)?;
+                    *m = builtin;
+                }
+            }
+        }
+
+        match apparent_members.as_slice() {
+            [] => Ok(None),
+            [single] => Ok(Some(single.dupe())),
+            _ => objects::normalize_apparent(
+                cx,
+                self,
+                &apparent_members,
+                target_class_id,
+                allow_class_members,
+                target_is_ts_loose,
+            ),
+        }
     }
 
     /// The members of the union that the intersection `t` is: as in TypeScript, `&` distributes

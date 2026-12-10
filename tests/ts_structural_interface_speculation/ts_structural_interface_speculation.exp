@@ -41,5 +41,381 @@ References:
                    ^^^^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:12:35
 
-Found 2 errors
+Cannot assign `badOptionalIntersection` to `_badOpt` because: [incompatible-type]
+ - Either in property `a`: `string` [1] is incompatible with `number` [2].
+ - Or property `b` is missing in `EmptyClass` [3] but exists in `FlowWithOptional` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:12:35
+   12| const _badOpt: FlowWithOptional = badOptionalIntersection; // ERROR
+                                         ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:11:44
+   11| declare const badOptionalIntersection: {a: string, b: string} & EmptyClass;
+                                                  ^^^^^^ [1]
+   test.js:8:7
+    8|   a?: number;
+             ^^^^^^ [2]
+   test.js:11:65
+   11| declare const badOptionalIntersection: {a: string, b: string} & EmptyClass;
+                                                                       ^^^^^^^^^^ [3]
+   test.js:12:16
+   12| const _badOpt: FlowWithOptional = badOptionalIntersection; // ERROR
+                      ^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:14:38
+
+Cannot assign `badOptionalReversed` to `_badOptRev` because: [incompatible-type]
+ - Either in property `a`: `string` [1] is incompatible with `number` [2].
+ - Or property `b` is missing in `EmptyClass` [3] but exists in `FlowWithOptional` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:14:38
+   14| const _badOptRev: FlowWithOptional = badOptionalReversed; // ERROR
+                                            ^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:13:53
+   13| declare const badOptionalReversed: EmptyClass & {a: string, b: string};
+                                                           ^^^^^^ [1]
+   test.js:8:7
+    8|   a?: number;
+             ^^^^^^ [2]
+   test.js:13:36
+   13| declare const badOptionalReversed: EmptyClass & {a: string, b: string};
+                                          ^^^^^^^^^^ [3]
+   test.js:14:19
+   14| const _badOptRev: FlowWithOptional = badOptionalReversed; // ERROR
+                         ^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:30:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either `number` [1], a primitive, cannot be used as a subtype of `HasToString` [2]. You can wrap it in
+   `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
+ - Or `number` [3], a primitive, cannot be used as a subtype of `HasToString` [2]. You can wrap it in `new Number(...))`
+   to turn it into an object and attempt to use it as a subtype of an interface.
+
+   test.js:30:10
+   30|   return x; // ERROR
+                ^
+
+References:
+   test.js:29:52
+   29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
+                                                          ^ [1]
+   test.js:29:65
+   29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
+                                                                       ^^^^^^^^^^^ [2]
+   test.js:29:56
+   29| function testPrimIntersection<T extends number>(x: T & number): HasToString {
+                                                              ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:39:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either in property `b`: `boolean` [1] is incompatible with `number` [2].
+ - Or `unknown` [3] is incompatible with `FlowHasDict` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:39:10
+   39|   return x; // ERROR
+                ^
+
+References:
+   test.js:38:61
+   38| function testDictIntersection<T>(x: ({a: number, ...} & {b: boolean, ...}) & T): FlowHasDict {
+                                                                   ^^^^^^^ [1]
+   test.js:36:16
+   36|   [k: string]: number;
+                      ^^^^^^ [2]
+   test.js:38:78
+   38| function testDictIntersection<T>(x: ({a: number, ...} & {b: boolean, ...}) & T): FlowHasDict {
+                                                                                    ^ [3]
+   test.js:38:82
+   38| function testDictIntersection<T>(x: ({a: number, ...} & {b: boolean, ...}) & T): FlowHasDict {
+                                                                                        ^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:44:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either `unknown` [1] is incompatible with `FlowHasDict` [2].
+ - Or an unknown property that may exist on the inexact object type [3] is incompatible with `number` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:44:10
+   44|   return x; // ERROR - unindexed inexact object may have non-number props
+                ^
+
+References:
+   test.js:42:46
+   42|   x: ({a: number, ...} & {b: number, ...}) & T,
+                                                    ^ [1]
+   test.js:43:4
+   43| ): FlowHasDict {
+          ^^^^^^^^^^^ [2]
+   test.js:42:7
+   42|   x: ({a: number, ...} & {b: number, ...}) & T,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   test.js:36:16
+   36|   [k: string]: number;
+                      ^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:55:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either property `foo` is missing in `{[k: number]: number, a: number, b: number}` [1] but exists in
+   `{a: number, b: number, foo: string, ...}` [2]. Any property that does not exist in
+   `{[k: number]: number, a: number, b: number}` [1] must be compatible with its indexer `number` [3].
+ - Or `unknown` [4] is incompatible with `NumIndexed` [1].
+
+   test.js:55:10
+   55|   return x; // ERROR
+                ^
+
+References:
+   test.js:54:4
+   54| ): NumIndexed {
+          ^^^^^^^^^^ [1]
+   test.js:53:7
+   53|   x: ({a: number, foo: string, ...} & {b: number, ...}) & T,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:50:7
+   50|   [k: number]: number;
+             ^^^^^^ [3]
+   test.js:53:59
+   53|   x: ({a: number, foo: string, ...} & {b: number, ...}) & T,
+                                                                 ^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:63:38
+
+Cannot assign `phantomInter` to `_badPhantom` because: [incompatible-type]
+ - Either in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+ - Or property `a` is missing in `{extra: boolean}` [4] but exists in `{a: number, ...}` [5].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:63:38
+   63| const _badPhantom: Phantom<number> = phantomInter; // ERROR
+                                            ^^^^^^^^^^^^
+
+References:
+   test.js:59:19
+   59| interface Phantom<T> {
+                         ^ [1]
+   test.js:62:37
+   62| declare const phantomInter: Phantom<string> & {extra: boolean};
+                                           ^^^^^^ [2]
+   test.js:63:28
+   63| const _badPhantom: Phantom<number> = phantomInter; // ERROR
+                                  ^^^^^^ [3]
+   test.js:62:47
+   62| declare const phantomInter: Phantom<string> & {extra: boolean};
+                                                     ^^^^^^^^^^^^^^^^ [4]
+   test.js:63:20
+   63| const _badPhantom: Phantom<number> = phantomInter; // ERROR
+                          ^^^^^^^^^^^^^^^ [5]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:145:10
+
+Cannot return `x` because: [incompatible-type]
+ - Either in property `opt`: property `a` is missing in `String` [1] but exists in `{a: number}` [2].
+ - Or property `req2` is missing in `{req1: string}` [3] but exists in
+   `{opt?: {a: number}, req1: string, req2: boolean, ...}` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:145:10
+   145|   return x; // ERROR
+                 ^
+
+References:
+   test.js:142:61
+   142| function testOptionalInvalid<T extends {req2: boolean, opt: string}>(
+                                                                    ^^^^^^ [1]
+   interfaces.d.ts:79:9
+    79|   opt?: { a: number };
+                ^^^^^^^^^^^^^ [2]
+   test.js:143:6
+   143|   x: {req1: string} & T,
+             ^^^^^^^^^^^^^^ [3]
+   test.js:144:4
+   144| ): WithOptional {
+           ^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:170:38
+
+Cannot assign `abstractCtor` to `_badAbstract` because: [incompatible-type]
+ - Either property `tag` is missing in class `TsAbstractBase` [1] but exists in `TsConcreteCtor` [2].
+ - Or a construct signature declaring the expected parameter / return type is missing in `{tag: number}` [3] but exists
+   in `TsConcreteCtor` [2].
+
+   test.js:170:38
+   170| const _badAbstract: TsConcreteCtor = abstractCtor; // ERROR
+                                             ^^^^^^^^^^^^
+
+References:
+   test.js:169:29
+   169| declare const abstractCtor: typeof TsAbstractBase & {tag: number};
+                                    ^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:170:21
+   170| const _badAbstract: TsConcreteCtor = abstractCtor; // ERROR
+                            ^^^^^^^^^^^^^^ [2]
+   test.js:169:53
+   169| declare const abstractCtor: typeof TsAbstractBase & {tag: number};
+                                                            ^^^^^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:177:42
+
+Cannot assign `implPhantomInter` to `_badImplPhantom` because: [incompatible-type]
+ - Either in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+ - Or property `a` is missing in `{extra: boolean}` [4] but exists in `{a: number, ...}` [5].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:177:42
+   177| const _badImplPhantom: Phantom<number> = implPhantomInter; // ERROR
+                                                 ^^^^^^^^^^^^^^^^
+
+References:
+   test.js:59:19
+    59| interface Phantom<T> {
+                          ^ [1]
+   test.js:173:46
+   173| declare class ImplPhantom implements Phantom<string> {
+                                                     ^^^^^^ [2]
+   test.js:177:32
+   177| const _badImplPhantom: Phantom<number> = implPhantomInter; // ERROR
+                                       ^^^^^^ [3]
+   test.js:176:47
+   176| declare const implPhantomInter: ImplPhantom & {extra: boolean};
+                                                      ^^^^^^^^^^^^^^^^ [4]
+   test.js:177:24
+   177| const _badImplPhantom: Phantom<number> = implPhantomInter; // ERROR
+                               ^^^^^^^^^^^^^^^ [5]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:184:42
+
+Cannot assign `ifaceInter` to `_badClassToObj` because: [incompatible-type]
+ - Either `GenericBox<number>` [1] is not a subtype of `{a: number, ...}` [2]. Class instances are not subtypes of
+   object types; consider rewriting `{a: number, ...}` [2] as an interface.
+ - Or `FlowExtra` [3] is not a subtype of `{a: number, ...}` [2]. Class instances are not subtypes of object types;
+   consider rewriting `{a: number, ...}` [2] as an interface.
+
+   test.js:184:42
+   184| const _badClassToObj: {a: number, ...} = ifaceInter; // ERROR
+                                                 ^^^^^^^^^^
+
+References:
+   test.js:183:27
+   183| declare const ifaceInter: GenericBox<number> & FlowExtra;
+                                  ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:184:23
+   184| const _badClassToObj: {a: number, ...} = ifaceInter; // ERROR
+                              ^^^^^^^^^^^^^^^^ [2]
+   test.js:183:48
+   183| declare const ifaceInter: GenericBox<number> & FlowExtra;
+                                                       ^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:188:37
+
+Cannot assign `mixedExact` to `_badMixedExact` because: [incompatible-type]
+ - Either inexact `{a: number, extra: string, ...}` [1] is incompatible with exact `{a: number}` [2].
+ - Or property `a` is missing in `TsTag<string>` [3] but exists in `{a: number}` [2].
+
+   test.js:188:37
+   188| const _badMixedExact: {a: number} = mixedExact; // ERROR
+                                            ^^^^^^^^^^
+
+References:
+   test.js:187:27
+   187| declare const mixedExact: {a: number, extra: string, ...} & TsTag<string>;
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:188:23
+   188| const _badMixedExact: {a: number} = mixedExact; // ERROR
+                              ^^^^^^^^^^^ [2]
+   test.js:187:61
+   187| declare const mixedExact: {a: number, extra: string, ...} & TsTag<string>;
+                                                                    ^^^^^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:190:40
+
+Cannot assign `mixedMut` to `_badMixedMut` because: [incompatible-type]
+ - Either in property `a`: `number` [1] is incompatible with `1` [2].
+    - This property is invariantly typed. See
+      https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+ - Or property `a` is missing in `TsTag<string>` [3] but exists in `{a: number, ...}` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:190:40
+   190| const _badMixedMut: {a: number, ...} = mixedMut; // ERROR
+                                               ^^^^^^^^
+
+References:
+   test.js:190:25
+   190| const _badMixedMut: {a: number, ...} = mixedMut; // ERROR
+                                ^^^^^^ [1]
+   test.js:189:29
+   189| declare const mixedMut: {a: 1, ...} & TsTag<string>;
+                                    ^ [2]
+   test.js:189:39
+   189| declare const mixedMut: {a: 1, ...} & TsTag<string>;
+                                              ^^^^^^^^^^^^^ [3]
+   test.js:190:21
+   190| const _badMixedMut: {a: number, ...} = mixedMut; // ERROR
+                            ^^^^^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:214:48
+
+Cannot assign `tsObjWithFlowFn` to `_badTsFlowExact` because: [incompatible-type]
+ - Either a call signature declaring the expected parameter / return type is missing in `TsOpenObj` [1] but exists in
+   `{(): void, a: number}` [2].
+ - Or inexact `() => void` [3] is incompatible with exact `{a: number}` [2].
+
+   test.js:214:48
+   214| const _badTsFlowExact: {a: number, (): void} = tsObjWithFlowFn; // ERROR
+                                                       ^^^^^^^^^^^^^^^
+
+References:
+   test.js:213:32
+   213| declare const tsObjWithFlowFn: TsOpenObj & (() => void);
+                                       ^^^^^^^^^ [1]
+   test.js:214:24
+   214| const _badTsFlowExact: {a: number, (): void} = tsObjWithFlowFn; // ERROR
+                               ^^^^^^^^^^^^^^^^^^^^^ [2]
+   test.js:213:45
+   213| declare const tsObjWithFlowFn: TsOpenObj & (() => void);
+                                                    ^^^^^^^^^^ [3]
+
+
+
+Found 16 errors

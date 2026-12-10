@@ -5982,6 +5982,63 @@ pub fn rec_sub_t<'cx>(
             )
         }
 
+        // Mirror TypeScript's `structuredTypeRelatedToWorker` (`relater.go:3385, 3816, 3861`):
+        // if no single branch of an intersection satisfies a structural object or interface
+        // target on its own, normalize the intersection's apparent type (unwrapping generic/opaque
+        // constraints and merging properties, indexers, and call/construct signatures across
+        // members) and check that merged type against the target.
+        (IntersectionT(r, rep), DefT(_, ud @ deref!(ObjT(_) | InstanceT(_))))
+            if matches!(ud.deref(), ObjT(_))
+                || matches!(
+                    ud.deref(),
+                    InstanceT(inst)
+                        if matches!(inst.inst.inst_kind, InstanceKind::InterfaceKind { .. })
+                ) =>
+        {
+            match speculation_kit::try_singleton_custom_with_error(
+                cx,
+                env,
+                Box::new(|cx, env| {
+                    speculation_kit::try_intersection(
+                        cx,
+                        env,
+                        trace,
+                        UseT::new(UseT(use_op.dupe(), u.dupe())),
+                        l.dupe(),
+                        rep,
+                    )
+                }),
+            )? {
+                None => Ok(()),
+                Some(err) => {
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx, env| {
+                            let Some(merged) = crate::intersection_kit::Normalizer::new(env, r)
+                                .normalize_apparent_for_subtyping(cx, l, u)?
+                            else {
+                                return Err(FlowJsException::SpeculationSingletonError);
+                            };
+                            FlowJs::rec_flow_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &merged,
+                                &UseT::new(UseT(use_op.dupe(), u.dupe())),
+                            )
+                        }),
+                    ) {
+                        Ok(()) => Ok(()),
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            flow_js_utils::add_output_with_env(cx, env, *err.0)
+                        }
+                        Err(other) => Err(other),
+                    }
+                }
+            }
+        }
+
         // (After the above preprocessing step, try the branches of the intersection
         // in turn, with the goal of selecting the correct branch. This process is
         // reused for unions as well. See comments on try_union and
