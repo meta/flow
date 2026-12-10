@@ -13230,6 +13230,7 @@ fn jsx_fragment<'a>(
         cx,
         FlowSmolStr::new("React.Fragment"),
         expr_loc.dupe(),
+        expr_loc.dupe(),
         loc_children.dupe(),
         fragment_t,
         None,
@@ -13434,6 +13435,7 @@ fn jsx_title<'a>(
                         cx,
                         id_name.dupe(),
                         loc_element.dupe(),
+                        id_loc.dupe(),
                         loc_children.dupe(),
                         c.dupe(),
                         targs_opt,
@@ -13447,6 +13449,7 @@ fn jsx_title<'a>(
                             jsx_expr,
                             loc_element.dupe(),
                             loc_opening.dupe(),
+                            id_loc.dupe(),
                             c.dupe(),
                             targs_opt,
                             o,
@@ -13504,6 +13507,7 @@ fn jsx_title<'a>(
                 cx,
                 FlowSmolStr::new(el_name),
                 loc_element.dupe(),
+                m_loc.dupe(),
                 loc_children.dupe(),
                 c,
                 targs_opt,
@@ -14120,6 +14124,7 @@ fn react_jsx_desugar<'a>(
     cx: &mut Context<'a>,
     name: FlowSmolStr,
     loc_element: ALoc,
+    loc_component: ALoc,
     loc_children: ALoc,
     component_t: Type,
     targs_opt: Option<Vec<Targ>>,
@@ -14136,7 +14141,7 @@ fn react_jsx_desugar<'a>(
             "React$CustomJSXFactory",
         )
     };
-    let reason_c = reason_of_t(&component_t).dupe();
+    let reason_c = mk_reason(reason_of_t(&component_t).desc(false).duped(), loc_component);
     let use_op = UseOp::op(type_::RootUseOp::ReactCreateElementCall(Box::new(
         ReactCreateElementCallData {
             op: reason_jsx.dupe(),
@@ -14287,6 +14292,7 @@ fn non_react_jsx_desugar<'a>(
     jsx_expr: &expression::Expression<ALoc, ALoc>,
     loc_element: ALoc,
     loc_opening: ALoc,
+    loc_component: ALoc,
     component_t: Type,
     targs_opt: Option<Vec<Targ>>,
     props: Type,
@@ -14314,7 +14320,7 @@ fn non_react_jsx_desugar<'a>(
     let use_op = UseOp::op(type_::RootUseOp::JSXCreateElement(Box::new(
         JSXCreateElementData {
             op: reason.dupe(),
-            component: reason_of_t(&component_t).dupe(),
+            component: mk_reason(reason_of_t(&component_t).desc(false).duped(), loc_component),
             implicit_instantiation_reference: ImplicitInstantiationReferenceKind::JSXFunction(
                 FlowSmolStr::from(raw_jsx_expr),
             ),
