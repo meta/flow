@@ -19,6 +19,7 @@ use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::error_ref::ExpressionReferenceData;
+use flow_common::error_ref::NamedReferenceData;
 use flow_common::reason::Reason;
 use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReason;
@@ -1095,7 +1096,6 @@ where
                             kind,
                         }))
                     }
-                    AssignVarInit::Reason(reason) => AssignVarInit::Reason(mod_reason(reason)),
                     AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
@@ -1128,23 +1128,23 @@ where
                 deref!(ClassMethodDefinitionData {
                     def_loc,
                     method_name,
-                    name,
+                    class_loc,
+                    class_name,
                 }),
             ) => ClassMethodDefinition(Box::new(ClassMethodDefinitionData {
                 def_loc: f(def_loc),
                 method_name,
-                name: mod_reason(name),
+                class_loc: f(class_loc),
+                class_name,
             })),
             ClassImplementsCheck(
                 deref!(ClassImplementsCheckData {
-                    def,
-                    name,
+                    def: NamedReferenceData { loc, name },
                     implements_loc,
                     implements,
                 }),
             ) => ClassImplementsCheck(Box::new(ClassImplementsCheckData {
-                def: mod_reason(def),
-                name: mod_reason(name),
+                def: NamedReferenceData { loc: f(loc), name },
                 implements_loc: f(implements_loc),
                 implements,
             })),
@@ -1281,9 +1281,12 @@ where
                 object,
                 index,
             })),
-            InferBoundCompatibilityCheck { bound, infer } => InferBoundCompatibilityCheck {
+            InferBoundCompatibilityCheck {
+                bound,
+                infer: deref!(NamedReferenceData { loc, name }),
+            } => InferBoundCompatibilityCheck {
                 bound: mod_reason(bound),
-                infer: mod_reason(infer),
+                infer: Box::new(NamedReferenceData { loc: f(loc), name }),
             },
             JSXCreateElement(
                 deref!(JSXCreateElementData {

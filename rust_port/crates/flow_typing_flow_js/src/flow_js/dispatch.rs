@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use flow_common::error_ref::NamedReferenceData;
 use flow_typing_debug::verbose::print_types_if_verbose;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::ECallTypeArityData;
@@ -3884,12 +3885,11 @@ fn __flow_impl<'cx>(
             for t in rep.members_iter() {
                 let u_inner = match use_op.deref() {
                     VirtualUseOpInner::Op(VirtualRootUseOp::ClassImplementsCheck(
-                        deref!(ClassImplementsCheckData { def, name, .. }),
+                        deref!(ClassImplementsCheckData { def, .. }),
                     )) => {
                         let new_use_op = VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(
                             Box::new(ClassImplementsCheckData {
                                 def: def.dupe(),
-                                name: name.dupe(),
                                 implements_loc: type_util::ref_loc_of_t(t).dupe(),
                                 implements: TypeOrTypeDescT::Type(t.dupe()),
                             }),
@@ -6565,8 +6565,12 @@ fn __flow_impl<'cx>(
                     let implements_use_op =
                         VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(
                             Box::new(ClassImplementsCheckData {
-                                def: reason.dupe(),
-                                name: reason.dupe(),
+                                def: NamedReferenceData {
+                                    loc: reason.loc().dupe(),
+                                    name: inst.class_name.dupe().unwrap_or_else(|| {
+                                        FlowSmolStr::new_inline("<<anonymous class>>")
+                                    }),
+                                },
                                 implements_loc: type_util::ref_loc_of_t(ext_u).dupe(),
                                 implements: TypeOrTypeDescT::Type(ext_u.dupe()),
                             }),

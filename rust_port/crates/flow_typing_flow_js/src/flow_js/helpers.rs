@@ -2790,7 +2790,6 @@ fn recursion_limit_use_op_placement(
             VirtualRootUseOp::AssignVar { init, .. } => {
                 let init_loc = match init {
                     AssignVarInit::Expression(expression) => &expression.loc,
-                    AssignVarInit::Reason(reason) => reason.loc(),
                     AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, .. })) => loc,
                 };
                 keep_if_current(init_loc)
@@ -2806,7 +2805,7 @@ fn recursion_limit_use_op_placement(
             ) => keep_if_current(def_loc),
             VirtualRootUseOp::ClassImplementsCheck(
                 deref!(ClassImplementsCheckData { def, .. }),
-            ) => keep_if_current(def.loc()),
+            ) => keep_if_current(&def.loc),
             VirtualRootUseOp::ClassOwnProtoCheck(
                 deref!(ClassOwnProtoCheckData {
                     own_loc,

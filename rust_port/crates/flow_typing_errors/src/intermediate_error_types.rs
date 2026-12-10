@@ -1337,7 +1337,7 @@ pub enum RootMessage<L: Dupe> {
     },
     RootCannotDefineClassMethod {
         method_: NamedReferenceData<L>,
-        name: Option<VirtualReasonDesc<L>>,
+        name: Option<FlowSmolStr>,
     },
     RootCannotDefineShadowedProtoProperty,
     RootCannotDelete(ExpressionReferenceKind),
@@ -1353,7 +1353,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotGetRest(Option<VirtualReasonDesc<L>>),
     RootCannotImplementClass {
         implements: MessageTypeReferenceData<L>,
-        def: Option<VirtualReasonDesc<L>>,
+        def: FlowSmolStr,
     },
     RootCannotInitializeField {
         field: FlowSmolStr,
@@ -1373,7 +1373,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotSpread(ValueDesc<L>),
     RootCannotUpdate(ExpressionReferenceKind),
     RootCannotUseInferTypeBound {
-        infer: Option<VirtualReasonDesc<L>>,
+        infer: FlowSmolStr,
     },
     RootCannotUseTypeGuard {
         guard_type: MessageTypeReferenceData<L>,
@@ -1626,22 +1626,7 @@ pub struct MessageTypeReferenceData<L: Dupe> {
     pub desc: ErrorTypeDesc,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Dupe,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub struct NamedReferenceData<L: Dupe> {
-    pub loc: L,
-    pub name: FlowSmolStr,
-}
+pub use flow_common::error_ref::NamedReferenceData;
 
 /// Why a statement-position call to an assertion function does not narrow.
 #[derive(

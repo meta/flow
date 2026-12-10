@@ -856,7 +856,7 @@ pub fn locationless_reason(desc: impl Into<Option<ReasonDesc>>) -> Reason {
 }
 
 /// Prettify React utility names (React$ -> React.)
-fn prettify_react_util(s: &str) -> String {
+pub fn prettify_react_util(s: &str) -> String {
     if s.len() >= 6 && s.starts_with("React$") {
         format!("React.{}", &s[6..])
     } else {

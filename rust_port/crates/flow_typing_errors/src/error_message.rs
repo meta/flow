@@ -7286,14 +7286,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     VirtualRootUseOp::ClassImplementsCheck(
                         deref!(ClassImplementsCheckData {
                             def,
-                            name,
                             implements_loc,
                             implements,
                         }),
                     ) => VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(Box::new(
                         ClassImplementsCheckData {
                             def: def.dupe(),
-                            name: name.dupe(),
                             implements_loc: implements_loc.dupe(),
                             implements: f(implements.clone()),
                         },
@@ -7356,7 +7354,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             AssignVarInit::Expression(expression) => {
                                 AssignVarInit::Expression(expression.clone())
                             }
-                            AssignVarInit::Reason(reason) => AssignVarInit::Reason(reason.dupe()),
                             AssignVarInit::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => AssignVarInit::Type(Box::new(ValueTypeReferenceData {

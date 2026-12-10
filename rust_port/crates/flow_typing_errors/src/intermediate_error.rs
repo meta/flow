@@ -15,6 +15,7 @@ use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::VirtualReason;
 use flow_common::reason::VirtualReasonDesc;
+use flow_common::reason::prettify_react_util;
 use flow_common_errors::error_codes::ErrorCode;
 use flow_common_errors::error_utils::ConcreteLocPrintableErrorSet;
 use flow_common_errors::error_utils::ErrorKind;
@@ -1683,9 +1684,6 @@ where
                                         &expression.loc,
                                         ValueDesc::Expression(expression.kind.dupe()),
                                     ),
-                                    AssignVarInit::Reason(reason) => {
-                                        (&reason.loc, ValueDesc::Reason(reason.desc.clone()))
-                                    }
                                     AssignVarInit::Type(
                                         deref!(ValueTypeReferenceData {
                                             loc: init_loc,
@@ -1774,7 +1772,8 @@ where
                                 deref!(ClassMethodDefinitionData {
                                     def_loc,
                                     method_name,
-                                    name,
+                                    class_name,
+                                    ..
                                 }),
                             ) => root_at_loc(
                                 loc,
@@ -1785,7 +1784,7 @@ where
                                         loc: def_loc.dupe(),
                                         name: method_name.dupe(),
                                     },
-                                    name: name.desc.clone(),
+                                    name: class_name.dupe(),
                                 },
                                 custom_error_message,
                             ),
@@ -1795,18 +1794,17 @@ where
                                     implements_loc,
                                     implements,
                                     def,
-                                    ..
                                 }),
-                            ) => root(
+                            ) => root_at_loc(
                                 loc,
                                 frames,
-                                def,
+                                loc_of_aloc(&def.loc),
                                 RootMessage::RootCannotImplementClass {
                                     implements: MessageTypeReferenceData {
                                         loc: implements_loc.dupe(),
                                         desc: printed_type_desc(implements),
                                     },
-                                    def: def.desc.clone(),
+                                    def: def.name.dupe(),
                                 },
                                 custom_error_message,
                             ),
@@ -2081,7 +2079,7 @@ where
                                     frames,
                                     bound,
                                     RootMessage::RootCannotUseInferTypeBound {
-                                        infer: infer.desc.clone(),
+                                        infer: infer.name.dupe(),
                                     },
                                     custom_error_message,
                                 )
@@ -5625,7 +5623,10 @@ where
                             &method_.loc,
                         ),
                         text(" on "),
-                        friendly::desc_of_reason_desc(name.as_ref()),
+                        match name {
+                            Some(name) => code(&prettify_react_util(name)),
+                            None => text("interface type"),
+                        },
                     ]),
                 ),
                 RootMessage::RootCannotDefineShadowedProtoProperty => (
@@ -5676,7 +5677,7 @@ where
                         text("Cannot implement "),
                         ref_of_type_desc(&implements.loc, &implements.desc),
                         text(" with "),
-                        friendly::desc_of_reason_desc(def.as_ref()),
+                        code(&prettify_react_util(def)),
                     ]),
                 ),
                 RootMessage::RootCannotInitializeField { field, body } => (
@@ -5763,7 +5764,7 @@ where
                     RootKind::ShortExplanationRoot,
                     friendly::Message(vec![
                         text("The infer type "),
-                        friendly::desc_of_reason_desc(infer.as_ref()),
+                        code(&prettify_react_util(infer)),
                         text(" must have consistent bounds"),
                     ]),
                 ),

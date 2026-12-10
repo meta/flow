@@ -416,7 +416,10 @@ fn identifier<'a>(
             AssignVarInit::Expression(Box::new(flow_common::reason::mk_expression_reference(init)))
         }
         (_, None, Some(prop)) => AssignVarInit::Expression(Box::new(prop.clone())),
-        _ => AssignVarInit::Reason(type_util::reason_of_t(&current).dupe()),
+        _ => AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+            loc: type_util::reason_of_t(&current).loc().dupe(),
+            kind: ExpressionReferenceKind::Code(name.dupe()),
+        })),
     };
     let use_op = UseOp::op(RootUseOp::AssignVar {
         var: Some(Box::new(AssignVarTarget::Variable(reason))),

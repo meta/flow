@@ -3490,7 +3490,10 @@ fn statement_<'a>(
                     VirtualReasonDesc::RIdentifier(name.display_smol_str()),
                     name_loc.dupe(),
                 )))),
-                init: type_::AssignVarInit::Reason(reason_of_t(&class_t).dupe()),
+                init: type_::AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+                    loc: reason_of_t(&class_t).loc().dupe(),
+                    kind: ExpressionReferenceKind::Code(name.display_smol_str()),
+                })),
             });
             type_env::init_implicit_let(cx, &use_op, &class_t, name_loc)?;
             statement::Statement::new(StatementInner::ClassDeclaration {
@@ -3507,7 +3510,10 @@ fn statement_<'a>(
                     VirtualReasonDesc::RIdentifier(name.dupe()),
                     loc.dupe(),
                 )))),
-                init: type_::AssignVarInit::Reason(reason_of_t(&t).dupe()),
+                init: type_::AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+                    loc: reason_of_t(&t).loc().dupe(),
+                    kind: ExpressionReferenceKind::Code(name.dupe()),
+                })),
             });
             type_env::init_var(cx, &use_op, &t, name_loc)?;
             statement::Statement::new(StatementInner::DeclareClass {
@@ -3584,7 +3590,10 @@ fn statement_<'a>(
                         VirtualReasonDesc::RIdentifier(name.display_smol_str()),
                         name_loc.dupe(),
                     )))),
-                    init: type_::AssignVarInit::Reason(reason_of_t(&record_t).dupe()),
+                    init: type_::AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+                        loc: reason_of_t(&record_t).loc().dupe(),
+                        kind: ExpressionReferenceKind::Code(name.display_smol_str()),
+                    })),
                 });
                 type_env::init_implicit_const(cx, &use_op, &record_t, name_loc)?;
                 statement::Statement::new(StatementInner::RecordDeclaration {
@@ -8133,7 +8142,10 @@ fn expression_<'a>(
                             VirtualReasonDesc::RIdentifier(name.dupe()),
                             name_loc.dupe(),
                         )))),
-                        init: type_::AssignVarInit::Reason(reason_of_t(&class_t).dupe()),
+                        init: type_::AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+                            loc: reason_of_t(&class_t).loc().dupe(),
+                            kind: ExpressionReferenceKind::Code(name.dupe()),
+                        })),
                     });
                     type_env::init_implicit_let(cx, &use_op, &class_t, name_loc)?;
                     expression::Expression::new(ExpressionInner::Class {
@@ -21368,7 +21380,10 @@ fn enum_declaration<'a>(
             VirtualReasonDesc::RIdentifier(name.dupe()),
             name_loc.dupe(),
         )))),
-        init: type_::AssignVarInit::Reason(reason.dupe()),
+        init: type_::AssignVarInit::Expression(Box::new(ExpressionReferenceData {
+            loc: reason.loc().dupe(),
+            kind: ExpressionReferenceKind::Code(name.dupe()),
+        })),
     });
     let t = if flow_common::files::has_ts_ext(cx.file()) {
         // TS enums are modeled as an object value of literal members plus a type

@@ -162,6 +162,23 @@ pub struct ExpressionReferenceData<L: Dupe> {
 #[derive(
     Debug,
     Clone,
+    Dupe,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct NamedReferenceData<L: Dupe> {
+    pub loc: L,
+    pub name: FlowSmolStr,
+}
+
+#[derive(
+    Debug,
+    Clone,
     Copy,
     Dupe,
     PartialEq,

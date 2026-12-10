@@ -45,6 +45,7 @@ use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::error_ref::ExpressionReferenceData;
 use flow_common::error_ref::FunctionReferenceKind;
+use flow_common::error_ref::NamedReferenceData;
 use flow_common::flow_symbol::Symbol;
 use flow_common::hint::HintKind;
 use flow_common::platform_set::PlatformSet;
@@ -970,8 +971,7 @@ pub enum StringMappingKind {
     serde::Deserialize
 )]
 pub struct ClassImplementsCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
-    pub def: VirtualReason<L>,
-    pub name: VirtualReason<L>,
+    pub def: NamedReferenceData<L>,
     pub implements_loc: L,
     pub implements: type_or_type_desc::TypeOrTypeDescT,
 }
@@ -1128,7 +1128,8 @@ pub struct ClassOwnProtoCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 pub struct ClassMethodDefinitionData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub def_loc: L,
     pub method_name: FlowSmolStr,
-    pub name: VirtualReason<L>,
+    pub class_loc: L,
+    pub class_name: Option<FlowSmolStr>,
 }
 
 #[derive(
@@ -1349,7 +1350,6 @@ pub enum AssignVarTarget<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub enum AssignVarInit<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Expression(Box<ExpressionReferenceData<L>>),
-    Reason(VirtualReason<L>),
     Type(Box<ValueTypeReferenceData<L>>),
 }
 
@@ -2036,7 +2036,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     InitField(Box<InitFieldData<L>>),
     InferBoundCompatibilityCheck {
         bound: VirtualReason<L>,
-        infer: VirtualReason<L>,
+        infer: Box<NamedReferenceData<L>>,
     },
     JSXCreateElement(Box<JSXCreateElementData<L>>),
     ReactCreateElementCall(Box<ReactCreateElementCallData<L>>),

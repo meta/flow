@@ -1483,7 +1483,14 @@ fn check_methods<'a, C: crate::func_params_intf::Config>(
                     ClassMethodDefinitionData {
                         def_loc: id_loc,
                         method_name: FlowSmolStr::new(name),
-                        name: def_reason.dupe(),
+                        class_loc: def_reason.loc().dupe(),
+                        class_name: match (&x.class_name, &x.super_) {
+                            (Some(name), _) => Some(name.dupe()),
+                            (None, class_types::Super::Class(_)) => {
+                                Some(FlowSmolStr::new_inline("<<anonymous class>>"))
+                            }
+                            (None, class_types::Super::Interface(_)) => None,
+                        },
                     },
                 )));
                 cx.add_post_inference_subtyping_check(self_val, use_op, this_param);
@@ -1588,7 +1595,6 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
         class_types::Super::Interface(_) => {}
         class_types::Super::Class(class_super) => {
             let this = thistype(cx, x);
-            let reason = x.instance.reason.dupe();
             for (annot_loc, c, targs_opt) in &class_super.implements {
                 let i = type_util::this_typeapp(
                     c.dupe(),
@@ -1599,8 +1605,13 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                 );
                 let use_op = UseOp::op(RootUseOp::ClassImplementsCheck(Box::new(
                     ClassImplementsCheckData {
-                        def: def_reason.dupe(),
-                        name: reason.dupe(),
+                        def: NamedReferenceData {
+                            loc: def_reason.loc().dupe(),
+                            name: x
+                                .class_name
+                                .dupe()
+                                .unwrap_or_else(|| FlowSmolStr::new_inline("<<anonymous class>>")),
+                        },
                         implements_loc: type_util::ref_loc_of_t(&i).dupe(),
                         implements: TypeOrTypeDescT::Type(i.dupe()),
                     },

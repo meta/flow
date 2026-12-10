@@ -1923,7 +1923,10 @@ fn convert_inner<'a>(
                         let use_op =
                             type_::UseOp::op(type_::RootUseOp::InferBoundCompatibilityCheck {
                                 bound: type_util::reason_of_t(&tparam.bound).dupe(),
-                                infer: type_util::reason_of_t(&t).dupe(),
+                                infer: Box::new(flow_common::error_ref::NamedReferenceData {
+                                    loc: type_util::reason_of_t(&t).loc().dupe(),
+                                    name: infer.tparam.name.name.dupe(),
+                                }),
                             });
                         match flow_js::unify(cx, Some(use_op), &tparam.bound, existing_bound) {
                             Ok(()) => (),

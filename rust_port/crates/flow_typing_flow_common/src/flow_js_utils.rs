@@ -2266,7 +2266,6 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
                 AssignVarInit::Expression(expression) => {
                     return Some(mk_reason(None, expression.loc.dupe()));
                 }
-                AssignVarInit::Reason(reason) => Some(reason),
                 AssignVarInit::Type(
                     deref!(ValueTypeReferenceData {
                         type_desc: TypeOrTypeDescT::Type(t),
@@ -2309,7 +2308,9 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         },
         RootUseOp::ClassOwnProtoCheck(_) => None,
         RootUseOp::MakeReadOnly { .. } => None,
-        RootUseOp::ClassMethodDefinition(data) => Some(&data.name),
+        RootUseOp::ClassMethodDefinition(data) => {
+            return Some(mk_reason(None, data.class_loc.dupe()));
+        }
         RootUseOp::Coercion(data) => return Some(mk_reason(None, data.target.dupe())),
         RootUseOp::ConformToCommonInterface(_) => None,
         RootUseOp::MergedDeclaration(deref!(MergedDeclarationData { current_decl, .. })) => {
@@ -2328,7 +2329,9 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
             TypeOrTypeDescT::Type(t) => Some(reason_of_t(t)),
             TypeOrTypeDescT::TypeDesc(_) => None,
         },
-        RootUseOp::InferBoundCompatibilityCheck { infer, .. } => Some(infer),
+        RootUseOp::InferBoundCompatibilityCheck { infer, .. } => {
+            return Some(mk_reason(None, infer.loc.dupe()));
+        }
         RootUseOp::ReactCreateElementCall(data) => Some(&data.op),
         RootUseOp::RecordCreate(data) => Some(&data.op),
         RootUseOp::Speculation(use_op) => return primary_reason_of_use_op(use_op),
