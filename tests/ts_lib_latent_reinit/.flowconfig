@@ -1,3 +1,4 @@
 [options]
 all=true
+experimental.incremental_dts=false
 experimental.typescript_library_definition_support=true

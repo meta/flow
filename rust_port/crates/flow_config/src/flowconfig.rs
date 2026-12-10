@@ -331,7 +331,7 @@ pub mod opts {
             hook_compatibility_excludes: Vec::new(),
             ignore_non_literal_requires: false,
             include_warnings: false,
-            incremental_dts: false,
+            incremental_dts: true,
             jest_integration: false,
             lazy_mode: None,
             log_per_error_typing_telemetry: false,

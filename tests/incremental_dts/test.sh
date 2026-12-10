@@ -81,13 +81,13 @@ assert_errors "$FLOW" status .
 assert_no_reinit_since "$before"
 echo "no full reinit"
 
-printf "\n\n======adding and deleting an empty .d.mts stays incremental======\n"
+printf "\n\n======adding and deleting an external .d.mts stays incremental======\n"
 before=$(reinit_count)
-: > empty.d.mts
-assert_ok "$FLOW" force-recheck empty.d.mts
+echo "export {};" > external.d.mts
+assert_ok "$FLOW" force-recheck external.d.mts
 assert_errors "$FLOW" status . > /dev/null
-rm empty.d.mts
-assert_ok "$FLOW" force-recheck empty.d.mts
+rm external.d.mts
+assert_ok "$FLOW" force-recheck external.d.mts
 assert_errors "$FLOW" status . > /dev/null
 assert_no_reinit_since "$before"
 echo "no full reinit"

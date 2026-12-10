@@ -325,7 +325,7 @@ Found 4 errors
 no full reinit
 
 
-======adding and deleting an empty .d.mts stays incremental======
+======adding and deleting an external .d.mts stays incremental======
 no full reinit
 
 
