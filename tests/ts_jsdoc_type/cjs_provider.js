@@ -1,0 +1,10 @@
+// @flow
+// @check-jsdoc
+
+declare function numToStr(n: number): string;
+
+/** @type {number | string} */
+exports.foo = 1;
+
+/** @type {(x: number) => string} */
+exports.bar = (x) => numToStr(x);

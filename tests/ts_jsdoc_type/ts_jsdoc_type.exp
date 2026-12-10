@@ -1,0 +1,1204 @@
+Error --------------------------------------------------------------------------------------------- cjs_consumer.js:6:22
+
+Cannot assign `cjs.foo` to `foo2` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   cjs_consumer.js:6:22
+   6| const foo2: number = cjs.foo; // ERROR
+                           ^^^^^^^
+
+References:
+   cjs_provider.js:6:21
+   6| /** @type {number | string} */
+                          ^^^^^^ [1]
+   cjs_consumer.js:6:13
+   6| const foo2: number = cjs.foo; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_consumer.js:9:9
+
+Cannot call `cjs.bar` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   cjs_consumer.js:9:9
+   9| cjs.bar('bad'); // ERROR
+              ^^^^^ [1]
+
+References:
+   cjs_provider.js:9:16
+   9| /** @type {(x: number) => string} */
+                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:33:18
+
+Cannot assign `false` to `this.value` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   classes_and_objects.js:33:18
+   33|     this.value = false; // ERROR
+                        ^^^^^ [1]
+
+References:
+   classes_and_objects.js:9:14
+    9|   /** @type {number | string} */
+                    ^^^^^^ [2]
+   classes_and_objects.js:9:23
+    9|   /** @type {number | string} */
+                             ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:34:20
+
+Cannot assign `false` to `this.#secret` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   classes_and_objects.js:34:20
+   34|     this.#secret = false; // ERROR
+                          ^^^^^ [1]
+
+References:
+   classes_and_objects.js:18:14
+   18|   /** @type {number | string} */
+                    ^^^^^^ [2]
+   classes_and_objects.js:18:23
+   18|   /** @type {number | string} */
+                             ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:50:25
+
+Cannot assign `v` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   classes_and_objects.js:50:25
+   50|     const bad: string = v; // ERROR
+                               ^
+
+References:
+   classes_and_objects.js:47:14
+   47|   /** @type {number} */
+                    ^^^^^^ [1]
+   classes_and_objects.js:50:16
+   50|     const bad: string = v; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:62:12
+
+Cannot call `box.format` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   classes_and_objects.js:62:12
+   62| box.format('bad'); // ERROR
+                  ^^^^^ [1]
+
+References:
+   classes_and_objects.js:37:18
+   37|   /** @type {(x: number) => string} */
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:65:13
+
+Cannot assign `'bad'` to `box.count` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   classes_and_objects.js:65:13
+   65| box.count = 'bad'; // ERROR
+                   ^^^^^ [1]
+
+References:
+   classes_and_objects.js:47:14
+   47|   /** @type {number} */
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:68:23
+
+Cannot assign `box.explicit` to `beBad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   classes_and_objects.js:68:23
+   68| const beBad: string = box.explicit; // ERROR
+                             ^^^^^^^^^^^^
+
+References:
+   classes_and_objects.js:26:13
+   26|   explicit: number = 1;
+                   ^^^^^^ [1]
+   classes_and_objects.js:68:14
+   68| const beBad: string = box.explicit; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:77:12
+
+Cannot cast `'oops'` to `number` because `"oops"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   classes_and_objects.js:77:12
+   77|   badInit: 'oops', // ERROR
+                  ^^^^^^ [1]
+
+References:
+   classes_and_objects.js:76:14
+   76|   /** @type {number} */
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:93:25
+
+Cannot assign `v` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   classes_and_objects.js:93:25
+   93|     const bad: number = v; // ERROR
+                               ^
+
+References:
+   classes_and_objects.js:90:14
+   90|   /** @type {string} */
+                    ^^^^^^ [1]
+   classes_and_objects.js:93:16
+   93|     const bad: number = v; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:100:9
+
+Cannot assign `false` to `obj.a` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   classes_and_objects.js:100:9
+   100| obj.a = false; // ERROR
+                ^^^^^ [1]
+
+References:
+   classes_and_objects.js:74:14
+    74|   /** @type {number | string} */
+                     ^^^^^^ [2]
+   classes_and_objects.js:74:23
+    74|   /** @type {number | string} */
+                              ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:102:7
+
+Cannot call `obj.m` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   classes_and_objects.js:102:7
+   102| obj.m('bad'); // ERROR
+              ^^^^^ [1]
+
+References:
+   classes_and_objects.js:78:18
+    78|   /** @type {(x: number) => string} */
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------ classes_and_objects.js:104:17
+
+Cannot call `obj.aliasMethod` with `'bad'` bound to `n` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   classes_and_objects.js:104:17
+   104| obj.aliasMethod('bad'); // ERROR
+                        ^^^^^ [1]
+
+References:
+   classes_and_objects.js:71:19
+    71| type Mapper = (n: number) => string;
+                          ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:107:9
+
+Cannot assign `1` to `obj.s` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   classes_and_objects.js:107:9
+   107| obj.s = 1; // ERROR
+                ^ [1]
+
+References:
+   classes_and_objects.js:90:14
+    90|   /** @type {string} */
+                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------ classes_and_objects.js:109:17
+
+Cannot assign `false` to `obj[COMP_KEY]` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   classes_and_objects.js:109:17
+   109| obj[COMP_KEY] = false; // ERROR
+                        ^^^^^ [1]
+
+References:
+   classes_and_objects.js:95:14
+    95|   /** @type {number | string} */
+                     ^^^^^^ [2]
+   classes_and_objects.js:95:23
+    95|   /** @type {number | string} */
+                              ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- classes_and_objects.js:116:9
+
+Cannot assign `false` to `bag.x` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   classes_and_objects.js:116:9
+   116| bag.x = false; // ERROR
+                ^^^^^ [1]
+
+References:
+   classes_and_objects.js:112:18
+   112| const bag: { x?: number | string } = {};
+                         ^^^^^^ [2]
+   classes_and_objects.js:112:27
+   112| const bag: { x?: number | string } = {};
+                                  ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- edge_cases.js:9:10
+
+Cannot return `true` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type-guard]
+
+The type of `x` [3] at the return expression `true` [4] needs to be compatible with the guard type `string` [2]. See 1.
+in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+
+   edge_cases.js:9:10
+   9|   return true; // ERROR: type-guard-consistency
+               ^^^^ [4]
+
+References:
+   edge_cases.js:7:16
+   7| /** @type {(x: unknown) => x is string} */
+                     ^^^^^^^ [1]
+   edge_cases.js:7:33
+   7| /** @type {(x: unknown) => x is string} */
+                                      ^^^^^^ [2]
+   edge_cases.js:8:20
+   8| function fakeIsStr(x) {
+                         ^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- edge_cases.js:34:3
+
+Cannot define method `m` [1] on `ClassWithThis` because inexact `ClassWithThis` [2] is incompatible with exact
+`{y: string}` [3]. [incompatible-exact]
+
+   edge_cases.js:34:3
+   34|   m() {
+         ^ [1]
+
+References:
+   edge_cases.js:31:7
+   31| class ClassWithThis {
+             ^^^^^^^^^^^^^ [2]
+   edge_cases.js:33:21
+   33|   /** @type {(this: { y: string }) => string} */
+                           ^^^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:35:26
+
+Cannot assign `this.x` to `leak` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   edge_cases.js:35:26
+   35|     const leak: number = this.x; // ERROR: property `x` missing in `{ y: string }`
+                                ^^^^^^ [1]
+
+References:
+   edge_cases.js:35:17
+   35|     const leak: number = this.x; // ERROR: property `x` missing in `{ y: string }`
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:35:31
+
+Cannot get `this.x` because property `x` is missing in `{y: string}` [1]. [prop-missing]
+
+   edge_cases.js:35:31
+   35|     const leak: number = this.x; // ERROR: property `x` missing in `{ y: string }`
+                                     ^
+
+References:
+   edge_cases.js:33:21
+   33|   /** @type {(this: { y: string }) => string} */
+                           ^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:46:23
+
+Cannot assign `sameName(...)` to `snBad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   edge_cases.js:46:23
+   46| const snBad: string = sameName(1); // ERROR
+                             ^^^^^^^^^^^
+
+References:
+   edge_cases.js:46:32
+   46| const snBad: string = sameName(1); // ERROR
+                                      ^ [1]
+   edge_cases.js:46:14
+   46| const snBad: string = sameName(1); // ERROR
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:58:23
+
+Cannot assign `genericObj.id(...)` to `goBad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   edge_cases.js:58:23
+   58| const goBad: string = genericObj.id(1); // ERROR
+                             ^^^^^^^^^^^^^^^^
+
+References:
+   edge_cases.js:58:37
+   58| const goBad: string = genericObj.id(1); // ERROR
+                                           ^ [1]
+   edge_cases.js:58:14
+   58| const goBad: string = genericObj.id(1); // ERROR
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:88:13
+
+Cannot call `sumOptional` with `'bad'` bound to `a` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   edge_cases.js:88:13
+   88| sumOptional('bad'); // ERROR
+                   ^^^^^ [1]
+
+References:
+   edge_cases.js:82:28
+   82| /** @type {(...args: Array<number>) => number} */
+                                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:99:17
+
+A loop binding whose type is `unique symbol` takes a different value on each iteration, so it cannot name one symbol.
+Use `symbol` instead, or `typeof` a binding declared with `unique symbol`. [unsupported-syntax]
+
+   99| for (/** @type {unique symbol} */ const s of syms) { // ERROR: unique symbol loop binding
+                       ^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- edge_cases.js:99:46
+
+Cannot assign `symbol` to `s` because `symbol` [1] is incompatible with unique symbol [2]. [incompatible-type]
+
+   edge_cases.js:99:46
+   99| for (/** @type {unique symbol} */ const s of syms) { // ERROR: unique symbol loop binding
+                                                    ^^^^
+
+References:
+   edge_cases.js:98:27
+   98| declare const syms: Array<symbol>;
+                                 ^^^^^^ [1]
+   edge_cases.js:99:17
+   99| for (/** @type {unique symbol} */ const s of syms) { // ERROR: unique symbol loop binding
+                       ^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- edge_cases.js:106:23
+
+Cannot assign `firstAssign.firstLineUser.name` to `faBad` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   edge_cases.js:106:23
+   106| const faBad: number = firstAssign.firstLineUser.name; // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   types.js:3:28
+     3| export type User = { name: string, age: number };
+                                   ^^^^^^ [1]
+   edge_cases.js:106:14
+   106| const faBad: number = firstAssign.firstLineUser.name; // ERROR
+                     ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- edge_cases.js:111:10
+
+Cannot return `true` because `unknown` [1] is incompatible with `string` [2]. [incompatible-type-guard]
+
+The type of `x` [3] at the return expression `true` [4] needs to be compatible with the guard type `string` [2]. See 1.
+in https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions.
+
+   edge_cases.js:111:10
+   111|   return true; // ERROR: incompatible-type-guard
+                 ^^^^ [4]
+
+References:
+   edge_cases.js:109:16
+   109| /** @type {(x: unknown, y?: number) => x is string} */
+                       ^^^^^^^ [1]
+   edge_cases.js:109:45
+   109| /** @type {(x: unknown, y?: number) => x is string} */
+                                                    ^^^^^^ [2]
+   edge_cases.js:110:27
+   110| function guardWithDefault(x, y = (() => 1)()) {
+                                  ^ [3]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:11:20
+
+Cannot assign `exportedVar` to `v2` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   esm_consumer.js:11:20
+   11| const v2: number = exportedVar; // ERROR
+                          ^^^^^^^^^^^
+
+References:
+   esm_provider.js:6:21
+    6| /** @type {number | string} */
+                           ^^^^^^ [1]
+   esm_consumer.js:11:11
+   11| const v2: number = exportedVar; // ERROR
+                 ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:14:12
+
+Cannot call `exportedFn` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   esm_consumer.js:14:12
+   14| exportedFn('bad'); // ERROR
+                  ^^^^^ [1]
+
+References:
+   esm_provider.js:9:16
+    9| /** @type {(x: number) => string} */
+                      ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:17:17
+
+Cannot call `exportedAliasFn` with `'bad'` bound to `a` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   esm_consumer.js:17:17
+   17| exportedAliasFn('bad', 2); // ERROR
+                       ^^^^^ [1]
+
+References:
+   esm_provider.js:14:15
+   14| type Op = (a: number, b: number) => number;
+                     ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:21:21
+
+Cannot assign `inst.field` to `cf2` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   esm_consumer.js:21:21
+   21| const cf2: number = inst.field; // ERROR
+                           ^^^^^^^^^^
+
+References:
+   esm_provider.js:22:23
+   22|   /** @type {number | string} */
+                             ^^^^^^ [1]
+   esm_consumer.js:21:12
+   21| const cf2: number = inst.field; // ERROR
+                  ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:23:13
+
+Cannot call `inst.method` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   esm_consumer.js:23:13
+   23| inst.method('bad'); // ERROR
+                   ^^^^^ [1]
+
+References:
+   esm_provider.js:25:18
+   25|   /** @type {(x: number) => boolean} */
+                        ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- esm_consumer.js:26:20
+
+Cannot assign `def.value` to `d2` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   esm_consumer.js:26:20
+   26| const d2: number = def.value; // ERROR
+                          ^^^^^^^^^
+
+References:
+   esm_provider.js:31:43
+   31| /** @type {{ ok: boolean, value: number | string }} */
+                                                 ^^^^^^ [1]
+   esm_consumer.js:26:11
+   26| const d2: number = def.value; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ functions.js:16:7
+
+Cannot call `check` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   functions.js:16:7
+   16| check('bad'); // ERROR
+             ^^^^^ [1]
+
+References:
+   functions.js:8:16
+    8| /** @type {(x: number, y?: string) => boolean} */
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:17:10
+
+Cannot call `check` with `2` bound to `y` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:17:10
+   17| check(1, 2); // ERROR
+                ^ [1]
+
+References:
+   functions.js:8:28
+    8| /** @type {(x: number, y?: string) => boolean} */
+                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:22:10
+
+Cannot return `x` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:22:10
+   22|   return x; // ERROR
+                ^
+
+References:
+   functions.js:20:16
+   20| /** @type {(x: number) => string} */
+                      ^^^^^^ [1]
+   functions.js:20:27
+   20| /** @type {(x: number) => string} */
+                                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:33:23
+
+Cannot assign `identity(...)` to `idBad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:33:23
+   33| const idBad: string = identity(1); // ERROR
+                             ^^^^^^^^^^^
+
+References:
+   functions.js:33:32
+   33| const idBad: string = identity(1); // ERROR
+                                      ^ [1]
+   functions.js:33:14
+   33| const idBad: string = identity(1); // ERROR
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ functions.js:43:1
+
+Cannot call `badHolder.inc` because in property `count`: `string` [1] is not exactly the same as `number` [2].
+[incompatible-type]
+
+The above-mentioned two types must be the same because property `count` is invariantly typed. To fix the error,
+- Either annotate object literal [3] with `{count: number, ...}` [4]
+- Or make property `count` in `{count: number, ...}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   functions.js:43:1
+   43| badHolder.inc(2); // ERROR
+       ^^^^^^^^^
+
+References:
+   functions.js:42:28
+   42| const badHolder = { count: 'bad', inc };
+                                  ^^^^^ [1]
+   functions.js:36:28
+   36| /** @type {(this: { count: number, ... }, delta: number) => number} */
+                                  ^^^^^^ [2]
+   functions.js:42:19
+   42| const badHolder = { count: 'bad', inc };
+                         ^^^^^^^^^^^^^^^^^^^^^ [3]
+   functions.js:36:19
+   36| /** @type {(this: { count: number, ... }, delta: number) => number} */
+                         ^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ functions.js:64:7
+
+Cannot call `toStr` with `'bad'` bound to `n` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   functions.js:64:7
+   64| toStr('bad'); // ERROR
+             ^^^^^ [1]
+
+References:
+   functions.js:57:24
+   57| type Transformer = (n: number) => string;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ functions.js:67:1
+
+Cannot cast function to `Transformer` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   functions.js:67:1
+   67| function badAliasFn(n) {
+       ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   functions.js:57:24
+   57| type Transformer = (n: number) => string;
+                              ^^^^^^ [1]
+   functions.js:57:35
+   57| type Transformer = (n: number) => string;
+                                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:76:10
+
+Cannot call `perParam` with `'bad'` bound to `a` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   functions.js:76:10
+   76| perParam('bad', 'ok'); // ERROR
+                ^^^^^ [1]
+
+References:
+   functions.js:72:30
+   72| function perParam(/** @type {number} */ a, /** @type {string} */ b) {
+                                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:80:23
+
+Cannot assign `k` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:80:23
+   80|   const bad: string = k; // ERROR
+                             ^
+
+References:
+   functions.js:78:44
+   78| function destructuredParam(/** @type {{ k: number }} */ { k }) {
+                                                  ^^^^^^ [1]
+   functions.js:80:14
+   80|   const bad: string = k; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:83:24
+
+Cannot call `destructuredParam` with object literal bound to the first parameter because in property `k`: `"bad"` [1] is
+incompatible with `number` [2]. [incompatible-type]
+
+   functions.js:83:24
+   83| destructuredParam({ k: 'bad' }); // ERROR
+                              ^^^^^ [1]
+
+References:
+   functions.js:78:44
+   78| function destructuredParam(/** @type {{ k: number }} */ { k }) {
+                                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:89:15
+
+Cannot call `restAnnotated` because in array element: `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   functions.js:89:15
+   89| restAnnotated('bad'); // ERROR
+                     ^^^^^ [1]
+
+References:
+   functions.js:85:41
+   85| function restAnnotated(/** @type {Array<number>} */ ...xs) {
+                                               ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:97:24
+
+Cannot assign `rest[0]` to `badB` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   functions.js:97:24
+   97|   const badB: number = rest[0]; // ERROR
+                              ^^^^^^^
+
+References:
+   functions.js:92:27
+   92| /** @type {(a: number, b: string, ...c: Array<boolean>) => void} */
+                                 ^^^^^^ [1]
+   functions.js:97:15
+   97|   const badB: number = rest[0]; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- functions.js:100:13
+
+Cannot call `tailRest` because in index `0`: `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:100:13
+   100| tailRest(1, 2); // ERROR
+                    ^ [1]
+
+References:
+   functions.js:92:27
+    92| /** @type {(a: number, b: string, ...c: Array<boolean>) => void} */
+                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:109:8
+
+Cannot call `sumTwo` with `'bad'` bound to `a` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   functions.js:109:8
+   109| sumTwo('bad', 2); // ERROR
+               ^^^^^ [1]
+
+References:
+   functions.js:103:28
+   103| /** @type {(...args: Array<number>) => number} */
+                                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- functions.js:117:18
+
+Cannot call `ignoresSecond` with `2` bound to `b` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   functions.js:117:18
+   117| ignoresSecond(1, 2); // ERROR
+                         ^ [1]
+
+References:
+   functions.js:112:27
+   112| /** @type {(a: number, b: string) => number} */
+                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:118:1
+
+Cannot call `ignoresSecond` because `(a: number, b: string) => number` [1] requires another argument.
+[incompatible-type]
+
+   functions.js:118:1
+   118| ignoresSecond(1); // ERROR
+        ^^^^^^^^^^^^^
+
+References:
+   functions.js:113:1
+   113| function ignoresSecond(a) {
+        ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- functions.js:126:19
+
+Cannot call `explicitParamWins` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   functions.js:126:19
+   126| explicitParamWins('bad'); // ERROR
+                          ^^^^^ [1]
+
+References:
+   functions.js:122:31
+   122| function explicitParamWins(x: number): number {
+                                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- functions.js:132:9
+
+Cannot call `arrowFn` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   functions.js:132:9
+   132| arrowFn('bad'); // ERROR
+                ^^^^^ [1]
+
+References:
+   functions.js:129:16
+   129| /** @type {(x: number) => string} */
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- functions.js:139:18
+
+Cannot assign `false` to `withStatic.tag` because: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `number` [2].
+ - Or `boolean` [1] is incompatible with `string` [3].
+
+   functions.js:139:18
+   139| withStatic.tag = false; // ERROR
+                         ^^^^^ [1]
+
+References:
+   functions.js:136:12
+   136| /** @type {number | string} */
+                   ^^^^^^ [2]
+   functions.js:136:21
+   136| /** @type {number | string} */
+                            ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------- no_pragma_first_line.js:7:13
+
+Cannot assign `false` to `firstLine` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   no_pragma_first_line.js:7:13
+   7| firstLine = false; // ERROR
+                  ^^^^^ [1]
+
+References:
+   no_pragma_first_line.js:3:11
+   3|  * @type {number | string}
+                ^^^^^^ [2]
+   no_pragma_first_line.js:3:20
+   3|  * @type {number | string}
+                         ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- ts_ignored.ts:16:21
+
+Cannot assign `x` to `bad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   ts_ignored.ts:16:21
+   16| const bad: string = x; // ERROR
+                           ^
+
+References:
+   ts_ignored.ts:14:11
+   14| const x = 1;
+                 ^ [1]
+   ts_ignored.ts:16:12
+   16| const bad: string = x; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ variables.js:8:11
+
+Cannot assign `true` to `widened` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   variables.js:8:11
+   8| widened = true; // ERROR
+                ^^^^ [1]
+
+References:
+   variables.js:5:12
+   5| /** @type {number | string} */
+                 ^^^^^^ [2]
+   variables.js:5:21
+   5| /** @type {number | string} */
+                          ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:11:18
+
+Cannot assign `123` to `badConst` because `123` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:11:18
+   11| const badConst = 123; // ERROR
+                        ^^^ [1]
+
+References:
+   variables.js:10:12
+   10| /** @type {string} */
+                  ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ variables.js:17:8
+
+Cannot assign `1` to `flag` because `1` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   variables.js:17:8
+   17| flag = 1; // ERROR
+              ^ [1]
+
+References:
+   variables.js:14:12
+   14| /** @type {boolean} */
+                  ^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:23:20
+
+Cannot assign `explicitWins` to `s1` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:23:20
+   23| const s1: string = explicitWins; // ERROR
+                          ^^^^^^^^^^^^
+
+References:
+   variables.js:21:21
+   21| const explicitWins: number = 42;
+                           ^^^^^^ [1]
+   variables.js:23:11
+   23| const s1: string = explicitWins; // ERROR
+                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ variables.js:27:5
+
+Cannot assign `'bad'` to `a` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   variables.js:27:5
+   27| a = 'bad'; // ERROR
+           ^^^^^ [1]
+
+References:
+   variables.js:26:16
+   26| let /** @type {number} */ a = 1, /** @type {string} */ b = 'hi';
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ variables.js:28:5
+
+Cannot assign `2` to `b` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:28:5
+   28| b = 2; // ERROR
+           ^ [1]
+
+References:
+   variables.js:26:45
+   26| let /** @type {number} */ a = 1, /** @type {string} */ b = 'hi';
+                                                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:34:16
+
+Cannot assign `'bad'` to `emptyNums[0]` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   variables.js:34:16
+   34| emptyNums[0] = 'bad'; // ERROR
+                      ^^^^^ [1]
+
+References:
+   variables.js:31:18
+   31| /** @type {Array<number>} */
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:41:22
+
+Cannot assign `x` to `badX` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:41:22
+   41| const badX: string = x; // ERROR
+                            ^
+
+References:
+   variables.js:37:17
+   37| /** @type {{ x: number, y: string }} */
+                       ^^^^^^ [1]
+   variables.js:41:13
+   41| const badX: string = x; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:46:23
+
+Cannot assign `t1` to `badT1` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   variables.js:46:23
+   46| const badT1: number = t1; // ERROR
+                             ^^
+
+References:
+   variables.js:43:21
+   43| /** @type {[number, string]} */
+                           ^^^^^^ [1]
+   variables.js:46:14
+   46| const badT1: number = t1; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:52:10
+
+Cannot assign `true` to `item` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   variables.js:52:10
+   52|   item = true; // ERROR
+                ^^^^ [1]
+
+References:
+   variables.js:50:17
+   50| for (/** @type {number | string} */ let item of nums) {
+                       ^^^^^^ [2]
+   variables.js:50:26
+   50| for (/** @type {number | string} */ let item of nums) {
+                                ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ variables.js:58:7
+
+Cannot assign `false` to `k` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `string` [2].
+ - Or `false` [1] is incompatible with `number` [3].
+
+   variables.js:58:7
+   58|   k = false; // ERROR
+             ^^^^^ [1]
+
+References:
+   variables.js:56:17
+   56| for (/** @type {string | number} */ let k in dict) {
+                       ^^^^^^ [2]
+   variables.js:56:26
+   56| for (/** @type {string | number} */ let k in dict) {
+                                ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:65:18
+
+Cannot assign `undefined` to `prefixNullable` because: [incompatible-type]
+ - Either `undefined` [1] is incompatible with `null` [2].
+ - Or `undefined` [1] is incompatible with `number` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   variables.js:65:18
+   65| prefixNullable = undefined; // ERROR
+                        ^^^^^^^^^ [1]
+
+References:
+   variables.js:62:12
+   62| /** @type {?number} */
+                  ^ [2]
+   variables.js:62:13
+   62| /** @type {?number} */
+                   ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:66:18
+
+Cannot assign `'bad'` to `prefixNullable` because: [incompatible-type]
+ - Either `"bad"` [1] is incompatible with `number` [2].
+ - Or `"bad"` [1] is incompatible with `null` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   variables.js:66:18
+   66| prefixNullable = 'bad'; // ERROR
+                        ^^^^^ [1]
+
+References:
+   variables.js:62:13
+   62| /** @type {?number} */
+                   ^^^^^^ [2]
+   variables.js:62:12
+   62| /** @type {?number} */
+                  ^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:71:19
+
+Cannot assign `1` to `postfixNullable` because: [incompatible-type]
+ - Either `1` [1] is incompatible with `string` [2].
+ - Or `1` [1] is incompatible with `null` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   variables.js:71:19
+   71| postfixNullable = 1; // ERROR
+                         ^ [1]
+
+References:
+   variables.js:68:12
+   68| /** @type {string?} */
+                  ^^^^^^ [2]
+   variables.js:68:18
+   68| /** @type {string?} */
+                        ^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:80:26
+
+Cannot assign `dotArr[0]` to `badFirst` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:80:26
+   80| const badFirst: string = dotArr[0]; // ERROR
+                                ^^^^^^^^^
+
+References:
+   variables.js:77:19
+   77| /** @type {Array.<number>} */
+                         ^^^^^^ [1]
+   variables.js:80:17
+   80| const badFirst: string = dotArr[0]; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:92:28
+
+Cannot assign `forwardRef` to `forwardBad` because `LaterType` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   variables.js:92:28
+   92| const forwardBad: number = forwardRef; // ERROR
+                                  ^^^^^^^^^^
+
+References:
+   variables.js:88:12
+   88| /** @type {LaterType} */
+                  ^^^^^^^^^ [1]
+   variables.js:92:19
+   92| const forwardBad: number = forwardRef; // ERROR
+                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- variables.js:98:24
+
+Cannot assign `user.age` to `badAge` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:98:24
+   98| const badAge: string = user.age; // ERROR
+                              ^^^^^^^^
+
+References:
+   types.js:3:41
+    3| export type User = { name: string, age: number };
+                                               ^^^^^^ [1]
+   variables.js:98:15
+   98| const badAge: string = user.age; // ERROR
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- variables.js:102:24
+
+Cannot assign `ver` to `badVer` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   variables.js:102:24
+   102| const badVer: string = ver; // ERROR
+                               ^^^
+
+References:
+   variables.js:100:12
+   100| /** @type {typeof import('./types').version} */
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   variables.js:102:15
+   102| const badVer: string = ver; // ERROR
+                      ^^^^^^ [2]
+
+
+
+Found 72 errors
