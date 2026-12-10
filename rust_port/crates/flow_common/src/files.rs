@@ -135,6 +135,7 @@ pub fn canonicalize_path(path: &str) -> Cow<'_, str> {
 pub enum LibDir {
     Prelude(PathBuf),
     Flowlib(PathBuf),
+    FlowlibWithoutReact(PathBuf),
     FlowlibWithLibDomDts(PathBuf),
     Tslib(PathBuf),
 }
@@ -752,6 +753,7 @@ pub fn is_in_flowlib(options: &FileOptions, path: &str) -> bool {
             let root_path = match libdir {
                 LibDir::Prelude(path)
                 | LibDir::Flowlib(path)
+                | LibDir::FlowlibWithoutReact(path)
                 | LibDir::FlowlibWithLibDomDts(path)
                 | LibDir::Tslib(path) => path,
             };
@@ -797,6 +799,7 @@ pub fn ordered_and_unordered_lib_paths(options: &FileOptions) -> Vec<String> {
                 let root_path = match libdir {
                     LibDir::Prelude(path)
                     | LibDir::Flowlib(path)
+                    | LibDir::FlowlibWithoutReact(path)
                     | LibDir::FlowlibWithLibDomDts(path)
                     | LibDir::Tslib(path) => path,
                 };
@@ -1173,6 +1176,7 @@ pub fn make_next_files(
                 .map(|libdir| match libdir {
                     LibDir::Prelude(path)
                     | LibDir::Flowlib(path)
+                    | LibDir::FlowlibWithoutReact(path)
                     | LibDir::FlowlibWithLibDomDts(path)
                     | LibDir::Tslib(path) => path.clone(),
                 })

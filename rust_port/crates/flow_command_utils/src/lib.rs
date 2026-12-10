@@ -487,6 +487,7 @@ fn add_include_pattern(matcher: &mut PathMatcher, root: &Path, include: &Flowcon
 fn flowlib_builtin_lib(builtin_lib: ConfigBuiltinLib) -> flow_flowlib::BuiltinLib {
     match builtin_lib {
         ConfigBuiltinLib::Flowlib => flow_flowlib::BuiltinLib::Flowlib,
+        ConfigBuiltinLib::FlowlibWithoutReact => flow_flowlib::BuiltinLib::FlowlibWithoutReact,
         ConfigBuiltinLib::FlowlibWithLibDomDts => flow_flowlib::BuiltinLib::FlowlibWithLibDomDts,
         ConfigBuiltinLib::Prelude => flow_flowlib::BuiltinLib::Prelude,
         ConfigBuiltinLib::Tslib => flow_flowlib::BuiltinLib::Tslib,
@@ -515,6 +516,9 @@ pub fn file_options(
     let default_lib_dir = Some(match flowlib_dir {
         flow_flowlib::LibDir::Prelude(path) => flow_common::files::LibDir::Prelude(path),
         flow_flowlib::LibDir::Flowlib(path) => flow_common::files::LibDir::Flowlib(path),
+        flow_flowlib::LibDir::FlowlibWithoutReact(path) => {
+            flow_common::files::LibDir::FlowlibWithoutReact(path)
+        }
         flow_flowlib::LibDir::FlowlibWithLibDomDts(path) => {
             flow_common::files::LibDir::FlowlibWithLibDomDts(path)
         }
@@ -821,6 +825,7 @@ pub struct BaseFlags {
 fn config_builtin_lib_of_arg(value: &str) -> Option<ConfigBuiltinLib> {
     match value {
         "core-only" => Some(ConfigBuiltinLib::Flowlib),
+        "experimental.core-only-no-react" => Some(ConfigBuiltinLib::FlowlibWithoutReact),
         "default" => Some(ConfigBuiltinLib::FlowlibWithLibDomDts),
         "prelude" => Some(ConfigBuiltinLib::Prelude),
         "experimental.tslib" => Some(ConfigBuiltinLib::Tslib),
@@ -831,6 +836,7 @@ fn config_builtin_lib_of_arg(value: &str) -> Option<ConfigBuiltinLib> {
 pub fn builtin_lib_arg(builtin_lib: ConfigBuiltinLib) -> &'static str {
     match builtin_lib {
         ConfigBuiltinLib::Flowlib => "core-only",
+        ConfigBuiltinLib::FlowlibWithoutReact => "experimental.core-only-no-react",
         ConfigBuiltinLib::FlowlibWithLibDomDts => "default",
         ConfigBuiltinLib::Prelude => "prelude",
         ConfigBuiltinLib::Tslib => "experimental.tslib",
@@ -2260,5 +2266,13 @@ mod tests {
             "default"
         );
         assert_eq!(builtin_lib_arg(ConfigBuiltinLib::Flowlib), "core-only");
+        assert_eq!(
+            config_builtin_lib_of_arg("experimental.core-only-no-react"),
+            Some(ConfigBuiltinLib::FlowlibWithoutReact)
+        );
+        assert_eq!(
+            builtin_lib_arg(ConfigBuiltinLib::FlowlibWithoutReact),
+            "experimental.core-only-no-react"
+        );
     }
 }

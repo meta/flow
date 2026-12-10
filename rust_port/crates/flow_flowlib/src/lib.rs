@@ -19,6 +19,7 @@ mod tslib_contents;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuiltinLib {
     Flowlib,
+    FlowlibWithoutReact,
     FlowlibWithLibDomDts,
     Prelude,
     Tslib,
@@ -27,6 +28,7 @@ pub enum BuiltinLib {
 fn hash(lib: BuiltinLib) -> String {
     match lib {
         BuiltinLib::Flowlib => flowlib_contents::HASH.to_string(),
+        BuiltinLib::FlowlibWithoutReact => flowlib_contents::HASH_WITHOUT_REACT.to_string(),
         BuiltinLib::FlowlibWithLibDomDts => flowlib_with_lib_dom_d_ts_contents::HASH.to_string(),
         BuiltinLib::Prelude => prelude_contents::HASH.to_string(),
         BuiltinLib::Tslib => tslib_contents::HASH.to_string(),
@@ -36,6 +38,7 @@ fn hash(lib: BuiltinLib) -> String {
 fn contents(lib: BuiltinLib) -> &'static [(&'static str, &'static str)] {
     match lib {
         BuiltinLib::Flowlib => flowlib_contents::CONTENTS.as_slice(),
+        BuiltinLib::FlowlibWithoutReact => flowlib_contents::CONTENTS_WITHOUT_REACT.as_slice(),
         BuiltinLib::FlowlibWithLibDomDts => flowlib_with_lib_dom_d_ts_contents::CONTENTS.as_slice(),
         BuiltinLib::Prelude => prelude_contents::CONTENTS,
         BuiltinLib::Tslib => tslib_contents::CONTENTS,
@@ -49,6 +52,7 @@ pub fn contents_list(lib: BuiltinLib) -> Vec<(&'static str, &'static str)> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LibDir {
     Flowlib(PathBuf),
+    FlowlibWithoutReact(PathBuf),
     FlowlibWithLibDomDts(PathBuf),
     Prelude(PathBuf),
     Tslib(PathBuf),
@@ -74,6 +78,7 @@ pub fn libdir(builtin_lib: BuiltinLib, parent_dir: &Path) -> LibDir {
     let path = parent_dir.join(&basename);
     match builtin_lib {
         BuiltinLib::Flowlib => LibDir::Flowlib(path),
+        BuiltinLib::FlowlibWithoutReact => LibDir::FlowlibWithoutReact(path),
         BuiltinLib::FlowlibWithLibDomDts => LibDir::FlowlibWithLibDomDts(path),
         BuiltinLib::Prelude => LibDir::Prelude(path),
         BuiltinLib::Tslib => LibDir::Tslib(path),
@@ -84,6 +89,7 @@ pub fn path_of_libdir(libdir: &LibDir) -> &Path {
     match libdir {
         LibDir::Prelude(path) => path,
         LibDir::Flowlib(path) => path,
+        LibDir::FlowlibWithoutReact(path) => path,
         LibDir::FlowlibWithLibDomDts(path) => path,
         LibDir::Tslib(path) => path,
     }
@@ -107,6 +113,7 @@ pub fn extract(libdir: &LibDir) {
     let (path, lib) = match libdir {
         LibDir::Prelude(path) => (path.as_path(), BuiltinLib::Prelude),
         LibDir::Flowlib(path) => (path.as_path(), BuiltinLib::Flowlib),
+        LibDir::FlowlibWithoutReact(path) => (path.as_path(), BuiltinLib::FlowlibWithoutReact),
         LibDir::FlowlibWithLibDomDts(path) => (path.as_path(), BuiltinLib::FlowlibWithLibDomDts),
         LibDir::Tslib(path) => (path.as_path(), BuiltinLib::Tslib),
     };
@@ -117,7 +124,7 @@ pub fn extract(libdir: &LibDir) {
 
 pub fn extract_if_missing(libdir: &LibDir) {
     let sentinel_name = match libdir {
-        LibDir::Flowlib(_) => "lib.es5.js",
+        LibDir::Flowlib(_) | LibDir::FlowlibWithoutReact(_) => "lib.es5.js",
         LibDir::FlowlibWithLibDomDts(_) => "lib.dom.d.ts",
         LibDir::Prelude(_) => "prelude.js",
         LibDir::Tslib(_) => "lib.d.ts",
@@ -133,6 +140,9 @@ fn libdir_from_files_libdir(files_libdir: &flow_common::files::LibDir) -> LibDir
     match files_libdir {
         flow_common::files::LibDir::Prelude(path) => LibDir::Prelude(path.clone()),
         flow_common::files::LibDir::Flowlib(path) => LibDir::Flowlib(path.clone()),
+        flow_common::files::LibDir::FlowlibWithoutReact(path) => {
+            LibDir::FlowlibWithoutReact(path.clone())
+        }
         flow_common::files::LibDir::FlowlibWithLibDomDts(path) => {
             LibDir::FlowlibWithLibDomDts(path.clone())
         }
@@ -170,6 +180,27 @@ pub fn extract_if_missing_or_exit(files_libdir_opt: Option<&flow_common::files::
 mod tests {
     use super::BuiltinLib;
     use super::contents;
+    use super::libdir;
+    use super::path_of_libdir;
+
+    #[test]
+    fn core_only_no_react_omits_only_react_and_uses_a_distinct_directory() {
+        let core = BuiltinLib::Flowlib;
+        let no_react = BuiltinLib::FlowlibWithoutReact;
+        let mut core_without_react = contents(core).to_vec();
+        let react_pos = core_without_react
+            .iter()
+            .position(|(name, _)| *name == "react.js")
+            .unwrap();
+        core_without_react.remove(react_pos);
+        assert_eq!(contents(no_react), core_without_react.as_slice());
+
+        let parent = std::path::Path::new("flow-temp");
+        assert_ne!(
+            path_of_libdir(&libdir(core, parent)),
+            path_of_libdir(&libdir(no_react, parent))
+        );
+    }
 
     #[test]
     fn dom_extra_to_be_removed_is_only_in_flowlib() {

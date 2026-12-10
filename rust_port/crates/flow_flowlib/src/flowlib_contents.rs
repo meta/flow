@@ -283,14 +283,26 @@ pub static CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     contents
 });
 
-pub static HASH: LazyLock<String> = LazyLock::new(|| {
+pub(super) static CONTENTS_WITHOUT_REACT: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
+    CONTENTS
+        .iter()
+        .copied()
+        .filter(|(name, _)| *name != "react.js")
+        .collect()
+});
+
+pub static HASH: LazyLock<String> = LazyLock::new(|| hash(&CONTENTS));
+pub(super) static HASH_WITHOUT_REACT: LazyLock<String> =
+    LazyLock::new(|| hash(&CONTENTS_WITHOUT_REACT));
+
+fn hash(entries: &[(&str, &str)]) -> String {
     let mut state = xx::State::new(0);
-    for (file, contents) in CONTENTS.iter() {
+    for (file, contents) in entries {
         state.update(file.as_bytes());
         state.update(contents.as_bytes());
     }
     format!("{:016x}", state.digest())
-});
+}
 
 /// Applies a unified diff to the text it was made from. Every hunk must match exactly at the lines
 /// it names, so a diff made against another version of the text fails instead of applying loosely.

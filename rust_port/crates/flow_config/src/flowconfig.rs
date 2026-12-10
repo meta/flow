@@ -135,6 +135,7 @@ pub mod opts {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum BuiltinLib {
         Flowlib,
+        FlowlibWithoutReact,
         FlowlibWithLibDomDts,
         Prelude,
         Tslib,
@@ -2596,6 +2597,10 @@ pub mod opts {
                     &[
                         ("default", BuiltinLib::FlowlibWithLibDomDts),
                         ("core-only", BuiltinLib::Flowlib),
+                        (
+                            "experimental.core-only-no-react",
+                            BuiltinLib::FlowlibWithoutReact,
+                        ),
                         ("prelude", BuiltinLib::Prelude),
                         ("experimental.tslib", BuiltinLib::Tslib),
                     ],

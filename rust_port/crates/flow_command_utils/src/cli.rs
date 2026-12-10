@@ -1009,6 +1009,8 @@ pub enum BuiltinLibArg {
     Default,
     #[value(name = "core-only")]
     CoreOnly,
+    #[value(name = "experimental.core-only-no-react", hide = true)]
+    CoreOnlyNoReact,
     #[value(name = "prelude")]
     Prelude,
     #[value(name = "experimental.tslib")]
@@ -1020,6 +1022,7 @@ impl BuiltinLibArg {
         match self {
             BuiltinLibArg::Default => "default",
             BuiltinLibArg::CoreOnly => "core-only",
+            BuiltinLibArg::CoreOnlyNoReact => "experimental.core-only-no-react",
             BuiltinLibArg::Prelude => "prelude",
             BuiltinLibArg::ExperimentalTslib => "experimental.tslib",
         }

@@ -1,0 +1,6 @@
+[libs]
+react.js
+
+[options]
+all=true
+builtin_lib=experimental.core-only-no-react

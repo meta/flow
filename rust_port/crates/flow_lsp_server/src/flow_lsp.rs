@@ -3301,7 +3301,8 @@ fn main_handle_unsafe(
                 flow_flowlib::LibDir::Prelude(path) => {
                     flow_parser::file_key::set_flowlib_root(&path.to_string_lossy());
                 }
-                flow_flowlib::LibDir::Flowlib(path) => {
+                flow_flowlib::LibDir::Flowlib(path)
+                | flow_flowlib::LibDir::FlowlibWithoutReact(path) => {
                     flow_parser::file_key::set_flowlib_root(&path.to_string_lossy());
                 }
                 flow_flowlib::LibDir::FlowlibWithLibDomDts(path) => {

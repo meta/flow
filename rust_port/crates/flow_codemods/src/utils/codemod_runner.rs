@@ -171,6 +171,9 @@ pub fn extract_flowlibs_or_exit(options: &Options) {
             let flowlib_libdir = match libdir {
                 LibDir::Prelude(path) => flow_flowlib::LibDir::Prelude(path),
                 LibDir::Flowlib(path) => flow_flowlib::LibDir::Flowlib(path),
+                LibDir::FlowlibWithoutReact(path) => {
+                    flow_flowlib::LibDir::FlowlibWithoutReact(path)
+                }
                 LibDir::FlowlibWithLibDomDts(path) => {
                     flow_flowlib::LibDir::FlowlibWithLibDomDts(path)
                 }
