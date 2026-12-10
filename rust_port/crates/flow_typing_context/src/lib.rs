@@ -218,7 +218,7 @@ pub struct FrozenMetadata {
     pub strip_root: bool,
     pub stylex_shorthand_prop: Option<String>,
     pub export_star_excludes_default: bool,
-    pub ts_augmentation_support: bool,
+    pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub ts_syntax: bool,
     pub tslib_syntax: bool,
     pub typescript_library_definition_support: bool,
@@ -279,7 +279,7 @@ impl Default for FrozenMetadata {
             strip_root: true,
             stylex_shorthand_prop: None,
             export_star_excludes_default: false,
-            ts_augmentation_support: false,
+            ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
             ts_syntax: false,
             tslib_syntax: false,
             typescript_library_definition_support: false,
@@ -1823,7 +1823,7 @@ impl<'a> Context<'a> {
         self.inner().metadata.frozen.package_boundary
     }
 
-    pub fn ts_augmentation_support(&self) -> bool {
+    pub fn ts_augmentation_support(&self) -> flow_common::options::TsAugmentationSupport {
         self.inner().metadata.frozen.ts_augmentation_support
     }
 

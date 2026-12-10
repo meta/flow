@@ -144,7 +144,7 @@ pub fn get_rename_edits(
         project_options: options.projects_options.dupe(),
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
-        ts_augmentation_support: options.ts_augmentation_support,
+        ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     };
     let workspace_edit = {
         get_dependents(transaction, old_file_key).map(|dependents| {

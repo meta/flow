@@ -285,12 +285,14 @@ fn parse_module<'arena: 'ast, 'ast>(
         strictness_kind,
     );
     let mut tbls = parse::Tables::new(arenas, strictness_kind);
-    let allow_augmentations = opts.ts_augmentation_support
+    let allow_augmentations = opts.ts_augmentation_support.global_enabled()
         && (opts.is_ts_file || opts.is_dts_file)
         && !opts.is_lib_file
         && flow_parser::dts_file_kind::is_external_module(ast);
     let mut parse_opts = opts.clone();
-    parse_opts.ts_augmentation_support = allow_augmentations;
+    if !allow_augmentations {
+        parse_opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::Off;
+    }
     let file_loc = tbls.push_loc(Loc { source, ..LOC_NONE });
     for stmt in ast.statements.iter() {
         parse::statement(&parse_opts, scope, &mut scopes, &mut tbls, stmt);

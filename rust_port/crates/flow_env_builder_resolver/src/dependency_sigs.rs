@@ -8,6 +8,7 @@
 use flow_aloc::ALoc;
 use flow_common::options::JsxMode;
 use flow_common::options::ReactRuntime;
+use flow_common::options::TsAugmentationSupport;
 use flow_parser::file_key::FileKey;
 use flow_typing_errors::error_message::ErrorMessage;
 
@@ -19,8 +20,8 @@ pub trait Context {
     fn enable_const_params(&self) -> bool;
     fn strict_property_initialization(&self) -> bool;
     fn stylex_shorthand_prop(&self) -> Option<&str>;
-    fn ts_augmentation_support(&self) -> bool {
-        false
+    fn ts_augmentation_support(&self) -> TsAugmentationSupport {
+        TsAugmentationSupport::Off
     }
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool));
     fn exhaustive_check(&self, loc: &ALoc) -> Option<(Vec<ALoc>, bool)>;

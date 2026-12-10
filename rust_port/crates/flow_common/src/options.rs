@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
@@ -105,6 +106,34 @@ pub struct LogSaving {
     pub threshold_time_ms: i64,
     pub limit: Option<u64>,
     pub rate: f64,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Dupe,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub enum TsAugmentationSupport {
+    #[default]
+    Off,
+    DeclareGlobalOnly,
+    All,
+}
+
+impl TsAugmentationSupport {
+    pub fn global_enabled(self) -> bool {
+        matches!(self, Self::DeclareGlobalOnly | Self::All)
+    }
+
+    pub fn module_enabled(self) -> bool {
+        matches!(self, Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -207,7 +236,7 @@ pub struct Options {
     pub stylex_shorthand_prop: Option<String>,
     pub temp_dir: FlowSmolStr,
     pub export_star_excludes_default: bool,
-    pub ts_augmentation_support: bool,
+    pub ts_augmentation_support: TsAugmentationSupport,
     pub ts_syntax: bool,
     pub tslib_syntax: bool,
     pub typescript_library_definition_support: bool,

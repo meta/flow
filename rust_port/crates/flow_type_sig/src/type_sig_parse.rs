@@ -15603,7 +15603,7 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             if let Some(global_target) = scope::declare_module_global_target(scopes, scope) {
                 let augmentation_scope = scope::push_declare_global(scopes, scope, global_target);
                 declare_global(opts, augmentation_scope, scopes, tbls, decl);
-            } else if opts.ts_augmentation_support
+            } else if opts.ts_augmentation_support.global_enabled()
                 && let Some(augmentation_scope) =
                     scope::get_or_push_global_augmentation(scopes, scope)
             {
@@ -16893,7 +16893,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
         S::DeclareModule { loc: _, inner } => {
             let ast::statement::DeclareModule { id, body, .. } = inner.as_ref();
             use ast::statement::declare_module::Id;
-            if opts.ts_augmentation_support
+            if opts.ts_augmentation_support.module_enabled()
                 && let Id::Literal((lit_loc, lit)) = id
                 && !flow_common::flow_import_specifier::has_multiple_wildcards(lit.value.as_str())
                 && let Some(aug_scope) = scope::get_or_push_module_augmentation(

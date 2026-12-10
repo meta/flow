@@ -247,7 +247,7 @@ pub fn parse_file_sig(
         project_options: options.projects_options.dupe(),
         relay_integration_module_prefix,
         is_lib_file: semantic_role.is_global_libdef(),
-        ts_augmentation_support: options.ts_augmentation_support,
+        ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     };
 
     FileSig::from_program(file, ast, &file_sig_opts)

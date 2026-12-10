@@ -314,7 +314,7 @@ mod tests {
                 is_ts_file: false,
                 is_dts_file: false,
                 tslib_syntax: true,
-                ts_augmentation_support: false,
+                ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
                 is_lib_file: true,
             };
             let (_, master_cx) = merge::merge_lib_files(&sig_opts, Arc::default(), &asts, &[]);

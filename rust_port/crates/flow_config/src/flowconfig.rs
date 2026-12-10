@@ -19,6 +19,7 @@ use flow_common::options::ReactRule;
 use flow_common::options::ReactRuntime;
 use flow_common::options::SavedStateFetcher;
 use flow_common::options::SupportedOs;
+use flow_common::options::TsAugmentationSupport;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::severity::Severity;
@@ -251,7 +252,7 @@ pub mod opts {
         pub strict_es6_import_export: bool,
         pub strict_property_initialization: bool,
         pub export_star_excludes_default: Option<bool>,
-        pub ts_augmentation_support: bool,
+        pub ts_augmentation_support: TsAugmentationSupport,
         pub ts_syntax: Option<bool>,
         pub tslib_syntax: Option<bool>,
         pub typescript_library_definition_support: bool,
@@ -406,7 +407,7 @@ pub mod opts {
             strict_es6_import_export: false,
             strict_property_initialization: false,
             export_star_excludes_default: None,
-            ts_augmentation_support: false,
+            ts_augmentation_support: TsAugmentationSupport::Off,
             ts_syntax: None,
             tslib_syntax: None,
             typescript_library_definition_support: false,
@@ -2276,7 +2277,15 @@ pub mod opts {
                 |values, config| parse_boolean(|_opts, _v| Ok(()), values, config),
             ),
             ("experimental.ts_augmentation_support", |values, config| {
-                parse_boolean(
+                enum_parser(
+                    &[
+                        ("off", TsAugmentationSupport::Off),
+                        (
+                            "declare-global-only",
+                            TsAugmentationSupport::DeclareGlobalOnly,
+                        ),
+                        ("all", TsAugmentationSupport::All),
+                    ],
                     |opts, v| {
                         opts.ts_augmentation_support = v;
                         Ok(())

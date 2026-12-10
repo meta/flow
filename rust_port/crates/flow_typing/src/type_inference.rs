@@ -687,7 +687,7 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.stylex_shorthand_prop()
     }
 
-    fn ts_augmentation_support(&self) -> bool {
+    fn ts_augmentation_support(&self) -> flow_common::options::TsAugmentationSupport {
         self.0.ts_augmentation_support()
     }
 

@@ -61,7 +61,7 @@ fn default_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         tslib_syntax: false,
-        ts_augmentation_support: false,
+        ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: false,
     }
 }
@@ -26036,7 +26036,7 @@ Module {
             Some(|opts: &mut TypeSigOptions| {
                 opts.is_ts_file = true;
                 opts.tslib_syntax = true;
-                opts.ts_augmentation_support = true;
+                opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::All;
             }),
         ))
     )

@@ -35,7 +35,7 @@ pub struct TypeSigOptions {
     // treated as computed rather than auto-numbered literals.
     pub is_dts_file: bool,
     pub tslib_syntax: bool,
-    pub ts_augmentation_support: bool,
+    pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub is_lib_file: bool,
 }
 
@@ -113,7 +113,7 @@ impl TypeSigOptions {
             is_ts_file: false,
             is_dts_file: false,
             tslib_syntax: true,
-            ts_augmentation_support: false,
+            ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
             is_lib_file: true,
         }
     }
