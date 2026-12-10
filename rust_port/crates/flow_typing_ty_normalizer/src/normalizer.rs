@@ -1159,20 +1159,6 @@ mod reason_utils {
         }
     }
 
-    pub fn opaque_type_alias_symbol<'cx>(
-        env: &mut Env<'_, 'cx>,
-        reason: &Reason,
-    ) -> Result<ALocSymbol, Error> {
-        match reason.desc(false) {
-            Some(ReasonDesc::RType(name)) => symbol_from_reason(env, reason, name.dupe()),
-            _ => Err(terr(
-                ErrorKind::BadTypeAlias,
-                Some("could not extract opaque name from reason"),
-                None,
-            )),
-        }
-    }
-
     pub fn instance_symbol<'cx>(
         env: &mut Env<'_, 'cx>,
         reason: &Reason,
@@ -1558,26 +1544,26 @@ mod type_converter {
                 DefTInner::EnumObjectT {
                     enum_value_t,
                     enum_info,
-                } if matches!(
-                    enum_info.deref().deref(),
-                    EnumInfoInner::AbstractEnum { .. }
-                ) =>
-                {
-                    builtin_application::<I>(
+                } => match enum_info.deref().deref() {
+                    EnumInfoInner::AbstractEnum { .. } => builtin_application::<I>(
                         env,
                         state,
                         reason,
                         "Enum",
                         std::slice::from_ref(enum_value_t),
-                    )
-                }
-                DefTInner::EnumObjectT { .. } => {
-                    let symbol = reason_utils::local_type_alias_symbol(env, reason)?;
-                    Ok(Arc::new(ty::Ty::TypeOf(Box::new((
-                        ty::BuiltinOrSymbol::TSymbol(symbol),
-                        None,
-                    )))))
-                }
+                    ),
+                    EnumInfoInner::ConcreteEnum(concrete) => {
+                        let symbol = symbol_from_loc(
+                            env,
+                            concrete.enum_id.0.dupe(),
+                            concrete.enum_name.dupe(),
+                        )?;
+                        Ok(Arc::new(ty::Ty::TypeOf(Box::new((
+                            ty::BuiltinOrSymbol::TSymbol(symbol),
+                            None,
+                        )))))
+                    }
+                },
                 DefTInner::EnumValueT(enum_info) => match enum_info.deref().deref() {
                     EnumInfoInner::AbstractEnum { representation_t } => builtin_application::<I>(
                         env,
@@ -2762,7 +2748,9 @@ mod type_converter {
                 TypeTKind::ImportTypeofKind
                 | TypeTKind::ImportClassKind
                 | TypeTKind::ImportEnumKind => reason_utils::imported_type_alias_symbol(env, r)?,
-                TypeTKind::OpaqueKind => reason_utils::opaque_type_alias_symbol(env, r)?,
+                TypeTKind::OpaqueKind => {
+                    return Err(terr(ErrorKind::BadTypeAlias, Some("OpaqueKind"), None));
+                }
                 TypeTKind::TypeParamKind => {
                     return Err(terr(ErrorKind::BadTypeAlias, Some("TypeParamKind"), None));
                 }
@@ -2864,6 +2852,30 @@ mod type_converter {
                                 type_app::<I>(env, state, *from_value, false, type_, targs)
                             } else {
                                 type_t_app::<I>(env, state, r, kind, tparams, targs)
+                            }
+                        }
+                        TypeInner::NominalT { nominal_type, .. }
+                            if matches!(kind, TypeTKind::OpaqueKind) =>
+                        {
+                            match &nominal_type.nominal_id {
+                                nominal::Id::UserDefinedOpaqueTypeId(
+                                    deref!(nominal::UserDefinedOpaqueTypeIdData(_, name)),
+                                ) => {
+                                    let symbol = symbol_from_reason(env, r, name.dupe())?;
+                                    mk_generic::<I>(
+                                        env,
+                                        state,
+                                        symbol,
+                                        ty::GenKind::TypeAliasKind,
+                                        tparams,
+                                        targs,
+                                    )
+                                }
+                                _ => Err(terr(
+                                    ErrorKind::BadTypeAlias,
+                                    Some("could not extract opaque name from nominal id"),
+                                    None,
+                                )),
                             }
                         }
                         _ => type_t_app::<I>(env, state, r, kind, tparams, targs),
@@ -4436,26 +4448,26 @@ pub mod element_converter {
             )),
             TypeTKind::ImportTypeofKind => import::<I>(env, state, reason, t, tparams),
             TypeTKind::OpaqueKind => opaque::<I>(env, state, t, tparams),
-            TypeTKind::TypeParamKind => {
-                let desc = reason.desc(true);
-                match desc {
-                    Some(flow_common::reason::VirtualReasonDesc::RType(name)) => {
-                        let loc = reason.def_loc().clone();
-                        Ok(ty::Elt::Type(Arc::new(ty::Ty::Bound(Box::new((
-                            loc,
-                            name.to_string(),
-                        ))))))
-                    }
-                    _ => {
-                        let msg = format!(
-                            "type param: {}",
-                            desc.map(flow_common::reason::string_of_desc)
-                                .unwrap_or_default()
-                        );
-                        Err(terr(ErrorKind::BadTypeAlias, Some(&msg), Some(t)))
-                    }
+            TypeTKind::TypeParamKind => match t.deref() {
+                TypeInner::GenericT(
+                    deref!(GenericTData {
+                        name,
+                        reason: gen_reason,
+                        ..
+                    }),
+                ) => {
+                    let loc = gen_reason.def_loc().clone();
+                    Ok(ty::Elt::Type(Arc::new(ty::Ty::Bound(Box::new((
+                        loc,
+                        name.string_of_subst_name().to_string(),
+                    ))))))
                 }
-            }
+                _ => Err(terr(
+                    ErrorKind::BadTypeAlias,
+                    Some("type param: expected GenericT"),
+                    Some(t),
+                )),
+            },
             TypeTKind::InstanceKind => {
                 Err(terr(ErrorKind::BadTypeAlias, Some("instance"), Some(t)))
             }
@@ -4586,35 +4598,27 @@ pub mod element_converter {
 
         fn enum_decl<'cx>(
             env: &mut Env<'_, 'cx>,
-            reason: &Reason,
-            enum_info_opt: Option<&std::rc::Rc<flow_typing_type::type_::EnumInfo>>,
+            concrete: &flow_typing_type::type_::EnumConcreteInfo,
+            expand_members: bool,
         ) -> Result<ALocElt, Error> {
-            let symbol = reason_utils::local_type_alias_symbol(env, reason)?;
+            let symbol =
+                symbol_from_loc(env, concrete.enum_id.0.dupe(), concrete.enum_name.dupe())?;
             let (members, has_unknown_members, truncated_members_count) =
-                if env.expand_enum_members() {
+                if expand_members && env.expand_enum_members() {
                     let max_enum_members = 50;
-                    match enum_info_opt {
-                        Some(enum_info) => match &***enum_info {
-                            EnumInfoInner::ConcreteEnum(concrete) => {
-                                let mut all_members: Vec<_> =
-                                    concrete.members.keys().cloned().collect();
-                                all_members.sort();
-                                let num_members = all_members.len();
-                                if num_members > max_enum_members {
-                                    let truncated_members_count = num_members - max_enum_members;
-                                    all_members.truncate(max_enum_members);
-                                    (
-                                        Some(all_members.into()),
-                                        concrete.has_unknown_members,
-                                        truncated_members_count as i64,
-                                    )
-                                } else {
-                                    (Some(all_members.into()), concrete.has_unknown_members, 0)
-                                }
-                            }
-                            _ => (None, false, 0),
-                        },
-                        None => (None, false, 0),
+                    let mut all_members: Vec<_> = concrete.members.keys().cloned().collect();
+                    all_members.sort();
+                    let num_members = all_members.len();
+                    if num_members > max_enum_members {
+                        let truncated_members_count = num_members - max_enum_members;
+                        all_members.truncate(max_enum_members);
+                        (
+                            Some(all_members.into()),
+                            concrete.has_unknown_members,
+                            truncated_members_count as i64,
+                        )
+                    } else {
+                        (Some(all_members.into()), concrete.has_unknown_members, 0)
                     }
                 } else {
                     (None, false, 0)
@@ -4941,12 +4945,10 @@ pub mod element_converter {
                         },
                         // Enums
                         DefTInner::EnumObjectT { enum_info, .. }
-                            if matches!(
-                                enum_info.deref().deref(),
-                                EnumInfoInner::ConcreteEnum(_)
-                            ) =>
+                            if let EnumInfoInner::ConcreteEnum(concrete) =
+                                enum_info.deref().deref() =>
                         {
-                            return enum_decl(env, r, Some(enum_info));
+                            return enum_decl(env, concrete, true);
                         }
                         DefTInner::ReactAbstractComponentT(
                             deref!(ReactAbstractComponentTData {
@@ -4998,9 +5000,13 @@ pub mod element_converter {
                         DefTInner::TypeT(kind, inner_t) => {
                             // Check for ImportEnumKind + EnumValueT pattern first
                             if matches!(kind, TypeTKind::ImportEnumKind) {
-                                if let TypeInner::DefT(enum_reason, inner_def_t) = inner_t.deref() {
-                                    if matches!(&**inner_def_t, DefTInner::EnumValueT(_)) {
-                                        return enum_decl(env, enum_reason, None);
+                                if let TypeInner::DefT(_, inner_def_t) = inner_t.deref() {
+                                    if let DefTInner::EnumValueT(enum_info) = inner_def_t.deref() {
+                                        if let EnumInfoInner::ConcreteEnum(concrete) =
+                                            enum_info.deref().deref()
+                                        {
+                                            return enum_decl(env, concrete, false);
+                                        }
                                     }
                                 }
                             }
