@@ -196,16 +196,19 @@ impl EnvValues {
         }
     }
 
+    // Writing what a map already has would copy the nodes it shares with the snapshots.
     fn set_val(&mut self, env_val: &EnvVal, val: Val<ALoc>) {
-        self.vals.insert(env_val.id.dupe(), val);
+        if self.vals.get(&env_val.id) != Some(&val) {
+            self.vals.insert(env_val.id.dupe(), val);
+        }
     }
 
     fn set_heap_refinements(&mut self, env_val: &EnvVal, heap_refinements: HeapRefinementMap) {
-        if heap_refinements.is_empty() {
-            self.heap_refinements.remove(&env_val.id);
-        } else {
+        if !heap_refinements.is_empty() {
             self.heap_refinements
                 .insert(env_val.id.dupe(), heap_refinements);
+        } else if self.heap_refinements.contains_key(&env_val.id) {
+            self.heap_refinements.remove(&env_val.id);
         }
     }
 
@@ -1109,7 +1112,7 @@ impl IntoIterator for Changeset {
 enum RefinementPropInner {
     Refinements {
         applied: AppliedRefinementMap,
-        changeset: FlowOrdMap<Lookup, Val<ALoc>>,
+        changeset: LookupMap,
     },
     Not(RefinementProp),
     And(RefinementProp, RefinementProp),
@@ -1124,10 +1127,7 @@ impl RefinementProp {
         RefinementProp(Rc::new(inner))
     }
 
-    fn refinements(
-        applied: AppliedRefinementMap,
-        changeset: FlowOrdMap<Lookup, Val<ALoc>>,
-    ) -> Self {
+    fn refinements(applied: AppliedRefinementMap, changeset: LookupMap) -> Self {
         Self::new(RefinementPropInner::Refinements { applied, changeset })
     }
 
@@ -1347,7 +1347,7 @@ struct NameResolverState {
     /// any point in the code. The latest_refinement maps keep track of which entries to read.
     /// Wrapped in RefCell for interior mutability, allowing independent borrowing from env field.
     refinement_heap: RefCell<FlowOrdMap<RefinementId, RefinementChain>>,
-    latest_refinements: FlowVector<RefinementMaps>,
+    latest_refinements: Vec<RefinementMaps>,
     env: FullEnv,
     /// A set of names that have to be excluded from binding.
     /// This set is always empty when we are checking normal code. It will only be possibly non-empty
@@ -1458,7 +1458,7 @@ impl NameResolverState {
             assertion_consistency_maps: AssertionConsistencyMaps::new(),
             curr_id: 0,
             refinement_heap: RefCell::new(CACHED_REFI_HEAP.with(|c| c.clone())),
-            latest_refinements: FlowVector::new(),
+            latest_refinements: Vec::new(),
             env,
             exclude_syms,
             abrupt_completion_envs: FlowVector::new(),
@@ -2084,6 +2084,21 @@ fn conj_total(t1: Option<RefinementProp>, t2: Option<RefinementProp>) -> Option<
         (Some(t), None) | (None, Some(t)) => Some(t),
         (None, None) => None,
     }
+}
+
+/// The union of two changesets. For a lookup in both, the larger one keeps its value.
+fn union_changesets(c1: LookupMap, c2: LookupMap) -> LookupMap {
+    let (mut larger, smaller) = if c1.len() >= c2.len() {
+        (c1, c2)
+    } else {
+        (c2, c1)
+    };
+    for (lookup, val) in smaller.iter() {
+        if !larger.contains_key(lookup) {
+            larger.insert(lookup.dupe(), val.dupe());
+        }
+    }
+    larger
 }
 
 fn empty_refinements() -> RefinementMaps {
@@ -3065,7 +3080,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             }
         }
 
-        let latest_refinements: FlowVector<RefinementMaps> = self
+        let latest_refinements: Vec<RefinementMaps> = self
             .env_state
             .latest_refinements
             .iter()
@@ -3081,11 +3096,8 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
                 let total = if !applied.is_empty() {
                     Some(RefinementProp::refinements(
-                        applied
-                            .iter()
-                            .map(|(k, v)| (*k, (v.0.dupe(), v.1)))
-                            .collect(),
-                        FlowOrdMap::new(),
+                        applied.dupe(),
+                        LookupMap::new(),
                     ))
                 } else {
                     None
@@ -3780,7 +3792,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
     fn expecting_abrupt_completions<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let saved = std::mem::take(&mut self.env_state.abrupt_completion_envs);
-        let saved_latest_refinements = self.env_state.latest_refinements.dupe();
+        let saved_latest_refinements = self.env_state.latest_refinements.clone();
         let result = f(self);
         let mut new_envs = std::mem::take(&mut self.env_state.abrupt_completion_envs);
         new_envs.extend(saved);
@@ -7355,11 +7367,10 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             None => RefinementMaps::empty(),
             Some(total) => {
                 let negated = RefinementProp::not(total.dupe());
-                let (applied, changeset_map) = self.normalize_total_refinements(&negated);
-                let changeset = Changeset(changeset_map.into_iter().collect());
+                let (applied, changeset) = self.normalize_total_refinements(&negated);
                 RefinementMaps {
-                    applied: applied.into_iter().collect(),
-                    changeset,
+                    applied,
+                    changeset: Changeset(changeset),
                     total: Some(negated),
                 }
             }
@@ -7389,11 +7400,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let merged = conj_total(head_total, total.dupe());
         let (applied, changeset) = match &merged {
             Some(m) => self.normalize_total_refinements(m),
-            None => (FlowRedBlackTreeMap::new(), FlowOrdMap::new()),
+            None => (FlowRedBlackTreeMap::new(), LookupMap::new()),
         };
         let refis = RefinementMaps {
-            applied: applied.into_iter().collect(),
-            changeset: Changeset(changeset.into_iter().collect()),
+            applied,
+            changeset: Changeset(changeset),
             total: merged,
         };
         self.pop_refinement_scope();
@@ -7403,7 +7414,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     fn normalize_total_refinements(
         &mut self,
         total: &RefinementProp,
-    ) -> (AppliedRefinementMap, FlowOrdMap<Lookup, Val<ALoc>>) {
+    ) -> (AppliedRefinementMap, LookupMap) {
         fn nnf(total: &RefinementProp) -> RefinementProp {
             match &**total {
                 RefinementPropInner::Not(inner) => match &**inner {
@@ -7426,7 +7437,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         fn recur<'a, Cx: Context, Fl: Flow<Cx = Cx>>(
             resolver: &mut NameResolver<'a, Cx, Fl>,
             total: &RefinementProp,
-        ) -> (AppliedRefinementMap, FlowOrdMap<Lookup, Val<ALoc>>) {
+        ) -> (AppliedRefinementMap, LookupMap) {
             match &**total {
                 RefinementPropInner::Refinements {
                     applied: r,
@@ -7479,7 +7490,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             r.insert(*ssa_id, (lookup2.dupe(), *rid2));
                         }
                     }
-                    let c = FlowOrdMap::from(c1.into_inner().union(c2.into_inner()));
+                    let c = union_changesets(c1, c2);
                     (r, c)
                 }
                 RefinementPropInner::Or(t1, t2) => {
@@ -7501,7 +7512,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                             }
                         }
                     }
-                    let c = FlowOrdMap::from(c1.into_inner().union(c2.into_inner()));
+                    let c = union_changesets(c1, c2);
                     (r, c)
                 }
             }
@@ -7628,7 +7639,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             }
             merged
         };
-        let changeset_for_prop: FlowOrdMap<Lookup, Val<ALoc>> = changeset.into_iter().collect();
+        let changeset_for_prop: LookupMap = changeset.into_iter().collect();
         let map_for_prop: AppliedRefinementMap = map.into_iter().collect();
         let new_total = conj_total(
             total,
@@ -7874,7 +7885,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             }
             (Some(t), None) | (None, Some(t)) => {
                 let empty_refis =
-                    RefinementProp::refinements(FlowRedBlackTreeMap::new(), FlowOrdMap::new());
+                    RefinementProp::refinements(FlowRedBlackTreeMap::new(), LookupMap::new());
                 if conjunction {
                     Some(RefinementProp::and(t.dupe(), empty_refis))
                 } else {
@@ -7886,7 +7897,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let (applied, changeset) = match &total {
             Some(t) => {
                 let (app, cset) = self.normalize_total_refinements(t);
-                (app, Changeset(cset.into_iter().collect()))
+                (app, Changeset(cset))
             }
             None => (FlowRedBlackTreeMap::new(), Changeset::default()),
         };
