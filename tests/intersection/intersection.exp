@@ -47,6 +47,34 @@ References:
             ^^^^^^^^^^^ [1]
 
 
+Error ---------------------------------------------------------------------------------------------------- pred.js:53:10
+
+Cannot get `x?.c` because property `c` is missing in `HasA & HasB` [1]. [prop-missing]
+
+   pred.js:53:10
+   53|   if (x?.c === 0) {} // error: `c` is in no member
+                ^
+
+References:
+   pred.js:49:6
+   49|   x: HasA & HasB,
+            ^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- pred.js:58:10
+
+Cannot get `z?.c` because property `c` is missing in `HasA & HasB` [1]. [prop-missing]
+
+   pred.js:58:10
+   58|   if (z?.c === 0) {} // error: `c` is in no member
+                ^
+
+References:
+   pred.js:51:8
+   51|   z: ?(HasA & HasB),
+              ^^^^^^^^^^^ [1]
+
+
 Error -------------------------------------------------------------------------------------------- proper_blaming.js:9:3
 
 Cannot get `x.nope` because property `nope` is missing in `null` [1]. [incompatible-use]
@@ -94,4 +122,4 @@ References:
 
 
 
-Found 5 errors
+Found 7 errors

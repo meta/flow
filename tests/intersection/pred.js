@@ -44,3 +44,16 @@ function testFoundInSomeMember<T>(
   if (f.length) {} // ok: `Function.prototype` has `length`
   if (f.extra) {}
 }
+
+function testOptionalChain(
+  x: HasA & HasB,
+  y: (HasA & HasB) | {markup: string},
+  z: ?(HasA & HasB),
+): void {
+  if (x?.c === 0) {} // error: `c` is in no member
+  if (y?.markup == null) {} // ok: `{markup: string}` has `markup`
+  if (z?.a) {
+    z.a as number; // ok
+  }
+  if (z?.c === 0) {} // error: `c` is in no member
+}

@@ -18,7 +18,6 @@ use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::GetPropTData;
-use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
@@ -79,7 +78,7 @@ fn run_on_concretized<'cx>(
             }
             return Ok(());
         }
-        TypeInner::IntersectionT(r, rep) => {
+        TypeInner::IntersectionT(r, rep) if !matches!(upper.deref(), UseTInner::TestPropT(..)) => {
             let upper = match upper.deref() {
                 UseTInner::GetPropT(data) if data.id.is_some() => {
                     UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
@@ -93,25 +92,6 @@ fn run_on_concretized<'cx>(
                         hint: data.hint.clone(),
                     })))
                 }
-                UseTInner::TestPropT(
-                    deref!(TestPropTData {
-                        use_op,
-                        reason: test_reason,
-                        id: _,
-                        propref,
-                        tout,
-                        hint,
-                    }),
-                ) => UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                    use_op: use_op.dupe(),
-                    reason: test_reason.dupe(),
-                    id: None,
-                    from_annot: false,
-                    skip_optional: false,
-                    propref: propref.clone(),
-                    tout: tout.clone(),
-                    hint: hint.clone(),
-                }))),
                 _ => upper.dupe(),
             };
             // We only call CalleeRecorder here for sig-help information. As far as
