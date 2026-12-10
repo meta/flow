@@ -17,9 +17,9 @@ use std::sync::mpsc;
 
 use flow_daemon::ChannelPair;
 use flow_daemon::Entry;
-use flow_daemon::from_channel;
 use flow_daemon::register_entry_point;
-use flow_daemon::to_channel;
+use flow_daemon::try_from_channel;
+use flow_daemon::try_to_channel;
 use notify::Event;
 use notify::EventKind;
 use notify::RecommendedWatcher;
@@ -28,6 +28,8 @@ use notify::Watcher as _;
 use regex::Regex;
 use serde::Deserialize;
 use serde::Serialize;
+
+use crate::Changes;
 
 fn excludes() -> &'static [Regex] {
     static EXCLUDES: OnceLock<Vec<Regex>> = OnceLock::new();
@@ -43,22 +45,16 @@ fn is_excluded(path: &str) -> bool {
     excludes().iter().any(|re| re.is_match(path))
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug)]
 pub enum Msg {
-    Ready,
-    Updates(BTreeSet<String>),
+    Initialized { watcher_error: Option<String> },
+    InitFailed(String),
+    Updates(Changes),
 }
 
 /// Poll request sent monitor -> daemon to ask for accumulated changes.
-///
-/// This is deliberately an enum rather than `()`: bincode encodes the unit type
-/// as zero bytes, so `from_channel::<()>` returns immediately without ever
-/// reading from (and thus blocking on) the socket. That made the daemon's main
-/// loop busy-spin — draining the empty accumulator millions of times and
-/// flooding the response channel with empty `Updates`, which buried real change
-/// notifications behind an unbounded backlog. Encoding a real discriminant makes
-/// the read block until the monitor actually polls.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+/// A unit type would have a zero-byte encoding, causing the daemon to busy-spin.
+#[derive(Serialize, Deserialize, Debug)]
 pub enum PollRequest {
     GetChanges,
 }
@@ -68,6 +64,74 @@ pub struct Param {
     pub scuba_table: String,
     pub roots: Vec<PathBuf>,
     pub log_file: PathBuf,
+}
+
+#[derive(Default)]
+struct Accumulator {
+    paths: BTreeSet<String>,
+    watch_errors: Vec<String>,
+    event_error: Option<String>,
+}
+
+impl Accumulator {
+    fn watcher_error(&self) -> Option<String> {
+        if self.watch_errors.is_empty() && self.event_error.is_none() {
+            return None;
+        }
+        Some(
+            self.watch_errors
+                .iter()
+                .chain(self.event_error.iter())
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("; "),
+        )
+    }
+
+    fn drain(&mut self) -> Changes {
+        Changes {
+            paths: std::mem::take(&mut self.paths),
+            watcher_error: self.watcher_error(),
+        }
+    }
+
+    fn record_event(&mut self, result: Result<Event, notify::Error>) {
+        let reason = match result {
+            // A rescan can be attached to `Other` events, so check it before filtering.
+            Ok(event) if event.need_rescan() => {
+                let reason = if event.paths.is_empty() {
+                    "dfind lost filesystem events (rescan required)".to_string()
+                } else {
+                    format!(
+                        "dfind lost filesystem events (rescan required) for {:?}",
+                        event.paths
+                    )
+                };
+                self.record_paths(event.paths);
+                reason
+            }
+            Err(err) => {
+                let reason = format!("dfind notify error: {err}");
+                self.record_paths(err.paths);
+                reason
+            }
+            Ok(event) if matches!(event.kind, EventKind::Access(_) | EventKind::Other) => return,
+            Ok(event) => {
+                self.record_paths(event.paths);
+                return;
+            }
+        };
+        // Keep the first lost-event diagnostic without unbounded growth. Draining updates or
+        // observing more events does not repair the gap in the stream.
+        self.event_error.get_or_insert(reason);
+    }
+
+    fn record_paths(&mut self, paths: Vec<PathBuf>) {
+        self.paths.extend(paths.into_iter().filter_map(|path| {
+            let path = path.to_string_lossy();
+            (!is_excluded(&path)).then(|| path.into_owned())
+        }));
+    }
 }
 
 fn run_daemon(param: Param, pair: ChannelPair<PollRequest, Msg>) {
@@ -82,71 +146,89 @@ fn run_daemon(param: Param, pair: ChannelPair<PollRequest, Msg>) {
         .unwrap_or_default()
         .as_secs_f64();
 
-    // Open a log file inside the daemon for diagnostics. OCaml routes its
-    // output to the inherited stdout/stderr which the parent has redirected
-    // to the same log file via `Daemon.spawn`.
-    // For the Rust port we additionally open a `File` we own so we can write
-    // structured progress lines without depending on the global tracing
-    // subscriber being initialized in the child.
     let log = open_log_file(&log_file);
     write_log(
         &log,
-        format_args!(
-            "dfind daemon starting (scuba_table={:?}, roots={:?})",
-            scuba_table, roots
-        ),
+        format_args!("dfind daemon starting (scuba_table={scuba_table:?}, roots={roots:?})"),
     );
 
-    let acc: Arc<Mutex<BTreeSet<String>>> = Arc::new(Mutex::new(BTreeSet::new()));
-    let acc_for_watcher = Arc::clone(&acc);
-    let log_for_watcher = Arc::clone(&log);
-    let (tx, rx) = mpsc::channel::<Result<Event, notify::Error>>();
-    let mut watcher: RecommendedWatcher = match notify::recommended_watcher(tx) {
-        Ok(w) => w,
-        Err(e) => {
-            write_log(&log, format_args!("dfind: failed to create watcher: {}", e));
-            std::process::exit(2);
+    let result = (|| {
+        let (tx, rx) = mpsc::channel::<Result<Event, notify::Error>>();
+        let mut watcher: RecommendedWatcher = notify::recommended_watcher(tx)
+            .map_err(|e| format!("dfind: failed to create watcher: {e}"))?;
+        let acc = Arc::new(Mutex::new(Accumulator::default()));
+        for root in &roots {
+            if let Err(e) = watcher.watch(root, RecursiveMode::Recursive) {
+                let issue = format!("dfind: failed to watch {root:?}: {e}");
+                write_log(&log, format_args!("{issue}"));
+                acc.lock()
+                    .expect("dfind event mutex poisoned")
+                    .watch_errors
+                    .push(issue);
+            }
+        }
+        let acc_for_watcher = Arc::clone(&acc);
+        let log_for_watcher = Arc::clone(&log);
+        std::thread::Builder::new()
+            .name("flow-dfind-events".to_string())
+            .spawn(move || event_loop(rx, acc_for_watcher, log_for_watcher))
+            .map_err(|e| format!("dfind: failed to spawn event thread: {e}"))?;
+        Ok((watcher, acc))
+    })();
+    // Keep the native watcher alive until the IPC connection closes.
+    let (_watcher, acc) = match result {
+        Ok(watching) => watching,
+        Err(reason) => {
+            write_log(&log, format_args!("{reason}"));
+            if let Err(e) = try_to_channel(&mut out_chan, &Msg::InitFailed(reason), true) {
+                write_log(
+                    &log,
+                    format_args!("dfind: failed to report init error: {e}"),
+                );
+            }
+            return;
         }
     };
-    for root in &roots {
-        if let Err(e) = watcher.watch(root, RecursiveMode::Recursive) {
-            write_log(
-                &log,
-                format_args!("dfind: failed to watch {:?}: {}", root, e),
-            );
-        }
-    }
 
-    // Background thread: drain notify events into `acc`. Mirrors OCaml's
-    // `fsnotify_callback` which folds events into `dirty`.
-    if let Err(e) = std::thread::Builder::new()
-        .name("flow-dfind-events".to_string())
-        .spawn(move || event_loop(rx, acc_for_watcher, log_for_watcher))
-    {
+    let watcher_error = acc
+        .lock()
+        .expect("dfind event mutex poisoned")
+        .watcher_error();
+    if watcher_error.is_none() {
+        write_log(&log, format_args!("dfind: ready"));
+    } else {
         write_log(
             &log,
-            format_args!("dfind: failed to spawn event thread: {}", e),
+            format_args!("dfind: initialized with an unhealthy watcher"),
         );
-        std::process::exit(2);
     }
-
-    write_log(&log, format_args!("dfind: ready"));
-
-    to_channel(&mut out_chan, &Msg::Ready, true);
+    if let Err(e) = try_to_channel(&mut out_chan, &Msg::Initialized { watcher_error }, true) {
+        write_log(
+            &log,
+            format_args!("dfind: failed to send init response: {e}"),
+        );
+        return;
+    }
     flow_hh_logger::log_duration("Initialization", t);
 
     loop {
-        let _: PollRequest = from_channel(&mut in_chan, None);
-        let updates = {
-            let mut g = acc.lock().expect("dfind acc mutex poisoned");
-            std::mem::take(&mut *g)
-        };
-        let count = updates.len();
+        match try_from_channel(&mut in_chan, None) {
+            Ok(PollRequest::GetChanges) => {}
+            Err(e) => {
+                write_log(&log, format_args!("dfind: poll connection closed: {e}"));
+                return;
+            }
+        }
+        let changes = acc.lock().expect("dfind event mutex poisoned").drain();
+        let count = changes.paths.len();
         if count > 0 {
             write_log(&log, format_args!("dfind: sending {} file updates", count));
             flow_hh_logger::log!("Sending {} file updates", count);
         }
-        to_channel(&mut out_chan, &Msg::Updates(updates), true);
+        if let Err(e) = try_to_channel(&mut out_chan, &Msg::Updates(changes), true) {
+            write_log(&log, format_args!("dfind: failed to send updates: {e}"));
+            return;
+        }
     }
 }
 
@@ -177,32 +259,23 @@ fn write_log(log: &Arc<Mutex<File>>, args: std::fmt::Arguments<'_>) {
 
 fn event_loop(
     rx: mpsc::Receiver<Result<Event, notify::Error>>,
-    acc: Arc<Mutex<BTreeSet<String>>>,
+    acc: Arc<Mutex<Accumulator>>,
     log: Arc<Mutex<File>>,
 ) {
-    while let Ok(event_result) = rx.recv() {
-        match event_result {
-            Ok(event) => record_event(&acc, event),
-            Err(err) => write_log(&log, format_args!("dfind notify error: {}", err)),
+    while let Ok(result) = rx.recv() {
+        let mut acc = acc.lock().expect("dfind event mutex poisoned");
+        let had_error = acc.event_error.is_some();
+        acc.record_event(result);
+        if !had_error && let Some(reason) = &acc.event_error {
+            write_log(&log, format_args!("{reason}"));
         }
     }
-}
-
-fn record_event(acc: &Arc<Mutex<BTreeSet<String>>>, event: Event) {
-    if matches!(event.kind, EventKind::Access(_) | EventKind::Other) {
-        return;
-    }
-    let mut g = match acc.lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    for path in event.paths {
-        let s = path.to_string_lossy().into_owned();
-        if is_excluded(&s) {
-            continue;
-        }
-        g.insert(s);
-    }
+    let reason = "dfind notify event stream closed";
+    write_log(&log, format_args!("{reason}"));
+    acc.lock()
+        .expect("dfind event mutex poisoned")
+        .event_error
+        .get_or_insert_with(|| reason.to_string());
 }
 
 pub fn entry_point() -> &'static Entry<Param, PollRequest, Msg> {
@@ -210,8 +283,69 @@ pub fn entry_point() -> &'static Entry<Param, PollRequest, Msg> {
     ENTRY.get_or_init(|| register_entry_point("dfind", run_daemon))
 }
 
-// Convenience for callers that just want to ensure registration ran but
-// don't need the handle.
 pub fn register() {
     entry_point();
+}
+
+#[cfg(test)]
+mod tests {
+    use notify::event::Flag;
+
+    use super::*;
+
+    #[test]
+    fn rescan_is_reported_with_changes_and_persists_after_draining() {
+        let mut acc = Accumulator::default();
+        acc.record_event(Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)));
+        acc.record_event(Ok(
+            Event::new(EventKind::Any).add_path(PathBuf::from("cookie"))
+        ));
+        let first = acc.drain();
+        assert!(first.paths.contains("cookie"));
+        assert_eq!(
+            first.watcher_error.as_deref(),
+            Some("dfind lost filesystem events (rescan required)")
+        );
+
+        let next = acc.drain();
+        assert!(next.paths.is_empty());
+        assert_eq!(next.watcher_error, first.watcher_error);
+    }
+
+    #[test]
+    fn a_rescan_event_still_reports_the_paths_it_names() {
+        let mut acc = Accumulator::default();
+        acc.record_event(Ok(Event::new(EventKind::Modify(
+            notify::event::ModifyKind::Any,
+        ))
+        .add_path(PathBuf::from("/repo/a.js"))
+        .set_flag(Flag::Rescan)));
+        let changes = acc.drain();
+        assert!(changes.paths.contains("/repo/a.js"), "{:?}", changes.paths);
+        assert!(
+            changes
+                .watcher_error
+                .is_some_and(|reason| reason.contains("rescan required")),
+            "the lost events are still reported"
+        );
+    }
+
+    #[test]
+    fn notify_error_keeps_affected_paths_and_does_not_replace_registration_errors() {
+        let mut acc = Accumulator {
+            watch_errors: vec!["could not watch missing directory".to_string()],
+            ..Accumulator::default()
+        };
+        acc.record_event(Err(notify::Error::generic("permission denied")
+            .add_path(PathBuf::from("affected"))
+            .add_path(PathBuf::from("repo/.git/config"))));
+        let changes = acc.drain();
+        assert_eq!(changes.paths, BTreeSet::from(["affected".to_string()]));
+        let first = changes.watcher_error.expect("watcher error");
+        assert!(first.contains("missing directory"), "{first}");
+        assert!(first.contains("permission denied"), "{first}");
+        assert!(first.contains("affected"), "{first}");
+        acc.record_event(Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)));
+        assert_eq!(acc.drain().watcher_error.as_deref(), Some(first.as_str()));
+    }
 }

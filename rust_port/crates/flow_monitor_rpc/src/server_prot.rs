@@ -700,6 +700,8 @@ pub mod response {
         STATUS {
             status_response: StatusResponse,
             lazy_stats: LazyStats,
+            /// Set by the monitor when the cached results may be stale.
+            watcher_error: Option<String>,
         },
         SAVE_STATE(Result<String, String>),
         SUGGEST_IMPORTS(SuggestImportsResponse),

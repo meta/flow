@@ -15,6 +15,7 @@ flow.docdir
 *~
 *.log
 *.cache
+.flow-dfind-cookie-*
 
 /_opam
 /dist

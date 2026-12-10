@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
@@ -2594,17 +2596,150 @@ pub mod edenfs_file_watcher {
 pub use edenfs_file_watcher::EdenFS;
 
 pub mod dfind_file_watcher {
+    use std::collections::BTreeMap;
+
     use super::*;
 
-    // dfind exposes a poll-based protocol: each `get_changes` call returns the
-    // changes accumulated since the previous call (or empty), and never blocks
-    // waiting for new ones. So unlike Watchman / EdenFS, the listen loop polls
-    // on a fixed interval rather than blocking on a push.
     const POLL_INTERVAL: Duration = Duration::from_secs(1);
 
+    // A single listener folds updates before waking each cookie's owner. The barrier depends on
+    // the native backend's event ordering; the notify channel itself only preserves delivery order.
+    const COOKIE_PREFIX: &str = ".flow-dfind-cookie-";
+    const SYNC_POLL_INTERVAL: Duration = Duration::from_millis(20);
+    static COOKIE_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn cookie_name(path: &str) -> Option<&str> {
+        let name = std::path::Path::new(path).file_name()?.to_str()?;
+        let mut parts = name.strip_prefix(COOKIE_PREFIX)?.split('-');
+        let valid = (0..3).all(|_| {
+            parts
+                .next()
+                .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        }) && parts.next().is_none();
+        valid.then_some(name)
+    }
+
+    fn record_cookie(cookies: &mut BTreeMap<String, bool>, name: &str) -> bool {
+        match cookies.get_mut(name) {
+            Some(seen) if !*seen => {
+                *seen = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn claim_seen_cookies(remaining: &mut BTreeSet<String>, cookies: &mut BTreeMap<String, bool>) {
+        remaining.retain(|name| {
+            if cookies.get(name) == Some(&true) {
+                cookies.remove(name);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    struct CookieFile(PathBuf);
+
+    impl Drop for CookieFile {
+        fn drop(&mut self) {
+            if let Err(e) = std::fs::remove_file(&self.0) {
+                flow_hh_logger::debug!(
+                    "dfind sync_to_now: failed to remove cookie {:?}: {e}",
+                    self.0
+                );
+            }
+        }
+    }
+
+    struct SyncCleanup {
+        active_syncs: Arc<AtomicUsize>,
+        shared: Arc<std::sync::Mutex<EnvShared>>,
+        names: BTreeSet<String>,
+        files: Vec<CookieFile>,
+    }
+
+    impl Drop for SyncCleanup {
+        fn drop(&mut self) {
+            let mut shared = self.shared.lock().unwrap();
+            for name in &self.names {
+                shared.cookies.remove(name);
+            }
+            self.active_syncs.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+
+    /// Places root `i`'s cookie, a file named by `next_name`. Each name is registered before its
+    /// file is created, so the listener can claim it. Names are unique within this process, but a
+    /// process that crashed with the same pid may have left a file of the same name: creation then
+    /// fails, and the next name is tried. Such a file is not this sync's, so it is neither claimed
+    /// nor removed.
+    async fn place_cookie(
+        shared: &Arc<std::sync::Mutex<EnvShared>>,
+        cleanup: &mut SyncCleanup,
+        root: &std::path::Path,
+        mut next_name: impl FnMut() -> String,
+        deadline: Instant,
+        timeout: Duration,
+    ) -> Result<(), SyncToNowError> {
+        loop {
+            let name = next_name();
+            {
+                let mut shared = shared.lock().expect("dfind state poisoned");
+                if let Some(reason) = &shared.watcher_error {
+                    return Err(SyncToNowError::Failed(reason.clone()));
+                }
+                shared.cookies.insert(name.clone(), false);
+            }
+            cleanup.names.insert(name.clone());
+            let path = root.join(&name);
+            // Retain cleanup ownership even if the caller is cancelled while the blocking creation
+            // is in flight: an unclaimed task result drops its CookieFile.
+            let placed = tokio::task::spawn_blocking(move || {
+                match std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&path)
+                {
+                    Ok(_) => Ok(Some(CookieFile(path))),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
+                    Err(e) => Err(e),
+                }
+            });
+            let placed = tokio::time::timeout_at(deadline.into(), placed)
+                .await
+                .map_err(|_| SyncToNowError::Timeout(timeout))?
+                .map_err(|e| SyncToNowError::Failed(format!("dfind cookie task failed: {e}")))?
+                .map_err(|e| {
+                    SyncToNowError::Failed(format!(
+                        "dfind could not place a cookie in {root:?}: {e}"
+                    ))
+                })?;
+            match placed {
+                Some(cookie) => {
+                    cleanup.files.push(cookie);
+                    return Ok(());
+                }
+                None => {
+                    shared
+                        .lock()
+                        .expect("dfind state poisoned")
+                        .cookies
+                        .remove(&name);
+                    cleanup.names.remove(&name);
+                }
+            }
+        }
+    }
+
+    #[derive(Default)]
     pub struct EnvShared {
         pub files: BTreeSet<String>,
         pub is_initial: bool,
+        watcher_error: Option<String>,
+        // Registered before creation and unregistered when claimed or when the owner drops.
+        cookies: BTreeMap<String, bool>,
     }
 
     pub struct Env {
@@ -2612,6 +2747,15 @@ pub mod dfind_file_watcher {
         pub shared: Arc<std::sync::Mutex<EnvShared>>,
         pub listening_thread: Arc<tokio::sync::Mutex<Option<tokio::task::JoinHandle<ExitReason>>>>,
         pub changes_condition: Arc<ChangesCondition>,
+        // Number of `sync_to_now` calls in flight. While > 0 the listen loop drains at
+        // `SYNC_POLL_INTERVAL`, records cookie names instead of stripping them, and ignores the test
+        // withhold so a waiter can still force delivery.
+        pub active_syncs: Arc<AtomicUsize>,
+        // Wakes waiters when the listen loop records cookies or a watcher failure.
+        pub cookie_notify: Arc<tokio::sync::Notify>,
+        // Wakes the listen loop when a sync begins (`active_syncs` 0 -> 1) so it leaves an idle
+        // `POLL_INTERVAL` sleep at once instead of waiting it out before tight polling begins.
+        pub sync_started: Arc<tokio::sync::Notify>,
     }
 
     /// Poll the dfind daemon, draining its pending changes into `shared.files`
@@ -2623,27 +2767,73 @@ pub mod dfind_file_watcher {
     /// command loop cancels the wait, silently losing the change.)
     pub async fn listen(env: Arc<Env>) -> ExitReason {
         loop {
+            let syncing = env.active_syncs.load(Ordering::Acquire) > 0;
+            // Test-only (`FLOW_TEST_DFIND_WITHHOLD_CHANGES`): skip the poll so pending changes are
+            // never drained here — but only when no `sync_to_now` is waiting, so `--wait-for-filesystem`
+            // still forces delivery. This keeps the e2e race (plain read stale, wait-for-fs fresh)
+            // deterministic.
+            if !syncing && std::env::var_os("FLOW_TEST_DFIND_WITHHOLD_CHANGES").is_some() {
+                tokio::time::sleep(POLL_INTERVAL).await;
+                continue;
+            }
+            // The listen loop is the sole `get_changes` drainer, so no lock is needed and folding is
+            // in order.
             match flow_dfind::get_changes(&env.instance).await {
-                Ok(new_files) => {
-                    if !new_files.is_empty() {
-                        {
-                            let mut shared = env.shared.lock().unwrap();
-                            shared.files.extend(new_files);
+                Ok(flow_dfind::Changes {
+                    paths,
+                    watcher_error,
+                }) => {
+                    let mut shared = env.shared.lock().unwrap();
+                    let mut real_changes = false;
+                    let mut cookies_added = false;
+                    for path in paths {
+                        if let Some(name) = cookie_name(&path) {
+                            cookies_added |= record_cookie(&mut shared.cookies, name);
+                        } else {
+                            shared.files.insert(path);
+                            real_changes = true;
                         }
+                    }
+                    let unhealthy_changed =
+                        watcher_error.is_some() && watcher_error != shared.watcher_error;
+                    if unhealthy_changed && let Some(reason) = watcher_error {
+                        status_stream::file_watcher_unhealthy(reason.clone());
+                        shared.watcher_error = Some(reason);
+                    }
+                    drop(shared);
+                    if real_changes {
                         env.changes_condition.notify_changed();
                     }
-                }
-                // dfind only reports Stopped once its handle is gone, i.e. after
-                // `stop` took the instance. Treat it as the daemon going away.
-                Err(flow_dfind::Error::Stopped) => {
-                    flow_hh_logger::debug!("Connection to dfind broke");
-                    return ExitReason::WatcherDied;
+                    // Publish the batch's files and any health failure before acknowledging cookies.
+                    if cookies_added || unhealthy_changed {
+                        env.cookie_notify.notify_waiters();
+                    }
                 }
                 Err(err) => {
-                    flow_hh_logger::debug!("dfind get_changes failed: {}", err);
+                    let mut shared = env.shared.lock().unwrap();
+                    let reason = match &shared.watcher_error {
+                        Some(previous) => format!("{previous}; {err}"),
+                        None => err.to_string(),
+                    };
+                    status_stream::file_watcher_unhealthy(reason.clone());
+                    shared.watcher_error = Some(reason);
+                    drop(shared);
+                    env.cookie_notify.notify_waiters();
+                    return ExitReason::WatcherDied;
                 }
             }
-            tokio::time::sleep(POLL_INTERVAL).await;
+            // Poll tightly while a waiter needs its cookie; idle otherwise. When idle, wake early if a
+            // sync begins rather than waiting out the full `POLL_INTERVAL`. `sync_started` is a
+            // `notify_one`, so a signal that arrives before we await here is kept, not lost.
+            let interval = if env.active_syncs.load(Ordering::Acquire) > 0 {
+                SYNC_POLL_INTERVAL
+            } else {
+                POLL_INTERVAL
+            };
+            tokio::select! {
+                _ = tokio::time::sleep(interval) => {}
+                _ = env.sync_started.notified() => {}
+            }
         }
     }
 
@@ -2652,7 +2842,7 @@ pub mod dfind_file_watcher {
         // loop and the shared buffer it feeds.
         env: std::sync::Mutex<Option<Arc<Env>>>,
         // Set by `start_init`, consumed by `wait_for_init` when building `Env`.
-        instance: std::sync::Mutex<Option<Arc<flow_dfind::Dfind>>>,
+        instance: std::sync::Mutex<Option<Result<Arc<flow_dfind::Dfind>, flow_dfind::Error>>>,
         watch_paths: std::sync::Mutex<Vec<PathBuf>>,
         mergebase_with: String,
         server_options: flow_common::options::Options,
@@ -2703,22 +2893,38 @@ pub mod dfind_file_watcher {
                 log_file: PathBuf::from(log_file),
             };
             *self.watch_paths.lock().unwrap() = watch_paths;
-            match flow_dfind::init(fds, init_args) {
-                Ok(d) => {
-                    *self.instance.lock().unwrap() = Some(Arc::new(d));
-                }
-                Err(err) => {
-                    flow_hh_logger::error!("Failed to initialize dfind: {}", err);
-                }
-            }
+            *self.instance.lock().unwrap() = Some(flow_dfind::init(fds, init_args).map(Arc::new));
         }
 
-        async fn wait_for_init(&self, _timeout: Option<f64>) -> Result<(), String> {
-            let instance = match self.instance.lock().unwrap().clone() {
-                None => return Err("Failed to initialize dfind".to_string()),
-                Some(d) => d,
+        async fn wait_for_init(&self, timeout: Option<f64>) -> Result<(), String> {
+            let instance = self
+                .instance
+                .lock()
+                .unwrap()
+                .take()
+                .ok_or_else(|| "dfind initialization was not started".to_string())?
+                .map_err(|err| err.to_string())?;
+            let watcher_error = match flow_dfind::wait_until_initialized(
+                &instance,
+                timeout.map(Duration::from_secs_f64),
+            )
+            .await
+            {
+                Ok(watcher_error) => watcher_error,
+                Err(err) => {
+                    if let Err(join_err) =
+                        tokio::task::spawn_blocking(move || flow_dfind::stop(&instance)).await
+                    {
+                        flow_hh_logger::error!(
+                            "Failed to clean up dfind after initialization error: {join_err}"
+                        );
+                    }
+                    return Err(err.to_string());
+                }
             };
-            flow_dfind::wait_until_ready(&instance).await;
+            if let Some(reason) = &watcher_error {
+                status_stream::file_watcher_unhealthy(reason.clone());
+            }
             let mut initial_files = BTreeSet::new();
             if self.server_options.lazy_mode {
                 let watch_paths = self.watch_paths.lock().unwrap().clone();
@@ -2728,12 +2934,17 @@ pub mod dfind_file_watcher {
             let shared = Arc::new(std::sync::Mutex::new(EnvShared {
                 files: initial_files,
                 is_initial: true,
+                watcher_error,
+                cookies: BTreeMap::new(),
             }));
             let new_env = Arc::new(Env {
                 instance,
                 shared,
                 listening_thread: Arc::new(tokio::sync::Mutex::new(None)),
                 changes_condition: Arc::new(ChangesCondition::new()),
+                active_syncs: Arc::new(AtomicUsize::new(0)),
+                cookie_notify: Arc::new(tokio::sync::Notify::new()),
+                sync_started: Arc::new(tokio::sync::Notify::new()),
             });
             let listen_env = new_env.clone();
             let listening = handle().spawn(async move { listen(listen_env).await });
@@ -2757,6 +2968,70 @@ pub mod dfind_file_watcher {
             env.changes_condition.wait().await;
         }
 
+        /// Require a healthy watcher and an acknowledgement for each root's cookie.
+        async fn sync_to_now(&self, timeout: Duration) -> Result<(), SyncToNowError> {
+            let deadline = Instant::now() + timeout;
+            let env = self.get_env();
+            if let Some(reason) = &env.shared.lock().unwrap().watcher_error {
+                return Err(SyncToNowError::Failed(reason.clone()));
+            }
+            let roots = self.watch_paths.lock().unwrap().clone();
+            if roots.is_empty() {
+                return Ok(());
+            }
+            let call = COOKIE_COUNTER.fetch_add(1, Ordering::Relaxed);
+            if env.active_syncs.fetch_add(1, Ordering::AcqRel) == 0 {
+                env.sync_started.notify_one();
+            }
+            let mut cleanup = SyncCleanup {
+                active_syncs: env.active_syncs.clone(),
+                shared: env.shared.clone(),
+                names: BTreeSet::new(),
+                files: Vec::new(),
+            };
+
+            for (i, root) in roots.iter().enumerate() {
+                let mut call = Some(call);
+                let next_name = || {
+                    let call = call
+                        .take()
+                        .unwrap_or_else(|| COOKIE_COUNTER.fetch_add(1, Ordering::Relaxed));
+                    format!("{COOKIE_PREFIX}{}-{call}-{i}", std::process::id())
+                };
+                place_cookie(
+                    &env.shared,
+                    &mut cleanup,
+                    root,
+                    next_name,
+                    deadline,
+                    timeout,
+                )
+                .await?;
+            }
+
+            loop {
+                let notified = env.cookie_notify.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
+                {
+                    let mut shared = env.shared.lock().unwrap();
+                    if let Some(reason) = &shared.watcher_error {
+                        return Err(SyncToNowError::Failed(reason.clone()));
+                    }
+                    claim_seen_cookies(&mut cleanup.names, &mut shared.cookies);
+                    if cleanup.names.is_empty() {
+                        return Ok(());
+                    }
+                }
+                if tokio::time::timeout_at(deadline.into(), notified)
+                    .await
+                    .is_err()
+                {
+                    return Err(SyncToNowError::Timeout(timeout));
+                }
+            }
+        }
+
         async fn stop(&self) {
             let env = self.get_env();
             flow_hh_logger::info!("Canceling dfind listening thread");
@@ -2772,6 +3047,128 @@ pub mod dfind_file_watcher {
 
         fn getpid(&self) -> Option<i32> {
             None
+        }
+    }
+
+    #[cfg(test)]
+    mod cookie_tests {
+        use super::*;
+
+        #[test]
+        fn recognizes_only_the_exact_cookie_shape() {
+            let name = format!("{COOKIE_PREFIX}123-4-0");
+            assert_eq!(
+                cookie_name(&format!("/some/dir/{name}")),
+                Some(name.as_str())
+            );
+            for suffix in ["", "notacookie.js", "1-2", "1-2-3-4", "1--3", "1-a-3"] {
+                assert_eq!(cookie_name(&format!("{COOKIE_PREFIX}{suffix}")), None);
+            }
+            assert_eq!(cookie_name("foo.js"), None);
+        }
+
+        #[tokio::test]
+        async fn a_leftover_cookie_with_the_same_name_is_skipped_and_kept() {
+            let root = std::env::temp_dir()
+                .join(format!("flow_dfind_leftover_cookie_{}", std::process::id()));
+            std::fs::create_dir_all(&root).expect("create a root");
+            // What a crashed process with the same pid left for the same call and root.
+            let taken = format!("{COOKIE_PREFIX}4242-0-0");
+            std::fs::write(root.as_path().join(&taken), b"theirs").expect("write the leftover");
+            let shared = Arc::new(std::sync::Mutex::new(EnvShared::default()));
+            let mut cleanup = SyncCleanup {
+                active_syncs: Arc::new(AtomicUsize::new(1)),
+                shared: shared.clone(),
+                names: BTreeSet::new(),
+                files: Vec::new(),
+            };
+            let mut names = [taken.clone(), format!("{COOKIE_PREFIX}4242-1-0")].into_iter();
+            place_cookie(
+                &shared,
+                &mut cleanup,
+                root.as_path(),
+                || names.next().expect("a second name is enough"),
+                Instant::now() + Duration::from_secs(10),
+                Duration::from_secs(10),
+            )
+            .await
+            .expect("the sync places a cookie of its own");
+            let ours = format!("{COOKIE_PREFIX}4242-1-0");
+            assert_eq!(cookie_name(&ours), Some(ours.as_str()));
+            assert!(root.as_path().join(&ours).exists());
+            assert_eq!(
+                std::fs::read(root.as_path().join(&taken)).expect("the leftover is still there"),
+                b"theirs"
+            );
+            assert_eq!(
+                shared.lock().unwrap().cookies.keys().collect::<Vec<_>>(),
+                [&ours],
+                "only the sync's own cookie is waited for"
+            );
+            drop(cleanup);
+            assert!(
+                !root.as_path().join(&ours).exists(),
+                "its own cookie is removed"
+            );
+            assert!(root.as_path().join(&taken).exists(), "the leftover is not");
+            std::fs::remove_dir_all(&root).expect("remove the root");
+        }
+
+        #[test]
+        fn drop_unsubscribes_only_this_waiter_and_removes_its_files() {
+            let dir = std::env::temp_dir()
+                .join(format!("flow_dfind_sync_cleanup_{}", std::process::id()));
+            std::fs::create_dir_all(&dir).expect("create cookie test directory");
+            let cookie = dir.join("a1");
+            std::fs::write(&cookie, b"").expect("write cookie");
+            let active_syncs = Arc::new(AtomicUsize::new(2));
+            let shared = Arc::new(std::sync::Mutex::new(EnvShared {
+                cookies: BTreeMap::from([("a1".to_string(), true), ("b1".to_string(), false)]),
+                ..EnvShared::default()
+            }));
+            {
+                let _cleanup = SyncCleanup {
+                    active_syncs: active_syncs.clone(),
+                    shared: shared.clone(),
+                    names: BTreeSet::from(["a1".to_string()]),
+                    files: vec![CookieFile(cookie.clone())],
+                };
+            }
+            assert!(!cookie.exists(), "cookie file should be removed on drop");
+            assert_eq!(active_syncs.load(Ordering::Acquire), 1);
+            let mut shared = shared.lock().unwrap();
+            assert!(
+                !record_cookie(&mut shared.cookies, "a1"),
+                "late delete must not reinsert a1"
+            );
+            assert_eq!(shared.cookies, BTreeMap::from([("b1".to_string(), false)]));
+            std::fs::remove_dir_all(&dir).expect("remove cookie test directory");
+        }
+
+        #[test]
+        fn a_waiter_is_released_only_by_its_own_cookies() {
+            let mut remaining = BTreeSet::from(["a1".to_string(), "a2".to_string()]);
+            let mut cookies = BTreeMap::from([
+                ("a1".to_string(), false),
+                ("a2".to_string(), false),
+                ("b1".to_string(), false),
+            ]);
+            assert!(record_cookie(&mut cookies, "a1"));
+            assert!(
+                !record_cookie(&mut cookies, "a1"),
+                "duplicate must not notify again"
+            );
+            assert!(record_cookie(&mut cookies, "b1"));
+            claim_seen_cookies(&mut remaining, &mut cookies);
+            assert_eq!(remaining, BTreeSet::from(["a2".to_string()]));
+            assert!(
+                !record_cookie(&mut cookies, "a1"),
+                "a claimed cookie must not return"
+            );
+            assert!(record_cookie(&mut cookies, "a2"));
+            claim_seen_cookies(&mut remaining, &mut cookies);
+            assert!(remaining.is_empty());
+            assert_eq!(cookies, BTreeMap::from([("b1".to_string(), true)]));
         }
     }
 }

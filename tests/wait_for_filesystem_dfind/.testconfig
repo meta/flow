@@ -1,0 +1,3 @@
+shell: test.sh
+file_watcher: dfind
+auto_start: false

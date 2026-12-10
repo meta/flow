@@ -3596,6 +3596,7 @@ fn handle_status(
         server_prot::response::Response::STATUS {
             status_response,
             lazy_stats,
+            watcher_error: None,
         },
         None,
     ))

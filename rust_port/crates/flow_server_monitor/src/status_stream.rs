@@ -59,7 +59,11 @@ fn check_if_free(t: &mut StatusInfo) {
     }
 
     if server_status::is_free(&t.status)
-        && t.watcher_status.1 == file_watcher_status::StatusKind::Ready
+        && matches!(
+            t.watcher_status.1,
+            file_watcher_status::StatusKind::Ready
+                | file_watcher_status::StatusKind::Unhealthy { .. }
+        )
     {
         t.ever_been_free = true;
         handle().spawn(async {
@@ -203,7 +207,21 @@ pub fn call_on_free(f: Box<dyn FnOnce() + Send>) {
 pub fn file_watcher_ready() {
     let current = CURRENT_STATUS.lock().unwrap();
     let mut t = current.lock().unwrap();
-    t.watcher_status.1 = file_watcher_status::StatusKind::Ready;
+    if !matches!(
+        t.watcher_status.1,
+        file_watcher_status::StatusKind::Unhealthy { .. }
+    ) {
+        t.watcher_status.1 = file_watcher_status::StatusKind::Ready;
+        check_if_free(&mut t);
+        broadcast_significant_transition(&t);
+    }
+}
+
+pub fn file_watcher_unhealthy(reason: String) {
+    flow_hh_logger::warn!("File watcher unhealthy; results may be stale: {reason}");
+    let current = CURRENT_STATUS.lock().unwrap();
+    let mut t = current.lock().unwrap();
+    t.watcher_status.1 = file_watcher_status::StatusKind::Unhealthy { reason };
     check_if_free(&mut t);
     broadcast_significant_transition(&t);
 }

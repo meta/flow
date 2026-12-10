@@ -100,6 +100,7 @@ fn request_status(
 ) -> (
     server_prot::response::StatusResponse,
     server_prot::response::LazyStats,
+    Option<String>,
 ) {
     let request = server_prot::request::Command::STATUS { include_warnings };
     match flow_command_utils::connect_and_make_request(
@@ -111,19 +112,21 @@ fn request_status(
         server_prot::response::Response::STATUS {
             status_response,
             lazy_stats,
-        } => (status_response, lazy_stats),
+            watcher_error,
+        } => (status_response, lazy_stats, watcher_error),
         response => flow_command_utils::failwith_bad_response(&request, &response),
     }
 }
 
 pub(crate) fn status_json(flowconfig_name: &str, root: &Path) -> io::Result<serde_json::Value> {
-    let (response, _) = request_status(flowconfig_name, root, &ConnectParams::default(), true);
-    match response {
+    let (response, _, watcher_error) =
+        request_status(flowconfig_name, root, &ConnectParams::default(), true);
+    let mut json = match response {
         server_prot::response::StatusResponse::ERRORS {
             errors,
             warnings,
             suppressed_errors,
-        } => Ok(json_output::full_status_json_of_errors(
+        } => json_output::full_status_json_of_errors(
             None,
             &suppressed_errors,
             json_output::JsonVersion::JsonV1,
@@ -131,23 +134,30 @@ pub(crate) fn status_json(flowconfig_name: &str, root: &Path) -> io::Result<serd
             flow_parser::offset_utils::OffsetKind::Utf8,
             &errors,
             &warnings,
-        )(vec![])),
+        )(vec![]),
         server_prot::response::StatusResponse::NO_ERRORS => {
-            Ok(serde_json::json!({"passed": true, "errors": []}))
+            serde_json::json!({"passed": true, "errors": []})
         }
         server_prot::response::StatusResponse::NOT_COVERED => {
-            Err(io::Error::other("Flow server did not cover this root"))
+            return Err(io::Error::other("Flow server did not cover this root"));
         }
+    };
+    if let Some(reason) = watcher_error {
+        json["watcherError"] = serde_json::Value::String(reason);
     }
+    Ok(json)
 }
 
 fn check_status(flowconfig_name: &str, args: &StatusArgs, connect_flags: &ConnectParams) {
-    let (response, lazy_stats) = request_status(
+    let (response, lazy_stats, watcher_error) = request_status(
         flowconfig_name,
         &args.root,
         connect_flags,
         args.error_flags.include_warnings,
     );
+    if let Some(reason) = &watcher_error {
+        eprintln!("Warning: Flow results may be stale: {reason}");
+    }
     let strip_root = if args.strip_root {
         Some(args.root.clone())
     } else {
@@ -163,7 +173,7 @@ fn check_status(flowconfig_name: &str, args: &StatusArgs, connect_flags: &Connec
                 .map(|root| root.to_string_lossy().into_owned());
             let stdout = std::io::stdout();
             let mut out = stdout.lock();
-            flow_common_errors::error_utils::json_output::print_errors_with_offset_kind(
+            json_output::format_errors(
                 &mut out,
                 strip_root.as_deref(),
                 suppressed_errors,
@@ -174,6 +184,16 @@ fn check_status(flowconfig_name: &str, args: &StatusArgs, connect_flags: &Connec
                 offset_kind,
                 errors,
                 warnings,
+            )(
+                watcher_error
+                    .iter()
+                    .map(|reason| {
+                        (
+                            "watcherError".to_string(),
+                            serde_json::Value::String(reason.clone()),
+                        )
+                    })
+                    .collect(),
             )
             .expect("failed to write json errors");
             out.flush().expect("failed to flush json errors");
