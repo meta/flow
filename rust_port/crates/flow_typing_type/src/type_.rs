@@ -11112,24 +11112,24 @@ pub mod constraint {
             ForcedWithJobError(A, flow_utils_concurrency::job_error::JobError),
         }
 
-        enum StateInner<CX: ContextFamily, A, B> {
+        enum StateInner<CX: ContextFamily, A> {
             Forced(A),
-            Cell(Rc<StateCell<CX, A, B>>),
+            Cell(Rc<StateCell<CX, A>>),
         }
 
-        pub struct State<CX: ContextFamily, A, B> {
-            inner: StateInner<CX, A, B>,
+        pub struct State<CX: ContextFamily, A> {
+            inner: StateInner<CX, A>,
         }
 
         // The error reason is fixed when the state is made, so it is shared along with the
         // status: cloning a state only increments one reference count.
-        struct StateCell<CX: ContextFamily, A, B> {
+        struct StateCell<CX: ContextFamily, A> {
             status: UnsafeCell<ForcingStateInner<CX, A>>,
-            error_reason: Option<B>,
+            error_reason: Option<Reason>,
         }
 
-        impl<CX: ContextFamily, A, B> State<CX, A, B> {
-            fn new(status: ForcingStateInner<CX, A>, error_reason: Option<B>) -> Self {
+        impl<CX: ContextFamily, A> State<CX, A> {
+            fn new(status: ForcingStateInner<CX, A>, error_reason: Option<Reason>) -> Self {
                 State {
                     inner: StateInner::Cell(Rc::new(StateCell {
                         status: UnsafeCell::new(status),
@@ -11139,15 +11139,13 @@ pub mod constraint {
             }
         }
 
-        impl<CX: ContextFamily, A: Clone + std::fmt::Debug, B: Clone + std::fmt::Debug>
-            std::fmt::Debug for State<CX, A, B>
-        {
+        impl<CX: ContextFamily, A: Clone + std::fmt::Debug> std::fmt::Debug for State<CX, A> {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 match &self.inner {
                     StateInner::Forced(_) => f
                         .debug_struct("State")
                         .field("status", &"Forced")
-                        .field("error_reason", &Option::<B>::None)
+                        .field("error_reason", &Option::<Reason>::None)
                         .finish(),
                     StateInner::Cell(cell) => {
                         // SAFETY: single-threaded, just reading for debug
@@ -11168,18 +11166,18 @@ pub mod constraint {
             }
         }
 
-        pub type ForcingState<CX = ()> = State<CX, Type, Reason>;
-        pub type ModuleTypeForcingState<CX = ()> = State<CX, Result<ModuleType, Type>, Reason>;
+        pub type ForcingState<CX = ()> = State<CX, Type>;
+        pub type ModuleTypeForcingState<CX = ()> = State<CX, Result<ModuleType, Type>>;
 
-        impl<CX: ContextFamily, A: Dupe + 'static, B: Clone> State<CX, A, B> {
-            pub fn of_lazy_t<F>(error_reason: B, f: F) -> Self
+        impl<CX: ContextFamily, A: Dupe + 'static> State<CX, A> {
+            pub fn of_lazy_t<F>(error_reason: Reason, f: F) -> Self
             where
                 F: for<'a> FnOnce(&mut CX::Context<'a>) -> A + 'static,
             {
                 State::new(ForcingStateInner::Lazy(Box::new(f)), Some(error_reason))
             }
 
-            pub fn try_of_lazy_t<F>(error_reason: B, f: F) -> Self
+            pub fn try_of_lazy_t<F>(error_reason: Reason, f: F) -> Self
             where
                 F: for<'a> FnOnce(
                         &mut CX::Context<'a>,
@@ -11201,7 +11199,7 @@ pub mod constraint {
 
             pub fn force<'c, F>(&self, cx: &mut CX::Context<'c>, on_error: F) -> A
             where
-                F: FnOnce(&mut CX::Context<'c>, &B) -> A,
+                F: FnOnce(&mut CX::Context<'c>, &Reason) -> A,
             {
                 let cell = match &self.inner {
                     StateInner::Forced(t) => return t.dupe(),
@@ -11270,7 +11268,7 @@ pub mod constraint {
                 on_error: F,
             ) -> Result<A, flow_utils_concurrency::job_error::JobError>
             where
-                F: FnOnce(&mut CX::Context<'c>, &B) -> A,
+                F: FnOnce(&mut CX::Context<'c>, &Reason) -> A,
             {
                 let cell = match &self.inner {
                     StateInner::Forced(t) => return Ok(t.dupe()),
@@ -11345,7 +11343,7 @@ pub mod constraint {
                 }
             }
 
-            pub fn error_reason(&self) -> Option<&B> {
+            fn error_reason(&self) -> Option<&Reason> {
                 match &self.inner {
                     StateInner::Forced(_) => None,
                     StateInner::Cell(cell) => cell.error_reason.as_ref(),
@@ -11379,11 +11377,10 @@ pub mod constraint {
             /// it belongs to.
             pub fn copy<F>(&self, force_copy: F) -> Self
             where
-                B: 'static,
                 F: for<'a> FnOnce(&mut CX::Context<'a>, &Self) -> A + 'static,
             {
                 let src_state = self.clone();
-                let error_reason = self.error_reason().cloned();
+                let error_reason = self.error_reason().map(Dupe::dupe);
                 State::new(
                     ForcingStateInner::Lazy(Box::new(move |dst_cx: &mut CX::Context<'_>| {
                         force_copy(dst_cx, &src_state)
@@ -11393,7 +11390,7 @@ pub mod constraint {
             }
         }
 
-        impl<CX: ContextFamily> State<CX, Result<ModuleType, Type>, Reason> {
+        impl<CX: ContextFamily> State<CX, Result<ModuleType, Type>> {
             pub fn of_lazy_module(
                 reason: Reason,
                 lazy_module: Rc<flow_lazy::Lazy<CX, ModuleType>>,
@@ -11405,15 +11402,9 @@ pub mod constraint {
                     Some(reason),
                 )
             }
-
-            pub fn of_error_module(t: Type) -> Self {
-                State {
-                    inner: StateInner::Forced(Err(t)),
-                }
-            }
         }
 
-        impl<CX: ContextFamily, A: Clone, B> Clone for State<CX, A, B> {
+        impl<CX: ContextFamily, A: Clone> Clone for State<CX, A> {
             fn clone(&self) -> Self {
                 State {
                     inner: match &self.inner {
