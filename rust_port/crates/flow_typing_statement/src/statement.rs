@@ -2270,6 +2270,33 @@ fn cast_with_jsdoc_annot<'a>(
     Ok(annot_t)
 }
 
+fn mk_jsdoc_function_expr<'a>(
+    cx: &mut Context<'a>,
+    reason: Reason,
+    fn_loc: ALoc,
+    func: &ast::function::Function<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
+    let is_fn_type = jsdoc_annot
+        .is_some_and(|a| matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. }));
+    let jsdoc_override = match jsdoc_annot {
+        Some(a) if is_fn_type => JsdocFuncOverride::Function(a),
+        _ => JsdocFuncOverride::None,
+    };
+    let (mut t, typed_func) =
+        mk_function_expression(cx, false, reason, fn_loc.dupe(), jsdoc_override, func)?;
+    if let Some(a) = jsdoc_annot
+        && !is_fn_type
+    {
+        let tmp = expression::Expression::new(expression::ExpressionInner::Function {
+            loc: fn_loc,
+            inner: std::sync::Arc::new(func.clone()),
+        });
+        t = cast_with_jsdoc_annot(cx, FlowOrdMap::default(), a, &tmp, &t)?;
+    }
+    Ok((t, typed_func))
+}
+
 pub fn statement<'a>(
     cx: &mut Context<'a>,
     stmt: &statement::Statement<ALoc, ALoc>,
@@ -5585,12 +5612,27 @@ fn object_prop<'a>(
                                 cx,
                                 v,
                             )?;
-                            let (_, t) = value.loc();
+                            let (_, value_t) = value.loc();
+                            let t = if jsdoc_enabled(cx)
+                                && let Property::NormalProperty(normal_prop) = prop
+                                && let Some(annot) =
+                                    flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                            {
+                                cast_with_jsdoc_annot(
+                                    cx,
+                                    FlowOrdMap::default(),
+                                    &annot,
+                                    v,
+                                    value_t,
+                                )?
+                            } else {
+                                value_t.dupe()
+                            };
                             let typed_key = translate_identifier_or_literal_key(t.dupe(), key);
                             let polarity = Polarity::object_literal_polarity(
                                 as_const || frozen == FrozenKind::FrozenProp,
                             );
-                            let t_clone = t.dupe();
+                            let t_clone = t;
                             let acc = acc.add_prop(|pmap| {
                                 pmap.insert(
                                     Name::new(name.dupe()),
@@ -5652,13 +5694,19 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, prop_loc.dupe());
-                    let (t, typed_func) = mk_function_expression(
+                    let jsdoc_annot = if jsdoc_enabled(cx)
+                        && let Property::NormalProperty(normal_prop) = prop
+                    {
+                        flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                    } else {
+                        None
+                    };
+                    let (t, typed_func) = mk_jsdoc_function_expr(
                         cx,
-                        false,
                         reason,
                         fn_loc.dupe(),
-                        JsdocFuncOverride::None,
                         func,
+                        jsdoc_annot.as_ref(),
                     )?;
                     let t_clone = t.dupe();
                     let acc = acc.add_prop(|pmap| {
@@ -5731,12 +5779,23 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
+                    let jsdoc_annot = if jsdoc_enabled(cx)
+                        && let Property::NormalProperty(normal_prop) = prop
+                    {
+                        flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                    } else {
+                        None
+                    };
+                    let jsdoc_override = match &jsdoc_annot {
+                        Some(a) => JsdocFuncOverride::Getter(a),
+                        None => JsdocFuncOverride::None,
+                    };
                     let (function_type, typed_func) = mk_function_expression(
                         cx,
                         false,
                         reason,
                         vloc.dupe(),
-                        JsdocFuncOverride::None,
+                        jsdoc_override,
                         func,
                     )?;
                     let return_t = type_::extract_getter_type(&function_type);
@@ -5820,12 +5879,23 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
+                    let jsdoc_annot = if jsdoc_enabled(cx)
+                        && let Property::NormalProperty(normal_prop) = prop
+                    {
+                        flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                    } else {
+                        None
+                    };
+                    let jsdoc_override = match &jsdoc_annot {
+                        Some(a) => JsdocFuncOverride::Setter(a),
+                        None => JsdocFuncOverride::None,
+                    };
                     let (function_type, typed_func) = mk_function_expression(
                         cx,
                         false,
                         reason,
                         vloc.dupe(),
-                        JsdocFuncOverride::None,
+                        jsdoc_override,
                         func,
                     )?;
                     let param_t = type_::extract_setter_type(&function_type);
@@ -6143,12 +6213,14 @@ fn object_<'a>(
                     }));
                     Ok((acc, prop_asts))
                 }
-                Property::NormalProperty(NormalProperty::Init {
-                    loc: prop_loc,
-                    key: Key::Computed(ck),
-                    value: v,
-                    shorthand,
-                }) => {
+                Property::NormalProperty(
+                    normal_prop @ NormalProperty::Init {
+                        loc: prop_loc,
+                        key: Key::Computed(ck),
+                        value: v,
+                        shorthand,
+                    },
+                ) => {
                     let k_typed = expression(
                         Some(EnclosingContext::IndexContext),
                         None,
@@ -6166,7 +6238,17 @@ fn object_<'a>(
                         cx,
                         v,
                     )?;
-                    let vt = v_typed.loc().clone();
+                    let vt = if jsdoc_enabled(cx)
+                        && let Some(annot) =
+                            flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                    {
+                        let (vloc, vty) = v_typed.loc();
+                        let cast_t =
+                            cast_with_jsdoc_annot(cx, FlowOrdMap::default(), &annot, v, vty)?;
+                        (vloc.dupe(), cast_t)
+                    } else {
+                        v_typed.loc().clone()
+                    };
                     let computed = mk_computed(cx, &k_typed, kt.dupe(), vt)?;
                     let acc = acc.add_computed(cx, computed)?;
                     prop_asts.push(Property::NormalProperty(NormalProperty::Init {
@@ -6181,11 +6263,13 @@ fn object_<'a>(
                     }));
                     Ok((acc, prop_asts))
                 }
-                Property::NormalProperty(NormalProperty::Method {
-                    loc: prop_loc,
-                    key: Key::Computed(ck),
-                    value: (fn_loc, func),
-                }) => {
+                Property::NormalProperty(
+                    normal_prop @ NormalProperty::Method {
+                        loc: prop_loc,
+                        key: Key::Computed(ck),
+                        value: (fn_loc, func),
+                    },
+                ) => {
                     let k_typed = expression(
                         Some(EnclosingContext::IndexContext),
                         None,
@@ -6194,16 +6278,29 @@ fn object_<'a>(
                         &ck.expression,
                     )?;
                     let (_, kt) = k_typed.loc();
-                    let tmp_expr =
-                        expression::Expression::new(expression::ExpressionInner::Function {
-                            loc: fn_loc.dupe(),
-                            inner: std::sync::Arc::new(func.clone()),
-                        });
-                    let typed_tmp = expression(None, None, None, cx, &tmp_expr)?;
-                    let vt = typed_tmp.loc().clone();
-                    let typed_func = match &*typed_tmp {
-                        expression::ExpressionInner::Function { inner, .. } => (**inner).clone(),
-                        _ => panic!("Expected Function expression"),
+                    let jsdoc_annot = jsdoc_enabled(cx)
+                        .then(|| flow_parser_utils::jsdoc_type::object_property(normal_prop))
+                        .flatten();
+                    let (vt, typed_func) = if let Some(ref annot) = jsdoc_annot {
+                        let reason = mk_reason(None, prop_loc.dupe());
+                        let (ft, typed_func) =
+                            mk_jsdoc_function_expr(cx, reason, fn_loc.dupe(), func, Some(annot))?;
+                        ((fn_loc.dupe(), ft), typed_func)
+                    } else {
+                        let tmp_expr =
+                            expression::Expression::new(expression::ExpressionInner::Function {
+                                loc: fn_loc.dupe(),
+                                inner: std::sync::Arc::new(func.clone()),
+                            });
+                        let typed_tmp = expression(None, None, None, cx, &tmp_expr)?;
+                        let vt = typed_tmp.loc().clone();
+                        let typed_func = match &*typed_tmp {
+                            expression::ExpressionInner::Function { inner, .. } => {
+                                (**inner).clone()
+                            }
+                            _ => panic!("Expected Function expression"),
+                        };
+                        (vt, typed_func)
                     };
                     let computed = mk_computed(cx, &k_typed, kt.dupe(), vt)?;
                     let acc = acc.add_computed(cx, computed)?;
@@ -6218,12 +6315,14 @@ fn object_<'a>(
                     }));
                     Ok((acc, prop_asts))
                 }
-                Property::NormalProperty(NormalProperty::Init {
-                    loc: prop_loc,
-                    key,
-                    value: v,
-                    shorthand: false,
-                }) if matches!(
+                Property::NormalProperty(
+                    normal_prop @ NormalProperty::Init {
+                        loc: prop_loc,
+                        key,
+                        value: v,
+                        shorthand: false,
+                    },
+                ) if matches!(
                     key,
                     Key::Identifier(id) if id.name.as_str() == "__proto__"
                 ) || matches!(
@@ -6234,7 +6333,22 @@ fn object_<'a>(
                     let v_loc = v.loc().dupe();
                     let reason = mk_reason(None, v_loc);
                     let v_typed = expression(None, None, Some(as_const), cx, v)?;
-                    let (_, vt) = v_typed.loc();
+                    let (_, raw_vt) = v_typed.loc();
+                    let vt_cast = if jsdoc_enabled(cx)
+                        && let Some(annot) =
+                            flow_parser_utils::jsdoc_type::object_property(normal_prop)
+                    {
+                        Some(cast_with_jsdoc_annot(
+                            cx,
+                            FlowOrdMap::default(),
+                            &annot,
+                            v,
+                            raw_vt,
+                        )?)
+                    } else {
+                        None
+                    };
+                    let vt = vt_cast.as_ref().unwrap_or(raw_vt);
                     let collector = TypeCollector::create();
                     flow_js::flow_non_speculating(
                         cx,
