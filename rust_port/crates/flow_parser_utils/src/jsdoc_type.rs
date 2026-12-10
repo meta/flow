@@ -1,0 +1,919 @@
+/*
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+use std::ops::Deref;
+use std::sync::Arc;
+
+use dupe::Dupe;
+use flow_aloc::ALoc;
+use flow_parser::ast::CommentKind;
+use flow_parser::ast::Program;
+use flow_parser::ast::Syntax;
+use flow_parser::ast::class;
+use flow_parser::ast::expression;
+use flow_parser::ast::expression::Expression;
+use flow_parser::ast::expression::ExpressionInner;
+use flow_parser::ast::function;
+use flow_parser::ast::pattern;
+use flow_parser::ast::statement;
+use flow_parser::ast::types;
+use flow_parser::ast::types::Annotation;
+use flow_parser::ast::types::AnnotationOrHint;
+use flow_parser::ast::types::Type;
+use flow_parser::ast::types::TypeInner;
+use flow_parser::ast_visitor;
+use flow_parser::ast_visitor::AstVisitor;
+use flow_parser::file_key;
+use flow_parser::file_key::FileKey;
+use flow_parser::jsdoc;
+use flow_parser::jsdoc::ParsedType;
+use flow_parser::loc::Loc;
+
+mod private {
+    use dupe::Dupe;
+    use flow_aloc::ALoc;
+    use flow_aloc::LocToALocMapper;
+    use flow_parser::ast::types::Annotation;
+    use flow_parser::file_key::FileKey;
+    use flow_parser::loc::Loc;
+    use flow_parser::polymorphic_ast_mapper;
+
+    pub trait Sealed: Dupe + Sized {
+        fn source(&self) -> Option<&FileKey>;
+        fn as_concrete_loc(&self) -> Option<&Loc>;
+        fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self>;
+    }
+
+    impl Sealed for Loc {
+        fn source(&self) -> Option<&FileKey> {
+            self.source.as_ref()
+        }
+
+        fn as_concrete_loc(&self) -> Option<&Loc> {
+            Some(self)
+        }
+
+        fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self> {
+            annot
+        }
+    }
+
+    impl Sealed for ALoc {
+        fn source(&self) -> Option<&FileKey> {
+            self.source()
+        }
+
+        fn as_concrete_loc(&self) -> Option<&Loc> {
+            if self.is_keyed() {
+                None
+            } else {
+                Some(self.to_loc_exn())
+            }
+        }
+
+        fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self> {
+            let Ok(mapped) = polymorphic_ast_mapper::type_annotation(&mut LocToALocMapper, &annot);
+            mapped
+        }
+    }
+}
+
+pub trait JsdocLoc: private::Sealed {}
+impl JsdocLoc for Loc {}
+impl JsdocLoc for ALoc {}
+
+pub fn enabled_for_file(file: &FileKey) -> bool {
+    !file.is_lib_file() && !file_key::has_ts_ext(file.as_str())
+}
+
+pub fn enabled_for_loc<M: JsdocLoc>(loc: &M) -> bool {
+    loc.source().is_some_and(enabled_for_file)
+}
+
+fn type_of_comments<M: JsdocLoc, T: Dupe>(
+    comments: Option<&Syntax<M, T>>,
+) -> Option<Annotation<M, M>> {
+    let (comment_loc, doc) = jsdoc::of_comments(comments)?;
+    let loc = comment_loc.as_concrete_loc()?;
+    match doc.parse_type(loc)? {
+        ParsedType::Type(annot) => Some(M::from_annot(annot)),
+        ParsedType::Const => None,
+    }
+}
+
+fn pattern_has_annotation<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
+    match pat {
+        pattern::Pattern::Identifier { inner, .. } => {
+            matches!(inner.annot, AnnotationOrHint::Available(_))
+        }
+        pattern::Pattern::Object { inner, .. } => {
+            matches!(inner.annot, AnnotationOrHint::Available(_))
+        }
+        pattern::Pattern::Array { inner, .. } => {
+            matches!(inner.annot, AnnotationOrHint::Available(_))
+        }
+        pattern::Pattern::Expression { .. } => false,
+    }
+}
+
+fn type_of_pattern_comments<M: JsdocLoc, T: Dupe>(
+    pat: &pattern::Pattern<M, T>,
+) -> Option<Annotation<M, M>> {
+    match pat {
+        pattern::Pattern::Identifier { inner, .. } => {
+            type_of_comments(inner.name.comments.as_ref())
+        }
+        pattern::Pattern::Object { inner, .. } => type_of_comments(inner.comments.as_ref()),
+        pattern::Pattern::Array { inner, .. } => type_of_comments(inner.comments.as_ref()),
+        pattern::Pattern::Expression { .. } => None,
+    }
+}
+
+fn comments_of_object_key<M: Dupe, T: Dupe>(
+    key: &expression::object::Key<M, T>,
+) -> Option<&Syntax<M, ()>> {
+    match key {
+        expression::object::Key::Identifier(id) => id.comments.as_ref(),
+        expression::object::Key::StringLiteral((_, lit)) => lit.comments.as_ref(),
+        expression::object::Key::NumberLiteral((_, lit)) => lit.comments.as_ref(),
+        expression::object::Key::BigIntLiteral((_, lit)) => lit.comments.as_ref(),
+        expression::object::Key::Computed(computed) => computed.comments.as_ref(),
+        expression::object::Key::PrivateName(priv_name) => priv_name.comments.as_ref(),
+    }
+}
+
+fn func_has_any_annotation<M: Dupe, T: Dupe>(func: &function::Function<M, T>) -> bool {
+    if func.tparams.is_some()
+        || !matches!(func.return_, function::ReturnAnnot::Missing(_))
+        || func.params.this_.is_some()
+        || func.predicate.is_some()
+    {
+        return true;
+    }
+    if func.params.params.iter().any(|p| match p {
+        function::Param::RegularParam { argument, .. } => pattern_has_annotation(argument),
+        function::Param::ParamProperty { .. } => true,
+    }) {
+        return true;
+    }
+    if let Some(rest) = &func.params.rest
+        && pattern_has_annotation(&rest.argument)
+    {
+        return true;
+    }
+    false
+}
+
+fn expr_has_explicit_flow_type<M: Dupe, T: Dupe>(expr: &Expression<M, T>) -> bool {
+    matches!(
+        expr.deref(),
+        ExpressionInner::TypeCast { .. }
+            | ExpressionInner::AsExpression { .. }
+            | ExpressionInner::AsConstExpression { .. }
+            | ExpressionInner::TSSatisfies { .. }
+    )
+}
+
+fn leftmost_comments_of_assignment_left<M: JsdocLoc>(
+    pat: &pattern::Pattern<M, M>,
+) -> Option<Annotation<M, M>> {
+    fn of_expr<M: JsdocLoc>(expr: &Expression<M, M>) -> Option<Annotation<M, M>> {
+        match expr.deref() {
+            ExpressionInner::Member { inner, .. } => {
+                type_of_comments(inner.comments.as_ref()).or_else(|| of_expr(&inner.object))
+            }
+            ExpressionInner::Identifier { inner, .. } => type_of_comments(inner.comments.as_ref()),
+            ExpressionInner::This { inner, .. } => type_of_comments(inner.comments.as_ref()),
+            _ => None,
+        }
+    }
+
+    match pat {
+        pattern::Pattern::Identifier { inner, .. } => {
+            type_of_comments(inner.name.comments.as_ref())
+        }
+        pattern::Pattern::Expression { inner, .. } => of_expr(inner),
+        pattern::Pattern::Object { .. } | pattern::Pattern::Array { .. } => None,
+    }
+}
+
+pub fn var_declarator<M: JsdocLoc>(
+    decl: &statement::VariableDeclaration<M, M>,
+    export_comments: Option<&Syntax<M, ()>>,
+    idx: usize,
+) -> Option<Annotation<M, M>> {
+    let declarator = decl.declarations.get(idx)?;
+    if pattern_has_annotation(&declarator.id) {
+        return None;
+    }
+    type_of_pattern_comments(&declarator.id).or_else(|| {
+        if decl.declarations.len() == 1 {
+            type_of_comments(decl.comments.as_ref()).or_else(|| type_of_comments(export_comments))
+        } else {
+            None
+        }
+    })
+}
+
+pub fn function_decl<M: JsdocLoc>(
+    func: &function::Function<M, M>,
+    export_comments: Option<&Syntax<M, ()>>,
+) -> Option<Annotation<M, M>> {
+    if func_has_any_annotation(func) {
+        return None;
+    }
+    type_of_comments(func.comments.as_ref()).or_else(|| type_of_comments(export_comments))
+}
+
+pub fn pattern<M: JsdocLoc>(pat: &pattern::Pattern<M, M>) -> Option<Annotation<M, M>> {
+    if pattern_has_annotation(pat) {
+        return None;
+    }
+    type_of_pattern_comments(pat)
+}
+
+pub fn param<M: JsdocLoc>(param: &function::Param<M, M>) -> Option<Annotation<M, M>> {
+    let function::Param::RegularParam { argument, .. } = param else {
+        return None;
+    };
+    pattern(argument)
+}
+
+pub fn rest_param<M: JsdocLoc>(
+    argument: &pattern::Pattern<M, M>,
+    rest_comments: Option<&Syntax<M, ()>>,
+) -> Option<Annotation<M, M>> {
+    if pattern_has_annotation(argument) {
+        return None;
+    }
+    type_of_pattern_comments(argument).or_else(|| type_of_comments(rest_comments))
+}
+
+pub fn class_property<M: JsdocLoc>(prop: &class::Property<M, M>) -> Option<Annotation<M, M>> {
+    if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
+        return None;
+    }
+    type_of_comments(comments_of_object_key(&prop.key))
+        .or_else(|| {
+            prop.variance
+                .as_ref()
+                .and_then(|v| type_of_comments(v.comments.as_ref()))
+        })
+        .or_else(|| type_of_comments(prop.comments.as_ref()))
+        .or_else(|| {
+            prop.decorators
+                .first()
+                .and_then(|d| type_of_comments(d.comments.as_ref()))
+        })
+}
+
+pub fn class_private_field<M: JsdocLoc>(
+    prop: &class::PrivateField<M, M>,
+) -> Option<Annotation<M, M>> {
+    if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
+        return None;
+    }
+    type_of_comments(prop.key.comments.as_ref())
+        .or_else(|| {
+            prop.variance
+                .as_ref()
+                .and_then(|v| type_of_comments(v.comments.as_ref()))
+        })
+        .or_else(|| type_of_comments(prop.comments.as_ref()))
+        .or_else(|| {
+            prop.decorators
+                .first()
+                .and_then(|d| type_of_comments(d.comments.as_ref()))
+        })
+}
+
+pub fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotation<M, M>> {
+    if method.kind == class::MethodKind::Constructor {
+        return None;
+    }
+    let (_, func) = &method.value;
+    if func_has_any_annotation(func) {
+        return None;
+    }
+    let annot = type_of_comments(comments_of_object_key(&method.key))
+        .or_else(|| type_of_comments(method.comments.as_ref()))
+        .or_else(|| {
+            method
+                .decorators
+                .first()
+                .and_then(|d| type_of_comments(d.comments.as_ref()))
+        })?;
+    match method.kind {
+        class::MethodKind::Method => {
+            matches!(annot.annotation.deref(), TypeInner::Function { .. }).then_some(annot)
+        }
+        class::MethodKind::Get | class::MethodKind::Set => Some(annot),
+        class::MethodKind::Constructor => None,
+    }
+}
+
+pub fn object_property<M: JsdocLoc>(
+    prop: &expression::object::NormalProperty<M, M>,
+) -> Option<Annotation<M, M>> {
+    match prop {
+        expression::object::NormalProperty::Init { key, value, .. } => {
+            if expr_has_explicit_flow_type(value) {
+                return None;
+            }
+            type_of_comments(comments_of_object_key(key))
+        }
+        expression::object::NormalProperty::Method {
+            key,
+            value: (_, func),
+            ..
+        } => {
+            if func_has_any_annotation(func) {
+                return None;
+            }
+            type_of_comments(comments_of_object_key(key))
+                .or_else(|| type_of_comments(func.comments.as_ref()))
+        }
+        expression::object::NormalProperty::Get {
+            key,
+            value: (_, func),
+            comments,
+            ..
+        }
+        | expression::object::NormalProperty::Set {
+            key,
+            value: (_, func),
+            comments,
+            ..
+        } => {
+            if func_has_any_annotation(func) {
+                return None;
+            }
+            type_of_comments(comments_of_object_key(key))
+                .or_else(|| type_of_comments(comments.as_ref()))
+        }
+    }
+}
+
+fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
+    let pattern::Pattern::Expression { inner, .. } = pat else {
+        return false;
+    };
+    let mut cur = inner.deref();
+    while let expression::ExpressionInner::Unary { inner: u, .. } = cur.deref()
+        && matches!(u.operator, expression::UnaryOperator::Nonnull)
+    {
+        cur = &u.argument;
+    }
+    matches!(cur.deref(), expression::ExpressionInner::Member { .. })
+}
+
+pub fn assignment<M: JsdocLoc>(
+    expr: &expression::Assignment<M, M>,
+    stmt_comments: Option<&Syntax<M, ()>>,
+) -> Option<Annotation<M, M>> {
+    if expr.operator.is_some()
+        || !is_member_pattern(&expr.left)
+        || expr_has_explicit_flow_type(&expr.right)
+    {
+        return None;
+    }
+    type_of_comments(expr.comments.as_ref())
+        .or_else(|| leftmost_comments_of_assignment_left(&expr.left))
+        .or_else(|| type_of_comments(stmt_comments))
+}
+
+pub fn export_default_expr<M: JsdocLoc>(
+    decl: &statement::ExportDefaultDeclaration<M, M>,
+    outer_comments: Option<&Syntax<M, ()>>,
+) -> Option<Annotation<M, M>> {
+    let statement::export_default_declaration::Declaration::Expression(expr) = &decl.declaration
+    else {
+        return None;
+    };
+    if expr_has_explicit_flow_type(expr) {
+        return None;
+    }
+    type_of_comments(decl.comments.as_ref()).or_else(|| type_of_comments(outer_comments))
+}
+
+/// Looks up the JSDoc fallback annotation and optionality for the `index`-th positional JS
+/// parameter against a JSDoc function type `ft`.
+pub fn func_param_at<M: JsdocLoc>(
+    ft: &types::Function<M, M>,
+    index: usize,
+) -> (Option<Annotation<M, M>>, bool) {
+    use types::function::ParamKind;
+    use types::tuple;
+
+    if let Some(tp) = ft.params.params.get(index) {
+        return match &tp.param {
+            ParamKind::Anonymous(t) => (
+                Some(Annotation {
+                    loc: t.loc().dupe(),
+                    annotation: t.clone(),
+                }),
+                false,
+            ),
+            ParamKind::Labeled {
+                annot: t, optional, ..
+            } => (
+                Some(Annotation {
+                    loc: t.loc().dupe(),
+                    annotation: t.clone(),
+                }),
+                *optional,
+            ),
+            ParamKind::Destructuring(_) => (None, false),
+        };
+    }
+
+    let Some(tr) = &ft.params.rest else {
+        return (None, false);
+    };
+    let rest_ty = match &tr.argument.param {
+        ParamKind::Anonymous(t) | ParamKind::Labeled { annot: t, .. } => t,
+        ParamKind::Destructuring(_) => return (None, false),
+    };
+    if let Some(elem) = array_elem_type(rest_ty) {
+        return (
+            Some(Annotation {
+                loc: elem.loc().dupe(),
+                annotation: elem,
+            }),
+            true,
+        );
+    }
+    if let TypeInner::Tuple { inner: tup, .. } = rest_ty.deref() {
+        let mut offset = index - ft.params.params.len();
+        for elem in tup.elements.iter() {
+            match elem {
+                tuple::Element::UnlabeledElement {
+                    annot, optional, ..
+                } => {
+                    if offset == 0 {
+                        return (
+                            Some(Annotation {
+                                loc: annot.loc().dupe(),
+                                annotation: annot.clone(),
+                            }),
+                            *optional,
+                        );
+                    }
+                    offset -= 1;
+                }
+                tuple::Element::LabeledElement { element, .. } => {
+                    if offset == 0 {
+                        return (
+                            Some(Annotation {
+                                loc: element.annot.loc().dupe(),
+                                annotation: element.annot.clone(),
+                            }),
+                            element.optional,
+                        );
+                    }
+                    offset -= 1;
+                }
+                tuple::Element::SpreadElement { element, .. } => {
+                    return array_elem_type(&element.annot)
+                        .map(|t| {
+                            (
+                                Some(Annotation {
+                                    loc: t.loc().dupe(),
+                                    annotation: t,
+                                }),
+                                true,
+                            )
+                        })
+                        .unwrap_or((None, false));
+                }
+            }
+        }
+    }
+    (None, false)
+}
+
+/// Maps a JSDoc type-guard parameter name (e.g. `val` in `(val: unknown) => val is string`)
+/// by position to the corresponding JS parameter identifier name.
+pub fn map_type_guard_param<M: Dupe>(
+    ft: &types::Function<M, M>,
+    params: &function::Params<M, M>,
+    guard_name: &flow_data_structure_wrapper::smol_str::FlowSmolStr,
+) -> flow_data_structure_wrapper::smol_str::FlowSmolStr {
+    if guard_name.as_str() == "this" {
+        return guard_name.dupe();
+    }
+    for (idx, tp) in ft.params.params.iter().enumerate() {
+        if let types::function::ParamKind::Labeled { name, .. } = &tp.param
+            && &name.name == guard_name
+        {
+            if let Some(function::Param::RegularParam {
+                argument: pattern::Pattern::Identifier { inner, .. },
+                ..
+            }) = params.params.get(idx)
+            {
+                return inner.name.name.dupe();
+            }
+            break;
+        }
+    }
+    guard_name.dupe()
+}
+
+/// Builds the rest-parameter annotation for a JS function with `source_param_count` positional
+/// parameters and a trailing `...rest` parameter against a JSDoc function type `ft`.
+pub fn rest_tail_annotation<M: JsdocLoc>(
+    ft: &types::Function<M, M>,
+    source_param_count: usize,
+) -> Option<Annotation<M, M>> {
+    use types::function::ParamKind;
+    use types::tuple;
+
+    let remaining_params = ft.params.params.get(source_param_count..).unwrap_or(&[]);
+    if remaining_params.is_empty() {
+        let Some(tr) = ft.params.rest.as_ref() else {
+            let loc = ft.params.loc.dupe();
+            return Some(Annotation {
+                loc: loc.dupe(),
+                annotation: Type::new(TypeInner::Tuple {
+                    loc,
+                    inner: Arc::new(types::Tuple {
+                        elements: Arc::from([]),
+                        inexact: false,
+                        comments: None,
+                    }),
+                }),
+            });
+        };
+        let rest_ty = match &tr.argument.param {
+            ParamKind::Anonymous(t) | ParamKind::Labeled { annot: t, .. } => t,
+            ParamKind::Destructuring(_) => return None,
+        };
+        let consumed_from_rest = source_param_count.saturating_sub(ft.params.params.len());
+        if consumed_from_rest == 0 || array_elem_type(rest_ty).is_some() {
+            return Some(Annotation {
+                loc: rest_ty.loc().dupe(),
+                annotation: rest_ty.clone(),
+            });
+        }
+        if let TypeInner::Tuple { loc, inner: tup } = rest_ty.deref() {
+            let mut skip = consumed_from_rest;
+            let mut tail: Vec<tuple::Element<M, M>> = Vec::new();
+            for elem in tup.elements.iter() {
+                if skip > 0 {
+                    match elem {
+                        tuple::Element::UnlabeledElement { .. }
+                        | tuple::Element::LabeledElement { .. } => {
+                            skip -= 1;
+                            continue;
+                        }
+                        tuple::Element::SpreadElement { element, .. } => {
+                            if array_elem_type(&element.annot).is_some() {
+                                skip = 0;
+                                tail.push(elem.clone());
+                                continue;
+                            }
+                            return None;
+                        }
+                    }
+                }
+                tail.push(elem.clone());
+            }
+            return Some(Annotation {
+                loc: loc.dupe(),
+                annotation: Type::new(TypeInner::Tuple {
+                    loc: loc.dupe(),
+                    inner: Arc::new(types::Tuple {
+                        elements: Arc::from(tail),
+                        inexact: tup.inexact,
+                        comments: None,
+                    }),
+                }),
+            });
+        }
+        return None;
+    }
+
+    let mut elements: Vec<tuple::Element<M, M>> =
+        Vec::with_capacity(remaining_params.len() + usize::from(ft.params.rest.is_some()));
+    let first_loc = remaining_params[0].loc.dupe();
+    for tp in remaining_params {
+        match &tp.param {
+            ParamKind::Anonymous(t) => {
+                elements.push(tuple::Element::UnlabeledElement {
+                    loc: tp.loc.dupe(),
+                    annot: t.clone(),
+                    optional: false,
+                });
+            }
+            ParamKind::Labeled {
+                name,
+                annot,
+                optional,
+            } => {
+                elements.push(tuple::Element::LabeledElement {
+                    loc: tp.loc.dupe(),
+                    element: tuple::LabeledElement {
+                        name: name.clone(),
+                        annot: annot.clone(),
+                        variance: None,
+                        optional: *optional,
+                    },
+                });
+            }
+            ParamKind::Destructuring(_) => return None,
+        }
+    }
+    if let Some(tr) = &ft.params.rest {
+        match &tr.argument.param {
+            ParamKind::Anonymous(t) => {
+                elements.push(tuple::Element::SpreadElement {
+                    loc: tr.loc.dupe(),
+                    element: tuple::SpreadElement {
+                        name: None,
+                        annot: t.clone(),
+                    },
+                });
+            }
+            ParamKind::Labeled { name, annot, .. } => {
+                elements.push(tuple::Element::SpreadElement {
+                    loc: tr.loc.dupe(),
+                    element: tuple::SpreadElement {
+                        name: Some(name.clone()),
+                        annot: annot.clone(),
+                    },
+                });
+            }
+            ParamKind::Destructuring(_) => return None,
+        }
+    }
+    let tuple_ty = Type::new(TypeInner::Tuple {
+        loc: first_loc.dupe(),
+        inner: Arc::new(types::Tuple {
+            elements: Arc::from(elements),
+            inexact: false,
+            comments: None,
+        }),
+    });
+    Some(Annotation {
+        loc: first_loc,
+        annotation: tuple_ty,
+    })
+}
+
+/// Extracts element type `T` from `T[]`, `Array<T>`, or `ReadonlyArray<T>`.
+pub fn array_elem_type<M: Dupe>(ty: &Type<M, M>) -> Option<Type<M, M>> {
+    match ty.deref() {
+        TypeInner::Array { inner, .. } => Some(inner.argument.clone()),
+        TypeInner::Generic { inner, .. } => {
+            let types::generic::Identifier::Unqualified(id) = &inner.id else {
+                return None;
+            };
+            if matches!(id.name.as_str(), "Array" | "ReadonlyArray")
+                && let Some(targs) = &inner.targs
+                && let [elem] = targs.arguments.as_ref()
+            {
+                Some(elem.clone())
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+struct ActiveJsdocTypeVisitor<'a, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> {
+    export_comments: Option<&'a Syntax<M, ()>>,
+    stmt_comments: Option<&'a Syntax<M, ()>>,
+    on_annot: F,
+}
+
+impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
+    for ActiveJsdocTypeVisitor<'ast, M, F>
+{
+    fn normalize_loc(loc: &'ast M) -> &'ast M {
+        loc
+    }
+
+    fn normalize_type(type_: &'ast M) -> &'ast M {
+        type_
+    }
+
+    fn program(&mut self, program: &'ast Program<M, M>) -> Result<(), !> {
+        for (i, stmt) in program.statements.iter().enumerate() {
+            if i == 0 {
+                self.export_comments = program.comments.as_ref();
+            }
+            let Ok(()) = self.statement(stmt);
+            self.export_comments = None;
+            self.stmt_comments = None;
+        }
+        Ok(())
+    }
+
+    fn statement(&mut self, stmt: &'ast statement::Statement<M, M>) -> Result<(), !> {
+        use statement::StatementInner as S;
+        if !matches!(
+            stmt.deref(),
+            S::VariableDeclaration { .. }
+                | S::FunctionDeclaration { .. }
+                | S::ExportNamedDeclaration { .. }
+                | S::ExportDefaultDeclaration { .. }
+                | S::Expression { .. }
+        ) {
+            self.export_comments = None;
+        }
+        ast_visitor::statement_default(self, stmt)
+    }
+
+    fn export_named_declaration(
+        &mut self,
+        loc: &'ast M,
+        decl: &'ast statement::ExportNamedDeclaration<M, M>,
+    ) -> Result<(), !> {
+        let inherited = self.export_comments.take();
+        let outer = decl
+            .comments
+            .as_ref()
+            .filter(|c| type_of_comments(Some(*c)).is_some())
+            .or(inherited);
+        if let Some(inner_decl) = &decl.declaration
+            && matches!(
+                inner_decl.deref(),
+                statement::StatementInner::VariableDeclaration { .. }
+                    | statement::StatementInner::FunctionDeclaration { .. }
+            )
+        {
+            self.export_comments = outer;
+        }
+        let Ok(()) = ast_visitor::export_named_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        Ok(())
+    }
+
+    fn export_default_declaration(
+        &mut self,
+        loc: &'ast M,
+        decl: &'ast statement::ExportDefaultDeclaration<M, M>,
+    ) -> Result<(), !> {
+        use statement::export_default_declaration::Declaration as D;
+        let inherited = self.export_comments.take();
+        let outer = decl
+            .comments
+            .as_ref()
+            .filter(|c| type_of_comments(Some(*c)).is_some())
+            .or(inherited);
+        match &decl.declaration {
+            D::Expression(_) => {
+                if let Some(annot) = export_default_expr(decl, outer) {
+                    (self.on_annot)(&annot);
+                }
+            }
+            D::Declaration(inner_decl)
+                if matches!(
+                    inner_decl.deref(),
+                    statement::StatementInner::FunctionDeclaration { .. }
+                ) =>
+            {
+                self.export_comments = outer;
+            }
+            D::Declaration(_) => {}
+        }
+        let Ok(()) = ast_visitor::export_default_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        Ok(())
+    }
+
+    fn expression_statement(
+        &mut self,
+        loc: &'ast M,
+        stmt: &'ast statement::Expression<M, M>,
+    ) -> Result<(), !> {
+        let inherited = self.export_comments.take();
+        if matches!(
+            stmt.expression.deref(),
+            expression::ExpressionInner::Assignment { .. }
+        ) {
+            self.stmt_comments = stmt
+                .comments
+                .as_ref()
+                .filter(|c| type_of_comments(Some(*c)).is_some())
+                .or(inherited);
+        }
+        let Ok(()) = ast_visitor::expression_statement_default(self, loc, stmt);
+        self.stmt_comments = None;
+        Ok(())
+    }
+
+    fn variable_declaration(
+        &mut self,
+        loc: &'ast M,
+        decl: &'ast statement::VariableDeclaration<M, M>,
+    ) -> Result<(), !> {
+        let export_comments = self.export_comments.take();
+        for idx in 0..decl.declarations.len() {
+            if let Some(annot) = var_declarator(decl, export_comments, idx) {
+                (self.on_annot)(&annot);
+            }
+        }
+        let Ok(()) = ast_visitor::variable_declaration_default(self, loc, decl);
+        Ok(())
+    }
+
+    fn function_declaration(
+        &mut self,
+        loc: &'ast M,
+        func: &'ast function::Function<M, M>,
+    ) -> Result<(), !> {
+        let export_comments = self.export_comments.take();
+        if let Some(annot) = function_decl(func, export_comments) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::function_declaration_default(self, loc, func);
+        Ok(())
+    }
+
+    fn function_param(&mut self, p: &'ast function::Param<M, M>) -> Result<(), !> {
+        if let Some(annot) = param(p) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::function_param_default(self, p);
+        Ok(())
+    }
+
+    fn function_rest_param(&mut self, rest: &'ast function::RestParam<M, M>) -> Result<(), !> {
+        if let Some(annot) = rest_param(&rest.argument, rest.comments.as_ref()) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::function_rest_param_default(self, rest);
+        Ok(())
+    }
+
+    fn class_property(&mut self, prop: &'ast class::Property<M, M>) -> Result<(), !> {
+        if let Some(annot) = class_property(prop) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::class_property_default(self, prop);
+        Ok(())
+    }
+
+    fn class_private_field(&mut self, prop: &'ast class::PrivateField<M, M>) -> Result<(), !> {
+        if let Some(annot) = class_private_field(prop) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::class_private_field_default(self, prop);
+        Ok(())
+    }
+
+    fn class_method(&mut self, method: &'ast class::Method<M, M>) -> Result<(), !> {
+        if let Some(annot) = class_method(method) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::class_method_default(self, method);
+        Ok(())
+    }
+
+    fn object_property(
+        &mut self,
+        prop: &'ast expression::object::NormalProperty<M, M>,
+    ) -> Result<(), !> {
+        if let Some(annot) = object_property(prop) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::object_property_default(self, prop);
+        Ok(())
+    }
+
+    fn assignment(
+        &mut self,
+        loc: &'ast M,
+        expr: &'ast expression::Assignment<M, M>,
+    ) -> Result<(), !> {
+        let stmt_comments = self.stmt_comments.take();
+        if let Some(annot) = assignment(expr, stmt_comments) {
+            (self.on_annot)(&annot);
+        }
+        let Ok(()) = ast_visitor::assignment_default(self, loc, expr);
+        Ok(())
+    }
+}
+
+/// Visits active JSDoc `@type` fallback annotations in `program`.
+pub fn visit_types<M: JsdocLoc>(program: &Program<M, M>, on_annot: impl FnMut(&Annotation<M, M>)) {
+    if !program
+        .all_comments
+        .iter()
+        .any(|c| c.kind == CommentKind::Block)
+    {
+        return;
+    }
+    let mut visitor = ActiveJsdocTypeVisitor {
+        export_comments: None,
+        stmt_comments: None,
+        on_annot,
+    };
+    let Ok(()) = visitor.program(program);
+}

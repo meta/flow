@@ -1034,3 +1034,29 @@ fn test_ts_module_augmentations() {
     let script_sig = FileSig::from_program(&dts_file, &script_ast, &on_opts);
     assert!(script_sig.module_augmentations().is_empty());
 }
+
+#[test]
+fn test_jsdoc_type_import_requires() {
+    let source = "\
+/** @type {import('./types').Pet} */
+let p;
+/** @type {typeof import('./accounts').userAccount} */
+let acc;
+/** @type {import('./ignored_override').T} */
+const explicit: number = 1;
+/** @type {import('./exported').E} */
+export const exported = p;
+";
+    let file_sig = visit(source);
+    let mods: Vec<&str> = file_sig
+        .requires()
+        .iter()
+        .filter_map(|r| match r {
+            Require::Import0 {
+                source: Source(_, name),
+            } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(mods, vec!["./types", "./accounts", "./exported"]);
+}
