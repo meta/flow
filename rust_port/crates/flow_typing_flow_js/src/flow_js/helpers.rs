@@ -2286,7 +2286,6 @@ fn reposition_inner<'cx>(
                         t
                     }
                 };
-                let constraints = cx.find_constraints(id).clone();
                 if let Some(slot) = seen.get_mut(&id) {
                     return Ok(slot
                         .get_or_insert_with(|| {
@@ -2298,15 +2297,12 @@ fn reposition_inner<'cx>(
                         })
                         .dupe());
                 }
-                let (inner_t, known_placeholder_free) = match constraints {
-                    Constraints::Resolved(resolved_t) => (resolved_t, false),
-                    Constraints::FullyResolved(s) => (
-                        cx.force_fully_resolved_tvar(&s),
-                        matches!(*cx.typing_mode(), TypingMode::CheckingMode)
-                            && !env.in_implicit_instantiation()
-                            && !env.speculating(),
-                    ),
-                };
+                let known_placeholder_free =
+                    matches!(cx.find_constraints(id), Constraints::FullyResolved(_))
+                        && matches!(*cx.typing_mode(), TypingMode::CheckingMode)
+                        && !env.in_implicit_instantiation()
+                        && !env.speculating();
+                let inner_t = cx.resolve_tvar(id);
                 seen.insert(id, None);
                 let t_prime = recurse(
                     cx,
@@ -2403,7 +2399,7 @@ fn reposition_inner<'cx>(
             }
             TypeInner::UnionT(r, rep) => {
                 let r = mod_reason(r.dupe());
-                let rep = rep.try_ident_map(true, |inner_t| {
+                let rep = rep.try_ident_map_reasons(|inner_t| {
                     recurse(
                         cx,
                         env,

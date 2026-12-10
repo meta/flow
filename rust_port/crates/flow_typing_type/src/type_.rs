@@ -9594,7 +9594,10 @@ pub mod union_rep {
             }
         }
 
-        pub fn try_ident_map<F, E>(&self, always_keep_source: bool, mut f: F) -> Result<UnionRep, E>
+        /// Map members with `f`, which may only change reasons on direct enum-base members and
+        /// never turns a non-base member into a base one. Preserves `source_aloc` and reuses an
+        /// enum specialization built by `make` without re-scanning or re-sorting.
+        pub fn try_ident_map_reasons<F, E>(&self, mut f: F) -> Result<UnionRep, E>
         where
             F: FnMut(&Type) -> Result<Type, E>,
         {
@@ -9605,12 +9608,22 @@ pub mod union_rep {
                 || !Rc::ptr_eq(&t1_prime.0, &self.0.t1.0)
                 || !Rc::ptr_eq(&self.0.ts, &ts_prime);
             Ok(if changed {
-                let source_aloc = if always_keep_source {
-                    self.0.source_aloc.dupe()
-                } else {
-                    None
+                let specialization = match self.0.specialization.borrow().as_ref() {
+                    Some(FinallyOptimizedRep::EnumUnion(enums, tag))
+                        if self.members_iter().all(is_base) =>
+                    {
+                        Some(FinallyOptimizedRep::EnumUnion(enums.clone(), *tag))
+                    }
+                    _ => None,
                 };
-                make(source_aloc, self.0.kind, t0_prime, t1_prime, ts_prime)
+                UnionRep(Rc::new(UnionRepInner {
+                    t0: t0_prime,
+                    t1: t1_prime,
+                    ts: ts_prime,
+                    source_aloc: self.0.source_aloc.dupe(),
+                    specialization: Specialization::new(specialization),
+                    kind: self.0.kind,
+                }))
             } else {
                 self.dupe()
             })
