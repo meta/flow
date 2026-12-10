@@ -66,9 +66,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `clear` is missing in
-`ReadonlyMap<string, number>` [1] but exists in
-`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
-[incompatible-type]
+`ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
@@ -86,9 +84,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `delete` is missing in
-`ReadonlyMap<string, number>` [1] but exists in
-`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
-[incompatible-type]
+`ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
@@ -106,9 +102,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrInsert` is missing in
-`ReadonlyMap<string, number>` [1] but exists in
-`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
-[incompatible-type]
+`ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
@@ -126,9 +120,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `getOrInsertComputed` is missing in
-`ReadonlyMap<string, number>` [1] but exists in
-`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
-[incompatible-type]
+`ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
@@ -146,9 +138,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:14:1
 
 Cannot cast `roMap` to `Readonly<Map<string, number>>` because property `set` (did you mean `get`?) is missing in
-`ReadonlyMap<string, number>` [1] but exists in
-`interface {clear(this: Map<string, number>): void; delete(this: Map<string, number>, key: string): b...` [2].
-[incompatible-type]
+`ReadonlyMap<string, number>` [1] but exists in `Readonly<Map<string, number>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:14:1
    14| roMap as Readonly<Map<string, number>>; // ERROR: missing mutating methods
@@ -261,7 +251,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
 
 Cannot cast `roSet` to `Readonly<Set<string>>` because property `add` is missing in `ReadonlySet<string>` [1] but exists
-in `...` [2]. [incompatible-type]
+in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
@@ -279,7 +269,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
 
 Cannot cast `roSet` to `Readonly<Set<string>>` because property `clear` is missing in `ReadonlySet<string>` [1] but
-exists in `...` [2]. [incompatible-type]
+exists in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods
@@ -297,7 +287,7 @@ References:
 Error --------------------------------------------------------------------------------- collection_to_string_tag.js:15:1
 
 Cannot cast `roSet` to `Readonly<Set<string>>` because property `delete` is missing in `ReadonlySet<string>` [1] but
-exists in `...` [2]. [incompatible-type]
+exists in `Readonly<Set<string>>` [2]. [incompatible-type]
 
    collection_to_string_tag.js:15:1
    15| roSet as Readonly<Set<string>>; // ERROR: missing mutating methods

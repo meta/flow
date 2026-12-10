@@ -55,6 +55,7 @@ use flow_typing_type::type_::PredicateConcretetizerVariant;
 use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
+use flow_typing_type::type_::SlicedInterfaceOrigin;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
@@ -1495,6 +1496,14 @@ fn has_shallow_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     fn resolves_to_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
         is_any_t(&cx.find_resolved(t))
     }
+    fn origin_has_shallow_any<'cx>(cx: &mut Context<'cx>, origin: &SlicedInterfaceOrigin) -> bool {
+        match origin {
+            SlicedInterfaceOrigin::Named { type_args, .. } => {
+                type_args.iter().any(|(_, _, t, _)| resolves_to_any(cx, t))
+            }
+            SlicedInterfaceOrigin::Utility { inner, .. } => origin_has_shallow_any(cx, inner),
+        }
+    }
     match t.deref() {
         TypeInner::DefT(_, d) => match d.deref() {
             DefTInner::ArrT(arr) => match arr.deref() {
@@ -1506,11 +1515,40 @@ fn has_shallow_any<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
                     elements.iter().any(|elem| resolves_to_any(cx, &elem.t))
                 }
             },
-            DefTInner::InstanceT(instance) => instance
-                .inst
-                .type_args
-                .iter()
-                .any(|(_, _, t, _)| resolves_to_any(cx, t)),
+            DefTInner::InstanceT(instance) => {
+                if instance
+                    .inst
+                    .type_args
+                    .iter()
+                    .any(|(_, _, t, _)| resolves_to_any(cx, t))
+                    || instance
+                        .inst
+                        .sliced_origin
+                        .as_ref()
+                        .is_some_and(|origin| origin_has_shallow_any(cx, origin))
+                {
+                    return true;
+                }
+                if matches!(
+                    instance.inst.inst_kind,
+                    InstanceKind::InterfaceKind { inline: true, .. }
+                ) {
+                    instance
+                        .inst
+                        .inst_dicts
+                        .iter()
+                        .any(|dict| resolves_to_any(cx, &dict.value))
+                        || cx
+                            .find_props(instance.inst.own_props.dupe())
+                            .iter()
+                            .any(|(_, prop)| match prop.deref() {
+                                PropertyInner::Field(fd) => resolves_to_any(cx, &fd.type_),
+                                _ => false,
+                            })
+                } else {
+                    false
+                }
+            }
             DefTInner::ObjT(obj) => {
                 let dict_any = match &obj.flags.obj_kind {
                     ObjKind::Indexed(dicts) => {

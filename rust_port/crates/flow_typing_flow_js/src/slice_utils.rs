@@ -68,6 +68,9 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactDro;
+use flow_typing_type::type_::SlicedInterfaceNamedKind;
+use flow_typing_type::type_::SlicedInterfaceOp;
+use flow_typing_type::type_::SlicedInterfaceOrigin;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
@@ -95,6 +98,31 @@ use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::void;
 use flow_typing_type::type_util;
 use vec1::Vec1;
+
+fn sliced_interface_source(inst: &InstType) -> Option<Rc<SlicedInterfaceOrigin>> {
+    if let Some(origin) = &inst.sliced_origin {
+        return Some(origin.dupe());
+    }
+    if inst.class_id != flow_aloc::ALocId::none()
+        && let Some(class_name) = &inst.class_name
+    {
+        let kind = match &inst.inst_kind {
+            InstanceKind::ClassKind => SlicedInterfaceNamedKind::Class,
+            InstanceKind::InterfaceKind { inline: false, .. } => {
+                SlicedInterfaceNamedKind::Interface
+            }
+            InstanceKind::RecordKind { .. } => SlicedInterfaceNamedKind::Record,
+            InstanceKind::InterfaceKind { inline: true, .. } => return None,
+        };
+        return Some(Rc::new(SlicedInterfaceOrigin::Named {
+            class_id: inst.class_id.dupe(),
+            class_name: class_name.dupe(),
+            kind,
+            type_args: inst.type_args.dupe(),
+        }));
+    }
+    None
+}
 
 pub fn mk_object_type<'cx>(
     cx: &mut Context<'cx>,
@@ -131,16 +159,45 @@ pub fn mk_object_type<'cx>(
                 }
                 _ => inst.proto_props.dupe(),
             };
+            let sliced_origin =
+                match kind {
+                    flow_common::subst_name::OpKind::ReadOnly => sliced_interface_source(&inst)
+                        .map(|inner| {
+                            Rc::new(SlicedInterfaceOrigin::Utility {
+                                op: SlicedInterfaceOp::ReadOnly,
+                                inner,
+                            })
+                        }),
+                    flow_common::subst_name::OpKind::Partial => {
+                        sliced_interface_source(&inst).map(|inner| {
+                            Rc::new(SlicedInterfaceOrigin::Utility {
+                                op: SlicedInterfaceOp::Partial,
+                                inner,
+                            })
+                        })
+                    }
+                    flow_common::subst_name::OpKind::Required => sliced_interface_source(&inst)
+                        .map(|inner| {
+                            Rc::new(SlicedInterfaceOrigin::Utility {
+                                op: SlicedInterfaceOp::Required,
+                                inner,
+                            })
+                        }),
+                    _ => None,
+                };
             let inst = InstType::new(InstTypeInner {
                 own_props: id,
                 proto_props,
                 inst_dicts,
                 class_id: flow_aloc::ALocId::none(),
+                class_name: None,
+                type_args: Rc::from([]),
                 inst_kind: InstanceKind::InterfaceKind {
                     inline: true,
                     reject_primitives: false,
                 },
                 strictness_kind,
+                sliced_origin,
                 ..(*inst).clone()
             });
             let reason = reason.dupe().replace_desc(None);
@@ -259,6 +316,38 @@ fn object_type_of_slice<'cx>(cx: &mut Context<'cx>, slice: &object::Slice) -> Ty
         literal,
         exact_object_type: _,
     } = slice;
+    if let Some((static_, inst)) = interface
+        && let Some(origin) = sliced_interface_source(inst)
+    {
+        let inst = InstType::new(InstTypeInner {
+            class_id: flow_aloc::ALocId::none(),
+            class_name: None,
+            type_args: Rc::from([]),
+            inst_kind: InstanceKind::InterfaceKind {
+                inline: true,
+                reject_primitives: false,
+            },
+            sliced_origin: Some(origin),
+            ..(**inst).clone()
+        });
+        let t = Type::new(TypeInner::DefT(
+            reason.dupe(),
+            DefT::new(DefTInner::InstanceT(Rc::new(InstanceT::new(
+                InstanceTInner {
+                    inst,
+                    static_: static_.dupe(),
+                    super_: Type::new(TypeInner::ObjProtoT(reason.dupe())),
+                    implements: Rc::from([]),
+                },
+            )))),
+        ));
+        return wrap_generics(
+            reason.dupe(),
+            flow_common::subst_name::OpKind::Spread,
+            generics.clone(),
+            t,
+        );
+    }
     let id = cx.generate_property_map(props.clone());
     mk_object_type(
         cx,
@@ -3693,15 +3782,35 @@ pub fn super_<'cx, A>(
             );
             // The members of a TypeScript class make up the whole result, which has no
             // prototype (see `mk_object_type`), so a Flow superclass's prototype does not come
-            // back through its interface.
-            let interface = match &acc.interface {
-                Some((_, inst))
+            // back through its interface. Otherwise keep the superclass's `static_`/`proto_props`
+            // and inherit missing call/construct signatures, while preserving only the derived
+            // type's `sliced_origin` (and clearing `class_id`/`class_name`/`type_args` so an
+            // anonymous subclass is not attributed to its superclass).
+            let interface = match (&acc.interface, slice.interface) {
+                (Some((_, inst)), _)
                     if matches!(inst.inst_kind, InstanceKind::ClassKind)
                         && inst.strictness_kind.is_typescript_loose() =>
                 {
                     acc.interface
                 }
-                _ => slice.interface.or(acc.interface),
+                (Some((_, acc_inst)), Some((slice_static, slice_inst))) => {
+                    let sliced_origin = sliced_interface_source(acc_inst);
+                    Some((
+                        slice_static,
+                        InstType::new(InstTypeInner {
+                            class_id: flow_aloc::ALocId::none(),
+                            class_name: None,
+                            type_args: Rc::from([]),
+                            inst_call_t: acc_inst.inst_call_t.or(slice_inst.inst_call_t),
+                            inst_construct_t: acc_inst
+                                .inst_construct_t
+                                .or(slice_inst.inst_construct_t),
+                            sliced_origin,
+                            ..(*slice_inst).clone()
+                        }),
+                    ))
+                }
+                (_, slice_interface) => slice_interface.or(acc.interface),
             };
             let acc = object::Slice {
                 reason: acc.reason.dupe(),

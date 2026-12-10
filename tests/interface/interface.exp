@@ -2160,8 +2160,8 @@ Cannot assign `3` to `x.foo` because property `foo` is not writable. [cannot-wri
 
 Error -------------------------------------------------------------------------------------------------- utility.js:33:1
 
-Cannot cast `b` to `Readonly<K>` because property `qux` is missing in `B` [1] but exists in
-`interface {readonly baz: boolean; readonly foo: number; readonly qux: string}` [2]. [incompatible-type]
+Cannot cast `b` to `Readonly<K>` because property `qux` is missing in `B` [1] but exists in `Readonly<K>` [2].
+[incompatible-type]
 
    utility.js:33:1
    33| b as Readonly<K>; // error

@@ -498,6 +498,7 @@ fn check_polarity_impl<'cx>(
                     inst_abstract: _,
                     inst_abstract_props: _,
                     strictness_kind,
+                    sliced_origin: _,
                 } = instance_t.inst.deref();
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.static_)?;
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, &instance_t.super_)?;

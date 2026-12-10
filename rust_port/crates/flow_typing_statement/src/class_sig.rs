@@ -1191,6 +1191,7 @@ fn insttype<'a, C: crate::func_params_intf::Config>(
         inst_abstract: s.abstract_,
         inst_abstract_props: s.instance.abstract_members.iter().duped().collect(),
         strictness_kind,
+        sliced_origin: None,
     })
 }
 

@@ -1150,6 +1150,59 @@ pub fn fun_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     }
 }
 
+fn map_sliced_origin<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
+    mapper: &mut M,
+    cx: &mut Context<'cx>,
+    map_cx: &A,
+    origin: &Rc<flow_typing_type::type_::SlicedInterfaceOrigin>,
+) -> Rc<flow_typing_type::type_::SlicedInterfaceOrigin> {
+    use flow_typing_type::type_::SlicedInterfaceOrigin;
+
+    match origin.as_ref() {
+        SlicedInterfaceOrigin::Named {
+            class_id,
+            class_name,
+            kind,
+            type_args,
+        } => {
+            let type_args_prime = list_utils::ident_map(
+                |x| {
+                    let (s, r, t, p) = x;
+                    let t_prime = mapper.type_(cx, map_cx, t.dupe());
+                    if t.ptr_eq(&t_prime) {
+                        x.dupe()
+                    } else {
+                        (s.dupe(), r.dupe(), t_prime, *p)
+                    }
+                },
+                |a, b| a.2.ptr_eq(&b.2),
+                type_args.dupe(),
+            );
+            if Rc::ptr_eq(type_args, &type_args_prime) {
+                origin.dupe()
+            } else {
+                Rc::new(SlicedInterfaceOrigin::Named {
+                    class_id: class_id.dupe(),
+                    class_name: class_name.dupe(),
+                    kind: *kind,
+                    type_args: type_args_prime,
+                })
+            }
+        }
+        SlicedInterfaceOrigin::Utility { op, inner } => {
+            let inner_prime = map_sliced_origin(mapper, cx, map_cx, inner);
+            if Rc::ptr_eq(inner, &inner_prime) {
+                origin.dupe()
+            } else {
+                Rc::new(SlicedInterfaceOrigin::Utility {
+                    op: *op,
+                    inner: inner_prime,
+                })
+            }
+        }
+    }
+}
+
 pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     mapper: &mut M,
     cx: &mut Context<'cx>,
@@ -1192,6 +1245,15 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
     let class_private_methods_prime = mapper.props(cx, map_cx, i.class_private_methods.dupe());
     let class_private_static_methods_prime =
         mapper.props(cx, map_cx, i.class_private_static_methods.dupe());
+    let sliced_origin_prime = i
+        .sliced_origin
+        .as_ref()
+        .map(|origin| map_sliced_origin(mapper, cx, map_cx, origin));
+    let sliced_origin_unchanged = match (&i.sliced_origin, &sliced_origin_prime) {
+        (None, None) => true,
+        (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+        _ => false,
+    };
 
     if Rc::ptr_eq(&i.type_args, &type_args_prime)
         && own_props_prime == i.own_props
@@ -1203,6 +1265,7 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         && class_private_static_fields_prime == i.class_private_static_fields
         && class_private_methods_prime == i.class_private_methods
         && class_private_static_methods_prime == i.class_private_static_methods
+        && sliced_origin_unchanged
     {
         i
     } else {
@@ -1226,6 +1289,7 @@ pub fn inst_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             inst_abstract: i.inst_abstract,
             inst_abstract_props: i.inst_abstract_props.clone(),
             strictness_kind: i.strictness_kind,
+            sliced_origin: sliced_origin_prime,
         })
     }
 }

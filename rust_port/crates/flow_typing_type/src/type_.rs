@@ -7136,6 +7136,34 @@ pub struct ClassBinding {
     pub class_binding_id: ALocId,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SlicedInterfaceOp {
+    ReadOnly,
+    Partial,
+    Required,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SlicedInterfaceNamedKind {
+    Class,
+    Interface,
+    Record,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SlicedInterfaceOrigin {
+    Named {
+        class_id: ALocId,
+        class_name: FlowSmolStr,
+        kind: SlicedInterfaceNamedKind,
+        type_args: Rc<[(SubstName, Reason, Type, Option<Polarity>)]>,
+    },
+    Utility {
+        op: SlicedInterfaceOp,
+        inner: Rc<SlicedInterfaceOrigin>,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InstTypeInner {
     pub class_name: Option<FlowSmolStr>,
@@ -7157,6 +7185,7 @@ pub struct InstTypeInner {
     pub inst_abstract: bool,
     pub inst_abstract_props: FlowOrdSet<Name>,
     pub strictness_kind: TypeStrictnessKind,
+    pub sliced_origin: Option<Rc<SlicedInterfaceOrigin>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

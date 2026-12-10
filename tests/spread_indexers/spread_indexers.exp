@@ -22,9 +22,9 @@ References:
 
 Error ------------------------------------------------------------------------------------------- inexact_right.js:10:11
 
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `interface {foo: number}` [2] is
-inexact and may have a property key that conflicts with `string` [3] or a property value that conflicts with
-`number` [4]. Try making `interface {foo: number}` [2] exact. [cannot-spread-inexact]
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `Child` [2] is inexact and may
+have a property key that conflicts with `string` [3] or a property value that conflicts with `number` [4]. Try making
+`Child` [2] exact. [cannot-spread-inexact]
 
    inexact_right.js:10:11
    10| const w = {...s, ...child}; // Error
@@ -44,9 +44,9 @@ References:
 
 Error ------------------------------------------------------------------------------------------- named_operands.js:2:11
 
-Flow cannot determine a type for the spread [1]. `interface {[string]: number}` [2] cannot be spread because the indexer
-`string` [3] may overwrite properties with explicit keys in a way that Flow cannot track. Try spreading
-`interface {[string]: number}` [2] first or remove the indexer. [cannot-spread-indexer]
+Flow cannot determine a type for the spread [1]. `I` [2] cannot be spread because the indexer `string` [3] may overwrite
+properties with explicit keys in a way that Flow cannot track. Try spreading `I` [2] first or remove the indexer.
+[cannot-spread-indexer]
 
    named_operands.js:2:11
    2| type T1 = {foo: number, ...I}; // Error
@@ -63,9 +63,9 @@ References:
 
 Error ------------------------------------------------------------------------------------------- named_operands.js:6:11
 
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `interface {[string]: number}` [2]
-cannot be spread because the indexer `string` [3] may overwrite properties with explicit keys in a way that Flow cannot
-track. Try spreading `interface {[string]: number}` [2] first or remove the indexer. [cannot-spread-indexer]
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `C` [2] cannot be spread because
+the indexer `string` [3] may overwrite properties with explicit keys in a way that Flow cannot track. Try spreading
+`C` [2] first or remove the indexer. [cannot-spread-indexer]
 
    named_operands.js:6:11
    6| const o = {a: 1, ...c}; // Error

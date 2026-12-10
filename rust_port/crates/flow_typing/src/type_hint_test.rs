@@ -544,6 +544,7 @@ mod tests {
                         inst_abstract: false,
                         inst_abstract_props: FlowOrdSet::new(),
                         strictness_kind: flow_common::type_strictness::TypeStrictnessKind::Flow,
+                        sliced_origin: None,
                     }),
                     static_: Type::new(TypeInner::ObjProtoT(dummy_reason())),
                     super_: Type::new(TypeInner::ObjProtoT(dummy_reason())),

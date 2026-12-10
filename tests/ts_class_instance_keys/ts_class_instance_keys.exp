@@ -73,8 +73,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:36:16
 
-Cannot get `readonlyCustom.focus` because property `focus` is missing in
-`interface {own(this: CustomElement): void; readonly tabIndex: number}` [1]. [prop-missing]
+Cannot get `readonlyCustom.focus` because property `focus` is missing in `Readonly<CustomElement>` [1]. [prop-missing]
 
    test.js:36:16
    36| readonlyCustom.focus; // error

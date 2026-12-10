@@ -4798,6 +4798,7 @@ fn merge_interface<'cx>(
             inst_abstract: *abstract_,
             inst_abstract_props: flow_data_structure_wrapper::ord_set::FlowOrdSet::new(),
             strictness_kind: *strictness_kind,
+            sliced_origin: None,
         });
         (inst, super_)
     };
@@ -5203,6 +5204,7 @@ fn merge_this_class_t<'cx>(
             inst_abstract: abstract_,
             inst_abstract_props: abstract_props.iter().map(|n| Name::new(n.dupe())).collect(),
             strictness_kind,
+            sliced_origin: None,
         });
         type_util::class_type(
             Type::new(type_::TypeInner::ThisInstanceT(Box::new(
@@ -6005,6 +6007,7 @@ fn merge_declare_class<'cx>(
             inst_abstract: *abstract_,
             inst_abstract_props: abstract_props.iter().map(|n| Name::new(n.dupe())).collect(),
             strictness_kind: *strictness_kind,
+            sliced_origin: None,
         });
         type_util::class_type(
             Type::new(type_::TypeInner::ThisInstanceT(Box::new(

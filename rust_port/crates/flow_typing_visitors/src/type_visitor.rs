@@ -1046,6 +1046,28 @@ pub fn tuple_element_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor.type_(cx, Polarity::mult(pole, element.polarity), acc, t)
 }
 
+fn visit_sliced_origin<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
+    visitor: &mut V,
+    cx: &mut Context<'cx>,
+    pole: Polarity,
+    acc: Acc,
+    origin: &flow_typing_type::type_::SlicedInterfaceOrigin,
+) -> Acc {
+    use flow_typing_type::type_::SlicedInterfaceOrigin;
+
+    match origin {
+        SlicedInterfaceOrigin::Named { type_args, .. } => {
+            type_args.iter().fold(acc, |acc, (_, _, t, pole_prime)| {
+                let pole_prime = pole_prime.unwrap_or(Polarity::Neutral);
+                visitor.type_(cx, Polarity::mult(pole, pole_prime), acc, t)
+            })
+        }
+        SlicedInterfaceOrigin::Utility { inner, .. } => {
+            visit_sliced_origin(visitor, cx, pole, acc, inner)
+        }
+    }
+}
+
 #[inline]
 pub fn inst_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     visitor: &mut V,
@@ -1061,6 +1083,11 @@ pub fn inst_type_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
             let pole_prime = pole_prime.unwrap_or(Polarity::Neutral);
             visitor.type_(cx, Polarity::mult(pole, pole_prime), acc, t)
         });
+    let acc = if let Some(origin) = &inst.sliced_origin {
+        visit_sliced_origin(visitor, cx, pole, acc, origin)
+    } else {
+        acc
+    };
     let acc = visitor.props(cx, pole, acc, inst.own_props.dupe());
     let acc = visitor.props(cx, pole, acc, inst.proto_props.dupe());
     let acc = if let Some(call_t) = inst.inst_call_t {

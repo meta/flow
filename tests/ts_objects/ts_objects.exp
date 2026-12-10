@@ -632,11 +632,9 @@ References:
 
 Error ------------------------------------------------------------------------------- object_slice_ts_interface.js:38:33
 
-Cannot spread object literal because Flow cannot determine a type for the spread [1].
-`interface {extra: string; inherited: FlowDog; inheritedFunction: () => string; inheritedMethod(this:...` [2] is inexact
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `TsNarrowInterface` [2] is inexact
 and may have a property key that conflicts with `string` [3] or a property value that conflicts with `number` [4]. Try
-making `interface {extra: string; inherited: FlowDog; inheritedFunction: () => string; inheritedMethod(this:...` [2]
-exact. [cannot-spread-inexact]
+making `TsNarrowInterface` [2] exact. [cannot-spread-inexact]
 
    object_slice_ts_interface.js:38:33
    38| const valueSpreadAfterIndexer = {...indexedHead, ...tsNarrowInterfaceValue}; // ERROR

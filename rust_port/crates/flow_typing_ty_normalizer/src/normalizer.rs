@@ -2172,6 +2172,79 @@ mod type_converter {
         )))))
     }
 
+    pub(super) fn should_preserve_sliced_origin(
+        env: &Env<'_, '_>,
+        origin: &flow_typing_type::type_::SlicedInterfaceOrigin,
+    ) -> bool {
+        use flow_typing_type::type_::Destructor;
+        use flow_typing_type::type_::SlicedInterfaceOp;
+        use flow_typing_type::type_::SlicedInterfaceOrigin;
+
+        match origin {
+            SlicedInterfaceOrigin::Named { .. } => true,
+            SlicedInterfaceOrigin::Utility { op, inner } => {
+                let destructor = match op {
+                    SlicedInterfaceOp::ReadOnly => Destructor::ReadOnlyType,
+                    SlicedInterfaceOp::Partial => Destructor::PartialType,
+                    SlicedInterfaceOp::Required => Destructor::RequiredType,
+                };
+                let expand = match env.evaluate_type_destructors() {
+                    EvaluateTypeDestructorsMode::EvaluateNone
+                    | EvaluateTypeDestructorsMode::EvaluateSome
+                    | EvaluateTypeDestructorsMode::EvaluateForHover => false,
+                    EvaluateTypeDestructorsMode::EvaluateCustom(f) => f(&destructor),
+                    EvaluateTypeDestructorsMode::EvaluateAll => true,
+                };
+                !expand && should_preserve_sliced_origin(env, inner)
+            }
+        }
+    }
+
+    pub(super) fn sliced_interface_origin<'cx, I: NormalizerInput>(
+        env: &mut Env<'_, 'cx>,
+        state: &mut State,
+        origin: &flow_typing_type::type_::SlicedInterfaceOrigin,
+    ) -> Result<ALocTy, Error> {
+        use flow_typing_type::type_::SlicedInterfaceNamedKind;
+        use flow_typing_type::type_::SlicedInterfaceOp;
+        use flow_typing_type::type_::SlicedInterfaceOrigin;
+
+        match origin {
+            SlicedInterfaceOrigin::Named {
+                class_id,
+                class_name,
+                kind,
+                type_args,
+            } => {
+                let symbol = symbol_from_loc(env, class_id.0.dupe(), class_name.dupe())?;
+                let kind = match kind {
+                    SlicedInterfaceNamedKind::Class => ty::GenKind::ClassKind,
+                    SlicedInterfaceNamedKind::Interface => ty::GenKind::InterfaceKind,
+                    SlicedInterfaceNamedKind::Record => ty::GenKind::RecordKind,
+                };
+                let mut tys = Vec::with_capacity(type_args.len());
+                for (_, _, t, _) in type_args.iter() {
+                    tys.push(type__::<I>(env, state, None, t)?);
+                }
+                let targs = if tys.is_empty() { None } else { Some(tys) };
+                Ok(Arc::new(ty::Ty::Generic(Box::new((
+                    symbol,
+                    kind,
+                    targs.map(Into::into),
+                )))))
+            }
+            SlicedInterfaceOrigin::Utility { op, inner } => {
+                let inner_ty = sliced_interface_origin::<I>(env, state, inner)?;
+                let util = match op {
+                    SlicedInterfaceOp::ReadOnly => ty::Utility::ReadOnly(inner_ty),
+                    SlicedInterfaceOp::Partial => ty::Utility::Partial(inner_ty),
+                    SlicedInterfaceOp::Required => ty::Utility::Required(inner_ty),
+                };
+                Ok(Arc::new(ty::Ty::Utility(util)))
+            }
+        }
+    }
+
     fn instance_t<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
@@ -2181,16 +2254,23 @@ mod type_converter {
     ) -> Result<ALocTy, Error> {
         use flow_typing_type::type_::InstanceKind;
         match &inst.inst_kind {
-            InstanceKind::InterfaceKind { inline: true, .. } => inline_interface::<I>(
-                env,
-                state,
-                super_,
-                inst.own_props.dupe(),
-                inline_interface_proto_props(inst),
-                inst.inst_call_t,
-                inst.inst_construct_t,
-                &inst.inst_dicts,
-            ),
+            InstanceKind::InterfaceKind { inline: true, .. } => {
+                if let Some(origin) = &inst.sliced_origin
+                    && should_preserve_sliced_origin(env, origin)
+                {
+                    return sliced_interface_origin::<I>(env, state, origin);
+                }
+                inline_interface::<I>(
+                    env,
+                    state,
+                    super_,
+                    inst.own_props.dupe(),
+                    inline_interface_proto_props(inst),
+                    inst.inst_call_t,
+                    inst.inst_construct_t,
+                    &inst.inst_dicts,
+                )
+            }
             InstanceKind::InterfaceKind { inline: false, .. } => {
                 to_generic::<I>(env, state, ty::GenKind::InterfaceKind, reason, inst)
             }
@@ -4423,16 +4503,22 @@ pub mod element_converter {
                     )))))
                 }
                 InstanceKind::InterfaceKind { inline: true, .. } => {
-                    let ty = type_converter::convert_inline_interface::<I>(
-                        env,
-                        state,
-                        super_,
-                        own_props,
-                        inline_interface_proto_props(inst),
-                        inst_call_t,
-                        inst_construct_t,
-                        inst_dicts,
-                    )?;
+                    let ty = if let Some(origin) = &inst.sliced_origin
+                        && type_converter::should_preserve_sliced_origin(env, origin)
+                    {
+                        type_converter::sliced_interface_origin::<I>(env, state, origin)?
+                    } else {
+                        type_converter::convert_inline_interface::<I>(
+                            env,
+                            state,
+                            super_,
+                            own_props,
+                            inline_interface_proto_props(inst),
+                            inst_call_t,
+                            inst_construct_t,
+                            inst_dicts,
+                        )?
+                    };
                     Ok(ty::Elt::Type(ty))
                 }
                 InstanceKind::ClassKind => {
