@@ -1063,16 +1063,18 @@ fn enter_new_lex_child<L: LocSig>(kind: ScopeKind, _loc: L, env: Env<L>) -> Env<
     Env(inner)
 }
 
-struct FindDeclarations<L: LocSig> {
+struct FindDeclarations<'a, L: LocSig> {
     env: Env<L>,
     cx: FindDeclarationsContext,
+    jsdoc_annotated_locs: &'a BTreeSet<L>,
 }
 
-impl<L: LocSig> FindDeclarations<L> {
-    fn new(env: Env<L>) -> Self {
+impl<'a, L: LocSig> FindDeclarations<'a, L> {
+    fn new(env: Env<L>, jsdoc_annotated_locs: &'a BTreeSet<L>) -> Self {
         Self {
             env,
             cx: FindDeclarationsContext::default(),
+            jsdoc_annotated_locs,
         }
     }
 
@@ -1142,7 +1144,7 @@ impl Default for FindDeclarationsContext {
     }
 }
 
-impl<L: LocSig> FinderBehavior<L> for FindDeclarations<L> {
+impl<'a, L: LocSig> FinderBehavior<L> for FindDeclarations<'a, L> {
     type Cx = FindDeclarationsContext;
 
     fn acc(&self) -> (&Env<L>, &Self::Cx) {
@@ -1159,7 +1161,7 @@ impl<L: LocSig> FinderBehavior<L> for FindDeclarations<L> {
     }
 }
 
-impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<L> {
+impl<'ast, 'a, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<'a, L> {
     fn normalize_loc(loc: &'ast L) -> &'ast L {
         loc
     }
@@ -1597,10 +1599,12 @@ impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<L> {
             ast::pattern::Pattern::Identifier { inner, .. } => Some(&inner.annot),
             _ => None,
         };
+        let has_jsdoc_annot = self.jsdoc_annotated_locs.contains(declarator.id.loc());
         let init_state = match (&declarator.init, annot) {
             (_, Some(types::AnnotationOrHint::Available(_))) => {
                 WriteState::Annotation { contextual: false }
             }
+            _ if has_jsdoc_annot => WriteState::Annotation { contextual: false },
             (None, _) => WriteState::Nothing,
             (Some(init_expr), _) if matches!(&**init_expr, ExpressionInner::Array { inner, .. } if inner.elements.is_empty()) => {
                 WriteState::EmptyArr
@@ -1645,6 +1649,9 @@ impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<L> {
                 {
                     WriteState::Annotation { contextual: false }
                 }
+                _ if self.jsdoc_annotated_locs.contains(id.loc()) => {
+                    WriteState::Annotation { contextual: false }
+                }
                 _ => WriteState::Value(0),
             };
             self.in_context(
@@ -1680,6 +1687,9 @@ impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<L> {
                 {
                     WriteState::Annotation { contextual: false }
                 }
+                _ if self.jsdoc_annotated_locs.contains(id.loc()) => {
+                    WriteState::Annotation { contextual: false }
+                }
                 _ => WriteState::Value(0),
             };
             self.in_context(
@@ -1693,17 +1703,21 @@ impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindDeclarations<L> {
     }
 
     fn function_param_pattern(&mut self, pattern: &ast::pattern::Pattern<L, L>) -> Result<(), !> {
-        let contextual = match pattern {
-            ast::pattern::Pattern::Array { inner, .. } => {
-                !matches!(inner.annot, types::AnnotationOrHint::Available(_))
+        let contextual = if self.jsdoc_annotated_locs.contains(pattern.loc()) {
+            false
+        } else {
+            match pattern {
+                ast::pattern::Pattern::Array { inner, .. } => {
+                    !matches!(inner.annot, types::AnnotationOrHint::Available(_))
+                }
+                ast::pattern::Pattern::Object { inner, .. } => {
+                    !matches!(inner.annot, types::AnnotationOrHint::Available(_))
+                }
+                ast::pattern::Pattern::Identifier { inner, .. } => {
+                    !matches!(inner.annot, types::AnnotationOrHint::Available(_))
+                }
+                _ => true,
             }
-            ast::pattern::Pattern::Object { inner, .. } => {
-                !matches!(inner.annot, types::AnnotationOrHint::Available(_))
-            }
-            ast::pattern::Pattern::Identifier { inner, .. } => {
-                !matches!(inner.annot, types::AnnotationOrHint::Available(_))
-            }
-            _ => true,
         };
         let init_state = WriteState::Annotation { contextual };
         self.in_context(
@@ -2214,8 +2228,11 @@ impl<'ast, L: LocSig> AstVisitor<'ast, L> for FindProviders<L> {
     }
 }
 
-fn find_declaration_statements<L: LocSig>(stmts: &[ast::statement::Statement<L, L>]) -> Env<L> {
-    let mut finder = FindDeclarations::new(empty_env());
+fn find_declaration_statements<L: LocSig>(
+    stmts: &[ast::statement::Statement<L, L>],
+    jsdoc_annotated_locs: &BTreeSet<L>,
+) -> Env<L> {
+    let mut finder = FindDeclarations::new(empty_env(), jsdoc_annotated_locs);
     for stmt in stmts {
         let Ok(()) = finder.statement(stmt);
     }
@@ -2317,8 +2334,11 @@ fn simplify_providers<L: LocSig>(entry: &IntermediateEntry<L>) -> Entry<L> {
     })
 }
 
-pub fn compute_provider_env<L: LocSig>(stmts: &[ast::statement::Statement<L, L>]) -> Env<L> {
-    let env = find_declaration_statements(stmts);
+pub fn compute_provider_env<L: LocSig>(
+    stmts: &[ast::statement::Statement<L, L>],
+    jsdoc_annotated_locs: &BTreeSet<L>,
+) -> Env<L> {
+    let env = find_declaration_statements(stmts, jsdoc_annotated_locs);
     find_provider_statements(env, stmts)
 }
 

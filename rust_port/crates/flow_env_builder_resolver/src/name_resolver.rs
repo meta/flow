@@ -2115,6 +2115,16 @@ struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     prepass_values: &'a flow_analysis::ssa_api::Values<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     invalidation_caches: RefCell<invalidation_api::InvalidationCaches<ALoc>>,
+    jsdoc_enabled: bool,
+    first_stmt_loc: Option<ALoc>,
+    program_comments: Option<ast::Syntax<ALoc, ()>>,
+    export_comments: Option<ast::Syntax<ALoc, ()>>,
+    stmt_comments: Option<ast::Syntax<ALoc, ()>>,
+    pending_var_decl_jsdoc_has_annot: bool,
+    pending_jsdoc_this_loc: Option<ALoc>,
+    pending_jsdoc_type_guard: Option<(ALoc, FlowSmolStr, bool)>,
+    active_jsdoc_type_guard: Option<(ALoc, ALoc, FlowSmolStr, bool)>,
+    pending_jsdoc_has_return: bool,
     _phantom: std::marker::PhantomData<Fl>,
 }
 
@@ -2185,7 +2195,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     ) -> Self {
         let (prepass_info, prepass_values, unbound_names) = prepass;
         let enable_enums = cx.enable_enums();
-        let is_ts = flow_common::files::has_ts_ext(&cx.file());
+        let file = cx.file();
+        let is_ts = flow_common::files::has_ts_ext(&file);
+        let jsdoc_enabled = !is_lib && flow_parser_utils::jsdoc_type::enabled_for_file(&file);
         let enable_const_params = cx.enable_const_params();
         let strict_property_initialization = cx.strict_property_initialization();
         let cache = Rc::new(RefCell::new(ValCache::new()));
@@ -2215,7 +2227,82 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             assertion_calls,
             invalidation_caches: RefCell::new(invalidation_api::InvalidationCaches::new()),
             class_stack: FlowVector::new(),
+            jsdoc_enabled,
+            first_stmt_loc: None,
+            program_comments: None,
+            export_comments: None,
+            stmt_comments: None,
+            pending_var_decl_jsdoc_has_annot: false,
+            pending_jsdoc_this_loc: None,
+            pending_jsdoc_type_guard: None,
+            active_jsdoc_type_guard: None,
+            pending_jsdoc_has_return: false,
             _phantom: std::marker::PhantomData,
+        }
+    }
+
+    fn program_comments_for(&self, stmt_loc: &ALoc) -> Option<&ast::Syntax<ALoc, ()>> {
+        if self.first_stmt_loc.as_ref() == Some(stmt_loc) {
+            self.program_comments.as_ref()
+        } else {
+            None
+        }
+    }
+
+    fn visit_jsdoc_type_annot(
+        &mut self,
+        annot: &ast::types::Annotation<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        self.hoist_annotations(|this| this.type_annotation(annot))
+    }
+
+    fn visit_jsdoc_func_type_body(
+        &mut self,
+        ft: &ast::types::Function<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        self.hoist_annotations(|this| {
+            if let Some(this_tp) = &ft.params.this {
+                this.function_this_param_type(this_tp)?;
+            }
+            for p in ft.params.params.iter() {
+                this.function_param_type(p)?;
+            }
+            if let Some(rest) = &ft.params.rest {
+                this.function_rest_param_type(rest)?;
+            }
+            this.function_type_return_annotation(&ft.return_)
+        })
+    }
+
+    fn jsdoc_type_guard_info(
+        annot: &ast::types::Annotation<ALoc, ALoc>,
+        func: &ast::function::Function<ALoc, ALoc>,
+    ) -> (Option<(ALoc, FlowSmolStr, bool)>, bool) {
+        if !matches!(func.return_, ast::function::ReturnAnnot::Missing(_)) {
+            return (None, false);
+        }
+        let TypeInner::Function { inner: ft, .. } = annot.annotation.deref() else {
+            return (None, false);
+        };
+        match &ft.return_ {
+            ast::types::function::ReturnAnnotation::TypeGuard(tg) => {
+                let guard_id = &tg.guard.0;
+                let mapped_name = flow_parser_utils::jsdoc_type::map_type_guard_param(
+                    ft,
+                    &func.params,
+                    &guard_id.name,
+                );
+                (
+                    Some((
+                        guard_id.loc.dupe(),
+                        mapped_name,
+                        matches!(tg.kind, TypeGuardKind::Asserts),
+                    )),
+                    true,
+                )
+            }
+            ast::types::function::ReturnAnnotation::Available(_) => (None, true),
+            ast::types::function::ReturnAnnotation::Missing(_) => (None, false),
         }
     }
 
@@ -6152,6 +6239,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         ),
     ) -> Result<(), AbruptCompletion> {
         let (loc, decl) = left;
+        if self.jsdoc_enabled
+            && let Some(annot) = flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0)
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let flow_parser::ast::statement::VariableDeclaration {
             declarations,
             kind,
@@ -6827,10 +6919,18 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         &mut r.env_state.yields_read_generator_next,
                         matches!(return_, flow_parser::ast::function::ReturnAnnot::Available(_)),
                     );
+                    let jsdoc_this_loc = r.pending_jsdoc_this_loc.take();
+                    let jsdoc_has_return = std::mem::take(&mut r.pending_jsdoc_has_return);
+                    let jsdoc_tg = r.pending_jsdoc_type_guard.take();
                     let saved_inferred_candidate = r.env_state.inferred_type_guard_candidate.dupe();
-                    r.env_state.inferred_type_guard_candidate =
-                        flow_parser::ast_utils::get_inferred_type_guard_candidate(params, body, return_)
-                            .map(|(loc, name)| (loc.dupe(), FlowSmolStr::from(name)));
+                    r.env_state.inferred_type_guard_candidate = if jsdoc_has_return {
+                        None
+                    } else {
+                        flow_parser::ast_utils::get_inferred_type_guard_candidate(
+                            params, body, return_,
+                        )
+                        .map(|(loc, name)| (loc.dupe(), FlowSmolStr::from(name)))
+                    };
                     let completion_state = r.run_to_completion(|r2| {
                         let body_loc = match body {
                             flow_parser::ast::function::Body::BodyBlock((loc, _)) => loc.dupe(),
@@ -6846,9 +6946,13 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         }
 
                         if !is_arrow {
-                            match &params.this_ {
-                                Some(this_param) => {
-                                    let this_loc = this_param.loc.dupe();
+                            match params
+                                .this_
+                                .as_ref()
+                                .map(|tp| tp.loc.dupe())
+                                .or(jsdoc_this_loc)
+                            {
+                                Some(this_loc) => {
                                     r2.env_state.write_entries.insert(
                                         env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, this_loc.dupe()),
                                         env_api::EnvEntry::AssigningWrite(
@@ -6882,6 +6986,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                         }
                         r2.with_scoped_bindings(ThisSuperBindingEnv::FunctionEnv, &bindings, |r3| {
                             r3.cx.add_exhaustive_check(body_loc.dupe(), (vec![], false));
+                            let prev_active_tg = std::mem::replace(
+                                &mut r3.active_jsdoc_type_guard,
+                                jsdoc_tg.map(|(loc, name, is_assertion)| {
+                                    (body_loc.dupe(), loc, name, is_assertion)
+                                }),
+                            );
                             let body_completion = scope_builder::lambda(
                                 r3,
                                 r3.enable_enums,
@@ -6894,6 +7004,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                                 predicate,
                                 body,
                             );
+                            r3.active_jsdoc_type_guard = prev_active_tg;
                             if let Some(field_inits) = &field_inits {
                                 r3.record_field_init_exits(field_inits);
                             }
@@ -9563,9 +9674,13 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             loc,
             statements,
             interpreter: _,
-            comments: _,
+            comments,
             all_comments: _,
         } = program;
+        if self.jsdoc_enabled {
+            self.first_stmt_loc = statements.first().map(|s| s.loc().dupe());
+            self.program_comments = comments.dupe();
+        }
         let loc = loc.dupe();
         use flow_analysis::hoister::Hoister;
         use flow_parser::ast_visitor::AstVisitor;
@@ -10353,6 +10468,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         param: &flow_parser::ast::function::Param<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        if self.jsdoc_enabled
+            && let Some(annot) = flow_parser_utils::jsdoc_type::param(param)
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let (argument, default) = match param {
             flow_parser::ast::function::Param::RegularParam {
                 loc: _,
@@ -10389,6 +10509,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::expression::member::Property as MemberProperty;
         use flow_parser::ast::pattern::Pattern;
 
+        let stmt_comments = self.stmt_comments.take();
+        if self.jsdoc_enabled
+            && let Some(annot) =
+                flow_parser_utils::jsdoc_type::assignment(expr, stmt_comments.as_ref())
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let assign_loc = loc.dupe();
         let ast::expression::Assignment {
             operator,
@@ -10574,6 +10701,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         decl: &flow_parser::ast::statement::VariableDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        let export_comments = self.export_comments.take();
+        let outer = if self.jsdoc_enabled {
+            export_comments.or_else(|| self.program_comments_for(loc).duped())
+        } else {
+            None
+        };
         let ast::statement::VariableDeclaration {
             declarations,
             kind,
@@ -10592,7 +10725,19 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 );
             }
         }
-        ast_visitor::variable_declaration_default(self, loc, decl)
+        for (idx, declarator) in declarations.iter().enumerate() {
+            let jsdoc_annot = self
+                .jsdoc_enabled
+                .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, outer.as_ref(), idx))
+                .flatten();
+            if let Some(ref annot) = jsdoc_annot {
+                self.visit_jsdoc_type_annot(annot)?;
+            }
+            self.pending_var_decl_jsdoc_has_annot = jsdoc_annot.is_some();
+            self.variable_declarator(kind, declarator)?;
+            self.pending_var_decl_jsdoc_has_annot = false;
+        }
+        Ok(())
     }
 
     // Order of evaluation matters
@@ -10643,6 +10788,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             Pattern::Expression { loc: _, inner: _ } => return Ok(()),
         };
 
+        let jsdoc_has_annot = self.pending_var_decl_jsdoc_has_annot;
+        self.pending_var_decl_jsdoc_has_annot = false;
+        let has_annot = matches!(annot, AnnotationOrHint::Available(_)) || jsdoc_has_annot;
+
         // Special case: empty array literal with identifier pattern and missing annotation
         if let (
             Some(init_expr),
@@ -10653,8 +10802,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         ) = (init, id)
         {
             if let ExpressionInner::Array { inner: arr, .. } = &**init_expr {
-                if arr.elements.is_empty() && matches!(id_inner.annot, AnnotationOrHint::Missing(_))
-                {
+                if arr.elements.is_empty() && !has_annot {
                     let name_loc = id_inner.name.loc.dupe();
                     let x = &id_inner.name.name;
                     let write_kind =
@@ -10736,9 +10884,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             // `let x!: T` asserts that `x` is assigned before it is read, so the declaration
             // writes `x` with its annotation, as `declare let x: T` does, instead of leaving it
             // uninitialized.
-            (None, Pattern::Identifier { inner, .. })
-                if *definite && matches!(inner.annot, AnnotationOrHint::Available(_)) =>
-            {
+            (None, Pattern::Identifier { inner, .. }) if *definite && has_annot => {
                 self.record_pattern_loc_writes(id);
                 self.pattern_identifier(Some(kind), &inner.name)?;
                 self.with_current_pattern_bindings(id, |this| this.type_annotation_hint(annot))?;
@@ -10773,8 +10919,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     let reason =
                         VirtualReason::new(VirtualReasonDesc::RIdentifier(name.dupe()), loc.dupe());
 
-                    match (error, annot) {
-                        (None, flow_parser::ast::types::AnnotationOrHint::Available(_)) => {
+                    match (error, has_annot) {
+                        (None, true) => {
                             self.env_state.write_entries.insert(
                                 env_api::EnvKey::new(env_api::DefLocType::OrdinaryNameLoc, loc),
                                 env_api::EnvEntry::AssigningWrite(reason),
@@ -11567,8 +11713,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         let ast::function::RestParam {
             loc: _,
             argument,
-            comments: _,
+            comments,
         } = rest_param;
+        if self.jsdoc_enabled
+            && let Some(annot) =
+                flow_parser_utils::jsdoc_type::rest_param(argument, comments.as_ref())
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let ploc = argument.loc().dupe();
         self.visit_function_or_component_param_pattern(true, ploc, argument);
         ast_visitor::function_param_pattern_default(self, argument)
@@ -11603,37 +11755,114 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        scope_builder::function_declaration(
-            self,
-            self.enable_enums,
-            true,
-            loc,
-            func,
-            &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
-            |this, fun_loc, has_this_annot, id| {
-                this.this_binding_function_id_opt(fun_loc.dupe(), has_this_annot, id)
-            },
-            |this,
-             _enable_enums,
-             _with_types,
-             is_arrow,
-             fun_loc,
-             generator_return_loc,
-             params,
-             return_,
-             predicate,
-             body| {
-                this.lambda(
-                    is_arrow,
-                    fun_loc,
-                    generator_return_loc,
-                    params,
-                    return_,
-                    predicate,
-                    body,
-                )
-            },
-        )
+        let export_comments = self.export_comments.take();
+        let jsdoc_annot = self
+            .jsdoc_enabled
+            .then(|| {
+                let outer = export_comments
+                    .as_ref()
+                    .or_else(|| self.program_comments_for(loc));
+                flow_parser_utils::jsdoc_type::function_decl(func, outer)
+            })
+            .flatten();
+        let jsdoc_fn = jsdoc_annot.as_ref().and_then(|a| {
+            if let TypeInner::Function { inner, .. } = a.annotation.deref() {
+                Some(inner.as_ref())
+            } else {
+                None
+            }
+        });
+        let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
+            if func.tparams.is_none() {
+                ft.tparams.as_ref()
+            } else {
+                None
+            }
+        });
+        let (jsdoc_tg, jsdoc_has_return) = jsdoc_annot
+            .as_ref()
+            .map(|a| Self::jsdoc_type_guard_info(a, func))
+            .unwrap_or((None, false));
+        let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
+        let prev_has_ret = std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
+        let res = if jsdoc_tparams.is_some()
+            && let Some(ft) = jsdoc_fn
+        {
+            self.this_binding_function_id_opt(
+                loc.dupe(),
+                func.params.this_.is_some(),
+                func.id.as_ref(),
+            )?;
+            let generator_return_loc = match (func.generator, &func.return_) {
+                (false, _) => None,
+                (
+                    true,
+                    ast::function::ReturnAnnot::Available(ast::types::Annotation { loc, .. })
+                    | ast::function::ReturnAnnot::Missing(loc)
+                    | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
+                        loc,
+                        ..
+                    }),
+                ) => Some(loc),
+            };
+            scope_builder::scoped_type_params(
+                self,
+                true,
+                jsdoc_tparams,
+                true,
+                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
+                &|this| {
+                    this.visit_jsdoc_func_type_body(ft)?;
+                    this.lambda(
+                        false,
+                        loc,
+                        generator_return_loc,
+                        &func.params,
+                        &func.return_,
+                        func.predicate.as_ref(),
+                        &func.body,
+                    )
+                },
+            )
+        } else {
+            if let Some(ref annot) = jsdoc_annot {
+                self.visit_jsdoc_type_annot(annot)?;
+            }
+            scope_builder::function_declaration(
+                self,
+                self.enable_enums,
+                true,
+                loc,
+                func,
+                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
+                |this, fun_loc, has_this_annot, id| {
+                    this.this_binding_function_id_opt(fun_loc.dupe(), has_this_annot, id)
+                },
+                |this,
+                 _enable_enums,
+                 _with_types,
+                 is_arrow,
+                 fun_loc,
+                 generator_return_loc,
+                 params,
+                 return_,
+                 predicate,
+                 body| {
+                    this.lambda(
+                        is_arrow,
+                        fun_loc,
+                        generator_return_loc,
+                        params,
+                        return_,
+                        predicate,
+                        body,
+                    )
+                },
+            )
+        };
+        self.pending_jsdoc_type_guard = prev_tg;
+        self.pending_jsdoc_has_return = prev_has_ret;
+        res
     }
 
     fn function_(
@@ -11855,6 +12084,84 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     }
 
     // don't rename the `bar` in `export {foo as bar}`
+    fn export_named_declaration(
+        &mut self,
+        loc: &ALoc,
+        decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        if let Some(inner_decl) = &decl.declaration
+            && matches!(
+                inner_decl.deref(),
+                ast::statement::StatementInner::VariableDeclaration { .. }
+                    | ast::statement::StatementInner::FunctionDeclaration { .. }
+            )
+        {
+            self.export_comments = decl
+                .comments
+                .dupe()
+                .or_else(|| self.program_comments_for(loc).duped());
+        }
+        let res = ast_visitor::export_named_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        res
+    }
+
+    fn export_default_declaration(
+        &mut self,
+        loc: &ALoc,
+        decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        use ast::statement::export_default_declaration::Declaration as D;
+        let outer = decl
+            .comments
+            .dupe()
+            .or_else(|| self.program_comments_for(loc).duped());
+        match &decl.declaration {
+            D::Expression(_) => {
+                if self.jsdoc_enabled
+                    && let Some(annot) =
+                        flow_parser_utils::jsdoc_type::export_default_expr(decl, outer.as_ref())
+                {
+                    self.visit_jsdoc_type_annot(&annot)?;
+                }
+            }
+            D::Declaration(inner_decl)
+                if matches!(
+                    inner_decl.deref(),
+                    ast::statement::StatementInner::FunctionDeclaration { .. }
+                ) =>
+            {
+                self.export_comments = outer;
+            }
+            D::Declaration(_) => {}
+        }
+        let res = ast_visitor::export_default_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        res
+    }
+
+    fn expression_statement(
+        &mut self,
+        loc: &ALoc,
+        stmt: &ast::statement::Expression<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        if let ast::expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref()
+            && matches!(
+                &inner.left,
+                ast::pattern::Pattern::Expression { inner: lhs, .. }
+                    if matches!(lhs.deref().deref(), ast::expression::ExpressionInner::Member { .. })
+            )
+        {
+            self.stmt_comments = stmt
+                .comments
+                .dupe()
+                .or_else(|| self.program_comments_for(loc).duped());
+        }
+        let res = ast_visitor::expression_statement_default(self, loc, stmt);
+        self.stmt_comments = None;
+        res
+    }
+
     fn export_named_declaration_specifier(
         &mut self,
         spec: &flow_parser::ast::statement::export_named_declaration::ExportSpecifier<ALoc, ALoc>,
@@ -11971,6 +12278,35 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             self.env_state.type_guard_name = Some(info);
         }
         ast_visitor::function_params_default(self, params)
+    }
+
+    fn function_body_any(
+        &mut self,
+        body: &ast::function::Body<ALoc, ALoc>,
+    ) -> Result<(), AbruptCompletion> {
+        let body_loc = match body {
+            ast::function::Body::BodyBlock((loc, _)) => loc,
+            ast::function::Body::BodyExpression(expr) => expr.loc(),
+        };
+        if self
+            .active_jsdoc_type_guard
+            .as_ref()
+            .is_some_and(|(bl, ..)| bl == body_loc)
+            && let Some((_, loc, name, is_assertion)) = self.active_jsdoc_type_guard.take()
+        {
+            let entry = self.env_read(&name);
+            let id = self.env_state.env.val(&entry).id;
+            let info = TypeGuardNameInfo(Rc::new(TypeGuardNameInfoInner {
+                loc,
+                name,
+                id,
+                havoced: RefCell::new(None),
+                inferred: false,
+                is_assertion,
+            }));
+            self.env_state.type_guard_name = Some(info);
+        }
+        ast_visitor::function_body_any_default(self, body)
     }
 
     fn type_guard_annotation(
@@ -12132,7 +12468,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         let ast::class::Method {
             loc: _,
-            kind: _,
+            kind,
             key,
             value: (f_loc, f),
             static_: _,
@@ -12141,16 +12477,75 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             decorators,
             comments: _,
         } = meth;
+        let jsdoc_annot = self
+            .jsdoc_enabled
+            .then(|| flow_parser_utils::jsdoc_type::class_method(meth))
+            .flatten();
+        let is_plain_method = *kind == ast::class::MethodKind::Method;
+        let jsdoc_fn = if is_plain_method
+            && let Some(ref a) = jsdoc_annot
+            && let TypeInner::Function { inner, .. } = a.annotation.deref()
+        {
+            Some(inner.as_ref())
+        } else {
+            None
+        };
+        let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
+            if f.tparams.is_none() {
+                ft.tparams.as_ref()
+            } else {
+                None
+            }
+        });
+        let jsdoc_this_loc = if f.params.this_.is_none() {
+            jsdoc_fn.and_then(|ft| ft.params.this.as_ref().map(|tp| tp.loc.dupe()))
+        } else {
+            None
+        };
+        let (jsdoc_tg, jsdoc_has_return) = if is_plain_method && let Some(ref a) = jsdoc_annot {
+            Self::jsdoc_type_guard_info(a, f)
+        } else {
+            (None, false)
+        };
         self.object_key(key)?;
         // When there is no `this` annotation, we treat the method like an arrow function:
         // it will now inherit `this` from parent scope.
-        let has_this_param = f.params.this_.is_some();
-        // Use the method key loc as the loc of the function.
-        if has_this_param {
-            self.this_binding_method(f_loc, f)?;
+        let has_this_param = f.params.this_.is_some() || jsdoc_this_loc.is_some();
+        let prev_this = std::mem::replace(&mut self.pending_jsdoc_this_loc, jsdoc_this_loc);
+        let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
+        let prev_has_ret = std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
+        let res = if jsdoc_tparams.is_some()
+            && let Some(ft) = jsdoc_fn
+        {
+            scope_builder::scoped_type_params(
+                self,
+                true,
+                jsdoc_tparams,
+                true,
+                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
+                &|this| {
+                    this.visit_jsdoc_func_type_body(ft)?;
+                    if has_this_param {
+                        this.this_binding_method(f_loc, f)
+                    } else {
+                        this.non_this_binding_function(f_loc, f)
+                    }
+                },
+            )
         } else {
-            self.non_this_binding_function(f_loc, f)?;
-        }
+            if let Some(ref annot) = jsdoc_annot {
+                self.visit_jsdoc_type_annot(annot)?;
+            }
+            if has_this_param {
+                self.this_binding_method(f_loc, f)
+            } else {
+                self.non_this_binding_function(f_loc, f)
+            }
+        };
+        self.pending_jsdoc_this_loc = prev_this;
+        self.pending_jsdoc_type_guard = prev_tg;
+        self.pending_jsdoc_has_return = prev_has_ret;
+        res?;
         for d in decorators.iter() {
             self.class_decorator(d)?;
         }
@@ -12161,6 +12556,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         prop: &flow_parser::ast::class::Property<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        if self.jsdoc_enabled
+            && let Some(annot) = flow_parser_utils::jsdoc_type::class_property(prop)
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let static_ = prop.static_;
         if static_ {
             ast_visitor::class_property_default(self, prop)
@@ -12196,6 +12596,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         field: &flow_parser::ast::class::PrivateField<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        if self.jsdoc_enabled
+            && let Some(annot) = flow_parser_utils::jsdoc_type::class_private_field(field)
+        {
+            self.visit_jsdoc_type_annot(&annot)?;
+        }
         let static_ = field.static_;
         if static_ {
             ast_visitor::class_private_field_default(self, field)
@@ -12359,13 +12764,22 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::expression::object::NormalProperty;
 
+        let jsdoc_annot = self
+            .jsdoc_enabled
+            .then(|| flow_parser_utils::jsdoc_type::object_property(prop))
+            .flatten();
         match prop {
             NormalProperty::Init {
                 loc: _,
                 key: _,
                 value: _,
                 shorthand: _,
-            } => ast_visitor::object_property_default(self, prop),
+            } => {
+                if let Some(ref annot) = jsdoc_annot {
+                    self.visit_jsdoc_type_annot(annot)?;
+                }
+                ast_visitor::object_property_default(self, prop)
+            }
             NormalProperty::Method { loc: _, key, value }
             | NormalProperty::Get {
                 loc: _,
@@ -12381,6 +12795,28 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             } => {
                 self.object_key(key)?;
                 let (loc, func) = value;
+                let jsdoc_fn = if matches!(prop, NormalProperty::Method { .. })
+                    && let Some(ref a) = jsdoc_annot
+                    && let TypeInner::Function { inner, .. } = a.annotation.deref()
+                {
+                    Some(inner.as_ref())
+                } else {
+                    None
+                };
+                let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
+                    if func.tparams.is_none() {
+                        ft.tparams.as_ref()
+                    } else {
+                        None
+                    }
+                });
+                let (jsdoc_tg, jsdoc_has_return) = if matches!(prop, NormalProperty::Method { .. })
+                    && let Some(ref a) = jsdoc_annot
+                {
+                    Self::jsdoc_type_guard_info(a, func)
+                } else {
+                    (None, false)
+                };
                 let mut illegal_this_super_binding =
                     flow_analysis::bindings::Bindings::singleton(flow_analysis::bindings::Entry {
                         loc: loc.dupe(),
@@ -12392,14 +12828,43 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     key: VarKey::Name(FlowSmolStr::new_inline("super")),
                     kind: flow_analysis::bindings::Kind::Const,
                 });
+                let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
+                let prev_has_ret =
+                    std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
                 // Do not bind this to a function-level this as usual. We use arrow function visitor
                 // so that we purposely skip this binding, and instead we bind this under a special
                 // IllegalThisEnv.
-                self.with_scoped_bindings(
+                let res = self.with_scoped_bindings(
                     ThisSuperBindingEnv::IllegalThisEnv,
                     &illegal_this_super_binding,
-                    |this| this.non_this_binding_function(loc, func),
-                )
+                    |this| {
+                        if jsdoc_tparams.is_some()
+                            && let Some(ft) = jsdoc_fn
+                        {
+                            scope_builder::scoped_type_params(
+                                this,
+                                true,
+                                jsdoc_tparams,
+                                true,
+                                &|this_inner, f| {
+                                    this_inner.hoist_annotations(|this_inner2| f(this_inner2))
+                                },
+                                &|this_inner| {
+                                    this_inner.visit_jsdoc_func_type_body(ft)?;
+                                    this_inner.non_this_binding_function(loc, func)
+                                },
+                            )
+                        } else {
+                            if let Some(ref annot) = jsdoc_annot {
+                                this.visit_jsdoc_type_annot(annot)?;
+                            }
+                            this.non_this_binding_function(loc, func)
+                        }
+                    },
+                );
+                self.pending_jsdoc_type_guard = prev_tg;
+                self.pending_jsdoc_has_return = prev_has_ret;
+                res
             }
         }
     }
@@ -13368,8 +13833,13 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
         result
     }
 
-    fn run(&mut self, program: &Program<ALoc, ALoc>) {
+    fn run(&mut self, program: &Program<ALoc, ALoc>, jsdoc_enabled: bool) {
         let Ok(()) = AstVisitor::program(self, program);
+        if jsdoc_enabled {
+            flow_parser_utils::jsdoc_type::visit_types(program, |annot| {
+                let Ok(()) = AstVisitor::type_annotation(self, annot);
+            });
+        }
     }
 
     fn into_values_and_entries(self) -> (Values<ALoc>, EnvMap<ALoc, EnvEntry<ALoc>>) {
@@ -14114,13 +14584,39 @@ pub fn prepass<Cx: Context>(
     let enable_enums = cx.enable_enums();
     let allow_declare_global_captures = file_sig.requires().is_empty();
     let scopes = scope_builder::program(enable_enums, true, allow_declare_global_captures, program);
-    let (_ssa_completion_state, (ssa_values, unbound_names)) =
+    let (_ssa_completion_state, (ssa_values, mut unbound_names)) =
         ssa_builder::program_with_scope_and_jsx_pragma(
             enable_enums,
             jsx_ast,
             allow_declare_global_captures,
             program,
         );
+    if flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
+        struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);
+        impl<'ast> AstVisitor<'ast, ALoc> for JsdocIdentCollector<'_> {
+            fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
+                loc
+            }
+            fn normalize_type(type_: &'ast ALoc) -> &'ast ALoc {
+                type_
+            }
+            fn identifier(&mut self, id: &'ast ast::Identifier<ALoc, ALoc>) -> Result<(), !> {
+                self.0.insert(id.name.dupe());
+                Ok(())
+            }
+            fn untyped_identifier(
+                &mut self,
+                id: &'ast ast::Identifier<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                self.0.insert(id.name.dupe());
+                Ok(())
+            }
+        }
+        let mut collector = JsdocIdentCollector(&mut unbound_names);
+        flow_parser_utils::jsdoc_type::visit_types(program, |annot| {
+            let Ok(()) = collector.type_annotation(annot);
+        });
+    }
     let providers = Rc::new(provider_api::find_providers(program));
     (loc, scopes, ssa_values, unbound_names, providers)
 }
@@ -14185,12 +14681,13 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
     let completion_state = env_walk.visit_program(program);
     env_walk.cache.borrow_mut().clear();
     // Fill in dead code reads
+    let jsdoc_enabled = env_walk.jsdoc_enabled;
     let jsx_base_name = env_walk.jsx_base_name();
     let values = env_walk.values();
     let write_entries = env_walk.take_write_entries();
     let mut dead_code_marker =
         DeadCodeMarker::new(env_walk.cx, jsx_base_name, values, write_entries);
-    dead_code_marker.run(typed_program);
+    dead_code_marker.run(typed_program, jsdoc_enabled);
     let (env_values, env_entries) = dead_code_marker.into_values_and_entries();
     let mut field_init_uses: BTreeMap<ALoc, Vec<ALoc>> = BTreeMap::new();
     for (loc, read) in env_values.iter_kind(ReadKind::FieldInitUse) {

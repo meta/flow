@@ -115,7 +115,8 @@ fn print_providers_of_def(prov: Option<&Entry<Loc>>) -> String {
 /// Create a test case that checks provider locations for a given variable.
 fn mk_provider_test(var: &str, contents: &str, expected_msg: &str) {
     let ast = parse(contents);
-    let env = compute_provider_env(&ast.statements);
+    let empty = std::collections::BTreeSet::new();
+    let env = compute_provider_env(&ast.statements, &empty);
     let msg = get_providers_for_toplevel_var(var, &env);
     let actual = print_providers(msg.as_ref());
     assert_eq!(
@@ -150,7 +151,8 @@ fn mk_provider_loc_test(
     expected_msg: &str,
 ) {
     let ast = parse(contents);
-    let env = compute_provider_env(&ast.statements);
+    let empty = std::collections::BTreeSet::new();
+    let env = compute_provider_env(&ast.statements, &empty);
 
     // Find the entry at the given location (search both declare_locs and def_locs)
     let target_loc = mk_loc(start_line, start_col, end_line, end_col);
