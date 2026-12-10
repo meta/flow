@@ -10921,6 +10921,7 @@ fn unary<'a>(
             let tout = type_operation_utils::operators::unary_arith(
                 cx,
                 &reason,
+                argument.loc().0.dupe(),
                 &type_::UnaryArithKind::Plus,
                 &argt,
             )?;
@@ -10955,6 +10956,7 @@ fn unary<'a>(
             let tout = type_operation_utils::operators::unary_arith(
                 cx,
                 &reason,
+                argument.loc().0.dupe(),
                 &type_::UnaryArithKind::Minus,
                 &argt,
             )?;
@@ -10982,6 +10984,7 @@ fn unary<'a>(
             let tout = type_operation_utils::operators::unary_arith(
                 cx,
                 &reason,
+                argument.loc().0.dupe(),
                 &type_::UnaryArithKind::BitNot,
                 &argt,
             )?;
@@ -11119,6 +11122,7 @@ fn update<'a>(
     let result_t = type_operation_utils::operators::unary_arith(
         cx,
         &reason,
+        arg_ast.loc().0.dupe(),
         &type_::UnaryArithKind::Update,
         &arg_t,
     )?;
@@ -11268,7 +11272,12 @@ fn binary<'a>(
             let t1 = left.loc().1.dupe();
             let right = reconstruct_ast(cx, &expr.right)?;
             let t2 = right.loc().1.dupe();
-            type_operation_utils::operators::check_eq(cx, (&t1, &t2))?;
+            type_operation_utils::operators::check_eq(
+                cx,
+                left.loc().0.dupe(),
+                right.loc().0.dupe(),
+                (&t1, &t2),
+            )?;
             (
                 type_::bool_module_t::at(loc.dupe()),
                 expression::Binary {
@@ -11322,7 +11331,13 @@ fn binary<'a>(
             let t1 = left.loc().1.dupe();
             let right = reconstruct_ast(cx, &expr.right)?;
             let t2 = right.loc().1.dupe();
-            type_operation_utils::operators::check_strict_eq(&encl_ctx, cx, (&t1, &t2))?;
+            type_operation_utils::operators::check_strict_eq(
+                &encl_ctx,
+                cx,
+                left.loc().0.dupe(),
+                right.loc().0.dupe(),
+                (&t1, &t2),
+            )?;
             cx.add_strict_comparison((loc.dupe(), (left.clone(), right.clone())));
             (
                 type_::bool_module_t::at(loc.dupe()),
@@ -11389,7 +11404,13 @@ fn binary<'a>(
                 &expr.right,
             )?;
             let t2 = right.loc().1.dupe();
-            type_operation_utils::operators::check_comparator(cx, &t1, &t2)?;
+            type_operation_utils::operators::check_comparator(
+                cx,
+                left.loc().0.dupe(),
+                right.loc().0.dupe(),
+                &t1,
+                &t2,
+            )?;
             (
                 type_::bool_module_t::at(loc.dupe()),
                 expression::Binary {
@@ -11434,7 +11455,15 @@ fn binary<'a>(
             let t2 = right_ast.loc().1.dupe();
             let reason = mk_reason(None, loc.dupe());
             let arith_kind = type_::arith_kind::ArithKind::of_binary_operator(expr.operator);
-            let tout = type_operation_utils::operators::arith(cx, &reason, &arith_kind, &t1, &t2)?;
+            let tout = type_operation_utils::operators::arith(
+                cx,
+                &reason,
+                &arith_kind,
+                left_ast.loc().0.dupe(),
+                right_ast.loc().0.dupe(),
+                &t1,
+                &t2,
+            )?;
             (
                 tout,
                 expression::Binary {
@@ -12369,8 +12398,15 @@ fn op_assignment<'a>(
             let rhs_ast = expression_inner(None, None, None, FrozenKind::NotFrozen, None, cx, rhs)?;
             let rhs_t = rhs_ast.loc().1.dupe();
             let arith_kind = type_::arith_kind::ArithKind::of_assignment_operator(op);
-            let result_t =
-                type_operation_utils::operators::arith(cx, &reason, &arith_kind, &lhs_t, &rhs_t)?;
+            let result_t = type_operation_utils::operators::arith(
+                cx,
+                &reason,
+                &arith_kind,
+                lhs_ast.loc().0.dupe(),
+                rhs_ast.loc().0.dupe(),
+                &lhs_t,
+                &rhs_t,
+            )?;
             // enforce state-based guards for binding update, e.g., const
             update_env(cx, &result_t)?;
             (lhs_t, lhs_ast, rhs_ast)

@@ -26,6 +26,7 @@ use flow_typing_errors::error_message::EBinaryInRHSData;
 use flow_typing_errors::error_message::EComparisonData;
 use flow_typing_errors::error_message::EForInRHSData;
 use flow_typing_errors::error_message::EIllegalAssertOperatorData;
+use flow_typing_errors::error_message::EIncompatibleTypesWithUseOpData;
 use flow_typing_errors::error_message::EInvalidThisArgData;
 use flow_typing_errors::error_message::ENonStrictEqualityComparisonData;
 use flow_typing_errors::error_message::EPropNotReadableData;
@@ -36,6 +37,7 @@ use flow_typing_errors::error_message::EnumNotIterableData;
 use flow_typing_errors::error_message::EnumNotIterableForInData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::ErrorMessage;
+use flow_typing_errors::error_message::ErrorTypeReferenceWithLocData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::error_message::InvalidThisArgKind;
 use flow_typing_errors::error_message::MatchErrorKind;
@@ -101,10 +103,21 @@ pub mod operators {
         }
     }
 
+    fn operand_type_ref(loc: ALoc, t: &Type) -> ErrorTypeReferenceWithLocData<ALoc> {
+        ErrorTypeReferenceWithLocData {
+            loc,
+            definition_loc: reason_of_t(t).def_loc().dupe(),
+            reference_loc: type_util::ref_loc_of_t(t).dupe(),
+            type_desc: flow_js_utils::type_or_type_desc_for_error(t),
+        }
+    }
+
     pub fn arith<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
         kind: &ArithKind,
+        lhs_loc: ALoc,
+        rhs_loc: ALoc,
         t1: &Type,
         t2: &Type,
     ) -> Result<Type, JobError> {
@@ -119,8 +132,16 @@ pub mod operators {
             },
             &|_, _, _| reason.loc().dupe(),
             &|cx, env, (t1, t2)| {
-                let result =
-                    flow_js_utils::flow_arith(cx, env, reason.dupe(), t1, t2, kind.clone())?;
+                let result = flow_js_utils::flow_arith(
+                    cx,
+                    env,
+                    reason.dupe(),
+                    lhs_loc.dupe(),
+                    rhs_loc.dupe(),
+                    t1,
+                    t2,
+                    kind.clone(),
+                )?;
                 collector.add(result);
                 Ok(())
             },
@@ -133,15 +154,16 @@ pub mod operators {
 
     pub fn check_comparator<'cx>(
         cx: &mut Context<'cx>,
+        lhs_loc: ALoc,
+        rhs_loc: ALoc,
         t1: &Type,
         t2: &Type,
     ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
-        fn check_base<'cx>(
-            cx: &mut Context<'cx>,
-            env: &FlowJsEnv,
-            (l, r): (&Type, &Type),
-        ) -> Result<(), FlowJsException> {
+        let check_base = |cx: &mut Context<'cx>,
+                          env: &FlowJsEnv,
+                          (l, r): (&Type, &Type)|
+         -> Result<(), FlowJsException> {
             match (l.deref(), r.deref()) {
                 _ if is_string_like(l) && is_string_like(r) => Ok(()),
                 (TypeInner::DefT(_, def_l), TypeInner::DefT(_, def_r))
@@ -175,25 +197,18 @@ pub mod operators {
                 (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _) => Ok(()),
                 (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => Ok(()),
                 _ if flow_js_utils::is_date(l) && flow_js_utils::is_date(r) => Ok(()),
-                _ => {
-                    let (r1, r2) = flow_js_utils::ordered_reasons(
-                        cx,
-                        (reason_of_t(l).dupe(), reason_of_t(r).dupe()),
-                    );
-                    let (t1, t2) = flow_js_utils::ordered_types(cx, (l, r));
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EComparison(Box::new(EComparisonData {
-                            r1: flow_js_utils::type_reference_with_reason_for_error(t1, r1),
-                            r2: flow_js_utils::type_reference_with_reason_for_error(t2, r2),
-                            loc_opt: None,
-                            strict_comparison_opt: None,
-                        })),
-                    )
-                }
+                _ => flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EComparison(Box::new(EComparisonData {
+                        r1: operand_type_ref(lhs_loc.dupe(), l),
+                        r2: operand_type_ref(rhs_loc.dupe(), r),
+                        loc_opt: None,
+                        strict_comparison_opt: None,
+                    })),
+                ),
             }
-        }
+        };
 
         flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute_2(
             cx,
@@ -202,12 +217,7 @@ pub mod operators {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|cx, r1, r2| {
-                flow_js_utils::ordered_reasons(cx, (r1.dupe(), r2.dupe()))
-                    .0
-                    .loc()
-                    .dupe()
-            },
+            &|_, _, _| lhs_loc.dupe(),
             &check_base,
             (t1, t2),
         ))
@@ -227,14 +237,13 @@ pub mod operators {
         }
     }
 
-    pub fn check_eq<'cx>(cx: &mut Context<'cx>, pair: (&Type, &Type)) -> Result<(), JobError> {
+    pub fn check_eq<'cx>(
+        cx: &mut Context<'cx>,
+        lhs_loc: ALoc,
+        rhs_loc: ALoc,
+        pair: (&Type, &Type),
+    ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
-        fn get_no_match_error_loc(cx: &Context<'_>, r1: &Reason, r2: &Reason) -> ALoc {
-            flow_js_utils::ordered_reasons(cx, (r1.dupe(), r2.dupe()))
-                .0
-                .loc()
-                .dupe()
-        }
 
         fn will_fail_check_if_unmatched(t: &Type) -> bool {
             match t.deref() {
@@ -320,6 +329,8 @@ pub mod operators {
         fn distribute<'cx>(
             cx: &mut Context<'cx>,
             env: &FlowJsEnv,
+            lhs_loc: &ALoc,
+            rhs_loc: &ALoc,
             t1: &Type,
             t2: &Type,
         ) -> Result<(), FlowJsException> {
@@ -327,15 +338,17 @@ pub mod operators {
                 return Ok(());
             }
             match (t1.deref(), t2.deref()) {
-                (TypeInner::IntersectionT(r1, rep1), _) => {
+                (TypeInner::IntersectionT(_, rep1), _) => {
                     let t2_clone = t2.dupe();
                     let cases: Vec<_> = rep1
                         .members_iter()
                         .map(|t1| {
                             let t1 = t1.dupe();
                             let t2 = t2_clone.dupe();
+                            let lhs_loc = lhs_loc.dupe();
+                            let rhs_loc = rhs_loc.dupe();
                             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                distribute(cx, env, &t1, &t2)
+                                distribute(cx, env, &lhs_loc, &rhs_loc, &t1, &t2)
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -347,25 +360,19 @@ pub mod operators {
                                 >
                         })
                         .collect();
-                    speculation_flow::try_custom(
-                        cx,
-                        env,
-                        None,
-                        None,
-                        None,
-                        get_no_match_error_loc(cx, r1, reason_of_t(t2)),
-                        cases,
-                    )
+                    speculation_flow::try_custom(cx, env, None, None, None, lhs_loc.dupe(), cases)
                 }
-                (_, TypeInner::IntersectionT(r2, rep2)) => {
+                (_, TypeInner::IntersectionT(_, rep2)) => {
                     let t1_clone = t1.dupe();
                     let cases: Vec<_> = rep2
                         .members_iter()
                         .map(|t2| {
                             let t2 = t2.dupe();
                             let t1 = t1_clone.dupe();
+                            let lhs_loc = lhs_loc.dupe();
+                            let rhs_loc = rhs_loc.dupe();
                             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                distribute(cx, env, &t1, &t2)
+                                distribute(cx, env, &lhs_loc, &rhs_loc, &t1, &t2)
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -377,15 +384,7 @@ pub mod operators {
                                 >
                         })
                         .collect();
-                    speculation_flow::try_custom(
-                        cx,
-                        env,
-                        None,
-                        None,
-                        None,
-                        get_no_match_error_loc(cx, reason_of_t(t1), r2),
-                        cases,
-                    )
+                    speculation_flow::try_custom(cx, env, None, None, None, lhs_loc.dupe(), cases)
                 }
                 _ if eq_needs_concretization(t1) => {
                     let ts = FlowJs::possible_concrete_types_for_operators_checking_with_env(
@@ -395,7 +394,7 @@ pub mod operators {
                         t1,
                     )?;
                     for t1i in &ts {
-                        distribute(cx, env, t1i, t2)?;
+                        distribute(cx, env, lhs_loc, rhs_loc, t1i, t2)?;
                     }
                     Ok(())
                 }
@@ -407,7 +406,7 @@ pub mod operators {
                         t2,
                     )?;
                     for t2i in &ts {
-                        distribute(cx, env, t1, t2i)?;
+                        distribute(cx, env, lhs_loc, rhs_loc, t1, t2i)?;
                     }
                     Ok(())
                 }
@@ -415,24 +414,13 @@ pub mod operators {
                     if equatable(t1, t2) {
                         Ok(())
                     } else {
-                        let (lower_reason, upper_reason) = flow_js_utils::ordered_reasons(
-                            cx,
-                            (reason_of_t(t1).dupe(), reason_of_t(t2).dupe()),
-                        );
-                        let (lower, upper) = flow_js_utils::ordered_types(cx, (t1, t2));
                         flow_js_utils::add_output_with_env(
                             cx,
                             env,
                             ErrorMessage::ENonStrictEqualityComparison(Box::new(
                                 ENonStrictEqualityComparisonData {
-                                    lower: flow_js_utils::type_reference_with_reason_for_error(
-                                        lower,
-                                        lower_reason,
-                                    ),
-                                    upper: flow_js_utils::type_reference_with_reason_for_error(
-                                        upper,
-                                        upper_reason,
-                                    ),
+                                    lower: operand_type_ref(lhs_loc.dupe(), t1),
+                                    upper: operand_type_ref(rhs_loc.dupe(), t2),
                                 },
                             )),
                         )?;
@@ -443,21 +431,17 @@ pub mod operators {
         }
 
         let (t1, t2) = pair;
-        flow_js_utils::flow_js_result_to_job_error(distribute(cx, env, t1, t2))
+        flow_js_utils::flow_js_result_to_job_error(distribute(cx, env, &lhs_loc, &rhs_loc, t1, t2))
     }
 
     pub fn check_strict_eq<'cx>(
         encl_ctx: &EnclosingContext,
         cx: &mut Context<'cx>,
+        lhs_loc: ALoc,
+        rhs_loc: ALoc,
         pair: (&Type, &Type),
     ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
-        fn get_no_match_error_loc(cx: &Context<'_>, r1: &Reason, r2: &Reason) -> ALoc {
-            flow_js_utils::ordered_reasons(cx, (r1.dupe(), r2.dupe()))
-                .0
-                .loc()
-                .dupe()
-        }
 
         fn not_possible_enum_after_concretization(t: &Type) -> bool {
             match t.deref() {
@@ -471,8 +455,9 @@ pub mod operators {
         }
 
         fn strict_equatable_error<'cx>(
-            cx: &mut Context<'cx>,
             encl_ctx: &EnclosingContext,
+            lhs_loc: &ALoc,
+            rhs_loc: &ALoc,
             l: &Type,
             r: &Type,
         ) -> Option<ErrorMessage<ALoc>> {
@@ -488,7 +473,20 @@ pub mod operators {
                                 discriminant: switch_discriminant_loc.dupe(),
                             },
                         )));
-                        flow_js_utils::incompatible_types_error(l, r, use_op, None)
+                        ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
+                            EIncompatibleTypesWithUseOpData {
+                                lower_loc: lhs_loc.dupe(),
+                                lower_def_loc: type_util::ref_loc_of_t(l).dupe(),
+                                upper_loc: rhs_loc.dupe(),
+                                upper_def_loc: type_util::ref_loc_of_t(r).dupe(),
+                                lower_desc: flow_js_utils::type_or_type_desc_for_error(l),
+                                upper_desc: flow_js_utils::type_or_type_desc_for_error(r),
+                                use_op,
+                                explanation: None,
+                                example: None,
+                                branches: vec![],
+                            },
+                        ))
                     }
                     EnclosingContext::NoContext
                     | EnclosingContext::IndexContext
@@ -498,14 +496,9 @@ pub mod operators {
                     | EnclosingContext::LiteralTestContext
                     | EnclosingContext::MatchPattern
                     | EnclosingContext::StrictComparison => {
-                        let (r1, r2) = flow_js_utils::ordered_reasons(
-                            cx,
-                            (reason_of_t(l).dupe(), reason_of_t(r).dupe()),
-                        );
-                        let (t1, t2) = flow_js_utils::ordered_types(cx, (l, r));
                         ErrorMessage::EComparison(Box::new(EComparisonData {
-                            r1: flow_js_utils::type_reference_with_reason_for_error(t1, r1),
-                            r2: flow_js_utils::type_reference_with_reason_for_error(t2, r2),
+                            r1: operand_type_ref(lhs_loc.dupe(), l),
+                            r2: operand_type_ref(rhs_loc.dupe(), r),
                             loc_opt: None,
                             strict_comparison_opt: None,
                         }))
@@ -612,9 +605,15 @@ pub mod operators {
             cx: &mut Context<'cx>,
             env: &FlowJsEnv,
             encl_ctx: &EnclosingContext,
+            lhs_loc: &ALoc,
+            rhs_loc: &ALoc,
             t1: &Type,
             t2: &Type,
         ) -> Result<(), FlowJsException> {
+            let no_match_loc = || match encl_ctx {
+                EnclosingContext::SwitchTestContext { case_test_loc, .. } => case_test_loc.dupe(),
+                _ => lhs_loc.dupe(),
+            };
             match (t1.deref(), t2.deref()) {
                 (TypeInner::DefT(_, def_l), _) if matches!(def_l.deref(), DefTInner::EmptyT) => {
                     Ok(())
@@ -624,15 +623,17 @@ pub mod operators {
                 }
                 (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _)
                 | (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => Ok(()),
-                (TypeInner::IntersectionT(r1, rep1), _) => {
+                (TypeInner::IntersectionT(_, rep1), _) => {
                     let t2_clone = t2.dupe();
                     let cases: Vec<_> = rep1
                         .members_iter()
                         .map(|t1| {
                             let t1 = t1.dupe();
                             let t2 = t2_clone.dupe();
+                            let lhs_loc = lhs_loc.dupe();
+                            let rhs_loc = rhs_loc.dupe();
                             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                distribute_strict(cx, env, encl_ctx, &t1, &t2)
+                                distribute_strict(cx, env, encl_ctx, &lhs_loc, &rhs_loc, &t1, &t2)
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -644,25 +645,19 @@ pub mod operators {
                                 >
                         })
                         .collect();
-                    speculation_flow::try_custom(
-                        cx,
-                        env,
-                        None,
-                        None,
-                        None,
-                        get_no_match_error_loc(cx, r1, reason_of_t(t2)),
-                        cases,
-                    )
+                    speculation_flow::try_custom(cx, env, None, None, None, no_match_loc(), cases)
                 }
-                (_, TypeInner::IntersectionT(r2, rep2)) => {
+                (_, TypeInner::IntersectionT(_, rep2)) => {
                     let t1_clone = t1.dupe();
                     let cases: Vec<_> = rep2
                         .members_iter()
                         .map(|t2| {
                             let t2 = t2.dupe();
                             let t1 = t1_clone.dupe();
+                            let lhs_loc = lhs_loc.dupe();
+                            let rhs_loc = rhs_loc.dupe();
                             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                distribute_strict(cx, env, encl_ctx, &t1, &t2)
+                                distribute_strict(cx, env, encl_ctx, &lhs_loc, &rhs_loc, &t1, &t2)
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -674,21 +669,13 @@ pub mod operators {
                                 >
                         })
                         .collect();
-                    speculation_flow::try_custom(
-                        cx,
-                        env,
-                        None,
-                        None,
-                        None,
-                        get_no_match_error_loc(cx, reason_of_t(t1), r2),
-                        cases,
-                    )
+                    speculation_flow::try_custom(cx, env, None, None, None, no_match_loc(), cases)
                 }
                 _ => {
                     let t1_needs_concretization = eq_needs_concretization(t1);
                     let t2_needs_concretization = eq_needs_concretization(t2);
                     if !t1_needs_concretization && !t2_needs_concretization {
-                        match strict_equatable_error(cx, encl_ctx, t1, t2) {
+                        match strict_equatable_error(encl_ctx, lhs_loc, rhs_loc, t1, t2) {
                             Some(error) => {
                                 flow_js_utils::add_output_with_env(cx, env, error)?;
                                 Ok(())
@@ -723,7 +710,9 @@ pub mod operators {
                         } else {
                             for t1i in &t1s {
                                 for t2i in &t2s {
-                                    distribute_strict(cx, env, encl_ctx, t1i, t2i)?;
+                                    distribute_strict(
+                                        cx, env, encl_ctx, lhs_loc, rhs_loc, t1i, t2i,
+                                    )?;
                                 }
                             }
                             Ok(())
@@ -734,12 +723,15 @@ pub mod operators {
         }
 
         let (t1, t2) = pair;
-        flow_js_utils::flow_js_result_to_job_error(distribute_strict(cx, env, encl_ctx, t1, t2))
+        flow_js_utils::flow_js_result_to_job_error(distribute_strict(
+            cx, env, encl_ctx, &lhs_loc, &rhs_loc, t1, t2,
+        ))
     }
 
     pub fn unary_arith<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
+        operand_loc: ALoc,
         kind: &UnaryArithKind,
         t: &Type,
     ) -> Result<Type, JobError> {
@@ -752,9 +744,16 @@ pub mod operators {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| operand_loc.dupe(),
             &|cx, env, t| {
-                let result = flow_js_utils::flow_unary_arith(cx, env, t, reason.dupe(), *kind)?;
+                let result = flow_js_utils::flow_unary_arith(
+                    cx,
+                    env,
+                    operand_loc.dupe(),
+                    t,
+                    reason.dupe(),
+                    *kind,
+                )?;
                 collector.add(result);
                 Ok(())
             },
@@ -2688,7 +2687,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| op_reason.loc().dupe(),
             &|cx, env, t| {
                 assert_operator_receiver_base(
                     cx,
@@ -2744,12 +2743,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|cx, r1, r2| {
-                flow_js_utils::ordered_reasons(cx, (r1.dupe(), r2.dupe()))
-                    .0
-                    .loc()
-                    .dupe()
-            },
+            &|_, _, _| op_reason.loc().dupe(),
             &|cx, env, (obj, prop)| check_base(cx, env, op_reason, obj_expression, (obj, prop)),
             (t1, t2),
         )

@@ -3121,11 +3121,21 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                 } else {
                     (&t, &rhs_type)
                 };
+                let operand_loc = |operand: &Type| {
+                    let loc = type_util::loc_of_t(operand);
+                    if loc.source().is_some() {
+                        loc.dupe()
+                    } else {
+                        reason.loc().dupe()
+                    }
+                };
                 // Annotation inference is never speculative
                 flow_js_utils::flow_arith(
                     cx,
                     &FlowJsEnv::entry(),
                     reason.dupe(),
+                    operand_loc(lhs_t),
+                    operand_loc(rhs_t),
                     lhs_t,
                     rhs_t,
                     kind.clone(),
@@ -3137,10 +3147,17 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         //  Unary arith operators
         // ***********************
         (_, OpInner::AnnotUnaryArithT { reason, kind }) => {
+            let loc = type_util::loc_of_t(&t);
+            let operand_loc = if loc.source().is_some() {
+                loc.dupe()
+            } else {
+                reason.loc().dupe()
+            };
             // Annotation inference is never speculative
             flow_js_utils::flow_unary_arith(
                 cx,
                 &FlowJsEnv::entry(),
+                operand_loc,
                 &t,
                 reason.dupe(),
                 kind.clone(),

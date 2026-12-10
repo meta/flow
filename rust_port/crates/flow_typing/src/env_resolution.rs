@@ -2337,6 +2337,8 @@ fn resolve_op_assign<'cx>(
                 cx,
                 &reason,
                 &type_::arith_kind::ArithKind::of_assignment_operator(op),
+                lhs_loc.dupe(),
+                rhs.loc().dupe(),
                 &lhs_t,
                 &rhs_t,
             )?)
@@ -2381,8 +2383,15 @@ fn resolve_update<'cx>(
     id_reason: Reason,
 ) -> Result<Type, JobError> {
     let reason = reason::mk_reason(None, exp_loc);
-    let id_t = type_env::ref_entry_exn(type_env::LookupMode::ForValue, cx, id_loc, id_reason)?;
-    type_operation_utils::operators::unary_arith(cx, &reason, &type_::UnaryArithKind::Update, &id_t)
+    let id_t =
+        type_env::ref_entry_exn(type_env::LookupMode::ForValue, cx, id_loc.dupe(), id_reason)?;
+    type_operation_utils::operators::unary_arith(
+        cx,
+        &reason,
+        id_loc,
+        &type_::UnaryArithKind::Update,
+        &id_t,
+    )
 }
 
 fn resolve_type_alias<'cx>(

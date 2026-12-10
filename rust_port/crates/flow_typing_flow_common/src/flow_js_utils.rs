@@ -11338,16 +11338,12 @@ pub fn unary_negate_bigint_lit(
     (reason, (value, raw))
 }
 
-fn arithmetic_operand_data(t: &Type) -> EArithmeticOperandData<ALoc> {
-    let operand = type_reference_for_error(t);
-    EArithmeticOperandData {
-        loc: operand.loc.dupe(),
-        operand,
-    }
+fn arithmetic_operand_data(loc: ALoc, t: &Type) -> EArithmeticOperandData<ALoc> {
+    let operand = type_reference_at_loc_for_error(t, loc.dupe());
+    EArithmeticOperandData { loc, operand }
 }
 
-fn arithmetic_type_reference_for_error(t: &Type) -> ErrorTypeReferenceData<ALoc> {
-    let reason = reason_of_t(t);
+fn arithmetic_type_reference_for_error(loc: ALoc, t: &Type) -> ErrorTypeReferenceData<ALoc> {
     let type_desc = if matches!(
         t.deref(),
         TypeInner::DefT(_, def_t)
@@ -11362,19 +11358,20 @@ fn arithmetic_type_reference_for_error(t: &Type) -> ErrorTypeReferenceData<ALoc>
         type_or_type_desc_for_error(t)
     };
     ErrorTypeReferenceData {
-        loc: reason.loc().dupe(),
+        loc,
         reference_loc: type_util::ref_loc_of_t(t).dupe(),
         type_desc,
     }
 }
 
-fn arithmetic_operand_error(t: &Type) -> ErrorMessage<ALoc> {
-    ErrorMessage::EArithmeticOperand(Box::new(arithmetic_operand_data(t)))
+fn arithmetic_operand_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
+    ErrorMessage::EArithmeticOperand(Box::new(arithmetic_operand_data(loc, t)))
 }
 
 pub fn flow_unary_arith<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    operand_loc: ALoc,
     l: &Type,
     reason: Reason,
     kind: UnaryArithKind,
@@ -11415,17 +11412,20 @@ pub fn flow_unary_arith<'cx>(
             }
             DefTInner::BigIntGeneralT { .. } => Ok(l.dupe()),
             _ => {
-                add_output_with_env(cx, env, arithmetic_operand_error(l))?;
+                add_output_with_env(cx, env, arithmetic_operand_error(operand_loc, l))?;
                 Ok(any_t::error(reason))
             }
         },
-        (Plus, TypeInner::DefT(reason_bigint, def_t))
+        (Plus, TypeInner::DefT(_, def_t))
             if matches!(def_t.deref(), DefTInner::BigIntGeneralT { .. }) =>
         {
             add_output_with_env(
                 cx,
                 env,
-                ErrorMessage::EBigIntNumCoerce(Box::new(type_reference_for_error(l))),
+                ErrorMessage::EBigIntNumCoerce(Box::new(type_reference_at_loc_for_error(
+                    l,
+                    operand_loc,
+                ))),
             )?;
             Ok(any_t::error(reason))
         }
@@ -11466,7 +11466,7 @@ pub fn flow_unary_arith<'cx>(
             Ok(untyped_any_result(l, reason))
         }
         (_, _) => {
-            add_output_with_env(cx, env, arithmetic_operand_error(l))?;
+            add_output_with_env(cx, env, arithmetic_operand_error(operand_loc, l))?;
             Ok(any_t::error(reason))
         }
     }
@@ -11476,6 +11476,8 @@ pub fn flow_arith<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: Reason,
+    lhs_loc: ALoc,
+    rhs_loc: ALoc,
     l: &Type,
     r: &Type,
     kind: ArithKind,
@@ -11522,7 +11524,7 @@ pub fn flow_arith<'cx>(
             add_output_with_env(
                 cx,
                 env,
-                ErrorMessage::EBigIntRShift3(Box::new(type_reference_for_error(l))),
+                ErrorMessage::EBigIntRShift3(Box::new(type_reference_at_loc_for_error(l, lhs_loc))),
             )?;
             Ok(any_t::error(reason))
         }
@@ -11596,8 +11598,8 @@ pub fn flow_arith<'cx>(
                 env,
                 ErrorMessage::EInvalidBinaryArith(Box::new(EInvalidBinaryArithData {
                     loc: reason.loc().dupe(),
-                    left: arithmetic_type_reference_for_error(l),
-                    right: arithmetic_type_reference_for_error(r),
+                    left: arithmetic_type_reference_for_error(lhs_loc, l),
+                    right: arithmetic_type_reference_for_error(rhs_loc, r),
                     kind,
                 })),
             )?;
