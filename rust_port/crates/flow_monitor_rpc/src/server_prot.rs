@@ -210,12 +210,20 @@ pub mod request {
         },
         QUERY {
             query: Query,
+            /// `--wait-for-filesystem`: catch the file watcher up via `sync_to_now` before reading.
+            /// Applied monitor-side, so the server handler ignores this field.
+            #[serde(default)]
+            wait_for_filesystem: Option<std::time::Duration>,
         },
         DUMP_TYPES {
             input: FileInput,
             evaluate_type_destructors: bool,
             for_tool: Option<ForToolLayout>,
             wait_for_recheck: Option<bool>,
+            /// `--wait-for-filesystem`: catch the file watcher up via `sync_to_now` before reading.
+            /// Applied monitor-side, so the server handler ignores this field.
+            #[serde(default)]
+            wait_for_filesystem: Option<std::time::Duration>,
         },
         FIND_MODULE {
             moduleref: String,
@@ -322,13 +330,17 @@ pub mod request {
                 filename,
                 types_only,
             } => format!("cycle (types_only: {}) {}", types_only, filename),
-            Command::QUERY { query: _ } => "query".to_string(),
+            Command::QUERY {
+                query: _,
+                wait_for_filesystem: _,
+            } => "query".to_string(),
             Command::GRAPH_DEP_GRAPH { .. } => "dep-graph".to_string(),
             Command::DUMP_TYPES {
                 input,
                 evaluate_type_destructors: _,
                 wait_for_recheck: _,
                 for_tool: _,
+                wait_for_filesystem: _,
             } => format!("dump-types {}", input.filename_of_file_input()),
             Command::FIND_MODULE {
                 moduleref,

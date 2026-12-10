@@ -74,6 +74,19 @@ impl ChangesCondition {
 // which would deadlock the polling loop against the command loop (the polling
 // loop sleeps inside `wait_for_changed_files`; the command loop needs the
 // watcher on every client request).
+/// Why `Watcher::sync_to_now` could not confirm the subsequent read will reflect the current
+/// on-disk state. Both variants are fail-closed: the caller surfaces the error instead of serving a
+/// possibly-stale read.
+#[derive(Debug, thiserror::Error)]
+pub enum SyncToNowError {
+    /// The watcher did not catch up to the on-disk state within the caller's timeout.
+    #[error("file watcher did not catch up within {0:?}")]
+    Timeout(Duration),
+    /// A watcher operation failed while catching up.
+    #[error("file watcher sync failed: {0}")]
+    Failed(String),
+}
+
 pub trait Watcher: Send + Sync {
     fn name(&self) -> &str;
     fn debug(&self) -> bool;
@@ -86,6 +99,17 @@ pub trait Watcher: Send + Sync {
         &self,
     ) -> impl std::future::Future<Output = (BTreeSet<String>, Option<FileWatcherMetadata>, bool)> + Send;
     fn wait_for_changed_files(&self) -> impl std::future::Future<Output = ()> + Send;
+    /// Catch the watcher up to the current on-disk state before a read (opt-in via
+    /// `--wait-for-filesystem`), within `timeout`. `Err` means the catch-up could not be confirmed,
+    /// so the caller fails closed rather than serve a stale read. A watcher that cannot catch up
+    /// keeps this default, which fails.
+    fn sync_to_now(
+        &self,
+        _timeout: Duration,
+    ) -> impl std::future::Future<Output = Result<(), SyncToNowError>> + Send {
+        let reason = format!("the {} file watcher cannot catch up on demand", self.name());
+        async move { Err(SyncToNowError::Failed(reason)) }
+    }
     fn stop(&self) -> impl std::future::Future<Output = ()> + Send;
     fn waitpid(&self) -> impl std::future::Future<Output = ExitReason> + Send;
     fn getpid(&self) -> Option<i32>;
@@ -116,6 +140,10 @@ impl Watcher for Dummy {
         (BTreeSet::new(), None, false)
     }
     async fn wait_for_changed_files(&self) {}
+    // With no watching, there is nothing to catch up on.
+    async fn sync_to_now(&self, _timeout: Duration) -> Result<(), SyncToNowError> {
+        Ok(())
+    }
     async fn stop(&self) {}
     async fn waitpid(&self) -> ExitReason {
         std::future::pending().await
@@ -124,6 +152,56 @@ impl Watcher for Dummy {
         None
     }
 }
+#[cfg(test)]
+mod sync_to_now_default_tests {
+    use super::*;
+
+    /// A watcher that does not implement `sync_to_now`.
+    struct NoCatchUp;
+
+    impl Watcher for NoCatchUp {
+        fn name(&self) -> &str {
+            "no-catch-up"
+        }
+        fn debug(&self) -> bool {
+            false
+        }
+        fn start_init(&self) {}
+        async fn wait_for_init(&self, _timeout: Option<f64>) -> Result<(), String> {
+            Ok(())
+        }
+        async fn get_and_clear_changed_files(
+            &self,
+        ) -> (BTreeSet<String>, Option<FileWatcherMetadata>, bool) {
+            (BTreeSet::new(), None, false)
+        }
+        async fn wait_for_changed_files(&self) {}
+        async fn stop(&self) {}
+        async fn waitpid(&self) -> ExitReason {
+            std::future::pending().await
+        }
+        fn getpid(&self) -> Option<i32> {
+            None
+        }
+    }
+
+    #[tokio::test]
+    async fn a_watcher_without_catch_up_fails_the_read() {
+        assert!(
+            matches!(
+                NoCatchUp.sync_to_now(Duration::from_secs(1)).await,
+                Err(SyncToNowError::Failed(_))
+            ),
+            "a watcher that cannot catch up must not report success"
+        );
+    }
+
+    #[tokio::test]
+    async fn no_watching_has_nothing_to_catch_up_on() {
+        assert!(Dummy.sync_to_now(Duration::from_secs(1)).await.is_ok());
+    }
+}
+
 pub async fn changes_since_mergebase(
     mergebase_with: &str,
     watch_paths: &[PathBuf],
@@ -1671,6 +1749,15 @@ impl AnyWatcher {
             AnyWatcher::DFind(w) => w.wait_for_changed_files().await,
             AnyWatcher::Watchman(w) => w.wait_for_changed_files().await,
             AnyWatcher::EdenFS(w) => w.wait_for_changed_files().await,
+        }
+    }
+
+    pub async fn sync_to_now(&self, timeout: Duration) -> Result<(), SyncToNowError> {
+        match self {
+            AnyWatcher::Dummy(w) => w.sync_to_now(timeout).await,
+            AnyWatcher::DFind(w) => w.sync_to_now(timeout).await,
+            AnyWatcher::Watchman(w) => w.sync_to_now(timeout).await,
+            AnyWatcher::EdenFS(w) => w.sync_to_now(timeout).await,
         }
     }
 

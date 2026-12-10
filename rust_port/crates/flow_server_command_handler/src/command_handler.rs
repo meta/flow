@@ -3270,7 +3270,8 @@ fn build_file_entry(
 }
 
 // NOTE: `query` reads the committed heap, which can lag the filesystem -- a daemon behind the
-// filesystem returns a self-consistent but stale mirror. Adding a freshness barrier here is a follow-up.
+// filesystem returns a self-consistent but stale mirror. Callers that need current state pass
+// `--wait-for-filesystem`, which runs the watcher's `sync_to_now` before the read.
 fn query(
     env: &server_env::Env,
     transaction: &flow_heap::parsing_heaps::Transaction,
@@ -3711,7 +3712,10 @@ pub fn handle_ephemeral_command_for_standalone(
             let file_key = flow_parser::file_key::FileKey::source_file_of_absolute(&filename);
             handle_cycle(env, &file_key, types_only)
         }
-        server_prot::request::Command::QUERY { query } => handle_query(env, &transaction, &query),
+        server_prot::request::Command::QUERY {
+            query,
+            wait_for_filesystem: _,
+        } => handle_query(env, &transaction, &query),
         server_prot::request::Command::RECHECK_REPORTS_FOR_TESTING => Ok((
             server_prot::response::Response::RECHECK_REPORTS_FOR_TESTING(
                 take_test_recheck_reports(),
@@ -3723,6 +3727,7 @@ pub fn handle_ephemeral_command_for_standalone(
             evaluate_type_destructors,
             for_tool,
             wait_for_recheck: _,
+            wait_for_filesystem: _,
         } => handle_dump_types(
             orchestrator,
             cache,

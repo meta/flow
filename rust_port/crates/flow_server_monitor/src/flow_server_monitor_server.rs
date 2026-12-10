@@ -9,18 +9,46 @@
 // the monitor interacts with the server. The basic idea is that there is a long-lived stream of
 // requests, which outlives servers, and a ServerInstance.t that wraps a connection to the server.
 //
-// When a server is alive, the long lived stream of requests gets written to the server and stored
-// in a RequestMap. When a response is received, we look up the client in the RequestMap and forward
-// the response.
+// When a server is alive, each request from the long-lived stream is registered in a RequestMap and
+// written to the server. (A `--wait-for-filesystem` request is registered *before* its sync runs, so
+// it may be in the map before it has been written.) When a response is received, we look up the
+// client in the RequestMap and forward the response.
 //
 // When a server dies, the monitor decides whether or not to die with the server. If it doesn't die,
-// it creates a new server. Any request that was written to the old server but never received a
-// response will be written again to the new server
+// it creates a new server. Any request still in the RequestMap (registered but never answered —
+// including one whose sync was still in flight, so it was never written to the old server) is written
+// again to the new server.
+use std::sync::Arc;
+use std::sync::Mutex;
+
+use flow_server_env::monitor_prot::RequestId;
+use flow_server_env::server_command_with_context::ServerCommandWithContext;
+use tokio::task::JoinError;
+
+use crate::file_watcher::SyncToNowError;
+use crate::flow_server_monitor_connection::ServerConnection;
+
+pub struct FilesystemSyncCompleted {
+    origin: Arc<ServerConnection>,
+    request_id: RequestId,
+    request: ServerCommandWithContext,
+    result: Result<(), FilesystemSyncError>,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum FilesystemSyncError {
+    #[error(transparent)]
+    Watcher(#[from] SyncToNowError),
+    #[error("filesystem sync task did not complete: {0}")]
+    Task(#[from] JoinError),
+}
+
 pub enum Command {
     WriteEphemeralRequest {
         request: flow_server_env::server_command_with_context::ServerCommandWithContext,
         client: std::sync::Arc<crate::flow_server_monitor_connection::EphemeralConnection>,
     },
+    FilesystemSyncCompleted(FilesystemSyncCompleted),
     WritePersistentRequest {
         client_id: flow_server_env::lsp_prot::ClientId,
         request: flow_server_env::lsp_prot::RequestWithMetadata,
@@ -175,8 +203,6 @@ pub mod doomsday {
 
 // The long-lived stream of requests in the monitor that have arrived from client
 // This is unbounded, because otherwise lspCommand might deadlock.
-use std::sync::Mutex;
-
 static COMMAND_STREAM: std::sync::LazyLock<(
     crossbeam::channel::Sender<Command>,
     Mutex<crossbeam::channel::Receiver<Command>>,
@@ -198,13 +224,20 @@ pub mod server_instance {
     use std::sync::Mutex;
     use std::sync::atomic::Ordering;
     use std::thread::JoinHandle;
+    use std::time::Duration;
 
     use flow_common_exit_status::FlowExitStatus;
     use flow_daemon::Handle;
     use flow_server_env::lsp_prot;
     use flow_server_env::monitor_prot;
+    use flow_server_env::monitor_prot::RequestId;
+    use flow_server_env::server_command_with_context::ServerCommandWithContext;
     use flow_tokio_runtime::handle;
 
+    use super::FilesystemSyncCompleted;
+    use super::FilesystemSyncError;
+    use crate::file_watcher::AnyWatcher;
+    use crate::flow_server_monitor_connection::EphemeralConnection;
     use crate::flow_server_monitor_connection::ServerConnection;
 
     pub struct ServerInstance {
@@ -322,6 +355,113 @@ pub mod server_instance {
                 .is_some_and(|metadata| metadata.missed_changes)
     }
 
+    // The `--wait-for-filesystem` sync timeout carried by a request, if any (only `query` and
+    // `dump-types` accept the flag).
+    fn sync_timeout_of(request: &ServerCommandWithContext) -> Option<Duration> {
+        use flow_server_env::server_prot::request::Command;
+        match &request.command {
+            Command::QUERY {
+                wait_for_filesystem,
+                ..
+            }
+            | Command::DUMP_TYPES {
+                wait_for_filesystem,
+                ..
+            } => *wait_for_filesystem,
+            _ => None,
+        }
+    }
+
+    fn handle_ephemeral_request(
+        watcher: &Arc<AnyWatcher>,
+        conn: &Arc<ServerConnection>,
+        request: ServerCommandWithContext,
+        client: Arc<EphemeralConnection>,
+    ) {
+        let request_id = crate::request_map::add(request.clone(), client);
+        let Some(timeout) = sync_timeout_of(&request) else {
+            forward_ephemeral_request(watcher, conn, request_id, request);
+            return;
+        };
+
+        let watcher = Arc::clone(watcher);
+        let origin = Arc::clone(conn);
+        // The sync owns its work through completion, independently of the client and the server
+        // generation. Only the command loop can act on the result.
+        flow_tokio_runtime::spawn(async move {
+            let sync_request_id = request_id.clone();
+            let sync = tokio::spawn(async move {
+                flow_hh_logger::info!("Starting filesystem sync for {}", sync_request_id);
+                watcher.sync_to_now(timeout).await
+            });
+            let result = match sync.await {
+                Ok(result) => result.map_err(FilesystemSyncError::from),
+                Err(err) => Err(err.into()),
+            };
+            super::push_to_command_stream(super::Command::FilesystemSyncCompleted(
+                FilesystemSyncCompleted {
+                    origin,
+                    request_id,
+                    request,
+                    result,
+                },
+            ));
+        });
+    }
+
+    fn handle_filesystem_sync_completed(
+        watcher: &Arc<AnyWatcher>,
+        conn: &Arc<ServerConnection>,
+        completion: FilesystemSyncCompleted,
+    ) {
+        let FilesystemSyncCompleted {
+            origin,
+            request_id,
+            request,
+            result,
+        } = completion;
+        if !crate::request_map::owns_completion(conn, &origin, &request_id) {
+            return;
+        }
+
+        match result {
+            Ok(()) => {
+                if crate::request_map::remove_if_client_closed(&request_id).is_some() {
+                    flow_hh_logger::debug!(
+                        "Client left during filesystem sync for {}; not forwarding",
+                        request_id
+                    );
+                    return;
+                }
+                forward_ephemeral_request(watcher, conn, request_id, request)
+            }
+            Err(err) => {
+                if let Some((_request, client)) = crate::request_map::remove(&request_id) {
+                    flow_hh_logger::error!("Filesystem sync for {} failed: {}", request_id, err);
+                    if !client.write_and_close(
+                        monitor_prot::MonitorToClientMessage::ServerException(err.to_string()),
+                    ) {
+                        flow_hh_logger::debug!("Client is dead; dropping filesystem sync error");
+                    }
+                }
+            }
+        }
+    }
+
+    fn forward_ephemeral_request(
+        watcher: &Arc<AnyWatcher>,
+        conn: &ServerConnection,
+        request_id: RequestId,
+        request: ServerCommandWithContext,
+    ) {
+        send_file_watcher_notification(watcher, conn);
+        flow_hh_logger::debug!("Writing '{}' to the server connection", request_id);
+        send_request(
+            monitor_prot::MonitorToServerMessage::Request(request_id, request),
+            conn,
+        );
+    }
+
     // In order to try and avoid races between the file system and a command (like `flow status`),
     // we check for file system notification before sending a request to the server
     fn send_file_watcher_notification(
@@ -375,34 +515,31 @@ pub mod server_instance {
 
     fn command_loop_main(
         watcher: &Arc<crate::file_watcher::AnyWatcher>,
-        conn: &ServerConnection,
+        conn: &Arc<ServerConnection>,
         instance_shutdown: &crossbeam::channel::Receiver<()>,
         exit_signal: &crossbeam::channel::Receiver<()>,
     ) -> CommandLoopOutcome {
         let receiver = super::COMMAND_STREAM.1.lock().unwrap();
-        let command = crossbeam::channel::select! {
+        let command = crossbeam::channel::select_biased! {
+            recv(instance_shutdown) -> _ => return CommandLoopOutcome::Stop,
+            recv(exit_signal) -> _ => return CommandLoopOutcome::Stop,
             recv(receiver) -> result => match result {
                 Ok(cmd) => cmd,
                 Err(crossbeam::channel::RecvError) => return CommandLoopOutcome::Stop,
             },
-            recv(instance_shutdown) -> _ => return CommandLoopOutcome::Stop,
-            recv(exit_signal) -> _ => return CommandLoopOutcome::Stop,
         };
         drop(receiver);
         match command {
             super::Command::WriteEphemeralRequest { request, client } => {
                 super::doomsday::postpone();
-                if !client.is_closed() {
-                    send_file_watcher_notification(watcher, conn);
-                    let request_id = crate::request_map::add(request.clone(), client);
-                    flow_hh_logger::debug!("Writing '{}' to the server connection", request_id);
-                    send_request(
-                        monitor_prot::MonitorToServerMessage::Request(request_id, request),
-                        conn,
-                    );
-                } else {
+                if client.is_closed() {
                     flow_hh_logger::debug!("Skipping request from a dead ephemeral connection");
+                } else {
+                    handle_ephemeral_request(watcher, conn, request, client);
                 }
+            }
+            super::Command::FilesystemSyncCompleted(completion) => {
+                handle_filesystem_sync_completed(watcher, conn, completion);
             }
             super::Command::WritePersistentRequest { client_id, request } => {
                 super::doomsday::postpone();
@@ -551,7 +688,12 @@ pub mod server_instance {
         // Drop the sender so every cloned receiver in the per-instance loops sees
         // Disconnected on its next recv and wakes up immediately.
         *t.shutdown_tx.lock().unwrap() = None;
-        t.command_loop.take();
+        // Finish any command already dequeued before requeue sweeps its registrations.
+        if let Some(command_loop) = t.command_loop.take()
+            && command_loop.join().is_err()
+        {
+            flow_hh_logger::error!("Server command loop panicked during shutdown");
+        }
         t.file_watcher_loop.take();
         t.file_watcher_exit_thread.take();
         t.on_exit_thread.take();
@@ -1390,9 +1532,10 @@ mod keep_alive_loop {
         }
     }
 
-    // The RequestMap will contain all the requests which have been sent to the server but never
-    // received a response. If we're starting up a new server, we can resend all these requests to
-    // the new server
+    // The RequestMap contains every registered-but-unanswered request -- those already written to the
+    // server, and those registered before their `--wait-for-filesystem` sync finished (so not yet
+    // written). When starting up a new server, we resend all of them, which rescues an in-flight
+    // request whose old server died mid-sync.
     pub(super) fn requeue_stalled_requests() {
         let requests = crate::request_map::remove_all();
         for (request, client) in requests {

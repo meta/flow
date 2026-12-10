@@ -13,6 +13,7 @@ use flow_command_utils::cli::PathFlagArgs;
 use flow_command_utils::cli::RootFlagArgs;
 use flow_command_utils::cli::StripRootFlagArgs;
 use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForFilesystemFlagArgs;
 use flow_command_utils::cli::WaitForRecheckFlagArgs;
 use flow_common::dump_types_document::DocumentOptions;
 use flow_common::for_tool_options::ForToolLayout;
@@ -47,6 +48,9 @@ struct Args {
 
     #[command(flatten)]
     wait_for_recheck: WaitForRecheckFlagArgs,
+
+    #[command(flatten)]
+    wait_for_filesystem: WaitForFilesystemFlagArgs,
 
     /// Use the result of type destructor evaluation if available
     #[arg(long = "evaluate-type-destructors")]
@@ -320,6 +324,7 @@ fn main(args: Args) {
         evaluate_type_destructors,
         for_tool,
         wait_for_recheck,
+        wait_for_filesystem: args.wait_for_filesystem.timeout(),
     };
     let response = flow_command_utils::connect_and_make_request(
         &flowconfig_name,

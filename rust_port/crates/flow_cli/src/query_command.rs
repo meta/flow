@@ -13,6 +13,7 @@ use flow_command_utils::cli::ClapCommand;
 use flow_command_utils::cli::ConnectFlagsArgs;
 use flow_command_utils::cli::RootFlagArgs;
 use flow_command_utils::cli::Visibility;
+use flow_command_utils::cli::WaitForFilesystemFlagArgs;
 use flow_server_env::server_prot;
 
 #[derive(Parser, Debug)]
@@ -30,6 +31,9 @@ struct Args {
 
     #[command(flatten)]
     root: RootFlagArgs,
+
+    #[command(flatten)]
+    wait_for_filesystem: WaitForFilesystemFlagArgs,
 
     /// Read the query from stdin
     #[arg(short = 'j', long = "json-command")]
@@ -78,7 +82,10 @@ fn run(args: Args) {
     };
 
     let root = flow_command_utils::guess_root(&base_flags.flowconfig_name, root_arg.as_deref());
-    let request = server_prot::request::Command::QUERY { query };
+    let request = server_prot::request::Command::QUERY {
+        query,
+        wait_for_filesystem: args.wait_for_filesystem.timeout(),
+    };
     let response = flow_command_utils::connect_and_make_request(
         &base_flags.flowconfig_name,
         &connect_flags,

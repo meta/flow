@@ -6,3 +6,5 @@
 {"clock":"<redacted>","files":[{"exists":true,"name":"<BUILTIN_FLOW_LIB>///lib.esnext.iterator.js","new":true},{"exists":true,"name":"a.js","new":true}],"is_fresh_instance":true}
 === empty_on_fresh_instance -> no files on a fresh instance ===
 {"clock":"<redacted>","files":[],"is_fresh_instance":true}
+=== --wait-for-filesystem accepted; no-op watcher -> same as a plain query ===
+{"clock":"<redacted>","files":["<BUILTIN_FLOW_LIB>///lib.esnext.iterator.js","a.js"],"is_fresh_instance":true}

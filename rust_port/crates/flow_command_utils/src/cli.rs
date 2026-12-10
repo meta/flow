@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::path::Path;
+use std::time::Duration;
 
 use clap::ArgAction;
 use clap::Args;
@@ -914,6 +915,56 @@ pub struct WaitForRecheckFlagArgs {
     pub wait_for_recheck: Option<bool>,
 }
 
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct WaitForFilesystemFlagArgs {
+    /// Catch the file watcher up before reading. Use milliseconds, true (60000), or false/0 (off).
+    /// Put the bare flag after positional arguments, or use --wait-for-filesystem=VALUE.
+    #[arg(
+        long = "wait-for-filesystem",
+        num_args = 0..=1,
+        default_missing_value = "true",
+        allow_negative_numbers = true,
+        value_name = "MS|true|false",
+        value_parser = parse_wait_for_filesystem,
+    )]
+    value: Option<WaitForFilesystem>,
+}
+
+impl WaitForFilesystemFlagArgs {
+    pub fn timeout(self) -> Option<Duration> {
+        self.value.and_then(|value| value.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct WaitForFilesystem(Option<Duration>);
+
+#[derive(Debug, thiserror::Error)]
+enum WaitForFilesystemError {
+    #[error("expected a timeout in milliseconds, true, or false; got {got:?}")]
+    Unparseable { got: String },
+    #[error("timeout cannot be negative (0 disables the barrier)")]
+    Negative,
+}
+
+fn parse_wait_for_filesystem(raw: &str) -> Result<WaitForFilesystem, WaitForFilesystemError> {
+    let ms = match raw {
+        "true" => 60_000,
+        "false" => 0,
+        other => other
+            .parse::<i32>()
+            .map_err(|_| WaitForFilesystemError::Unparseable {
+                got: other.to_owned(),
+            })?,
+    };
+    if ms < 0 {
+        return Err(WaitForFilesystemError::Negative);
+    }
+    Ok(WaitForFilesystem(
+        (ms > 0).then(|| Duration::from_millis(ms as u64)),
+    ))
+}
+
 #[derive(Args, Clone, Debug, Default)]
 pub struct VerboseFlagsArgs {
     /// Print verbose info during typecheck
@@ -1356,6 +1407,44 @@ mod tests {
         cmd.clone().debug_assert();
         let matches = cmd.try_get_matches_from(argv)?;
         T::from_arg_matches(&matches)
+    }
+
+    #[derive(Parser, Debug)]
+    struct FilesystemArgs {
+        #[command(flatten)]
+        filesystem: WaitForFilesystemFlagArgs,
+
+        #[arg(value_name = "FILE")]
+        file: Option<String>,
+    }
+
+    #[test]
+    fn filesystem_barrier_args() {
+        let cases: &[(&[&str], Option<u64>)] = &[
+            (&[], None),
+            (&["input.js", "--wait-for-filesystem"], Some(60_000)),
+            (&["--wait-for-filesystem", "true"], Some(60_000)),
+            (&["--wait-for-filesystem=false", "input.js"], None),
+            (&["--wait-for-filesystem", "0"], None),
+            (&["--wait-for-filesystem=1"], Some(1)),
+            (&["--wait-for-filesystem=2147483647"], Some(2_147_483_647)),
+        ];
+        for (argv, ms) in cases {
+            let args = parse_for_test::<FilesystemArgs>(argv).expect("valid barrier arguments");
+            assert_eq!(
+                args.filesystem.timeout(),
+                ms.map(Duration::from_millis),
+                "{argv:?}"
+            );
+            if argv.contains(&"input.js") {
+                assert_eq!(args.file.as_deref(), Some("input.js"));
+            }
+        }
+        for value in ["-1", "2147483648", "input.js", ""] {
+            let arg = format!("--wait-for-filesystem={value}");
+            let err = parse_for_test::<FilesystemArgs>(&[&arg]).expect_err("invalid barrier value");
+            assert_eq!(err.kind(), ErrorKind::ValueValidation, "{arg}");
+        }
     }
 
     #[derive(Parser, Debug)]

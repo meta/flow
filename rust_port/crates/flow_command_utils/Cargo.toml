@@ -34,6 +34,7 @@ flow_utils_find = { path = "../flow_utils_find" }
 flow_utils_tty = { path = "../flow_utils_tty" }
 regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
+thiserror = "2.0.21"
 vec1 = { version = "1.12.1", features = ["serde"] }
 
 [lints.rust]

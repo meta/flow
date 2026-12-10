@@ -479,12 +479,14 @@ pub enum CliCommand {
     },
     QUERY {
         query: server_prot::request::Query,
+        wait_for_filesystem: Option<std::time::Duration>,
     },
     DUMP_TYPES {
         input: FileInput,
         evaluate_type_destructors: bool,
         for_tool: Option<ForToolLayout>,
         wait_for_recheck: Option<bool>,
+        wait_for_filesystem: Option<std::time::Duration>,
     },
     FIND_MODULE {
         moduleref: String,
@@ -606,17 +608,25 @@ impl From<server_prot::request::Command> for CliCommand {
                 filename,
                 types_only,
             },
-            server_prot::request::Command::QUERY { query } => Self::QUERY { query },
+            server_prot::request::Command::QUERY {
+                query,
+                wait_for_filesystem,
+            } => Self::QUERY {
+                query,
+                wait_for_filesystem,
+            },
             server_prot::request::Command::DUMP_TYPES {
                 input,
                 evaluate_type_destructors,
                 for_tool,
                 wait_for_recheck,
+                wait_for_filesystem,
             } => Self::DUMP_TYPES {
                 input: input.into(),
                 evaluate_type_destructors,
                 for_tool,
                 wait_for_recheck,
+                wait_for_filesystem,
             },
             server_prot::request::Command::FIND_MODULE {
                 moduleref,
@@ -770,17 +780,25 @@ impl CliCommand {
                 filename,
                 types_only,
             },
-            CliCommand::QUERY { query } => server_prot::request::Command::QUERY { query },
+            CliCommand::QUERY {
+                query,
+                wait_for_filesystem,
+            } => server_prot::request::Command::QUERY {
+                query,
+                wait_for_filesystem,
+            },
             CliCommand::DUMP_TYPES {
                 input,
                 evaluate_type_destructors,
                 for_tool,
                 wait_for_recheck,
+                wait_for_filesystem,
             } => server_prot::request::Command::DUMP_TYPES {
                 input: input.into_server_file_input(),
                 evaluate_type_destructors,
                 for_tool,
                 wait_for_recheck,
+                wait_for_filesystem,
             },
             CliCommand::FIND_MODULE {
                 moduleref,
