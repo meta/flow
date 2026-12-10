@@ -1069,6 +1069,9 @@ pub const MAX_EDENFS_WATCHER_RETRIES: i32 = 3;
 
 // A loop who's job is to start a server and then wait for it to die
 mod keep_alive_loop {
+    #[cfg(fbcode_build)]
+    use flow_server_env::server_prot::request::Command as ClientCommand;
+
     use super::MAX_EDENFS_WATCHER_RETRIES;
     use super::MonitorState;
     use super::server_instance;
@@ -1393,6 +1396,14 @@ mod keep_alive_loop {
     pub(super) fn requeue_stalled_requests() {
         let requests = crate::request_map::remove_all();
         for (request, client) in requests {
+            #[cfg(fbcode_build)]
+            let request = {
+                let mut request = request;
+                if let ClientCommand::FOX(command) = &mut request.command {
+                    command.prepare_for_replay();
+                }
+                request
+            };
             super::push_to_command_stream(super::Command::WriteEphemeralRequest {
                 request,
                 client,

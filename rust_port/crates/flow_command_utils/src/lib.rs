@@ -2040,6 +2040,16 @@ fn connect_and_make_request_inner(
                 !matches!(env.progress, ProgressMode::Silent),
                 matches!(env.progress, ProgressMode::Live),
             );
+            #[cfg(fbcode_build)]
+            let replay = if let server_prot::request::Command::FOX(command) = request {
+                let mut command = command.clone();
+                command.prepare_for_replay();
+                Some(server_prot::request::Command::FOX(command))
+            } else {
+                None
+            };
+            #[cfg(fbcode_build)]
+            let request = replay.as_ref().unwrap_or(request);
             connect_and_make_request_inner(
                 flowconfig_name,
                 connect_flags,
