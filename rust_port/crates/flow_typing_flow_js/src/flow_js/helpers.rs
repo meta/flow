@@ -14,6 +14,7 @@ use std::sync::Arc;
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
 use flow_common_utils::option_utils;
+use flow_typing_context::TypingMode;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
@@ -2297,74 +2298,45 @@ fn reposition_inner<'cx>(
                         })
                         .dupe());
                 }
-                match constraints {
-                    Constraints::Resolved(resolved_t) => {
-                        seen.insert(id, None);
-                        let t_prime = recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            mod_reason,
-                            seen,
-                            &resolved_t,
-                        );
-                        let cycle = seen.remove(&id).flatten();
-                        let t_prime = t_prime?;
-                        match cycle {
-                            Some(tvar) => {
-                                let constraints =
-                                    if flow_js_utils::tvar_visitors::has_placeholders(cx, &t_prime)
-                                    {
-                                        Constraints::Resolved(t_prime)
-                                    } else {
-                                        Constraints::FullyResolved(ForcingState::of_non_lazy_t(
-                                            t_prime,
-                                        ))
-                                    };
-                                cx.set_constraints(open_tvar(&tvar).id() as i32, constraints);
-                                Ok(tvar)
-                            }
-                            None => Ok(with_implicit(tvar_resolver::mk_fully_resolved_of_type(
-                                cx, reason, t_prime,
-                            ))),
-                        }
-                    }
-                    Constraints::FullyResolved(s) => {
-                        let forced_t = cx.force_fully_resolved_tvar(&s);
-                        seen.insert(id, None);
-                        let env = env.signature_tvar_env();
-                        let t_prime = cx.run_in_signature_tvar_env(|cx| {
-                            recurse(
-                                cx,
-                                &env,
-                                trace,
-                                desc,
-                                react_element,
-                                mod_reason,
-                                seen,
-                                &forced_t,
-                            )
-                        });
-                        let cycle = seen.remove(&id).flatten();
-                        let t_prime = t_prime?;
-                        let t = match cycle {
-                            Some(tvar) => {
-                                cx.set_constraints(
-                                    open_tvar(&tvar).id() as i32,
-                                    Constraints::FullyResolved(ForcingState::of_non_lazy_t(
-                                        t_prime,
-                                    )),
-                                );
-                                tvar
-                            }
-                            None => with_implicit(flow_typing_tvar::mk_fully_resolved(
-                                cx, reason, t_prime,
-                            )),
+                let (inner_t, known_placeholder_free) = match constraints {
+                    Constraints::Resolved(resolved_t) => (resolved_t, false),
+                    Constraints::FullyResolved(s) => (
+                        cx.force_fully_resolved_tvar(&s),
+                        matches!(*cx.typing_mode(), TypingMode::CheckingMode)
+                            && !env.in_implicit_instantiation()
+                            && !env.speculating(),
+                    ),
+                };
+                seen.insert(id, None);
+                let t_prime = recurse(
+                    cx,
+                    env,
+                    trace,
+                    desc,
+                    react_element,
+                    mod_reason,
+                    seen,
+                    &inner_t,
+                );
+                let cycle = seen.remove(&id).flatten();
+                let t_prime = t_prime?;
+                match cycle {
+                    Some(tvar) => {
+                        let constraints = if !known_placeholder_free
+                            && flow_js_utils::tvar_visitors::has_placeholders(cx, &t_prime)
+                        {
+                            Constraints::Resolved(t_prime)
+                        } else {
+                            Constraints::FullyResolved(ForcingState::of_non_lazy_t(t_prime))
                         };
-                        Ok(t)
+                        cx.set_constraints(open_tvar(&tvar).id() as i32, constraints);
+                        Ok(tvar)
                     }
+                    None => Ok(with_implicit(if known_placeholder_free {
+                        flow_typing_tvar::mk_fully_resolved(cx, reason, t_prime)
+                    } else {
+                        tvar_resolver::mk_fully_resolved_of_type(cx, reason, t_prime)
+                    })),
                 }
             }
             TypeInner::EvalT {
@@ -2409,24 +2381,22 @@ fn reposition_inner<'cx>(
                                 }),
                             ),
                         ) {
-                            flow_cache::eval::add_repos(
-                                cx,
-                                root.dupe(),
-                                new_defer_use_t,
-                                eval_id.dupe(),
-                                t.dupe(),
-                            );
+                            flow_cache::eval::remove_repos(cx, root, &new_defer_use_t, eval_id);
                             return Err(err);
                         }
                         let repositioned =
                             tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
-                        flow_cache::eval::add_repos(
-                            cx,
-                            root.dupe(),
-                            new_defer_use_t.dupe(),
-                            eval_id.dupe(),
-                            repositioned.dupe(),
-                        );
+                        if env.speculating() {
+                            flow_cache::eval::remove_repos(cx, root, &new_defer_use_t, eval_id);
+                        } else {
+                            flow_cache::eval::add_repos(
+                                cx,
+                                root.dupe(),
+                                new_defer_use_t.dupe(),
+                                eval_id.dupe(),
+                                repositioned.dupe(),
+                            );
+                        }
                         Ok(repositioned)
                     }
                 }

@@ -200,6 +200,17 @@ pub mod eval {
         let cache_key = (id, defer_use, t);
         repos_cache.insert(cache_key, tvar);
     }
+
+    pub fn remove_repos(
+        cx: &mut Context,
+        t: &Type,
+        defer_use: &TypeDestructorT,
+        id: &type_eval::Id,
+    ) {
+        let repos_cache = cx.eval_repos_cache_mut();
+        let cache_key = (id.dupe(), defer_use.dupe(), t.dupe());
+        repos_cache.remove_top(&cache_key);
+    }
 }
 
 pub mod fix {

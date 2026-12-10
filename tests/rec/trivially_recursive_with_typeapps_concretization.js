@@ -16,5 +16,11 @@ function conditionTest(t1: T1<string>, t2: T2<number>, a: A<string>, i: I<string
 type Bad<X> = X['missing'] | null;
 type W<Z> = Z & Z;
 function f<T extends {}>(m: W<Bad<T>>) {
-  const r = match (m) { 1 => 1 }; // error: `null` is not checked
+  const r = match (m) { 1 => 1 }; // error: both branches fail on `Bad<T>`, `1` is unused
+}
+type Wrap<X> = X | null;
+type BadWrap<X> = Wrap<number> | X['missing'];
+type W2<A, B> = A & B;
+function g<T extends {}>(m: W2<BadWrap<T>, Wrap<number>>) {
+  const r = match (m) { 1 => 1 }; // error: `null` and `number` are not checked
 }

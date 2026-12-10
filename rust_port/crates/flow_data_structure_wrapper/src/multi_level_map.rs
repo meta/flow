@@ -45,6 +45,13 @@ impl<K: Ord, V> MultiLevelMap<K, V> {
         self.levels.last_mut().unwrap().insert(key, value);
     }
 
+    pub fn remove_top(&mut self, key: &K) -> Option<V> {
+        self.levels
+            .last_mut()
+            .expect("MultiLevelMap always has at least one level")
+            .remove(key)
+    }
+
     /// Push a new empty layer. All subsequent inserts go here.
     pub fn push_level(&mut self) {
         self.levels.push(BTreeMap::new());
@@ -179,5 +186,24 @@ mod tests {
         map.clear();
         assert_eq!(map.get(&1), None);
         assert_eq!(map.get(&2), None);
+    }
+
+    #[test]
+    fn test_remove_top() {
+        let mut map = MultiLevelMap::new();
+        map.insert(1, "base");
+        assert_eq!(map.remove_top(&2), None);
+
+        map.push_level();
+        map.insert(1, "top");
+        map.insert(2, "top_only");
+        assert_eq!(map.remove_top(&1), Some("top"));
+        assert_eq!(map.get(&1), Some(&"base"));
+        assert_eq!(map.remove_top(&2), Some("top_only"));
+        assert_eq!(map.get(&2), None);
+
+        map.pop_level();
+        assert_eq!(map.remove_top(&1), Some("base"));
+        assert_eq!(map.get(&1), None);
     }
 }
