@@ -2545,7 +2545,8 @@ fn statement_<'a>(
     let function_ = |cx: &mut Context<'a>,
                      is_declared_function: bool,
                      loc: ALoc,
-                     func: &ast::function::Function<ALoc, ALoc>|
+                     func: &ast::function::Function<ALoc, ALoc>,
+                     outer: Option<&ast::Syntax<ALoc, ()>>|
      -> Result<
         (
             Type,
@@ -2571,7 +2572,7 @@ fn statement_<'a>(
             name_loc.dupe(),
         );
         let (fn_type, func_ast) =
-            mk_function_declaration(cx, Some(tast_fun_type), reason, loc.dupe(), func)?;
+            mk_function_declaration(cx, Some(tast_fun_type), reason, loc.dupe(), func, outer)?;
         Ok((
             fn_type,
             id.dupe(),
@@ -3452,7 +3453,7 @@ fn statement_<'a>(
             })
         }
         StatementInner::FunctionDeclaration { inner, .. } => {
-            let (_, _, node) = function_(cx, false, loc, inner)?;
+            let (_, _, node) = function_(cx, false, loc, inner, outer_comments)?;
             node
         }
         StatementInner::ComponentDeclaration { inner, .. } => {
@@ -4239,8 +4240,14 @@ fn statement_<'a>(
                         } if func.id.is_none() => {
                             let sig_loc = func.sig_loc.dupe();
                             let reason = mk_reason(None, sig_loc);
-                            let (t, fn_ast) =
-                                mk_function_declaration(cx, None, reason, fn_loc.dupe(), func)?;
+                            let (t, fn_ast) = mk_function_declaration(
+                                cx,
+                                None,
+                                reason,
+                                fn_loc.dupe(),
+                                func,
+                                export_outer,
+                            )?;
                             (
                                 t,
                                 statement::export_default_declaration::Declaration::Declaration(
@@ -21356,17 +21363,37 @@ fn mk_function_declaration<'a>(
     reason: Reason,
     fun_loc: ALoc,
     func: &ast::function::Function<ALoc, ALoc>,
+    outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
-    mk_function(
+    let jsdoc_annot = jsdoc_enabled(cx)
+        .then(|| flow_parser_utils::jsdoc_type::function_decl(func, outer_comments))
+        .flatten();
+    let jsdoc_override = match &jsdoc_annot {
+        Some(a) if matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. }) => {
+            JsdocFuncOverride::Function(a)
+        }
+        _ => JsdocFuncOverride::None,
+    };
+    let (mut fun_type, func_ast) = mk_function(
         cx,
         true,
         tast_fun_type,
         &BTreeMap::new(),
         reason,
-        fun_loc,
-        JsdocFuncOverride::None,
+        fun_loc.dupe(),
+        jsdoc_override,
         func,
-    )
+    )?;
+    if let Some(a) = &jsdoc_annot
+        && !matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. })
+    {
+        let tmp = expression::Expression::new(expression::ExpressionInner::Function {
+            loc: fun_loc,
+            inner: std::sync::Arc::new(func.clone()),
+        });
+        fun_type = cast_with_jsdoc_annot(cx, FlowOrdMap::default(), a, &tmp, &fun_type)?;
+    }
+    Ok((fun_type, func_ast))
 }
 
 /// Process a function expression, returning a (polymorphic) function type.

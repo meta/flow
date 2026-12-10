@@ -1418,8 +1418,11 @@ fn def_of_function(
     function_: ast::function::Function<ALoc, ALoc>,
     jsdoc_annot: Option<ast::types::Annotation<ALoc, ALoc>>,
 ) -> Def {
-    let synthesizable_from_annotation =
-        func_is_synthesizable_from_annotation(assertion_calls, &function_);
+    let synthesizable_from_annotation = if jsdoc_annot.is_some() {
+        FunctionSynthKind::FunctionSynthesizable
+    } else {
+        func_is_synthesizable_from_annotation(assertion_calls, &function_)
+    };
     Def::Function(Box::new(FunctionDefData {
         hints,
         synthesizable_from_annotation,

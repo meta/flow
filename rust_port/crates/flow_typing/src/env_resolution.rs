@@ -935,6 +935,7 @@ fn resolve_annotated_function<'cx>(
     tparams_map: &FlowOrdMap<ALoc, FlowSmolStr>,
     function_loc: ALoc,
     function_: &ast::function::Function<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) -> Result<Type, CheckExprError> {
     let sig_loc = function_.sig_loc.dupe();
     let effect_ = &function_.effect_;
@@ -957,8 +958,51 @@ fn resolve_annotated_function<'cx>(
         );
     }
     let tparams_map = mk_tparams_map(cx, tparams_map);
-    let default_this = flow_js_utils::default_this_type(cx, bind_this, function_)
-        .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()));
+    if let Some(annot) = jsdoc_annot
+        && !matches!(
+            annot.annotation.deref(),
+            ast::types::TypeInner::Function { .. }
+        )
+    {
+        if bind_this && function_.params.this_.is_none() {
+            let default_this = flow_js_utils::default_this_type(cx, bind_this, function_)
+                .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()));
+            type_env::bind_function_this(cx, default_this, function_loc);
+        }
+        let (t, _) = flow_typing_statement::type_annotation::mk_type_available_annotation(
+            cx,
+            tparams_map,
+            annot,
+            BindsSingleValue::No,
+        )?;
+        let t = if *effect_ != ast::function::Effect::Hook && hook_like {
+            make_hooklike(cx, t)
+        } else {
+            t
+        };
+        return Ok(wrap_function_with_namespace_types(
+            cx,
+            function_.id.as_ref(),
+            t,
+            namespace_types,
+        ));
+    }
+    let jsdoc_has_this = jsdoc_annot.is_some_and(|a| {
+        matches!(
+            a.annotation.deref(),
+            ast::types::TypeInner::Function { inner, .. } if inner.params.this.is_some()
+        )
+    });
+    let default_this = if jsdoc_has_this {
+        type_::dummy_this(function_loc.dupe())
+    } else {
+        flow_js_utils::default_this_type(cx, bind_this, function_)
+            .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()))
+    };
+    let jsdoc_override = match jsdoc_annot {
+        Some(a) => statement::JsdocFuncOverride::Function(a),
+        None => statement::JsdocFuncOverride::None,
+    };
     let sig_data = statement::mk_func_sig(
         cx,
         false,
@@ -967,7 +1011,7 @@ fn resolve_annotated_function<'cx>(
         &tparams_map,
         reason.dupe(),
         true,
-        statement::JsdocFuncOverride::None,
+        jsdoc_override,
         function_,
     )?;
     let (ref func_sig, ref reconstruct, ref deferred_tg_check) = sig_data;
@@ -1443,6 +1487,7 @@ fn resolve_binding<'cx>(
                     &FlowOrdMap::default(),
                     fn_loc,
                     fn_,
+                    None,
                 )
             };
 
@@ -3079,7 +3124,7 @@ fn resolve<'cx>(
                 statics,
                 namespace_types,
                 hints: _,
-                jsdoc_annot: _,
+                jsdoc_annot,
             }),
         ) => {
             let hook_like = ast_utils::hook_function(function_).is_some();
@@ -3094,6 +3139,7 @@ fn resolve<'cx>(
                 tparams_map,
                 function_loc.dupe(),
                 function_,
+                jsdoc_annot.as_ref(),
             )?
         }
         Def::Function(
