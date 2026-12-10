@@ -422,6 +422,7 @@ pub type SubstProperty = Rc<dyn for<'a> Fn(&mut Context<'a>, &type_::Property) -
 /// read. The whole map is substituted, and becomes an ordinary property map, the first time all of
 /// its properties are asked for.
 struct LazyPropertyMap {
+    owner: ContextId,
     source: type_::properties::Id,
     subst: SubstProperty,
     /// The types `subst` puts in place of the free type parameters of `source`.
@@ -781,8 +782,8 @@ pub struct ContextArena {
     sig_files: Vec<Rc<SigFile>>,
     /// The contexts made for dependency files, with the signature file each one merges.
     dependencies: HashMap<FileKey, (ContextId, SigFileId)>,
-    /// The component shared by the dependency contexts of a cycle, by the cycle's leader.
-    dependency_components: HashMap<FileKey, ComponentId>,
+    /// The single component shared by all dependency contexts in this arena.
+    dependency_component: Option<ComponentId>,
 }
 
 impl ContextArena {
@@ -793,7 +794,7 @@ impl ContextArena {
             components: Vec::new(),
             sig_files: Vec::new(),
             dependencies: HashMap::new(),
-            dependency_components: HashMap::new(),
+            dependency_component: None,
         }
     }
 
@@ -890,13 +891,13 @@ impl ContextArena {
         self.dependencies.len()
     }
 
-    /// The component shared by the dependency contexts of the cycle `leader` leads.
-    pub fn dependency_component(&mut self, leader: FileKey) -> ComponentId {
-        if let Some(ccx) = self.dependency_components.get(&leader) {
-            return *ccx;
+    /// The component shared by all dependency contexts in this arena.
+    pub fn dependency_component(&mut self) -> ComponentId {
+        if let Some(ccx) = self.dependency_component {
+            return ccx;
         }
         let ccx = self.add_component();
-        self.dependency_components.insert(leader, ccx);
+        self.dependency_component = Some(ccx);
         ccx
     }
 
@@ -913,6 +914,10 @@ impl Default for ContextArena {
 }
 
 /// The arenas a [Context] works on, borrowed exclusively for as long as it works on them.
+///
+/// Arenas must be ordered from reader to read-only upstream dependencies (for example
+/// `[checked_file, dependencies, builtins]`): table lookups on a context check its own component
+/// first and then fall back to later components in the same arena and to later arenas.
 pub struct ContextStore<'a> {
     arenas: Vec<&'a mut ContextArena>,
 }
@@ -1307,6 +1312,30 @@ impl<'a> Context<'a> {
         &mut arena.components[ccx]
     }
 
+    #[inline]
+    fn find_in_fallbacks<'s, T>(
+        &'s self,
+        mut f: impl FnMut(&'s ComponentT) -> Option<T>,
+    ) -> Option<T> {
+        let cur_arena = &self.store.arenas[self.position];
+        if cur_arena.components.len() > 1 {
+            let self_ccx = cur_arena.contexts[self.id.index].ccx.index;
+            for ccx in &cur_arena.components[self_ccx + 1..] {
+                if let Some(v) = f(ccx) {
+                    return Some(v);
+                }
+            }
+        }
+        for arena in &self.store.arenas[self.position + 1..] {
+            for ccx in &arena.components {
+                if let Some(v) = f(ccx) {
+                    return Some(v);
+                }
+            }
+        }
+        None
+    }
+
     pub fn sig_file(&self, id: SigFileId) -> Rc<SigFile> {
         self.store.sig_file(id)
     }
@@ -1640,7 +1669,20 @@ impl<'a> Context<'a> {
         if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
             return pmap.dupe();
         }
-        self.force_lazy_property_map(id)
+        if self.ccx().lazy_property_maps.contains_key(&id) {
+            return self.force_lazy_property_map(id);
+        }
+        match self.find_in_fallbacks(|ccx| {
+            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
+                Some(Ok(pmap.dupe()))
+            } else {
+                ccx.lazy_property_maps.get(&id).map(|l| Err(l.owner))
+            }
+        }) {
+            Some(Ok(pmap)) => pmap,
+            Some(Err(owner)) => self.switch_to(owner).force_lazy_property_map(id),
+            None => panic!("{:?}", PropsNotFound(id)),
+        }
     }
 
     pub fn find_props_opt(
@@ -1693,12 +1735,14 @@ impl<'a> Context<'a> {
         targs: Rc<[Type]>,
         free_vars: Rc<[SubstName]>,
     ) {
+        let owner = self.id;
         let ccx = self.ccx_mut();
         ccx.fully_resolved_property_maps.remove(&id);
         ccx.property_map_free_vars.insert(&id, free_vars);
         ccx.lazy_property_maps.insert(
             &id,
             LazyPropertyMap {
+                owner,
                 source,
                 subst,
                 targs,
@@ -1712,12 +1756,22 @@ impl<'a> Context<'a> {
         &self,
         id: &type_::properties::Id,
     ) -> Option<(type_::properties::Id, Rc<[Type]>)> {
-        let lazy = self.ccx().lazy_property_maps.get(id)?;
-        Some((lazy.source.dupe(), lazy.targs.dupe()))
+        if let Some(lazy) = self.ccx().lazy_property_maps.get(id) {
+            return Some((lazy.source.dupe(), lazy.targs.dupe()));
+        }
+        self.find_in_fallbacks(|ccx| {
+            ccx.lazy_property_maps
+                .get(id)
+                .map(|lazy| (lazy.source.dupe(), lazy.targs.dupe()))
+        })
     }
 
     pub fn property_map_free_vars(&self, id: &type_::properties::Id) -> Option<Rc<[SubstName]>> {
-        self.ccx().property_map_free_vars.get(id).duped()
+        if let Some(fvs) = self.ccx().property_map_free_vars.get(id) {
+            return Some(fvs.dupe());
+        }
+        self.find_in_fallbacks(|ccx| ccx.property_map_free_vars.get(id))
+            .duped()
     }
 
     pub fn set_property_map_free_vars(
@@ -1729,21 +1783,21 @@ impl<'a> Context<'a> {
     }
 
     pub fn find_call(&self, id: i32) -> Type {
-        self.ccx()
-            .sig_cx
-            .call_props
-            .get(&id)
-            .cloned()
+        if let Some(t) = self.ccx().sig_cx.call_props.get(&id) {
+            return t.dupe();
+        }
+        self.find_in_fallbacks(|ccx| ccx.sig_cx.call_props.get(&id))
+            .duped()
             .ok_or(CallNotFound(id))
             .unwrap()
     }
 
     pub fn find_exports(&self, id: type_::exports::Id) -> type_::exports::T {
-        self.ccx()
-            .sig_cx
-            .export_maps
-            .get(&id)
-            .cloned()
+        if let Some(tmap) = self.ccx().sig_cx.export_maps.get(&id) {
+            return tmap.dupe();
+        }
+        self.find_in_fallbacks(|ccx| ccx.sig_cx.export_maps.get(&id))
+            .duped()
             .ok_or(ExportsNotFound(id))
             .unwrap()
     }
@@ -1819,16 +1873,16 @@ impl<'a> Context<'a> {
     }
 
     pub fn has_property_map(&self, id: &type_::properties::Id) -> bool {
-        self.ccx().sig_cx.property_maps.contains_key(id)
+        if self.ccx().sig_cx.property_maps.contains_key(id)
             || self.ccx().lazy_property_maps.contains_key(id)
-    }
-
-    pub fn has_call_prop(&self, id: &i32) -> bool {
-        self.ccx().sig_cx.call_props.contains_key(id)
-    }
-
-    pub fn has_export_map(&self, id: &type_::exports::Id) -> bool {
-        self.ccx().sig_cx.export_maps.contains_key(id)
+        {
+            return true;
+        }
+        self.find_in_fallbacks(|ccx| {
+            (ccx.sig_cx.property_maps.contains_key(id) || ccx.lazy_property_maps.contains_key(id))
+                .then_some(())
+        })
+        .is_some()
     }
 
     pub fn projects_options(&self) -> &ProjectsOptions {
@@ -3309,8 +3363,20 @@ impl<'a> Context<'a> {
         if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
             return pmap.contains_key(x);
         }
-        match self.ccx().lazy_property_maps.get(&id) {
-            Some(lazy) => self.has_prop(lazy.source.dupe(), x),
+        if let Some(lazy) = self.ccx().lazy_property_maps.get(&id) {
+            return self.has_prop(lazy.source.dupe(), x);
+        }
+        match self.find_in_fallbacks(|ccx| {
+            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
+                Some(Ok(pmap.contains_key(x)))
+            } else {
+                ccx.lazy_property_maps
+                    .get(&id)
+                    .map(|l| Err(l.source.dupe()))
+            }
+        }) {
+            Some(Ok(b)) => b,
+            Some(Err(src)) => self.has_prop(src, x),
             None => panic!("{:?}", PropsNotFound(id)),
         }
     }
@@ -3323,21 +3389,35 @@ impl<'a> Context<'a> {
         if let Some(pmap) = self.ccx().sig_cx.property_maps.get(&id) {
             return pmap.get(x).duped();
         }
-        let (source, subst) = match self.ccx().lazy_property_maps.get(&id) {
-            Some(lazy) => {
-                if let Some(prop) = lazy.substituted.get(x) {
-                    return Some(prop.dupe());
-                }
-                (lazy.source.dupe(), lazy.subst.dupe())
+        if let Some(lazy) = self.ccx().lazy_property_maps.get(&id) {
+            if let Some(prop) = lazy.substituted.get(x) {
+                return Some(prop.dupe());
             }
-            None => panic!("{:?}", PropsNotFound(id)),
-        };
-        let prop = self.get_prop(source, x)?;
-        let prop = subst(self, &prop);
-        if let Some(lazy) = self.ccx_mut().lazy_property_maps.get_mut(&id) {
-            lazy.substituted.insert(x.dupe(), prop.dupe());
+            let (source, subst) = (lazy.source.dupe(), lazy.subst.dupe());
+            let prop = self.get_prop(source, x)?;
+            let prop = subst(self, &prop);
+            if let Some(lazy) = self.ccx_mut().lazy_property_maps.get_mut(&id) {
+                lazy.substituted.insert(x.dupe(), prop.dupe());
+            }
+            return Some(prop);
         }
-        Some(prop)
+        match self.find_in_fallbacks(|ccx| {
+            if let Some(pmap) = ccx.sig_cx.property_maps.get(&id) {
+                Some(Ok(pmap.get(x).duped()))
+            } else if let Some(lazy) = ccx.lazy_property_maps.get(&id) {
+                if let Some(prop) = lazy.substituted.get(x) {
+                    Some(Ok(Some(prop.dupe())))
+                } else {
+                    Some(Err(lazy.owner))
+                }
+            } else {
+                None
+            }
+        }) {
+            Some(Ok(p)) => p,
+            Some(Err(owner)) => self.switch_to(owner).get_prop(id, x),
+            None => panic!("{:?}", PropsNotFound(id)),
+        }
     }
 
     // constructors
@@ -3393,14 +3473,22 @@ impl<'a> Context<'a> {
         type_::poly::Id::of_aloc_id(type_sig, aloc_id)
     }
 
+    #[inline]
     pub fn find_constraints(&self, id: i32) -> &type_::constraint::Constraints<Cx> {
-        self.graph().get(id).unwrap_or_else(|| {
-            panic!(
-                "find_constraints: TvarNotFound({}) in file {:?}",
-                id,
-                self.file()
-            )
-        })
+        if let Some(c) = self.graph().get(id) {
+            return c;
+        }
+        if let Some(c) = self.find_in_fallbacks(|ccx| ccx.sig_cx.graph.get_direct(id)) {
+            return c;
+        }
+        self.find_in_fallbacks(|ccx| ccx.sig_cx.graph.get_overflow(id))
+            .unwrap_or_else(|| {
+                panic!(
+                    "find_constraints: TvarNotFound({}) in file {:?}",
+                    id,
+                    self.file()
+                )
+            })
     }
 
     pub fn set_constraints(&mut self, id: i32, constraints: type_::constraint::Constraints<Cx>) {
@@ -3753,5 +3841,68 @@ mod tests {
         arena.clear();
         let store = ContextStore::new(vec![&mut arena]);
         assert!(!store.has_context(id));
+    }
+
+    #[test]
+    fn fallback_lazy_property_map_forces_in_owning_context() {
+        let mut deps = ContextArena::new();
+        let dep_id = add_context(&mut deps, "/dep.js");
+        let prop_name = Name::new(FlowSmolStr::new_inline("a"));
+        let nested_ids: Rc<RefCell<Vec<type_::properties::Id>>> = Rc::new(RefCell::new(Vec::new()));
+        let (lazy_get, lazy_find) = {
+            let mut dep_cx = Context::new(ContextStore::new(vec![&mut deps]), dep_id);
+            let mut src_pmap = type_::properties::PropertiesMap::new();
+            src_pmap.insert(
+                prop_name.dupe(),
+                type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
+                    preferred_def_locs: None,
+                    key_loc: None,
+                    type_: type_::any_t::error(locationless_reason(None)),
+                    polarity: flow_common::polarity::Polarity::Neutral,
+                    optional: false,
+                })),
+            );
+            let src_id = dep_cx.generate_property_map(src_pmap);
+            let subst: SubstProperty = {
+                let out = nested_ids.dupe();
+                Rc::new(move |cx: &mut Context<'_>, prop: &type_::Property| {
+                    out.borrow_mut()
+                        .push(cx.generate_property_map(type_::properties::PropertiesMap::new()));
+                    prop.dupe()
+                })
+            };
+            let (lazy_get, lazy_find) = (
+                type_::properties::Id::generate_id(),
+                type_::properties::Id::generate_id(),
+            );
+            for id in [&lazy_get, &lazy_find] {
+                dep_cx.add_lazy_property_map(
+                    id.dupe(),
+                    src_id.dupe(),
+                    subst.dupe(),
+                    Rc::from([]),
+                    Rc::from([]),
+                );
+            }
+            (lazy_get, lazy_find)
+        };
+
+        {
+            let mut first = ContextArena::new();
+            let first_id = add_context(&mut first, "/first.js");
+            let mut cx = Context::new(ContextStore::new(vec![&mut first, &mut deps]), first_id);
+            let local_pmap = cx.generate_property_map(type_::properties::PropertiesMap::new());
+            assert!(!cx.switch_to(dep_id).has_property_map(&local_pmap));
+            assert!(cx.lazy_property_map_parts(&lazy_get).is_some());
+            assert!(cx.get_prop(lazy_get, &prop_name).is_some());
+            let _ = cx.find_props(lazy_find);
+        }
+
+        let nested = nested_ids.borrow();
+        assert_eq!(nested.len(), 2);
+        let mut second = ContextArena::new();
+        let second_id = add_context(&mut second, "/second.js");
+        let cx = Context::new(ContextStore::new(vec![&mut second, &mut deps]), second_id);
+        assert!(nested.iter().all(|id| cx.has_property_map(id)));
     }
 }

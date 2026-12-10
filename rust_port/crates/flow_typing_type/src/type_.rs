@@ -11384,13 +11384,6 @@ pub mod constraint {
                 }
             }
 
-            fn error_reason(&self) -> Option<&Reason> {
-                match &self.inner {
-                    StateInner::Forced(_) => None,
-                    StateInner::Cell(cell) => cell.error_reason.as_ref(),
-                }
-            }
-
             pub fn ptr_eq(&self, other: &Self) -> bool {
                 match (&self.inner, &other.inner) {
                     (StateInner::Cell(a), StateInner::Cell(b)) => Rc::ptr_eq(a, b),
@@ -11411,23 +11404,6 @@ pub mod constraint {
                         ForcingStateInner::ForcedWithJobError(t, _) => Some(t.dupe()),
                     },
                 }
-            }
-
-            /// A state for another context's graph. Forcing it calls `force_copy` with the
-            /// context it is forced in and this state, which `force_copy` forces in the context
-            /// it belongs to.
-            pub fn copy<F>(&self, force_copy: F) -> Self
-            where
-                F: for<'a> FnOnce(&mut CX::Context<'a>, &Self) -> A + 'static,
-            {
-                let src_state = self.clone();
-                let error_reason = self.error_reason().map(Dupe::dupe);
-                State::new(
-                    ForcingStateInner::Lazy(Box::new(move |dst_cx: &mut CX::Context<'_>| {
-                        force_copy(dst_cx, &src_state)
-                    })),
-                    error_reason,
-                )
             }
         }
 
@@ -11514,45 +11490,6 @@ pub mod constraint {
                 let s2_ref = s2.borrow();
                 assert_forced_to_any(s1_ref.as_ref().unwrap());
                 assert_forced_to_any(s2_ref.as_ref().unwrap());
-            }
-
-            #[test]
-            fn invalid_self_recursive_mapped() {
-                let s: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
-                let s_clone = s.clone();
-                let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
-                    let s_ref = s_clone.borrow();
-                    let inner_state = s_ref.as_ref().unwrap();
-                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                });
-                *s.borrow_mut() = Some(state);
-
-                let s_ref = s.borrow();
-                let state = s_ref.as_ref().unwrap();
-                let state_copy = state.copy(|_dst_cx, src_state| {
-                    src_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                });
-                assert_forced_to_any(&state_copy);
-            }
-
-            #[test]
-            fn invalid_self_recursive_force_twice() {
-                let s: Rc<RefCell<Option<ForcingState>>> = Rc::new(RefCell::new(None));
-                let s_clone = s.clone();
-                let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
-                    let s_ref = s_clone.borrow();
-                    let inner_state = s_ref.as_ref().unwrap();
-                    let _ = inner_state.force(&mut (), |_, r| any_t::error(r.dupe()));
-                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                });
-                *s.borrow_mut() = Some(state);
-
-                let s_ref = s.borrow();
-                let state = s_ref.as_ref().unwrap();
-                let state_copy = state.copy(|_dst_cx, src_state| {
-                    src_state.force(&mut (), |_, r| any_t::error(r.dupe()))
-                });
-                assert_forced_to_any(&state_copy);
             }
 
             #[test]
@@ -11691,8 +11628,29 @@ pub mod constraint {
             self.nodes.push(node);
         }
 
+        #[inline]
         pub fn get(&self, id: i32) -> Option<&C> {
             self.node_index(id).and_then(|index| self.nodes.get(index))
+        }
+
+        #[inline]
+        pub fn get_direct(&self, id: i32) -> Option<&C> {
+            let off = id.wrapping_sub(self.base) as u32 as usize;
+            let &idx = self.direct.get(off)?;
+            if idx != EMPTY_INDEX {
+                self.nodes.get(idx as usize)
+            } else {
+                None
+            }
+        }
+
+        #[inline]
+        pub fn get_overflow(&self, id: i32) -> Option<&C> {
+            if self.indices.is_empty() {
+                return None;
+            }
+            let &idx = self.indices.get(&id)?;
+            self.nodes.get(idx as usize)
         }
 
         pub fn get_mut(&mut self, id: i32) -> Option<&mut C> {

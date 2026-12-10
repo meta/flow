@@ -2031,7 +2031,6 @@ dependencies = [
  "flow_typing_ty_normalizer",
  "flow_typing_type",
  "flow_typing_utils",
- "flow_typing_visitors",
  "flow_utils_concurrency",
  "flow_utils_find",
  "serde_json",

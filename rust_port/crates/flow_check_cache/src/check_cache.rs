@@ -13,9 +13,8 @@ use flow_typing_context::MkBuiltins;
 /// The contexts that checking a file creates for its dependencies, and the context the builtins
 /// are merged in, kept so that checking the next file can reuse them.
 ///
-/// A check borrows the cache, so the cache can only be flushed between checks. Files which form a
-/// dependency cycle share a component context, which the dependency arena keys by the cycle's
-/// leader.
+/// A check borrows the cache, so the cache can only be flushed between checks. All dependency
+/// contexts share a single component context in the dependency arena.
 pub struct CheckCache {
     builtins_arena: ContextArena,
     builtins: Option<MkBuiltins>,

@@ -31,7 +31,14 @@ pub fn mk_fully_resolved_lazy<'cx>(
     ) -> Result<Type, flow_utils_concurrency::job_error::JobError>
     + 'static,
 ) -> Type {
-    let state = ForcingState::<Cx>::try_of_lazy_t(reason.dupe(), f);
+    let cx_id = cx.id();
+    let state = ForcingState::<Cx>::try_of_lazy_t(reason.dupe(), move |forcing_cx| {
+        if forcing_cx.id() == cx_id {
+            f(forcing_cx)
+        } else {
+            f(&mut forcing_cx.switch_to(cx_id))
+        }
+    });
     let id = mk_fully_resolved_helper(cx, state.clone());
     if force_post_component {
         cx.add_post_component_tvar_forcing_state(id, state);

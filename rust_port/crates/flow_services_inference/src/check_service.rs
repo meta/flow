@@ -41,7 +41,6 @@ use flow_type_sig::compact_table::Index;
 use flow_type_sig::packed_type_sig::Module as PackedTypeSigModule;
 use flow_type_sig::type_sig_options::TypeSigOptions;
 use flow_type_sig::type_sig_pack as Pack;
-use flow_typing::merge::copy_into;
 use flow_typing::merge::mk_builtins;
 use flow_typing::type_inference;
 use flow_typing_context::ArenaId;
@@ -297,24 +296,12 @@ pub fn mk_check_file(
         let all_unordered_libs = all_unordered_libs.dupe();
         let base_metadata = base_metadata.clone();
         let mk_builtins_fn = mk_builtins_fn.dupe();
-        let parse_for_leader = parse.dupe();
-        let file_key_for_leader = file_key.dupe();
-        // A dependency can be parsed into the transaction without being merged, in
-        // which case it belongs to no component and leads its own — the same key merge
-        // would have recorded for a singleton component.
-        let leader: LazyCell<FileKey, Box<dyn FnOnce() -> FileKey>> =
-            LazyCell::new(Box::new(move || {
-                parse_for_leader
-                    .leader()
-                    .unwrap_or_else(|| file_key_for_leader.dupe())
-            }));
         Rc::new(move |cx: &mut Context<'_>| {
             cx.add_reachable_dep(file_key.dupe());
             let (dep_cx, file) = match dependency_arena(cx, dependencies).dependency(&file_key) {
                 Some(dependency) => dependency,
                 None => {
-                    let ccx = dependency_arena(cx, dependencies)
-                        .dependency_component(LazyCell::force(&leader).dupe());
+                    let ccx = dependency_arena(cx, dependencies).dependency_component();
                     let dependency = dep_file(
                         cx,
                         dependencies,
@@ -332,7 +319,7 @@ pub fn mk_check_file(
                 }
             };
             let exports = cx.sig_file(file).exports.dupe();
-            copy_into(cx, dep_cx, exports.as_ref())
+            exports(&mut cx.switch_to(dep_cx))
         })
     }
 

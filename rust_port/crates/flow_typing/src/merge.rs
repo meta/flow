@@ -51,7 +51,6 @@ use flow_typing_builtins::LazyVal;
 use flow_typing_context::BuiltinsGroup;
 use flow_typing_context::Context;
 use flow_typing_context::ContextArena;
-use flow_typing_context::ContextId;
 use flow_typing_context::Cx;
 use flow_typing_context::MasterContext;
 use flow_typing_context::Metadata;
@@ -108,11 +107,7 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
-use flow_typing_type::type_::constraint::Constraints;
-use flow_typing_type::type_::constraint::forcing_state::ForcingState;
 use flow_typing_type::type_::drop_generic;
-use flow_typing_type::type_::eval;
-use flow_typing_type::type_::exports;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
@@ -124,8 +119,6 @@ use flow_typing_utils::strict_es6_import_export;
 use flow_typing_utils::type_filter;
 use flow_typing_utils::type_operation_utils::type_assertions;
 use flow_typing_utils::type_sig_merge;
-use flow_typing_visitors::type_visitor;
-use flow_typing_visitors::type_visitor::TypeVisitor;
 use flow_utils_concurrency::job_error::JobError;
 
 fn force_lazy_tvars<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
@@ -2060,160 +2053,6 @@ pub fn post_merge_checks<'cx>(
     Ok(())
 }
 
-// Check will lazily create types for the checked file's dependencies. These
-// types are created in the dependency's context and need to be copied into the
-// checked file's context.
-//
-// This visitor walks a type in the dependency's context (src_cx) and copies
-// any tvars, property maps, evaluated types, etc. into the check file's context
-// (dst_cx).
-//
-// When calculating a direct dependency's types, we might also need to construct
-// types for a transitive dependency. These types are similarly created in the
-// transitive dependency's context, then copied into the dependency's context,
-// and so on.
-//
-// Finally, due to cycles, it's possile that src_cx and dst_cx share the same
-// component cx, and thus have the same tvar graph, property maps, etc. Happily,
-// this does not complicate the implementation, as the mem checks and early
-// returns on each method override are sufficient.
-//
-// Crucially, this copying process is shallow. We only copy what is necessary to
-// interpret a given type.
-
-// The visitor walks the type with the context switched to `src`, and switches to `dst` to copy
-// into it.
-struct CopierVisitor {
-    src: ContextId,
-    dst: ContextId,
-}
-
-impl CopierVisitor {
-    fn new(src: ContextId, dst: ContextId) -> Self {
-        CopierVisitor { src, dst }
-    }
-}
-
-impl type_visitor::TypeVisitor<()> for CopierVisitor {
-    // Copying a tvar produces a FullyResolved tvar in the dst cx, which
-    // contains an unevaluated thunk. The laziness here makes the copying
-    // shallow. Note that the visitor stops at root tvars here and only resumes
-    // if the thunk is forced.
-    fn tvar<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), _r: &Reason, id: u32) {
-        let id = id as i32;
-        if cx.switch_to(self.dst).graph().get(id).is_some() {
-            return;
-        }
-        let state = match cx.find_constraints(id) {
-            Constraints::Resolved(_) => {
-                panic!("unexpected non-fully-resolved constraint")
-            }
-            Constraints::FullyResolved(s) => {
-                let src = self.src;
-                s.copy(
-                    move |dst_cx: &mut Context<'_>, src_state: &ForcingState<Cx>| {
-                        let dst = dst_cx.id();
-                        let mut src_cx = dst_cx.switch_to(src);
-                        let t = src_state.force(&mut src_cx, |src_cx, r| {
-                            src_cx.on_cyclic_tvar_error(r.dupe())
-                        });
-                        CopierVisitor::new(src, dst).type_(&mut src_cx, pole, (), &t);
-                        t
-                    },
-                )
-            }
-        };
-        cx.switch_to(self.dst)
-            .add_fresh_tvar(id, Constraints::FullyResolved(state));
-    }
-
-    fn props<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: properties::Id) {
-        if cx.switch_to(self.dst).has_property_map(&id) {
-            return;
-        }
-        let props = cx.find_props(id.dupe());
-        cx.switch_to(self.dst).add_property_map(id.dupe(), props);
-        type_visitor::props_default(self, cx, pole, (), id);
-    }
-
-    fn call_prop<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: i32) {
-        if cx.switch_to(self.dst).has_call_prop(&id) {
-            return;
-        }
-        let t = cx.find_call(id);
-        cx.switch_to(self.dst).add_call_prop(id, t);
-        type_visitor::call_prop_default(self, cx, pole, (), id);
-    }
-
-    fn exports<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: exports::Id) {
-        if cx.switch_to(self.dst).has_export_map(&id) {
-            return;
-        }
-        let map = cx.find_exports(id.dupe());
-        cx.switch_to(self.dst).add_export_map(id.dupe(), map);
-        type_visitor::exports_default(self, cx, pole, (), id);
-    }
-
-    fn eval_id<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, _acc: (), id: eval::Id) {
-        match cx.get_evaluated(&id) {
-            None => {}
-            Some(t) => {
-                {
-                    let mut dst_cx = cx.switch_to(self.dst);
-                    if dst_cx.get_evaluated(&id).is_some() {
-                        return;
-                    }
-                    dst_cx.add_evaluated(id.dupe(), t);
-                }
-                type_visitor::eval_id_default(self, cx, pole, (), id);
-            }
-        }
-    }
-}
-
-/// `dst_cx` is the context the module is copied into, and `src` the one `f` computes it in.
-pub fn copy_into<'cx>(
-    dst_cx: &mut Context<'cx>,
-    src: ContextId,
-    f: &dyn Fn(&mut Context<'cx>) -> Result<ModuleType, Type>,
-) -> Result<ModuleType, Type> {
-    let dst = dst_cx.id();
-    let mut src_cx = dst_cx.switch_to(src);
-    let m = f(&mut src_cx);
-    let mut copier = CopierVisitor::new(src, dst);
-    match m {
-        Ok(m) => {
-            copier.export_types(&mut src_cx, Polarity::Positive, (), &m.module_export_types);
-            Ok(m)
-        }
-        Err(e) => {
-            copier.type_(&mut src_cx, Polarity::Positive, (), &e);
-            Err(e)
-        }
-    }
-}
-
-pub fn copied<'cx>(dst_cx: &mut Context<'cx>, src: ContextId, t: &Type) -> Type {
-    let mut copier = CopierVisitor::new(src, dst_cx.id());
-    copier.type_(&mut dst_cx.switch_to(src), Polarity::Positive, (), t);
-    t.dupe()
-}
-
-pub fn module_type_copied<'cx>(
-    dst_cx: &mut Context<'cx>,
-    src: ContextId,
-    m: &ModuleType,
-) -> ModuleType {
-    let mut copier = CopierVisitor::new(src, dst_cx.id());
-    copier.export_types(
-        &mut dst_cx.switch_to(src),
-        Polarity::Positive,
-        (),
-        &m.module_export_types,
-    );
-    m.dupe()
-}
-
 fn merge_libs_from_ordered_asts(
     sig_opts: &TypeSigOptions,
     ordered_asts: &[(
@@ -2318,7 +2157,8 @@ pub fn merge_lib_files(
 }
 
 /// Merges the builtins into a context of `arena`. Contexts made with the returned function read
-/// the builtins from that context, so they must belong to a store that contains `arena`.
+/// the builtins from that context without copying, so `arena` (or, if shared, its builtins
+/// component) must come after the reading context in `ContextStore`.
 pub fn mk_builtins(
     metadata: &Metadata,
     master_cx: &MasterContext,
@@ -2399,20 +2239,14 @@ pub fn mk_builtins(
             Rc::new(move |_dst_cx: &mut Context<'_>| {
                 Builtins::of_name_map_with_readers(
                     Rc::new(move |dst_cx: &mut Context<'_>, lazy_val: &LazyVal<Cx>| {
-                        let (loc, t) = lazy_val.get_forced(&mut dst_cx.switch_to(source_cx));
-                        (loc.dupe(), copied(dst_cx, source_cx, t))
+                        lazy_val
+                            .get_forced(&mut dst_cx.switch_to(source_cx))
+                            .clone()
                     }),
                     Rc::new(
                         move |dst_cx: &mut Context<'_>, lazy_module: &LazyModule<Cx>| {
-                            let (r, m) = {
-                                let mut src_cx = dst_cx.switch_to(source_cx);
-                                type_sig_merge::force_builtin_module(&mut src_cx, lazy_module)
-                            };
-                            let m = match m {
-                                Ok(m) => Ok(module_type_copied(dst_cx, source_cx, &m)),
-                                Err(err_t) => Err(copied(dst_cx, source_cx, &err_t)),
-                            };
-                            (r, m)
+                            let mut src_cx = dst_cx.switch_to(source_cx);
+                            type_sig_merge::force_builtin_module(&mut src_cx, lazy_module)
                         },
                     ),
                     values.dupe(),
