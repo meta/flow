@@ -67,7 +67,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
         loc: ALoc,
         t: Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::reposition(cx, env, trace, loc, None, None, t)
+        helpers::reposition_for_flow(cx, env, trace, loc, None, None, t)
     }
 
     fn cg_lookup<'cx>(

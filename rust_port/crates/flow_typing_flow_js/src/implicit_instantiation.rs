@@ -2331,6 +2331,6 @@ pub mod kit {
                 }
             }
         };
-        FlowJs::reposition_with_env(cx, env, Some(trace), reason.loc().dupe(), None, None, t)
+        FlowJs::reposition_for_flow(cx, env, Some(trace), reason.loc().dupe(), None, None, t)
     }
 }

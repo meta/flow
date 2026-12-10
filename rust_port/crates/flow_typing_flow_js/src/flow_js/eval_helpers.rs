@@ -936,7 +936,16 @@ pub(super) fn eval_destructor<'cx>(
             ),
             _,
         ) if let TypeInner::AnnotT(_, inner_t, use_desc) = bound.deref() => {
-            let repos_t = helpers::reposition_reason(cx, env, Some(trace), r, *use_desc, inner_t)?;
+            let desc = if *use_desc { Some(r.desc(false)) } else { None };
+            let repos_t = helpers::reposition(
+                cx,
+                env,
+                Some(trace),
+                r.loc().dupe(),
+                desc,
+                r.annot_loc().map(|l| l.dupe()),
+                inner_t.dupe(),
+            )?;
             let destructor = TypeDestructorT::new(TypeDestructorTInner(
                 use_op.dupe(),
                 reason.dupe(),

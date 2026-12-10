@@ -1270,7 +1270,7 @@ fn __flow_impl<'cx>(
             let desc = if *use_desc { Some(r.desc(true)) } else { None };
             let annot_loc = r.annot_loc().map(|l| l.dupe());
             let repos_t =
-                helpers::reposition(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
+                helpers::reposition_for_flow(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
             rec_flow(cx, env, trace, (&repos_t, u))?;
         }
         (DefT(reason, deref!(EmptyT)), ConvertEmptyPropsToMixedT(_, collector)) => {

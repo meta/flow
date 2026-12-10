@@ -735,6 +735,18 @@ impl FlowJs {
         helpers::possible_concrete_types_for_computed_object_keys(cx, env, reason, t)
     }
 
+    pub(crate) fn reposition_for_flow<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        loc: ALoc,
+        desc: Option<Option<&ReasonDesc>>,
+        annot_loc: Option<ALoc>,
+        t: Type,
+    ) -> Result<Type, FlowJsException> {
+        helpers::reposition_for_flow(cx, env, trace, loc, desc, annot_loc, t)
+    }
+
     pub fn reposition_reason<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
