@@ -142,9 +142,9 @@ Cannot assign `x[0]` to `a9` because `number` [1] is incompatible with `string` 
                             ^^^^
 
 References:
-   generic_tuple.ts:21:10
-   21|   x: [...S, number],
-                ^ [1]
+   generic_tuple.ts:20:41
+   20| function relate<S extends ReadonlyArray<number>, U extends ReadonlyArray<string>>(
+                                               ^^^^^^ [1]
    generic_tuple.ts:33:13
    33|   const a9: string = x[0]; // ERROR
                    ^^^^^^ [2]

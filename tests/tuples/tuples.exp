@@ -1859,9 +1859,9 @@ Cannot call `x.push` because property `push` is missing in `ReadonlyArray<number
               ^^^^
 
 References:
-   rest_element.js:109:50
+   rest_element.js:109:54
    109|   function f<A extends ReadonlyArray<number>>(x: [...A]): A {
-                                                         ^^^^^^ [1]
+                                                             ^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- rest_element.js:121:34

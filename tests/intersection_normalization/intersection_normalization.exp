@@ -279,14 +279,9 @@ Cannot cast `mergedObject.shared` to `"other"` because `"shared"` [1] is incompa
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:3:21
-                           v-----------------------------------
-    3| type MergedObject = {a: string, shared: string, ...} & {
-    4|   b: number,
+   test.js:5:11
     5|   shared: 'shared',
-    6|   ...,
-    7| };
-       ^ [1]
+                 ^^^^^^^^ [1]
    test.js:13:24
    13| mergedObject.shared as 'other'; // ERROR: the overlapping property was normalized
                               ^^^^^^^ [2]
@@ -459,13 +454,9 @@ Cannot cast `exactAndInexact.exactShared` to `"other"` because `"shared"` [1] is
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:215:24
-                               v-------------------------------------------
-   215| type ExactAndInexact = {exactShared: string, exactOnly: number} & {
+   test.js:216:16
    216|   exactShared: 'shared',
-   217|   ...,
-   218| };
-        ^ [1]
+                       ^^^^^^^^ [1]
    test.js:221:32
    221| exactAndInexact.exactShared as 'other'; // ERROR: the overlapping property was normalized
                                        ^^^^^^^ [2]

@@ -6528,7 +6528,6 @@ fn expression_inner<'a>(
                 flow_typing_context::TypingMode::CheckingMode
             ) {
                 cx.constraint_cache_mut().clear();
-                cx.eval_repos_cache_mut().clear();
                 cx.node_cache_mut().set_expression(res.dupe());
             }
             res

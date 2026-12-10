@@ -2232,7 +2232,6 @@ fn reposition_inner<'cx>(
     use std::rc::Rc;
 
     use flow_data_structure_wrapper::int_map::IntHashMap;
-    use flow_typing_flow_common::flow_cache;
     use flow_typing_type::type_::CanonicalRendersForm;
     use flow_typing_type::type_::DefT as DefTType;
     use flow_typing_type::type_::DefTInner;
@@ -2244,9 +2243,7 @@ fn reposition_inner<'cx>(
     use flow_typing_type::type_::empty_t;
     use flow_typing_type::type_::nominal;
     use flow_typing_type::type_::open_tvar;
-    use flow_typing_type::type_util::mod_reason_of_defer_use_t;
     use flow_typing_type::type_util::mod_reason_of_t;
-    use flow_typing_type::type_util::reason_of_defer_use_t;
 
     let mod_reason = |reason: Reason| -> Reason {
         match desc {
@@ -2340,62 +2337,32 @@ fn reposition_inner<'cx>(
                 defer_use_t,
                 id: eval_id,
             } => {
-                // Modifying the reason of `EvalT`, as we do for other types, is not
-                // enough, since it will only affect the reason of the resulting tvar.
-                // Instead, repositioning a `EvalT` should simulate repositioning the
-                // resulting tvar, i.e., flowing repositioned *lower bounds* to the
-                // resulting tvar. (Another way of thinking about this is that a `EvalT`
-                // is just as transparent as its resulting tvar.)
-                let new_defer_use_t = mod_reason_of_defer_use_t(mod_reason, defer_use_t);
-                let reason = reason_of_defer_use_t(&new_defer_use_t).dupe();
-                let use_desc = desc.is_some();
-                match flow_cache::eval::find_repos(cx, root, &new_defer_use_t, eval_id) {
-                    Some(cached) => Ok(cached),
-                    None => {
-                        // A reposition of the same `EvalT` inside its own reposition reads `empty`.
-                        flow_cache::eval::add_repos(
-                            cx,
-                            root.dupe(),
-                            new_defer_use_t.dupe(),
-                            eval_id.dupe(),
-                            empty_t::why(reason.dupe()),
-                        );
-                        let tout = type_collector::TypeCollector::create();
-                        if let Err(err) = flow_opt(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                t,
-                                &UseT::new(UseTInner::ReposLowerT {
-                                    reason: reason.dupe(),
-                                    use_desc,
-                                    use_t: Box::new(type_util::collect_lower_bounds_use_t(
-                                        reason.dupe(),
-                                        tout.dupe(),
-                                    )),
-                                }),
-                            ),
-                        ) {
-                            flow_cache::eval::remove_repos(cx, root, &new_defer_use_t, eval_id);
-                            return Err(err);
-                        }
-                        let repositioned =
-                            tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
-                        if env.speculating() {
-                            flow_cache::eval::remove_repos(cx, root, &new_defer_use_t, eval_id);
-                        } else {
-                            flow_cache::eval::add_repos(
-                                cx,
-                                root.dupe(),
-                                new_defer_use_t.dupe(),
-                                eval_id.dupe(),
-                                repositioned.dupe(),
-                            );
-                        }
-                        Ok(repositioned)
-                    }
-                }
+                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+                let eval_trace = match trace {
+                    None => DepthTrace::unit_trace(),
+                    Some(t) => DepthTrace::rec_trace(t),
+                };
+                recursion_check::check(cx, eval_trace)?;
+                let evaluated = eval_helpers::mk_type_destructor(
+                    cx,
+                    env,
+                    eval_trace,
+                    use_op_prime.dupe(),
+                    orig_reason,
+                    root,
+                    d,
+                    eval_id.dupe(),
+                )?;
+                recurse(
+                    cx,
+                    env,
+                    Some(eval_trace),
+                    desc,
+                    None,
+                    mod_reason,
+                    seen,
+                    &evaluated,
+                )
             }
             TypeInner::UnionT(r, rep) => {
                 let r = mod_reason(r.dupe());

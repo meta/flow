@@ -3710,7 +3710,6 @@ pub fn resolve_component<'cx>(
     component: &name_def_ordering::OrderingResult,
 ) -> Result<(), JobError> {
     cx.constraint_cache_mut().clear();
-    cx.eval_repos_cache_mut().clear();
 
     let resolve_illegal = |cx: &mut Context<'cx>, entries: &env_api::EnvSet<ALoc>| {
         for entry in entries.iter() {

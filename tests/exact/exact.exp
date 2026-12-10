@@ -631,9 +631,9 @@ Cannot get `p.xxx` because property `xxx` is missing in `{first: string, last: s
                ^^^
 
 References:
-   prop_test.js:11:29
+   prop_test.js:11:36
    11| function prop_test_exact(p: $Exact<Person>): string {
-                                   ^^^^^^^^^^^^^^ [1]
+                                          ^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- prop_test.js:28:10

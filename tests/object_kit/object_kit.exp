@@ -8,9 +8,9 @@ read-only in `{readonly [string]: number}` [1] but writable in `{[key: string]: 
          ^^^^^
 
 References:
-   dict_polarity.js:33:24
+   dict_polarity.js:33:31
    33|   declare const exact: $Exact<ReadonlyDict>;
-                              ^^^^^^^^^^^^^^^^^^^^ [1]
+                                     ^^^^^^^^^^^^ [1]
    dict_polarity.js:34:12
    34|   exact as {[key: string]: number}; // ERROR
                   ^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -118,9 +118,9 @@ write-only in `{writeonly [string]: unknown}` [1] but readable in `{[key: string
          ^^^^^
 
 References:
-   dict_polarity.js:54:24
+   dict_polarity.js:54:31
    54|   declare const exact: $Exact<WriteonlyDict>;
-                              ^^^^^^^^^^^^^^^^^^^^^ [1]
+                                     ^^^^^^^^^^^^^ [1]
    dict_polarity.js:55:12
    55|   exact as {[key: string]: unknown}; // ERROR
                   ^^^^^^^^^^^^^^^^^^^^^^^^ [2]

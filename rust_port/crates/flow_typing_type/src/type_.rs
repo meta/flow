@@ -12421,8 +12421,6 @@ pub type EvalIdSet = BTreeSet<eval::Id>;
 
 pub type IdCacheMap = MultiLevelMap<(Type, TypeDestructorT), eval::Id>;
 
-pub type EvalReposCacheMap = MultiLevelMap<(eval::Id, TypeDestructorT, Type), Type>;
-
 pub type FixCacheMap = MultiLevelMap<(bool, Type), Type>;
 
 pub type ThisSpecializeCacheMap = MultiLevelMap<(Type, Type), Type>;

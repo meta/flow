@@ -177,40 +177,6 @@ pub mod eval {
             id,
         })
     }
-
-    pub fn find_repos(
-        cx: &Context,
-        t: &Type,
-        defer_use: &TypeDestructorT,
-        id: &type_eval::Id,
-    ) -> Option<Type> {
-        let repos_cache = cx.eval_repos_cache();
-        let cache_key = (id.dupe(), defer_use.dupe(), t.dupe());
-        repos_cache.get(&cache_key).map(|t| t.dupe())
-    }
-
-    pub fn add_repos(
-        cx: &mut Context,
-        t: Type,
-        defer_use: TypeDestructorT,
-        id: type_eval::Id,
-        tvar: Type,
-    ) {
-        let repos_cache = cx.eval_repos_cache_mut();
-        let cache_key = (id, defer_use, t);
-        repos_cache.insert(cache_key, tvar);
-    }
-
-    pub fn remove_repos(
-        cx: &mut Context,
-        t: &Type,
-        defer_use: &TypeDestructorT,
-        id: &type_eval::Id,
-    ) {
-        let repos_cache = cx.eval_repos_cache_mut();
-        let cache_key = (id.dupe(), defer_use.dupe(), t.dupe());
-        repos_cache.remove_top(&cache_key);
-    }
 }
 
 pub mod fix {
