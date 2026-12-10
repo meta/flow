@@ -15552,6 +15552,7 @@ pub fn mk_class_sig<'a>(
                     tparams_map: &FlowOrdMap<SubstName, Type>,
                     reason: Reason,
                     annot: &ast::types::AnnotationOrHint<ALoc, ALoc>,
+                    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
                     init: &ast::class::property::Value<ALoc, ALoc>|
      -> Result<
         (
@@ -15562,7 +15563,13 @@ pub fn mk_class_sig<'a>(
         ),
         CheckExprError,
     > {
+        let effective_jsdoc = match annot {
+            ast::types::AnnotationOrHint::Missing(_) => jsdoc_annot,
+            ast::types::AnnotationOrHint::Available(_) => None,
+        };
         if let ast::types::AnnotationOrHint::Available(a) = annot {
+            type_annotation::check_unique_symbol_class_field(cx, &a.annotation, static_, polarity);
+        } else if let Some(a) = effective_jsdoc {
             type_annotation::check_unique_symbol_class_field(cx, &a.annotation, static_, polarity);
         }
         let binds_single_value = BindsSingleValue::Yes(name_hint);
@@ -15575,6 +15582,21 @@ pub fn mk_class_sig<'a>(
             JobError,
         > {
             Ok(match annot {
+                ast::types::AnnotationOrHint::Missing(loc) if let Some(ja) = effective_jsdoc => {
+                    let (t, _) = type_annotation::mk_type_available_annotation(
+                        cx,
+                        tparams_map
+                            .iter()
+                            .map(|(k, v)| (k.dupe(), v.dupe()))
+                            .collect(),
+                        ja,
+                        binds_single_value.dupe(),
+                    )?;
+                    (
+                        t.dupe(),
+                        ast::types::AnnotationOrHint::Missing((loc.dupe(), t)),
+                    )
+                }
                 ast::types::AnnotationOrHint::Missing(loc) => {
                     if !suppress_missing_annot {
                         flow_js::add_output_non_speculating(
@@ -15634,6 +15656,23 @@ pub fn mk_class_sig<'a>(
             ast::class::property::Value::Initialized(expr) => {
                 // TODO(pvekris) expr could be an `as const`
                 let (annot_t, annot_ast) = match (expr.deref(), annot) {
+                    (_, ast::types::AnnotationOrHint::Missing(annot_loc))
+                        if let Some(ja) = effective_jsdoc =>
+                    {
+                        let (t, _) = type_annotation::mk_type_available_annotation(
+                            cx,
+                            tparams_map
+                                .iter()
+                                .map(|(k, v)| (k.dupe(), v.dupe()))
+                                .collect(),
+                            ja,
+                            binds_single_value.dupe(),
+                        )?;
+                        (
+                            t.dupe(),
+                            ast::types::AnnotationOrHint::Missing((annot_loc.dupe(), t)),
+                        )
+                    }
                     (
                         expression::ExpressionInner::StringLiteral { loc, inner },
                         ast::types::AnnotationOrHint::Missing(annot_loc),
@@ -15811,20 +15850,22 @@ pub fn mk_class_sig<'a>(
                 };
                 let value_ref: Rc<RefCell<Option<expression::Expression<ALoc, (ALoc, Type)>>>> =
                     Rc::new(RefCell::new(None));
-                let (annot_loc, annot_or_inferred) = match annot {
-                    ast::types::AnnotationOrHint::Missing(loc) => {
-                        (loc.dupe(), AnnotatedOrInferred::Inferred(annot_t.dupe()))
-                    }
-                    ast::types::AnnotationOrHint::Available(annot) => (
+                let (annot_loc, annot_or_inferred) = match (annot, effective_jsdoc) {
+                    (ast::types::AnnotationOrHint::Available(annot), _)
+                    | (ast::types::AnnotationOrHint::Missing(_), Some(annot)) => (
                         annot.loc.dupe(),
                         AnnotatedOrInferred::Annotated(annot_t.dupe()),
                     ),
+                    (ast::types::AnnotationOrHint::Missing(loc), None) => {
+                        (loc.dupe(), AnnotatedOrInferred::Inferred(annot_t.dupe()))
+                    }
                 };
-                let fills_annotated_symbol = match annot {
-                    ast::types::AnnotationOrHint::Missing(_) => false,
-                    ast::types::AnnotationOrHint::Available(annot) => {
+                let fills_annotated_symbol = match (annot, effective_jsdoc) {
+                    (ast::types::AnnotationOrHint::Available(annot), _)
+                    | (ast::types::AnnotationOrHint::Missing(_), Some(annot)) => {
                         type_annotation::bare_unique_symbol_loc(&annot.annotation).is_some()
                     }
+                    (ast::types::AnnotationOrHint::Missing(_), None) => false,
                 };
                 let field_init_sig = crate::func_sig::field_initializer(
                     reason.dupe(),
@@ -15865,6 +15906,7 @@ pub fn mk_class_sig<'a>(
         meth_kind: type_annotation::MethodKind,
         tparams_map: &FlowOrdMap<SubstName, Type>,
         reason: Reason,
+        jsdoc_override: JsdocFuncOverride<'_>,
         func: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<
         (
@@ -15882,7 +15924,7 @@ pub fn mk_class_sig<'a>(
             tparams_map,
             reason,
             true,
-            JsdocFuncOverride::None,
+            jsdoc_override,
             func,
         )
     }
@@ -16409,16 +16451,35 @@ pub fn mk_class_sig<'a>(
                                     use ast::class::BodyElement;
                                     use ast::class::Property;
                                     Ok(match elem {
-                                        BodyElement::Property(Property {
-                                            key: expression::object::Key::Identifier(id_pair),
-                                            annot,
-                                            static_: false,
-                                            ..
-                                        }) => {
+                                        BodyElement::Property(
+                                            prop @ Property {
+                                                key: expression::object::Key::Identifier(id_pair),
+                                                annot,
+                                                static_: false,
+                                                ..
+                                            },
+                                        ) => {
                                             let id_loc = &id_pair.loc;
                                             let name = &id_pair.name;
-                                            let field_t = match annot {
-                                                ast::types::AnnotationOrHint::Available(annot) => {
+                                            let jsdoc_annot = match annot {
+                                                ast::types::AnnotationOrHint::Missing(_)
+                                                    if jsdoc_enabled(cx) =>
+                                                {
+                                                    flow_parser_utils::jsdoc_type::class_property(
+                                                        prop,
+                                                    )
+                                                }
+                                                _ => None,
+                                            };
+                                            let field_t = match (annot, &jsdoc_annot) {
+                                                (
+                                                    ast::types::AnnotationOrHint::Available(annot),
+                                                    _,
+                                                )
+                                                | (
+                                                    ast::types::AnnotationOrHint::Missing(_),
+                                                    Some(annot),
+                                                ) => {
                                                     let (t, _) =
                                                     type_annotation::mk_type_available_annotation(
                                                         cx,
@@ -16431,12 +16492,13 @@ pub fn mk_class_sig<'a>(
                                                     )?;
                                                     t
                                                 }
-                                                ast::types::AnnotationOrHint::Missing(loc) => {
-                                                    any_t::at(
-                                                        type_::AnySource::AnyError(None),
-                                                        loc.dupe(),
-                                                    )
-                                                }
+                                                (
+                                                    ast::types::AnnotationOrHint::Missing(loc),
+                                                    None,
+                                                ) => any_t::at(
+                                                    type_::AnySource::AnyError(None),
+                                                    loc.dupe(),
+                                                ),
                                             };
                                             // Create an optional property if it has an initializer (i.e. has a default value).
                                             Some((
@@ -16679,6 +16741,7 @@ pub fn mk_class_sig<'a>(
                     ts_accessibility: Option<ast::class::ts_accessibility::TSAccessibility<ALoc>>,
                     decorators: &std::sync::Arc<[ast::class::Decorator<ALoc, ALoc>]>,
                     comments: Option<ast::Syntax<ALoc, ()>>,
+                    jsdoc_override: JsdocFuncOverride<'_>,
                     get_typed_method_key: Box<
                         dyn FnOnce(
                             &mut Context<'_>,
@@ -16721,6 +16784,7 @@ pub fn mk_class_sig<'a>(
                         type_annotation::method_kind_of_class_method(kind, static_),
                         tparams_map_with_this,
                         method_reason,
+                        jsdoc_override,
                         func,
                     )?;
                     // The body of a class method doesn't get checked until Class_sig.toplevels
@@ -17186,6 +17250,21 @@ pub fn mk_class_sig<'a>(
                     use ast::expression::object::Key;
                     match elem {
                         BodyElement::Method(method) => {
+                            let jsdoc_method_annot = jsdoc_enabled(cx)
+                                .then(|| flow_parser_utils::jsdoc_type::class_method(method))
+                                .flatten();
+                            let jsdoc_override = match (&method.kind, &jsdoc_method_annot) {
+                                (ast::class::MethodKind::Method, Some(a)) => {
+                                    JsdocFuncOverride::Function(a)
+                                }
+                                (ast::class::MethodKind::Get, Some(a)) => {
+                                    JsdocFuncOverride::Getter(a)
+                                }
+                                (ast::class::MethodKind::Set, Some(a)) => {
+                                    JsdocFuncOverride::Setter(a)
+                                }
+                                _ => JsdocFuncOverride::None,
+                            };
                             match &method.key {
                                 Key::PrivateName(private_name) => {
                                     let method_loc = &method.loc;
@@ -17243,6 +17322,7 @@ pub fn mk_class_sig<'a>(
                                         ts_accessibility.clone(),
                                         decorators,
                                         method_comments.clone(),
+                                        jsdoc_override,
                                         Box::new(move |_cx, _func_t| {
                                             expression::object::Key::PrivateName(ast::PrivateName {
                                                 loc: id_loc_c,
@@ -17329,6 +17409,7 @@ pub fn mk_class_sig<'a>(
                                         ts_accessibility.clone(),
                                         decorators,
                                         method_comments.clone(),
+                                        jsdoc_override,
                                         Box::new(move |_cx, func_t| {
                                             translate_identifier_or_literal_key(func_t, &key_c)
                                         }),
@@ -17458,6 +17539,7 @@ pub fn mk_class_sig<'a>(
                                         ts_accessibility.clone(),
                                         decorators,
                                         method_comments.clone(),
+                                        jsdoc_override,
                                         Box::new(move |_cx, _func_t| {
                                             expression::object::Key::Computed(ast::ComputedKey {
                                                 loc: computed_loc_c,
@@ -17564,6 +17646,9 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
+                                let jsdoc_prop_annot = jsdoc_enabled(cx)
+                                    .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
+                                    .flatten();
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
                                     cx,
                                     suppress_missing_annot,
@@ -17574,6 +17659,7 @@ pub fn mk_class_sig<'a>(
                                     &tparams_map_with_this,
                                     field_reason,
                                     annot,
+                                    jsdoc_prop_annot.as_ref(),
                                     value,
                                 )?;
                                 let loc_c = loc.dupe();
@@ -17752,6 +17838,9 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
+                                let jsdoc_prop_annot = jsdoc_enabled(cx)
+                                    .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
+                                    .flatten();
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
                                     cx,
                                     suppress_missing_annot,
@@ -17764,6 +17853,7 @@ pub fn mk_class_sig<'a>(
                                     &tparams_map_with_this,
                                     field_reason,
                                     annot,
+                                    jsdoc_prop_annot.as_ref(),
                                     value,
                                 )?;
                                 let loc_c = loc.dupe();
@@ -17891,6 +17981,9 @@ pub fn mk_class_sig<'a>(
                                     v
                                 })
                                 .collect();
+                            let jsdoc_pf_annot = jsdoc_enabled(cx)
+                                .then(|| flow_parser_utils::jsdoc_type::class_private_field(pf))
+                                .flatten();
                             let (field, annot_t, annot_ast, get_value) = mk_field(
                                 cx,
                                 false,
@@ -17901,6 +17994,7 @@ pub fn mk_class_sig<'a>(
                                 &tparams_map_with_this,
                                 field_reason,
                                 annot,
+                                jsdoc_pf_annot.as_ref(),
                                 value,
                             )?;
                             let loc_c = loc.dupe();
@@ -18701,6 +18795,7 @@ pub fn mk_class_sig<'a>(
                                             &tparams_map_with_this,
                                             reason,
                                             annot,
+                                            None,
                                             &ast::class::property::Value::Declared,
                                         )?;
                                         class_sig::add_field(
