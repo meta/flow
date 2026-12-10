@@ -13702,15 +13702,57 @@ fn class_def<'arena: 'ast, 'ast>(
             }
         }
         match element {
-            class::BodyElement::Method(class::Method {
-                key,
-                value: (_val_loc, fn_val),
-                kind,
-                static_: is_static,
-                ts_accessibility,
-                loc: fn_loc,
-                ..
-            }) => {
+            class::BodyElement::Method(
+                method @ class::Method {
+                    key,
+                    value: (_val_loc, fn_val),
+                    kind,
+                    static_: is_static,
+                    ts_accessibility,
+                    loc: fn_loc,
+                    ..
+                },
+            ) => {
+                let jsdoc_annot = tbls
+                    .jsdoc_enabled
+                    .then(|| flow_parser_utils::jsdoc_type::class_method(method))
+                    .flatten();
+                let jsdoc_fn = jsdoc_annot.as_ref().and_then(|ja| {
+                    if let TypeInner::Function { inner: f, .. } = ja.annotation.deref() {
+                        Some((&ja.loc, f.as_ref()))
+                    } else {
+                        None
+                    }
+                });
+                let parse_method_def = |tbls: &mut Tables<'arena, 'ast>,
+                                        scopes: &mut scope::Scopes<'arena, 'ast>,
+                                        xs: &mut tparam_stack::TParamStack,
+                                        key_loc: Loc| {
+                    match jsdoc_fn {
+                        Some((ja_loc, f)) => {
+                            let (fn_loc_node, def) =
+                                push_loc_with_jsdoc(tbls, fn_loc.dupe(), ja_loc, |tbls| {
+                                    function_type(false, opts, scope, scopes, tbls, xs, f)
+                                });
+                            let id_loc = tbls.push_loc(key_loc);
+                            (fn_loc_node, id_loc, def)
+                        }
+                        None => {
+                            let fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                            let id_loc = tbls.push_loc(key_loc);
+                            let def = function_def(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                xs,
+                                fn_loc_node.dupe(),
+                                fn_val,
+                            );
+                            (fn_loc_node, id_loc, def)
+                        }
+                    }
+                };
                 if let Some((name, key_loc)) = resolve_named_class_key(key, None) {
                     if is_ts_private(ts_accessibility) && *kind != class::MethodKind::Constructor {
                         // TS-private non-constructor members have no public interface.
@@ -13720,8 +13762,6 @@ fn class_def<'arena: 'ast, 'ast>(
                         // constructible via `new C()`).
                         continue;
                     }
-                    let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                    let id_loc = tbls.push_loc(key_loc);
                     let async_ = fn_val.async_;
                     let generator = fn_val.generator;
                     let uses_this = *is_static
@@ -13729,15 +13769,8 @@ fn class_def<'arena: 'ast, 'ast>(
                         && flow_parser_utils::this_finder::function_uses_this(fn_val);
                     match kind {
                         class::MethodKind::Method => {
-                            let def = function_def(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut xs,
-                                fn_loc_node.dupe(),
-                                fn_val,
-                            );
+                            let (fn_loc_node, id_loc, def) =
+                                parse_method_def(tbls, scopes, &mut xs, key_loc);
                             acc.add_method(
                                 *is_static,
                                 name,
@@ -13750,6 +13783,8 @@ fn class_def<'arena: 'ast, 'ast>(
                             );
                         }
                         class::MethodKind::Constructor => {
+                            let fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                            let id_loc = tbls.push_loc(key_loc);
                             let def = constructor_def(
                                 opts,
                                 scope,
@@ -13771,13 +13806,53 @@ fn class_def<'arena: 'ast, 'ast>(
                             );
                         }
                         class::MethodKind::Get => {
-                            let getter =
-                                getter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val);
+                            let getter = match &jsdoc_annot {
+                                Some(ja) => {
+                                    let (_fn_loc_node, t) =
+                                        push_loc_with_jsdoc(tbls, fn_loc.dupe(), &ja.loc, |tbls| {
+                                            annot(
+                                                opts,
+                                                scope,
+                                                scopes,
+                                                tbls,
+                                                &mut xs,
+                                                &ja.annotation,
+                                            )
+                                        });
+                                    let id_loc = tbls.push_loc(key_loc);
+                                    Accessor::Get(Box::new((id_loc, t)))
+                                }
+                                None => {
+                                    let _fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                                    let id_loc = tbls.push_loc(key_loc);
+                                    getter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val)
+                                }
+                            };
                             acc.add_accessor(*is_static, name, getter);
                         }
                         class::MethodKind::Set => {
-                            let setter =
-                                setter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val);
+                            let setter = match &jsdoc_annot {
+                                Some(ja) => {
+                                    let (_fn_loc_node, t) =
+                                        push_loc_with_jsdoc(tbls, fn_loc.dupe(), &ja.loc, |tbls| {
+                                            annot(
+                                                opts,
+                                                scope,
+                                                scopes,
+                                                tbls,
+                                                &mut xs,
+                                                &ja.annotation,
+                                            )
+                                        });
+                                    let id_loc = tbls.push_loc(key_loc);
+                                    Accessor::Set(Box::new((id_loc, t)))
+                                }
+                                None => {
+                                    let _fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                                    let id_loc = tbls.push_loc(key_loc);
+                                    setter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val)
+                                }
+                            };
                             acc.add_accessor(*is_static, name, setter);
                         }
                     }
@@ -13796,17 +13871,8 @@ fn class_def<'arena: 'ast, 'ast>(
                             // transform only rewrites non-computed identifier keys, so
                             // a computed underscore-prefixed key stays public at runtime.
                             ExpressionInner::StringLiteral { loc, inner, .. } => {
-                                let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                let id_loc = tbls.push_loc(loc.dupe());
-                                let def = function_def(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    fn_loc_node.dupe(),
-                                    fn_val,
-                                );
+                                let (fn_loc_node, id_loc, def) =
+                                    parse_method_def(tbls, scopes, &mut xs, loc.dupe());
                                 acc.add_method(
                                     *is_static,
                                     inner.value.dupe(),
@@ -13821,17 +13887,8 @@ fn class_def<'arena: 'ast, 'ast>(
                             ExpressionInner::NumberLiteral { loc, inner, .. }
                                 if let Some(name) = numeric_property_name(inner.value) =>
                             {
-                                let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                let id_loc = tbls.push_loc(loc.dupe());
-                                let def = function_def(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    fn_loc_node.dupe(),
-                                    fn_val,
-                                );
+                                let (fn_loc_node, id_loc, def) =
+                                    parse_method_def(tbls, scopes, &mut xs, loc.dupe());
                                 acc.add_method(
                                     *is_static,
                                     name,
@@ -13844,19 +13901,10 @@ fn class_def<'arena: 'ast, 'ast>(
                                 );
                             }
                             ExpressionInner::Identifier { inner, .. } => {
-                                let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                let ref_loc = tbls.push_loc(inner.loc.dupe());
+                                let (fn_loc_node, ref_loc, def) =
+                                    parse_method_def(tbls, scopes, &mut xs, inner.loc.dupe());
                                 let key_ref =
                                     val_ref(false, scope, ref_loc.dupe(), inner.name.dupe());
-                                let def = function_def(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    fn_loc_node.dupe(),
-                                    fn_val,
-                                );
                                 acc.add_computed_method(
                                     *is_static,
                                     key_ref,
@@ -13875,19 +13923,46 @@ fn class_def<'arena: 'ast, 'ast>(
                             // signature verification rather than silently dropping a
                             // method the checker accepted.
                             _ => {
-                                let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
-                                let key_ref =
-                                    expression_for_computed_key(scope, tbls, &ck.expression);
-                                let def = function_def(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    fn_loc_node.dupe(),
-                                    fn_val,
-                                );
+                                let (fn_loc_node, ref_loc, key_ref, def) = match jsdoc_fn {
+                                    Some((ja_loc, f)) => {
+                                        let (fn_loc_node, def) = push_loc_with_jsdoc(
+                                            tbls,
+                                            fn_loc.dupe(),
+                                            ja_loc,
+                                            |tbls| {
+                                                function_type(
+                                                    false, opts, scope, scopes, tbls, &mut xs, f,
+                                                )
+                                            },
+                                        );
+                                        let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
+                                        let key_ref = expression_for_computed_key(
+                                            scope,
+                                            tbls,
+                                            &ck.expression,
+                                        );
+                                        (fn_loc_node, ref_loc, key_ref, def)
+                                    }
+                                    None => {
+                                        let fn_loc_node = tbls.push_loc(fn_loc.dupe());
+                                        let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
+                                        let key_ref = expression_for_computed_key(
+                                            scope,
+                                            tbls,
+                                            &ck.expression,
+                                        );
+                                        let def = function_def(
+                                            opts,
+                                            scope,
+                                            scopes,
+                                            tbls,
+                                            &mut xs,
+                                            fn_loc_node.dupe(),
+                                            fn_val,
+                                        );
+                                        (fn_loc_node, ref_loc, key_ref, def)
+                                    }
+                                };
                                 acc.add_computed_method(
                                     *is_static,
                                     key_ref,
@@ -13904,31 +13979,42 @@ fn class_def<'arena: 'ast, 'ast>(
                 }
                 // Skip unsupported literal (bigint, non-finite number) and private-name keys.
             }
-            class::BodyElement::Property(class::Property {
-                key,
-                annot: t,
-                value,
-                static_: is_static,
-                variance,
-                optional,
-                ts_accessibility,
-                loc: prop_loc,
-                ..
-            }) => {
+            class::BodyElement::Property(
+                prop @ class::Property {
+                    key,
+                    annot: t,
+                    value,
+                    static_: is_static,
+                    variance,
+                    optional,
+                    ts_accessibility,
+                    loc: prop_loc,
+                    ..
+                },
+            ) => {
                 if is_ts_private(ts_accessibility) {
                     // TS-private members have no public interface.
                     continue;
                 }
+                let jsdoc_annot = tbls
+                    .jsdoc_enabled
+                    .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
+                    .flatten();
                 let polarity_val = polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
                 if let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) {
-                    let (id_loc_node, parsed_t) = match t {
-                        ast::types::AnnotationOrHint::Available(annot_t) => {
+                    let (id_loc_node, parsed_t) = match (t, &jsdoc_annot) {
+                        (ast::types::AnnotationOrHint::Available(annot_t), _) => {
                             let id_loc_node = tbls.push_loc(key_loc);
                             let parsed =
                                 annot(opts, scope, scopes, tbls, &mut xs, &annot_t.annotation);
                             (id_loc_node, parsed)
                         }
-                        ast::types::AnnotationOrHint::Missing(_) => {
+                        (ast::types::AnnotationOrHint::Missing(_), Some(ja)) => {
+                            push_loc_with_jsdoc(tbls, key_loc, &ja.loc, |tbls| {
+                                annot(opts, scope, scopes, tbls, &mut xs, &ja.annotation)
+                            })
+                        }
+                        (ast::types::AnnotationOrHint::Missing(_), None) => {
                             let prop_loc_node = tbls.push_loc(prop_loc.dupe());
                             let id_loc_node = tbls.push_loc(key_loc);
                             let res = match value {
@@ -13957,6 +14043,31 @@ fn class_def<'arena: 'ast, 'ast>(
                         optional_class_field(*optional, parsed_t),
                     );
                 } else if let ObjKey::Computed(ck) = key {
+                    let parse_computed_prop =
+                        |tbls: &mut Tables<'arena, 'ast>,
+                         scopes: &mut scope::Scopes<'arena, 'ast>,
+                         xs: &mut tparam_stack::TParamStack,
+                         loc: Loc,
+                         err_name: &FlowSmolStr| match &jsdoc_annot {
+                            Some(ja) => push_loc_with_jsdoc(tbls, loc, &ja.loc, |tbls| {
+                                annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+                            }),
+                            None => {
+                                let id_loc_node = tbls.push_loc(loc);
+                                let parsed_t = class_field_value_type(
+                                    opts,
+                                    scope,
+                                    scopes,
+                                    tbls,
+                                    xs,
+                                    t,
+                                    value,
+                                    id_loc_node.dupe(),
+                                    err_name,
+                                );
+                                (id_loc_node, parsed_t)
+                            }
+                        };
                     // Match the typing pipeline (statement.rs): a computed key is a
                     // field only when it resolves to a single literal string or
                     // finite number, either directly or through a value
@@ -13969,18 +14080,8 @@ fn class_def<'arena: 'ast, 'ast>(
                         // underscore-prefixed key stays public at runtime.
                         ExpressionInner::StringLiteral { loc, inner, .. } => {
                             let name = inner.value.dupe();
-                            let id_loc_node = tbls.push_loc(loc.dupe());
-                            let parsed_t = class_field_value_type(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut xs,
-                                t,
-                                value,
-                                id_loc_node.dupe(),
-                                &name,
-                            );
+                            let (id_loc_node, parsed_t) =
+                                parse_computed_prop(tbls, scopes, &mut xs, loc.dupe(), &name);
                             acc.add_field(
                                 *is_static,
                                 name,
@@ -13992,18 +14093,8 @@ fn class_def<'arena: 'ast, 'ast>(
                         ExpressionInner::NumberLiteral { loc, inner, .. }
                             if let Some(name) = numeric_property_name(inner.value) =>
                         {
-                            let id_loc_node = tbls.push_loc(loc.dupe());
-                            let parsed_t = class_field_value_type(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut xs,
-                                t,
-                                value,
-                                id_loc_node.dupe(),
-                                &name,
-                            );
+                            let (id_loc_node, parsed_t) =
+                                parse_computed_prop(tbls, scopes, &mut xs, loc.dupe(), &name);
                             acc.add_field(
                                 *is_static,
                                 name,
@@ -14015,19 +14106,14 @@ fn class_def<'arena: 'ast, 'ast>(
                         // `[s]` where `s` is a value reference: record the key ref
                         // and resolve it to a name during signature merge.
                         ExpressionInner::Identifier { inner, .. } => {
-                            let ref_loc = tbls.push_loc(inner.loc.dupe());
-                            let key_ref = val_ref(false, scope, ref_loc.dupe(), inner.name.dupe());
-                            let parsed_t = class_field_value_type(
-                                opts,
-                                scope,
-                                scopes,
+                            let (ref_loc, parsed_t) = parse_computed_prop(
                                 tbls,
+                                scopes,
                                 &mut xs,
-                                t,
-                                value,
-                                ref_loc.dupe(),
+                                inner.loc.dupe(),
                                 &inner.name,
                             );
+                            let key_ref = val_ref(false, scope, ref_loc.dupe(), inner.name.dupe());
                             acc.add_computed_field(
                                 *is_static,
                                 key_ref,
@@ -14046,19 +14132,45 @@ fn class_def<'arena: 'ast, 'ast>(
                         // are dropped, matching the unsupported-syntax error the typing
                         // pipeline already reports for them.
                         _ => {
-                            let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
-                            let key_ref = expression_for_computed_key(scope, tbls, &ck.expression);
-                            let parsed_t = class_field_value_type(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut xs,
-                                t,
-                                value,
-                                ref_loc.dupe(),
-                                &FlowSmolStr::new_inline("[computed]"),
-                            );
+                            let (ref_loc, key_ref, parsed_t) = match &jsdoc_annot {
+                                Some(ja) => {
+                                    let (ref_loc, parsed_t) = push_loc_with_jsdoc(
+                                        tbls,
+                                        ck.expression.loc().dupe(),
+                                        &ja.loc,
+                                        |tbls| {
+                                            annot(
+                                                opts,
+                                                scope,
+                                                scopes,
+                                                tbls,
+                                                &mut xs,
+                                                &ja.annotation,
+                                            )
+                                        },
+                                    );
+                                    let key_ref =
+                                        expression_for_computed_key(scope, tbls, &ck.expression);
+                                    (ref_loc, key_ref, parsed_t)
+                                }
+                                None => {
+                                    let ref_loc = tbls.push_loc(ck.expression.loc().dupe());
+                                    let key_ref =
+                                        expression_for_computed_key(scope, tbls, &ck.expression);
+                                    let parsed_t = class_field_value_type(
+                                        opts,
+                                        scope,
+                                        scopes,
+                                        tbls,
+                                        &mut xs,
+                                        t,
+                                        value,
+                                        ref_loc.dupe(),
+                                        &FlowSmolStr::new_inline("[computed]"),
+                                    );
+                                    (ref_loc, key_ref, parsed_t)
+                                }
+                            };
                             acc.add_computed_field(
                                 *is_static,
                                 key_ref,
@@ -14331,6 +14443,10 @@ fn object_literal<'arena: 'ast, 'ast>(
         } else {
             (FrozenKind::NotFrozen, Polarity::Neutral)
         };
+        let jsdoc_annot = tbls
+            .jsdoc_enabled
+            .then(|| flow_parser_utils::jsdoc_type::object_property(p))
+            .flatten();
         match p {
             NormalProperty::Init { key, value, .. } => {
                 let (id_loc, name) = match key {
@@ -14362,9 +14478,28 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let id_loc = tbls.push_loc(id_loc);
-                let value_loc = tbls.push_loc(value.loc().dupe());
-                let t = expression(opts, scope, scopes, tbls, frozen_inner, value);
+                let (id_loc, value_loc, t) = match jsdoc_annot {
+                    Some(ja) => {
+                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                            annot(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut tparam_stack::TParamStack::new(),
+                                &ja.annotation,
+                            )
+                        });
+                        let value_loc = tbls.push_loc(value.loc().dupe());
+                        (id_loc, value_loc, t)
+                    }
+                    None => {
+                        let id_loc = tbls.push_loc(id_loc);
+                        let value_loc = tbls.push_loc(value.loc().dupe());
+                        let t = expression(opts, scope, scopes, tbls, frozen_inner, value);
+                        (id_loc, value_loc, t)
+                    }
+                };
                 if name.as_str() == "__proto__" {
                     acc.add_proto((value_loc, t));
                 } else {
@@ -14405,19 +14540,55 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let fn_loc = tbls.push_loc(prop_loc.dupe());
-                let id_loc = tbls.push_loc(id_loc);
+                if let Some(ref ja) = jsdoc_annot
+                    && !matches!(ja.annotation.deref(), TypeInner::Function { .. })
+                {
+                    let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                        annot(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            &mut tparam_stack::TParamStack::new(),
+                            &ja.annotation,
+                        )
+                    });
+                    acc.add_field(name, id_loc, t, Polarity::Positive);
+                    return;
+                }
                 let async_ = fn_expr.async_;
                 let generator = fn_expr.generator;
-                let def = function_def(
-                    opts,
-                    scope,
-                    scopes,
-                    tbls,
-                    &mut tparam_stack::TParamStack::new(),
-                    fn_loc.dupe(),
-                    fn_expr,
-                );
+                let (fn_loc, id_loc, def) = if let Some(ref ja) = jsdoc_annot
+                    && let TypeInner::Function { inner: f, .. } = ja.annotation.deref()
+                {
+                    let (fn_loc, def) =
+                        push_loc_with_jsdoc(tbls, prop_loc.dupe(), &ja.loc, |tbls| {
+                            function_type(
+                                false,
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut tparam_stack::TParamStack::new(),
+                                f.as_ref(),
+                            )
+                        });
+                    let id_loc = tbls.push_loc(id_loc);
+                    (fn_loc, id_loc, def)
+                } else {
+                    let fn_loc = tbls.push_loc(prop_loc.dupe());
+                    let id_loc = tbls.push_loc(id_loc);
+                    let def = function_def(
+                        opts,
+                        scope,
+                        scopes,
+                        tbls,
+                        &mut tparam_stack::TParamStack::new(),
+                        fn_loc.dupe(),
+                        fn_expr,
+                    );
+                    (fn_loc, id_loc, def)
+                };
                 acc.add_method(name, id_loc, fn_loc, async_, generator, def);
             }
             NormalProperty::Get {
@@ -14451,16 +14622,33 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let id_loc = tbls.push_loc(id_loc);
-                let getter = getter_def(
-                    opts,
-                    scope,
-                    scopes,
-                    tbls,
-                    &mut tparam_stack::TParamStack::new(),
-                    id_loc,
-                    fn_expr,
-                );
+                let getter = match jsdoc_annot {
+                    Some(ja) => {
+                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                            annot(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut tparam_stack::TParamStack::new(),
+                                &ja.annotation,
+                            )
+                        });
+                        Accessor::Get(Box::new((id_loc, t)))
+                    }
+                    None => {
+                        let id_loc = tbls.push_loc(id_loc);
+                        getter_def(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            &mut tparam_stack::TParamStack::new(),
+                            id_loc,
+                            fn_expr,
+                        )
+                    }
+                };
                 acc.add_accessor(name, getter);
             }
             NormalProperty::Set {
@@ -14494,16 +14682,33 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let id_loc = tbls.push_loc(id_loc);
-                let setter = setter_def(
-                    opts,
-                    scope,
-                    scopes,
-                    tbls,
-                    &mut tparam_stack::TParamStack::new(),
-                    id_loc,
-                    fn_expr,
-                );
+                let setter = match jsdoc_annot {
+                    Some(ja) => {
+                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                            annot(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut tparam_stack::TParamStack::new(),
+                                &ja.annotation,
+                            )
+                        });
+                        Accessor::Set(Box::new((id_loc, t)))
+                    }
+                    None => {
+                        let id_loc = tbls.push_loc(id_loc);
+                        setter_def(
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            &mut tparam_stack::TParamStack::new(),
+                            id_loc,
+                            fn_expr,
+                        )
+                    }
+                };
                 acc.add_accessor(name, setter);
             }
         }
