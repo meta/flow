@@ -156,9 +156,9 @@ Cannot extend `Plain` [1] with `NotDerived` [2] because `Plain` [3] is not inher
                      ^^^^^^^^^^ [2]
 
 References:
-   extends_ctor.js:71:15
-   71| declare const plain: Plain;
-                     ^^^^^ [1]
+   extends_ctor.js:72:34
+   72| declare class NotDerived extends plain {} // ERROR
+                                        ^^^^^ [1]
    extends_ctor.js:71:22
    71| declare const plain: Plain;
                             ^^^^^ [3]

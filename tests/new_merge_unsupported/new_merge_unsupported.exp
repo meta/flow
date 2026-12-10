@@ -367,16 +367,19 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:10:14
 
-Cannot extend `T` [1] with `x1` [2] because `{f?: number, g: number}` [1] is not inheritable. [incompatible-use]
+Cannot extend `T` [1] with `x1` [2] because `{f?: number, g: number}` [3] is not inheritable. [incompatible-use]
 
    ops_on_react_config.js:10:14
    10| export class x1 extends (0 as any as T) {}
                     ^^ [2]
 
 References:
+   ops_on_react_config.js:10:25
+   10| export class x1 extends (0 as any as T) {}
+                               ^^^^^^^^^^^^^^^ [1]
    ops_on_react_config.js:10:38
    10| export class x1 extends (0 as any as T) {}
-                                            ^ [1]
+                                            ^ [3]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:10:25

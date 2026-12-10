@@ -59,6 +59,7 @@ pub struct State {
     init: Option<expression::Expression<ALoc, ALoc>>,
     prop_init: Option<ExpressionReferenceData<ALoc>>,
     default: Option<default::Default<Type>>,
+    default_expr_loc: Option<ALoc>,
 }
 
 pub type Callback<'a> = dyn Fn(
@@ -71,15 +72,13 @@ pub type Callback<'a> = dyn Fn(
     ) -> Result<Type, flow_utils_concurrency::job_error::JobError>
     + 'a;
 
-pub fn empty(
-    init: Option<expression::Expression<ALoc, ALoc>>,
-    default: Option<default::Default<Type>>,
-) -> State {
+pub fn empty(init: Option<expression::Expression<ALoc, ALoc>>) -> State {
     State {
         has_parent: false,
         init,
         prop_init: None,
-        default,
+        default: None,
+        default_expr_loc: None,
     }
 }
 
@@ -92,9 +91,15 @@ fn pattern_default<'a>(
         None => Ok(None),
         Some(e) => {
             let prev_default = acc.default.take();
+            let expr_loc = if prev_default.is_none() {
+                Some(e.loc().dupe())
+            } else {
+                None
+            };
             let (e, t) = statement::default_value(cx, e)?;
             let new_default = Some(default::expr(t, prev_default));
             acc.default = new_default;
+            acc.default_expr_loc = expr_loc;
             Ok(Some(e))
         }
     }
@@ -148,6 +153,7 @@ fn array_element<'a>(
         init: new_init,
         prop_init: None,
         default: new_default,
+        default_expr_loc: None,
     })
 }
 
@@ -162,6 +168,7 @@ fn array_rest_element(acc: &State, i: i32, loc: ALoc) -> State {
         init: acc.init.dupe(),
         prop_init: None,
         default: new_default,
+        default_expr_loc: None,
     }
 }
 
@@ -218,6 +225,7 @@ fn object_named_property<'a>(
             kind: ExpressionReferenceKind::Property(Some(Name::new(x.dupe()))),
         }),
         default: new_default,
+        default_expr_loc: None,
     })
 }
 
@@ -253,6 +261,7 @@ fn object_computed_property<'a>(
                 kind: ExpressionReferenceKind::Property(None),
             }),
             default: new_default,
+            default_expr_loc: None,
         },
         e_typed,
     ))
@@ -269,6 +278,7 @@ fn object_rest_property(acc: &State, xs: &[FlowSmolStr], loc: ALoc) -> State {
         init: acc.init.dupe(),
         prop_init: None,
         default: new_default,
+        default_expr_loc: None,
     }
 }
 
@@ -381,6 +391,7 @@ fn object_property<'a>(
                     init: acc.init.dupe(),
                     prop_init: None,
                     default: acc.default.clone(),
+                    default_expr_loc: acc.default_expr_loc.dupe(),
                 },
                 typed_key,
             ))
@@ -405,19 +416,24 @@ fn identifier<'a>(
         },
         &write_t,
     );
-    let init = match (default_val, &acc.init, &acc.prop_init) {
-        (Some(default::Default::Expr(t)), _, _) => {
+    let init = match (
+        default_val,
+        &acc.default_expr_loc,
+        &acc.init,
+        &acc.prop_init,
+    ) {
+        (Some(default::Default::Expr(t)), Some(default_loc), _, _) => {
             AssignVarInit::Type(Box::new(ValueTypeReferenceData {
-                loc: type_util::loc_of_t(t).dupe(),
+                loc: default_loc.dupe(),
                 type_desc: flow_js_utils::type_or_type_desc_for_error(t),
             }))
         }
-        (_, Some(init), _) => {
+        (_, _, Some(init), _) => {
             AssignVarInit::Expression(Box::new(flow_common::reason::mk_expression_reference(init)))
         }
-        (_, None, Some(prop)) => AssignVarInit::Expression(Box::new(prop.clone())),
+        (_, _, None, Some(prop)) => AssignVarInit::Expression(Box::new(prop.clone())),
         _ => AssignVarInit::Expression(Box::new(ExpressionReferenceData {
-            loc: type_util::reason_of_t(&current).loc().dupe(),
+            loc: name_loc.dupe(),
             kind: ExpressionReferenceKind::Code(name.dupe()),
         })),
     };
@@ -671,7 +687,7 @@ pub fn assignment<'a>(
     init: expression::Expression<ALoc, ALoc>,
     p: &pattern::Pattern<ALoc, ALoc>,
 ) -> Result<pattern::Pattern<ALoc, (ALoc, Type)>, CheckExprError> {
-    let mut acc = empty(Some(init), None);
+    let mut acc = empty(Some(init));
     pattern(
         cx,
         &|cx, use_op, name_loc, name, _default, t| {

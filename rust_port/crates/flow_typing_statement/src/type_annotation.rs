@@ -2114,7 +2114,14 @@ fn convert_inner<'a>(
                     index_type: index_type.dupe(),
                 },
             };
-            let t = indexed_access_type(cx, loc, &object_type, &index_type, &destructor)?;
+            let t = indexed_access_type(
+                cx,
+                loc,
+                &object_type,
+                &index_ast.loc().0,
+                &index_type,
+                &destructor,
+            )?;
             ast::types::Type::new(TypeInner::IndexedAccess {
                 loc: (loc.dupe(), t),
                 inner: ast::types::IndexedAccess {
@@ -3444,7 +3451,7 @@ fn convert_inner<'a>(
                     let rest_name = name.map(ident_name);
                     let rest_param = Some(type_::FunRestParam(
                         rest_name,
-                        type_util::loc_of_t(&rest_t).dupe(),
+                        annot_ast.loc().0.dupe(),
                         rest_t.dupe(),
                     ));
                     let rest_param_ast_inner =
@@ -4602,7 +4609,7 @@ fn convert_typeof<'a>(
                 let destructor = type_::Destructor::PropertyType {
                     name: Name::new(name.dupe()),
                 };
-                indexed_access_type(cx, &q.loc, &m, &index_type, &destructor)?
+                indexed_access_type(cx, &q.loc, &m, &id_loc, &index_type, &destructor)?
             } else {
                 crate::type_annotation_cons_gen::qualify_type(
                     cx,
@@ -6120,6 +6127,7 @@ fn check_guard_type<'a>(
     cx: &mut Context<'a>,
     fparams: &[type_::FunParam],
     guard_name: &FlowSmolStr,
+    guard_type_loc: ALoc,
     guard_t: &Type,
 ) {
     let param_t = fparams.iter().find_map(|param| match &param.name {
@@ -6129,7 +6137,7 @@ fn check_guard_type<'a>(
     if let Some(param_t) = param_t {
         let use_op = type_::UseOp::op(type_::RootUseOp::TypeGuardIncompatibility(Box::new(
             type_::TypeGuardIncompatibilityData {
-                guard_type_loc: type_util::loc_of_t(guard_t).dupe(),
+                guard_type_loc,
                 guard_type_reference_loc: type_util::ref_loc_of_t(guard_t).dupe(),
                 guard_type: flow_js_utils::type_or_type_desc_for_error(guard_t),
                 param_name: guard_name.dupe(),
@@ -6173,9 +6181,9 @@ fn convert_type_guard_inner<'a>(
         Some(t) => Some(convert_inner(cx, env, t)?),
         None => None,
     };
-    let type_guard_t = t_prime.as_ref().map(|t_prime| {
-        let (_, type_guard_t) = t_prime.loc();
-        type_guard_t.dupe()
+    let type_guard_loc_and_t = t_prime.as_ref().map(|t_prime| {
+        let (loc, type_guard_t) = t_prime.loc();
+        (loc.dupe(), type_guard_t.dupe())
     });
     let return_t = type_guard_return_t(kind, &gloc);
     let id_name_typed: ast::Identifier<ALoc, ALoc> = ast::Identifier::new(ast::IdentifierInner {
@@ -6190,9 +6198,10 @@ fn convert_type_guard_inner<'a>(
         comments: comments.cloned(),
     };
     let reason = reason::mk_reason(None, gloc);
-    if let Some(type_guard_t) = &type_guard_t {
-        check_guard_type(cx, fparams, name, type_guard_t);
+    if let Some((guard_type_loc, type_guard_t)) = &type_guard_loc_and_t {
+        check_guard_type(cx, fparams, name, guard_type_loc.dupe(), type_guard_t);
     }
+    let type_guard_t = type_guard_loc_and_t.map(|(_, t)| t);
     let type_guard = Some(type_::TypeGuard::new(type_::TypeGuardInner {
         reason,
         kind,
@@ -6755,13 +6764,14 @@ fn indexed_access_type(
     cx: &mut Context,
     loc: &ALoc,
     object_type: &Type,
+    index_loc: &ALoc,
     index_type: &Type,
     destructor: &type_::Destructor,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
     let reason = reason::mk_reason(None, loc.dupe());
     let use_op = type_::UseOp::op(type_::RootUseOp::IndexedTypeAccess(Box::new(
         type_::IndexedTypeAccessData {
-            index_loc: type_util::loc_of_t(index_type).dupe(),
+            index_loc: index_loc.dupe(),
             object: flow_js_utils::type_or_type_desc_for_error(object_type),
             index: flow_js_utils::type_or_type_desc_for_error(index_type),
         },
@@ -9068,7 +9078,7 @@ fn optional_indexed_access<'a>(
     let lhs_reason = type_util::reason_of_t(&object_t).dupe();
     let use_op = type_::UseOp::op(type_::RootUseOp::IndexedTypeAccess(Box::new(
         type_::IndexedTypeAccessData {
-            index_loc: type_util::loc_of_t(&index_type).dupe(),
+            index_loc: index_ast.loc().0.dupe(),
             object: flow_js_utils::type_or_type_desc_for_error(&object_t),
             index: flow_js_utils::type_or_type_desc_for_error(&index_type),
         },

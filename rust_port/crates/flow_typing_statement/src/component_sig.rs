@@ -97,9 +97,10 @@ pub mod component_declaration_body {
         ) -> Result<(), JobError> {
             match &**stmt {
                 ast::statement::StatementInner::Return {
-                    inner: return_stmt, ..
+                    loc,
+                    inner: return_stmt,
                 } => {
-                    self.custom_return(return_stmt)?;
+                    self.custom_return(loc.dupe(), return_stmt)?;
                 }
                 _ => {}
             }
@@ -117,6 +118,7 @@ pub mod component_declaration_body {
 
         fn custom_return(
             &mut self,
+            loc: ALoc,
             return_stmt: &ast::statement::Return<ALoc, (ALoc, Type)>,
         ) -> Result<(), JobError> {
             let (_, ref t) = return_stmt.return_out;
@@ -132,7 +134,7 @@ pub mod component_declaration_body {
                     }
                     None => type_::ValueReference::Expression(Box::new(
                         flow_common::error_ref::ExpressionReferenceData {
-                            loc: type_util::loc_of_t(t).dupe(),
+                            loc,
                             kind: flow_common::error_ref::ExpressionReferenceKind::Undefined,
                         },
                     )),

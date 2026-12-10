@@ -135,12 +135,13 @@ fn flow_default<'a>(
     cx: &mut Context<'a>,
     target: AssignVarTarget<ALoc>,
     annot_t: &Type,
+    default_loc: ALoc,
     default_t: &Type,
 ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
     let use_op = UseOp::op(type_::RootUseOp::AssignVar {
         var: Some(Box::new(target)),
         init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-            loc: type_util::loc_of_t(default_t).dupe(),
+            loc: default_loc,
             type_desc: flow_js_utils::type_or_type_desc_for_error(default_t),
         })),
     });
@@ -167,13 +168,13 @@ fn eval_default<'a>(
             let (e, default_t) = statement::default_value(cx, &e)?;
             let loc = e.loc().0.dupe();
             if has_anno {
-                flow_default(cx, target, annot_t, &default_t)?;
+                flow_default(cx, target, annot_t, loc.dupe(), &default_t)?;
                 let mut inner = (*e.0).clone();
                 *inner.loc_mut() = (loc, annot_t.dupe());
                 Ok(ast::expression::Expression(inner.into()))
             } else {
                 if always_flow_default {
-                    flow_default(cx, target, annot_t, &default_t)?;
+                    flow_default(cx, target, annot_t, loc, &default_t)?;
                 }
                 Ok(e)
             }
@@ -218,7 +219,7 @@ pub fn eval_param<'a>(
         } => {
             let target = AssignVarTarget::Annotation(flow_js_utils::type_or_type_desc_for_error(t));
             let default = eval_default(cx, false, target, t, *has_anno, default.dupe())?;
-            let mut init = destructuring::empty(None, None);
+            let mut init = destructuring::empty(None);
             let properties = destructuring::object_properties(
                 cx,
                 &|cx, use_op, name_loc, name, default, t| {
@@ -251,7 +252,7 @@ pub fn eval_param<'a>(
         } => {
             let target = AssignVarTarget::Annotation(flow_js_utils::type_or_type_desc_for_error(t));
             let default = eval_default(cx, false, target, t, *has_anno, default.dupe())?;
-            let mut init = destructuring::empty(None, None);
+            let mut init = destructuring::empty(None);
             let elements = destructuring::array_elements(
                 cx,
                 &|cx, use_op, name_loc, name, default, t| {

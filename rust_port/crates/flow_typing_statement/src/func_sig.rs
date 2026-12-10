@@ -153,7 +153,7 @@ impl<'ast> AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
                 }
                 None => type_::ValueReference::Expression(Box::new(
                     flow_common::error_ref::ExpressionReferenceData {
-                        loc: type_util::loc_of_t(t).dupe(),
+                        loc: loc.0.dupe(),
                         kind: flow_common::error_ref::ExpressionReferenceKind::Undefined,
                     },
                 )),
@@ -281,7 +281,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
                 }
                 None => type_::ValueReference::Expression(Box::new(
                     flow_common::error_ref::ExpressionReferenceData {
-                        loc: type_util::loc_of_t(&t).dupe(),
+                        loc,
                         kind: if self.returns_ts_void {
                             flow_common::error_ref::ExpressionReferenceKind::Void
                         } else {

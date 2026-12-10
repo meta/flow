@@ -3081,7 +3081,7 @@ fn statement_<'a>(
                     let (id_ast, _) = variable(
                         cx,
                         decl.kind,
-                        Some(&(type_::str_module_t::at as fn(ALoc) -> Type)),
+                        Some(&(|ploc: ALoc| (type_::str_module_t::at(ploc.dupe()), ploc))),
                         id,
                         None,
                     )?;
@@ -3119,7 +3119,7 @@ fn statement_<'a>(
                             pat_loc.dupe(),
                         )))),
                         init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-                            loc: loc_of_t(&t).dupe(),
+                            loc: pat_loc.dupe(),
                             type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                         })),
                     });
@@ -3206,12 +3206,14 @@ fn statement_<'a>(
                 }
             };
             let reason = mk_reason(reason_desc, loc.dupe());
+            let right_loc = inner.right.loc().dupe();
             let eval_right = |cx: &mut Context<'a>| -> Result<_, CheckExprError> {
                 let right_ast = expression(None, None, None, cx, &inner.right)?;
                 let (_, t) = right_ast.loc();
                 let elem_t = for_of_elemt(cx, t.dupe(), reason.dupe(), inner.await_)?;
                 // null/undefined are NOT allowed
-                let elem_t = flow_js::reposition_non_speculating(cx, loc_of_t(t).dupe(), elem_t)?;
+                let elem_t =
+                    flow_js::reposition_non_speculating(cx, right_loc.dupe(), elem_t)?;
                 Ok((elem_t, right_ast))
             };
             let (left_ast, right_ast) = match &inner.left {
@@ -3223,10 +3225,11 @@ fn statement_<'a>(
                     let id = &decl.declarations[0].id;
                     type_annotation::check_unique_symbol_loop_binding(cx, id);
                     let elem_t_clone = elem_t.dupe();
+                    let right_loc_clone = right_loc.dupe();
                     let (id_ast, _) = variable(
                         cx,
                         decl.kind,
-                        Some(&move |_: ALoc| elem_t_clone.dupe()),
+                        Some(&move |_: ALoc| (elem_t_clone.dupe(), right_loc_clone.dupe())),
                         id,
                         None,
                     )?;
@@ -3263,7 +3266,7 @@ fn statement_<'a>(
                             pat_loc.dupe(),
                         )))),
                         init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-                            loc: loc_of_t(&elem_t).dupe(),
+                            loc: right_loc,
                             type_desc: flow_js_utils::type_or_type_desc_for_error(&elem_t),
                         })),
                     });
@@ -3622,7 +3625,7 @@ fn statement_<'a>(
                     loc.dupe(),
                 )))),
                 init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-                    loc: loc_of_t(&t).dupe(),
+                    loc: loc.dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                 })),
             });
@@ -6123,7 +6126,7 @@ fn init_var(
 fn variable<'a>(
     cx: &mut Context<'a>,
     kind: ast::VariableKind,
-    if_uninitialized: Option<&dyn Fn(ALoc) -> Type>,
+    if_uninitialized: Option<&dyn Fn(ALoc) -> (Type, ALoc)>,
     id: &ast::pattern::Pattern<ALoc, ALoc>,
     init: Option<&expression::Expression<ALoc, ALoc>>,
 ) -> Result<
@@ -6182,9 +6185,9 @@ fn variable<'a>(
         }
         (_, None, Some(f)) => {
             let ploc = id.loc().dupe();
-            let t = f(ploc);
+            let (t, init_loc) = f(ploc);
             let init = type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-                loc: loc_of_t(&t).dupe(),
+                loc: init_loc,
                 type_desc: flow_js_utils::type_or_type_desc_for_error(&t),
             }));
             (Some((t, init)), None)
@@ -6290,7 +6293,7 @@ fn variable<'a>(
                     }
                 }
             }
-            let mut dest_init = crate::destructuring::empty(init.cloned(), None);
+            let mut dest_init = crate::destructuring::empty(init.cloned());
             crate::destructuring::pattern(
                 cx,
                 &|cx: &mut Context<'_>,
@@ -8050,7 +8053,7 @@ fn expression_<'a>(
                                     let use_op = UseOp::op(type_::RootUseOp::Coercion(Box::new(
                                         type_::CoercionData {
                                             from: mk_expression_reference(expr),
-                                            target: loc_of_t(&t_out).dupe(),
+                                            target: loc.dupe(),
                                         },
                                     )));
                                     flow_js::flow_non_speculating(
@@ -11130,7 +11133,7 @@ fn update<'a>(
                     id_loc.dupe(),
                 )))),
                 init: type_::AssignVarInit::Type(Box::new(type_::ValueTypeReferenceData {
-                    loc: loc_of_t(&result_t).dupe(),
+                    loc: loc.dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(&result_t),
                 })),
             });
@@ -14475,15 +14478,25 @@ fn static_method_call_object<'a>(
             let (first_arg_t, first_arg_typed) = expression_or_spread(cx, first_arg)?;
             let (rest_arg_ts, rest_args): (Vec<_>, Vec<_>) =
                 try_map_pair_vecs(rest_args, |a| expression_or_spread(cx, a))?;
-            let target_t = match &*first_arg_t {
-                CallArgInner::Arg(t) => t.dupe(),
-                CallArgInner::SpreadArg(arr) => {
+            let target_t = match (first_arg, &*first_arg_t) {
+                (_, CallArgInner::Arg(t)) => t.dupe(),
+                (expression::ExpressionOrSpread::Spread(s), CallArgInner::SpreadArg(arr)) => {
                     let reason = reason_of_t(arr).dupe();
-                    let loc = loc_of_t(arr).dupe();
                     flow_js_utils::add_output_non_speculating(
                         cx,
                         ErrorMessage::EUnsupportedSyntax(Box::new((
-                            loc,
+                            s.argument.loc().dupe(),
+                            UnsupportedSyntax::SpreadArgument,
+                        ))),
+                    );
+                    any_t::error(reason)
+                }
+                (expression::ExpressionOrSpread::Expression(e), CallArgInner::SpreadArg(arr)) => {
+                    let reason = reason_of_t(arr).dupe();
+                    flow_js_utils::add_output_non_speculating(
+                        cx,
+                        ErrorMessage::EUnsupportedSyntax(Box::new((
+                            e.loc().dupe(),
                             UnsupportedSyntax::SpreadArgument,
                         ))),
                     );
@@ -20472,11 +20485,16 @@ pub fn mk_func_sig<'a>(
     };
     match (&return_ast, &kind) {
         (ast::function::ReturnAnnot::Missing(_), func::Kind::Ctor) => {}
-        (_, func::Kind::Ctor) => {
+        (ret_annot, func::Kind::Ctor) => {
             let return_type = type_t_of_annotated_or_inferred(&return_t);
+            let return_annot_loc = match ret_annot {
+                ast::function::ReturnAnnot::Available(annot) => annot.annotation.loc().0.dupe(),
+                ast::function::ReturnAnnot::TypeGuard(guard) => guard.guard.loc.dupe(),
+                ast::function::ReturnAnnot::Missing((loc, _)) => loc.dupe(),
+            };
             let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
                 value: type_::ValueReference::Type(Box::new(type_::ValueTypeReferenceData {
-                    loc: loc_of_t(return_type).dupe(),
+                    loc: return_annot_loc,
                     type_desc: flow_js_utils::type_or_type_desc_for_error(return_type),
                 })),
             });

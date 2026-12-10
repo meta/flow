@@ -1312,7 +1312,7 @@ fn supertype_with<'a, C: ConfigTypes>(
                             ClassExtendsCheckData {
                                 def_loc: x.instance.reason.loc.dupe(),
                                 def: TypeOrTypeDescT::Type(class_super.this_tparam.bound.dupe()),
-                                extends_loc: type_util::loc_of_t(c).dupe(),
+                                extends_loc: annot_loc.dupe(),
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
                         )));
@@ -2714,7 +2714,7 @@ pub fn make_thises<'a, C: ConfigTypes>(
                             ClassExtendsCheckData {
                                 def_loc: x.instance.reason.loc.dupe(),
                                 def: TypeOrTypeDescT::Type(class_super.this_tparam.bound.dupe()),
-                                extends_loc: type_util::loc_of_t(c).dupe(),
+                                extends_loc: annot_loc.dupe(),
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
                         )));

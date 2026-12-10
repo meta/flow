@@ -40,9 +40,9 @@ inheritable. [incompatible-use]
                      ^^^^^^^^^^^^^^^^^^^^ [2]
 
 References:
-   no_prototype_fallback.js:14:13
-   14| declare var AnyPrototype: AnyPrototypeConstructor;
-                   ^^^^^^^^^^^^ [1]
+   no_prototype_fallback.js:15:44
+   15| declare class AnyPrototypeSubclass extends AnyPrototype {} // error: not inheritable
+                                                  ^^^^^^^^^^^^ [1]
    no_prototype_fallback.js:14:27
    14| declare var AnyPrototype: AnyPrototypeConstructor;
                                  ^^^^^^^^^^^^^^^^^^^^^^^ [3]
