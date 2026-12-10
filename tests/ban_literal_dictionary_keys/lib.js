@@ -1,4 +1,4 @@
-// Libdefs are NOT exempt from experimental.ban_literal_dictionary_keys.
+// Libdefs are NOT exempt from literal-dictionary-key checks.
 declare type LibBanned = {[key: 'a']: number}; // error
 declare type LibOk = {[key: string]: number}; // ok
 

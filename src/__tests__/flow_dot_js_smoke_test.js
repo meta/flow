@@ -114,31 +114,18 @@ declare global {
       JSON.stringify(declareGlobalErrors, undefined, 2)
     );
   }
-  const literalDictKeyDefaultErrors = flow.checkContent(
+  const literalDictKeyErrors = flow.checkContent(
     'test.js',
     "type T = {[key: 'a']: number};",
     config,
   );
   if (
-    literalDictKeyDefaultErrors.length !== 1 ||
-    !JSON.stringify(literalDictKeyDefaultErrors).includes(
-      'literal-dictionary-key',
-    )
+    literalDictKeyErrors.length !== 1 ||
+    !JSON.stringify(literalDictKeyErrors).includes('literal-dictionary-key')
   ) {
     throw (
-      'experimental.ban_literal_dictionary_keys should be enabled by default. Got: ' +
-      JSON.stringify(literalDictKeyDefaultErrors, undefined, 2)
-    );
-  }
-  const literalDictKeyOptOutErrors = flow.checkContent(
-    'test.js',
-    "type T = {[key: 'a']: number};",
-    {...config, 'experimental.ban_literal_dictionary_keys': false},
-  );
-  if (literalDictKeyOptOutErrors.length > 0) {
-    throw (
-      'experimental.ban_literal_dictionary_keys=false should allow literal dictionary keys. Got: ' +
-      JSON.stringify(literalDictKeyOptOutErrors, undefined, 2)
+      'Literal dictionary keys should be rejected. Got: ' +
+      JSON.stringify(literalDictKeyErrors, undefined, 2)
     );
   }
   const nestedHookErrors = flow.checkContent(

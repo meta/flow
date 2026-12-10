@@ -179,11 +179,6 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
             AssertOperator::Disabled
         },
         babel_loose_array_spread: bool_config(config, "babel_loose_array_spread", false),
-        ban_literal_dictionary_keys: bool_config(
-            config,
-            "experimental.ban_literal_dictionary_keys",
-            true,
-        ),
         component_syntax: true,
         definite_assignment_assertions: bool_config(
             config,

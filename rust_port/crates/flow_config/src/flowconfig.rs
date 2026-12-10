@@ -151,7 +151,6 @@ pub mod opts {
         pub autoimports_ranked_by_usage_boost_exact_match_min_length: u32,
         pub automatic_require_default: Option<bool>,
         pub babel_loose_array_spread: Option<bool>,
-        pub ban_literal_dictionary_keys: bool,
         pub ban_spread_key_props: Option<bool>,
         pub component_syntax: bool,
         pub async_component_syntax: bool,
@@ -293,7 +292,6 @@ pub mod opts {
             autoimports_ranked_by_usage_boost_exact_match_min_length: 5,
             automatic_require_default: None,
             babel_loose_array_spread: None,
-            ban_literal_dictionary_keys: true,
             ban_spread_key_props: None,
             component_syntax: true,
             async_component_syntax: false,
@@ -2060,16 +2058,7 @@ pub mod opts {
             ),
             (
                 "experimental.ban_literal_dictionary_keys",
-                |values, config| {
-                    parse_boolean(
-                        |opts, v| {
-                            opts.ban_literal_dictionary_keys = v;
-                            Ok(())
-                        },
-                        values,
-                        config,
-                    )
-                },
+                |values, config| enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config),
             ),
             (
                 "experimental.component_syntax.hook_compatibility",

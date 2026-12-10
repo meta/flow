@@ -832,9 +832,6 @@ fn collect_dict_key_acc<'cx>(
 }
 
 fn check_literal_dictionary_key<'a>(cx: &mut Context<'a>, key_loc: ALoc, key_t: &Type) {
-    if !cx.ban_literal_dictionary_keys() {
-        return;
-    }
     let is_trivial_non_literal = matches!(
         key_t.deref(),
         FlowTypeInner::AnyT(..) | FlowTypeInner::GenericT(..)

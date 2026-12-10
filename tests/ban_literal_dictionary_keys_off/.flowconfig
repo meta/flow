@@ -1,4 +1,0 @@
-[options]
-all=true
-builtin_lib=core-only
-experimental.ban_literal_dictionary_keys=false
