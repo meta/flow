@@ -41,7 +41,7 @@ pub fn infer_node<'a>(
                 comments,
                 all_comments,
             } = prog;
-            let statements = statement::statement_list(cx, &statements)?;
+            let statements = statement::program_statements(cx, &statements, comments.as_ref())?;
             Ok(EnclosingNode::EnclosingProgram(ast::Program {
                 loc: prog_aloc,
                 statements: statements.into(),

@@ -1358,15 +1358,22 @@ pub(crate) fn check_unique_symbol_const<'a>(
 pub(crate) fn check_unique_symbol_loop_binding<'a>(
     cx: &mut Context<'a>,
     id: &ast::pattern::Pattern<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) {
-    if let ast::pattern::Pattern::Identifier { inner, .. } = id
-        && let ast::types::AnnotationOrHint::Available(annot) = &inner.annot
-    {
-        report_unique_symbol(
-            cx,
-            &annot.annotation,
-            intermediate_error_types::UnsupportedSyntax::UniqueSymbolLoopBinding,
-        );
+    if let ast::pattern::Pattern::Identifier { inner, .. } = id {
+        if let ast::types::AnnotationOrHint::Available(annot) = &inner.annot {
+            report_unique_symbol(
+                cx,
+                &annot.annotation,
+                intermediate_error_types::UnsupportedSyntax::UniqueSymbolLoopBinding,
+            );
+        } else if let Some(annot) = jsdoc_annot {
+            report_unique_symbol(
+                cx,
+                &annot.annotation,
+                intermediate_error_types::UnsupportedSyntax::UniqueSymbolLoopBinding,
+            );
+        }
     }
 }
 

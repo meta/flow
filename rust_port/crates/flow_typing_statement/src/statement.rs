@@ -2235,9 +2235,44 @@ fn hook_check<'a>(
 // * flow to check types/create graphs for merge-time checking
 // ***************************************************************
 
+fn jsdoc_enabled(cx: &Context<'_>) -> bool {
+    cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(cx.file())
+}
+
+fn cast_with_jsdoc_annot<'a>(
+    cx: &mut Context<'a>,
+    tparams_map: FlowOrdMap<SubstName, Type>,
+    annot: &ast::types::Annotation<ALoc, ALoc>,
+    expr: &expression::Expression<ALoc, ALoc>,
+    expr_t: &Type,
+) -> Result<Type, JobError> {
+    let (annot_t, _) = type_annotation::mk_type_available_annotation(
+        cx,
+        tparams_map,
+        annot,
+        BindsSingleValue::No,
+    )?;
+    let use_op = UseOp::op(type_::RootUseOp::Cast {
+        lower: Box::new(mk_expression_reference(expr)),
+        upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&annot_t)),
+    });
+    flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
+        cx, use_op, expr_t, &annot_t,
+    ))?;
+    Ok(annot_t)
+}
+
 pub fn statement<'a>(
     cx: &mut Context<'a>,
     stmt: &statement::Statement<ALoc, ALoc>,
+) -> Result<statement::Statement<ALoc, (ALoc, Type)>, CheckExprError> {
+    statement_with_comments(cx, stmt, None)
+}
+
+fn statement_with_comments<'a>(
+    cx: &mut Context<'a>,
+    stmt: &statement::Statement<ALoc, ALoc>,
+    outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<statement::Statement<ALoc, (ALoc, Type)>, CheckExprError> {
     let node_cache = cx.node_cache();
     let loc = stmt.loc();
@@ -2251,7 +2286,7 @@ pub fn statement<'a>(
             });
             Ok(node)
         }
-        None => statement_(cx, stmt),
+        None => statement_(cx, stmt, outer_comments),
     }
 }
 
@@ -2262,6 +2297,7 @@ fn check_unique_symbol_const_binding(
     cx: &mut Context<'_>,
     kind: ast::VariableKind,
     id: &ast::pattern::Pattern<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) {
     if kind == ast::VariableKind::Const {
         return;
@@ -2271,6 +2307,8 @@ fn check_unique_symbol_const_binding(
     };
     if let ast::types::AnnotationOrHint::Available(annot) = &inner.annot {
         type_annotation::check_unique_symbol_const(cx, &annot.annotation);
+    } else if let Some(annot) = jsdoc_annot {
+        type_annotation::check_unique_symbol_const(cx, &annot.annotation);
     }
 }
 
@@ -2278,18 +2316,24 @@ fn check_unique_symbol_const_binding(
 fn statement_<'a>(
     cx: &mut Context<'a>,
     stmt: &statement::Statement<ALoc, ALoc>,
+    outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<statement::Statement<ALoc, (ALoc, Type)>, CheckExprError> {
     use ast::statement::StatementInner;
 
     let variables = |cx: &mut Context<'a>,
-                     decls: &statement::VariableDeclaration<ALoc, ALoc>|
+                     decls: &statement::VariableDeclaration<ALoc, ALoc>,
+                     outer: Option<&ast::Syntax<ALoc, ()>>|
      -> Result<
         statement::VariableDeclaration<ALoc, (ALoc, Type)>,
         CheckExprError,
     > {
         let kind = decls.kind;
-        let declarations: Vec<_> =
-            try_map_vec(&decls.declarations, |decl| -> Result<_, CheckExprError> {
+        let enable_jsdoc = jsdoc_enabled(cx);
+        let declarations: Vec<_> = decls
+            .declarations
+            .iter()
+            .enumerate()
+            .map(|(idx, decl)| -> Result<_, CheckExprError> {
                 if kind == ast::VariableKind::Const && decl.init.is_none() && !cx.ts_syntax() {
                     flow_js::add_output_non_speculating(
                         cx,
@@ -2310,15 +2354,26 @@ fn statement_<'a>(
                         ))),
                     );
                 }
-                check_unique_symbol_const_binding(cx, kind, &decl.id);
-                let (id, init) = variable(cx, kind, None, &decl.id, decl.init.as_ref())?;
+                let jsdoc_annot = enable_jsdoc
+                    .then(|| flow_parser_utils::jsdoc_type::var_declarator(decls, outer, idx))
+                    .flatten();
+                check_unique_symbol_const_binding(cx, kind, &decl.id, jsdoc_annot.as_ref());
+                let (id, init) = variable(
+                    cx,
+                    kind,
+                    None,
+                    &decl.id,
+                    decl.init.as_ref(),
+                    jsdoc_annot.as_ref(),
+                )?;
                 Ok(statement::variable::Declarator {
                     loc: decl.loc.dupe(),
                     id,
                     init,
                     definite: decl.definite,
                 })
-            })?;
+            })
+            .collect::<Result<_, _>>()?;
         Ok(statement::VariableDeclaration {
             declarations: declarations.into(),
             kind,
@@ -2614,7 +2669,36 @@ fn statement_<'a>(
             })
         }
         StatementInner::Expression { inner, .. } => {
-            let expr = expression(None, None, None, cx, &inner.expression)?;
+            let stmt_comments = inner.comments.as_ref().or(outer_comments);
+            let expr = if jsdoc_enabled(cx)
+                && let expression::ExpressionInner::Assignment {
+                    loc: assign_loc,
+                    inner: assign_inner,
+                } = inner.expression.deref()
+                && assign_inner.operator.is_none()
+                && let Some(jsdoc_annot) =
+                    flow_parser_utils::jsdoc_type::assignment(assign_inner, stmt_comments)
+            {
+                let (t, left, right) = simple_assignment(
+                    cx,
+                    assign_loc.dupe(),
+                    &assign_inner.left,
+                    &assign_inner.right,
+                    Some(&jsdoc_annot),
+                )?;
+                expression::Expression::new(expression::ExpressionInner::Assignment {
+                    loc: (assign_loc.dupe(), t),
+                    inner: (expression::Assignment {
+                        operator: assign_inner.operator,
+                        left,
+                        right,
+                        comments: assign_inner.comments.dupe(),
+                    })
+                    .into(),
+                })
+            } else {
+                expression(None, None, None, cx, &inner.expression)?
+            };
             for unhandled in syntactically_unhandled_promises(&expr) {
                 let (_, expr_t) = unhandled.loc();
                 cx.mark_maybe_unused_promise(
@@ -3035,7 +3119,7 @@ fn statement_<'a>(
                         statement::for_::Init::InitDeclaration((decl_loc, decl)) => {
                             statement::for_::Init::InitDeclaration((
                                 decl_loc.dupe(),
-                                variables(cx, decl)?,
+                                variables(cx, decl, None)?,
                             ))
                         }
                         statement::for_::Init::InitExpression(expr) => {
@@ -3078,13 +3162,17 @@ fn statement_<'a>(
                     let right_ast = eval_right(cx)?;
                     let vdecl_loc = decl.declarations[0].loc.dupe();
                     let id = &decl.declarations[0].id;
-                    type_annotation::check_unique_symbol_loop_binding(cx, id);
+                    let jsdoc_annot = jsdoc_enabled(cx)
+                        .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0))
+                        .flatten();
+                    type_annotation::check_unique_symbol_loop_binding(cx, id, jsdoc_annot.as_ref());
                     let (id_ast, _) = variable(
                         cx,
                         decl.kind,
                         Some(&(|ploc: ALoc| (type_::str_module_t::at(ploc.dupe()), ploc))),
                         id,
                         None,
+                        jsdoc_annot.as_ref(),
                     )?;
                     (
                         statement::for_in::Left::LeftDeclaration((
@@ -3229,15 +3317,19 @@ fn statement_<'a>(
                     let (elem_t, right_ast) = eval_right(cx)?;
                     let vdecl_loc = decl.declarations[0].loc.dupe();
                     let id = &decl.declarations[0].id;
-                    type_annotation::check_unique_symbol_loop_binding(cx, id);
                     let elem_t_clone = elem_t.dupe();
                     let right_loc_clone = right_loc.dupe();
+                    let jsdoc_annot = jsdoc_enabled(cx)
+                        .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0))
+                        .flatten();
+                    type_annotation::check_unique_symbol_loop_binding(cx, id, jsdoc_annot.as_ref());
                     let (id_ast, _) = variable(
                         cx,
                         decl.kind,
                         Some(&move |_: ALoc| (elem_t_clone.dupe(), right_loc_clone.dupe())),
                         id,
                         None,
+                        jsdoc_annot.as_ref(),
                     )?;
                     (
                         statement::for_of::Left::LeftDeclaration((
@@ -3474,7 +3566,7 @@ fn statement_<'a>(
         StatementInner::VariableDeclaration { inner, .. } => {
             statement::Statement::new(StatementInner::VariableDeclaration {
                 loc,
-                inner: variables(cx, inner)?.into(),
+                inner: variables(cx, inner, outer_comments)?.into(),
             })
         }
         StatementInner::ClassDeclaration { inner, .. } => {
@@ -4040,10 +4132,11 @@ fn statement_<'a>(
                     ))),
                 );
             }
+            let export_outer = inner.comments.as_ref().or(outer_comments);
             let declaration = inner
                 .declaration
                 .as_ref()
-                .map(|decl_stmt| statement(cx, decl_stmt))
+                .map(|decl_stmt| statement_with_comments(cx, decl_stmt, export_outer))
                 .transpose()?;
             let source = inner
                 .source
@@ -4128,6 +4221,7 @@ fn statement_<'a>(
                     polymorphic_ast_mapper::statement(&mut typed_ast_utils::ErrorMapper, stmt);
                 return Ok(stmt_ast);
             }
+            let export_outer = inner.comments.as_ref().or(outer_comments);
             let (t, declaration) = match &inner.declaration {
                 statement::export_default_declaration::Declaration::Declaration(decl_stmt) => {
                     match &**decl_stmt {
@@ -4172,7 +4266,7 @@ fn statement_<'a>(
                             )
                         }
                         _ => {
-                            let stmt_ast = statement(cx, decl_stmt)?;
+                            let stmt_ast = statement_with_comments(cx, decl_stmt, export_outer)?;
                             let id = match &**decl_stmt {
                                 StatementInner::FunctionDeclaration { inner: func, .. } => {
                                     func.id.as_ref()
@@ -4203,9 +4297,19 @@ fn statement_<'a>(
                 }
                 statement::export_default_declaration::Declaration::Expression(expr) => {
                     let expr_ast = expression(None, None, None, cx, expr)?;
-                    let (_, t) = expr_ast.loc();
+                    let (_, expr_t) = expr_ast.loc();
+                    let t = if jsdoc_enabled(cx)
+                        && let Some(annot) = flow_parser_utils::jsdoc_type::export_default_expr(
+                            inner,
+                            export_outer,
+                        )
+                    {
+                        cast_with_jsdoc_annot(cx, FlowOrdMap::default(), &annot, expr, expr_t)?
+                    } else {
+                        expr_t.dupe()
+                    };
                     (
-                        t.dupe(),
+                        t,
                         statement::export_default_declaration::Declaration::Expression(expr_ast),
                     )
                 }
@@ -4582,6 +4686,24 @@ pub fn statement_list<'a>(
     statement_list_from_iter(cx, stmts.iter())
 }
 
+pub fn program_statements<'a>(
+    cx: &mut Context<'a>,
+    stmts: &[statement::Statement<ALoc, ALoc>],
+    program_comments: Option<&ast::Syntax<ALoc, ()>>,
+) -> Result<Vec<statement::Statement<ALoc, (ALoc, Type)>>, JobError> {
+    let Some((first, rest)) = stmts.split_first() else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::with_capacity(stmts.len());
+    let (first_stmt, _) =
+        flow_typing_utils::abnormal::catch_stmt_control_flow_exception(first, || {
+            statement_with_comments(cx, first, program_comments)
+        })?;
+    out.push(first_stmt);
+    out.extend(statement_list_from_iter(cx, rest.iter())?);
+    Ok(out)
+}
+
 pub fn for_of_elemt<'a>(
     cx: &mut Context<'a>,
     rhs_loc: ALoc,
@@ -4864,7 +4986,7 @@ fn declare_variable<'a>(
         let decl_loc = d.loc.dupe();
         let id = &d.id;
         let init = &d.init;
-        check_unique_symbol_const_binding(cx, *kind, id);
+        check_unique_symbol_const_binding(cx, *kind, id, None);
         match id {
             ast::pattern::Pattern::Identifier {
                 loc: pat_loc,
@@ -6140,6 +6262,7 @@ fn variable<'a>(
     if_uninitialized: Option<&dyn Fn(ALoc) -> (Type, ALoc)>,
     id: &ast::pattern::Pattern<ALoc, ALoc>,
     init: Option<&expression::Expression<ALoc, ALoc>>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) -> Result<
     (
         ast::pattern::Pattern<ALoc, (ALoc, Type)>,
@@ -6149,10 +6272,9 @@ fn variable<'a>(
 > {
     let init_var = init_var(kind);
     let annot = crate::destructuring::type_of_pattern(id);
-    let has_anno = match &annot {
-        ast::types::AnnotationOrHint::Missing(_) => false,
-        ast::types::AnnotationOrHint::Available(_) => true,
-    };
+    let explicit_has_anno = matches!(annot, ast::types::AnnotationOrHint::Available(_));
+    let effective_jsdoc = (!explicit_has_anno).then_some(jsdoc_annot).flatten();
+    let has_anno = explicit_has_anno || effective_jsdoc.is_some();
     // A bare `unique symbol` annotation introduces the symbol the binding will
     // hold, and a call to the symbol constructor in the same declaration is
     // what produces it, so the call stands for the annotated symbol rather than
@@ -6161,8 +6283,9 @@ fn variable<'a>(
     // symbol as well. There is no test for `const` here: a binding that can be
     // reassigned is already reported on its annotation, and repeating that as a
     // second error about the initializer would say nothing new.
-    let init_fills_annotated_symbol = match (&annot, init) {
-        (ast::types::AnnotationOrHint::Available(annot), Some(expr)) => {
+    let init_fills_annotated_symbol = match (&annot, effective_jsdoc, init) {
+        (ast::types::AnnotationOrHint::Available(annot), _, Some(expr))
+        | (ast::types::AnnotationOrHint::Missing(_), Some(annot), Some(expr)) => {
             type_annotation::bare_unique_symbol_loc(&annot.annotation).is_some()
                 && is_symbol_constructor_call(cx, expr)
         }
@@ -6223,6 +6346,18 @@ fn variable<'a>(
             let comments = &inner.name.comments;
             let optional = inner.optional;
             let (annot_t, annot_ast) = match &annot {
+                ast::types::AnnotationOrHint::Missing(loc) if let Some(ja) = effective_jsdoc => {
+                    let (t, _) = type_annotation::mk_type_available_annotation(
+                        cx,
+                        Default::default(),
+                        ja,
+                        BindsSingleValue::Yes(None),
+                    )?;
+                    (
+                        t.dupe(),
+                        ast::types::AnnotationOrHint::Missing((loc.dupe(), t)),
+                    )
+                }
                 ast::types::AnnotationOrHint::Missing(loc) => {
                     // When there is no annotation, we still need to populate `annot_t` when we can.
                     // In this case, we unify it with the type of the env entry binding, if there is one
@@ -6280,28 +6415,29 @@ fn variable<'a>(
             }
         }
         _ => {
-            match &annot {
-                ast::types::AnnotationOrHint::Missing(_) => {}
-                ast::types::AnnotationOrHint::Available(avail_annot) => {
-                    let (annot_t, _) = type_annotation::mk_type_available_annotation(
+            let destruct_annot = match &annot {
+                ast::types::AnnotationOrHint::Available(avail_annot) => Some(avail_annot),
+                ast::types::AnnotationOrHint::Missing(_) => effective_jsdoc,
+            };
+            if let Some(avail_annot) = destruct_annot {
+                let (annot_t, _) = type_annotation::mk_type_available_annotation(
+                    cx,
+                    Default::default(),
+                    avail_annot,
+                    BindsSingleValue::No,
+                )?;
+                if let Some((ref init_t, ref init)) = init_opt {
+                    let use_op = UseOp::op(type_::RootUseOp::AssignVar {
+                        var: Some(Box::new(type_::AssignVarTarget::Pattern {
+                            reason: id_reason.dupe(),
+                            annot: flow_js_utils::type_or_type_desc_for_error(&annot_t),
+                        })),
+                        init: init.clone(),
+                    });
+                    flow_js::flow_non_speculating(
                         cx,
-                        Default::default(),
-                        avail_annot,
-                        BindsSingleValue::No,
+                        (init_t, &UseT::new(UseTInner::UseT(use_op, annot_t))),
                     )?;
-                    if let Some((ref init_t, ref init)) = init_opt {
-                        let use_op = UseOp::op(type_::RootUseOp::AssignVar {
-                            var: Some(Box::new(type_::AssignVarTarget::Pattern {
-                                reason: id_reason.dupe(),
-                                annot: flow_js_utils::type_or_type_desc_for_error(&annot_t),
-                            })),
-                            init: init.clone(),
-                        });
-                        flow_js::flow_non_speculating(
-                            cx,
-                            (init_t, &UseT::new(UseTInner::UseT(use_op, annot_t))),
-                        )?;
-                    }
                 }
             }
             let mut dest_init = crate::destructuring::empty(init.cloned());
@@ -7763,8 +7899,7 @@ fn expression_<'a>(
             ast
         }
         ExpressionInner::Assignment { inner, .. } => {
-            let (t, left, right) =
-                assignment(cx, loc.dupe(), &inner.left, inner.operator, &inner.right)?;
+            let (t, left, right) = assignment(cx, loc.dupe(), inner, None)?;
             expression::Expression::new(ExpressionInner::Assignment {
                 loc: (loc, t),
                 inner: (expression::Assignment {
@@ -12232,6 +12367,7 @@ fn simple_assignment<'a>(
     _loc: ALoc,
     lhs: &ast::pattern::Pattern<ALoc, ALoc>,
     rhs: &expression::Expression<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) -> Result<
     (
         Type,
@@ -12241,7 +12377,12 @@ fn simple_assignment<'a>(
     CheckExprError,
 > {
     let typed_rhs = expression_inner(None, None, None, FrozenKind::NotFrozen, None, cx, rhs)?;
-    let t = typed_rhs.loc().1.dupe();
+    let raw_t = typed_rhs.loc().1.dupe();
+    let t = if let Some(annot) = jsdoc_annot {
+        cast_with_jsdoc_annot(cx, FlowOrdMap::default(), annot, rhs, &raw_t)?
+    } else {
+        raw_t
+    };
     let typed_lhs = match lhs {
         ast::pattern::Pattern::Expression {
             loc: lhs_loc,
@@ -12621,9 +12762,8 @@ fn op_assignment<'a>(
 fn assignment<'a>(
     cx: &mut Context<'a>,
     loc: ALoc,
-    lhs: &ast::pattern::Pattern<ALoc, ALoc>,
-    op: Option<expression::AssignmentOperator>,
-    rhs: &expression::Expression<ALoc, ALoc>,
+    assign: &expression::Assignment<ALoc, ALoc>,
+    outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<
     (
         Type,
@@ -12632,9 +12772,14 @@ fn assignment<'a>(
     ),
     CheckExprError,
 > {
-    match op {
-        None => simple_assignment(cx, loc, lhs, rhs),
-        Some(op) => op_assignment(cx, loc, lhs, op, rhs),
+    match assign.operator {
+        None => {
+            let jsdoc_annot = jsdoc_enabled(cx)
+                .then(|| flow_parser_utils::jsdoc_type::assignment(assign, outer_comments))
+                .flatten();
+            simple_assignment(cx, loc, &assign.left, &assign.right, jsdoc_annot.as_ref())
+        }
+        Some(op) => op_assignment(cx, loc, &assign.left, op, &assign.right),
     }
 }
 

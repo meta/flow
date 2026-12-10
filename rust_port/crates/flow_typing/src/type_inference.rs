@@ -970,7 +970,8 @@ pub fn infer_ast<'a>(
                 file_sig: &file_sig,
             },
         )?;
-        let typed_statements = statement_mod::statement_list(cx, statements)?;
+        let typed_statements =
+            statement_mod::program_statements(cx, statements, comments.as_ref())?;
         let tast = ast::Program {
             loc: prog_aloc.dupe(),
             statements: typed_statements.into(),
