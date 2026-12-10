@@ -167,14 +167,15 @@ fn load_lib_files<'cx>(
             &global_augmentation_asts,
         );
         match master_cx {
-            MasterContext::EmptyMasterContext => {
-                (Exports::empty(), MasterContext::EmptyMasterContext, None)
+            MasterContext::EmptyMasterContext { .. } => {
+                (Exports::empty(), MasterContext::empty(), None)
             }
             MasterContext::NonEmptyMasterContext {
                 ref builtin_leader_file_key,
                 ref all_unordered_libs,
                 ref global_libdefs,
                 ref builtins,
+                ..
             } => {
                 let mut metadata = mk_context_metadata(options, global_libdefs.dupe());
                 metadata.overridable.checked = false;
@@ -238,7 +239,7 @@ fn load_lib_files<'cx>(
             }
         }
     } else {
-        (Exports::empty(), MasterContext::EmptyMasterContext, None)
+        (Exports::empty(), MasterContext::empty(), None)
     };
     (ok, master_cx, cx_opt, builtin_exports)
 }

@@ -120,7 +120,7 @@ impl TypeSigOptions {
             is_dts_file: false,
             tslib_syntax: true,
             check_jsdoc: false,
-            ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
+            ts_augmentation_support: options.ts_augmentation_support,
             is_lib_file: true,
         }
     }

@@ -156,6 +156,7 @@ pub struct TypedParse {
     pub(crate) file_hash: u64,
     pub(crate) dts_file_kind: Option<DtsFileKind>,
     pub(crate) has_ts_global_augmentation: bool,
+    pub(crate) has_ts_augmentations: bool,
     pub(crate) ast: Option<CompressedBytes>,
     pub(crate) docblock: Option<CompressedBytes>,
     pub(crate) aloc_table: Option<CompressedBytes>,
@@ -190,10 +191,14 @@ impl TypedParse {
         leader: Option<FileKey>,
         sig_hash: Option<u64>,
     ) -> Self {
+        let has_ts_augmentations = type_sig.as_ref().is_some_and(|sig| {
+            sig.global_augmentations.is_some() || !sig.module_augmentations.is_empty()
+        });
         Self {
             file_hash,
             dts_file_kind,
             has_ts_global_augmentation,
+            has_ts_augmentations,
             ast: ast.map(|a| Arc::from(flow_heap_serialization::serialize_ast(&a))),
             docblock: docblock.map(|d| Arc::from(flow_heap_serialization::serialize_docblock(&d))),
             aloc_table: aloc_table
@@ -240,6 +245,20 @@ impl TypedParse {
     /// `.d.ts` `export as namespace` UMD global.
     pub fn has_ts_global_augmentation(&self) -> bool {
         self.has_ts_global_augmentation
+    }
+
+    pub fn has_ts_augmentations(&self) -> bool {
+        self.has_ts_augmentations
+    }
+
+    pub fn has_type_sig(&self) -> bool {
+        self.type_sig.is_some()
+    }
+
+    pub fn type_sig(&self, file: &FileKey) -> Option<Arc<Module<Loc>>> {
+        self.type_sig
+            .as_ref()
+            .map(|bytes| flow_heap_serialization::deserialize_type_sig(file, bytes))
     }
 
     pub fn tolerable_file_sig_unsafe(
@@ -399,6 +418,13 @@ impl Parse {
     pub(crate) fn has_ts_global_augmentation(&self) -> bool {
         match self {
             Parse::Typed(typed) => typed.has_ts_global_augmentation,
+            Parse::Untyped(_) | Parse::Package(_) => false,
+        }
+    }
+
+    pub(crate) fn has_ts_augmentations(&self) -> bool {
+        match self {
+            Parse::Typed(typed) => typed.has_ts_augmentations,
             Parse::Untyped(_) | Parse::Package(_) => false,
         }
     }

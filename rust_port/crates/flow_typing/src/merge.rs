@@ -2300,7 +2300,7 @@ pub fn merge_lib_files(
     let (builtin_errors, builtin_locs, builtins) =
         merge_libs_from_ordered_asts(sig_opts, &ordered_asts, &global_augmentation_asts);
     match builtin_leader_file_key {
-        None => (builtin_errors, MasterContext::EmptyMasterContext),
+        None => (builtin_errors, MasterContext::empty()),
         Some(builtin_leader_file_key) => (
             builtin_errors,
             MasterContext::NonEmptyMasterContext {
@@ -2311,6 +2311,7 @@ pub fn merge_lib_files(
                     builtin_locs: Arc::new(builtin_locs),
                     builtins: Arc::new(builtins),
                 },
+                augmentation_index: Arc::default(),
             },
         ),
     }
@@ -2324,12 +2325,15 @@ pub fn mk_builtins(
     arena: &mut ContextArena,
 ) -> MkBuiltins {
     match master_cx {
-        MasterContext::EmptyMasterContext => Rc::new(|_cx: &mut Context<'_>| Builtins::empty()),
+        MasterContext::EmptyMasterContext { .. } => {
+            Rc::new(|_cx: &mut Context<'_>| Builtins::empty())
+        }
         MasterContext::NonEmptyMasterContext {
             builtin_leader_file_key,
             all_unordered_libs,
             global_libdefs: _,
             builtins,
+            augmentation_index: _,
         } => {
             let (values, types, modules, umd_values) = type_sig_merge::merge_builtins(
                 arena,

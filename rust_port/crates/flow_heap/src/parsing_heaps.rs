@@ -176,6 +176,11 @@ impl Transaction {
             .is_some_and(|parse| parse.has_ts_global_augmentation())
     }
 
+    pub fn has_ts_augmentations(&self, file: &FileKey) -> bool {
+        self.get_parse(file)
+            .is_some_and(|parse| parse.has_ts_augmentations())
+    }
+
     pub fn get_typed_parse(&self, file: &FileKey) -> Option<TypedParse> {
         self.get_parse(file).and_then(|p| match p {
             Parse::Typed(t) => Some(t),

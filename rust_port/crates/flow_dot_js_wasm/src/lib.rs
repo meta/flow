@@ -78,7 +78,7 @@ impl State {
     fn new() -> Self {
         Self {
             files: BTreeMap::new(),
-            master_cx: Arc::new(MasterContext::EmptyMasterContext),
+            master_cx: Arc::new(MasterContext::empty()),
         }
     }
 }

@@ -340,21 +340,68 @@ pub struct BuiltinsGroup {
     pub builtins: Arc<flow_type_sig::packed_type_sig::Builtins<Loc>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum MasterContext {
-    EmptyMasterContext,
+    EmptyMasterContext {
+        augmentation_index: Arc<flow_common::augmentation_index::AugmentationIndex>,
+    },
     NonEmptyMasterContext {
         builtin_leader_file_key: FileKey,
         all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
         global_libdefs: Arc<BTreeSet<FileKey>>,
         builtins: BuiltinsGroup,
+        augmentation_index: Arc<flow_common::augmentation_index::AugmentationIndex>,
     },
 }
 
 impl MasterContext {
+    pub fn empty() -> Self {
+        Self::EmptyMasterContext {
+            augmentation_index: Arc::default(),
+        }
+    }
+
+    pub fn augmentation_index(&self) -> &Arc<flow_common::augmentation_index::AugmentationIndex> {
+        match self {
+            Self::EmptyMasterContext { augmentation_index }
+            | Self::NonEmptyMasterContext {
+                augmentation_index, ..
+            } => augmentation_index,
+        }
+    }
+
+    pub fn with_augmentation_index(
+        &self,
+        augmentation_index: Arc<flow_common::augmentation_index::AugmentationIndex>,
+    ) -> Self {
+        match self {
+            Self::EmptyMasterContext { .. } => Self::EmptyMasterContext { augmentation_index },
+            Self::NonEmptyMasterContext {
+                builtin_leader_file_key,
+                all_unordered_libs,
+                global_libdefs,
+                builtins,
+                ..
+            } => Self::NonEmptyMasterContext {
+                builtin_leader_file_key: builtin_leader_file_key.dupe(),
+                all_unordered_libs: all_unordered_libs.dupe(),
+                global_libdefs: global_libdefs.dupe(),
+                builtins: builtins.clone(),
+                augmentation_index,
+            },
+        }
+    }
+
+    pub fn builtins_group(&self) -> Option<&BuiltinsGroup> {
+        match self {
+            Self::EmptyMasterContext { .. } => None,
+            Self::NonEmptyMasterContext { builtins, .. } => Some(builtins),
+        }
+    }
+
     pub fn global_libdefs(&self) -> Arc<BTreeSet<FileKey>> {
         match self {
-            Self::EmptyMasterContext => Arc::new(BTreeSet::new()),
+            Self::EmptyMasterContext { .. } => Arc::new(BTreeSet::new()),
             Self::NonEmptyMasterContext { global_libdefs, .. } => global_libdefs.dupe(),
         }
     }
@@ -362,7 +409,7 @@ impl MasterContext {
     pub fn is_global_libdef(&self, file: &FileKey) -> bool {
         file.is_lib_file()
             || match self {
-                Self::EmptyMasterContext => false,
+                Self::EmptyMasterContext { .. } => false,
                 Self::NonEmptyMasterContext { global_libdefs, .. } => global_libdefs.contains(file),
             }
     }

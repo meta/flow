@@ -109,13 +109,20 @@ fn parse_libs<'arena: 'ast, 'ast>(
                     flow_parser::ast::statement::declare_namespace::Id::Global(_)
                 )
             {
-                parse::declare_global(
-                    opts,
-                    augmentation_scope,
-                    &mut scopes,
-                    &mut tbls,
-                    decl.as_ref(),
-                );
+                if !opts.ts_augmentation_support.global_enabled()
+                    || ast.loc.source.as_ref().is_some_and(|file| {
+                        file.is_lib_file()
+                            || flow_common::files::has_builtin_ts_module_name(file.as_str())
+                    })
+                {
+                    parse::declare_global(
+                        opts,
+                        augmentation_scope,
+                        &mut scopes,
+                        &mut tbls,
+                        decl.as_ref(),
+                    );
+                }
             } else if let flow_parser::ast::statement::StatementInner::NamespaceExportDeclaration {
                 inner,
                 ..

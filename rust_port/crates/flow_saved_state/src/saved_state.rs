@@ -19,6 +19,7 @@ use std::time::Instant;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use flow_common::augmentation_index::AugmentationIndex;
 use flow_common::files;
 use flow_common::options::Options;
 use flow_common_utils::graph::Graph;
@@ -65,6 +66,7 @@ pub struct SavedStateEnvData {
     pub unparsed_files: FlowOrdSet<FileKey>,
     pub package_json_files: FlowOrdSet<FileKey>,
     pub global_lib_files: SavedGlobalLibFiles,
+    pub augmentation_index: AugmentationIndex,
     pub local_errors: BTreeMap<FileKey, ErrorSet>,
     pub node_modules_containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     pub dependency_info: DependencyInfo,
@@ -78,6 +80,7 @@ struct SavedStateEnvDataForSerialization {
     unparsed_files: FlowOrdSet<FileKey>,
     package_json_files: FlowOrdSet<FileKey>,
     global_lib_files: SavedGlobalLibFiles,
+    augmentation_index: AugmentationIndex,
     local_errors: BTreeMap<FileKey, ErrorSet>,
     node_modules_containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     duplicate_providers: BTreeMap<FlowSmolStr, (FileKey, Vec<FileKey>)>,
@@ -98,6 +101,7 @@ struct SavedStateEnvBaseData {
     non_flowlib_configured: BTreeSet<FlowSmolStr>,
     discovered: Vec<u32>,
     global_augmentations: Vec<u32>,
+    augmentation_index: AugmentationIndex,
     local_errors: Vec<(u32, ErrorSet)>,
     node_modules_containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     duplicate_providers: BTreeMap<FlowSmolStr, (u32, Vec<u32>)>,
@@ -135,6 +139,7 @@ struct DeserializedSavedStateEnvBaseData {
     unparsed_files: FlowOrdSet<FileKey>,
     package_json_files: FlowOrdSet<FileKey>,
     global_lib_files: SavedGlobalLibFiles,
+    augmentation_index: AugmentationIndex,
     local_errors: BTreeMap<FileKey, ErrorSet>,
     node_modules_containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     duplicate_providers: BTreeMap<FlowSmolStr, (FileKey, Vec<FileKey>)>,
@@ -360,6 +365,7 @@ fn collect_saved_state_env_data(env: &Env, options: &Options) -> SavedStateEnvDa
             .collect(),
         package_json_files: env.package_json_files.iter().cloned().collect(),
         global_lib_files: collect_global_lib_files(env, options),
+        augmentation_index: env.master_cx.augmentation_index().as_ref().clone(),
         local_errors: errors.local_errors.clone(),
         node_modules_containers,
         duplicate_providers,
@@ -809,6 +815,7 @@ fn serialize_saved_state_env_data(
         unparsed_files,
         package_json_files,
         global_lib_files,
+        augmentation_index,
         local_errors,
         node_modules_containers,
         duplicate_providers,
@@ -832,6 +839,7 @@ fn serialize_saved_state_env_data(
                 .iter()
                 .map(|file| file_index(&file_to_index, file))
                 .collect(),
+            augmentation_index,
             local_errors: local_errors
                 .into_iter()
                 .map(|(file, errors)| (file_index(&file_to_index, &file), errors))
@@ -872,6 +880,7 @@ fn deserialize_saved_state_base_data(
         non_flowlib_configured,
         discovered,
         global_augmentations,
+        augmentation_index,
         local_errors,
         node_modules_containers,
         duplicate_providers,
@@ -893,6 +902,7 @@ fn deserialize_saved_state_base_data(
                 .map(|file| file_from_index(files, file))
                 .collect::<Result<FlowOrdSet<_>, InvalidReason>>()?,
         },
+        augmentation_index,
         local_errors: local_errors
             .into_iter()
             .map(|(file, errors)| Ok((file_from_index(files, file)?, errors)))
@@ -929,6 +939,7 @@ fn join_saved_state_env_data(
         unparsed_files,
         package_json_files,
         global_lib_files,
+        augmentation_index,
         local_errors,
         node_modules_containers,
         duplicate_providers,
@@ -940,6 +951,7 @@ fn join_saved_state_env_data(
         unparsed_files,
         package_json_files,
         global_lib_files,
+        augmentation_index,
         local_errors,
         node_modules_containers,
         dependency_info: DependencyInfo::from_graphs(

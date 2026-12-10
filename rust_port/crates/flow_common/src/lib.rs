@@ -8,6 +8,7 @@
 #![feature(deref_patterns)]
 
 pub mod alpha_rename;
+pub mod augmentation_index;
 pub mod bitset;
 pub mod build_id;
 pub mod cli_overrides;

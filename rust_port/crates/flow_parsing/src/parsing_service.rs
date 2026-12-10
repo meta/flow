@@ -126,6 +126,8 @@ pub struct ParseResults {
     // TypeScript external modules containing a direct `declare global` block or a `.d.ts`
     // `export as namespace`
     pub ts_global_augmentation_files: FlowOrdSet<FileKey>,
+    // TypeScript external modules with packed augmentations
+    pub ts_augmentation_files: BTreeSet<FileKey>,
 }
 
 // **************************** internal ********************************
@@ -157,11 +159,12 @@ fn has_ts_global_augmentation(
     file: &FileKey,
     ast: &Program<Loc, Loc>,
 ) -> bool {
+    let is_builtin_ts = files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
     !is_lib_file
-        && (files::has_ts_ext(file)
-            || files::is_builtin_ts_module(&options.file_options, &file.to_absolute()))
+        && (files::has_ts_ext(file) || is_builtin_ts)
         && is_external_module(ast)
-        && (has_top_level_declare_global(ast)
+        && (((!options.ts_augmentation_support.global_enabled() || is_builtin_ts)
+            && has_top_level_declare_global(ast))
             || (has_dts_ext(file.as_str()) && has_top_level_namespace_export(ast)))
 }
 
@@ -457,9 +460,13 @@ pub fn did_content_change(transaction: &Transaction, file: &FileKey) -> bool {
     read_content_and_check_if_changed(transaction, file).0
 }
 
-fn file_has_ts_global_augmentation(options: &Options, file: &FileKey, content: &str) -> bool {
+fn file_has_ts_augmentation(options: &Options, file: &FileKey, content: &str) -> bool {
     let (ast, parse_errors) = parse_source_file(options, Ok(content), file, false);
-    parse_errors.is_empty() && has_ts_global_augmentation(options, false, file, &ast)
+    parse_errors.is_empty()
+        && (has_ts_global_augmentation(options, false, file, &ast)
+            || (options.ts_augmentation_support.global_enabled()
+                && is_external_module(&ast)
+                && has_top_level_declare_global(&ast)))
 }
 
 fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: &str) -> bool {
@@ -481,6 +488,9 @@ fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: 
     }
     dts_file_kind(file, &ast) == Some(DtsFileKind::GlobalLibdef)
         || has_ts_global_augmentation(options, false, file, &ast)
+        || (options.ts_augmentation_support.global_enabled()
+            && is_external_module(&ast)
+            && has_top_level_declare_global(&ast))
 }
 
 /// The declaration files among `files` whose bytes on disk no longer match the parse heap.
@@ -506,7 +516,8 @@ pub fn changed_declaration_files<'a>(
             if options.incremental_dts {
                 let was_global = transaction.get_dts_file_kind(file)
                     == Some(DtsFileKind::GlobalLibdef)
-                    || transaction.has_ts_global_augmentation(file);
+                    || transaction.has_ts_global_augmentation(file)
+                    || transaction.has_ts_augmentations(file);
                 let is_ts_or_dts = has_dts_ext(file.as_str()) || files::has_ts_ext(file);
                 if !was_global && !is_ts_or_dts {
                     return false;
@@ -524,9 +535,10 @@ pub fn changed_declaration_files<'a>(
                 content_changed
                     && (has_dts_ext(file.as_str())
                         || transaction.has_ts_global_augmentation(file)
+                        || transaction.has_ts_augmentations(file)
                         || (files::has_ts_ext(file)
                             && content.is_some_and(|content| {
-                                file_has_ts_global_augmentation(options, file, &content)
+                                file_has_ts_augmentation(options, file, &content)
                             })))
             }
         })
@@ -673,6 +685,10 @@ fn reducer(
             if has_ts_global_augmentation {
                 acc.ts_global_augmentation_files.insert(file_key.dupe());
             }
+            if type_sig.global_augmentations.is_some() || !type_sig.module_augmentations.is_empty()
+            {
+                acc.ts_augmentation_files.insert(file_key.dupe());
+            }
 
             let aloc_table =
                 aloc_representation_do_not_use::make_table(file_key.dupe(), locs.into_vec());
@@ -786,6 +802,7 @@ fn merge(a: &mut ParseResults, b: ParseResults) {
     a.dts_file_kinds.extend(b.dts_file_kinds);
     a.ts_global_augmentation_files
         .extend(b.ts_global_augmentation_files);
+    a.ts_augmentation_files.extend(b.ts_augmentation_files);
 }
 
 // ***************************** public ********************************

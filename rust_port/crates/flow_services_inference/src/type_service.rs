@@ -290,6 +290,7 @@ fn collate_parse_results(parse_results: parsing_service::ParseResults) -> Collat
         all_unordered_libs,
         dts_file_kinds,
         ts_global_augmentation_files,
+        ts_augmentation_files,
     } = parse_results;
     assert!(changed.is_empty());
     let local_errors =
@@ -339,6 +340,7 @@ fn collate_parse_results(parse_results: parsing_service::ParseResults) -> Collat
         all_unordered_libs,
         dts_file_kinds,
         ts_global_augmentation_files,
+        ts_augmentation_files,
     }
 }
 
@@ -353,6 +355,7 @@ struct CollatedParseResults {
     all_unordered_libs: BTreeSet<FlowSmolStr>,
     dts_file_kinds: BTreeMap<FileKey, DtsFileKind>,
     ts_global_augmentation_files: FlowOrdSet<FileKey>,
+    ts_augmentation_files: BTreeSet<FileKey>,
 }
 
 impl CollatedParseResults {
@@ -1517,9 +1520,15 @@ pub(crate) mod recheck {
             .chain(parse_results.not_found.iter())
         {
             let was_discovered = env.discovered_global_libdefs().contains(file);
-            let was_aug = env.global_augmentation_files().contains(file);
+            let was_aug = env.global_augmentation_files().contains(file)
+                || env
+                    .master_cx()
+                    .augmentation_index()
+                    .augmentation_files
+                    .contains(file);
             let is_discovered = discovered_after.contains(file);
-            let is_aug = parse_results.ts_global_augmentation_files.contains(file);
+            let is_aug = parse_results.ts_global_augmentation_files.contains(file)
+                || parse_results.ts_augmentation_files.contains(file);
             let membership_changed = was_discovered != is_discovered || was_aug != is_aug;
             let global_content_changed = (was_discovered || was_aug)
                 && (locs_to_dirtify_empty
@@ -1607,6 +1616,7 @@ pub(crate) mod recheck {
             all_unordered_libs: discovered_libs,
             dts_file_kinds: _,
             ts_global_augmentation_files: _,
+            ts_augmentation_files: _,
         } = parse_results;
 
         let changed_files: Vec<FileKey> = modified_set
@@ -2001,7 +2011,7 @@ pub(crate) mod recheck {
             unchanged_files_to_force.union(unchanged_files_to_upgrade.dupe());
             let DetermineWhatToRecheckResult {
                 to_merge,
-                to_check,
+                mut to_check,
                 components,
                 recheck_set,
                 dependent_file_count,
@@ -2024,12 +2034,38 @@ pub(crate) mod recheck {
                 _ => {}
             }
             check_recheck_canceled()?;
+            let aug_files = &env.master_cx().augmentation_index().augmentation_files;
+            let aug_dep_affected = aug_files.iter().any(|f| to_merge.mem(f));
+            let aug_needs_parse = aug_dep_affected
+                || aug_files.iter().any(|f| {
+                    transaction
+                        .get_typed_parse(f)
+                        .is_none_or(|p| !p.has_type_sig())
+                });
+            let files_to_ensure_parsed = if aug_files.is_empty() || !aug_needs_parse {
+                to_merge.dupe().all()
+            } else {
+                let mut aug_closure: FlowOrdSet<FileKey> = aug_files.iter().duped().collect();
+                let mut frontier = aug_closure.dupe();
+                while !frontier.is_empty() {
+                    let deps = pure_dep_graph_operations::calc_direct_dependencies(
+                        sig_dependency_graph,
+                        &frontier,
+                    );
+                    frontier = FlowOrdSet::from(
+                        deps.into_inner()
+                            .relative_complement(aug_closure.dupe().into_inner()),
+                    );
+                    aug_closure = aug_closure.union(frontier.dupe());
+                }
+                to_merge.dupe().all().union(aug_closure)
+            };
             ensure_parsed_or_trigger_recheck(
                 orchestrator,
                 pool,
                 transaction,
                 options,
-                to_merge.dupe().all(),
+                files_to_ensure_parsed,
                 ParseProgress::Report,
             )?;
             check_recheck_canceled()?;
@@ -2054,6 +2090,26 @@ pub(crate) mod recheck {
                 sig_dependency_graph,
                 errors.suppressions.clone(),
             )?;
+
+            if aug_dep_affected {
+                recheck_observer::notify_unknown();
+                let all_checked_to_recheck = unchanged_checked
+                    .focused()
+                    .dupe()
+                    .union(unchanged_checked.dependents().dupe());
+                if !all_checked_to_recheck.is_empty() {
+                    ensure_parsed_or_trigger_recheck(
+                        orchestrator,
+                        pool,
+                        transaction,
+                        options,
+                        all_checked_to_recheck.dupe(),
+                        ParseProgress::Report,
+                    )?;
+                    to_check.add(Some(all_checked_to_recheck.dupe()), None, None);
+                    will_be_checked_files.add(Some(all_checked_to_recheck), None, None);
+                }
+            }
 
             let exports = match env.exports() {
                 None => None,
@@ -2687,6 +2743,7 @@ fn global_scope_changes(
     options: &Arc<Options>,
     saved_discovered: &BTreeSet<FileKey>,
     saved_global_augmentations: &FlowOrdSet<FileKey>,
+    saved_augmentation_files: &BTreeSet<FileKey>,
     updates: &FlowOrdSet<FileKey>,
 ) -> BTreeSet<FileKey> {
     let scratch = ActiveTransaction::new(committed_heap.dupe());
@@ -2694,13 +2751,17 @@ fn global_scope_changes(
     let mut moved: BTreeSet<FileKey> = updates
         .iter()
         .filter(|file| {
-            saved_discovered.contains(*file) || transaction.has_ts_global_augmentation(file)
+            saved_discovered.contains(*file)
+                || transaction.has_ts_global_augmentation(file)
+                || transaction.has_ts_augmentations(file)
+                || saved_augmentation_files.contains(*file)
         })
         .duped()
         .collect();
     moved.extend(
         saved_global_augmentations
             .iter()
+            .chain(saved_augmentation_files.iter())
             .filter(|file| parsing_service::did_content_change(&transaction, file))
             .duped(),
     );
@@ -2721,6 +2782,7 @@ fn global_scope_changes(
         let parsed = parse(pool, &transaction, options, next);
         moved.extend(parsed.discovered_global_libdefs());
         moved.extend(parsed.ts_global_augmentation_files);
+        moved.extend(parsed.ts_augmentation_files);
     }
     moved
 }
@@ -2732,6 +2794,7 @@ fn process_saved_state_updates(
     transaction: &Transaction,
     saved_discovered: &BTreeSet<FileKey>,
     saved_global_augmentations: &FlowOrdSet<FileKey>,
+    saved_augmentation_files: &BTreeSet<FileKey>,
     updates: &BTreeSet<String>,
 ) -> Result<FlowOrdSet<FileKey>, String> {
     let file_options = &options.file_options;
@@ -2781,6 +2844,7 @@ fn process_saved_state_updates(
         options,
         saved_discovered,
         saved_global_augmentations,
+        saved_augmentation_files,
         &filtered_updates,
     );
     if !global_scope_changes.is_empty() {
@@ -2854,6 +2918,7 @@ fn init_with_initial_state(
     saved_export_index: Option<ExportIndex>,
     saved_discovered_global_libdefs: BTreeSet<FileKey>,
     saved_global_augmentations: FlowOrdSet<FileKey>,
+    saved_augmentation_index: flow_common::augmentation_index::AugmentationIndex,
     env: Option<&Env>,
     parsed: FlowOrdSet<FileKey>,
     unparsed: FlowOrdSet<FileKey>,
@@ -2900,6 +2965,7 @@ fn init_with_initial_state(
         all_unordered_libs: discovered_libs,
         dts_file_kinds: _,
         ts_global_augmentation_files,
+        ts_augmentation_files: _,
     } = parse_results;
 
     let all_unordered_libs_set = Arc::new(discovered_libs);
@@ -2923,6 +2989,7 @@ fn init_with_initial_state(
         BTreeMap::new(),
         ErrorSuppressions::empty(),
     );
+    let master_cx = Arc::new(master_cx.with_augmentation_index(Arc::new(saved_augmentation_index)));
 
     // The caller's sets may still place a library where it was before the parse above:
     // `reinit_full_check` passes the previous environment's, and a saved state lists discovered
@@ -3084,6 +3151,7 @@ pub fn init_from_saved_state(
         duplicate_providers,
         export_index,
         global_lib_files,
+        augmentation_index,
         ..
     } = saved_state;
     flow_hh_logger::info!("Processing saved state file sets");
@@ -3134,6 +3202,7 @@ pub fn init_from_saved_state(
         },
         global_lib_files.discovered,
         global_lib_files.global_augmentations,
+        augmentation_index,
         env,
         parsed,
         unparsed,
@@ -3298,6 +3367,7 @@ pub fn init_from_scratch(
             all_unordered_libs: discovered_libs,
             dts_file_kinds: _,
             ts_global_augmentation_files,
+            ts_augmentation_files,
         } = parse_results;
         handle.join().unwrap();
 
@@ -3353,6 +3423,32 @@ pub fn init_from_scratch(
         );
 
         resolve_requires(pool, transaction, options, &parsed_set);
+
+        let master_cx = if options.ts_augmentation_support.global_enabled()
+            && !ts_augmentation_files.is_empty()
+        {
+            let mut global_augmentation_files = BTreeSet::new();
+            let mut augmentation_files = BTreeSet::new();
+            for file in &ts_augmentation_files {
+                if let Some(parse) = transaction.get_typed_parse(file)
+                    && let Some(sig) = parse.type_sig(file)
+                {
+                    if sig.global_augmentations.is_some() {
+                        augmentation_files.insert(file.dupe());
+                        global_augmentation_files.insert(file.dupe());
+                    } else if !sig.module_augmentations.is_empty() {
+                        augmentation_files.insert(file.dupe());
+                    }
+                }
+            }
+            let augmentation_index = flow_common::augmentation_index::AugmentationIndex {
+                augmentation_files,
+                global_augmentation_files,
+            };
+            Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)))
+        } else {
+            master_cx
+        };
 
         monitor_rpc::status_update(server_status::Event::CalculatingDependenciesProgress);
         let dependency_info = with_memory_timer(options, "CalcDepsTypecheck", || {
@@ -3515,6 +3611,7 @@ pub fn load_saved_state(
                 &transaction,
                 &saved_state.global_lib_files.discovered,
                 &saved_state.global_lib_files.global_augmentations,
+                &saved_state.augmentation_index.augmentation_files,
                 &changed_files,
             ) {
                 Ok(updates) => updates,
@@ -3799,6 +3896,7 @@ fn reinit_full_check(
                     None,
                     env.discovered_global_libdefs().clone(),
                     env.global_augmentation_files().dupe(),
+                    env.master_cx.augmentation_index().as_ref().clone(),
                     Some(env.as_ref()),
                     env.files.dupe(),
                     env.unparsed.dupe(),
@@ -4122,7 +4220,16 @@ pub fn check_files_for_init(
         let env_coverage = overlay_coverage(env_coverage);
         let env_collated_errors = OverlayCollatedErrors::new(env_collated_errors);
 
-        let to_infer = files_to_infer(options, parsed);
+        let mut to_infer = files_to_infer(options, parsed);
+        let aug_files: FlowOrdSet<FileKey> = master_cx
+            .augmentation_index()
+            .augmentation_files
+            .iter()
+            .duped()
+            .collect();
+        if !aug_files.is_empty() {
+            to_infer.add(None, None, Some(aug_files));
+        }
         let implementation_dependency_graph = dependency_info.implementation_dependency_graph();
         let sig_dependency_graph = dependency_info.sig_dependency_graph();
         let (to_merge, to_check, components, recheck_set) = include_dependencies_and_dependents(

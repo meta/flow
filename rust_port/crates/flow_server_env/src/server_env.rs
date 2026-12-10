@@ -481,6 +481,10 @@ impl EnvTransaction {
         self.exports = Some(exports);
     }
 
+    pub fn set_master_cx(&mut self, master_cx: Arc<MasterContext>) {
+        self.master_cx = Some(master_cx);
+    }
+
     pub fn commit(self) -> EnvRef {
         let EnvTransaction {
             env,
@@ -660,7 +664,7 @@ mod tests {
             collated_errors: env_cell(CollatedErrors::empty()),
             connections: PersistentConnection(Arc::new(Vec::new())),
             exports: None,
-            master_cx: Arc::new(MasterContext::EmptyMasterContext),
+            master_cx: Arc::new(MasterContext::empty()),
         })
     }
 
