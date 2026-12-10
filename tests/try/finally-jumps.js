@@ -65,3 +65,14 @@ function throwThroughFinally(): void {
     value.length; // error
   }
 }
+
+function throwInNestedFinally(): void {
+  try {
+  } finally {
+    try {
+      if (Math.random()) {
+        throw new Error();
+      }
+    } finally {}
+  }
+}

@@ -11665,12 +11665,13 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                         .iter()
                         .any(|(completion, _)| *completion == AbruptCompletion::Throw);
                     let jumps = resolver.jumps_through_finally(fin_loc, fin_block);
-                    resolver.expecting_abrupt_completions(|r| {
+                    let finally_jumps = resolver.expecting_abrupt_completions(|r| {
                         match &catch_completion_state {
                             None => r.merge_env(&try_exit_env, &catch_exit_env),
                             Some(_) => r.reset_env(&try_exit_env),
                         }
                         r.run_to_completion(|r2| r2.block(loc, fin_block));
+                        std::mem::take(&mut r.env_state.abrupt_completion_envs)
                     });
                     let exit_env = resolver.env_snapshot();
                     // Now check assuming that we may throw anywhere in try or catch so that
@@ -11691,6 +11692,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     }
                     resolver.reset_env(&exit_env);
                     resolver.env_state.abrupt_completion_envs.extend(jumps);
+                    resolver
+                        .env_state
+                        .abrupt_completion_envs
+                        .extend(finally_jumps);
                     completion_state
                 }
                 None => {
