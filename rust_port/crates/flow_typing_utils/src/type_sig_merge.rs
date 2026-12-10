@@ -1417,7 +1417,10 @@ fn merge_tyref<'cx, R>(
         let name = Name::new(q_name.dupe());
         let op_reason = reason::mk_reason(RType(FlowSmolStr::new(&qname)), q_loc.dupe());
         let use_op = type_::VirtualUseOp::op(type_::VirtualRootUseOp::GetProperty(
-            type_::ValueReference::Reason(op_reason.dupe()),
+            type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                loc: q_loc.dupe(),
+                kind: ExpressionReferenceKind::Code(FlowSmolStr::new(&qname)),
+            })),
         ));
         t = annotation_inference::qualify_type(
             cx,

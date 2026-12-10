@@ -1368,8 +1368,23 @@ pub enum AssignVarInit<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub enum ValueReference<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Expression(Box<ExpressionReferenceData<L>>),
-    Reason(VirtualReason<L>),
     Type(Box<ValueTypeReferenceData<L>>),
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct ObjectRestData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+    pub op_loc: L,
+    pub obj_name: Option<FlowSmolStr>,
 }
 
 /// Compared by location only: the type is what the error prints, and must not tell apart errors
@@ -1993,9 +2008,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     ObjectSpread {
         op: ValueReference<L>,
     },
-    ObjectRest {
-        op: VirtualReason<L>,
-    },
+    ObjectRest(Box<ObjectRestData<L>>),
     ObjectChain {
         op: VirtualReason<L>,
     },

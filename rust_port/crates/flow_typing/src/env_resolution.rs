@@ -705,7 +705,10 @@ fn resolve_hint<'cx>(
                         acc.mk_object_from_spread_acc(
                             cx,
                             obj_reason.dupe(),
-                            type_::ValueReference::Reason(obj_reason),
+                            type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                                loc: obj_reason.loc().dupe(),
+                                kind: ExpressionReferenceKind::Expression,
+                            })),
                             false,
                             false,
                             default_proto,
@@ -785,9 +788,14 @@ fn resolve_hint<'cx>(
                             check_expr_error_to_job_error(statement::jsx_mk_props(
                                 cx,
                                 jsx_reason_clone.loc().dupe(),
-                                flow_typing_type::type_::ValueReference::Reason(
-                                    jsx_reason_clone.dupe(),
-                                ),
+                                type_::ValueReference::Expression(Box::new(
+                                    ExpressionReferenceData {
+                                        loc: jsx_reason_clone.loc().dupe(),
+                                        kind: ExpressionReferenceKind::ReactElement(Some(
+                                            name_clone.dupe(),
+                                        )),
+                                    },
+                                )),
                                 &|_hint, cx, expr| {
                                     synthesize_expression_for_instantiation(cx, None, expr)
                                 },

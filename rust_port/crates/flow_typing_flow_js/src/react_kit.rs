@@ -9,6 +9,8 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use flow_common::error_ref::ExpressionReferenceData;
+use flow_common::error_ref::ExpressionReferenceKind;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
@@ -184,11 +186,10 @@ fn get_intrinsic_props<'cx>(
         literal: if let TypeInner::DefT(_, def_t) = component.deref()
             && let DefTInner::SingletonStrT { value: name, .. } = def_t.deref()
         {
-            flow_typing_type::type_::ValueReference::Reason(
-                reason
-                    .dupe()
-                    .replace_desc(VirtualReasonDesc::RIdentifier(name.dupe())),
-            )
+            flow_typing_type::type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                loc: reason.loc().dupe(),
+                kind: ExpressionReferenceKind::Code(name.dupe()),
+            }))
         } else {
             flow_typing_type::type_::ValueReference::Type(Box::new(
                 flow_typing_type::type_::ValueTypeReferenceData {

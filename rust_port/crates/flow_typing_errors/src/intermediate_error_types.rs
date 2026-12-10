@@ -1271,8 +1271,7 @@ pub enum ValueDesc<L: Dupe> {
     serde::Serialize,
     serde::Deserialize
 )]
-pub enum CalleeDesc<L: Dupe> {
-    Reason(Option<VirtualReasonDesc<L>>),
+pub enum CalleeDesc {
     Expression(ExpressionReferenceKind),
     Method(FlowSmolStr),
     Type(ErrorTypeDesc),
@@ -1299,15 +1298,15 @@ pub enum RootMessage<L: Dupe> {
         init: ValueDesc<L>,
         target: Option<AssignTargetDesc<L>>,
     },
-    RootCannotCall(CalleeDesc<L>),
-    RootCannotCallStandalone(CalleeDesc<L>),
+    RootCannotCall(CalleeDesc),
+    RootCannotCallStandalone(CalleeDesc),
     RootCannotCallWithNamedParam {
-        fn_: CalleeDesc<L>,
+        fn_: CalleeDesc,
         lower: ValueDesc<L>,
         name: FlowSmolStr,
     },
     RootCannotCallWithNthParam {
-        fn_: CalleeDesc<L>,
+        fn_: CalleeDesc,
         lower: ValueDesc<L>,
         n: i32,
     },
@@ -1350,7 +1349,7 @@ pub enum RootMessage<L: Dupe> {
         def: MessageTypeReferenceData<L>,
     },
     RootCannotGetProp(ValueDesc<L>),
-    RootCannotGetRest(Option<VirtualReasonDesc<L>>),
+    RootCannotGetRest(Option<FlowSmolStr>),
     RootCannotImplementClass {
         implements: MessageTypeReferenceData<L>,
         def: FlowSmolStr,

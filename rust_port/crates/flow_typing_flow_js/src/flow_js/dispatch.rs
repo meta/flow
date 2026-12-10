@@ -66,6 +66,7 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::ObjRestGuardKey;
+use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PrivateMethodTData;
@@ -93,7 +94,6 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
-use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::inter_rep::InterRep;
@@ -7736,9 +7736,16 @@ fn __flow_impl<'cx>(
                 strictness_kind,
             );
             // Combine super and own props.
-            let use_op = UseOp::op(VirtualRootUseOp::ObjectSpread {
-                op: ValueReference::Reason(reason_op.dupe()),
-            });
+            let obj_name = match reason.desc(true) {
+                Some(VirtualReasonDesc::RType(name) | VirtualReasonDesc::RIdentifier(name)) => {
+                    Some(name.dupe())
+                }
+                _ => None,
+            };
+            let use_op = UseOp::op(VirtualRootUseOp::ObjectRest(Box::new(ObjectRestData {
+                op_loc: reason_op.loc().dupe(),
+                obj_name,
+            })));
             let spread_tool = object::ResolveTool::Resolve(object::Resolve::Next);
             let spread_target = object::spread::Target::Value {
                 make_seal: obj_type::mk_seal(false, false),

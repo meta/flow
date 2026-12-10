@@ -7368,7 +7368,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7383,7 +7382,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7398,7 +7396,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7413,7 +7410,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7428,7 +7424,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7443,7 +7438,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             ValueReference::Expression(expression) => {
                                 ValueReference::Expression(expression.clone())
                             }
-                            ValueReference::Reason(reason) => ValueReference::Reason(reason.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7456,7 +7450,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     VirtualRootUseOp::FunCall(data) => {
                         let mut map_vr = |v: &ValueReference<L>| match v {
                             ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
-                            ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7479,7 +7472,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     VirtualRootUseOp::FunCallMethod(data) => {
                         let map_vr = |v: &ValueReference<L>| match v {
                             ValueReference::Expression(e) => ValueReference::Expression(e.clone()),
-                            ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
                             ValueReference::Type(
                                 deref!(ValueTypeReferenceData { loc, type_desc }),
                             ) => ValueReference::Type(Box::new(ValueTypeReferenceData {
@@ -7616,7 +7608,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                     ValueReference::Expression(e) => {
                                         ValueReference::Expression(e.clone())
                                     }
-                                    ValueReference::Reason(r) => ValueReference::Reason(r.dupe()),
                                     ValueReference::Type(
                                         deref!(ValueTypeReferenceData { loc, type_desc }),
                                     ) => ValueReference::Type(Box::new(ValueTypeReferenceData {

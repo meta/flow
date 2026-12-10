@@ -12768,7 +12768,10 @@ fn jsx_fragment<'a>(
                 expr_loc.dupe(),
             )?;
             let use_op = UseOp::op(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(reason.dupe()),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: expr_loc.dupe(),
+                    kind: ExpressionReferenceKind::Code(FlowSmolStr::from("React.Fragment")),
+                })),
             ));
             get_prop(
                 EnclosingContext::NoContext,
@@ -12903,7 +12906,10 @@ fn jsx_title<'a>(
             let (_, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
                 loc_element.dupe(),
-                type_::ValueReference::Reason(fbt_reason),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: loc_element.dupe(),
+                    kind: ExpressionReferenceKind::ReactElement(Some(aname.dupe())),
+                })),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -12957,7 +12963,10 @@ fn jsx_title<'a>(
                         }),
                     ),
                     flow_common::options::JsxMode::JsxPragma(_, _) => {
-                        type_::ValueReference::Reason(mk_reason(None, loc_element.dupe()))
+                        type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                            loc: loc_element.dupe(),
+                            kind: ExpressionReferenceKind::ReactElement(Some(id_name.dupe())),
+                        }))
                     }
                 };
                 let c = if id_name_str
@@ -13121,11 +13130,15 @@ fn jsx_title<'a>(
             let Ok(typed_name) =
                 polymorphic_ast_mapper::jsx_element_name(&mut typed_ast_utils::ErrorMapper, name);
             let el_name = jsx_title_member_to_string(member);
-            let reason = mk_reason(None, loc_element.dupe());
             let (_o, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
                 loc_element.dupe(),
-                type_::ValueReference::Reason(reason),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: loc_element.dupe(),
+                    kind: ExpressionReferenceKind::ReactElement(Some(FlowSmolStr::from(
+                        el_name.as_str(),
+                    ))),
+                })),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },
@@ -13143,11 +13156,15 @@ fn jsx_title<'a>(
             let Ok(typed_name) =
                 polymorphic_ast_mapper::jsx_element_name(&mut typed_ast_utils::ErrorMapper, name);
             let el_name = jsx_title_namespaced_name_to_string(namespace);
-            let reason = mk_reason(None, loc_element.dupe());
             let (_o, typed_attrs, _, typed_children) = jsx_mk_props(
                 cx,
                 loc_element.dupe(),
-                type_::ValueReference::Reason(reason),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: loc_element.dupe(),
+                    kind: ExpressionReferenceKind::ReactElement(Some(FlowSmolStr::from(
+                        el_name.as_str(),
+                    ))),
+                })),
                 &|has_hint, cx, e| {
                     expression_inner(None, None, None, FrozenKind::NotFrozen, has_hint, cx, e)
                 },

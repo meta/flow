@@ -1051,7 +1051,6 @@ where
             ValueReference::Expression(deref!(ExpressionReferenceData { loc, kind })) => {
                 ValueReference::Expression(Box::new(ExpressionReferenceData { loc: f(loc), kind }))
             }
-            ValueReference::Reason(reason) => ValueReference::Reason(mod_reason(reason)),
             ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                 ValueReference::Type(Box::new(ValueTypeReferenceData {
                     loc: f(loc),
@@ -1074,7 +1073,12 @@ where
             })),
             ObjectAddComputedProperty { op } => ObjectAddComputedProperty { op: mod_reason(op) },
             ObjectSpread { op } => ObjectSpread { op: mod_value(op) },
-            ObjectRest { op } => ObjectRest { op: mod_reason(op) },
+            ObjectRest(deref!(crate::type_::ObjectRestData { op_loc, obj_name })) => {
+                ObjectRest(Box::new(crate::type_::ObjectRestData {
+                    op_loc: f(op_loc),
+                    obj_name,
+                }))
+            }
             ObjectChain { op } => ObjectChain { op: mod_reason(op) },
             AssignVar { var, init } => AssignVar {
                 var: var.map(|deref!(target)| {
@@ -1510,7 +1514,6 @@ where
                             kind,
                         }))
                     }
-                    ValueReference::Reason(reason) => ValueReference::Reason(mod_reason(reason)),
                     ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         ValueReference::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),

@@ -876,7 +876,7 @@ fn printed_type_desc(type_desc: &TypeOrTypeDescT) -> ErrorTypeDesc {
 
 fn method_callee_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     fn_: &FunCallMethodCallee<L>,
-) -> CalleeDesc<L> {
+) -> CalleeDesc {
     match fn_ {
         FunCallMethodCallee::Expression(expression) => {
             CalleeDesc::Expression(expression.kind.dupe())
@@ -888,13 +888,12 @@ fn method_callee_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
 /// The location of a called value, and its description.
 fn callee_desc_of_reference<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     fn_: &ValueReference<L>,
-) -> (&L, CalleeDesc<L>) {
+) -> (&L, CalleeDesc) {
     match fn_ {
         ValueReference::Expression(expression) => (
             &expression.loc,
             CalleeDesc::Expression(expression.kind.dupe()),
         ),
-        ValueReference::Reason(reason) => (&reason.loc, CalleeDesc::Reason(reason.desc.clone())),
         ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
             (loc, CalleeDesc::Type(printed_type_desc(type_desc)))
         }
@@ -910,7 +909,6 @@ fn value_desc_of_reference<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             &expression.loc,
             ValueDesc::Expression(expression.kind.dupe()),
         ),
-        ValueReference::Reason(reason) => (&reason.loc, ValueDesc::Reason(reason.desc.clone())),
         ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
             (loc, ValueDesc::Type(printed_type_desc(type_desc)))
         }
@@ -1662,11 +1660,16 @@ where
                                 )
                             }
 
-                            VirtualRootUseOp::ObjectRest { op } => root(
+                            VirtualRootUseOp::ObjectRest(
+                                deref!(flow_typing_type::type_::ObjectRestData {
+                                    op_loc,
+                                    obj_name,
+                                }),
+                            ) => root_at_loc(
                                 loc,
                                 frames,
-                                op,
-                                RootMessage::RootCannotGetRest(op.desc.clone()),
+                                loc_of_aloc(op_loc),
+                                RootMessage::RootCannotGetRest(obj_name.dupe()),
                                 custom_error_message,
                             ),
 
@@ -2442,7 +2445,7 @@ where
                         let fun_param_root =
                             |op: &VirtualReason<L>,
                              args: &[ValueReference<L>],
-                             fn_: CalleeDesc<L>,
+                             fn_: CalleeDesc,
                              frames: (Vec<ErrorFrame<L>>, Vec<Explanation<L>>),
                              custom_error_message: Option<Message<L>>| {
                                 // Get the actual argument at position n-1. An argument from a
@@ -4536,8 +4539,7 @@ where
         ValueDesc::Type(desc) => desc_of_type_desc(desc),
     };
 
-    let desc_of_callee_desc = |fn_: &CalleeDesc<L>| match fn_ {
-        CalleeDesc::Reason(desc) => friendly::desc_of_reason_desc(desc.as_ref()),
+    let desc_of_callee_desc = |fn_: &CalleeDesc| match fn_ {
         CalleeDesc::Expression(kind) => desc_of_expression(kind),
         CalleeDesc::Method(name) => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string(&format!("method `{name}`")),
@@ -5665,8 +5667,8 @@ where
                     RootKind::OperationRoot,
                     friendly::Message(vec![
                         text("Cannot get rest of "),
-                        match op.as_ref() {
-                            Some(desc) => friendly::desc_of_reason_desc(Some(desc)),
+                        match op {
+                            Some(name) => code(&prettify_react_util(name)),
                             None => text("object type"),
                         },
                     ]),

@@ -452,10 +452,6 @@ pub mod friendly {
             .unwrap_or_default()
     }
 
-    pub fn desc<L: dupe::Dupe, R>(r: &flow_common::reason::VirtualReason<L>) -> MessageFeature<R> {
-        MessageFeature::Inline(desc_helper(r))
-    }
-
     pub fn desc_of_reason_desc<L: dupe::Dupe, R>(
         desc: Option<&flow_common::reason::VirtualReasonDesc<L>>,
     ) -> MessageFeature<R> {

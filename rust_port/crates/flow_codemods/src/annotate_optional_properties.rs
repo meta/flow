@@ -41,7 +41,6 @@ fn data_of_prop_missing_error(
         VirtualRootUseOp::SetProperty(deref!(SetPropertyData { value, .. })) => &value.loc,
         VirtualRootUseOp::GetProperty(value) => match value {
             flow_typing_type::type_::ValueReference::Expression(e) => &e.loc,
-            flow_typing_type::type_::ValueReference::Reason(r) => r.def_loc(),
             flow_typing_type::type_::ValueReference::Type(t) => &t.loc,
         },
         _ => return None,

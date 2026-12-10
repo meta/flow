@@ -2668,7 +2668,6 @@ enum RecursionLimitUseOpPlacement {
 fn value_ref_loc(value: &ValueReference<ALoc>) -> &ALoc {
     match value {
         ValueReference::Expression(expression) => &expression.loc,
-        ValueReference::Reason(reason) => reason.loc(),
         ValueReference::Type(type_ref) => &type_ref.loc,
     }
 }
@@ -2776,9 +2775,9 @@ fn recursion_limit_use_op_placement(
                 RecursionLimitUseOpPlacement::Drop
             }
             VirtualRootUseOp::ObjectAddComputedProperty { op }
-            | VirtualRootUseOp::ObjectRest { op }
             | VirtualRootUseOp::ObjectChain { op }
             | VirtualRootUseOp::DeclareComponentRef { op } => keep_if_current(op.loc()),
+            VirtualRootUseOp::ObjectRest(data) => keep_if_current(&data.op_loc),
             VirtualRootUseOp::ObjectSpread { op }
             | VirtualRootUseOp::FunReturnStatement { value: op }
             | VirtualRootUseOp::GeneratorYield { value: op }

@@ -81,6 +81,7 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NamedSymbol;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::ObjType;
+use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::ROArrayATData;
@@ -2230,7 +2231,6 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
             ValueReference::Expression(expression) => {
                 return Some(mk_reason(None, expression.loc.dupe()));
             }
-            ValueReference::Reason(reason) => Some(reason),
             ValueReference::Type(
                 deref!(ValueTypeReferenceData {
                     type_desc: TypeOrTypeDescT::Type(t),
@@ -2244,8 +2244,10 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
                 }),
             ) => None,
         },
+        RootUseOp::ObjectRest(data) => {
+            return Some(mk_reason(None, data.op_loc.dupe()));
+        }
         RootUseOp::ObjectAddComputedProperty { op }
-        | RootUseOp::ObjectRest { op }
         | RootUseOp::ObjectChain { op }
         | RootUseOp::DeclareComponentRef { op }
         | RootUseOp::InitField(deref!(InitFieldData { op, .. }))
@@ -11146,11 +11148,16 @@ pub fn objt_to_obj_rest<'cx>(
     for x in xs {
         props.remove(&Name::new(x.dupe()));
     }
-    let use_op: UseOp = VirtualUseOp::op(VirtualRootUseOp::ObjectRest {
-        op: reason_op
-            .dupe()
-            .replace_desc(reason_obj.desc(true).cloned()),
-    });
+    let obj_name = match reason_obj.desc(true) {
+        Some(VirtualReasonDesc::RType(name) | VirtualReasonDesc::RIdentifier(name)) => {
+            Some(name.dupe())
+        }
+        _ => None,
+    };
+    let use_op: UseOp = VirtualUseOp::op(VirtualRootUseOp::ObjectRest(Box::new(ObjectRestData {
+        op_loc: reason_op.loc().dupe(),
+        obj_name,
+    })));
 
     let props = {
         let mut new_props = BTreeMap::new();

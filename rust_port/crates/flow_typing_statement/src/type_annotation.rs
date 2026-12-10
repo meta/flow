@@ -15,6 +15,8 @@ use flow_aloc::ALoc;
 use flow_aloc::ALocMap;
 use flow_analysis::infer_type_hoister::ImpliedBound;
 use flow_common::alpha_rename;
+use flow_common::error_ref::ExpressionReferenceData;
+use flow_common::error_ref::ExpressionReferenceKind;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::flow_symbol::Symbol;
 use flow_common::js_number::numeric_property_name;
@@ -2149,7 +2151,10 @@ fn convert_inner<'a>(
                     qid_loc.dupe(),
                 );
                 let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
-                    type_::ValueReference::Reason(qid_reason.dupe()),
+                    type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                        loc: qid_loc.dupe(),
+                        kind: ExpressionReferenceKind::Code(FlowSmolStr::new(&qid_name)),
+                    })),
                 ));
                 let t_unapplied = crate::type_annotation_cons_gen::qualify_type(
                     cx,
@@ -4283,9 +4288,12 @@ fn convert_qualification_with_lookup_mode<'a>(
                 id_loc.dupe(),
             );
             let op_reason =
-                reason::mk_reason(reason::VirtualReasonDesc::RType(qname), q.loc.dupe());
+                reason::mk_reason(reason::VirtualReasonDesc::RType(qname.dupe()), q.loc.dupe());
             let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(op_reason.dupe()),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: q.loc.dupe(),
+                    kind: ExpressionReferenceKind::Code(qname),
+                })),
             ));
             let t = if lookup_mode == type_env::LookupMode::ForType {
                 crate::type_annotation_cons_gen::qualify_type(
@@ -4430,10 +4438,10 @@ pub fn convert_import_alias<'a>(
             let name = &q.id.name;
             let id_reason = reason::mk_reason(None, id_loc.dupe());
             let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(reason::mk_reason(
-                    reason::VirtualReasonDesc::RType(FlowSmolStr::from(qualified_name(id))),
-                    q.loc.dupe(),
-                )),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: q.loc.dupe(),
+                    kind: ExpressionReferenceKind::Code(FlowSmolStr::from(qualified_name(id))),
+                })),
             ));
             let t = crate::type_annotation_cons_gen::qualify_type(
                 cx,
@@ -4582,10 +4590,10 @@ fn convert_typeof<'a>(
             let tname = typeof_name(target);
             let id_reason = reason::mk_reason(None, id_loc.dupe());
             let use_op = type_::UseOp::op(type_::RootUseOp::GetProperty(
-                type_::ValueReference::Reason(reason::mk_reason(
-                    reason::VirtualReasonDesc::RType(FlowSmolStr::new(&tname)),
-                    q.loc.dupe(),
-                )),
+                type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+                    loc: q.loc.dupe(),
+                    kind: ExpressionReferenceKind::Code(FlowSmolStr::new(&tname)),
+                })),
             ));
             // A property of a parameter whose type mentions type parameters is read off its type
             // as in `T['x']`, so that substituting them reaches it too.
