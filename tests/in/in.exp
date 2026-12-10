@@ -477,10 +477,16 @@ Cannot use `in` because on the left-hand side, object literal [1] must be a stri
             ^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:36:13
+Error ----------------------------------------------------------------------------------------------------- test.js:36:7
 
 Cannot use `in` because on the left-hand side, `Array<string>` [1] must be a string or number. [invalid-in-lhs]
 
+   test.js:36:7
+   36|     (([] as Array<string>) in {}); // error
+             ^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:36:13
    36|     (([] as Array<string>) in {}); // error
                    ^^^^^^^^^^^^^ [1]
 

@@ -94,6 +94,7 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
+use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::inter_rep::InterRep;
@@ -147,6 +148,22 @@ fn upper_operation_reason_or<CX: ContextFamily>(u: &UseT<CX>, fallback: &Reason)
     match u.deref() {
         UseT(_, t) => reason_of_t(t).dupe(),
         _ => fallback.dupe(),
+    }
+}
+
+fn constructor_callee_loc<'a>(mut use_op: &'a UseOp, fallback: &'a ALoc) -> &'a ALoc {
+    loop {
+        match root_of_use_op(use_op) {
+            VirtualRootUseOp::Speculation(inner) => use_op = inner,
+            VirtualRootUseOp::FunCall(data) => {
+                return match &data.fn_ {
+                    ValueReference::Expression(expr) => &expr.loc,
+                    ValueReference::Type(type_ref) => &type_ref.loc,
+                };
+            }
+            VirtualRootUseOp::RecordCreate(data) => return &data.constructor.loc,
+            _ => return fallback,
+        }
     }
 }
 
@@ -6891,10 +6908,11 @@ fn __flow_impl<'cx>(
                     )?;
                 }
                 None => {
+                    let callee_loc = constructor_callee_loc(use_op, reason_op.loc()).dupe();
                     flow_js_utils::add_output_with_env(
                         cx,
                         env,
-                        flow_js_utils::invalid_constructor_error(l),
+                        flow_js_utils::invalid_constructor_error(callee_loc, l),
                     )?;
                     t.add(any_t::error(reason_op.dupe()));
                 }
@@ -6902,10 +6920,12 @@ fn __flow_impl<'cx>(
         }
         // Only classes (and `any`) can be constructed.
         (_, ConstructorT(deref!(ctor_data))) => {
+            let callee_loc =
+                constructor_callee_loc(&ctor_data.use_op, ctor_data.reason.loc()).dupe();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
-                flow_js_utils::invalid_constructor_error(l),
+                flow_js_utils::invalid_constructor_error(callee_loc, l),
             )?;
             ctor_data.tout.add(any_t::error(ctor_data.reason.dupe()));
         }

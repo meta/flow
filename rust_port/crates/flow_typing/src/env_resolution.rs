@@ -2039,13 +2039,17 @@ fn resolve_binding<'cx>(
             )?;
             Ok(match kind {
                 name_def_types::ForKind::In => {
-                    type_operation_utils::type_assertions::assert_for_in_rhs(cx, &right_t)?;
+                    type_operation_utils::type_assertions::assert_for_in_rhs(
+                        cx,
+                        exp_inner.loc().dupe(),
+                        &right_t,
+                    )?;
                     type_::str_module_t::at(loc)
                 }
                 name_def_types::ForKind::Of { await_ } => {
                     // TODO: loc should be loc of loop
                     let reason = reason::mk_reason(None, loc);
-                    statement::for_of_elemt(cx, right_t, reason, *await_)?
+                    statement::for_of_elemt(cx, exp_inner.loc().dupe(), right_t, reason, *await_)?
                 }
             })
         }
@@ -2365,7 +2369,13 @@ fn resolve_op_assign<'cx>(
                     )?
                 }
                 ast::expression::AssignmentOperator::AndAssign => {
-                    type_operation_utils::operators::logical_and(cx, &reason, lhs_t, &rhs_t)?
+                    type_operation_utils::operators::logical_and(
+                        cx,
+                        &reason,
+                        Some((lhs_patt.loc().0.dupe(), lhs_t)),
+                        lhs_t,
+                        &rhs_t,
+                    )?
                 }
                 ast::expression::AssignmentOperator::OrAssign => {
                     type_operation_utils::operators::logical_or(cx, &reason, lhs_t, &rhs_t)?

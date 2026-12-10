@@ -2604,11 +2604,10 @@ pub fn type_reference_with_reason_for_error(
 
 /// Builds an `instanceof` RHS error while preserving descriptions that carry
 /// provenance not expressible by the normalized type.
-pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
+pub fn instanceof_rhs_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
     use flow_typing_errors::error_message::EInstanceofRHSData;
     use flow_typing_type::type_util;
 
-    let reason = type_util::reason_of_t(t);
     let rhs_desc = match t.deref() {
         TypeInner::DefT(_, def_t)
             if matches!(
@@ -2630,18 +2629,18 @@ pub fn instanceof_rhs_error(t: &Type) -> ErrorMessage<ALoc> {
         _ => type_or_type_desc_for_error(t),
     };
     ErrorMessage::EInstanceofRHS(Box::new(EInstanceofRHSData {
-        loc: reason.loc().dupe(),
+        loc,
         rhs_loc: type_util::ref_loc_of_t(t).dupe(),
         rhs_desc,
     }))
 }
 
-pub fn invalid_constructor_error(t: &Type) -> ErrorMessage<ALoc> {
+pub fn invalid_constructor_error(loc: ALoc, t: &Type) -> ErrorMessage<ALoc> {
     use flow_typing_errors::error_message::EInvalidConstructorData;
     use flow_typing_type::type_util;
 
     ErrorMessage::EInvalidConstructor(Box::new(EInvalidConstructorData {
-        loc: type_util::reason_of_t(t).loc().dupe(),
+        loc,
         value_loc: type_util::ref_loc_of_t(t).dupe(),
         value_desc: type_or_type_desc_for_error(t),
     }))

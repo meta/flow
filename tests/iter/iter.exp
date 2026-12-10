@@ -27,14 +27,14 @@ References:
                  ^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- iter.js:22:22
+Error ---------------------------------------------------------------------------------------------------- iter.js:22:18
 
 Cannot iterate using a `for...in` statement because array literal [1] is not an object, null, or undefined.
 [invalid-in-rhs]
 
-   iter.js:22:22
+   iter.js:22:18
    22| for (const n in (d = a)) {
-                            ^
+                        ^^^^^
 
 References:
    iter.js:1:9

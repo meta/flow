@@ -389,5 +389,44 @@ References:
                                  ^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------- simple_sketchies.js:87:1
 
-Found 23 errors
+Avoid using `&&` to check the value of `number` [1]. Consider handling falsy values (0 and NaN) by using a conditional
+to choose an explicit default instead. [sketchy-number-and]
+
+   simple_sketchies.js:87:1
+   87| chainN1 && chainB1 && chainN2 && 'ok';
+       ^^^^^^^
+
+References:
+   simple_sketchies.js:84:24
+   84| declare const chainN1: number;
+                              ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------- simple_sketchies.js:87:23
+
+Avoid using `&&` to check the value of `number` [1]. Consider handling falsy values (0 and NaN) by using a conditional
+to choose an explicit default instead. [sketchy-number-and]
+
+   simple_sketchies.js:87:23
+   87| chainN1 && chainB1 && chainN2 && 'ok';
+                             ^^^^^^^
+
+References:
+   simple_sketchies.js:86:24
+   86| declare const chainN2: number;
+                              ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- simple_sketchies.js:88:1
+
+Avoid using `&&` to check the value of `0` [1]. Consider handling falsy values (0 and NaN) by using a conditional to
+choose an explicit default instead. [sketchy-number-and]
+
+   88| 0 && chainN2 && 'ok';
+       ^ [1]
+
+
+
+Found 26 errors

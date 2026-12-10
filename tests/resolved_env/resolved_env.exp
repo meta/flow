@@ -521,7 +521,7 @@ an optional chain) [1]. [invalid-in-rhs]
 
    heap_refis.js:23:18
    23| if (y instanceof B?.C) {
-                        ^
+                        ^^^^
 
 References:
    heap_refis.js:12:9

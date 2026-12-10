@@ -255,10 +255,16 @@ The right-hand side of an `instanceof` expression must be an object, but got `st
                            ^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- instanceof.js:112:30
+Error --------------------------------------------------------------------------------------------- instanceof.js:112:21
 
 The right-hand side of an `instanceof` expression must be an object, but got `unknown` [1]. [invalid-in-rhs]
 
+   instanceof.js:112:21
+   112|   if (x instanceof ('bad' as unknown)) {
+                            ^^^^^^^^^^^^^^^^
+
+References:
+   instanceof.js:112:30
    112|   if (x instanceof ('bad' as unknown)) {
                                      ^^^^^^^ [1]
 
@@ -303,7 +309,7 @@ The right-hand side of an `instanceof` expression must be an object, but got nul
 
    instanceof.js:157:20
    157|   if (x instanceof A?.B) {
-                           ^
+                           ^^^^
 
 References:
    instanceof.js:155:20

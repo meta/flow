@@ -792,9 +792,23 @@ pub mod operators {
         .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
     }
 
+    pub fn is_always_falsy<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
+        let env = &FlowJsEnv::entry();
+        let ts = flow_js_utils::flow_js_result_to_job_error(
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason_of_t(t), t),
+        )?;
+        Ok(ts.iter().all(|ti| {
+            matches!(
+                type_filter::truthy(cx, ti.dupe()).type_.deref(),
+                TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
+            )
+        }))
+    }
+
     pub fn logical_and<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
+        sketchy_check: Option<(ALoc, &Type)>,
         left: &Type,
         right: &Type,
     ) -> Result<Type, JobError> {
@@ -806,25 +820,43 @@ pub mod operators {
                 reason_of_t(left),
                 left,
             )?;
-            for left in &ts {
-                if let TypeInner::DefT(reason, def_t) = left.deref() {
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }
-                    ) {
+            if let Some((check_loc, check_t)) = sketchy_check {
+                let owned_ts;
+                let check_ts = if std::ptr::eq(check_t, left) {
+                    &ts
+                } else {
+                    owned_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
+                        cx,
+                        env,
+                        reason_of_t(check_t),
+                        check_t,
+                    )?;
+                    &owned_ts
+                };
+                for t in check_ts {
+                    if let TypeInner::DefT(t_reason, def_t) = t.deref()
+                        && matches!(
+                            def_t.deref(),
+                            DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }
+                        )
+                    {
                         flow_js_utils::add_output_with_env(
                             cx,
                             env,
                             ErrorMessage::ESketchyNumberLint(
                                 flow_lint_settings::lints::SketchyNumberKind::And,
-                                flow_js_utils::type_reference_with_reason_for_error(
-                                    left,
-                                    reason.dupe(),
-                                ),
+                                ErrorTypeReferenceWithLocData {
+                                    loc: check_loc.dupe(),
+                                    definition_loc: t_reason.def_loc().dupe(),
+                                    reference_loc: type_util::ref_loc_of_t(t).dupe(),
+                                    type_desc: flow_js_utils::type_or_type_desc_for_error(t),
+                                },
                             ),
                         )?;
                     }
                 }
+            }
+            for left in &ts {
                 // a falsy && b ~> a
                 // a truthy && b ~> b
                 // a && b ~> a falsy | b
@@ -2140,7 +2172,11 @@ pub mod type_assertions {
         Ok(())
     }
 
-    pub fn assert_binary_in_lhs<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<(), JobError> {
+    pub fn assert_binary_in_lhs<'cx>(
+        cx: &mut Context<'cx>,
+        lhs_loc: ALoc,
+        t: &Type,
+    ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
         flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
             cx,
@@ -2149,7 +2185,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| lhs_loc.dupe(),
             &|cx, env, t| {
                 match t.deref() {
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(()),
@@ -2172,7 +2208,7 @@ pub mod type_assertions {
                         cx,
                         env,
                         ErrorMessage::EBinaryInLHS(Box::new(EBinaryInLHSData {
-                            loc: type_util::loc_of_t(t).dupe(),
+                            loc: lhs_loc.dupe(),
                             lhs_loc: type_util::ref_loc_of_t(t).dupe(),
                             lhs_desc: flow_js_utils::type_or_type_desc_for_error(t),
                         })),
@@ -2183,7 +2219,11 @@ pub mod type_assertions {
         ))
     }
 
-    pub fn assert_binary_in_rhs<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<(), JobError> {
+    pub fn assert_binary_in_rhs<'cx>(
+        cx: &mut Context<'cx>,
+        rhs_loc: ALoc,
+        t: &Type,
+    ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
         flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
             cx,
@@ -2192,7 +2232,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
                 match t.deref() {
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(()),
@@ -2205,7 +2245,7 @@ pub mod type_assertions {
                         cx,
                         env,
                         ErrorMessage::EBinaryInRHS(Box::new(EBinaryInRHSData {
-                            loc: type_util::loc_of_t(t).dupe(),
+                            loc: rhs_loc.dupe(),
                             rhs_loc: type_util::ref_loc_of_t(t).dupe(),
                             rhs_desc: flow_js_utils::type_or_type_desc_for_error(t),
                         })),
@@ -2235,7 +2275,11 @@ pub mod type_assertions {
         )
     }
 
-    pub fn assert_for_in_rhs<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<(), JobError> {
+    pub fn assert_for_in_rhs<'cx>(
+        cx: &mut Context<'cx>,
+        rhs_loc: ALoc,
+        t: &Type,
+    ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
         flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
             cx,
@@ -2244,7 +2288,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
                 match t.deref() {
                     _ if flow_js_utils::object_like(t) => Ok(()),
@@ -2259,7 +2303,7 @@ pub mod type_assertions {
                     {
                         Ok(())
                     }
-                    TypeInner::DefT(enum_reason, def_t)
+                    TypeInner::DefT(_, def_t)
                         if let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref() =>
                     {
                         flow_js_utils::add_output_with_env(
@@ -2267,7 +2311,7 @@ pub mod type_assertions {
                             env,
                             ErrorMessage::EEnumError(EnumErrorKind::EnumNotIterableForIn(
                                 Box::new(EnumNotIterableForInData {
-                                    loc: enum_reason.loc().dupe(),
+                                    loc: rhs_loc.dupe(),
                                     enum_: EnumReferenceData {
                                         loc: type_util::ref_loc_of_t(t).dupe(),
                                         name: enum_info.enum_name().map(Dupe::dupe),
@@ -2280,7 +2324,7 @@ pub mod type_assertions {
                         cx,
                         env,
                         ErrorMessage::EForInRHS(Box::new(EForInRHSData {
-                            loc: type_util::loc_of_t(t).dupe(),
+                            loc: rhs_loc.dupe(),
                             rhs_loc: type_util::ref_loc_of_t(t).dupe(),
                             rhs_desc: TypeOrTypeDescT::Type(t.dupe()),
                         })),
@@ -2364,7 +2408,11 @@ pub mod type_assertions {
         ))
     }
 
-    pub fn assert_instanceof_rhs<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<(), JobError> {
+    pub fn assert_instanceof_rhs<'cx>(
+        cx: &mut Context<'cx>,
+        rhs_loc: ALoc,
+        t: &Type,
+    ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
         flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
             cx,
@@ -2373,7 +2421,7 @@ pub mod type_assertions {
             &|cx, reason, t| {
                 FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
             },
-            &|_, r| r.loc().dupe(),
+            &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
                 match t.deref() {
                     // `instanceof` RHS
@@ -2387,7 +2435,7 @@ pub mod type_assertions {
                     _ => flow_js_utils::add_output_with_env(
                         cx,
                         env,
-                        flow_js_utils::instanceof_rhs_error(t),
+                        flow_js_utils::instanceof_rhs_error(rhs_loc.dupe(), t),
                     ),
                 }
             },
@@ -2397,6 +2445,7 @@ pub mod type_assertions {
 
     pub(crate) fn assert_match_instance_pattern_constructor<'cx>(
         cx: &mut Context<'cx>,
+        loc: ALoc,
         t: &Type,
     ) -> Result<(), JobError> {
         let env = &FlowJsEnv::entry();
@@ -2405,9 +2454,7 @@ pub mod type_assertions {
             None => flow_js_utils::flow_js_result_to_job_error(flow_js_utils::add_output_with_env(
                 cx,
                 env,
-                ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidInstancePattern(
-                    reason_of_t(t).loc().dupe(),
-                )),
+                ErrorMessage::EMatchError(MatchErrorKind::MatchInvalidInstancePattern(loc)),
             )),
         }
     }
@@ -2419,6 +2466,7 @@ pub mod type_assertions {
     pub fn assert_iterable<'cx>(
         cx: &mut Context<'cx>,
         loc: ALoc,
+        rhs_loc: ALoc,
         is_async: bool,
         use_op: &UseOp,
         t: &Type,
@@ -2463,7 +2511,7 @@ pub mod type_assertions {
         for ti in &ts {
             match any_of(ti) {
                 Some(any) => {
-                    if let TypeInner::DefT(enum_reason, def_t) = ti.deref()
+                    if let TypeInner::DefT(_, def_t) = ti.deref()
                         && let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref()
                     {
                         flow_js_utils::flow_js_result_to_job_error(
@@ -2473,7 +2521,7 @@ pub mod type_assertions {
                                 ErrorMessage::EEnumError(EnumErrorKind::EnumNotIterable(Box::new(
                                     EnumNotIterableData {
                                         enum_: EnumReferenceData {
-                                            loc: enum_reason.loc().dupe(),
+                                            loc: rhs_loc.dupe(),
                                             name: enum_info.enum_name().map(Dupe::dupe),
                                         },
                                     },

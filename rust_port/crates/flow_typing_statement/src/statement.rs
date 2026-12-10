@@ -3167,8 +3167,12 @@ fn statement_<'a>(
                     }
                 }
             };
-            let (_, right_t) = right_ast.loc();
-            type_operation_utils::type_assertions::assert_for_in_rhs(cx, right_t)?;
+            let (right_loc, right_t) = right_ast.loc();
+            type_operation_utils::type_assertions::assert_for_in_rhs(
+                cx,
+                right_loc.dupe(),
+                right_t,
+            )?;
             let body_ast = statement(cx, &inner.body)?;
             statement::Statement::new(StatementInner::ForIn {
                 loc,
@@ -3209,8 +3213,9 @@ fn statement_<'a>(
             let right_loc = inner.right.loc().dupe();
             let eval_right = |cx: &mut Context<'a>| -> Result<_, CheckExprError> {
                 let right_ast = expression(None, None, None, cx, &inner.right)?;
-                let (_, t) = right_ast.loc();
-                let elem_t = for_of_elemt(cx, t.dupe(), reason.dupe(), inner.await_)?;
+                let (right_loc, t) = right_ast.loc();
+                let elem_t =
+                    for_of_elemt(cx, right_loc.dupe(), t.dupe(), reason.dupe(), inner.await_)?;
                 // null/undefined are NOT allowed
                 let elem_t =
                     flow_js::reposition_non_speculating(cx, right_loc.dupe(), elem_t)?;
@@ -4578,6 +4583,7 @@ pub fn statement_list<'a>(
 
 pub fn for_of_elemt<'a>(
     cx: &mut Context<'a>,
+    rhs_loc: ALoc,
     right_t: Type,
     reason: Reason,
     await_: bool,
@@ -4595,6 +4601,7 @@ pub fn for_of_elemt<'a>(
     let [elem_t, _, _] = type_operation_utils::type_assertions::assert_iterable(
         cx,
         reason.loc().dupe(),
+        rhs_loc,
         await_,
         &type_::unknown_use(),
         &right_t,
@@ -8227,10 +8234,15 @@ fn expression_<'a>(
                     )),
                 },
             });
+            let rhs_loc = inner
+                .argument
+                .as_ref()
+                .map_or_else(|| loc.dupe(), |expr| expr.loc().dupe());
             // widen yield with the element type of the delegated-to iterable
             let [yield_t, ret, _] = type_operation_utils::type_assertions::assert_iterable(
                 cx,
                 loc.dupe(),
+                rhs_loc,
                 type_env::in_async_scope(cx),
                 &use_op,
                 &t,
@@ -11309,8 +11321,16 @@ fn binary<'a>(
                 &expr.right,
             )?;
             let t2 = right.loc().1.dupe();
-            type_operation_utils::type_assertions::assert_binary_in_lhs(cx, &t1)?;
-            type_operation_utils::type_assertions::assert_binary_in_rhs(cx, &t2)?;
+            type_operation_utils::type_assertions::assert_binary_in_lhs(
+                cx,
+                left.loc().0.dupe(),
+                &t1,
+            )?;
+            type_operation_utils::type_assertions::assert_binary_in_rhs(
+                cx,
+                right.loc().0.dupe(),
+                &t2,
+            )?;
             (
                 type_::bool_module_t::at(loc.dupe()),
                 expression::Binary {
@@ -11369,7 +11389,11 @@ fn binary<'a>(
                 &expr.right,
             )?;
             let right_t = right.loc().1.dupe();
-            type_operation_utils::type_assertions::assert_instanceof_rhs(cx, &right_t)?;
+            type_operation_utils::type_assertions::assert_instanceof_rhs(
+                cx,
+                right.loc().0.dupe(),
+                &right_t,
+            )?;
             (
                 type_::bool_module_t::at(loc.dupe()),
                 expression::Binary {
@@ -11477,6 +11501,25 @@ fn binary<'a>(
     })
 }
 
+fn sketchy_number_and_target<'a, 'b>(
+    cx: &mut Context<'a>,
+    mut expr: &'b expression::Expression<ALoc, (ALoc, Type)>,
+) -> Result<Option<(ALoc, &'b Type)>, CheckExprError> {
+    loop {
+        match expr.deref() {
+            expression::ExpressionInner::Logical { inner, .. }
+                if inner.operator == ast::expression::LogicalOperator::And =>
+            {
+                if type_operation_utils::operators::is_always_falsy(cx, &inner.left.loc().1)? {
+                    return Ok(None);
+                }
+                expr = &inner.right;
+            }
+            _ => return Ok(Some((expr.loc().0.dupe(), &expr.loc().1))),
+        }
+    }
+}
+
 fn logical<'a>(
     cx: &mut Context<'a>,
     syntactic_flags: &SyntacticFlags,
@@ -11553,7 +11596,6 @@ fn logical<'a>(
                 Some(has_hint.dupe()),
                 &expr.left,
             )?;
-            let t1 = left.loc().1.dupe();
             let (right, right_throws) =
                 flow_typing_utils::abnormal::catch_expr_control_flow_exception(|| {
                     expression_inner(
@@ -11573,7 +11615,14 @@ fn logical<'a>(
                 t2_raw
             };
             let reason = mk_reason(None, loc.dupe());
-            let tout = type_operation_utils::operators::logical_and(cx, &reason, &t1, &t2)?;
+            let sketchy_check = sketchy_number_and_target(cx, &left)?;
+            let tout = type_operation_utils::operators::logical_and(
+                cx,
+                &reason,
+                sketchy_check,
+                &left.loc().1,
+                &t2,
+            )?;
             (
                 tout,
                 expression::Logical {
@@ -12510,7 +12559,11 @@ fn op_assignment<'a>(
                             rhs_ast.loc().1.dupe()
                         };
                         let result_t = type_operation_utils::operators::logical_and(
-                            cx, &reason, &lhs_t, &rhs_t,
+                            cx,
+                            &reason,
+                            Some((cond_result.loc().0.dupe(), &lhs_t)),
+                            &lhs_t,
+                            &rhs_t,
                         )?;
                         update_env(cx, &result_t)?;
                         (lhs_t, lhs_pattern_ast, rhs_ast)

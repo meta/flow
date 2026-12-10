@@ -80,3 +80,9 @@ function singletonBooleanTrue(x: null | true | Array<unknown>) {
 function singletonNum1(x: null | 1 | Array<unknown>) {
   if (x) { /* NOT sketchy */ }
 }
+
+declare const chainN1: number;
+declare const chainB1: boolean;
+declare const chainN2: number;
+chainN1 && chainB1 && chainN2 && 'ok';
+0 && chainN2 && 'ok';
