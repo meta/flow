@@ -2572,6 +2572,7 @@ pub struct ConditionalTData {
 pub struct SetElemTData {
     pub use_op: UseOp,
     pub reason: Reason,
+    pub key_loc: ALoc,
     pub key_t: Type,
     pub set_mode: SetMode,
     pub write_ctx: WriteCtx,
@@ -2586,6 +2587,7 @@ pub struct GetElemTData {
     pub from_annot: bool,
     pub skip_optional: bool,
     pub access_iterables: bool,
+    pub key_loc: Option<ALoc>,
     pub key_t: Type,
     pub tout: type_collector::TypeCollector,
 }
@@ -3135,6 +3137,7 @@ pub struct CallElemTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
     pub prop_reason: Reason,
+    pub key_loc: ALoc,
     pub key_t: Type,
     pub method_action: Box<MethodAction<CX>>,
 }
@@ -3145,6 +3148,7 @@ impl<CX: ContextFamily> Clone for CallElemTData<CX> {
             use_op: self.use_op.clone(),
             reason: self.reason.clone(),
             prop_reason: self.prop_reason.clone(),
+            key_loc: self.key_loc.dupe(),
             key_t: self.key_t.clone(),
             method_action: self.method_action.clone(),
         }
@@ -3156,6 +3160,7 @@ impl<CX: ContextFamily> PartialEq for CallElemTData<CX> {
         self.use_op == other.use_op
             && self.reason == other.reason
             && self.prop_reason == other.prop_reason
+            && self.key_loc == other.key_loc
             && self.key_t == other.key_t
             && self.method_action == other.method_action
     }
@@ -3168,6 +3173,7 @@ impl<CX: ContextFamily> std::hash::Hash for CallElemTData<CX> {
         self.use_op.hash(state);
         self.reason.hash(state);
         self.prop_reason.hash(state);
+        self.key_loc.hash(state);
         self.key_t.hash(state);
         self.method_action.hash(state);
     }
@@ -3185,6 +3191,7 @@ impl<CX: ContextFamily> Ord for CallElemTData<CX> {
             .cmp(&other.use_op)
             .then_with(|| self.reason.cmp(&other.reason))
             .then_with(|| self.prop_reason.cmp(&other.prop_reason))
+            .then_with(|| self.key_loc.cmp(&other.key_loc))
             .then_with(|| self.key_t.cmp(&other.key_t))
             .then_with(|| self.method_action.cmp(&other.method_action))
     }
@@ -3196,6 +3203,7 @@ impl<CX: ContextFamily> std::fmt::Debug for CallElemTData<CX> {
             .field("use_op", &self.use_op)
             .field("reason", &self.reason)
             .field("prop_reason", &self.prop_reason)
+            .field("key_loc", &self.key_loc)
             .field("key_t", &self.key_t)
             .field("method_action", &self.method_action)
             .finish()
@@ -3205,6 +3213,7 @@ impl<CX: ContextFamily> std::fmt::Debug for CallElemTData<CX> {
 pub struct ElemTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
+    pub key_loc: Option<ALoc>,
     pub obj: Type,
     pub action: Box<ElemAction<CX>>,
 }
@@ -3214,6 +3223,7 @@ impl<CX: ContextFamily> Clone for ElemTData<CX> {
         ElemTData {
             use_op: self.use_op.clone(),
             reason: self.reason.clone(),
+            key_loc: self.key_loc.dupe(),
             obj: self.obj.clone(),
             action: self.action.clone(),
         }
@@ -3224,6 +3234,7 @@ impl<CX: ContextFamily> PartialEq for ElemTData<CX> {
     fn eq(&self, other: &Self) -> bool {
         self.use_op == other.use_op
             && self.reason == other.reason
+            && self.key_loc == other.key_loc
             && self.obj == other.obj
             && self.action == other.action
     }
@@ -3235,6 +3246,7 @@ impl<CX: ContextFamily> std::hash::Hash for ElemTData<CX> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.use_op.hash(state);
         self.reason.hash(state);
+        self.key_loc.hash(state);
         self.obj.hash(state);
         self.action.hash(state);
     }
@@ -3251,6 +3263,7 @@ impl<CX: ContextFamily> Ord for ElemTData<CX> {
         self.use_op
             .cmp(&other.use_op)
             .then_with(|| self.reason.cmp(&other.reason))
+            .then_with(|| self.key_loc.cmp(&other.key_loc))
             .then_with(|| self.obj.cmp(&other.obj))
             .then_with(|| self.action.cmp(&other.action))
     }
@@ -3261,6 +3274,7 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemTData<CX> {
         f.debug_struct("ElemTData")
             .field("use_op", &self.use_op)
             .field("reason", &self.reason)
+            .field("key_loc", &self.key_loc)
             .field("obj", &self.obj)
             .field("action", &self.action)
             .finish()
@@ -4673,8 +4687,8 @@ pub enum OptUseT<CX: ContextFamily = ()> {
     },
     OptGetPrivatePropT(UseOp, Reason, FlowSmolStr, Rc<[ClassBinding]>, bool),
     OptTestPropT(UseOp, Reason, i32, PropRef, LazyHintT<CX>),
-    OptGetElemT(UseOp, Reason, Option<i32>, bool, Type),
-    OptCallElemT(UseOp, Reason, Reason, Type, OptMethodAction<CX>),
+    OptGetElemT(UseOp, Reason, Option<i32>, bool, ALoc, Type),
+    OptCallElemT(UseOp, Reason, Reason, ALoc, Type, OptMethodAction<CX>),
 }
 
 impl<CX: ContextFamily> Clone for OptUseT<CX> {
@@ -4722,12 +4736,17 @@ impl<CX: ContextFamily> Clone for OptUseT<CX> {
             OptUseT::OptTestPropT(a, b, c, d, e) => {
                 OptUseT::OptTestPropT(a.clone(), b.clone(), *c, d.clone(), e.clone())
             }
-            OptUseT::OptGetElemT(a, b, c, d, e) => {
-                OptUseT::OptGetElemT(a.clone(), b.clone(), *c, *d, e.clone())
+            OptUseT::OptGetElemT(a, b, c, d, loc, e) => {
+                OptUseT::OptGetElemT(a.clone(), b.clone(), *c, *d, loc.dupe(), e.clone())
             }
-            OptUseT::OptCallElemT(a, b, c, d, e) => {
-                OptUseT::OptCallElemT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
-            }
+            OptUseT::OptCallElemT(a, b, c, loc, d, e) => OptUseT::OptCallElemT(
+                a.clone(),
+                b.clone(),
+                c.clone(),
+                loc.dupe(),
+                d.clone(),
+                e.clone(),
+            ),
         }
     }
 }
@@ -4781,13 +4800,13 @@ impl<CX: ContextFamily> PartialEq for OptUseT<CX> {
                 OptUseT::OptTestPropT(a2, b2, c2, d2, e2),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
             (
-                OptUseT::OptGetElemT(a1, b1, c1, d1, e1),
-                OptUseT::OptGetElemT(a2, b2, c2, d2, e2),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
+                OptUseT::OptGetElemT(a1, b1, c1, d1, l1, e1),
+                OptUseT::OptGetElemT(a2, b2, c2, d2, l2, e2),
+            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && l1 == l2 && e1 == e2,
             (
-                OptUseT::OptCallElemT(a1, b1, c1, d1, e1),
-                OptUseT::OptCallElemT(a2, b2, c2, d2, e2),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
+                OptUseT::OptCallElemT(a1, b1, c1, l1, d1, e1),
+                OptUseT::OptCallElemT(a2, b2, c2, l2, d2, e2),
+            ) => a1 == a2 && b1 == b2 && c1 == c2 && l1 == l2 && d1 == d2 && e1 == e2,
             _ => false,
         }
     }
@@ -4853,17 +4872,19 @@ impl<CX: ContextFamily> std::hash::Hash for OptUseT<CX> {
                 d.hash(state);
                 e.hash(state);
             }
-            OptUseT::OptGetElemT(a, b, c, d, e) => {
+            OptUseT::OptGetElemT(a, b, c, d, loc, e) => {
                 a.hash(state);
                 b.hash(state);
                 c.hash(state);
                 d.hash(state);
+                loc.hash(state);
                 e.hash(state);
             }
-            OptUseT::OptCallElemT(a, b, c, d, e) => {
+            OptUseT::OptCallElemT(a, b, c, loc, d, e) => {
                 a.hash(state);
                 b.hash(state);
                 c.hash(state);
+                loc.hash(state);
                 d.hash(state);
                 e.hash(state);
             }
@@ -4972,21 +4993,23 @@ impl<CX: ContextFamily> Ord for OptUseT<CX> {
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
             (
-                OptUseT::OptGetElemT(a1, b1, c1, d1, e1),
-                OptUseT::OptGetElemT(a2, b2, c2, d2, e2),
+                OptUseT::OptGetElemT(a1, b1, c1, d1, l1, e1),
+                OptUseT::OptGetElemT(a2, b2, c2, d2, l2, e2),
             ) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
                 .then_with(|| c1.cmp(c2))
                 .then_with(|| d1.cmp(d2))
+                .then_with(|| l1.cmp(l2))
                 .then_with(|| e1.cmp(e2)),
             (
-                OptUseT::OptCallElemT(a1, b1, c1, d1, e1),
-                OptUseT::OptCallElemT(a2, b2, c2, d2, e2),
+                OptUseT::OptCallElemT(a1, b1, c1, l1, d1, e1),
+                OptUseT::OptCallElemT(a2, b2, c2, l2, d2, e2),
             ) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
                 .then_with(|| c1.cmp(c2))
+                .then_with(|| l1.cmp(l2))
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
             _ => std::cmp::Ordering::Equal,
@@ -5057,19 +5080,21 @@ impl<CX: ContextFamily> std::fmt::Debug for OptUseT<CX> {
                 .field(d)
                 .field(e)
                 .finish(),
-            OptUseT::OptGetElemT(a, b, c, d, e) => f
+            OptUseT::OptGetElemT(a, b, c, d, loc, e) => f
                 .debug_tuple("OptGetElemT")
                 .field(a)
                 .field(b)
                 .field(c)
                 .field(d)
+                .field(loc)
                 .field(e)
                 .finish(),
-            OptUseT::OptCallElemT(a, b, c, d, e) => f
+            OptUseT::OptCallElemT(a, b, c, loc, d, e) => f
                 .debug_tuple("OptCallElemT")
                 .field(a)
                 .field(b)
                 .field(c)
+                .field(loc)
                 .field(d)
                 .field(e)
                 .finish(),
@@ -6915,7 +6940,10 @@ pub enum PropRef {
         name: Name,
         from_indexed_access: bool,
     },
-    Computed(Type),
+    Computed {
+        reason: Reason,
+        type_: Type,
+    },
     /// The constructor of a class, which `new` and `super()` call. It is the class's
     /// `constructor` method, never a member, like a field, that is named `constructor`.
     Constructor(Reason),
@@ -7422,7 +7450,7 @@ impl ModuleType {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Selector {
     Prop(FlowSmolStr, bool),
-    Elem(Type),
+    Elem(ALoc, Type),
     ObjRest(Rc<[FlowSmolStr]>),
     ArrRest(i32),
     Default,
@@ -11101,7 +11129,7 @@ pub fn unknown_use() -> UseOp {
 pub fn name_of_propref(propref: &PropRef) -> Option<Name> {
     match propref {
         PropRef::Named { name, .. } => Some(name.dupe()),
-        PropRef::Computed(_) => None,
+        PropRef::Computed { .. } => None,
         PropRef::Constructor(_) => Some(Name::new(FlowSmolStr::new_inline("constructor"))),
     }
 }
@@ -14115,7 +14143,7 @@ pub fn apply_opt_use<CX: ContextFamily>(
                 hint,
             })))
         }
-        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_t) => {
+        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key_t) => {
             UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
                 use_op,
                 reason,
@@ -14123,15 +14151,17 @@ pub fn apply_opt_use<CX: ContextFamily>(
                 from_annot,
                 skip_optional: false,
                 access_iterables: false,
+                key_loc: Some(key_loc),
                 key_t,
                 tout: t_out,
             })))
         }
-        OptUseT::OptCallElemT(u, r1, r2, elt, call) => {
+        OptUseT::OptCallElemT(u, r1, r2, key_loc, elt, call) => {
             UseT::new(UseTInner::CallElemT(Box::new(CallElemTData {
                 use_op: u,
                 reason: r1,
                 prop_reason: r2,
+                key_loc,
                 key_t: elt,
                 method_action: Box::new(apply_opt_action(call, t_out)),
             })))

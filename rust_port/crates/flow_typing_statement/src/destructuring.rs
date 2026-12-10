@@ -147,7 +147,7 @@ fn array_element<'a>(
     let has_parent = refinement.is_none();
     let new_default = default_val
         .as_ref()
-        .map(|d| default::elem(key, reason, d.clone()));
+        .map(|d| default::elem(loc.dupe(), key, reason, d.clone()));
     Ok(State {
         has_parent,
         init: new_init,
@@ -251,7 +251,7 @@ fn object_computed_property<'a>(
     });
     let new_default = default_val
         .as_ref()
-        .map(|d| default::elem(t, reason, d.clone()));
+        .map(|d| default::elem(e.loc().dupe(), t, reason, d.clone()));
     Ok((
         State {
             has_parent: true,

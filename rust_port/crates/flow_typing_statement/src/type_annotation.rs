@@ -977,9 +977,9 @@ fn resolve_computed_key_name(
             Err(err) => panic!("Should not be under speculation: {:?}", err),
         };
     let resolved_name = match concrete_keys.as_slice() {
-        [key] => match flow_js_utils::propref_for_elem_t(cx, key) {
+        [key] => match flow_js_utils::propref_for_elem_t(cx, None, key) {
             type_::PropRef::Named { name, .. } => Some(name),
-            type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
+            type_::PropRef::Computed { .. } | type_::PropRef::Constructor(_) => None,
         },
         _ => None,
     };
@@ -997,9 +997,9 @@ fn resolve_key_type_name(
         FlowJs::possible_concrete_types_for_computed_object_keys(cx, reason, key_t),
     )?;
     Ok(match concrete_keys.as_slice() {
-        [key] => match flow_js_utils::propref_for_elem_t(cx, key) {
+        [key] => match flow_js_utils::propref_for_elem_t(cx, None, key) {
             type_::PropRef::Named { name, .. } => Some(name),
-            type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
+            type_::PropRef::Computed { .. } | type_::PropRef::Constructor(_) => None,
         },
         _ => None,
     })

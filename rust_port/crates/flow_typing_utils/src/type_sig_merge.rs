@@ -2001,9 +2001,9 @@ fn resolve_computed_key<'cx>(
     // `string` would name no property at all.
     let key_t = merge_impl(env, cx, file, key, false, true);
     let resolved_t = cx.find_resolved(&key_t);
-    match flow_js_utils::propref_for_elem_t(cx, &resolved_t) {
+    match flow_js_utils::propref_for_elem_t(cx, None, &resolved_t) {
         type_::PropRef::Named { name, .. } => Some(name),
-        type_::PropRef::Computed(_) | type_::PropRef::Constructor(_) => None,
+        type_::PropRef::Computed { .. } | type_::PropRef::Constructor(_) => None,
     }
 }
 

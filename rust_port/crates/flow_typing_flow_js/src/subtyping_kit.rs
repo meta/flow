@@ -2180,7 +2180,10 @@ impl DictsSubtypingContext<'_> {
                     lower_upper_subtyping_obj_ts,
                     strictness_kind,
                     report_polarity,
-                    &PropRef::Computed(uk.dupe()),
+                    &PropRef::Computed {
+                        reason: type_util::reason_of_t(uk).dupe(),
+                        type_: uk.dupe(),
+                    },
                     &PropertyType::OrdinaryField {
                         type_: lk.dupe(),
                         polarity: lpolarity,
@@ -2240,7 +2243,10 @@ impl DictsSubtypingContext<'_> {
                     lower_upper_subtyping_obj_ts,
                     strictness_kind,
                     true,
-                    &PropRef::Computed(ud.value.dupe()),
+                    &PropRef::Computed {
+                        reason: type_util::reason_of_t(&ud.value).dupe(),
+                        type_: ud.value.dupe(),
+                    },
                     lp_type,
                     &up_type,
                 )?;

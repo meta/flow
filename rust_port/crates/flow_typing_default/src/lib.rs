@@ -49,8 +49,13 @@ pub fn expr<A>(e: A, default: Option<Default<A>>) -> Default<A> {
     }
 }
 
-pub fn elem<A>(key: Type, reason: Reason, default: Default<A>) -> Default<A> {
-    Default::Selector(reason, Box::new(default), Selector::Elem(key))
+pub fn elem<A>(
+    key_loc: flow_aloc::ALoc,
+    key: Type,
+    reason: Reason,
+    default: Default<A>,
+) -> Default<A> {
+    Default::Selector(reason, Box::new(default), Selector::Elem(key_loc, key))
 }
 
 pub fn prop<A>(

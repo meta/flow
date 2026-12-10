@@ -6,6 +6,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
+flow_aloc = { path = "../flow_aloc" }
 flow_common = { path = "../flow_common" }
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_typing_type = { path = "../flow_typing_type" }

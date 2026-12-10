@@ -2047,38 +2047,48 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
     use flow_typing_type::type_::PropRef;
     use flow_typing_type::type_::name_of_propref;
     use flow_typing_type::type_::string_of_use_ctor;
-    use flow_typing_type::type_util::loc_of_t;
 
     match u.deref() {
         UseTInner::GetPropT(data) => match data.propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleGetPropT(reason.loc().dupe(), name_of_propref(&data.propref))
             }
-            PropRef::Computed(t) => UpperKind::IncompatibleGetPropT(loc_of_t(t).dupe(), None),
+            PropRef::Computed { reason, .. } => {
+                UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
+            }
         },
         UseTInner::GetPrivatePropT(..) => UpperKind::IncompatibleGetPrivatePropT,
         UseTInner::SetPropT(_, _, propref, _, _, _, _) => match propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleSetPropT(reason.loc().dupe(), name_of_propref(propref))
             }
-            PropRef::Computed(t) => UpperKind::IncompatibleSetPropT(loc_of_t(t).dupe(), None),
+            PropRef::Computed { reason, .. } => {
+                UpperKind::IncompatibleSetPropT(reason.loc().dupe(), None)
+            }
         },
         UseTInner::SetPrivatePropT(..) => UpperKind::IncompatibleSetPrivatePropT,
         UseTInner::MethodT(deref!(MethodTData { propref, .. })) => match propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleMethodT(reason.loc().dupe(), name_of_propref(propref))
             }
-            PropRef::Computed(t) => UpperKind::IncompatibleMethodT(loc_of_t(t).dupe(), None),
+            PropRef::Computed { reason, .. } => {
+                UpperKind::IncompatibleMethodT(reason.loc().dupe(), None)
+            }
         },
         UseTInner::CallT(..) => UpperKind::IncompatibleCallT,
-        UseTInner::GetElemT(deref!(GetElemTData { key_t, .. })) => {
-            UpperKind::IncompatibleGetElemT(loc_of_t(key_t).dupe())
+        UseTInner::GetElemT(deref!(GetElemTData { key_loc, key_t, .. })) => {
+            UpperKind::IncompatibleGetElemT(
+                key_loc
+                    .as_ref()
+                    .unwrap_or_else(|| type_util::loc_of_t(key_t))
+                    .dupe(),
+            )
         }
-        UseTInner::SetElemT(deref!(SetElemTData { key_t: t, .. })) => {
-            UpperKind::IncompatibleSetElemT(loc_of_t(t).dupe())
+        UseTInner::SetElemT(deref!(SetElemTData { key_loc, .. })) => {
+            UpperKind::IncompatibleSetElemT(key_loc.dupe())
         }
-        UseTInner::CallElemT(deref!(CallElemTData { key_t: t, .. })) => {
-            UpperKind::IncompatibleCallElemT(loc_of_t(t).dupe())
+        UseTInner::CallElemT(deref!(CallElemTData { key_loc, .. })) => {
+            UpperKind::IncompatibleCallElemT(key_loc.dupe())
         }
         UseTInner::ElemT(deref!(ElemTData { obj, .. })) => {
             if matches!(obj.deref(), TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::ArrT(_)))
@@ -8800,7 +8810,7 @@ pub mod get_prop_t_kit {
                         name: _,
                         from_indexed_access: true,
                     } => (reason.dupe(), None),
-                    PropRef::Computed(t) => (reason_of_t(t).dupe(), None),
+                    PropRef::Computed { reason, .. } => (reason.dupe(), None),
                     PropRef::Constructor(reason) => (reason.dupe(), name_of_propref(propref)),
                 };
                 let msg = flow_typing_errors::error_message::ErrorMessage::EPropNotReadable(
@@ -9399,7 +9409,7 @@ pub mod get_prop_t_kit {
                     .or_else(|| cx.get_prop(inst.proto_props.dupe(), name)),
             },
             PropRef::Constructor(_) => super::instance_constructor(cx, inst),
-            PropRef::Computed(_) => None,
+            PropRef::Computed { .. } => None,
         };
         if let Some(prop) = named_prop {
             return Ok(Some((
@@ -9590,7 +9600,7 @@ pub mod get_prop_t_kit {
                     }
                 }
             }
-            (PropRef::Computed(k), [dict]) if !ignore_dicts => {
+            (PropRef::Computed { type_: k, .. }, [dict]) if !ignore_dicts => {
                 F::dict_read_check(cx, env, *trace, use_op, (k, &dict.key))?;
                 Ok(Some((
                     Property::new(PropertyInner::Field(FieldData {
@@ -9604,7 +9614,7 @@ pub mod get_prop_t_kit {
                     vec![dict.dupe()],
                 )))
             }
-            (PropRef::Computed(k), dicts) if !ignore_dicts => {
+            (PropRef::Computed { type_: k, .. }, dicts) if !ignore_dicts => {
                 match match_dicts_for_key::<F>(cx, env, dicts, k)? {
                     MatchedDicts::NoMatch => {
                         let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
@@ -9706,7 +9716,7 @@ pub mod get_prop_t_kit {
                 PropRef::Named {
                     from_indexed_access: true,
                     ..
-                } | PropRef::Computed(_)
+                } | PropRef::Computed { .. }
             )
         );
         let mut property = get_instance_prop_with_dicts::<F>(
@@ -9729,9 +9739,11 @@ pub mod get_prop_t_kit {
                         PropRef::Named { name, .. } => named_prop_matches_indexer::<F>(
                             cx, env, trace, use_op, name, reason_op, &dict.key,
                         )?,
-                        PropRef::Computed(prop) => computed_prop_matches_indexer::<F>(
-                            cx, env, trace, use_op, prop, &dict.key,
-                        )?,
+                        PropRef::Computed { type_: prop, .. } => {
+                            computed_prop_matches_indexer::<F>(
+                                cx, env, trace, use_op, prop, &dict.key,
+                            )?
+                        }
                         PropRef::Constructor(_) => false,
                     };
                     if matches_indexer {
@@ -9758,7 +9770,7 @@ pub mod get_prop_t_kit {
                         PropRef::Named { name, .. } => {
                             Some(type_of_key_name_with_env(env, name.dupe(), reason_op))
                         }
-                        PropRef::Computed(prop) => Some(prop.dupe()),
+                        PropRef::Computed { type_: prop, .. } => Some(prop.dupe()),
                         PropRef::Constructor(_) => None,
                     };
                     let matched = match &key_t {
@@ -10099,7 +10111,7 @@ pub mod get_prop_t_kit {
         let named_prop = match propref {
             PropRef::Named { name, .. } => cx.get_prop(o.props_tmap.dupe(), name),
             // An object isn't a class instance, so it has no class constructor.
-            PropRef::Computed(_) | PropRef::Constructor(_) => None,
+            PropRef::Computed { .. } | PropRef::Constructor(_) => None,
         };
         let no_unchecked_indexed_access = cx.no_unchecked_indexed_access();
         let union_void_if_instructed = |t: Type| -> Type {
@@ -10209,7 +10221,7 @@ pub mod get_prop_t_kit {
                 }
             }
             (
-                PropRef::Computed(k),
+                PropRef::Computed { type_: k, .. },
                 [
                     DictType {
                         key,
@@ -10232,60 +10244,69 @@ pub mod get_prop_t_kit {
                     PropertySource::IndexerProperty,
                 )))
             }
-            (PropRef::Computed(k), dicts) => match match_dicts_for_key::<F>(cx, env, dicts, k)? {
-                MatchedDicts::NoMatch => {
-                    let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
-                    F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
-                    Ok(Some((
-                        error_indexer_property(reason_op),
-                        PropertySource::IndexerProperty,
-                    )))
-                }
-                MatchedDicts::Specific(matched) => {
-                    for d in &matched {
-                        F::dict_read_check(cx, env, *trace, use_op, (k, &d.key))?;
+            (PropRef::Computed { type_: k, .. }, dicts) => {
+                match match_dicts_for_key::<F>(cx, env, dicts, k)? {
+                    MatchedDicts::NoMatch => {
+                        let expected = super::union_of_dict_keys(reason_op.dupe(), dicts);
+                        F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                        Ok(Some((
+                            error_indexer_property(reason_op),
+                            PropertySource::IndexerProperty,
+                        )))
                     }
-                    Ok(Some((
-                        property_of_dicts(cx, env, reason_op, &matched, union_void_if_instructed),
-                        PropertySource::IndexerProperty,
-                    )))
+                    MatchedDicts::Specific(matched) => {
+                        for d in &matched {
+                            F::dict_read_check(cx, env, *trace, use_op, (k, &d.key))?;
+                        }
+                        Ok(Some((
+                            property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &matched,
+                                union_void_if_instructed,
+                            ),
+                            PropertySource::IndexerProperty,
+                        )))
+                    }
+                    MatchedDicts::AnyKey => {
+                        let all: Vec<&DictType> = dicts.iter().collect();
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &all,
+                                false,
+                                for_write,
+                                union_void_if_instructed,
+                            ),
+                            PropertySource::IndexerProperty,
+                        )))
+                    }
+                    MatchedDicts::Unresolved(candidates)
+                    | MatchedDicts::CoveredByUnion(candidates) => {
+                        let expected = type_util::union_of_ts(
+                            reason_op.dupe(),
+                            candidates.iter().map(|d| d.key.dupe()).collect(),
+                            None,
+                        );
+                        F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
+                        Ok(Some((
+                            union_property_of_dicts(
+                                cx,
+                                env,
+                                reason_op,
+                                &candidates,
+                                true,
+                                for_write,
+                                union_void_if_instructed,
+                            ),
+                            PropertySource::IndexerProperty,
+                        )))
+                    }
                 }
-                MatchedDicts::AnyKey => {
-                    let all: Vec<&DictType> = dicts.iter().collect();
-                    Ok(Some((
-                        union_property_of_dicts(
-                            cx,
-                            env,
-                            reason_op,
-                            &all,
-                            false,
-                            for_write,
-                            union_void_if_instructed,
-                        ),
-                        PropertySource::IndexerProperty,
-                    )))
-                }
-                MatchedDicts::Unresolved(candidates) | MatchedDicts::CoveredByUnion(candidates) => {
-                    let expected = type_util::union_of_ts(
-                        reason_op.dupe(),
-                        candidates.iter().map(|d| d.key.dupe()).collect(),
-                        None,
-                    );
-                    F::dict_read_check(cx, env, *trace, use_op, (k, &expected))?;
-                    Ok(Some((
-                        union_property_of_dicts(
-                            cx,
-                            env,
-                            reason_op,
-                            &candidates,
-                            true,
-                            for_write,
-                            union_void_if_instructed,
-                        ),
-                        PropertySource::IndexerProperty,
-                    )))
-                }
-            },
+            }
             _ => Ok(None),
         }
     }
@@ -10374,9 +10395,12 @@ pub mod get_prop_t_kit {
                     };
                     F::cg_lookup(cx, env, *trace, l, true, o.proto_t.dupe(), data)
                 }
-                PropRef::Computed(elem_t) => match elem_t.deref() {
+                PropRef::Computed {
+                    reason: reason_prop,
+                    type_: elem_t,
+                } => match elem_t.deref() {
                     TypeInner::OpenT(_) => {
-                        let loc = type_util::loc_of_t(elem_t).dupe();
+                        let loc = reason_prop.loc().dupe();
                         add_output_with_env(
                                     cx,
                                     env,
@@ -10389,7 +10413,7 @@ pub mod get_prop_t_kit {
                     }
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) if matches!(bound.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SingletonStrT { .. })) =>
                     {
-                        let loc = type_util::loc_of_t(elem_t).dupe();
+                        let loc = reason_prop.loc().dupe();
                         add_output_with_env(
                                     cx,
                                     env,
@@ -10403,7 +10427,7 @@ pub mod get_prop_t_kit {
                     TypeInner::DefT(_, d)
                         if matches!(d.deref(), DefTInner::SingletonStrT { .. }) =>
                     {
-                        let loc = type_util::loc_of_t(elem_t).dupe();
+                        let loc = reason_prop.loc().dupe();
                         add_output_with_env(
                                     cx,
                                     env,
@@ -10416,14 +10440,13 @@ pub mod get_prop_t_kit {
                     }
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) if matches!(bound.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SingletonNumT { .. })) =>
                     {
-                        let reason_prop = reason_of_t(elem_t).dupe();
                         let kind = InvalidObjKey::NumberNonFinite;
                         add_output_with_env(
                                     cx,
                                     env,
                                     flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
                                         object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop),
+                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
                                         kind,
                                     })),
                                 )?;
@@ -10432,14 +10455,13 @@ pub mod get_prop_t_kit {
                     TypeInner::DefT(_, d)
                         if matches!(d.deref(), DefTInner::SingletonNumT { .. }) =>
                     {
-                        let reason_prop = reason_of_t(elem_t).dupe();
                         let kind = InvalidObjKey::NumberNonFinite;
                         add_output_with_env(
                                     cx,
                                     env,
                                     flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
                                         object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop),
+                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
                                         kind,
                                     })),
                                 )?;
@@ -10453,13 +10475,12 @@ pub mod get_prop_t_kit {
                         any_result(elem_t, reason_op),
                     ),
                     _ => {
-                        let reason_prop = reason_of_t(elem_t).dupe();
                         add_output_with_env(
                                     cx,
                                     env,
                                     flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
                                         object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop),
+                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
                                         kind: flow_typing_errors::intermediate_error_types::InvalidObjKey::Other,
                                     })),
                                 )?;
@@ -10482,6 +10503,7 @@ pub fn array_elem_check<'cx>(
     write_action: bool,
     never_union_void_on_computed_prop_access: bool,
     tuple: &Type,
+    key_loc: Option<ALoc>,
     l: &Type,
     use_op: UseOp,
     reason: &Reason,
@@ -10707,7 +10729,10 @@ pub fn array_elem_check<'cx>(
                                         ErrorMessage::ETupleNonIntegerIndex(Box::new(
                                             ETupleNonIntegerIndexData {
                                                 use_op: use_op.dupe(),
-                                                loc: index_reason.loc().dupe(),
+                                                loc: key_loc
+                                                    .as_ref()
+                                                    .unwrap_or_else(|| index_reason.loc())
+                                                    .dupe(),
                                                 index_def_loc: index_reason.def_loc().dupe(),
                                                 index: index_string.into(),
                                             },
@@ -10763,20 +10788,31 @@ pub fn array_elem_check<'cx>(
 
 pub fn propref_for_elem_t<'cx>(
     cx: &mut Context<'cx>,
+    key_loc: Option<ALoc>,
     l: &Type,
 ) -> flow_typing_type::type_::PropRef {
-    propref_for_elem_t_with_env(cx, &FlowJsEnv::entry(), l)
+    propref_for_elem_t_with_env(cx, &FlowJsEnv::entry(), key_loc, l)
 }
 
 pub fn propref_for_elem_t_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    key_loc: Option<ALoc>,
     l: &Type,
 ) -> flow_typing_type::type_::PropRef {
     use flow_common::js_number::numeric_property_name;
     use flow_typing_type::type_::DefTInner;
     use flow_typing_type::type_::PropRef;
     use flow_typing_type::type_util::mk_named_prop;
+
+    let key_reason = |reason: &Reason| match &key_loc {
+        Some(loc) => reason.dupe().reposition(loc.dupe()),
+        None => reason.dupe(),
+    };
+    let computed = || PropRef::Computed {
+        reason: key_reason(reason_of_t(l)),
+        type_: l.dupe(),
+    };
 
     match l.deref() {
         TypeInner::NominalT {
@@ -10788,73 +10824,73 @@ pub fn propref_for_elem_t_with_env<'cx>(
                     if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                         update_lit_type_from_annot(cx, env, l);
                         let name = Name::new(name.dupe());
-                        let reason = reason.dupe().replace_desc(None);
+                        let reason = key_reason(reason).replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                     if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                         if let Some(name) = numeric_property_name(value.0) {
                             update_lit_type_from_annot(cx, env, l);
                             let name = Name::new(name);
-                            let reason = reason.dupe().replace_desc(None);
+                            let reason = key_reason(reason).replace_desc(None);
                             return mk_named_prop(reason, true, name);
                         }
                     }
                     if let DefTInner::UniqueSymbolT(data) = def.deref() {
                         let name = Name::symbol(data.symbol.dupe());
-                        let reason = reason.dupe().replace_desc(None);
+                        let reason = key_reason(reason).replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                 }
             }
-            PropRef::Computed(l.dupe())
+            computed()
         }
         TypeInner::GenericT(deref!(GenericTData { bound, reason, .. })) => {
             if let TypeInner::DefT(_, def) = bound.deref() {
                 if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                     update_lit_type_from_annot(cx, env, l);
                     let name = Name::new(name.dupe());
-                    let reason = reason.dupe().replace_desc(None);
+                    let reason = key_reason(reason).replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
                 if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                     if let Some(name) = numeric_property_name(value.0) {
                         update_lit_type_from_annot(cx, env, l);
                         let name = Name::new(name);
-                        let reason = reason.dupe().replace_desc(None);
+                        let reason = key_reason(reason).replace_desc(None);
                         return mk_named_prop(reason, true, name);
                     }
                 }
                 if let DefTInner::UniqueSymbolT(data) = def.deref() {
                     let name = Name::symbol(data.symbol.dupe());
-                    let reason = reason.dupe().replace_desc(None);
+                    let reason = key_reason(reason).replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
             }
-            PropRef::Computed(l.dupe())
+            computed()
         }
         TypeInner::DefT(reason, def) => {
             if let DefTInner::SingletonStrT { value: name, .. } = def.deref() {
                 update_lit_type_from_annot(cx, env, l);
                 let name = Name::new(name.dupe());
-                let reason = reason.dupe().replace_desc(None);
+                let reason = key_reason(reason).replace_desc(None);
                 return mk_named_prop(reason, true, name);
             }
             if let DefTInner::UniqueSymbolT(data) = def.deref() {
                 let name = Name::symbol(data.symbol.dupe());
-                let reason = reason.dupe().replace_desc(None);
+                let reason = key_reason(reason).replace_desc(None);
                 return mk_named_prop(reason, true, name);
             }
             if let DefTInner::SingletonNumT { value, .. } = def.deref() {
                 if let Some(name) = numeric_property_name(value.0) {
                     update_lit_type_from_annot(cx, env, l);
                     let name = Name::new(name);
-                    let reason = reason.dupe().replace_desc(None);
+                    let reason = key_reason(reason).replace_desc(None);
                     return mk_named_prop(reason, true, name);
                 }
             }
-            PropRef::Computed(l.dupe())
+            computed()
         }
-        _ => PropRef::Computed(l.dupe()),
+        _ => computed(),
     }
 }
 

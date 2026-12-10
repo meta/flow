@@ -2097,6 +2097,7 @@ dependencies = [
 name = "flow_typing_default"
 version = "0.0.0"
 dependencies = [
+ "flow_aloc",
  "flow_common",
  "flow_data_structure_wrapper",
  "flow_typing_type",

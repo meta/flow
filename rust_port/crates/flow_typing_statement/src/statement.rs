@@ -1362,6 +1362,7 @@ fn elem_call_opt_use<CX: ContextFamily>(
     reason_chain: Reason,
     targts: Option<Vec<Targ>>,
     argts: Vec<CallArg>,
+    key_loc: ALoc,
     elem_t: Type,
     specialized_callee: Option<type_::SpecializedCallee>,
 ) -> type_::OptUseT<CX> {
@@ -1390,7 +1391,7 @@ fn elem_call_opt_use<CX: ContextFamily>(
             specialized_callee,
         })),
     };
-    type_::OptUseT::OptCallElemT(use_op, reason_call, reason_lookup, elem_t, action)
+    type_::OptUseT::OptCallElemT(use_op, reason_call, reason_lookup, key_loc, elem_t, action)
 }
 
 // **********
@@ -5748,7 +5749,7 @@ fn create_computed_prop<'a>(
     key_loc: ALoc,
     unconcretized_key: Type,
     concretized_keys: Vec<Type>,
-    reason: Reason,
+    _reason: Reason,
     key_expression: ExpressionReferenceData<ALoc>,
     reason_obj: Reason,
     as_const: bool,
@@ -5784,8 +5785,11 @@ fn create_computed_prop<'a>(
         }
     };
     let mut single_key = |key: Type| -> object_expression_acc::ComputedProp {
-        match flow_js_utils::propref_for_elem_t(cx, &key) {
-            PropRef::Computed(key) => {
+        match flow_js_utils::propref_for_elem_t(cx, Some(key_loc.dupe()), &key) {
+            PropRef::Computed {
+                reason: key_reason,
+                type_: key,
+            } => {
                 if valid_computed_key(cx, &key) {
                     object_expression_acc::ComputedProp::NonLiteralKey {
                         key_loc: key_loc.dupe(),
@@ -5803,8 +5807,7 @@ fn create_computed_prop<'a>(
                                 cx,
                                 ErrorMessage::EObjectComputedPropertyAssign(Box::new((
                                     flow_js_utils::type_reference_with_reason_for_error(
-                                        &key,
-                                        reason.dupe(),
+                                        &key, key_reason,
                                     ),
                                     Some(key_expression.dupe()),
                                     kind,
@@ -5813,11 +5816,12 @@ fn create_computed_prop<'a>(
                             object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey
                         }
                         _ => {
-                            let r = reason_of_t(&key).dupe();
                             flow_js::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EObjectComputedPropertyAssign(Box::new((
-                                    flow_js_utils::type_reference_with_reason_for_error(&key, r),
+                                    flow_js_utils::type_reference_with_reason_for_error(
+                                        &key, key_reason,
+                                    ),
                                     Some(key_expression.dupe()),
                                     invalid_obj_key_kind(&key),
                                 ))),
@@ -9892,12 +9896,14 @@ pub fn optional_chain<'a>(
             let get_opt_use: Rc<dyn Fn(&mut Context<'a>, &Type, Reason) -> type_::OptUseT<Cx>> = {
                 let use_op = use_op.dupe();
                 let reason = reason.dupe();
+                let key_loc = index.loc().dupe();
                 Rc::new(move |_cx: &mut Context<'a>, tind: &Type, _: Reason| {
                     type_::OptUseT::OptGetElemT(
                         use_op.dupe(),
                         reason.dupe(),
                         id,
                         false, // annot
+                        key_loc.dupe(),
                         tind.dupe(),
                     )
                 })
@@ -10460,6 +10466,7 @@ pub fn optional_chain<'a>(
                         let reason_lookup = reason_lookup.dupe();
                         let expr_reason = expr_reason.dupe();
                         let loc = loc.dupe();
+                        let key_loc = prop_expr.loc().dupe();
                         let targts = targts.clone();
                         let specialized_callee = specialized_callee.clone();
                         Rc::new(
@@ -10478,6 +10485,7 @@ pub fn optional_chain<'a>(
                                     mk_reason(None, loc.dupe()),
                                     targts.clone(),
                                     argts.clone(),
+                                    key_loc.dupe(),
                                     elem_t.dupe(),
                                     Some(specialized_callee.clone()),
                                 )
@@ -12193,6 +12201,7 @@ fn assign_member<'a>(
                 UseT::new(UseTInner::SetElemT(Box::new(SetElemTData {
                     use_op,
                     reason,
+                    key_loc: iloc.dupe(),
                     key_t: i,
                     set_mode: mode,
                     write_ctx: wr_ctx,
@@ -17073,15 +17082,16 @@ pub fn mk_class_sig<'a>(
                                         )?;
                                         let name = match concretized_keys.as_slice() {
                                             [single] => {
-                                                match flow_js_utils::propref_for_elem_t(cx, single)
-                                                {
+                                                match flow_js_utils::propref_for_elem_t(
+                                                    cx, None, single,
+                                                ) {
                                                     // Keep the full `Name` so a `unique symbol`
                                                     // key retains its identity instead of
                                                     // collapsing onto the string placeholder.
                                                     PropRef::Named { name, .. } => {
                                                         Some(name.dupe())
                                                     }
-                                                    PropRef::Computed(_)
+                                                    PropRef::Computed { .. }
                                                     | PropRef::Constructor(_) => None,
                                                 }
                                             }
@@ -17372,14 +17382,17 @@ pub fn mk_class_sig<'a>(
                                     ),
                                 )?;
                                 let resolved_name = match concretized_keys.as_slice() {
-                                    [single] => match flow_js_utils::propref_for_elem_t(cx, single)
-                                    {
-                                        // Keep the full `Name` so a `unique symbol` key retains
-                                        // its identity instead of collapsing onto the string
-                                        // placeholder.
-                                        PropRef::Named { name, .. } => Some(name.dupe()),
-                                        PropRef::Computed(_) | PropRef::Constructor(_) => None,
-                                    },
+                                    [single] => {
+                                        match flow_js_utils::propref_for_elem_t(cx, None, single) {
+                                            // Keep the full `Name` so a `unique symbol` key retains
+                                            // its identity instead of collapsing onto the string
+                                            // placeholder.
+                                            PropRef::Named { name, .. } => Some(name.dupe()),
+                                            PropRef::Computed { .. } | PropRef::Constructor(_) => {
+                                                None
+                                            }
+                                        }
+                                    }
                                     _ => None,
                                 };
 
@@ -17708,11 +17721,12 @@ pub fn mk_class_sig<'a>(
                                         )?;
                                     let resolved = match concretized_keys.as_slice() {
                                         [single] => {
-                                            match flow_js_utils::propref_for_elem_t(cx, single) {
+                                            match flow_js_utils::propref_for_elem_t(
+                                                cx, None, single,
+                                            ) {
                                                 PropRef::Named { name, .. } => Some(name.dupe()),
-                                                PropRef::Computed(_) | PropRef::Constructor(_) => {
-                                                    None
-                                                }
+                                                PropRef::Computed { .. }
+                                                | PropRef::Constructor(_) => None,
                                             }
                                         }
                                         _ => None,

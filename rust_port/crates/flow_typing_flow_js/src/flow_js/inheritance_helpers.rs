@@ -332,7 +332,10 @@ pub(super) fn inst_structural_subtype<'cx>(
                                 true,
                                 polarity_lower.dupe(),
                                 polarity_upper.dupe(),
-                                &PropRef::Computed(dict.key.dupe()),
+                                &PropRef::Computed {
+                                    reason: reason_of_t(&dict.key).dupe(),
+                                    type_: dict.key.dupe(),
+                                },
                                 &PropertyType::OrdinaryField {
                                     type_: elemt_of_arrtype(arr),
                                     polarity,
@@ -829,7 +832,7 @@ pub(super) fn check_super<'cx>(
         _ => t.dupe(),
     };
     // Only an inherited indexer whose key overlaps the derived indexer is compared with it.
-    let ignore_dicts = matches!(propref, PropRef::Computed(_));
+    let ignore_dicts = matches!(propref, PropRef::Computed { .. });
     rec_flow(
         cx,
         env,

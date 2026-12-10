@@ -259,7 +259,7 @@ use flow_typing_type::type_util::reason_of_t;
 pub fn string_of_selector(selector: &Selector) -> String {
     match selector {
         // TODO print info about the key
-        Selector::Elem(_) => "Elem _".to_string(),
+        Selector::Elem(_, _) => "Elem _".to_string(),
         Selector::Prop(x, _) => format!("Prop {}", x),
         Selector::ArrRest(i) => format!("ArrRest {}", i),
         Selector::ObjRest(xs) => {
@@ -1009,7 +1009,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             type_::PropRef::Named { reason, name, .. } => {
                 format!("{:?} {}", dump_reason(cx, reason), name)
             }
-            type_::PropRef::Computed(t) => kid(tvars, t),
+            type_::PropRef::Computed { type_: t, .. } => kid(tvars, t),
             type_::PropRef::Constructor(reason) => {
                 format!("{:?} (constructor)", dump_reason(cx, reason))
             }

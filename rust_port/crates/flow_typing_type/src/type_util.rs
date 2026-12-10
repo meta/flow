@@ -585,6 +585,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         }
         UseTInner::SetElemT(data) => {
             let r = data.reason.dupe();
+            let key_loc = data.key_loc.dupe();
             let t1 = data.key_t.clone();
             let m = data.set_mode.clone();
             let wr_ctx = data.write_ctx;
@@ -593,6 +594,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::SetElemT(Box::new(SetElemTData {
                     use_op: op,
                     reason: r.dupe(),
+                    key_loc: key_loc.dupe(),
                     key_t: t1.clone(),
                     set_mode: m.clone(),
                     write_ctx: wr_ctx,
@@ -606,6 +608,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let from_annot = data.from_annot;
             let skip_optional = data.skip_optional;
             let access_iterables = data.access_iterables;
+            let key_loc = data.key_loc.dupe();
             let key_t = data.key_t.clone();
             let tout = data.tout.clone();
             call_util(&data.use_op, &move |use_op| {
@@ -616,6 +619,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    key_loc: key_loc.dupe(),
                     key_t: key_t.clone(),
                     tout: tout.clone(),
                 })))
@@ -844,12 +848,14 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         }
         UseTInner::ElemT(data) => {
             let reason = data.reason.dupe();
+            let key_loc = data.key_loc.dupe();
             let obj = data.obj.dupe();
             let action = data.action.clone();
             call_util(&data.use_op, &move |use_op| {
                 UseT::new(UseTInner::ElemT(Box::new(ElemTData {
                     use_op,
                     reason: reason.dupe(),
+                    key_loc: key_loc.dupe(),
                     obj: obj.dupe(),
                     action: action.clone(),
                 })))
@@ -2346,8 +2352,9 @@ where
 pub fn reason_of_propref(propref: &crate::type_::PropRef) -> &Reason {
     use crate::type_::PropRef;
     match propref {
-        PropRef::Named { reason, .. } | PropRef::Constructor(reason) => reason,
-        PropRef::Computed(t) => reason_of_t(t),
+        PropRef::Named { reason, .. }
+        | PropRef::Computed { reason, .. }
+        | PropRef::Constructor(reason) => reason,
     }
 }
 

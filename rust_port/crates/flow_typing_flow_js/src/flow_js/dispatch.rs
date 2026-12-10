@@ -222,7 +222,7 @@ fn strict_lookup_failed<'cx>(
                     PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                         (reason.loc().dupe(), name_of_propref(propref))
                     }
-                    PropRef::Computed(_) => (reason_op.loc().dupe(), None),
+                    PropRef::Computed { .. } => (reason_op.loc().dupe(), None),
                 };
                 let suggestion = prop_name.as_ref().zip(ids).and_then(|(name, ids)| {
                     let ids: Vec<_> = ids.iter().duped().collect();
@@ -299,7 +299,7 @@ fn strict_computed_lookup_failed<'cx>(
 ) -> Result<(), FlowJsException> {
     match elem_t.deref() {
         OpenT(_) => {
-            let loc = loc_of_t(elem_t);
+            let loc = reason_of_propref(propref).loc();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
@@ -307,7 +307,7 @@ fn strict_computed_lookup_failed<'cx>(
             )?;
         }
         DefT(_, deref!(SingletonStrT { .. })) => {
-            let loc = loc_of_t(elem_t);
+            let loc = reason_of_propref(propref).loc();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
@@ -1527,6 +1527,7 @@ fn __flow_impl<'cx>(
                         from_annot: true,
                         skip_optional: false,
                         access_iterables: false,
+                        key_loc: None,
                         key_t: key_t.dupe(),
                         tout: tout.dupe(),
                     })))
@@ -3486,6 +3487,7 @@ fn __flow_impl<'cx>(
             ElemT(deref!(ElemTData {
                 use_op,
                 reason,
+                key_loc: _,
                 obj: deref!(DefT(_, deref!(ObjT(deref!(ObjType {
                     flags: flags @ Flags {
                         obj_kind: ObjKind::Indexed(dicts),
@@ -3518,6 +3520,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     obj,
                     action: deref!(ElemAction::ReadElem(deref!(ReadElemData {
                         id,
@@ -3555,6 +3558,7 @@ fn __flow_impl<'cx>(
                             &UseT::new(ElemT(Box::new(ElemTData {
                                 use_op: use_op.dupe(),
                                 reason: reason.dupe(),
+                                key_loc: key_loc.dupe(),
                                 obj: obj.dupe(),
                                 action: Box::new(action),
                             }))),
@@ -3795,6 +3799,7 @@ fn __flow_impl<'cx>(
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    key_loc,
                     key_t,
                     tout,
                 }),
@@ -3816,6 +3821,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
+                        key_loc: key_loc.dupe(),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8164,6 +8170,7 @@ fn __flow_impl<'cx>(
                 deref!(SetElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     key_t: key,
                     set_mode: mode,
                     write_ctx,
@@ -8185,6 +8192,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
+                        key_loc: Some(key_loc.dupe()),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8197,6 +8205,7 @@ fn __flow_impl<'cx>(
                 deref!(SetElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     key_t: key,
                     set_mode: mode,
                     write_ctx,
@@ -8218,6 +8227,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
+                        key_loc: Some(key_loc.dupe()),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8234,6 +8244,7 @@ fn __flow_impl<'cx>(
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    key_loc,
                     key_t,
                     tout,
                 }),
@@ -8255,6 +8266,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
+                        key_loc: key_loc.dupe(),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8271,6 +8283,7 @@ fn __flow_impl<'cx>(
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    key_loc,
                     key_t,
                     tout,
                 }),
@@ -8292,6 +8305,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
+                        key_loc: key_loc.dupe(),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8305,6 +8319,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason: reason_call,
                     prop_reason: reason_lookup,
+                    key_loc,
                     key_t: key,
                     method_action: action,
                 }),
@@ -8320,6 +8335,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason_lookup.dupe(),
+                        key_loc: Some(key_loc.dupe()),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8333,6 +8349,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason: reason_call,
                     prop_reason: reason_lookup,
+                    key_loc,
                     key_t: key,
                     method_action: action,
                 }),
@@ -8348,6 +8365,7 @@ fn __flow_impl<'cx>(
                     &UseT::new(ElemT(Box::new(ElemTData {
                         use_op: use_op.dupe(),
                         reason: reason_lookup.dupe(),
+                        key_loc: Some(key_loc.dupe()),
                         obj: l.dupe(),
                         action: Box::new(action),
                     }))),
@@ -8362,6 +8380,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op: _,
                     reason,
+                    key_loc: _,
                     obj: obj @ deref!(DefT(_, deref!(InstanceT(inst)))),
                     action:
                         deref!(ElemAction::ReadElem(deref!(ReadElemData {
@@ -8398,12 +8417,13 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     obj: obj @ deref!(DefT(_, deref!(ObjT(_) | InstanceT(_) | ClassT(_)))),
                     action,
                 }),
             ),
         ) => {
-            let propref = flow_js_utils::propref_for_elem_t_with_env(cx, env, l);
+            let propref = flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.dupe(), l);
             elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
         }
         // A union key has been split by now, and each of its keys is read from the
@@ -8414,6 +8434,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     obj: obj @ deref!(IntersectionT(_, rep)),
                     action:
                         deref!(ElemAction::ReadElem(deref!(ReadElemData {
@@ -8433,6 +8454,7 @@ fn __flow_impl<'cx>(
                 from_annot: *from_annot,
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
+                key_loc: key_loc.dupe(),
                 key_t: l.dupe(),
                 tout: tout.dupe(),
             })));
@@ -8444,6 +8466,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc: _,
                     obj: obj @ deref!(AnyT(_, _) | PlaceholderT(_)),
                     action,
                 }),
@@ -8471,6 +8494,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason: reason_op,
+                    key_loc: _,
                     obj: obj @ deref!(DefT(_, deref!(ArrT(arrtype)))),
                     action,
                 }),
@@ -8552,6 +8576,7 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     obj: obj @ deref!(DefT(reason_tup, deref!(ArrT(arrtype)))),
                     action,
                 }),
@@ -8581,6 +8606,7 @@ fn __flow_impl<'cx>(
                 write_action,
                 never_union_void_on_computed_prop_access,
                 obj,
+                key_loc.dupe(),
                 l,
                 use_op.dupe(),
                 reason,
@@ -8606,12 +8632,13 @@ fn __flow_impl<'cx>(
                 deref!(ElemTData {
                     use_op,
                     reason,
+                    key_loc,
                     obj: obj @ deref!(DefT(_, deref!(ArrT(_)))),
                     action,
                 }),
             ),
         ) if let propref @ PropRef::Named { .. } =
-            flow_js_utils::propref_for_elem_t_with_env(cx, env, l) =>
+            flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.dupe(), l) =>
         {
             elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
         }
@@ -9504,7 +9531,10 @@ fn __flow_impl<'cx>(
                     reference,
                     instance,
                     l,
-                    PropRef::Computed(dict.key.dupe()),
+                    PropRef::Computed {
+                        reason: reason_of_t(&dict.key).dupe(),
+                        type_: dict.key.dupe(),
+                    },
                     &p,
                     *strictness_kind,
                 )?;
@@ -10152,18 +10182,28 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            GetElemT(deref!(GetElemTData { key_t, tout, .. })),
+            GetElemT(
+                deref!(GetElemTData {
+                    key_loc,
+                    key_t,
+                    tout,
+                    ..
+                }),
+            ),
         ) => {
-            let reason = reason_of_t(key_t);
+            let member_loc = key_loc.as_ref().unwrap_or_else(|| loc_of_t(key_t)).dupe();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
                 ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidMemberAccess(Box::new(
                     EnumInvalidMemberAccessData {
                         member: EnumMemberAccess::Computed(
-                            flow_js_utils::type_reference_for_error(key_t),
+                            flow_js_utils::type_reference_at_loc_for_error(
+                                key_t,
+                                member_loc.dupe(),
+                            ),
                         ),
-                        member_loc: reason.loc().dupe(),
+                        member_loc: member_loc.dupe(),
                         enum_: EnumReferenceData {
                             loc: type_util::ref_loc_of_t(l).dupe(),
                             name: enum_info.enum_name().map(Dupe::dupe),
@@ -10171,7 +10211,7 @@ fn __flow_impl<'cx>(
                     },
                 ))),
             )?;
-            let any = any_t::error(reason.dupe());
+            let any = any_t::error(Reason::new(None, member_loc));
             tout.add(any);
         }
         (
@@ -10428,7 +10468,7 @@ fn __flow_impl<'cx>(
             let lookup_default = LookupDefaultResult::Collect(tout.dupe());
             let reason_prop = match &**propref {
                 PropRef::Named { reason, .. } | PropRef::Constructor(reason) => reason,
-                PropRef::Computed(_) => reason_op,
+                PropRef::Computed { .. } => reason_op,
             };
             let test_info = Some((*id, (reason_prop.dupe(), l.dupe())));
             let lookup_default = match l.deref() {
@@ -10942,7 +10982,7 @@ fn __flow_impl<'cx>(
                     reason: reason_op,
                     lookup_kind: deref!(LookupKind::Strict(strict_obj)),
                     try_ts_on_failure,
-                    propref: propref @ deref!(PropRef::Computed(elem_t)),
+                    propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
                     lookup_action: action,
                     method_accessible: _,
                     ids: _,
@@ -10964,7 +11004,7 @@ fn __flow_impl<'cx>(
                     lookup_kind: deref!(LookupKind::Strict(strict_obj)),
                     indexer_fallback: _,
                     try_ts_on_failure,
-                    propref: propref @ deref!(PropRef::Computed(elem_t)),
+                    propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
                     lookup_action: action,
                     method_accessible: _,
                     ids: _,

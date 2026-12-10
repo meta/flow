@@ -1365,12 +1365,12 @@ pub fn selector_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
 ) -> Selector {
     match t {
         Selector::Prop(_, _) => t,
-        Selector::Elem(ref inner_t) => {
+        Selector::Elem(ref key_loc, ref inner_t) => {
             let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
             if inner_t.ptr_eq(&inner_t_prime) {
                 t
             } else {
-                Selector::Elem(inner_t_prime)
+                Selector::Elem(key_loc.dupe(), inner_t_prime)
             }
         }
         Selector::ObjRest(_) | Selector::ArrRest(_) | Selector::Default => t,

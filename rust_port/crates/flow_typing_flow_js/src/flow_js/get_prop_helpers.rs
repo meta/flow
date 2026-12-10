@@ -413,11 +413,11 @@ pub(super) fn write_computed_obj_prop<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: &UseOp,
+    reason: &Reason,
     elem_t: &Type,
     obj_t: &Type,
     tin: &Type,
 ) -> Result<(), FlowJsException> {
-    let reason = reason_of_t(elem_t);
     fn loop_<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -429,7 +429,7 @@ pub(super) fn write_computed_obj_prop<'cx>(
         tin: &Type,
     ) -> Result<(), FlowJsException> {
         match elem_t.deref() {
-            TypeInner::DefT(reason, def_t)
+            TypeInner::DefT(_, def_t)
                 if matches!(def_t.deref(), DefTInner::SingletonStrT { .. }) =>
             {
                 let loc = reason.loc().dupe();
@@ -484,7 +484,7 @@ pub(super) fn write_computed_obj_prop<'cx>(
             TypeInner::NominalT { nominal_type, .. } if let Some(upper) = &nominal_type.upper_t => {
                 loop_(cx, env, trace, use_op, upper, reason, obj_t, tin)
             }
-            TypeInner::DefT(reason, def_t)
+            TypeInner::DefT(_, def_t)
                 if matches!(def_t.deref(), DefTInner::SingletonNumT { .. }) =>
             {
                 let kind = InvalidObjKey::NumberNonFinite;
@@ -652,9 +652,10 @@ pub(super) fn write_obj_prop<'cx>(
                     )
                 }
             }
-            PropRef::Computed(elem_t) => {
-                write_computed_obj_prop(cx, env, trace, use_op, elem_t, &obj_t, tin)
-            }
+            PropRef::Computed {
+                reason,
+                type_: elem_t,
+            } => write_computed_obj_prop(cx, env, trace, use_op, reason, elem_t, &obj_t, tin),
         },
     }
 }

@@ -549,7 +549,7 @@ pub fn selector_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
 ) -> Acc {
     match selector {
         Selector::Prop(..) => acc,
-        Selector::Elem(key) => visitor.type_(cx, pole_todo(), acc, key),
+        Selector::Elem(_, key) => visitor.type_(cx, pole_todo(), acc, key),
         Selector::ObjRest(_) => acc,
         Selector::ArrRest(_) => acc,
         Selector::Default => acc,

@@ -427,18 +427,21 @@ References:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:16:27
+Error ------------------------------------------------------------------------------------- ops_on_react_config.js:16:21
 
 Cannot access `{f?: number, g: number}` [1] with computed property using `string` [2]. [invalid-computed-prop]
 
-   ops_on_react_config.js:16:27
+   ops_on_react_config.js:16:21
    16| export const x3 = t['' as string];
-                                 ^^^^^^ [2]
+                           ^^^^^^^^^^^^
 
 References:
    ops_on_react_config.js:7:18
     7| declare const t: T;
                         ^ [1]
+   ops_on_react_config.js:16:27
+   16| export const x3 = t['' as string];
+                                 ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:19:19

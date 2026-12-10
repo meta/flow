@@ -2365,7 +2365,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                                 }
                             }
                         }
-                        type_::PropRef::Computed(_) => error_unsupported(cx, &t, &op),
+                        type_::PropRef::Computed { .. } => error_unsupported(cx, &t, &op),
                     }
                 }
                 TypeInner::DefT(_, def_t) if let DefTInner::ObjT(o) = def_t.deref() => {
@@ -2790,7 +2790,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                             // Annotation inference is never speculative
                             .unwrap()
                         }
-                        type_::PropRef::Computed(_) => error_unsupported(cx, &t, &op),
+                        type_::PropRef::Computed { .. } => error_unsupported(cx, &t, &op),
                     }
                 }
                 TypeInner::DefT(reason_obj, def_t) if let DefTInner::ObjT(o) = def_t.deref() => {
@@ -3015,7 +3015,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         DefTInner::ObjT(_) | DefTInner::InstanceT(_)
                     ) =>
                 {
-                    let prop_ref = flow_js_utils::propref_for_elem_t(cx, &t);
+                    let prop_ref = flow_js_utils::propref_for_elem_t(cx, None, &t);
                     elab_t(
                         cx,
                         Some(seen),
@@ -3052,6 +3052,7 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                         false,
                         *from_annot,
                         &source_type,
+                        None,
                         &t,
                         use_op.dupe(),
                         reason_op,

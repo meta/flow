@@ -377,7 +377,7 @@ fn mk_selector_reason_has_default<'cx>(
                 }),
             ));
             (
-                type_::Selector::Elem(key),
+                type_::Selector::Elem(loc.dupe(), key),
                 reason::mk_reason(None, loc.dupe()),
                 *has_default,
             )
@@ -413,7 +413,7 @@ fn mk_selector_reason_has_default<'cx>(
         } => {
             let t = expression(cx, Some(EnclosingContext::IndexContext), None, None, exp)?;
             (
-                type_::Selector::Elem(t),
+                type_::Selector::Elem(exp.loc().dupe(), t),
                 reason::mk_reason(None, loc.dupe()),
                 *has_default,
             )

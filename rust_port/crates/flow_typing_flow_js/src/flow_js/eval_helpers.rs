@@ -127,13 +127,14 @@ pub(super) fn eval_selector<'cx>(
                 getprop_ub()
             }
         }
-        Selector::Elem(key_t) => UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
+        Selector::Elem(key_loc, key_t) => UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
             use_op: unknown_use(),
             reason: reason.dupe(),
             id: None,
             from_annot: annot,
             skip_optional: false,
             access_iterables: false,
+            key_loc: Some(key_loc.dupe()),
             key_t: key_t.dupe(),
             tout: tout.dupe(),
         }))),
@@ -1002,6 +1003,7 @@ pub(super) fn eval_destructor<'cx>(
                         from_annot: true,
                         skip_optional: false,
                         access_iterables: false,
+                        key_loc: None,
                         key_t: index_type.dupe(),
                         tout: tout.dupe(),
                     })));

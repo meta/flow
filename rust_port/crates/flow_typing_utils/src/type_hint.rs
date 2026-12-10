@@ -1451,6 +1451,7 @@ fn type_of_hint_decomposition<'cx>(
                         from_annot: true,
                         skip_optional,
                         access_iterables: true,
+                        key_loc: None,
                         key_t: Type::new(TypeInner::DefT(reason2.dupe(), DefT::new(num.clone()))),
                         tout: tout.dupe(),
                     })));
@@ -1723,10 +1724,13 @@ fn type_of_hint_decomposition<'cx>(
                     env,
                     &t,
                     reason.dupe(),
-                    PropRef::Computed(Type::new(TypeInner::DefT(
-                        reason.dupe(),
-                        DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
-                    ))),
+                    PropRef::Computed {
+                        reason: reason.dupe(),
+                        type_: Type::new(TypeInner::DefT(
+                            reason.dupe(),
+                            DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
+                        )),
+                    },
                 )?)
             }
             ConcrHintDecompositionInner::DecompMethodName(name) => {
@@ -1800,6 +1804,7 @@ fn type_of_hint_decomposition<'cx>(
                         from_annot: true,
                         skip_optional,
                         access_iterables: false,
+                        key_loc: Some(comp_reason2.loc().dupe()),
                         key_t,
                         tout: tout.dupe(),
                     })));

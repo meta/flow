@@ -640,14 +640,14 @@ References:
                    ^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:16:12
+Error ----------------------------------------------------------------------------------------------------- test.js:16:5
 
 Cannot assign `1` to `err['a']` because an index signature declaring the expected key / value type is missing in object
 literal [1]. [prop-missing]
 
-   test.js:16:12
+   test.js:16:5
    16| err['a' as string] = 1; // ERROR
-                  ^^^^^^
+           ^^^^^^^^^^^^^
 
 References:
    test.js:10:13
