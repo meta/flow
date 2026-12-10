@@ -23,5 +23,5 @@ nix = { version = "0.32.0", features = ["dir", "event", "hostname", "inotify", "
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 human_bytes = "0.4.3"
 num_cpus = "1.16"
-rayon = "1.11.0"
-tracing = { version = "0.1.41", features = ["attributes", "valuable"] }
+rayon = "1.12.0"
+tracing = { version = "0.1.44", features = ["attributes", "valuable"] }

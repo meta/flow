@@ -27,5 +27,5 @@ flow_typing_ty_normalizer = { path = "../flow_typing_ty_normalizer" }
 flow_typing_type = { path = "../flow_typing_type" }
 flow_typing_utils = { path = "../flow_typing_utils" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
-regex = "1.13.1"
+regex = "1.13.2"
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }

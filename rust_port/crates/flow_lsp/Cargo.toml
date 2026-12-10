@@ -9,6 +9,6 @@ edition = "2024"
 flow_parser = { path = "../flow_parser" }
 flow_server_utils = { path = "../flow_server_utils" }
 lsp-types = "0.97"
-regex = "1.13.1"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }

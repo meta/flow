@@ -14,7 +14,7 @@ dupe = "0.9.1"
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 hashbrown = "0.17.1"
 logos = "0.16.1"
-regex = "1.13.1"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 

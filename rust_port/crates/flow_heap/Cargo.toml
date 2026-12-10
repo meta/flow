@@ -21,5 +21,5 @@ flow_type_sig = { path = "../flow_type_sig" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 lz4_flex = "0.14.0"
 parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde"] }
-rayon = "1.11.0"
+rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive", "rc"] }

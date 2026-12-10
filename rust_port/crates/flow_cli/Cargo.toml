@@ -66,7 +66,7 @@ flow_typing_ty_normalizer = { path = "../flow_typing_ty_normalizer" }
 flow_typing_type = { path = "../flow_typing_type" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 flow_utils_tty = { path = "../flow_utils_tty" }
-libc = "0.2.186"
+libc = "0.2.191"
 lsp-types = "0.97"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }

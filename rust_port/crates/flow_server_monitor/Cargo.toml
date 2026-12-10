@@ -30,7 +30,7 @@ flow_server_watchman_expression_terms = { path = "../flow_server_watchman_expres
 flow_tokio_runtime = { path = "../flow_tokio_runtime" }
 flow_watchman = { path = "../flow_watchman" }
 futures = { version = "0.3.34", features = ["async-await", "compat"] }
-libc = "0.2.186"
+libc = "0.2.191"
 lsp-types = "0.97"
 nix = { version = "0.32.0", features = ["dir", "event", "hostname", "inotify", "ioctl", "mman", "mount", "net", "poll", "pthread", "ptrace", "reboot", "resource", "sched", "signal", "term", "time", "user", "zerocopy"] }
 serde = { version = "1.0.229", features = ["derive", "rc"] }

@@ -25,5 +25,5 @@ flow_typing_tvar = { path = "../flow_typing_tvar" }
 flow_typing_type = { path = "../flow_typing_type" }
 flow_typing_visitors = { path = "../flow_typing_visitors" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
-regex = "1.13.1"
+regex = "1.13.2"
 vec1 = { version = "1.12.1", features = ["serde"] }

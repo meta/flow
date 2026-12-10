@@ -13,7 +13,7 @@ flow_parser_utils_output = { path = "../flow_parser_utils_output" }
 flow_parser_wasm = { path = "../flow_parser_wasm" }
 flow_tokio_runtime = { path = "../flow_tokio_runtime" }
 futures = { version = "0.3.34", features = ["async-await", "compat"] }
-regex = "1.13.1"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 similar = { version = "3.2.1", features = ["bytes", "inline", "unicode"] }

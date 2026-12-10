@@ -32,7 +32,7 @@ flow_server_utils = { path = "../flow_server_utils" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 flow_utils_find = { path = "../flow_utils_find" }
 flow_utils_tty = { path = "../flow_utils_tty" }
-regex = "1.13.1"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 vec1 = { version = "1.12.1", features = ["serde"] }
 

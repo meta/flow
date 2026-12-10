@@ -9,7 +9,7 @@ edition = "2024"
 flow_common = { path = "../flow_common" }
 flow_common_exit_status = { path = "../flow_common_exit_status" }
 flow_common_xx = { path = "../flow_common_xx" }
-libc = "0.2.186"
+libc = "0.2.191"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fbcode_build)"]}

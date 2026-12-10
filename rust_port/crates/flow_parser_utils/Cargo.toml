@@ -17,7 +17,7 @@ flow_common = { path = "../flow_common" }
 flow_common_tarjan = { path = "../flow_common_tarjan" }
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_parser = { path = "../flow_parser" }
-regex = "1.13.1"
+regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 vec1 = { version = "1.12.1", features = ["serde"] }
 
