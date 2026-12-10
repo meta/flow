@@ -967,6 +967,7 @@ fn resolve_annotated_function<'cx>(
         &tparams_map,
         reason.dupe(),
         true,
+        statement::JsdocFuncOverride::None,
         function_,
     )?;
     let (ref func_sig, ref reconstruct, ref deferred_tg_check) = sig_data;
@@ -1790,6 +1791,7 @@ fn resolve_binding<'cx>(
                 &tparams_map,
                 reason_fun,
                 true,
+                statement::JsdocFuncOverride::None,
                 function_,
             )?;
             let (ref func_sig, ref reconstruct, ref deferred_tg_check) = sig_data;
@@ -1841,6 +1843,7 @@ fn resolve_binding<'cx>(
                     statics,
                     reason_fun,
                     function_loc.dupe(),
+                    statement::JsdocFuncOverride::None,
                     function_,
                 )?
             };
@@ -2201,6 +2204,7 @@ fn resolve_inferred_function<'cx>(
         statics,
         reason.dupe(),
         function_loc.dupe(),
+        statement::JsdocFuncOverride::None,
         function_,
     )?;
     let (fun_type, _) = &fn_;

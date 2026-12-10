@@ -2235,6 +2235,14 @@ fn hook_check<'a>(
 // * flow to check types/create graphs for merge-time checking
 // ***************************************************************
 
+#[derive(Clone, Copy)]
+pub enum JsdocFuncOverride<'a> {
+    None,
+    Function(&'a ast::types::Annotation<ALoc, ALoc>),
+    Getter(&'a ast::types::Annotation<ALoc, ALoc>),
+    Setter(&'a ast::types::Annotation<ALoc, ALoc>),
+}
+
 fn jsdoc_enabled(cx: &Context<'_>) -> bool {
     cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(cx.file())
 }
@@ -5637,8 +5645,14 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, prop_loc.dupe());
-                    let (t, typed_func) =
-                        mk_function_expression(cx, false, reason, fn_loc.dupe(), func)?;
+                    let (t, typed_func) = mk_function_expression(
+                        cx,
+                        false,
+                        reason,
+                        fn_loc.dupe(),
+                        JsdocFuncOverride::None,
+                        func,
+                    )?;
                     let t_clone = t.dupe();
                     let acc = acc.add_prop(|pmap| {
                         pmap.insert(
@@ -5710,8 +5724,14 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
-                    let (function_type, typed_func) =
-                        mk_function_expression(cx, false, reason, vloc.dupe(), func)?;
+                    let (function_type, typed_func) = mk_function_expression(
+                        cx,
+                        false,
+                        reason,
+                        vloc.dupe(),
+                        JsdocFuncOverride::None,
+                        func,
+                    )?;
                     let return_t = type_::extract_getter_type(&function_type);
                     let return_t_clone = return_t.dupe();
                     let acc = acc.add_prop(|pmap| {
@@ -5793,8 +5813,14 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
-                    let (function_type, typed_func) =
-                        mk_function_expression(cx, false, reason, vloc.dupe(), func)?;
+                    let (function_type, typed_func) = mk_function_expression(
+                        cx,
+                        false,
+                        reason,
+                        vloc.dupe(),
+                        JsdocFuncOverride::None,
+                        func,
+                    )?;
                     let param_t = type_::extract_setter_type(&function_type);
                     let param_t_clone = param_t.dupe();
                     let acc = acc.add_prop(|pmap| {
@@ -7933,13 +7959,27 @@ fn expression_<'a>(
         ExpressionInner::Function { inner, .. } => {
             let reason = mk_reason(None, inner.sig_loc.dupe());
             let (t, func) = match &inner.id {
-                None => mk_function_expression(cx, true, reason, loc.dupe(), inner)?,
+                None => mk_function_expression(
+                    cx,
+                    true,
+                    reason,
+                    loc.dupe(),
+                    JsdocFuncOverride::None,
+                    inner,
+                )?,
                 Some(_) => {
                     let prev_scope_kind = type_env::set_scope_kind(
                         cx,
                         flow_env_builder::name_def_types::ScopeKind::Ordinary,
                     );
-                    let (t, func) = mk_function_expression(cx, true, reason, loc.dupe(), inner)?;
+                    let (t, func) = mk_function_expression(
+                        cx,
+                        true,
+                        reason,
+                        loc.dupe(),
+                        JsdocFuncOverride::None,
+                        inner,
+                    )?;
                     type_env::set_scope_kind(cx, prev_scope_kind);
                     (t, func)
                 }
@@ -15589,6 +15629,7 @@ pub fn mk_class_sig<'a>(
                             tparams_map,
                             reason.dupe(),
                             false,
+                            JsdocFuncOverride::None,
                             function_,
                         )?;
                         let func_sig = func_sig_data.clone();
@@ -15720,6 +15761,7 @@ pub fn mk_class_sig<'a>(
             tparams_map,
             reason,
             true,
+            JsdocFuncOverride::None,
             func,
         )
     }
@@ -16320,6 +16362,8 @@ pub fn mk_class_sig<'a>(
                             },
                             default: None,
                             has_anno: false,
+                            jsdoc_optional: false,
+                            jsdoc_synthetic: false,
                         };
                         Ok(func_class_sig_types::func::Func {
                             reason: mk_reason(None, name_loc.dupe()),
@@ -16865,6 +16909,8 @@ pub fn mk_class_sig<'a>(
                                 ),
                                 default: None,
                                 has_anno: true,
+                                jsdoc_optional: false,
+                                jsdoc_synthetic: false,
                             }
                         };
 
@@ -16912,6 +16958,8 @@ pub fn mk_class_sig<'a>(
                                     optional: false,
                                 },
                                 has_anno: true,
+                                jsdoc_synthetic: false,
+                                comments: rest_comments.dupe(),
                             };
                             let typed_rest = ast::types::function::RestParam {
                                 loc: rest_loc,
@@ -19166,6 +19214,8 @@ pub fn mk_record_sig<'a>(
                             },
                             default: None,
                             has_anno: false,
+                            jsdoc_optional: false,
+                            jsdoc_synthetic: false,
                         };
                         Ok(func::Func {
                             reason: mk_reason(None, name_loc.dupe()),
@@ -19277,6 +19327,7 @@ pub fn mk_record_sig<'a>(
                                         &tparams_map_with_this,
                                         reason.dupe(),
                                         true,
+                                        JsdocFuncOverride::None,
                                         func,
                                     )?;
                                 let params_ref: Rc<
@@ -20121,6 +20172,10 @@ fn contextual_return_admits_undefined<'a>(
     admits_undefined
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "extends mk_func_sig with an optional JSDoc fallback override"
+)]
 pub fn mk_func_sig<'a>(
     cx: &mut Context<'a>,
     require_return_annot: bool,
@@ -20129,6 +20184,7 @@ pub fn mk_func_sig<'a>(
     tparams_map: &FlowOrdMap<SubstName, Type>,
     reason: Reason,
     literal: bool,
+    jsdoc_override: JsdocFuncOverride<'_>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<
     (
@@ -20140,6 +20196,14 @@ pub fn mk_func_sig<'a>(
 > {
     use flow_typing_loc_env::func_class_sig_types::func;
     use flow_typing_loc_env::func_stmt_config_types;
+
+    let jsdoc_fn_type = match jsdoc_override {
+        JsdocFuncOverride::Function(a) => match a.annotation.deref() {
+            ast::types::TypeInner::Function { inner, .. } => Some(inner.as_ref()),
+            _ => None,
+        },
+        _ => None,
+    };
 
     let constructor = matches!(meth_kind, type_annotation::MethodKind::ConstructorKind);
     let getset = matches!(
@@ -20172,8 +20236,21 @@ pub fn mk_func_sig<'a>(
         tparams_map: &FlowOrdMap<SubstName, Type>,
         reason: Reason,
         annot: &ast::types::AnnotationOrHint<ALoc, ALoc>,
+        jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
     ) -> Result<(Type, ast::types::AnnotationOrHint<ALoc, (ALoc, Type)>), JobError> {
         Ok(match annot {
+            ast::types::AnnotationOrHint::Missing(loc) if let Some(ja) = jsdoc_annot => {
+                let (t, _) = type_annotation::mk_type_available_annotation(
+                    cx,
+                    tparams_map.dupe(),
+                    ja,
+                    BindsSingleValue::No,
+                )?;
+                (
+                    t.dupe(),
+                    ast::types::AnnotationOrHint::Missing((loc.dupe(), t)),
+                )
+            }
             ast::types::AnnotationOrHint::Missing(loc)
                 if !matches!(
                     cx.typing_mode(),
@@ -20213,6 +20290,7 @@ pub fn mk_func_sig<'a>(
         cx: &mut Context<'a>,
         tparams_map: &FlowOrdMap<SubstName, Type>,
         id: &ast::pattern::Identifier<ALoc, ALoc>,
+        jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
         mk_reason_fn: impl FnOnce(FlowSmolStr) -> Reason,
     ) -> Result<(Type, ast::pattern::Identifier<ALoc, (ALoc, Type)>), JobError> {
         let ast::pattern::Identifier {
@@ -20223,7 +20301,7 @@ pub fn mk_func_sig<'a>(
         let id_loc = name.loc.dupe();
         let name_str = name.name.dupe();
         let reason = mk_reason_fn(name_str);
-        let (t, typed_annot) = mk_param_annot(cx, tparams_map, reason, annot)?;
+        let (t, typed_annot) = mk_param_annot(cx, tparams_map, reason, annot, jsdoc_annot)?;
         let typed_name = ast::Identifier::new(ast::IdentifierInner {
             loc: (id_loc, t.dupe()),
             name: name.name.dupe(),
@@ -20242,6 +20320,8 @@ pub fn mk_func_sig<'a>(
     fn mk_param<'a>(
         cx: &mut Context<'a>,
         tparams_map: &FlowOrdMap<SubstName, Type>,
+        jsdoc_override_annot: Option<ast::types::Annotation<ALoc, ALoc>>,
+        jsdoc_optional: bool,
         param: &ast::function::Param<ALoc, ALoc>,
     ) -> Result<func_stmt_config_types::Param, JobError> {
         match param {
@@ -20273,6 +20353,8 @@ pub fn mk_func_sig<'a>(
                     }),
                     default: None,
                     has_anno: true,
+                    jsdoc_optional: false,
+                    jsdoc_synthetic: false,
                 })
             }
             ast::function::Param::RegularParam {
@@ -20282,22 +20364,37 @@ pub fn mk_func_sig<'a>(
             } => {
                 let loc = loc.dupe();
                 let ploc = argument.loc().dupe();
-                let has_param_anno = match crate::destructuring::type_of_pattern(argument) {
-                    ast::types::AnnotationOrHint::Missing(_) => false,
-                    ast::types::AnnotationOrHint::Available(_) => true,
+                let explicit_has_anno = matches!(
+                    crate::destructuring::type_of_pattern(argument),
+                    ast::types::AnnotationOrHint::Available(_)
+                );
+                let jsdoc_annot = if explicit_has_anno {
+                    None
+                } else {
+                    jsdoc_override_annot.or_else(|| {
+                        jsdoc_enabled(cx)
+                            .then(|| flow_parser_utils::jsdoc_type::param(param))
+                            .flatten()
+                    })
                 };
+                let has_param_anno = explicit_has_anno || jsdoc_annot.is_some();
+                let effective_jsdoc_optional = !explicit_has_anno && jsdoc_optional;
                 let (t, pattern) = match argument {
                     ast::pattern::Pattern::Identifier { inner: id, .. } => {
                         let ploc_clone = ploc.dupe();
-                        let (t, typed_id) = id_param(cx, tparams_map, id, move |name| {
-                            mk_reason(VirtualReasonDesc::RIdentifier(name), ploc_clone)
-                        })?;
+                        let (t, typed_id) =
+                            id_param(cx, tparams_map, id, jsdoc_annot.as_ref(), move |name| {
+                                mk_reason(VirtualReasonDesc::RIdentifier(name), ploc_clone)
+                            })?;
                         if has_param_anno {
                             type_env::record_param_type_view(
                                 cx,
                                 flow_env_builder::env_api::DefLocType::OrdinaryNameLoc,
                                 id.name.loc.dupe(),
-                                slot_value_t(&t, id.optional && default.is_none()),
+                                slot_value_t(
+                                    &t,
+                                    (id.optional || effective_jsdoc_optional) && default.is_none(),
+                                ),
                                 tparams_map,
                             );
                         }
@@ -20305,8 +20402,13 @@ pub fn mk_func_sig<'a>(
                     }
                     ast::pattern::Pattern::Object { inner, .. } => {
                         let reason = mk_reason(None, ploc.dupe());
-                        let (t, typed_annot) =
-                            mk_param_annot(cx, tparams_map, reason, &inner.annot)?;
+                        let (t, typed_annot) = mk_param_annot(
+                            cx,
+                            tparams_map,
+                            reason,
+                            &inner.annot,
+                            jsdoc_annot.as_ref(),
+                        )?;
                         (
                             t,
                             func_stmt_config_types::Pattern::Object {
@@ -20319,8 +20421,13 @@ pub fn mk_func_sig<'a>(
                     }
                     ast::pattern::Pattern::Array { inner, .. } => {
                         let reason = mk_reason(None, ploc.dupe());
-                        let (t, typed_annot) =
-                            mk_param_annot(cx, tparams_map, reason, &inner.annot)?;
+                        let (t, typed_annot) = mk_param_annot(
+                            cx,
+                            tparams_map,
+                            reason,
+                            &inner.annot,
+                            jsdoc_annot.as_ref(),
+                        )?;
                         (
                             t,
                             func_stmt_config_types::Pattern::Array {
@@ -20342,6 +20449,8 @@ pub fn mk_func_sig<'a>(
                     pattern,
                     default: default.clone(),
                     has_anno: has_param_anno,
+                    jsdoc_optional: effective_jsdoc_optional,
+                    jsdoc_synthetic: false,
                 })
             }
         }
@@ -20350,24 +20459,37 @@ pub fn mk_func_sig<'a>(
     fn mk_rest<'a>(
         cx: &mut Context<'a>,
         tparams_map: &FlowOrdMap<SubstName, Type>,
+        jsdoc_override_annot: Option<ast::types::Annotation<ALoc, ALoc>>,
         rest: &ast::function::RestParam<ALoc, ALoc>,
     ) -> Result<Result<func_stmt_config_types::Rest, Box<ErrorMessage<ALoc>>>, JobError> {
         let ast::function::RestParam {
             loc,
             argument,
-            comments: _,
+            comments,
         } = rest;
         let loc = loc.dupe();
         let ploc = argument.loc().dupe();
-        let has_param_anno = match crate::destructuring::type_of_pattern(argument) {
-            ast::types::AnnotationOrHint::Missing(_) => false,
-            ast::types::AnnotationOrHint::Available(_) => true,
+        let explicit_has_anno = matches!(
+            crate::destructuring::type_of_pattern(argument),
+            ast::types::AnnotationOrHint::Available(_)
+        );
+        let jsdoc_annot = if explicit_has_anno {
+            None
+        } else {
+            jsdoc_override_annot.or_else(|| {
+                jsdoc_enabled(cx)
+                    .then(|| flow_parser_utils::jsdoc_type::rest_param(argument, comments.as_ref()))
+                    .flatten()
+            })
         };
+        let has_param_anno = explicit_has_anno || jsdoc_annot.is_some();
         Ok(match argument {
             ast::pattern::Pattern::Identifier { inner: id, .. } => {
                 let ploc_clone = ploc.dupe();
                 let (t, typed_id) =
-                    id_param(cx, tparams_map, id, move |_| mk_reason(None, ploc_clone))?;
+                    id_param(cx, tparams_map, id, jsdoc_annot.as_ref(), move |_| {
+                        mk_reason(None, ploc_clone)
+                    })?;
                 if has_param_anno {
                     type_env::record_param_type_view(
                         cx,
@@ -20383,6 +20505,8 @@ pub fn mk_func_sig<'a>(
                     ploc,
                     id: typed_id,
                     has_anno: has_param_anno,
+                    jsdoc_synthetic: false,
+                    comments: comments.dupe(),
                 })
             }
             ast::pattern::Pattern::Object { .. }
@@ -20422,9 +20546,28 @@ pub fn mk_func_sig<'a>(
         })
     }
 
+    fn synth_jsdoc_ident(
+        loc: &ALoc,
+        name_opt: Option<FlowSmolStr>,
+        t: &Type,
+        optional: bool,
+    ) -> ast::pattern::Identifier<ALoc, (ALoc, Type)> {
+        ast::pattern::Identifier {
+            name: ast::Identifier::new(ast::IdentifierInner {
+                loc: (loc.dupe(), t.dupe()),
+                name: name_opt.unwrap_or_else(|| FlowSmolStr::new_inline("")),
+                comments: None,
+            }),
+            annot: ast::types::AnnotationOrHint::Missing((loc.dupe(), t.dupe())),
+            optional,
+        }
+    }
+
     fn mk_params<'a>(
         cx: &mut Context<'a>,
         tparams_map: &FlowOrdMap<SubstName, Type>,
+        jsdoc_override: JsdocFuncOverride<'_>,
+        jsdoc_fn_type: Option<&ast::types::Function<ALoc, ALoc>>,
         params: &ast::function::Params<ALoc, ALoc>,
     ) -> Result<func_class_sig_types::func::FuncParams, JobError> {
         let ast::function::Params {
@@ -20438,31 +20581,167 @@ pub fn mk_func_sig<'a>(
         let comments = comments.clone();
         let comments_clone = comments.clone();
         let loc_clone = loc.dupe();
+        let source_param_count = param_list.len();
+        let has_source_rest = rest.is_some();
+        let has_source_this = this_.is_some();
         let mut fparams =
-            crate::func_params::empty(Rc::new(move |typed_params, typed_rest, typed_this| {
+            crate::func_params::empty(Rc::new(move |mut typed_params, typed_rest, typed_this| {
+                typed_params.truncate(source_param_count);
                 Some(ast::function::Params {
                     loc: loc_clone.dupe(),
                     params: typed_params.into(),
-                    rest: typed_rest,
-                    this_: typed_this,
+                    rest: if has_source_rest { typed_rest } else { None },
+                    this_: if has_source_this { typed_this } else { None },
                     comments: comments_clone.clone(),
                 })
             }));
-        for param in param_list.iter() {
-            let p = mk_param(cx, tparams_map, param)?;
+        for (i, param) in param_list.iter().enumerate() {
+            let (jsdoc_param_override, jsdoc_optional) = match jsdoc_override {
+                JsdocFuncOverride::Setter(a) if i == 0 => (Some(a.clone()), false),
+                _ => match jsdoc_fn_type {
+                    Some(ft) => flow_parser_utils::jsdoc_type::func_param_at(ft, i),
+                    None => (None, false),
+                },
+            };
+            let p = mk_param(cx, tparams_map, jsdoc_param_override, jsdoc_optional, param)?;
             crate::func_params::add_param(p, &mut fparams);
         }
         if let Some(rest) = rest {
-            match mk_rest(cx, tparams_map, rest)? {
+            let jsdoc_rest_override = jsdoc_fn_type.and_then(|ft| {
+                flow_parser_utils::jsdoc_type::rest_tail_annotation(ft, param_list.len())
+            });
+            match mk_rest(cx, tparams_map, jsdoc_rest_override, rest)? {
                 Ok(rest) => crate::func_params::add_rest(rest, &mut fparams),
                 Err(err) => {
                     flow_js::add_output_non_speculating(cx, *err);
+                }
+            }
+        } else if let Some(ft) = jsdoc_fn_type {
+            for tp in ft.params.params.iter().skip(param_list.len()) {
+                let (name_opt, t_ast_opt, optional) = match &tp.param {
+                    ast::types::function::ParamKind::Anonymous(t) => (None, Some(t), false),
+                    ast::types::function::ParamKind::Labeled {
+                        name,
+                        annot,
+                        optional,
+                    } => (Some(name.name.dupe()), Some(annot), *optional),
+                    ast::types::function::ParamKind::Destructuring(pat) => match pat {
+                        ast::pattern::Pattern::Object { inner, .. } => (
+                            None,
+                            match &inner.annot {
+                                ast::types::AnnotationOrHint::Available(a) => Some(&a.annotation),
+                                ast::types::AnnotationOrHint::Missing(_) => None,
+                            },
+                            inner.optional,
+                        ),
+                        ast::pattern::Pattern::Array { inner, .. } => (
+                            None,
+                            match &inner.annot {
+                                ast::types::AnnotationOrHint::Available(a) => Some(&a.annotation),
+                                ast::types::AnnotationOrHint::Missing(_) => None,
+                            },
+                            inner.optional,
+                        ),
+                        ast::pattern::Pattern::Identifier { inner, .. } => (
+                            Some(inner.name.name.dupe()),
+                            match &inner.annot {
+                                ast::types::AnnotationOrHint::Available(a) => Some(&a.annotation),
+                                ast::types::AnnotationOrHint::Missing(_) => None,
+                            },
+                            inner.optional,
+                        ),
+                        ast::pattern::Pattern::Expression { .. } => (None, None, false),
+                    },
+                };
+                let t = match t_ast_opt {
+                    Some(t_ast) => {
+                        let annot = ast::types::Annotation {
+                            loc: t_ast.loc().dupe(),
+                            annotation: t_ast.clone(),
+                        };
+                        let (t, _) = type_annotation::mk_type_available_annotation(
+                            cx,
+                            tparams_map.dupe(),
+                            &annot,
+                            BindsSingleValue::No,
+                        )?;
+                        t
+                    }
+                    None => any_t::make(
+                        type_::AnySource::AnyError(None),
+                        mk_reason(None, tp.loc.dupe()),
+                    ),
+                };
+                let synth_id = synth_jsdoc_ident(&tp.loc, name_opt, &t, optional);
+                crate::func_params::add_param(
+                    func_stmt_config_types::Param {
+                        t,
+                        loc: tp.loc.dupe(),
+                        ploc: tp.loc.dupe(),
+                        pattern: func_stmt_config_types::Pattern::Id(synth_id),
+                        default: None,
+                        has_anno: true,
+                        jsdoc_optional: optional,
+                        jsdoc_synthetic: true,
+                    },
+                    &mut fparams,
+                );
+            }
+            if let Some(tr) = &ft.params.rest {
+                let (name_opt, t_ast) = match &tr.argument.param {
+                    ast::types::function::ParamKind::Anonymous(t) => (None, Some(t)),
+                    ast::types::function::ParamKind::Labeled { name, annot, .. } => {
+                        (Some(name.name.dupe()), Some(annot))
+                    }
+                    ast::types::function::ParamKind::Destructuring(_) => (None, None),
+                };
+                if let Some(t_ast) = t_ast {
+                    let annot = ast::types::Annotation {
+                        loc: t_ast.loc().dupe(),
+                        annotation: t_ast.clone(),
+                    };
+                    let (t, _) = type_annotation::mk_type_available_annotation(
+                        cx,
+                        tparams_map.dupe(),
+                        &annot,
+                        BindsSingleValue::No,
+                    )?;
+                    let synth_id = synth_jsdoc_ident(&tr.loc, name_opt, &t, false);
+                    crate::func_params::add_rest(
+                        func_stmt_config_types::Rest {
+                            t,
+                            loc: tr.loc.dupe(),
+                            ploc: tr.loc.dupe(),
+                            id: synth_id,
+                            has_anno: true,
+                            jsdoc_synthetic: true,
+                            comments: None,
+                        },
+                        &mut fparams,
+                    );
                 }
             }
         }
         if let Some(this) = this_ {
             let this_param = mk_this(cx, tparams_map, this)?;
             crate::func_params::add_this(this_param, &mut fparams);
+        } else if let Some(ft) = jsdoc_fn_type
+            && let Some(this_tp) = &ft.params.this
+        {
+            let typed_annot =
+                type_annotation::convert(cx, tparams_map.dupe(), &this_tp.annot.annotation)?;
+            let t = typed_annot.loc().1.dupe();
+            crate::func_params::add_this(
+                func_stmt_config_types::ThisParam {
+                    t,
+                    loc: this_tp.loc.dupe(),
+                    annot: ast::types::Annotation {
+                        loc: this_tp.annot.loc.dupe(),
+                        annotation: typed_annot,
+                    },
+                },
+                &mut fparams,
+            );
         }
         Ok(fparams)
     }
@@ -20497,7 +20776,10 @@ pub fn mk_func_sig<'a>(
         "function",
         func_tparams.as_ref(),
     );
-    let (tparams, tparams_map, tparams_ast) = type_annotation::mk_type_param_declarations(
+    let effective_tparams = func_tparams
+        .as_ref()
+        .or_else(|| jsdoc_fn_type.and_then(|ft| ft.tparams.as_ref()));
+    let (tparams, tparams_map, raw_tparams_ast) = type_annotation::mk_type_param_declarations(
         cx,
         flow_parser::ast_visitor::TypeParamsContext::Function,
         Some(
@@ -20506,9 +20788,14 @@ pub fn mk_func_sig<'a>(
                 .map(|(k, v)| (k.dupe(), v.dupe()))
                 .collect(),
         ),
-        func_tparams.as_ref(),
+        effective_tparams,
     )?;
-    let fparams = mk_params(cx, &tparams_map, params)?;
+    let tparams_ast = if func_tparams.is_some() {
+        raw_tparams_ast
+    } else {
+        None
+    };
+    let fparams = mk_params(cx, &tparams_map, jsdoc_override, jsdoc_fn_type, params)?;
     let ret_reason = mk_reason(None, crate::func_sig::return_loc(func));
     let has_nonvoid_return = flow_env_builder::nonvoid_return::might_have_nonvoid_return(
         &loc,
@@ -20533,7 +20820,115 @@ pub fn mk_func_sig<'a>(
         hook_check(cx, *effect_, id);
     }
     let mut returns = None;
+    let jsdoc_getter_annot = match jsdoc_override {
+        JsdocFuncOverride::Getter(a) => Some(a),
+        _ => None,
+    };
     let (return_t, return_ast, type_guard_opt) = match (return_, type_guard_incompatible) {
+        (ast::function::ReturnAnnot::Missing(loc), _) if let Some(ja) = jsdoc_getter_annot => {
+            let (t, _) = type_annotation::mk_type_available_annotation(
+                cx,
+                tparams_map.dupe(),
+                ja,
+                BindsSingleValue::No,
+            )?;
+            (
+                AnnotatedOrInferred::Annotated(t.dupe()),
+                ast::function::ReturnAnnot::Missing((loc.dupe(), t)),
+                None,
+            )
+        }
+        (ast::function::ReturnAnnot::Missing(loc), _)
+            if let Some(ft) = jsdoc_fn_type
+                && let ast::types::function::ReturnAnnotation::Available(ja) = &ft.return_ =>
+        {
+            let (t, _) = type_annotation::mk_type_available_annotation(
+                cx,
+                tparams_map.dupe(),
+                ja,
+                BindsSingleValue::No,
+            )?;
+            (
+                AnnotatedOrInferred::Annotated(t.dupe()),
+                ast::function::ReturnAnnot::Missing((loc.dupe(), t)),
+                None,
+            )
+        }
+        (ast::function::ReturnAnnot::Missing(loc), Some(incompat_kind))
+            if let Some(ft) = jsdoc_fn_type
+                && let ast::types::function::ReturnAnnotation::TypeGuard(tg) = &ft.return_ =>
+        {
+            let guard_loc = tg.loc.dupe();
+            let return_t = type_::bool_module_t::at(guard_loc.dupe());
+            flow_js_utils::add_output_non_speculating(
+                cx,
+                ErrorMessage::ETypeGuardIncompatibleWithFunctionKind(Box::new(
+                    ETypeGuardIncompatibleWithFunctionKindData {
+                        loc: guard_loc,
+                        kind: FlowSmolStr::new(incompat_kind),
+                    },
+                )),
+            );
+            (
+                AnnotatedOrInferred::Annotated(return_t.dupe()),
+                ast::function::ReturnAnnot::Missing((loc.dupe(), return_t)),
+                None,
+            )
+        }
+        (ast::function::ReturnAnnot::Missing(loc), None)
+            if let Some(ft) = jsdoc_fn_type
+                && let ast::types::function::ReturnAnnotation::TypeGuard(tg) = &ft.return_ =>
+        {
+            let gloc = tg.loc.dupe();
+            let guard_kind = tg.kind;
+            let (ref id_name, ref guard_type_opt) = tg.guard;
+            let guard_comments = tg.comments.as_ref();
+            let representable =
+                guard_kind == ast::types::TypeGuardKind::Asserts || guard_type_opt.is_some();
+            if representable {
+                let mapped_id = ast::Identifier::new(ast::IdentifierInner {
+                    loc: id_name.loc.dupe(),
+                    name: flow_parser_utils::jsdoc_type::map_type_guard_param(
+                        ft,
+                        params,
+                        &id_name.name,
+                    ),
+                    comments: id_name.comments.dupe(),
+                });
+                let fparams_value = crate::func_params::value::<crate::func_params::FuncStmtConfig>(
+                    &fparams.params,
+                );
+                let (return_t, _, predicate_opt) = type_annotation::convert_type_guard(
+                    cx,
+                    tparams_map.dupe(),
+                    &fparams_value,
+                    gloc,
+                    guard_kind,
+                    &mapped_id,
+                    guard_type_opt.as_ref(),
+                    guard_comments,
+                )?;
+                (
+                    AnnotatedOrInferred::Annotated(return_t.dupe()),
+                    ast::function::ReturnAnnot::Missing((loc.dupe(), return_t)),
+                    predicate_opt,
+                )
+            } else {
+                flow_js_utils::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::EUnsupportedSyntax(Box::new((
+                        gloc.dupe(),
+                        UnsupportedSyntax::UserDefinedTypeGuards { kind: guard_kind },
+                    ))),
+                );
+                let return_t = any_t::at(type_::AnySource::AnyError(None), gloc);
+                (
+                    AnnotatedOrInferred::Annotated(return_t.dupe()),
+                    ast::function::ReturnAnnot::Missing((loc.dupe(), return_t)),
+                    None,
+                )
+            }
+        }
         (ast::function::ReturnAnnot::TypeGuard(guard_annot), Some(incompat_kind)) => {
             let guard_loc = guard_annot.guard.loc.dupe();
             let return_t = type_::bool_module_t::at(guard_loc.dupe());
@@ -20791,11 +21186,13 @@ pub fn mk_func_sig<'a>(
         ast::function::Effect::Hook => type_::ReactEffectType::HookDecl(cx.make_aloc_id(&loc)),
         ast::function::Effect::Arbitrary => type_::ReactEffectType::ArbitraryEffect,
     };
+    let has_jsdoc_return = jsdoc_getter_annot.is_some() || jsdoc_fn_type.is_some();
     // As in TypeScript, a function whose `return` statements have no argument returns `void`
     // even when it can throw, unless its contextual return type admits `undefined`.
     let ts_void_end = has_nonvoid_return
         && matches!(kind, func::Kind::Ordinary | func::Kind::Async)
         && flow_parser_utils::signature_utils::procedure_decider::is_procedure(body)
+        && !has_jsdoc_return
         && match return_ {
             ast::function::ReturnAnnot::Missing(loc) => {
                 !contextual_return_admits_undefined(cx, loc, &ret_reason)?
@@ -20884,12 +21281,17 @@ pub fn mk_func_sig<'a>(
 /// signature consisting of type parameters, parameter types, parameter names,
 /// and return type, check the body against that signature by adding `this`
 /// and super` to the environment, and return the signature.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "extends function_decl with an optional JSDoc fallback override"
+)]
 fn function_decl<'a>(
     cx: &mut Context<'a>,
     fun_loc: Option<ALoc>,
     arrow: bool,
     statics: &BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     reason: Reason,
+    jsdoc_override: JsdocFuncOverride<'_>,
     func: &ast::function::Function<ALoc, ALoc>,
     default_this: Option<Type>,
 ) -> Result<
@@ -20907,6 +21309,7 @@ fn function_decl<'a>(
         &FlowOrdMap::new(),
         reason.dupe(),
         true,
+        jsdoc_override,
         func,
     )?;
     let default_this = match default_this {
@@ -20961,6 +21364,7 @@ fn mk_function_declaration<'a>(
         &BTreeMap::new(),
         reason,
         fun_loc,
+        JsdocFuncOverride::None,
         func,
     )
 }
@@ -20971,6 +21375,7 @@ fn mk_function_expression<'a>(
     needs_this_param: bool,
     reason: Reason,
     fun_loc: ALoc,
+    jsdoc_override: JsdocFuncOverride<'_>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     mk_function(
@@ -20980,11 +21385,16 @@ fn mk_function_expression<'a>(
         &BTreeMap::new(),
         reason,
         fun_loc,
+        jsdoc_override,
         func,
     )
 }
 
 /// Internal helper function. Use `mk_function_declaration` and `mk_function_expression` instead.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "extends mk_function with an optional JSDoc fallback override"
+)]
 pub fn mk_function<'a>(
     cx: &mut Context<'a>,
     needs_this_param: bool,
@@ -20992,6 +21402,7 @@ pub fn mk_function<'a>(
     statics: &BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     reason: Reason,
     fun_loc: ALoc,
+    jsdoc_override: JsdocFuncOverride<'_>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     let node_cache = cx.node_cache();
@@ -21011,15 +21422,27 @@ pub fn mk_function<'a>(
             Ok(cached)
         }
         None => {
-            let default_this = match flow_js_utils::default_this_type(cx, needs_this_param, func) {
-                Ok(v) => v,
-                Err(FlowJsException::WorkerCanceled(c)) => {
-                    return Err(c.into());
+            let jsdoc_has_this = matches!(
+                jsdoc_override,
+                JsdocFuncOverride::Function(a)
+                    if matches!(
+                        a.annotation.deref(),
+                        ast::types::TypeInner::Function { inner, .. } if inner.params.this.is_some()
+                    )
+            );
+            let default_this = if jsdoc_has_this {
+                type_::dummy_this(fun_loc.dupe())
+            } else {
+                match flow_js_utils::default_this_type(cx, needs_this_param, func) {
+                    Ok(v) => v,
+                    Err(FlowJsException::WorkerCanceled(c)) => {
+                        return Err(c.into());
+                    }
+                    Err(FlowJsException::TimedOut(t)) => {
+                        return Err(t.into());
+                    }
+                    Err(err) => panic!("Should not be under speculation: {:?}", err),
                 }
-                Err(FlowJsException::TimedOut(t)) => {
-                    return Err(t.into());
-                }
-                Err(err) => panic!("Should not be under speculation: {:?}", err),
             };
             let fun_loc_arg = if needs_this_param {
                 Some(fun_loc)
@@ -21037,6 +21460,7 @@ pub fn mk_function<'a>(
                 false,
                 statics,
                 reason,
+                jsdoc_override,
                 func,
                 default_this_arg,
             )?;
@@ -21058,8 +21482,16 @@ pub fn mk_arrow<'a>(
     // the body of the function. Now we want to avoid re-binding `this` to
     // objects through which the function may be called.
     let default_this = None;
-    let (fun_type, reconstruct_ast) =
-        function_decl(cx, None, true, statics, reason, func, default_this)?;
+    let (fun_type, reconstruct_ast) = function_decl(
+        cx,
+        None,
+        true,
+        statics,
+        reason,
+        JsdocFuncOverride::None,
+        func,
+        default_this,
+    )?;
     Ok((fun_type.dupe(), reconstruct_ast(fun_type)))
 }
 

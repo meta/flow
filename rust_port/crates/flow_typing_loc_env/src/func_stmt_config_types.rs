@@ -54,6 +54,8 @@ pub struct Param {
     pub pattern: Pattern,
     pub default: Option<Expression<ALoc, ALoc>>,
     pub has_anno: bool,
+    pub jsdoc_optional: bool,
+    pub jsdoc_synthetic: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -63,6 +65,8 @@ pub struct Rest {
     pub ploc: ALoc,
     pub id: PatternIdentifier<ALoc, (ALoc, Type)>,
     pub has_anno: bool,
+    pub jsdoc_synthetic: bool,
+    pub comments: Option<Syntax<ALoc, ()>>,
 }
 
 #[derive(Debug, Clone)]
