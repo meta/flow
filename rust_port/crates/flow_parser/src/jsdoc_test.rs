@@ -675,11 +675,17 @@ mod tests {
         ));
         assert!(matches!(
             parse_ty("* @type {?number} ").deref(),
-            TypeInner::Union { .. }
+            TypeInner::Union { inner, .. }
+                if matches!(inner.types.0.deref(), TypeInner::Null { .. })
+                    && matches!(inner.types.1.deref(), TypeInner::Number { .. })
+                    && inner.types.0.loc().start < inner.types.1.loc().start
         ));
         assert!(matches!(
             parse_ty("* @type {number?} ").deref(),
-            TypeInner::Union { .. }
+            TypeInner::Union { inner, .. }
+                if matches!(inner.types.0.deref(), TypeInner::Number { .. })
+                    && matches!(inner.types.1.deref(), TypeInner::Null { .. })
+                    && inner.types.0.loc().start < inner.types.1.loc().start
         ));
         assert!(matches!(
             parse_ty("* @type {!number} ").deref(),

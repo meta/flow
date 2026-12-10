@@ -153,22 +153,39 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for JsdocTypeNormalizer {
                 comments: comments.dupe(),
             }),
             TypeInner::Nullable { loc, inner } => {
-                let q_loc = Loc {
-                    source: loc.source.dupe(),
-                    start: loc.start,
-                    end: Position {
-                        line: loc.start.line,
-                        column: loc.start.column + 1,
-                    },
+                // Keep union member locs in strict source order (`start ASC, end DESC`) so
+                // downstream `packed_locs` consumers can push them in AST order without reordering.
+                let arg_loc = inner.argument.loc();
+                let is_prefix = loc.start < arg_loc.start;
+                let q_loc = if is_prefix {
+                    Loc {
+                        source: loc.source.dupe(),
+                        start: loc.start,
+                        end: Position {
+                            line: loc.start.line,
+                            column: loc.start.column + 1,
+                        },
+                    }
+                } else {
+                    Loc {
+                        source: loc.source.dupe(),
+                        start: arg_loc.end,
+                        end: loc.end,
+                    }
                 };
                 let null_t = types::Type::new(TypeInner::Null {
                     loc: q_loc,
                     comments: None,
                 });
+                let (t0, t1) = if is_prefix {
+                    (null_t, inner.argument.dupe())
+                } else {
+                    (inner.argument.dupe(), null_t)
+                };
                 types::Type::new(TypeInner::Union {
                     loc: loc.dupe(),
                     inner: Arc::new(types::Union {
-                        types: (inner.argument.dupe(), null_t, Vec::new()),
+                        types: (t0, t1, Vec::new()),
                         comments: inner.comments.dupe(),
                     }),
                 })
