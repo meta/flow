@@ -1914,6 +1914,38 @@ Error --------------------------------------------------------------------------
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------- keys_of_unbounded_generic.js:3:3
+
+Cannot cast `v` to `empty` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   keys_of_unbounded_generic.js:3:3
+   3|   v as empty; // error: unknown ~> empty
+        ^
+
+References:
+   keys_of_unbounded_generic.js:2:20
+   2|   declare const v: N[keyof N]; // ok
+                         ^^^^^^^^^^ [1]
+   keys_of_unbounded_generic.js:3:8
+   3|   v as empty; // error: unknown ~> empty
+             ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- keys_of_unbounded_generic.js:18:6
+
+Cannot cast object literal to `StringProps<{a: string, b: number}>` because in property `a`: `1` [1] is incompatible
+with `string` [2]. [incompatible-type]
+
+   keys_of_unbounded_generic.js:18:6
+   18| ({a: 1}) as StringProps<{a: string, b: number}>; // error: number ~> string
+            ^ [1]
+
+References:
+   keys_of_unbounded_generic.js:18:29
+   18| ({a: 1}) as StringProps<{a: string, b: number}>; // error: number ~> string
+                                   ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------- lti_implicit_instantiation.js:9:14
 
 Cannot cast `map(...)` to `{readonly bar: number}` because in property `bar`: `string` [1] is incompatible with
@@ -3132,4 +3164,4 @@ References:
 
 
 
-Found 188 errors
+Found 190 errors

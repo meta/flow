@@ -18,7 +18,7 @@ type PathValue<T, P extends Path<T>> =
     ? T[P]
     : never;
 
-declare function get<T, P extends Path<T>>(obj: T, path: P): PathValue<T, P>; // error: same (TypeScript accepts)
+declare function get<T, P extends Path<T>>(obj: T, path: P): PathValue<T, P>; // ok
 
 type Obj = {
   firstName: string;

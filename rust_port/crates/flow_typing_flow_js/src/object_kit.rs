@@ -734,6 +734,29 @@ pub fn mapped_type_of_keys<'cx>(
     let (keys_with_reasons, indexers) =
         partition_keys_and_indexer(cx, env, trace, use_op.dupe(), reason, keys)?;
     let slice = slice_of_keys(reason, strictness_kind, &keys_with_reasons, &indexers);
+    mapped_type_of_slice(
+        cx,
+        env,
+        use_op,
+        reason,
+        &slice,
+        property_type,
+        mapped_type_flags,
+        strictness_kind,
+    )
+}
+
+/// The mapped type over the keys of `slice`, as `slice_of_keys` builds it.
+pub fn mapped_type_of_slice<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    use_op: UseOp,
+    reason: &Reason,
+    slice: &object::Slice,
+    property_type: &Type,
+    mapped_type_flags: &MappedTypeFlags,
+    strictness_kind: TypeStrictnessKind,
+) -> Result<Type, FlowJsException> {
     let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
         crate::flow_js::filter_optional_with_env(cx, env, reason, &t)
     };
@@ -748,7 +771,7 @@ pub fn mapped_type_of_keys<'cx>(
         reason,
         &use_op,
         None,
-        &slice,
+        slice,
     )
 }
 

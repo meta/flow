@@ -47,6 +47,7 @@ use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
@@ -84,6 +85,8 @@ use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
+use flow_typing_type::type_::object;
+use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_short_circuits;
@@ -91,6 +94,7 @@ use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
 use crate::intersection_kit::Normalizer;
+use crate::object_kit;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
@@ -1154,6 +1158,36 @@ pub(super) fn handle_bounded<'cx>(
             }
             Ok(true)
         }
+        // A mapped type over a generic bounded by `mixed` maps its keys, `keyof` it, as an indexer.
+        UseTInner::ObjKitT(use_op, reason_op, _, tool, tout)
+            if let object::Tool::ObjectMap(
+                deref!(ObjectToolObjectMapData {
+                    prop_type,
+                    name_type: None,
+                    mapped_type_flags,
+                    selected_keys_opt: None,
+                    strictness_kind,
+                }),
+            ) = tool.deref()
+                && let TypeInner::DefT(_, def_t) = bound.deref()
+                && let DefTInner::MixedT(..) = def_t.deref()
+                && let Some(keys) =
+                    keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? =>
+        {
+            let slice = object_kit::slice_of_keys(reason_op, *strictness_kind, &[], &[keys]);
+            let t = object_kit::mapped_type_of_slice(
+                cx,
+                env,
+                use_op.dupe(),
+                reason_op,
+                &slice,
+                prop_type,
+                mapped_type_flags,
+                *strictness_kind,
+            )?;
+            tout.add(t);
+            Ok(true)
+        }
         UseTInner::ObjKitT(..) => {
             if is_concrete(bound) {
                 distribute_union(cx, None)
@@ -1222,6 +1256,25 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) if let Some(keys) = keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? => {
             rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
+            Ok(true)
+        }
+        // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
+        // anything.
+        UseTInner::GetElemT(
+            deref!(GetElemTData {
+                use_op,
+                reason: reason_op,
+                key_t,
+                tout,
+                ..
+            }),
+        ) if let TypeInner::DefT(_, def_t) = bound.deref()
+            && let DefTInner::MixedT(..) = def_t.deref()
+            && let Some(keys) =
+                keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? =>
+        {
+            rec_flow_t(cx, env, trace, use_op.dupe(), (key_t, &keys))?;
+            tout.add(mixed_t::make(reason_op.dupe()));
             Ok(true)
         }
         UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::KeysT(..)) => {
