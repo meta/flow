@@ -129,6 +129,7 @@ fn check_before_and_after_stmts(relative_path: &str, file_name: &str) {
             ..Default::default()
         },
         false,
+        false,
         Vec::new(),
         &file_key,
         false,

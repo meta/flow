@@ -51,6 +51,7 @@ pub enum JsxRuntimePragma {
 pub struct Docblock {
     pub flow: Option<FlowMode>,
     pub prevent_munge: bool,
+    pub check_jsdoc: bool,
     pub jsx: Option<Arc<JsxPragma>>,
     pub jsx_runtime: Option<JsxRuntimePragma>,
     pub supports_platform: Option<Vec<FlowSmolStr>>,
@@ -67,6 +68,10 @@ impl Docblock {
 
     pub fn prevent_munge(&self) -> bool {
         self.prevent_munge
+    }
+
+    pub fn check_jsdoc(&self) -> bool {
+        self.check_jsdoc
     }
 
     pub fn jsx(&self) -> Option<&JsxPragma> {

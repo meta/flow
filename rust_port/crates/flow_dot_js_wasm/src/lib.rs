@@ -248,12 +248,16 @@ fn builtin_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         tslib_syntax: true,
+        check_jsdoc: false,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: true,
     }
 }
 
-fn file_sig_options(options: &Options) -> FileSigOptions {
+fn file_sig_options(
+    options: &Options,
+    docblock: &flow_common::docblock::Docblock,
+) -> FileSigOptions {
     FileSigOptions {
         enable_enums: options.enums,
         enable_jest_integration: options.enable_jest_integration,
@@ -264,6 +268,7 @@ fn file_sig_options(options: &Options) -> FileSigOptions {
         project_options: options.projects_options.dupe(),
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
+        check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
         ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     }
 }
@@ -288,7 +293,7 @@ fn parse_file(file_key: FileKey, content: &str, options: &Options) -> ParsedFile
     let file_sig = Arc::new(FileSig::from_program(
         &file_key,
         &ast,
-        &file_sig_options(options),
+        &file_sig_options(options, &docblock),
     ));
     ParsedFile {
         file_key,
@@ -334,6 +339,7 @@ fn prepare_file<'cx>(
     let type_sig_options = TypeSigOptions::of_options(
         &options,
         parsed.docblock.prevent_munge(),
+        parsed.docblock.check_jsdoc(),
         Vec::new(),
         &file_key,
         false,

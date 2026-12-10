@@ -165,6 +165,7 @@ mod tests {
                 ..Default::default()
             },
             false,
+            false,
             Vec::new(),
             &dummy_filename(),
             false,
@@ -314,6 +315,7 @@ mod tests {
                 is_ts_file: false,
                 is_dts_file: false,
                 tslib_syntax: true,
+                check_jsdoc: false,
                 ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
                 is_lib_file: true,
             };

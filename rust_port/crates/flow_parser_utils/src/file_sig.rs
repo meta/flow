@@ -63,6 +63,7 @@ pub struct FileSigOptions {
     pub project_options: Arc<ProjectsOptions>,
     pub relay_integration_module_prefix: Option<FlowSmolStr>,
     pub is_lib_file: bool,
+    pub check_jsdoc: bool,
     pub ts_augmentation_support: bool,
 }
 
@@ -351,7 +352,7 @@ impl FileSig {
                     }
                 }
             }
-            if crate::jsdoc_type::enabled_for_file(file_key) {
+            if opts.check_jsdoc && crate::jsdoc_type::enabled_for_file(file_key) {
                 crate::jsdoc_type::visit_types(ast, |annot| {
                     let Ok(()) = calc.type_(&annot.annotation);
                 });

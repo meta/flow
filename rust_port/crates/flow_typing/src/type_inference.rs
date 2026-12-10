@@ -691,6 +691,10 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.ts_augmentation_support()
     }
 
+    fn check_jsdoc(&self) -> bool {
+        self.0.check_jsdoc()
+    }
+
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool)) {
         self.0.add_exhaustive_check(loc, cases);
     }
@@ -803,6 +807,7 @@ fn initialize_env_with_mode<'cx>(
         let (name_def_graph, ast_hint_map) = match name_def::find_defs(
             &autocomplete_hooks,
             react_jsx,
+            cx.check_jsdoc(),
             assertion_calls,
             &info,
             toplevel_scope_kind,

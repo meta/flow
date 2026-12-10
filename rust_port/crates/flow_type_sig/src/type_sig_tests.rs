@@ -61,6 +61,7 @@ fn default_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         tslib_syntax: false,
+        check_jsdoc: false,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: false,
     }

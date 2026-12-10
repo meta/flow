@@ -252,6 +252,7 @@ pub mod opts {
         pub strict_es6_import_export: bool,
         pub strict_property_initialization: bool,
         pub export_star_excludes_default: Option<bool>,
+        pub check_jsdoc: bool,
         pub ts_augmentation_support: TsAugmentationSupport,
         pub ts_syntax: Option<bool>,
         pub tslib_syntax: Option<bool>,
@@ -407,6 +408,7 @@ pub mod opts {
             strict_es6_import_export: false,
             strict_property_initialization: false,
             export_star_excludes_default: None,
+            check_jsdoc: false,
             ts_augmentation_support: TsAugmentationSupport::Off,
             ts_syntax: None,
             tslib_syntax: None,
@@ -2276,6 +2278,16 @@ pub mod opts {
                 "experimental.implicit_instantiation_walk",
                 |values, config| parse_boolean(|_opts, _v| Ok(()), values, config),
             ),
+            ("experimental.check_jsdoc", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.check_jsdoc = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             ("experimental.ts_augmentation_support", |values, config| {
                 enum_parser(
                     &[

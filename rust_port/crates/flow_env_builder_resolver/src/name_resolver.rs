@@ -2197,7 +2197,8 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let enable_enums = cx.enable_enums();
         let file = cx.file();
         let is_ts = flow_common::files::has_ts_ext(&file);
-        let jsdoc_enabled = !is_lib && flow_parser_utils::jsdoc_type::enabled_for_file(&file);
+        let jsdoc_enabled =
+            !is_lib && cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&file);
         let enable_const_params = cx.enable_const_params();
         let strict_property_initialization = cx.strict_property_initialization();
         let cache = Rc::new(RefCell::new(ValCache::new()));
@@ -14591,7 +14592,9 @@ pub fn prepass<Cx: Context>(
             allow_declare_global_captures,
             program,
         );
-    if flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
+    let jsdoc_enabled =
+        cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file());
+    if jsdoc_enabled {
         struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);
         impl<'ast> AstVisitor<'ast, ALoc> for JsdocIdentCollector<'_> {
             fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
@@ -14617,7 +14620,7 @@ pub fn prepass<Cx: Context>(
             let Ok(()) = collector.type_annotation(annot);
         });
     }
-    let providers = Rc::new(provider_api::find_providers(program));
+    let providers = Rc::new(provider_api::find_providers(program, jsdoc_enabled));
     (loc, scopes, ssa_values, unbound_names, providers)
 }
 

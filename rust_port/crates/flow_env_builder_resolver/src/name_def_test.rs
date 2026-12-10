@@ -226,6 +226,7 @@ fn print_init_test(contents: &str) -> String {
     let (inits, _) = name_def::find_defs(
         &hooks,
         true,
+        false,
         Default::default(),
         &env,
         ScopeKind::Module,
@@ -266,6 +267,7 @@ fn print_order_test(
     let (inits, _) = name_def::find_defs(
         &hooks,
         true,
+        false,
         Default::default(),
         &env,
         ScopeKind::Module,

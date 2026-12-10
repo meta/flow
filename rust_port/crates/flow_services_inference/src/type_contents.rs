@@ -103,6 +103,7 @@ fn do_parse_wrapper(
             let type_sig_options = TypeSigOptions::of_options(
                 options,
                 docblock.prevent_munge(),
+                docblock.check_jsdoc(),
                 Vec::new(),
                 filename,
                 is_lib_file,

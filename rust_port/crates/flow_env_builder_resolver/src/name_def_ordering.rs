@@ -902,7 +902,8 @@ where
             let Ok(()) = self.class_decorator(decorator);
         }
         let Ok(()) = self.object_key(key);
-        if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+        if self.cx.check_jsdoc()
+            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
             && let Some(ja) = flow_parser_utils::jsdoc_type::class_method(meth)
         {
             let Ok(()) = self.type_annotation(&ja);
@@ -938,7 +939,8 @@ where
         let Ok(()) = self.type_annotation_hint(annot);
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
-                if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+                if self.cx.check_jsdoc()
+                    && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
                     && let Some(ja) = flow_parser_utils::jsdoc_type::class_property(prop)
                 {
                     let Ok(()) = self.type_annotation(&ja);
@@ -962,7 +964,8 @@ where
         let Ok(()) = self.type_annotation_hint(annot);
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
-                if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+                if self.cx.check_jsdoc()
+                    && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
                     && let Some(ja) = flow_parser_utils::jsdoc_type::class_private_field(prop)
                 {
                     let Ok(()) = self.type_annotation(&ja);
@@ -4156,7 +4159,7 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
         key.loc.dupe(),
         def,
     );
-    if flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
+    if cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
         use flow_parser::ast_visitor;
         struct JsdocDepsVisitor<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>> {
             use_visitor: UseVisitor<'a, 'cx, Cx, Fl>,

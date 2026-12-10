@@ -900,6 +900,7 @@ fn obj_this_write_locs(obj: &ast::expression::Object<ALoc, ALoc>) -> EnvSet<ALoc
 
 fn obj_properties_synthesizable(
     assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
+    jsdoc_enabled: bool,
     this_write_locs: EnvSet<ALoc>,
     obj: &ast::expression::Object<ALoc, ALoc>,
 ) -> ObjectSynthKind {
@@ -918,6 +919,7 @@ fn obj_properties_synthesizable(
 
     fn synthesizable_expression(
         assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
+        jsdoc_enabled: bool,
         acc: &mut Vec<ObjectMissingAnnot>,
         this_write_locs: &mut EnvSet<ALoc>,
         expr: &ast::expression::Expression<ALoc, ALoc>,
@@ -959,6 +961,7 @@ fn obj_properties_synthesizable(
             ExpressionInner::Object { inner, .. } => {
                 match obj_properties_synthesizable(
                     assertion_calls,
+                    jsdoc_enabled,
                     obj_this_write_locs(inner),
                     inner,
                 ) {
@@ -989,11 +992,16 @@ fn obj_properties_synthesizable(
 
                 for elem in inner.elements.iter() {
                     let recursion_result = match elem {
-                        ArrayElement::Expression(exp) => {
-                            synthesizable_expression(assertion_calls, acc, this_write_locs, exp)
-                        }
+                        ArrayElement::Expression(exp) => synthesizable_expression(
+                            assertion_calls,
+                            jsdoc_enabled,
+                            acc,
+                            this_write_locs,
+                            exp,
+                        ),
                         ArrayElement::Spread(spread) => synthesizable_expression(
                             assertion_calls,
+                            jsdoc_enabled,
                             acc,
                             this_write_locs,
                             &spread.argument,
@@ -1035,7 +1043,7 @@ fn obj_properties_synthesizable(
                 }
             }
             Property::NormalProperty(normal_prop) => {
-                if flow_parser_utils::jsdoc_type::enabled_for_loc(normal_prop.loc())
+                if jsdoc_enabled
                     && flow_parser_utils::jsdoc_type::object_property(normal_prop).is_some()
                 {
                     return ObjectSynthKind::Unsynthesizable;
@@ -1050,6 +1058,7 @@ fn obj_properties_synthesizable(
                         if let object::Key::Identifier(_) = key {
                             if synthesizable_expression(
                                 assertion_calls,
+                                jsdoc_enabled,
                                 &mut acc,
                                 &mut current_this_write_locs,
                                 value,
@@ -1778,15 +1787,17 @@ impl<'a> DefFinder<'a> {
     fn new(
         autocomplete_hooks: &'a AutocompleteHooks<'a, ALoc>,
         react_jsx: bool,
+        check_jsdoc: bool,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
         env_info: &'a EnvInfo<ALoc>,
         toplevel_scope: ScopeKind,
         ast: &ast::Program<ALoc, ALoc>,
     ) -> Self {
-        let jsdoc_enabled = ast
-            .loc
-            .source()
-            .is_some_and(flow_parser_utils::jsdoc_type::enabled_for_file);
+        let jsdoc_enabled = check_jsdoc
+            && ast
+                .loc
+                .source()
+                .is_some_and(flow_parser_utils::jsdoc_type::enabled_for_file);
         let (first_stmt_loc, program_comments) = if jsdoc_enabled {
             (
                 ast.statements.first().map(|s| s.loc().dupe()),
@@ -6296,6 +6307,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             let this_write_locs = obj_this_write_locs(obj_inner.as_ref());
             match obj_properties_synthesizable(
                 &self.assertion_calls,
+                self.jsdoc_enabled,
                 this_write_locs,
                 obj_inner.as_ref(),
             ) {
@@ -8102,6 +8114,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 pub fn find_defs(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     react_jsx: bool,
+    check_jsdoc: bool,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &EnvInfo<ALoc>,
     toplevel_scope_kind: ScopeKind,
@@ -8110,6 +8123,7 @@ pub fn find_defs(
     let mut finder = DefFinder::new(
         autocomplete_hooks,
         react_jsx,
+        check_jsdoc,
         assertion_calls,
         env_info,
         toplevel_scope_kind,

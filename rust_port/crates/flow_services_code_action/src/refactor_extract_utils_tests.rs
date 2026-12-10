@@ -39,6 +39,7 @@ fn type_sig_options() -> TypeSigOptions {
     TypeSigOptions::of_options(
         &Options::default(),
         false,
+        false,
         Vec::new(),
         &dummy_filename(),
         false,

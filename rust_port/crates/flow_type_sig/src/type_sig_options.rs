@@ -35,6 +35,7 @@ pub struct TypeSigOptions {
     // treated as computed rather than auto-numbered literals.
     pub is_dts_file: bool,
     pub tslib_syntax: bool,
+    pub check_jsdoc: bool,
     pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub is_lib_file: bool,
 }
@@ -43,6 +44,7 @@ impl TypeSigOptions {
     pub fn of_options(
         options: &Options,
         prevent_munge: bool,
+        check_jsdoc: bool,
         locs_to_dirtify: Vec<Loc>,
         file: &FileKey,
         is_lib_file: bool,
@@ -85,6 +87,10 @@ impl TypeSigOptions {
             is_ts_file: flow_common::files::has_ts_ext(file),
             is_dts_file: has_dts_ext(file.as_str()),
             tslib_syntax: options.tslib_syntax || flow_common::files::has_ts_ext(file),
+            check_jsdoc: options.check_jsdoc
+                && check_jsdoc
+                && !is_lib_file
+                && !flow_common::files::has_ts_ext(file),
             ts_augmentation_support: options.ts_augmentation_support,
             is_lib_file,
         }
@@ -113,6 +119,7 @@ impl TypeSigOptions {
             is_ts_file: false,
             is_dts_file: false,
             tslib_syntax: true,
+            check_jsdoc: false,
             ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
             is_lib_file: true,
         }

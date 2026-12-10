@@ -1047,7 +1047,16 @@ const explicit: number = 1;
 /** @type {import('./exported').E} */
 export const exported = p;
 ";
-    let file_sig = visit(source);
+    let off_sig = visit(source);
+    assert!(off_sig.requires().is_empty());
+
+    let file_sig = visit_with_opts(
+        source,
+        &FileSigOptions {
+            check_jsdoc: true,
+            ..Default::default()
+        },
+    );
     let mods: Vec<&str> = file_sig
         .requires()
         .iter()

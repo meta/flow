@@ -181,6 +181,7 @@ pub fn main(path: Option<String>, filename: Option<String>) {
         let Ok((inits, _)) = name_def::find_defs(
             &autocomplete_hooks,
             true,
+            false,
             Default::default(),
             &env,
             ScopeKind::Module,

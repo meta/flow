@@ -247,6 +247,7 @@ pub fn parse_file_sig(
         project_options: options.projects_options.dupe(),
         relay_integration_module_prefix,
         is_lib_file: semantic_role.is_global_libdef(),
+        check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
         ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     };
 
@@ -270,6 +271,7 @@ pub fn parse_type_sig<'arena, 'ast>(
     let sig_opts = TypeSigOptions::of_options(
         options,
         docblock.prevent_munge,
+        docblock.check_jsdoc,
         locs_to_dirtify,
         file,
         semantic_role.is_global_libdef(),

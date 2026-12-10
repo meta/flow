@@ -139,6 +139,7 @@ pub struct ModuleNotFound(pub FlowSmolStr);
 pub struct OverridableMetadata {
     pub available_platforms: Option<PlatformSet>,
     pub checked: bool,
+    pub check_jsdoc: bool,
     pub has_explicit_supports_platform: bool,
     pub is_ts_global_augmentation: bool,
     pub jsx: JsxMode,
@@ -153,6 +154,7 @@ impl Default for OverridableMetadata {
         Self {
             available_platforms: None,
             checked: true,
+            check_jsdoc: false,
             has_explicit_supports_platform: false,
             is_ts_global_augmentation: false,
             jsx: JsxMode::JsxReact,
@@ -218,6 +220,7 @@ pub struct FrozenMetadata {
     pub strip_root: bool,
     pub stylex_shorthand_prop: Option<String>,
     pub export_star_excludes_default: bool,
+    pub check_jsdoc: bool,
     pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub ts_syntax: bool,
     pub tslib_syntax: bool,
@@ -279,6 +282,7 @@ impl Default for FrozenMetadata {
             strip_root: true,
             stylex_shorthand_prop: None,
             export_star_excludes_default: false,
+            check_jsdoc: false,
             ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
             ts_syntax: false,
             tslib_syntax: false,
@@ -940,6 +944,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
     Metadata {
         overridable: OverridableMetadata {
             checked: options.all,
+            check_jsdoc: false,
             jsx: JsxMode::JsxReact,
             munge_underscores: options.munge_underscores,
             strict: false,
@@ -1005,6 +1010,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             strip_root: options.strip_root,
             stylex_shorthand_prop: options.stylex_shorthand_prop.clone(),
             export_star_excludes_default: options.export_star_excludes_default,
+            check_jsdoc: options.check_jsdoc,
             ts_augmentation_support: options.ts_augmentation_support,
             ts_syntax: options.ts_syntax,
             tslib_syntax: options.tslib_syntax,
@@ -1067,6 +1073,10 @@ pub fn docblock_overrides(
         metadata.overridable.munge_underscores = false;
     }
 
+    if docblock_info.check_jsdoc() && metadata.frozen.check_jsdoc {
+        metadata.overridable.check_jsdoc = true;
+    }
+
     let explicit_available_platforms = docblock_info.supports_platform();
     let available_platforms = flow_common::platform_set::available_platforms(
         &metadata.frozen.file_options,
@@ -1085,6 +1095,7 @@ pub fn docblock_overrides(
     {
         // .ts files are always checked, consistent with `types_checked` in `parsing_service_js`
         metadata.overridable.checked = true;
+        metadata.overridable.check_jsdoc = false;
         let frozen = Rc::make_mut(&mut metadata.frozen);
         frozen.ts_syntax = true;
         frozen.tslib_syntax = true;
@@ -1801,6 +1812,12 @@ impl<'a> Context<'a> {
 
     pub fn should_munge_underscores(&self) -> bool {
         self.inner().metadata.overridable.munge_underscores
+    }
+
+    pub fn check_jsdoc(&self) -> bool {
+        self.inner().metadata.overridable.check_jsdoc
+            && !self.is_global_lib_context()
+            && !self.file().is_lib_file()
     }
 
     pub fn should_strip_root(&self) -> bool {

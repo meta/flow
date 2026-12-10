@@ -142,6 +142,9 @@ fn extract_docblock(
                 "@preventMunge" => {
                     info.prevent_munge = true;
                 }
+                "@check-jsdoc" => {
+                    info.check_jsdoc = true;
+                }
                 "@jsx" => {
                     if let Some(expr_attr) = attributes.pop_front() {
                         if info.jsx.is_some() {

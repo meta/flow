@@ -91,6 +91,7 @@ pub mod signature_verification {
         let sig_opts = flow_type_sig::type_sig_options::TypeSigOptions::of_options(
             options,
             prevent_munge,
+            docblock.check_jsdoc(),
             vec![],
             file,
             cctx.cx.is_global_lib_context(),

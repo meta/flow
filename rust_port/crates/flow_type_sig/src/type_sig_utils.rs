@@ -286,7 +286,8 @@ fn parse_module<'arena: 'ast, 'ast>(
         platform_availability_set,
         strictness_kind,
     );
-    let jsdoc_enabled = !opts.is_lib_file
+    let jsdoc_enabled = opts.check_jsdoc
+        && !opts.is_lib_file
         && !opts.is_ts_file
         && !opts.is_dts_file
         && source

@@ -23,6 +23,9 @@ pub trait Context {
     fn ts_augmentation_support(&self) -> TsAugmentationSupport {
         TsAugmentationSupport::Off
     }
+    fn check_jsdoc(&self) -> bool {
+        false
+    }
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool));
     fn exhaustive_check(&self, loc: &ALoc) -> Option<(Vec<ALoc>, bool)>;
 }
