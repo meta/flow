@@ -1872,6 +1872,7 @@ fn resolve_binding<'cx>(
             deref!(EmptyArrayData {
                 array_providers,
                 arr_loc,
+                comments,
             }),
         )) => {
             let (elem_t, tuple_view, arr_reason) = if !array_providers.is_empty() {
@@ -1924,7 +1925,7 @@ fn resolve_binding<'cx>(
                     inner: ast::expression::Array {
                         elements: vec![].into(),
                         trailing_comma: false,
-                        comments: None,
+                        comments: comments.dupe(),
                     }
                     .into(),
                 });
@@ -3055,6 +3056,7 @@ fn resolve<'cx>(
                 statics,
                 namespace_types,
                 hints: _,
+                jsdoc_annot: _,
             }),
         ) => {
             let hook_like = ast_utils::hook_function(function_).is_some();
@@ -3082,6 +3084,7 @@ fn resolve<'cx>(
                 statics,
                 namespace_types,
                 hints: _,
+                jsdoc_annot: _,
             }),
         ) => resolve_inferred_function(
             cx,
@@ -3149,6 +3152,7 @@ fn resolve<'cx>(
                 member_loc: _,
                 member: _,
                 rhs,
+                jsdoc_annot: _,
             }),
         ) => expression(cx, None, None, None, &rhs.1)?,
         Def::OpAssign(

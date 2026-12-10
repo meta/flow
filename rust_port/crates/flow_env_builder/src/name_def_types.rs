@@ -202,6 +202,7 @@ pub struct ObjectValueData {
 pub struct EmptyArrayData {
     pub array_providers: FlowOrdSet<ALoc>,
     pub arr_loc: ALoc,
+    pub comments: Option<ast::Syntax<ALoc, std::sync::Arc<[ast::Comment<ALoc>]>>>,
 }
 
 #[derive(Clone)]
@@ -314,6 +315,7 @@ pub struct MemberAssignData {
     pub member_loc: ALoc,
     pub member: ast::expression::Member<ALoc, ALoc>,
     pub rhs: (ALoc, ast::expression::Expression<ALoc, ALoc>),
+    pub jsdoc_annot: Option<ast::types::Annotation<ALoc, ALoc>>,
 }
 
 #[derive(Clone)]
@@ -336,6 +338,7 @@ pub struct FunctionDefData {
     pub statics: BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     pub namespace_types: BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     pub tparams_map: TparamsMap,
+    pub jsdoc_annot: Option<ast::types::Annotation<ALoc, ALoc>>,
 }
 
 #[derive(Clone)]

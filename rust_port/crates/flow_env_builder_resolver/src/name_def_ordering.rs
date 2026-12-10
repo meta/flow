@@ -902,6 +902,11 @@ where
             let Ok(()) = self.class_decorator(decorator);
         }
         let Ok(()) = self.object_key(key);
+        if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+            && let Some(ja) = flow_parser_utils::jsdoc_type::class_method(meth)
+        {
+            let Ok(()) = self.type_annotation(&ja);
+        }
         self.function_def(true, value);
     }
 
@@ -933,7 +938,13 @@ where
         let Ok(()) = self.type_annotation_hint(annot);
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
-                self.class_property_value_annotated(value);
+                if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+                    && let Some(ja) = flow_parser_utils::jsdoc_type::class_property(prop)
+                {
+                    let Ok(()) = self.type_annotation(&ja);
+                } else {
+                    self.class_property_value_annotated(value);
+                }
             }
             ast::types::AnnotationOrHint::Available(_) => {}
         }
@@ -951,7 +962,13 @@ where
         let Ok(()) = self.type_annotation_hint(annot);
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
-                self.class_property_value_annotated(value);
+                if flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+                    && let Some(ja) = flow_parser_utils::jsdoc_type::class_private_field(prop)
+                {
+                    let Ok(()) = self.type_annotation(&ja);
+                } else {
+                    self.class_property_value_annotated(value);
+                }
             }
             ast::types::AnnotationOrHint::Available(_) => {}
         }
@@ -3547,6 +3564,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 statics,
                 namespace_types,
                 hints,
+                jsdoc_annot: _,
             }),
         ) => depends_of_fun::<Cx, Fl>(
             cx,
@@ -4138,6 +4156,200 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
         key.loc.dupe(),
         def,
     );
+    if flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
+        use flow_parser::ast_visitor;
+        struct JsdocDepsVisitor<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>> {
+            use_visitor: UseVisitor<'a, 'cx, Cx, Fl>,
+            stmt_comments: Option<&'a ast::Syntax<ALoc, ()>>,
+        }
+        impl<'ast, 'cx, Cx: Context, Fl: Flow<Cx = Cx>> AstVisitor<'ast, ALoc>
+            for JsdocDepsVisitor<'ast, 'cx, Cx, Fl>
+        {
+            fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
+                loc
+            }
+            fn normalize_type(type_: &'ast ALoc) -> &'ast ALoc {
+                type_
+            }
+            fn expression_statement(
+                &mut self,
+                loc: &'ast ALoc,
+                stmt: &'ast ast::statement::Expression<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let ast::expression::ExpressionInner::Assignment { inner, .. } =
+                    stmt.expression.deref()
+                    && matches!(
+                        &inner.left,
+                        ast::pattern::Pattern::Expression { inner: lhs, .. }
+                            if matches!(lhs.deref().deref(), ast::expression::ExpressionInner::Member { .. })
+                    )
+                {
+                    self.stmt_comments = stmt.comments.as_ref();
+                }
+                let Ok(()) = ast_visitor::expression_statement_default(self, loc, stmt);
+                self.stmt_comments = None;
+                Ok(())
+            }
+            fn object_property(
+                &mut self,
+                prop: &'ast ast::expression::object::NormalProperty<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::object_property(prop) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::object_property_default(self, prop)
+            }
+            fn assignment(
+                &mut self,
+                loc: &'ast ALoc,
+                expr: &'ast ast::expression::Assignment<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                let stmt_comments = self.stmt_comments.take();
+                if let Some(a) = flow_parser_utils::jsdoc_type::assignment(expr, stmt_comments) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::assignment_default(self, loc, expr)
+            }
+            fn class_property(
+                &mut self,
+                prop: &'ast ast::class::Property<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::class_property(prop) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::class_property_default(self, prop)
+            }
+            fn class_private_field(
+                &mut self,
+                prop: &'ast ast::class::PrivateField<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::class_private_field(prop) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::class_private_field_default(self, prop)
+            }
+            fn class_method(
+                &mut self,
+                method: &'ast ast::class::Method<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::class_method(method) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::class_method_default(self, method)
+            }
+            fn variable_declaration(
+                &mut self,
+                loc: &'ast ALoc,
+                decl: &'ast ast::statement::VariableDeclaration<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                for idx in 0..decl.declarations.len() {
+                    if let Some(a) = flow_parser_utils::jsdoc_type::var_declarator(decl, None, idx)
+                    {
+                        let Ok(()) = self.use_visitor.type_annotation(&a);
+                    }
+                }
+                ast_visitor::variable_declaration_default(self, loc, decl)
+            }
+            fn function_param(
+                &mut self,
+                param: &'ast ast::function::Param<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::param(param) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::function_param_default(self, param)
+            }
+            fn function_rest_param(
+                &mut self,
+                rest: &'ast ast::function::RestParam<ALoc, ALoc>,
+            ) -> Result<(), !> {
+                if let Some(a) = flow_parser_utils::jsdoc_type::rest_param(
+                    &rest.argument,
+                    rest.comments.as_ref(),
+                ) {
+                    let Ok(()) = self.use_visitor.type_annotation(&a);
+                }
+                ast_visitor::function_rest_param_default(self, rest)
+            }
+        }
+        fn visit_root<'ast, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
+            visitor: &mut JsdocDepsVisitor<'ast, 'cx, Cx, Fl>,
+            root: &'ast Root,
+        ) {
+            match root {
+                Root::Value(v) => {
+                    let Ok(()) = visitor.expression(&v.expr);
+                }
+                Root::Annotation(a) => {
+                    if let Some(concrete) = &a.concrete {
+                        visit_root(visitor, concrete);
+                    }
+                }
+                Root::ObjectValue(o) => {
+                    let Ok(()) = visitor.object(&o.obj_loc, &o.obj);
+                }
+                Root::FunctionValue(f) => {
+                    let Ok(()) = visitor.function_(&f.function_loc, &f.function_);
+                }
+                Root::For(f) => {
+                    let Ok(()) = visitor.expression(&f.1.1);
+                }
+                Root::Contextual(c) => {
+                    if let Some((_, e)) = &c.default_expression {
+                        let Ok(()) = visitor.expression(e);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut visitor = JsdocDepsVisitor::<Cx, F> {
+            use_visitor: UseVisitor::new(
+                cx,
+                false,
+                this_super_dep_loc_map,
+                &env.env_values,
+                &env.env_entries,
+                &env.providers,
+                &env.declare_namespace_read_paths,
+                &*env.refinement_of_id,
+                depends_result,
+            ),
+            stmt_comments: None,
+        };
+        match def {
+            Def::MemberAssign(m) => {
+                if let Some(a) = &m.jsdoc_annot {
+                    let Ok(()) = visitor.use_visitor.type_annotation(a);
+                }
+                let Ok(()) = visitor.expression(&m.rhs.1);
+            }
+            Def::ExpressionDef(e) => {
+                let Ok(()) = visitor.expression(&e.expr);
+            }
+            Def::Binding(b) => {
+                let mut cur = b.as_ref();
+                while let Binding::Select { parent, .. } = cur {
+                    cur = &parent.1;
+                }
+                if let Binding::Root(root) = cur {
+                    visit_root(&mut visitor, root);
+                }
+            }
+            Def::Function(f) => {
+                if let Some(a) = &f.jsdoc_annot {
+                    let Ok(()) = visitor.use_visitor.type_annotation(a);
+                }
+                if !matches!(
+                    f.synthesizable_from_annotation,
+                    FunctionSynthKind::FunctionSynthesizable
+                ) {
+                    let Ok(()) = visitor.function_body_any(&f.function_.body);
+                }
+            }
+            _ => {}
+        }
+        depends_result = visitor.use_visitor.into_acc();
+    }
     // An interface or a declared class reads the `extends` of the interfaces merged into it, and a
     // namespace reads the namespaces merged into it.
     if key.def_loc_type == DefLocType::OrdinaryNameLoc {
