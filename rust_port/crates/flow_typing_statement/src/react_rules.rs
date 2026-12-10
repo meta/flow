@@ -6,6 +6,9 @@
  */
 
 use std::cell::OnceCell;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -51,6 +54,7 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js::flow_js;
 use flow_typing_type::type_;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DroType;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::PolyTData;
@@ -59,11 +63,16 @@ use flow_typing_type::type_::TvarSeenSet;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::nominal;
 use flow_typing_utils::type_env;
 use flow_typing_utils::typed_ast_utils;
 
 use crate::type_annotation;
+
+fn is_ref_dro(dro: DroType) -> bool {
+    matches!(dro, DroType::HookReturn | DroType::HookArg | DroType::Props)
+}
 
 pub fn check_ref_use<'a>(
     cx: &mut Context<'a>,
@@ -73,98 +82,148 @@ pub fn check_ref_use<'a>(
     kind: RefInRenderKind,
     t: Type,
 ) -> Vec<ErrorMessage<ALoc>> {
+    struct RefUseInfo<'b> {
+        rrid: Option<&'b nominal::Id>,
+        in_hook: bool,
+        usage: &'b ExpressionReferenceData<ALoc>,
+        kind: RefInRenderKind,
+    }
+
     fn recur_id<'a>(
         cx: &mut Context<'a>,
-        rrid: Option<&nominal::Id>,
-        in_hook: bool,
-        usage: &ExpressionReferenceData<ALoc>,
-        kind: &RefInRenderKind,
-        seen: &mut TvarSeenSet<u32>,
+        info: &RefUseInfo<'_>,
+        dro_from_eval: Option<DroType>,
+        seen_tvars: &mut HashSet<(u32, Option<DroType>)>,
+        seen_evals: &mut BTreeSet<(eval::Id, Option<DroType>)>,
         t: &Type,
     ) -> Vec<ErrorMessage<ALoc>> {
         match t.deref() {
             TypeInner::DefT(_, def_t)
                 if let DefTInner::ObjT(obj) = def_t.deref()
-                    && matches!(&obj.flags.react_dro, Some(dro)
-                        if matches!(dro.1, DroType::HookReturn | DroType::HookArg | DroType::Props))
+                    && dro_from_eval
+                        .or_else(|| obj.flags.react_dro.as_ref().map(|d| d.1))
+                        .is_some_and(is_ref_dro)
                     && obj.call_t.is_none()
-                    && *kind == RefInRenderKind::Access =>
+                    && info.kind == RefInRenderKind::Access =>
             {
                 let props = cx.find_props(obj.props_tmap.dupe());
                 if props.len() == 1 {
                     // Catch only cases that look like { current: T }
                     vec![ErrorMessage::EReactRefInRender {
-                        usage: usage.dupe(),
-                        kind: *kind,
-                        in_hook,
+                        usage: info.usage.dupe(),
+                        kind: info.kind,
+                        in_hook: info.in_hook,
                     }]
                 } else {
                     vec![]
                 }
             }
             TypeInner::NominalT { nominal_type, .. }
-                if rrid.is_some_and(|rrid| rrid == &nominal_type.nominal_id) =>
+                if info
+                    .rrid
+                    .is_some_and(|rrid| rrid == &nominal_type.nominal_id) =>
             {
                 vec![ErrorMessage::EReactRefInRender {
-                    usage: usage.dupe(),
-                    kind: *kind,
-                    in_hook,
+                    usage: info.usage.dupe(),
+                    kind: info.kind,
+                    in_hook: info.in_hook,
                 }]
             }
             TypeInner::NominalT { nominal_type, .. } => {
                 let mut result = match &nominal_type.underlying_t {
                     nominal::UnderlyingT::OpaqueWithLocal { t } => {
-                        recur_id(cx, rrid, in_hook, usage, kind, seen, t)
+                        recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, t)
                     }
                     nominal::UnderlyingT::CustomError(
                         deref!(nominal::CustomErrorData { t, .. }),
-                    ) => recur_id(cx, rrid, in_hook, usage, kind, seen, t),
+                    ) => recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, t),
                     nominal::UnderlyingT::FullyOpaque => vec![],
                 };
                 if let Some(upper_t) = &nominal_type.upper_t {
-                    result.extend(recur_id(cx, rrid, in_hook, usage, kind, seen, upper_t));
+                    result.extend(recur_id(
+                        cx,
+                        info,
+                        dro_from_eval,
+                        seen_tvars,
+                        seen_evals,
+                        upper_t,
+                    ));
                 }
                 result
             }
-            TypeInner::OpenT(tvar) if seen.contains(&tvar.id()) => {
-                vec![]
-            }
-            TypeInner::OpenT(tvar) => seen.with_added(tvar.id(), |seen| {
+            TypeInner::OpenT(tvar) => {
+                if !seen_tvars.insert((tvar.id(), dro_from_eval)) {
+                    return vec![];
+                }
                 let t = cx.resolve_tvar(tvar.id() as i32);
-                recur_id(cx, rrid, in_hook, usage, kind, seen, &t)
-            }),
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, &t)
+            }
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                if !seen_evals.insert((id.dupe(), dro_from_eval)) {
+                    return vec![];
+                }
+                if let Some(evaluated) = cx.get_evaluated(id) {
+                    recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, &evaluated)
+                } else {
+                    match defer_use_t.2.deref() {
+                        Destructor::ReactDRO(dro) => recur_id(
+                            cx,
+                            info,
+                            dro_from_eval.or(Some(dro.1)),
+                            seen_tvars,
+                            seen_evals,
+                            type_,
+                        ),
+                        Destructor::NonMaybeType => {
+                            recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, type_)
+                        }
+                        _ => vec![],
+                    }
+                }
+            }
             TypeInner::UnionT(_, rep) => rep
                 .members_iter()
-                .flat_map(|t| recur_id(cx, rrid, in_hook, usage, kind, seen, t))
+                .flat_map(|t| recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, t))
                 .collect(),
             TypeInner::IntersectionT(_, rep) => rep
                 .members_iter()
-                .flat_map(|t| recur_id(cx, rrid, in_hook, usage, kind, seen, t))
+                .flat_map(|t| recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, t))
                 .collect(),
             TypeInner::AnnotT(_, inner_t, _) => {
-                recur_id(cx, rrid, in_hook, usage, kind, seen, inner_t)
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
             TypeInner::TypeAppT(deref!(TypeAppTData { type_: inner_t, .. })) => {
-                recur_id(cx, rrid, in_hook, usage, kind, seen, inner_t)
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
             TypeInner::GenericT(deref!(GenericTData { bound: inner_t, .. })) => {
-                recur_id(cx, rrid, in_hook, usage, kind, seen, inner_t)
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
             TypeInner::DefT(_, def_t)
                 if let DefTInner::PolyT(deref!(PolyTData { t_out: inner_t, .. })) =
                     def_t.deref() =>
             {
-                recur_id(cx, rrid, in_hook, usage, kind, seen, inner_t)
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
             TypeInner::DefT(_, def_t) if let DefTInner::TypeT(_, inner_t) = def_t.deref() => {
-                recur_id(cx, rrid, in_hook, usage, kind, seen, inner_t)
+                recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, inner_t)
             }
             _ => vec![],
         }
     }
 
-    let mut seen = TvarSeenSet::new();
-    recur_id(cx, rrid, in_hook, &usage, &kind, &mut seen, &t)
+    let info = RefUseInfo {
+        rrid,
+        in_hook,
+        usage: &usage,
+        kind,
+    };
+    let mut seen_tvars = HashSet::new();
+    let mut seen_evals = BTreeSet::new();
+    recur_id(cx, &info, None, &mut seen_tvars, &mut seen_evals, &t)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,7 +321,18 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
         [ALocFuzzy::new(r.def_loc().dupe())].into_iter().collect()
     }
 
-    fn recur_id<'a>(cx: &mut Context<'a>, seen: &mut TvarSeenSet<u32>, t: &Type) -> HookResult {
+    struct EvalMemo {
+        active: BTreeSet<eval::Id>,
+        cache: BTreeMap<eval::Id, HookResult>,
+    }
+
+    fn recur_id<'a>(
+        cx: &mut Context<'a>,
+        seen: &mut TvarSeenSet<u32>,
+        evals: &mut EvalMemo,
+        hit_cycle: &mut bool,
+        t: &Type,
+    ) -> HookResult {
         match t.deref() {
             TypeInner::DefT(r, def_t)
                 if matches!(
@@ -291,25 +361,63 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
             }
             TypeInner::NominalT { nominal_type, .. } => {
                 match (&nominal_type.underlying_t, &nominal_type.upper_t) {
-                    (nominal::UnderlyingT::OpaqueWithLocal { t }, _) => recur_id(cx, seen, t),
+                    (nominal::UnderlyingT::OpaqueWithLocal { t }, _) => {
+                        recur_id(cx, seen, evals, hit_cycle, t)
+                    }
                     (
                         nominal::UnderlyingT::CustomError(
                             deref!(nominal::CustomErrorData { t, .. }),
                         ),
                         _,
-                    ) => recur_id(cx, seen, t),
-                    (nominal::UnderlyingT::FullyOpaque, Some(t)) => recur_id(cx, seen, t),
+                    ) => recur_id(cx, seen, evals, hit_cycle, t),
+                    (nominal::UnderlyingT::FullyOpaque, Some(t)) => {
+                        recur_id(cx, seen, evals, hit_cycle, t)
+                    }
                     _ => HookResult::AnyCallee,
                 }
             }
-            TypeInner::OpenT(tvar) if seen.contains(&tvar.id()) => HookResult::AnyCallee,
+            TypeInner::OpenT(tvar) if seen.contains(&tvar.id()) => {
+                *hit_cycle = true;
+                HookResult::AnyCallee
+            }
             TypeInner::OpenT(tvar) => seen.with_added(tvar.id(), |seen| {
                 let t = cx.resolve_tvar(tvar.id() as i32);
-                recur_id(cx, seen, &t)
+                recur_id(cx, seen, evals, hit_cycle, &t)
             }),
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                if let Some(cached) = evals.cache.get(id) {
+                    return cached.clone();
+                }
+                if !evals.active.insert(id.dupe()) {
+                    *hit_cycle = true;
+                    return HookResult::AnyCallee;
+                }
+                let mut sub_hit_cycle = false;
+                let res = if let Some(evaluated) = cx.get_evaluated(id) {
+                    recur_id(cx, seen, evals, &mut sub_hit_cycle, &evaluated)
+                } else if matches!(
+                    defer_use_t.2.deref(),
+                    Destructor::ReactDRO(_) | Destructor::NonMaybeType
+                ) {
+                    recur_id(cx, seen, evals, &mut sub_hit_cycle, type_)
+                } else {
+                    HookResult::AnyCallee
+                };
+                evals.active.remove(id);
+                if sub_hit_cycle {
+                    *hit_cycle = true;
+                } else {
+                    evals.cache.insert(id.dupe(), res.clone());
+                }
+                res
+            }
             TypeInner::UnionT(_, rep) => {
                 rep.members_iter().fold(HookResult::AnyCallee, |acc, t| {
-                    merge(recur_id(cx, seen, t), acc)
+                    merge(recur_id(cx, seen, evals, hit_cycle, t), acc)
                 })
             }
             // We can't easily handle intersections with the HooklikeT destructor, so if we're
@@ -336,38 +444,43 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
                     }
                 };
                 rep.members_iter().fold(HookResult::AnyCallee, |acc, t| {
-                    inv_merge(recur_id(cx, seen, t), acc)
+                    inv_merge(recur_id(cx, seen, evals, hit_cycle, t), acc)
                 })
             }
-            TypeInner::AnnotT(_, inner_t, _) => recur_id(cx, seen, inner_t),
+            TypeInner::AnnotT(_, inner_t, _) => recur_id(cx, seen, evals, hit_cycle, inner_t),
             TypeInner::TypeAppT(deref!(TypeAppTData { type_: inner_t, .. })) => {
-                recur_id(cx, seen, inner_t)
+                recur_id(cx, seen, evals, hit_cycle, inner_t)
             }
             TypeInner::GenericT(deref!(GenericTData { bound: inner_t, .. })) => {
-                recur_id(cx, seen, inner_t)
+                recur_id(cx, seen, evals, hit_cycle, inner_t)
             }
             TypeInner::DefT(_, def_t)
                 if let DefTInner::PolyT(deref!(PolyTData { t_out: inner_t, .. })) =
                     def_t.deref() =>
             {
-                recur_id(cx, seen, inner_t)
+                recur_id(cx, seen, evals, hit_cycle, inner_t)
             }
             TypeInner::DefT(_, def_t) if let DefTInner::TypeT(_, inner_t) = def_t.deref() => {
-                recur_id(cx, seen, inner_t)
+                recur_id(cx, seen, evals, hit_cycle, inner_t)
             }
             TypeInner::DefT(_, def_t)
                 if let DefTInner::ObjT(obj) = def_t.deref()
                     && let Some(call_id) = obj.call_t =>
             {
                 let call_t = cx.find_call(call_id);
-                recur_id(cx, seen, &call_t)
+                recur_id(cx, seen, evals, hit_cycle, &call_t)
             }
             _ => HookResult::AnyCallee,
         }
     }
 
     let mut seen = TvarSeenSet::new();
-    recur_id(cx, &mut seen, &t)
+    let mut evals = EvalMemo {
+        active: BTreeSet::new(),
+        cache: BTreeMap::new(),
+    };
+    let mut hit_cycle = false;
+    recur_id(cx, &mut seen, &mut evals, &mut hit_cycle, &t)
 }
 
 fn hook_error<'cx>(
