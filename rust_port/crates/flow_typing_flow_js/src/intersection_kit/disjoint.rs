@@ -10,12 +10,15 @@
 //! intersections.
 
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::ops::Deref;
 
+use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
+use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
@@ -27,7 +30,9 @@ use flow_typing_type::type_::nominal;
 //   with both the ObjTag and the FunTag.
 // - Interfaces can be objects, class instances, arrays, functions and symbols
 pub mod type_tag {
-    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    use dupe::Dupe;
+
+    #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
     pub(super) enum TypeTagInner {
         BoolTag,
         StringTag,
@@ -44,13 +49,72 @@ pub mod type_tag {
         RendersTag,
     }
 
-    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+    #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
     pub struct TypeTag(pub(super) TypeTagInner);
 }
 
 pub type TypeTagSet = BTreeSet<type_tag::TypeTag>;
 
-fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet> {
+const MAX_TAG_VISITS: usize = 256;
+
+#[derive(Clone, Dupe)]
+struct TypeByPtr(Type);
+
+impl PartialEq for TypeByPtr {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(&other.0)
+    }
+}
+
+impl Eq for TypeByPtr {}
+
+impl std::hash::Hash for TypeByPtr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::from_ref(self.0.deref()).hash(state);
+    }
+}
+
+struct TagState {
+    active: Vec<Type>,
+    memo: HashMap<TypeByPtr, Option<TypeTagSet>>,
+    budget: usize,
+    hit_cutoff: bool,
+}
+
+impl TagState {
+    fn new() -> Self {
+        Self {
+            active: Vec::new(),
+            memo: HashMap::new(),
+            budget: MAX_TAG_VISITS,
+            hit_cutoff: false,
+        }
+    }
+}
+
+fn non_nullish_tags() -> TypeTagSet {
+    use type_tag::TypeTag;
+    use type_tag::TypeTagInner;
+    BTreeSet::from([
+        TypeTag(TypeTagInner::BoolTag),
+        TypeTag(TypeTagInner::StringTag),
+        TypeTag(TypeTagInner::NumberTag),
+        TypeTag(TypeTagInner::SymbolTag),
+        TypeTag(TypeTagInner::ObjTag),
+        TypeTag(TypeTagInner::FunTag),
+        TypeTag(TypeTagInner::BigIntTag),
+        TypeTag(TypeTagInner::ClassInstanceTag),
+        TypeTag(TypeTagInner::ArrTag),
+        TypeTag(TypeTagInner::EnumTag),
+        TypeTag(TypeTagInner::RendersTag),
+    ])
+}
+
+fn tag_of_def_t<'cx>(
+    cx: &mut Context<'cx>,
+    d: &DefTInner,
+    state: &mut TagState,
+) -> Option<TypeTagSet> {
     use type_tag::TypeTag;
     use type_tag::TypeTagInner;
     match d {
@@ -75,7 +139,15 @@ fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet>
             Some(BTreeSet::from([TypeTag(TypeTagInner::BigIntTag)]))
         }
         DefTInner::ObjT(obj) => {
-            if obj.call_t.is_some() {
+            if obj.strictness_kind.is_typescript_loose()
+                && obj.call_t.is_none()
+                && matches!(obj.flags.obj_kind, ObjKind::Exact | ObjKind::Inexact)
+                && matches!(obj.proto_t.deref(), TypeInner::ObjProtoT(_))
+                && cx.find_props(obj.props_tmap.dupe()).is_empty()
+            {
+                // In TypeScript, `{}` accepts any non-nullish value (e.g. `string & {}`).
+                Some(non_nullish_tags())
+            } else if obj.call_t.is_some() {
                 Some(BTreeSet::from([
                     TypeTag(TypeTagInner::ObjTag),
                     TypeTag(TypeTagInner::FunTag),
@@ -86,7 +158,7 @@ fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet>
         }
         DefTInner::InstanceT(instance_t) => tag_of_inst(&instance_t.inst),
         DefTInner::ArrT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::ArrTag)])),
-        DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => tag_of_t(cx, t_out),
+        DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => tag_of_t_rec(cx, t_out, state),
         DefTInner::EnumValueT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::EnumTag)])),
         DefTInner::EmptyT => Some(BTreeSet::new()),
         DefTInner::RendersT(_, _) => Some(BTreeSet::from([TypeTag(TypeTagInner::RendersTag)])),
@@ -129,35 +201,129 @@ fn tag_of_inst(inst: &InstType) -> Option<TypeTagSet> {
     Some(tags)
 }
 
-pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
+fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> Option<TypeTagSet> {
+    if state.budget == 0 {
+        state.hit_cutoff = true;
+        return None;
+    }
+    state.budget -= 1;
     match t.deref() {
-        TypeInner::DefT(_, d) => tag_of_def_t(cx, d.deref()),
+        TypeInner::DefT(_, d) => tag_of_def_t(cx, d.deref(), state),
         TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
             tag_of_inst(&instance.inst)
         }
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
             let resolved = cx.find_resolved(t);
-            tag_of_t(cx, &resolved)
+            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
+                None
+            } else {
+                tag_of_t_rec(cx, &resolved, state)
+            }
         }
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => match &nominal_type.underlying_t {
-            nominal::UnderlyingT::OpaqueWithLocal { t: inner }
-                if reason.loc().source() == reason.def_loc().source() =>
-            {
-                tag_of_t(cx, inner)
+        } => {
+            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
+                state.hit_cutoff = true;
+                return None;
             }
-            nominal::UnderlyingT::CustomError(
-                deref!(nominal::CustomErrorData { t: inner, .. }),
-            ) => tag_of_t(cx, inner),
-            _ => match &nominal_type.upper_t {
-                Some(upper) => tag_of_t(cx, upper),
-                None => None,
-            },
-        },
+            state.active.push(t.dupe());
+            let result = match &nominal_type.underlying_t {
+                nominal::UnderlyingT::OpaqueWithLocal { t: inner }
+                    if reason.loc().source() == reason.def_loc().source() =>
+                {
+                    tag_of_t_rec(cx, inner, state)
+                }
+                nominal::UnderlyingT::CustomError(
+                    deref!(nominal::CustomErrorData { t: inner, .. }),
+                ) => tag_of_t_rec(cx, inner, state),
+                _ => match &nominal_type.upper_t {
+                    Some(upper) => tag_of_t_rec(cx, upper, state),
+                    None => None,
+                },
+            };
+            state.active.pop();
+            result
+        }
+        TypeInner::IntersectionT(_, rep) => {
+            let key = TypeByPtr(t.dupe());
+            if let Some(cached) = state.memo.get(&key) {
+                return cached.clone();
+            }
+            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
+                state.hit_cutoff = true;
+                return None;
+            }
+            state.active.push(t.dupe());
+            let prev_cutoff = state.hit_cutoff;
+            state.hit_cutoff = false;
+            let mut acc = TypeTagSet::new();
+            let mut all_known = true;
+            let mut has_empty = false;
+            for member in rep.members_iter() {
+                match tag_of_t_rec(cx, member, state) {
+                    Some(tags) if tags.is_empty() => {
+                        has_empty = true;
+                        break;
+                    }
+                    Some(tags) => acc.extend(tags),
+                    None => {
+                        all_known = false;
+                    }
+                }
+            }
+            state.active.pop();
+            let subtree_cutoff = state.hit_cutoff;
+            state.hit_cutoff = prev_cutoff || subtree_cutoff;
+            let result = if has_empty {
+                Some(TypeTagSet::new())
+            } else if all_known {
+                // Sound over-approximation: a value of `A & B` may carry tags from any
+                // member (e.g. branded primitives, callable subclasses, `C & {...}`).
+                Some(acc)
+            } else {
+                None
+            };
+            if !subtree_cutoff {
+                state.memo.insert(key, result.clone());
+            }
+            result
+        }
+        TypeInner::UnionT(_, rep) => {
+            let key = TypeByPtr(t.dupe());
+            if let Some(cached) = state.memo.get(&key) {
+                return cached.clone();
+            }
+            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
+                state.hit_cutoff = true;
+                return None;
+            }
+            state.active.push(t.dupe());
+            let prev_cutoff = state.hit_cutoff;
+            state.hit_cutoff = false;
+            let mut acc = TypeTagSet::new();
+            let mut all_known = true;
+            for member in rep.members_iter() {
+                match tag_of_t_rec(cx, member, state) {
+                    Some(tags) => acc.extend(tags),
+                    None => {
+                        all_known = false;
+                        break;
+                    }
+                }
+            }
+            state.active.pop();
+            let subtree_cutoff = state.hit_cutoff;
+            state.hit_cutoff = prev_cutoff || subtree_cutoff;
+            let result = all_known.then_some(acc);
+            if !subtree_cutoff {
+                state.memo.insert(key, result.clone());
+            }
+            result
+        }
         // Most of the types below should have boiled away thanks to concretization.
-        TypeInner::NamespaceT(ns) => tag_of_t(cx, &ns.values_type),
+        TypeInner::NamespaceT(ns) => tag_of_t_rec(cx, &ns.values_type, state),
         TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => Some(
             BTreeSet::from([type_tag::TypeTag(type_tag::TypeTagInner::StringTag)]),
         ),
@@ -168,12 +334,209 @@ pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
         | TypeInner::FunProtoT(_)
         | TypeInner::ObjProtoT(_)
         | TypeInner::NullProtoT(_)
-        | TypeInner::IntersectionT(_, _)
-        | TypeInner::UnionT(_, _)
         | TypeInner::KeysT(_, _)
         | TypeInner::AnyT(_, _)
         | TypeInner::PlaceholderT(_) => None,
     }
+}
+
+pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
+    let mut state = TagState::new();
+    tag_of_t_rec(cx, t, &mut state)
+}
+
+fn contains_any_or_placeholder<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    active: &mut Vec<Type>,
+    budget: &mut usize,
+) -> bool {
+    if *budget == 0 {
+        return true;
+    }
+    *budget -= 1;
+    match t.deref() {
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
+        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
+            let resolved = cx.find_resolved(t);
+            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
+                false
+            } else {
+                contains_any_or_placeholder(cx, &resolved, active, budget)
+            }
+        }
+        TypeInner::UnionT(_, rep) => {
+            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+                return false;
+            }
+            active.push(t.dupe());
+            let found = rep
+                .members_iter()
+                .any(|m| contains_any_or_placeholder(cx, m, active, budget));
+            active.pop();
+            found
+        }
+        _ => false,
+    }
+}
+
+fn flatten_intersection_members<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    out: &mut Vec<Type>,
+    has_intersection: &mut bool,
+    active: &mut Vec<Type>,
+    budget: &mut usize,
+) -> bool {
+    if *budget == 0 {
+        return false;
+    }
+    *budget -= 1;
+    match t.deref() {
+        TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
+            let resolved = cx.find_resolved(t);
+            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
+                true
+            } else {
+                flatten_intersection_members(cx, &resolved, out, has_intersection, active, budget)
+            }
+        }
+        TypeInner::NominalT {
+            reason,
+            nominal_type,
+        } => {
+            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+                return false;
+            }
+            let inner = match &nominal_type.underlying_t {
+                nominal::UnderlyingT::OpaqueWithLocal { t: inner }
+                    if reason.loc().source() == reason.def_loc().source() =>
+                {
+                    Some(inner)
+                }
+                nominal::UnderlyingT::CustomError(
+                    deref!(nominal::CustomErrorData { t: inner, .. }),
+                ) => Some(inner),
+                _ => nominal_type.upper_t.as_ref(),
+            };
+            match inner {
+                Some(inner) => {
+                    active.push(t.dupe());
+                    let ok = flatten_intersection_members(
+                        cx,
+                        inner,
+                        out,
+                        has_intersection,
+                        active,
+                        budget,
+                    );
+                    active.pop();
+                    ok
+                }
+                None => true,
+            }
+        }
+        TypeInner::IntersectionT(_, rep) => {
+            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+                return false;
+            }
+            *has_intersection = true;
+            active.push(t.dupe());
+            for member in rep.members_iter() {
+                if !flatten_intersection_members(cx, member, out, has_intersection, active, budget)
+                {
+                    active.pop();
+                    return false;
+                }
+            }
+            active.pop();
+            true
+        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => false,
+        TypeInner::UnionT(_, _) => {
+            if contains_any_or_placeholder(cx, t, active, budget) {
+                return false;
+            }
+            out.push(t.dupe());
+            true
+        }
+        _ => {
+            out.push(t.dupe());
+            true
+        }
+    }
+}
+
+fn constraining_member_tags<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+) -> Option<(Vec<TypeTagSet>, bool)> {
+    let mut members = Vec::new();
+    let mut has_intersection = false;
+    let mut active = Vec::new();
+    let mut budget = MAX_TAG_VISITS;
+    if !flatten_intersection_members(
+        cx,
+        t,
+        &mut members,
+        &mut has_intersection,
+        &mut active,
+        &mut budget,
+    ) {
+        return None;
+    }
+    let mut tag_sets: Vec<TypeTagSet> = members.iter().filter_map(|m| tag_of_t(cx, m)).collect();
+    if tag_sets.is_empty() {
+        return None;
+    }
+    if has_intersection {
+        let obj_tag = type_tag::TypeTag(type_tag::TypeTagInner::ObjTag);
+        // An object-tagged member of an intersection can serve as a structural mixin or
+        // phantom brand on any non-nullish kind (e.g. `T & {__brand: 'Id'}`,
+        // `Base & {x: number}`, `{a: number} & {b: string}`), so extend it with all
+        // non-nullish tags instead of letting it exclude classes, functions, or primitives.
+        for tags in &mut tag_sets {
+            if tags.contains(&obj_tag) {
+                tags.extend(non_nullish_tags());
+            }
+        }
+    }
+    Some((tag_sets, has_intersection))
+}
+
+fn intersection_tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {
+    if tags_overlap(t1s, t2s) {
+        return true;
+    }
+    // A callable subclass inhabits both `ClassInstanceTag` and `FunTag`, so a
+    // `FunTag` member of an intersection does not contradict a `ClassInstanceTag`
+    // (e.g. `CallableSub & (() => void)` vs `Base & {extra: string}`).
+    let class_tag = type_tag::TypeTag(type_tag::TypeTagInner::ClassInstanceTag);
+    let fun_tag = type_tag::TypeTag(type_tag::TypeTagInner::FunTag);
+    (t1s.contains(&class_tag) && t2s.contains(&fun_tag))
+        || (t1s.contains(&fun_tag) && t2s.contains(&class_tag))
+}
+
+/// Checks whether two unrelated types (neither is a subtype of the other), at
+/// least one of which is or is bounded by an intersection, have incompatible
+/// member tags — e.g. `$FbtResultBaseClass & React.MixedElement` against
+/// `renders Badge` or `{[key: string]: T}`.
+pub fn intersection_member_tags_differ<'cx>(cx: &mut Context<'cx>, t1: &Type, t2: &Type) -> bool {
+    let (Some((tags1, has_inter1)), Some((tags2, has_inter2))) = (
+        constraining_member_tags(cx, t1),
+        constraining_member_tags(cx, t2),
+    ) else {
+        return false;
+    };
+    if !has_inter1 && !has_inter2 {
+        return false;
+    }
+    tags1
+        .iter()
+        .any(|s1| tags2.iter().all(|s2| !intersection_tags_overlap(s1, s2)))
+        || tags2
+            .iter()
+            .any(|s2| tags1.iter().all(|s1| !intersection_tags_overlap(s1, s2)))
 }
 
 fn tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {

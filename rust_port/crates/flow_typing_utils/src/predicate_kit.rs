@@ -2110,6 +2110,14 @@ fn intersect_type_guard<'cx>(
             ))
         };
         if t2s.len() < 2 {
+            if let [t2_member] = t2s
+                && disjoint::intersection_member_tags_differ(cx, t1, t2_member)
+            {
+                return Ok(GuardIntersection::Refined(Type::new(TypeInner::DefT(
+                    r,
+                    DefT::new(DefTInner::EmptyT),
+                ))));
+            }
             let intersection = mk_intersection(t2);
             return Ok(match t2s {
                 [t2_member] if unrelated_classes(cx, env, t1, t2_member)? => {
@@ -2135,6 +2143,9 @@ fn intersect_type_guard<'cx>(
                     if !is_empty_t(&t) {
                         parts.push(t);
                     }
+                }
+                None if disjoint::intersection_member_tags_differ(cx, t1, t2_member) => {
+                    simplified = true;
                 }
                 None if unrelated_classes(cx, env, t1, t2_member)? => {
                     simplified = true;

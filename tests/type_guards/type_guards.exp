@@ -1647,6 +1647,380 @@ References:
                      ^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------- intersect.js:100:5
+
+Cannot cast `el` to `empty` because: [incompatible-type]
+ - Either `MixedEl` [1] is incompatible with `empty` [2].
+ - Or `FbtClass` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:100:5
+   100|     el as empty; // error: FbtResult ~> empty
+            ^^
+
+References:
+   intersect.js:71:45
+    71|   declare opaque type FbtResult: FbtClass & MixedEl;
+                                                    ^^^^^^^ [1]
+   intersect.js:100:11
+   100|     el as empty; // error: FbtResult ~> empty
+                  ^^^^^ [2]
+   intersect.js:71:34
+    71|   declare opaque type FbtResult: FbtClass & MixedEl;
+                                         ^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:106:5
+
+Cannot cast `d` to `empty` because: [incompatible-type]
+ - Either `MixedEl` [1] is incompatible with `empty` [2].
+ - Or `FbtClass` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:106:5
+   106|     d as empty; // error: FbtResult ~> empty
+            ^
+
+References:
+   intersect.js:71:45
+    71|   declare opaque type FbtResult: FbtClass & MixedEl;
+                                                    ^^^^^^^ [1]
+   intersect.js:106:10
+   106|     d as empty; // error: FbtResult ~> empty
+                 ^^^^^ [2]
+   intersect.js:71:34
+    71|   declare opaque type FbtResult: FbtClass & MixedEl;
+                                         ^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:114:5
+
+Cannot cast `fnOrStr` to `empty` because: [incompatible-type]
+ - Either `() => void` [1] is incompatible with `empty` [2].
+ - Or `{tag: number}` [3] is incompatible with `empty` [2].
+
+   intersect.js:114:5
+   114|     fnOrStr as empty; // error
+            ^^^^^^^
+
+References:
+   intersect.js:110:28
+   110|   declare const fnOrStr: ((() => void) & {tag: number}) | string;
+                                   ^^^^^^^^^^ [1]
+   intersect.js:114:16
+   114|     fnOrStr as empty; // error
+                       ^^^^^ [2]
+   intersect.js:110:42
+   110|   declare const fnOrStr: ((() => void) & {tag: number}) | string;
+                                                 ^^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:121:5
+
+Cannot cast `arrOrStr` to `empty` because: [incompatible-type]
+ - Either `{tag: number}` [1] is incompatible with `empty` [2].
+ - Or `Array<number>` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:121:5
+   121|     arrOrStr as empty; // error
+            ^^^^^^^^
+
+References:
+   intersect.js:117:44
+   117|   declare const arrOrStr: (Array<number> & {tag: number}) | string;
+                                                   ^^^^^^^^^^^^^ [1]
+   intersect.js:121:17
+   121|     arrOrStr as empty; // error
+                        ^^^^^ [2]
+   intersect.js:117:28
+   117|   declare const arrOrStr: (Array<number> & {tag: number}) | string;
+                                   ^^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:129:5
+
+Cannot cast `p` to `empty` because: [incompatible-type]
+ - Either `{v: FbtResult}` [1] is incompatible with `empty` [2].
+ - Or `{v: MixedEl}` [3] is incompatible with `empty` [2].
+
+   intersect.js:129:5
+   129|     p as empty; // error
+            ^
+
+References:
+   intersect.js:126:45
+   126|   declare function isPFbt(x: unknown): x is {v: FbtResult};
+                                                    ^^^^^^^^^^^^^^ [1]
+   intersect.js:129:10
+   129|     p as empty; // error
+                 ^^^^^ [2]
+   intersect.js:125:20
+   125|   declare const p: {v: MixedEl};
+                           ^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:142:5
+
+Cannot cast `u1` to `empty` because: [incompatible-type]
+ - Either `{__brand: "UserId"}` [1] is incompatible with `empty` [2].
+ - Or `string` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:142:5
+   142|     u1 as empty; // error: UserId ~> empty
+            ^^
+
+References:
+   intersect.js:133:26
+   133|   type UserId = string & {__brand: 'UserId'};
+                                 ^^^^^^^^^^^^^^^^^^^ [1]
+   intersect.js:142:11
+   142|     u1 as empty; // error: UserId ~> empty
+                  ^^^^^ [2]
+   intersect.js:133:17
+   133|   type UserId = string & {__brand: 'UserId'};
+                        ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:147:5
+
+Cannot cast `u2` to `empty` because: [incompatible-type]
+ - Either `{__brand: "UserId"}` [1] is incompatible with `empty` [2].
+ - Or `string` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:147:5
+   147|     u2 as empty; // error
+            ^^
+
+References:
+   intersect.js:133:26
+   133|   type UserId = string & {__brand: 'UserId'};
+                                 ^^^^^^^^^^^^^^^^^^^ [1]
+   intersect.js:147:11
+   147|     u2 as empty; // error
+                  ^^^^^ [2]
+   intersect.js:133:17
+   133|   type UserId = string & {__brand: 'UserId'};
+                        ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:154:5
+
+Cannot cast `u3` to `empty` because: [incompatible-type]
+ - Either `{__brand: "UserId"}` [1] is incompatible with `empty` [2].
+ - Or `"foo"` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:154:5
+   154|     u3 as empty; // error: UserId & 'foo' not pruned to empty
+            ^^
+
+References:
+   intersect.js:133:26
+   133|   type UserId = string & {__brand: 'UserId'};
+                                 ^^^^^^^^^^^^^^^^^^^ [1]
+   intersect.js:154:11
+   154|     u3 as empty; // error: UserId & 'foo' not pruned to empty
+                  ^^^^^ [2]
+   intersect.js:136:44
+   136|   declare function isFoo(x: unknown): x is 'foo';
+                                                   ^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:165:5
+
+Cannot cast `baseMixin` to `empty` because: [incompatible-type]
+ - Either `Sub` [1] is incompatible with `empty` [2].
+ - Or `Base` [3] is incompatible with `empty` [2].
+ - Or `{x: number, ...}` [4] is incompatible with `empty` [2].
+
+   intersect.js:165:5
+   165|     baseMixin as empty; // error: Sub & Base & {x: number, ...} is inhabited
+            ^^^^^^^^^
+
+References:
+   intersect.js:161:44
+   161|   declare function isSub(x: unknown): x is Sub;
+                                                   ^^^ [1]
+   intersect.js:165:18
+   165|     baseMixin as empty; // error: Sub & Base & {x: number, ...} is inhabited
+                         ^^^^^ [2]
+   intersect.js:163:28
+   163|   declare const baseMixin: Base & {x: number, ...};
+                                   ^^^^ [3]
+   intersect.js:163:35
+   163|   declare const baseMixin: Base & {x: number, ...};
+                                          ^^^^^^^^^^^^^^^^ [4]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:170:5
+
+Cannot cast `callable` to `empty` because: [incompatible-type]
+ - Either `CallableSub` [1] is incompatible with `empty` [2].
+ - Or `() => void` [3] is incompatible with `empty` [2].
+
+   intersect.js:170:5
+   170|     callable as empty; // error
+            ^^^^^^^^
+
+References:
+   intersect.js:167:28
+   167|   declare const callable: (CallableSub & (() => void)) | number;
+                                   ^^^^^^^^^^^ [1]
+   intersect.js:170:17
+   170|     callable as empty; // error
+                        ^^^^^ [2]
+   intersect.js:167:43
+   167|   declare const callable: (CallableSub & (() => void)) | number;
+                                                  ^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:178:5
+
+Cannot cast `callableOnly` to `empty` because: [incompatible-type]
+ - Either `Base` [1] is incompatible with `empty` [2].
+ - Or `{extra: string, ...}` [3] is incompatible with `empty` [2].
+ - Or `CallableSub` [4] is incompatible with `empty` [2].
+ - Or `() => void` [5] is incompatible with `empty` [2].
+
+   intersect.js:178:5
+   178|     callableOnly as empty; // error: inhabited by CallableSub with `extra`
+            ^^^^^^^^^^^^
+
+References:
+   intersect.js:174:20
+   174|   type BaseExtra = Base & {extra: string, ...};
+                           ^^^^ [1]
+   intersect.js:178:21
+   178|     callableOnly as empty; // error: inhabited by CallableSub with `extra`
+                            ^^^^^ [2]
+   intersect.js:174:27
+   174|   type BaseExtra = Base & {extra: string, ...};
+                                  ^^^^^^^^^^^^^^^^^^^^ [3]
+   intersect.js:176:31
+   176|   declare const callableOnly: CallableSub & (() => void);
+                                      ^^^^^^^^^^^ [4]
+   intersect.js:176:46
+   176|   declare const callableOnly: CallableSub & (() => void);
+                                                     ^^^^^^^^^^ [5]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:190:7
+
+Cannot cast `x` to `empty` because: [incompatible-type]
+ - Either `Base` [1] is incompatible with `empty` [2].
+ - Or `unknown` [3] is incompatible with `empty` [2].
+ - Or `{a: number, ...}` [4] is incompatible with `empty` [2].
+
+   intersect.js:190:7
+   190|       x as empty; // error: T could be Base
+              ^
+
+References:
+   intersect.js:160:45
+   160|   declare function isBase(x: unknown): x is Base;
+                                                    ^^^^ [1]
+   intersect.js:190:12
+   190|       x as empty; // error: T could be Base
+                   ^^^^^ [2]
+   intersect.js:183:8
+   183|     x: T & {a: number, ...},
+               ^ [3]
+   intersect.js:183:12
+   183|     x: T & {a: number, ...},
+                   ^^^^^^^^^^^^^^^^ [4]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:193:7
+
+Cannot cast `x` to `empty` because: [incompatible-type]
+ - Either `() => void` [1] is incompatible with `empty` [2].
+ - Or `unknown` [3] is incompatible with `empty` [2].
+ - Or `{a: number, ...}` [4] is incompatible with `empty` [2].
+
+   intersect.js:193:7
+   193|       x as empty; // error: T could be () => void
+              ^
+
+References:
+   intersect.js:187:45
+   187|     declare function isFn(v: unknown): v is () => void;
+                                                    ^^^^^^^^^^ [1]
+   intersect.js:193:12
+   193|       x as empty; // error: T could be () => void
+                   ^^^^^ [2]
+   intersect.js:183:8
+   183|     x: T & {a: number, ...},
+               ^ [3]
+   intersect.js:183:12
+   183|     x: T & {a: number, ...},
+                   ^^^^^^^^^^^^^^^^ [4]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:196:7
+
+Cannot cast `y` to `empty` because: [incompatible-type]
+ - Either `unknown` [1] is incompatible with `empty` [2].
+ - Or `{__brand: "Id"}` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:196:7
+   196|       y as empty; // error: T could be string
+              ^
+
+References:
+   intersect.js:184:8
+   184|     y: T & {__brand: 'Id'},
+               ^ [1]
+   intersect.js:196:12
+   196|       y as empty; // error: T could be string
+                   ^^^^^ [2]
+   intersect.js:184:12
+   184|     y: T & {__brand: 'Id'},
+                   ^^^^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intersect.js:199:7
+
+Cannot cast `z` to `empty` because: [incompatible-type]
+ - Either `unknown` [1] is incompatible with `empty` [2].
+ - Or `{a: number, ...}` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intersect.js:199:7
+   199|       z as empty; // error: ?{a: number, ...} allows null
+              ^
+
+References:
+   intersect.js:185:8
+   185|     z: T & ?{a: number, ...},
+               ^ [1]
+   intersect.js:199:12
+   199|       z as empty; // error: ?{a: number, ...} allows null
+                   ^^^^^ [2]
+   intersect.js:185:13
+   185|     z: T & ?{a: number, ...},
+                    ^^^^^^^^^^^^^^^^ [3]
+
+
 Error -------------------------------------------------------------------------------------------------- invalid.js:6:22
 
 Cannot return `boolean` because `boolean` [1] is incompatible with `void` [2]. [incompatible-type]
@@ -6170,4 +6544,4 @@ References:
 
 
 
-Found 338 errors
+Found 353 errors
