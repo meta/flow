@@ -15,7 +15,9 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 
 use dupe::Dupe;
-pub use im::ordmap::ConsumingIter;
+/// Owning iteration over a copy of the entries: `im`'s consuming iterator clones the nodes of the
+/// tree and moves whole nodes for each entry it yields.
+pub type ConsumingIter<A> = std::vec::IntoIter<A>;
 pub use im::ordmap::DiffItem;
 pub use im::ordmap::Iter;
 
@@ -107,10 +109,11 @@ impl<K: Ord + Clone, V: Clone> FromIterator<(K, V)> for FlowOrdMap<K, V> {
 
 impl<K: Ord + Clone, V: Clone> IntoIterator for FlowOrdMap<K, V> {
     type Item = (K, V);
-    type IntoIter = im::ordmap::ConsumingIter<(K, V)>;
+    type IntoIter = ConsumingIter<(K, V)>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
+        let entries: Vec<_> = self.0.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        entries.into_iter()
     }
 }
 
@@ -123,6 +126,6 @@ impl<'a, K: Ord + Clone, V: Clone> IntoIterator for &'a FlowOrdMap<K, V> {
     }
 }
 
-pub type OrdMapConsumingIter<A> = im::ordmap::ConsumingIter<A>;
+pub type OrdMapConsumingIter<A> = ConsumingIter<A>;
 
 pub type OrdMapIter<'a, K, V> = im::ordmap::Iter<'a, K, V>;

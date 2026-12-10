@@ -15,7 +15,9 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 
 use dupe::Dupe;
-pub use im::ordset::ConsumingIter;
+/// Owning iteration over a copy of the elements: `im`'s consuming iterator clones the nodes of the
+/// tree and moves whole nodes for each element it yields.
+pub type ConsumingIter<T> = std::vec::IntoIter<T>;
 // Re-export DiffItem for checked_set.rs usage
 pub use im::ordset::DiffItem;
 pub use im::ordset::Iter;
@@ -87,7 +89,17 @@ impl<T: Ord + Clone> FlowOrdSet<T> {
         if self.0.ptr_eq(&other.0) {
             return self;
         }
-        FlowOrdSet(self.0.union(other.0))
+        // Like `im::OrdSet::union`, inserts the elements of the smaller set into the larger one,
+        // but without consuming the smaller set.
+        let (mut larger, smaller) = if self.0.len() >= other.0.len() {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        for element in smaller.0.iter() {
+            larger.0.insert(element.clone());
+        }
+        larger
     }
 }
 
@@ -125,10 +137,11 @@ impl<T: Ord + Clone> FromIterator<T> for FlowOrdSet<T> {
 
 impl<T: Ord + Clone> IntoIterator for FlowOrdSet<T> {
     type Item = T;
-    type IntoIter = im::ordset::ConsumingIter<T>;
+    type IntoIter = ConsumingIter<T>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
+        let elements: Vec<_> = self.0.iter().cloned().collect();
+        elements.into_iter()
     }
 }
 
