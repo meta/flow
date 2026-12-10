@@ -5,7 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::BTreeMap;
+
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_common::reason::VirtualReason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::reason::mk_reason;
@@ -41,7 +44,7 @@ pub struct Info<L: LocSig> {
     pub all_exact_providers: FlowOrdSet<L>,
     pub all_array_providers: FlowOrdSet<L>,
     pub all_annotated_providers: FlowOrdSet<L>,
-    pub all_providers_of_writes: FlowOrdMap<L, DefProviders<L>>,
+    pub all_providers_of_writes: BTreeMap<L, DefProviders<L>>,
     pub raw_env: Env<L>,
 }
 
@@ -57,7 +60,7 @@ impl<L: LocSig> Info<L> {
             all_exact_providers: FlowOrdSet::new(),
             all_array_providers: FlowOrdSet::new(),
             all_annotated_providers: FlowOrdSet::new(),
-            all_providers_of_writes: FlowOrdMap::new(),
+            all_providers_of_writes: BTreeMap::new(),
             raw_env: empty_env(),
         }
     }
@@ -106,7 +109,7 @@ fn all_exact_providers<L: LocSig>(entries: &std::collections::BTreeSet<Entry<L>>
 fn all_array_providers<L: LocSig>(entries: &std::collections::BTreeSet<Entry<L>>) -> FlowOrdSet<L> {
     let mut result = FlowOrdSet::new();
     for entry in entries {
-        result = result.union(entry.provider_locs.array_writes.dupe());
+        result.extend(entry.provider_locs.array_writes.iter().duped());
     }
     result
 }
@@ -127,8 +130,8 @@ fn all_annotated_providers<L: LocSig>(
 
 fn all_providers_of_writes<L: LocSig>(
     entries: &std::collections::BTreeSet<Entry<L>>,
-) -> FlowOrdMap<L, DefProviders<L>> {
-    let mut result = FlowOrdMap::new();
+) -> BTreeMap<L, DefProviders<L>> {
+    let mut result = BTreeMap::new();
 
     for entry in entries {
         let mut providers: Vec<Provider<L>> = entry
@@ -161,10 +164,10 @@ fn all_providers_of_writes<L: LocSig>(
         };
 
         for loc in &entry.declare_locs {
-            result = result.update(loc.dupe(), def_providers.clone()).into();
+            result.insert(loc.dupe(), def_providers.clone());
         }
         for loc in &entry.def_locs {
-            result = result.update(loc.dupe(), def_providers.clone()).into();
+            result.insert(loc.dupe(), def_providers.clone());
         }
     }
 

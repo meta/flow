@@ -18,7 +18,6 @@ use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::red_black_tree_map::FlowRedBlackTreeMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_data_structure_wrapper::vector::FlowVector;
 use flow_parser::ast;
 use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::types;
@@ -190,7 +189,7 @@ impl<L: LocSig> Scope<L> {
 }
 
 #[derive(Debug, Clone, Dupe)]
-pub struct Env<L: LocSig>(FlowVector<Scope<L>>);
+pub struct Env<L: LocSig>(Rc<Vec<Scope<L>>>);
 
 /// Compute the joined state of a variable, when modified in separate branches
 fn combine_states(init1: IntermediateState, init2: IntermediateState) -> IntermediateState {
@@ -538,20 +537,20 @@ fn join_envs<L: LocSig>(env1: Env<L>, env2: Env<L>) -> Env<L> {
         }
 
         let mut entries = scope1.entries;
-        for (name, entry2) in scope2.entries {
-            if let Some(entry1) = entries.remove(&name) {
-                entries.insert(name, join_entries(entry1, entry2));
+        for (name, entry2) in scope2.entries.iter() {
+            if let Some(entry1) = entries.remove(name) {
+                entries.insert(name.dupe(), join_entries(entry1, entry2.dupe()));
             } else {
-                entries.insert(name, entry2);
+                entries.insert(name.dupe(), entry2.dupe());
             }
         }
 
         let mut children = scope1.children;
-        for (loc, child2) in scope2.children {
-            if let Some(child1) = children.remove(&loc) {
-                children.insert(loc, join_scopes(child1, child2));
+        for (loc, child2) in scope2.children.iter() {
+            if let Some(child1) = children.remove(loc) {
+                children.insert(loc.dupe(), join_scopes(child1, child2.dupe()));
             } else {
-                children.insert(loc, child2);
+                children.insert(loc.dupe(), child2.dupe());
             }
         }
 
@@ -571,29 +570,28 @@ fn join_envs<L: LocSig>(env1: Env<L>, env2: Env<L>) -> Env<L> {
         return env1;
     }
 
-    Env(env1
-        .0
-        .into_iter()
-        .zip(env2.0)
-        .map(|(s1, s2)| join_scopes(s1, s2))
-        .collect())
+    Env(Rc::new(
+        Rc::unwrap_or_clone(env1.0)
+            .into_iter()
+            .zip(Rc::unwrap_or_clone(env2.0))
+            .map(|(s1, s2)| join_scopes(s1, s2))
+            .collect(),
+    ))
 }
 
-fn exit_lex_child<L: LocSig>(loc: L, env: Env<L>) -> Env<L> {
+fn exit_lex_child<L: LocSig>(loc: L, mut env: Env<L>) -> Env<L> {
     if env.0.len() < 2 {
         env_invariant_violated("Popping to empty stack");
     }
 
-    let mut inner = env.0;
-    let child = inner
-        .pop_front()
-        .expect("exit_lex_child: env has at least 2 elements");
-    inner
-        .front_mut()
+    let scopes = Rc::make_mut(&mut env.0);
+    let child = scopes.remove(0);
+    scopes
+        .first_mut()
         .expect("exit_lex_child: rest has at least 1 element")
         .children
         .insert(loc, child);
-    Env(inner)
+    env
 }
 
 // Root visitor. Uses the `enter_lex_child` function parameter to manipulate the environment when it dives into a scope,
@@ -630,7 +628,6 @@ trait FinderBehavior<L: LocSig>: for<'a> AstVisitor<'a, L> {
         F: FnOnce(&mut Self) -> R,
     {
         let (env, cx) = self.acc();
-        let env = env.dupe();
         let cx = *cx;
         if let Some(modifier) = mod_cx {
             self.set_acc(env.dupe(), modifier(&cx));
@@ -1054,13 +1051,12 @@ fn finder_record_body<L: LocSig, T: FinderBehavior<L>>(
 }
 
 pub fn empty_env<L: LocSig>() -> Env<L> {
-    Env(FlowVector::unit(Scope::new(ScopeKind::Var)))
+    Env(Rc::new(vec![Scope::new(ScopeKind::Var)]))
 }
 
-fn enter_new_lex_child<L: LocSig>(kind: ScopeKind, _loc: L, env: Env<L>) -> Env<L> {
-    let mut inner = env.0;
-    inner.push_front(Scope::new(kind));
-    Env(inner)
+fn enter_new_lex_child<L: LocSig>(kind: ScopeKind, _loc: L, mut env: Env<L>) -> Env<L> {
+    Rc::make_mut(&mut env.0).insert(0, Scope::new(kind));
+    env
 }
 
 struct FindDeclarations<'a, L: LocSig> {
@@ -1124,7 +1120,7 @@ impl<'a, L: LocSig> FindDeclarations<'a, L> {
                 binding_kind: entry.binding_kind,
             });
 
-            let scope = &mut self.env.0[entries_idx];
+            let scope = &mut Rc::make_mut(&mut self.env.0)[entries_idx];
             scope.entries.insert(var, new_entry);
         }
     }
@@ -1784,7 +1780,7 @@ impl<L: LocSig> FindProviders<L> {
         {
             // Helper to find the index of a polymorphic scope
             fn find_polymorphic_scope_index<L: LocSig>(
-                env: &FlowVector<Scope<L>>,
+                env: &[Scope<L>],
                 start_idx: usize,
             ) -> Option<usize> {
                 env.iter()
@@ -1854,7 +1850,7 @@ impl<L: LocSig> FindProviders<L> {
                 binding_kind: entry.binding_kind,
             });
 
-            let scope = &mut self.env.0[entry_idx];
+            let scope = &mut Rc::make_mut(&mut self.env.0)[entry_idx];
             scope.entries.insert(var.dupe(), new_entry);
         }
     }
@@ -2246,12 +2242,12 @@ fn enter_existing_lex_child<L: LocSig>(
 ) -> Result<Env<L>, ImpossibleStateError> {
     let current_scope = env
         .0
-        .front()
+        .first()
         .expect("enter_existing_lex_child: env should be non-empty");
     if let Some(child) = current_scope.children.get(loc) {
-        let mut new_env = env.0.dupe();
-        new_env.push_front(child.dupe());
-        Ok(Env(new_env))
+        let mut new_env = env.dupe();
+        Rc::make_mut(&mut new_env.0).insert(0, child.dupe());
+        Ok(new_env)
     } else {
         Err(ImpossibleStateError(
             "Missing lexical child at expected position".to_string(),
@@ -2360,7 +2356,7 @@ where
         result
     }
 
-    all_entries_in_scope(env.0.front().expect("Env should not be empty"))
+    all_entries_in_scope(env.0.first().expect("Env should not be empty"))
         .into_iter()
         .collect()
 }
@@ -2369,7 +2365,7 @@ pub fn get_providers_for_toplevel_var<L: LocSig>(
     var: &str,
     env: &Env<L>,
 ) -> Option<FlowOrdMap<L, WriteKind>> {
-    let scope = env.0.front().expect("Env should not be empty");
+    let scope = env.0.first().expect("Env should not be empty");
     scope
         .entries
         .get(var)
