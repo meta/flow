@@ -1465,6 +1465,322 @@ module.exports = (suite(({addFile, flowCmd}) => [
       )
       .exitCodes([0]),
   ]),
+  test('treats only a numeric `$ref` value as a reference', [
+    addFile('ref_property.js')
+      .flowCmd([
+        'dump-types',
+        '--for-tool',
+        '--json',
+        '--graph',
+        '--json-direct',
+        '--strip-root',
+        'ref_property.js',
+      ])
+      .stdout(
+        `
+          {
+            "$defs": {
+              "0": {
+                "def": {
+                  "kind": "Obj",
+                  "objtype": {
+                    "call_t": null,
+                    "flags": {
+                      "obj_kind": {
+                        "kind": "Exact"
+                      }
+                    },
+                    "props": {
+                      "$ref": {
+                        "kind": "Field",
+                        "optional": false,
+                        "polarity": "neutral",
+                        "type": {
+                          "$ref": 1
+                        }
+                      }
+                    },
+                    "proto_t": {
+                      "$ref": 3
+                    }
+                  }
+                },
+                "kind": "Def",
+                "reason": "ref_property.js:1:11-19"
+              },
+              "1": {
+                "def": {
+                  "kind": "NumGeneral"
+                },
+                "kind": "Def",
+                "reason": "ref_property.js:1:18"
+              },
+              "2": {
+                "def": {
+                  "kind": "Obj",
+                  "objtype": {
+                    "call_t": null,
+                    "flags": {
+                      "obj_kind": {
+                        "kind": "Exact"
+                      }
+                    },
+                    "props": {
+                      "$ref": {
+                        "kind": "Field",
+                        "optional": false,
+                        "polarity": "neutral",
+                        "type": {
+                          "$ref": 1
+                        }
+                      }
+                    },
+                    "proto_t": {
+                      "$ref": 3
+                    }
+                  }
+                },
+                "kind": "Def",
+                "reason": "ref_property.js:2:1"
+              },
+              "3": {
+                "kind": "ObjProto"
+              }
+            },
+            "schema": {
+              "graph": true,
+              "json_direct": true
+            },
+            "types": [
+              {
+                "end": 7,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 1,
+                    "offset": 7
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 7,
+                    "line": 1,
+                    "offset": 6
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 7,
+                "type": {
+                  "expression_type": {
+                    "$ref": 0
+                  }
+                }
+              },
+              {
+                "end": 7,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 1,
+                    "offset": 7
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 7,
+                    "line": 1,
+                    "offset": 6
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 7,
+                "type": {
+                  "expression_type": {
+                    "$ref": 0
+                  }
+                }
+              },
+              {
+                "end": 7,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 7,
+                    "line": 1,
+                    "offset": 7
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 8,
+                    "line": 1,
+                    "offset": 7
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 8,
+                "type": {
+                  "expression_type": {
+                    "$ref": 0
+                  }
+                }
+              },
+              {
+                "end": 19,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 19,
+                    "line": 1,
+                    "offset": 19
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 11,
+                    "line": 1,
+                    "offset": 10
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 11,
+                "type": {
+                  "expression_type": {
+                    "$ref": 0
+                  }
+                }
+              },
+              {
+                "end": 15,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 15,
+                    "line": 1,
+                    "offset": 15
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 12,
+                    "line": 1,
+                    "offset": 11
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 12,
+                "type": {
+                  "expression_type": {
+                    "$ref": 1
+                  }
+                }
+              },
+              {
+                "end": 18,
+                "endline": 1,
+                "line": 1,
+                "loc": {
+                  "end": {
+                    "column": 18,
+                    "line": 1,
+                    "offset": 18
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 18,
+                    "line": 1,
+                    "offset": 17
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 18,
+                "type": {
+                  "expression_type": {
+                    "$ref": 1
+                  }
+                }
+              },
+              {
+                "end": 1,
+                "endline": 2,
+                "line": 2,
+                "loc": {
+                  "end": {
+                    "column": 1,
+                    "line": 2,
+                    "offset": 22
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 1,
+                    "line": 2,
+                    "offset": 21
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 1,
+                "type": {
+                  "expression_type": {
+                    "$ref": 2
+                  },
+                  "provider_type": {
+                    "$ref": 0
+                  }
+                }
+              },
+              {
+                "end": 1,
+                "endline": 2,
+                "line": 2,
+                "loc": {
+                  "end": {
+                    "column": 1,
+                    "line": 2,
+                    "offset": 22
+                  },
+                  "source": "ref_property.js",
+                  "start": {
+                    "column": 1,
+                    "line": 2,
+                    "offset": 21
+                  },
+                  "type": "SourceFile"
+                },
+                "path": "ref_property.js",
+                "reasons": [],
+                "start": 1,
+                "type": {
+                  "expression_type": {
+                    "$ref": 2
+                  },
+                  "provider_type": {
+                    "$ref": 0
+                  }
+                }
+              }
+            ]
+          }
+        `,
+        {normalize: ['json']},
+      )
+      .exitCodes([0]),
+  ]),
   test('fails a file with more types than --graph-node-cap', [
     addFile('cycle.js')
       .flowCmd([

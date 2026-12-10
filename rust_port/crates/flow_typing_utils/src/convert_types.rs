@@ -481,9 +481,12 @@ fn graph_resolution<'cx>(cx: &mut TypeJsonCx<'_, 'cx>, t: &Type) -> Type {
 }
 
 /// Calls `f` on every ref in `json`, in document order.
+///
+/// A source property named `$ref` prints a one-key object too, so the target has to be a number as
+/// well: a property map's values are property objects.
 fn for_each_ref(json: &mut Json, f: &mut impl FnMut(&mut Json)) {
     match json {
-        Json::Object(map) if map.len() == 1 && map.contains_key("$ref") => f(json),
+        Json::Object(map) if map.len() == 1 && map.get("$ref").is_some_and(Json::is_u64) => f(json),
         Json::Object(map) => map.values_mut().for_each(|v| for_each_ref(v, f)),
         Json::Array(items) => items.iter_mut().for_each(|v| for_each_ref(v, f)),
         Json::Null | Json::Bool(_) | Json::Number(_) | Json::String(_) => {}
@@ -1905,5 +1908,20 @@ mod tests {
         );
         assert_eq!(defs, renamed, "entry ids are not inputs to the order");
         assert_eq!(defs.as_object().map(|o| o.len()), Some(5));
+    }
+
+    #[test]
+    fn a_property_named_ref_is_not_a_ref() {
+        // What `{$ref: 1}` prints: a one-key property map, whose value is a field rather than the
+        // id of another entry. The field's own type is a ref, and is renumbered.
+        let obj = |type_: u32| {
+            json!({
+                "kind": "Obj",
+                "props": {"$ref": {"kind": "Field", "type": {"$ref": type_}}},
+            })
+        };
+        let (defs, ids) = merge(vec![json!({"kind": "Num"}), obj(0)], &[1]);
+        assert_eq!(ids, vec![1, 0], "the root is 0, then the field's type");
+        assert_eq!(defs, json!({"0": obj(1), "1": {"kind": "Num"}}));
     }
 }
