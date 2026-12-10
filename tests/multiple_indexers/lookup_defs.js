@@ -5,8 +5,8 @@ export type MultiNumStr = {
 };
 
 export type MultiIncomparable = {
-  [key: 'a' | 'b']: {a: number, ...},
-  [key: 'b' | 'c']: {b: string, ...},
+  [key: `a${string}` | `b${string}`]: {a: number, ...},
+  [key: `b${string}` | `c${string}`]: {b: string, ...},
 };
 
 export type MultiNumSym = {
@@ -15,13 +15,13 @@ export type MultiNumSym = {
 };
 
 export type MultiMixedPolarity = {
-  readonly [key: 'a' | 'b']: {a: number, ...},
-  [key: 'b' | 'c']: {b: string, ...},
+  readonly [key: `a${string}` | `b${string}`]: {a: number, ...},
+  [key: `b${string}` | `c${string}`]: {b: string, ...},
 };
 
 export type MultiWriteOnlyAndNeutral = {
-  writeonly [key: 'a' | 'b']: {a: number, ...},
-  [key: 'b' | 'c']: {b: string, ...},
+  writeonly [key: `a${string}` | `b${string}`]: {a: number, ...},
+  [key: `b${string}` | `c${string}`]: {b: string, ...},
 };
 
 export type MultiWriteOnlyAndReadOnly = {
@@ -58,13 +58,13 @@ export type MultiExhaustiveSpecific = {
 };
 
 export type MultiExhaustiveIncomparable = {
-  [key: 'a' | 'b']: {a: 'x', ...},
-  [key: 'b' | 'c']: {b: 'y', ...},
+  [key: `a${string}` | `b${string}`]: {a: 'x', ...},
+  [key: `b${string}` | `c${string}`]: {b: 'y', ...},
 };
 
 export type MultiExhaustiveMixedReadable = {
-  writeonly [key: 'a' | 'b']: 'writeonly',
-  readonly [key: 'b' | 'c']: 'readable',
+  writeonly [key: `a${string}` | `b${string}`]: 'writeonly',
+  readonly [key: `b${string}` | `c${string}`]: 'readable',
 };
 
 export type MultiExhaustiveWriteOnly = {

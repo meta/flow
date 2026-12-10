@@ -104,7 +104,7 @@ Error --------------------------------------------------------------------------
 Cannot get `u.c` because property `c` is missing in `Union` [1]. [prop-missing]
 
    imp.js:59:3
-   59| u.c; // ERROR: `c` is not in the 'a' | 'b' indexer key set
+   59| u.c; // ERROR: `c` is not in the number | symbol indexer key set
          ^
 
 References:
@@ -256,19 +256,19 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:106:1
 
-Cannot cast `labeledLit.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `labeled[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
    imp.js:106:1
-   106| labeledLit.a as string; // ERROR: number is not string
-        ^^^^^^^^^^^^
+   106| labeled[0] as string; // ERROR: number is not string
+        ^^^^^^^^^^
 
 References:
    exp.js:30:41
-    30| export type LabeledLit = {[label: 'a']: number};
+    30| export type Labeled = {[label: number]: number};
                                                 ^^^^^^ [1]
-   imp.js:106:17
-   106| labeledLit.a as string; // ERROR: number is not string
-                        ^^^^^^ [2]
+   imp.js:106:15
+   106| labeled[0] as string; // ERROR: number is not string
+                      ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- imp.js:110:1
@@ -489,7 +489,7 @@ Error --------------------------------------------------------------------------
 Cannot get `labeledMerged.other` because property `other` is missing in `LabeledMerged` [1]. [prop-missing]
 
    imp.js:174:15
-   174| labeledMerged.other; // ERROR: `other` is not in the 'merged' indexer key set
+   174| labeledMerged.other; // ERROR: `other` is not in the number indexer key set
                       ^^^^^
 
 References:
@@ -500,19 +500,19 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:10:1
 
-Cannot cast `oneAlias.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `oneAlias[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
    type_keys.js:10:1
-   10| oneAlias.a as string; // ERROR: number is not string
-       ^^^^^^^^^^
+   10| oneAlias[0] as string; // ERROR: number is not string
+       ^^^^^^^^^^^
 
 References:
    type_keys.js:7:33
     7| type OneAlias = {[key: AliasA]: number};
                                        ^^^^^^ [1]
-   type_keys.js:10:15
-   10| oneAlias.a as string; // ERROR: number is not string
-                     ^^^^^^ [2]
+   type_keys.js:10:16
+   10| oneAlias[0] as string; // ERROR: number is not string
+                      ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- type_keys.js:12:10
@@ -520,7 +520,7 @@ Error --------------------------------------------------------------------------
 Cannot get `oneAlias.b` because property `b` is missing in `OneAlias` [1]. [prop-missing]
 
    type_keys.js:12:10
-   12| oneAlias.b; // ERROR: `b` is not in the 'a' indexer key set
+   12| oneAlias.b; // ERROR: `b` is not in the number indexer key set
                 ^
 
 References:
@@ -534,7 +534,7 @@ Error --------------------------------------------------------------------------
 Cannot get `fromAccess.bar` because property `bar` is missing in `FromAccess` [1]. [prop-missing]
 
    type_keys.js:21:12
-   21| fromAccess.bar; // ERROR: `bar` is not in the 'foo' indexer key set
+   21| fromAccess.bar; // ERROR: `bar` is not in the number indexer key set
                   ^^^
 
 References:
@@ -690,7 +690,7 @@ Error --------------------------------------------------------------------------
 Cannot get `x.other` because property `other` is missing in `LabeledMerged` [1]. [prop-missing]
 
    type_keys.js:97:5
-   97|   x.other; // ERROR: `other` is not in the 'merged' indexer key set
+   97|   x.other; // ERROR: `other` is not in the number indexer key set
            ^^^^^
 
 References:
@@ -732,7 +732,7 @@ Error --------------------------------------------------------------------------
 Cannot get `x.b` because property `b` is missing in `FromNs` [1]. [prop-missing]
 
    type_keys.js:121:5
-   121|   x.b; // ERROR: `b` is not in the 'a' indexer key set
+   121|   x.b; // ERROR: `b` is not in the number indexer key set
             ^
 
 References:
@@ -1248,7 +1248,7 @@ Error --------------------------------------------------------------------------
 Cannot get `u.c` because property `c` is missing in `Union` [1]. [prop-missing]
 
    within.js:39:3
-   39| u.c; // ERROR: `c` is not in the 'a' | 'b' indexer key set
+   39| u.c; // ERROR: `c` is not in the number | symbol indexer key set
          ^
 
 References:
@@ -1317,9 +1317,9 @@ Cannot cast `labeled.a` to `string` because `number` [1] is incompatible with `s
        ^^^^^^^^^
 
 References:
-   within.js:68:31
-   68| type Labeled = {[label: 'a']: number};
-                                     ^^^^^^ [1]
+   within.js:68:34
+   68| type Labeled = {[label: string]: number};
+                                        ^^^^^^ [1]
    within.js:71:14
    71| labeled.a as string; // ERROR: number is not string
                     ^^^^^^ [2]

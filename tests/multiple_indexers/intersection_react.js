@@ -24,8 +24,9 @@ import type {
 
   // Partial overlap across incomparable keys
   declare const partial: {...(PartialL & PartialR)};
-  partial['b'].x as boolean; // OK
-  partial['b'].b as string; // OK
+  declare const partialSym: symbol;
+  partial[partialSym].x as boolean; // OK
+  partial[partialSym].b as string; // OK
   partial['c'].a as number; // OK
   partial['c'].b as string; // OK
   partial['a']; // ERROR: property `a` missing

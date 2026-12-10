@@ -77,7 +77,7 @@ declare const fromWide: FromWide;
 fromWide.anything; // ERROR: the member was dropped, so nothing is there
 
 declare const oneAlias: OneAlias;
-oneAlias['a'] as number; // OK via the indexer
+oneAlias[0] as number; // OK via the indexer
 const emptyAlias: OneAlias = {}; // OK, an index signature requires nothing
 
 declare const plainWins: PlainWins;
@@ -135,7 +135,7 @@ accessorSplit.a; // ERROR: property `a` is not readable
 accessorSplit.a = 1; // OK, the literal key split the pair, leaving the setter
 
 declare const dual: Dual;
-dual['b'] as number; // OK via the indexer over 'b'
+dual[0] as number; // OK via the indexer over number
 dual['a']; // ERROR: 'a' is the value, and the type won
 
 declare const fromImportedConst: FromImportedConst;

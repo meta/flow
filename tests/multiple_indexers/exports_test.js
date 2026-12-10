@@ -1,7 +1,7 @@
 // @flow
 // Annotation inference (`export type`) with union-keyed multiple indexers
 export type ExportedO = {
-  [k: 'a' | 'b']: number,
+  [k: `a${string}` | `b${string}`]: number,
   [k: string]: string,
 };
 export type V1 = ExportedO['a'];

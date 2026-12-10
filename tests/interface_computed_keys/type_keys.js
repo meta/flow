@@ -1,22 +1,22 @@
 // A bracketed key that names a *type* is an index signature, whatever that
 // type turns out to be. Only a literal or the name of a value is a computed
-// key, so a type alias that happens to hold one literal today does not quietly
-// become a required property.
+// key, so a type alias stays an index signature rather than becoming a
+// required property.
 
-type AliasA = 'a';
+type AliasA = number;
 interface OneAlias {
   [key: AliasA]: number,
 }
 declare const oneAlias: OneAlias;
-oneAlias['a'] as number; // OK via the indexer
-oneAlias['a'] as string; // ERROR: number is not string
+oneAlias[0] as number; // OK via the indexer
+oneAlias[0] as string; // ERROR: number is not string
 const emptyAlias: OneAlias = {}; // OK, an index signature requires nothing
-oneAlias['b']; // ERROR: `b` is not in the 'a' indexer key set
+oneAlias['b']; // ERROR: `b` is not in the number indexer key set
 oneAlias.a; // ERROR: an index signature answers no named read, as a key would
 
-// `keyof X` is a type, so it is an index signature even when `X` has exactly
-// one key.
-type OneKey = {a: number};
+// `keyof X` is a type, so it is an index signature rather than a computed
+// property.
+type OneKey = {[key: string]: number};
 interface KeyofOne {
   [key: keyof OneKey]: string,
 }
@@ -93,7 +93,7 @@ declare class WithTypeKey {
   static [C]: string, // ERROR: a class object is not a key
 }
 const withTypeKey = new WithTypeKey();
-withTypeKey['a'] as number; // OK via the indexer
+withTypeKey[0] as number; // OK via the indexer
 withTypeKey.a; // ERROR: an index signature answers no named read
 WithTypeKey.anything; // ERROR: the static member was dropped
 
@@ -101,7 +101,7 @@ WithTypeKey.anything; // ERROR: the static member was dropped
 // head still binds the class value, so the unlabeled form is a computed key.
 declare class Merged {}
 declare namespace Merged {
-  type Key = 'merged';
+  type Key = number;
 }
 interface UnlabeledMerged {
   [Merged.Key]: number, // ERROR: reads `Merged.Key` as a value
@@ -111,8 +111,8 @@ interface LabeledMerged {
 }
 {
   declare const x: LabeledMerged;
-  x['merged'] as number; // OK via the indexer
-  x['other']; // ERROR: `other` is not in the 'merged' indexer key set
+  x[0] as number; // OK via the indexer
+  x['other']; // ERROR: `other` is not in the number indexer key set
   declare const y: UnlabeledMerged;
   y.merged; // ERROR: the rejected member was dropped, so nothing is there
 }

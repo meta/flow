@@ -26,6 +26,6 @@ export type NumStrBool = {
 };
 
 export type IncompABBC = {
-  [key: 'a' | 'b']: {a: number, ...},
-  [key: 'b' | 'c']: {b: string, ...},
+  [key: `a${string}` | `b${string}`]: {a: number, ...},
+  [key: `b${string}` | `c${string}`]: {b: string, ...},
 };

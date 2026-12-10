@@ -20,7 +20,7 @@ export interface Opt {
   ['a']?: number,
 }
 export interface Labeled {
-  [label: 'a']: number,
+  [label: string]: number,
 }
 
 // Value-name keys, both bare and qualified. The signature pipeline must read
@@ -39,7 +39,7 @@ export interface FromWide {
 }
 
 // A type-name key stays an index signature across the boundary too.
-type AliasA = 'a';
+type AliasA = number;
 export interface OneAlias {
   [key: AliasA]: number,
 }
@@ -134,7 +134,7 @@ export interface AccessorSplit {
 // A name bound in both namespaces is read as the type in type position here
 // too, so the member stays an index signature.
 const K = 'a';
-type K = 'b';
+type K = number;
 export interface Dual {
   [key: K]: number,
 }

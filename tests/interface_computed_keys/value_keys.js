@@ -206,12 +206,12 @@ accessorMiddle.p as boolean; // ERROR: number is not boolean
 // A name bound in both namespaces, as `const K` next to `type K`, is read as
 // the type in type position, so the member is an index signature.
 const K = 'a';
-type K = 'b';
+type K = number;
 interface Dual {
   [key: K]: number,
 }
 declare const dual: Dual;
-dual['b'] as number; // OK via the indexer over 'b'
+dual[0] as number; // OK via the indexer over number
 dual['a']; // ERROR: 'a' is the value, and the type won
 
 // A value key can be optional, like a literal one.

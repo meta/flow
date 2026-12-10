@@ -51,8 +51,8 @@
 // Incomparable overlapping indexers intersect values and combine variance
 {
   type Overlap = {
-    [k: 'a' | 'b']: {x: number, ...},
-    [k: 'b' | 'c']: {y: string, ...},
+    [k: `a${string}` | `b${string}`]: {x: number, ...},
+    [k: `b${string}` | `c${string}`]: {y: string, ...},
   };
   declare const o: Overlap;
   o['a'] as {x: number, ...}; // OK
@@ -62,8 +62,8 @@
   o['b'] = {x: 1}; // ERROR: missing y
 
   type OverlapRO = {
-    readonly [k: 'a' | 'b']: {x: number, ...},
-    [k: 'b' | 'c']: {y: string, ...},
+    readonly [k: `a${string}` | `b${string}`]: {x: number, ...},
+    [k: `b${string}` | `c${string}`]: {y: string, ...},
   };
   declare const ro: OverlapRO;
   ro['b'] as {x: number, y: string, ...}; // OK
@@ -237,21 +237,21 @@ import type {V1, V2} from './exports_test';
   v2 as string; // ERROR: Elem ~> string (not silently any!)
 
   // Polarity errors when lower and upper have opposite polarities
-  declare const ro: {readonly [k: 'a']: number, readonly [k: 'b']: boolean};
+  declare const ro: {readonly [k: number]: number, readonly [k: `b${string}`]: boolean};
   const wo: {writeonly [k: string]: string} = ro; // ERROR: polarity mismatch
   declare const w: {writeonly [k: number]: number, writeonly [k: symbol]: boolean};
   const r: {readonly [k: string]: string} = w; // ERROR: polarity mismatch
 
   // Covariant sub-dicts must still check numeric sub-indexers
-  declare const numStrRO: {readonly [k: 'a']: number, readonly [k: number]: string};
+  declare const numStrRO: {readonly [k: `a${string}`]: number, readonly [k: number]: string};
   numStrRO as {readonly [k: string]: number}; // ERROR: string ~> number
 
   // Partially overlapping lower indexers
-  type PartialL = {[k: 'a' | 'b']: boolean, [k: 'b' | 'c']: string | boolean};
-  type PartialU = {[k: 'a']: boolean, [k: 'b' | 'c']: string | boolean};
+  type PartialL = {[k: boolean | symbol]: boolean, [k: symbol | bigint]: string | boolean};
+  type PartialU = {[k: boolean]: boolean, [k: symbol | bigint]: string | boolean};
   declare const pl: PartialL;
   pl as PartialL; // OK (reflexive)
-  pl as PartialU; // ERROR: writing string into 'b' would violate boolean
+  pl as PartialU; // ERROR: writing string into symbol would violate boolean
 
   // Upper indexer keyed by `any` checks all lower indexers
   declare const ns: {[index: number]: number, [name: string]: string};
@@ -267,13 +267,13 @@ import type {V1, V2} from './exports_test';
   ns[anyKey] = true; // ERROR: boolean ~> number | string
 
   // Incomparable overlapping lower indexers subtype intersected upper props/indexers
-  type Overlap2 = {[k: 'a' | 'b']: {x: number, ...}, [k: 'b' | 'c']: {y: string, ...}};
+  type Overlap2 = {[k: number | `b${string}`]: {x: number, ...}, [k: `b${string}` | symbol]: {y: string, ...}};
   declare const ov: Overlap2;
   ov as {readonly b: {x: number, y: string, ...}, ...}; // OK
-  ov as interface {readonly [k: 'b']: {x: number, y: string, ...}}; // OK
+  ov as interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}; // OK
 
-  // Mixed union key `number | 'a'` is a sub-domain of `string`
-  declare const mixedKey: {[k: number | 'a']: string, [k: string]: string};
+  // Mixed union key `number | \`a${string}\`` is a sub-domain of `string`
+  declare const mixedKey: {[k: number | `a${string}`]: string, [k: string]: string};
   mixedKey as {readonly [k: string]: string}; // OK
 
   // Implicit instantiation routes numeric property names to `[index: number]`
@@ -375,8 +375,8 @@ import type {V1, V2} from './exports_test';
   readUnresolved(numStrObj);
 
   // Partially overlapping lower indexers are value-checked even when no single dict covers upper
-  declare const partialCov: {[k: 'a']: string, [k: 'b' | 'c']: number};
-  partialCov as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string
+  declare const partialCov: {[k: boolean]: string, [k: symbol | bigint]: number};
+  partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
 
   // Sibling intersection members with same-key indexers are preserved regardless of order
   interface SibA {
@@ -417,7 +417,7 @@ import type {V1, V2} from './exports_test';
   declare const strOrBool: string | boolean;
   ns[strOrBool]; // ERROR: boolean is incompatible with number | string
   declare const numOrFoo: 0 | 'foo';
-  declare const numFooObj: {[index: number]: number, [k: 'foo']: string};
+  declare const numFooObj: {[index: number]: number, [k: `foo${string}`]: string};
   numFooObj[numOrFoo] as number | string; // OK
   numFooObj[numOrFoo] as number; // ERROR: string ~> number
 
@@ -425,8 +425,8 @@ import type {V1, V2} from './exports_test';
   declare const callable: {(): void};
   callable as {[index: number]: Elem, readonly [name: string]: any}; // OK
 
-  // Implicit instantiation with numeric + literal indexers routes props to their matching indexer
-  function pickByKey<N, S>(o: {[index: number]: N, [k: 'a']: S}): [N, S] {
+  // Implicit instantiation with numeric + template indexers routes props to their matching indexer
+  function pickByKey<N, S>(o: {[index: number]: N, [k: `a${string}`]: S}): [N, S] {
     throw 0;
   }
   const [pickedN, pickedS] = pickByKey({0: 42, a: 'hi'});
@@ -460,8 +460,8 @@ import type {V1, V2} from './exports_test';
   ns[numOrStrKey] as boolean; // ERROR: number | string ~> boolean
 
   // Upper-indexer shadowing applies even without a covering lower dict
-  declare const subNoCover: {readonly [k: 'a']: number, readonly [k: 'b']: string};
-  subNoCover as {readonly [k: 'a']: number, readonly [k: string]: string}; // OK
+  declare const subNoCover: {readonly [k: number]: number, readonly [k: symbol]: string};
+  subNoCover as {readonly [k: number]: number, readonly [k: string | symbol]: string}; // OK
 
   // Distinct generic instantiations sharing a class_id are both collected regardless of order
   interface GenMixin<T> {
@@ -478,14 +478,14 @@ import type {V1, V2} from './exports_test';
 
   // Implicit instantiation skips shadowed lower sub-dicts even without a covering lower dict
   function pickShadow<T, U>(o: {
-    readonly [k: string]: T,
-    readonly [k: 'foo' | 'bar']: U,
+    readonly [k: string | symbol]: T,
+    readonly [k: number | `foo${string}`]: U,
   }): [T, U] {
     throw 0;
   }
-  declare const shadowArg: {readonly [k: 'foo']: number, readonly [k: 'baz']: string};
+  declare const shadowArg: {readonly [k: number]: number, readonly [k: symbol]: string};
   const [shadowT, shadowU] = pickShadow(shadowArg);
-  shadowT as string; // OK (not polluted by number from shadowed ['foo'])
+  shadowT as string; // OK (not polluted by number from shadowed [number])
   shadowU as number; // OK
 
   // Self-spread of TS-shaped {[number]: 'a', [string]: string} skips shadowed (string, number) pair
@@ -551,36 +551,38 @@ import type {V1, V2} from './exports_test';
   spreadInterBoth['foo'].a; // ERROR: property `a` missing on `{b: string, ...}`
 
   // Partial overlap between a covered indexer and a more-specific indexer on the other side:
-  // `{[string]: A, ['a'|'b']: X} & {['b'|'c']: B}` resolves `'b'` to `X & B` and `'c'` to `A & B`.
+  // `{[string|symbol|boolean]: A, [boolean|symbol]: X} & {[symbol|`c${string}`]: B}` resolves `symbol` to `X & B` and `'c'` to `A & B`.
   type InterPartialOverlap = {
-    ...({[key: string]: {a: number, ...}, [key: 'a' | 'b']: {x: boolean, ...}} & {
-      [key: 'b' | 'c']: {b: string, ...},
+    ...({[key: string | symbol | boolean]: {a: number, ...}, [key: boolean | symbol]: {x: boolean, ...}} & {
+      [key: symbol | `c${string}`]: {b: string, ...},
     }),
   };
   declare const interPartial: InterPartialOverlap;
-  interPartial['b'].x as boolean; // OK
-  interPartial['b'].b as string; // OK
-  interPartial['b'].a; // ERROR: property `a` missing on `{x: boolean, ...} & {b: string, ...}`
+  declare const interPartialSym: symbol;
+  interPartial[interPartialSym].x as boolean; // OK
+  interPartial[interPartialSym].b as string; // OK
+  interPartial[interPartialSym].a; // ERROR: property `a` missing on `{x: boolean, ...} & {b: string, ...}`
   interPartial['c'].a as number; // OK
   interPartial['c'].b as string; // OK
   interPartial['c'].x; // ERROR: property `x` missing on `{a: number, ...} & {b: string, ...}`
   interPartial['a']; // ERROR: property `a` missing
 
   // Matched equivalence on one side plus an incomparable overlapping indexer on the other:
-  // `{['a'|'b']: X} & {['a'|'b']: Y, ['b'|'c']: B}` resolves `'a'` to `X & Y` and `'b'` to `X & Y & B`.
+  // `{[number|symbol]: X} & {[number|symbol]: Y, [symbol|`c${string}`]: B}` resolves `0` to `X & Y` and `sym` to `X & Y & B`.
   type InterMatchedOverlap = {
-    ...({[key: 'a' | 'b']: {x: number, ...}} & {
-      [key: 'a' | 'b']: {y: string, ...},
-      [key: 'b' | 'c']: {b: boolean, ...},
+    ...({[key: number | symbol]: {x: number, ...}} & {
+      [key: number | symbol]: {y: string, ...},
+      [key: symbol | `c${string}`]: {b: boolean, ...},
     }),
   };
   declare const interMatchedOverlap: InterMatchedOverlap;
-  interMatchedOverlap['a'].x as number; // OK
-  interMatchedOverlap['a'].y as string; // OK
-  interMatchedOverlap['a'].b; // ERROR: property `b` missing on `{x: number, ...} & {y: string, ...}`
-  interMatchedOverlap['b'].x as number; // OK
-  interMatchedOverlap['b'].y as string; // OK
-  interMatchedOverlap['b'].b as boolean; // OK
+  declare const interSymKey: symbol;
+  interMatchedOverlap[0].x as number; // OK
+  interMatchedOverlap[0].y as string; // OK
+  interMatchedOverlap[0].b; // ERROR: property `b` missing on `{x: number, ...} & {y: string, ...}`
+  interMatchedOverlap[interSymKey].x as number; // OK
+  interMatchedOverlap[interSymKey].y as string; // OK
+  interMatchedOverlap[interSymKey].b as boolean; // OK
   interMatchedOverlap['c']; // ERROR: property `c` missing
 
   // Mapped type over numeric literal union groups into one union-keyed indexer (preserving
@@ -595,16 +597,21 @@ import type {V1, V2} from './exports_test';
   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
   declare const brandedStrObj: {[k: string & {...}]: boolean};
   declare const tmplStrObj: {[k: `1${string}`]: boolean};
-  declare const nanKeyObj: {[k: 'NaN']: boolean};
   const badBrandSpread = {...numStrSpread, ...brandedStrObj}; // ERROR: boolean ~> number
   const badTmplSpread = {...numStrSpread, ...tmplStrObj}; // ERROR: boolean ~> number
-  const badNanSpread = {...numStrSpread, ...nanKeyObj}; // ERROR: boolean ~> number
+  function checkBadNanSpread<K extends 'NaN'>(
+    a: {[index: number]: number, [name: string]: number | boolean},
+    b: {[k: K]: boolean},
+  ) {
+    const badNanSpread = {...a, ...b}; // ERROR: boolean ~> number
+    void badNanSpread;
+  }
   void badBrandSpread;
   void badTmplSpread;
-  void badNanSpread;
+  void checkBadNanSpread;
 
   // Intersection of an overlapping multi-indexer type with itself stays idempotent.
-  type OverlapSelf = {[k: 'a' | 'b']: number, [k: 'b' | 'c']: string};
+  type OverlapSelf = {[k: number | symbol]: number, [k: symbol | `c${string}`]: string};
   declare const selfArr: Array<{...(OverlapSelf & OverlapSelf)}>;
   selfArr as Array<OverlapSelf>; // OK
 

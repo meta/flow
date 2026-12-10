@@ -517,248 +517,244 @@ References:
                                                                 ^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- keyof_annotation.js:12:1
+Error ----------------------------------------------------------------------------------------- keyof_annotation.js:10:1
 
-Cannot cast `key` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `key` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_annotation.js:12:1
-   12| key as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:10:1
+   10| key as string; // ERROR: the key is `symbol`, not a string
        ^^^
 
 References:
-   keyof_annotation.js:9:33
-    9| declare const key: keyof {[key: typeof s]: number};
-                                       ^^^^^^^^ [1]
-   keyof_annotation.js:12:8
-   12| key as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:7:33
+    7| declare const key: keyof {[key: symbol]: number};
+                                       ^^^^^^ [1]
+   keyof_annotation.js:10:8
+   10| key as string; // ERROR: the key is `symbol`, not a string
               ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- keyof_annotation.js:18:1
+Error ----------------------------------------------------------------------------------------- keyof_annotation.js:16:1
 
-Cannot cast `ikey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `ikey` to `string` because `SKey` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_annotation.js:18:1
-   18| ikey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:16:1
+   16| ikey as string; // ERROR: the key is `symbol`, not a string
        ^^^^
 
 References:
    keys.d.ts:29:7
    29|   [k: SKey]: number;
              ^^^^ [1]
-   keyof_annotation.js:18:9
-   18| ikey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:16:9
+   16| ikey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- keyof_annotation.js:22:1
+Error ----------------------------------------------------------------------------------------- keyof_annotation.js:20:1
 
-Cannot cast `ckey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `ckey` to `string` because `SKey` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_annotation.js:22:1
-   22| ckey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:20:1
+   20| ckey as string; // ERROR: the key is `symbol`, not a string
        ^^^^
 
 References:
    keys.d.ts:33:7
    33|   [k: SKey]: number;
              ^^^^ [1]
-   keyof_annotation.js:22:9
-   22| ckey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:20:9
+   20| ckey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- keyof_annotation.js:28:1
+Error ----------------------------------------------------------------------------------------- keyof_annotation.js:26:1
 
-Cannot cast `akey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `akey` to `string` because `SKey` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_annotation.js:28:1
-   28| akey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:26:1
+   26| akey as string; // ERROR: the key is `symbol`, not a string
        ^^^^
 
 References:
-   keyof_annotation.js:26:32
-   26| declare const akey: keyof {[k: SKey]: number};
+   keyof_annotation.js:24:32
+   24| declare const akey: keyof {[k: SKey]: number};
                                       ^^^^ [1]
-   keyof_annotation.js:28:9
-   28| akey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_annotation.js:26:9
+   26| akey as string; // ERROR: the key is `symbol`, not a string
                ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:20:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:19:1
 
-Cannot cast `aliasKey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `aliasKey` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:20:1
-   20| aliasKey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:19:1
+   19| aliasKey as string; // ERROR: the key is `symbol`, not a string
        ^^^^^^^^
 
 References:
-   keyof_deferred_key.js:16:31
-   16| declare const aliasDict: {[k: Id<typeof s>]: number};
-                                     ^^^^^^^^^^^^ [1]
-   keyof_deferred_key.js:20:13
-   20| aliasKey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:15:31
+   15| declare const aliasDict: {[k: Id<symbol>]: number};
+                                     ^^^^^^^^^^ [1]
+   keyof_deferred_key.js:19:13
+   19| aliasKey as string; // ERROR: the key is `symbol`, not a string
                    ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:28:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:27:1
 
-Cannot cast `condKey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `condKey` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:28:1
-   28| condKey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:27:1
+   27| condKey as string; // ERROR: the key is `symbol`, not a string
        ^^^^^^^
 
 References:
-   keyof_deferred_key.js:24:30
-   24| declare const condDict: {[k: PickKey<true>]: number};
+   keyof_deferred_key.js:23:30
+   23| declare const condDict: {[k: PickKey<true>]: number};
                                     ^^^^^^^^^^^^^ [1]
-   keyof_deferred_key.js:28:12
-   28| condKey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:27:12
+   27| condKey as string; // ERROR: the key is `symbol`, not a string
                   ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:36:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:35:1
 
-Cannot cast `condStrKey` to `unique symbol` because `string` [1] is incompatible with unique symbol [2].
-[incompatible-type]
+Cannot cast `condStrKey` to `symbol` because `string` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:36:1
-   36| condStrKey as typeof s; // ERROR: the key is a string, not a symbol
+   keyof_deferred_key.js:35:1
+   35| condStrKey as symbol; // ERROR: the key is a string, not a symbol
        ^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:32:33
-   32| declare const condStrDict: {[k: PickKey<false>]: number};
+   keyof_deferred_key.js:31:33
+   31| declare const condStrDict: {[k: PickKey<false>]: number};
                                        ^^^^^^^^^^^^^^ [1]
-   keyof_deferred_key.js:36:15
-   36| condStrKey as typeof s; // ERROR: the key is a string, not a symbol
-                     ^^^^^^^^ [2]
+   keyof_deferred_key.js:35:15
+   35| condStrKey as symbol; // ERROR: the key is a string, not a symbol
+                     ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:43:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:42:1
 
-Cannot cast `importedKey` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `importedKey` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:43:1
-   43| importedKey as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:42:1
+   42| importedKey as string; // ERROR: the key is `symbol`, not a string
        ^^^^^^^^^^^
 
 References:
-   deferred_key.js:9:33
-    9| export type DeferredDict = {[k: Id<typeof s>]: number};
-                                       ^^^^^^^^^^^^ [1]
-   keyof_deferred_key.js:43:16
-   43| importedKey as string; // ERROR: the key is a `unique symbol`, not a string
+   deferred_key.js:7:33
+    7| export type DeferredDict = {[k: Id<symbol>]: number};
+                                       ^^^^^^^^^^ [1]
+   keyof_deferred_key.js:42:16
+   42| importedKey as string; // ERROR: the key is `symbol`, not a string
                       ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:50:1
+
+Cannot cast `keysOf(...)` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   keyof_deferred_key.js:50:1
+   50| keysOf(symDict) as string; // ERROR: the key is `symbol`, not a string
+       ^^^^^^^^^^^^^^^
+
+References:
+   keyof_deferred_key.js:47:31
+   47| declare const symDict: {[key: symbol]: number};
+                                     ^^^^^^ [1]
+   keyof_deferred_key.js:50:20
+   50| keysOf(symDict) as string; // ERROR: the key is `symbol`, not a string
+                          ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:51:1
 
-Cannot cast `keysOf(...)` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
-
-   keyof_deferred_key.js:51:1
-   51| keysOf(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-       ^^^^^^^^^^^^^^^
-
-References:
-   keyof_deferred_key.js:48:31
-   48| declare const symDict: {[key: typeof s]: number};
-                                     ^^^^^^^^ [1]
-   keyof_deferred_key.js:51:20
-   51| keysOf(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-                          ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:52:1
-
-Cannot cast `keysOf(...)` to `unique symbol` because unique symbol [1] is incompatible with unique symbol [2].
+Cannot cast `keysOf(...)` to `unique symbol` because `symbol` [1] is incompatible with unique symbol [2].
 [incompatible-type]
 
-   keyof_deferred_key.js:52:1
-   52| keysOf(symDict) as typeof t; // ERROR: a distinct symbol is not a key
+   keyof_deferred_key.js:51:1
+   51| keysOf(symDict) as typeof t; // ERROR: general `symbol` is not a specific `unique symbol`
        ^^^^^^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:48:31
-   48| declare const symDict: {[key: typeof s]: number};
-                                     ^^^^^^^^ [1]
-   keyof_deferred_key.js:52:20
-   52| keysOf(symDict) as typeof t; // ERROR: a distinct symbol is not a key
+   keyof_deferred_key.js:47:31
+   47| declare const symDict: {[key: symbol]: number};
+                                     ^^^^^^ [1]
+   keyof_deferred_key.js:51:20
+   51| keysOf(symDict) as typeof t; // ERROR: general `symbol` is not a specific `unique symbol`
                           ^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:58:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:57:1
 
 Cannot cast `keysOf(...)` to `unique symbol` because `string` [1] is incompatible with unique symbol [2].
 [incompatible-type]
 
-   keyof_deferred_key.js:58:1
-   58| keysOf(strDict) as typeof s; // ERROR: the key is a string, not a symbol
+   keyof_deferred_key.js:57:1
+   57| keysOf(strDict) as typeof s; // ERROR: the key is a string, not a symbol
        ^^^^^^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:55:31
-   55| declare const strDict: {[key: string]: number};
+   keyof_deferred_key.js:54:31
+   54| declare const strDict: {[key: string]: number};
                                      ^^^^^^ [1]
-   keyof_deferred_key.js:58:20
-   58| keysOf(strDict) as typeof s; // ERROR: the key is a string, not a symbol
+   keyof_deferred_key.js:57:20
+   57| keysOf(strDict) as typeof s; // ERROR: the key is a string, not a symbol
                           ^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:65:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:64:1
 
-Cannot cast `keysOfDict(...)` to `string` because unique symbol [1] is incompatible with `string` [2].
-[incompatible-type]
+Cannot cast `keysOfDict(...)` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:65:1
-   65| keysOfDict(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:64:1
+   64| keysOfDict(symDict) as string; // ERROR: the key is `symbol`, not a string
        ^^^^^^^^^^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:48:31
-   48| declare const symDict: {[key: typeof s]: number};
-                                     ^^^^^^^^ [1]
-   keyof_deferred_key.js:65:24
-   65| keysOfDict(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
+   keyof_deferred_key.js:47:31
+   47| declare const symDict: {[key: symbol]: number};
+                                     ^^^^^^ [1]
+   keyof_deferred_key.js:64:24
+   64| keysOfDict(symDict) as string; // ERROR: the key is `symbol`, not a string
                               ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:69:1
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:68:1
 
-Cannot cast `keysOf<...>(...)` to `string` because unique symbol [1] is incompatible with `string` [2].
-[incompatible-type]
+Cannot cast `keysOf<...>(...)` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   keyof_deferred_key.js:69:1
-   69| keysOf<{[key: typeof s]: number}>(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   keyof_deferred_key.js:69:15
-   69| keysOf<{[key: typeof s]: number}>(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-                     ^^^^^^^^ [1]
-   keyof_deferred_key.js:69:47
-   69| keysOf<{[key: typeof s]: number}>(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-                                                     ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:78:1
-
-Cannot cast `keysOfBounded(...)` to `string` because unique symbol [1] is incompatible with `string` [2].
-[incompatible-type]
-
-   keyof_deferred_key.js:78:1
-   78| keysOfBounded(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-       ^^^^^^^^^^^^^^^^^^^^^^
+   keyof_deferred_key.js:68:1
+   68| keysOf<{[key: symbol]: number}>(symDict) as string; // ERROR: the key is `symbol`, not a string
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   keyof_deferred_key.js:48:31
-   48| declare const symDict: {[key: typeof s]: number};
-                                     ^^^^^^^^ [1]
-   keyof_deferred_key.js:78:27
-   78| keysOfBounded(symDict) as string; // ERROR: the key is a `unique symbol`, not a string
-                                 ^^^^^^ [2]
+   keyof_deferred_key.js:68:15
+   68| keysOf<{[key: symbol]: number}>(symDict) as string; // ERROR: the key is `symbol`, not a string
+                     ^^^^^^ [1]
+   keyof_deferred_key.js:68:45
+   68| keysOf<{[key: symbol]: number}>(symDict) as string; // ERROR: the key is `symbol`, not a string
+                                                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:74:3
+
+Cannot cast `k` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+
+   keyof_deferred_key.js:74:3
+   74|   k as string; // ERROR: the key is a `unique symbol`, not a string
+         ^
+
+References:
+   keyof_deferred_key.js:72:57
+   72| function checkBounded<K extends typeof s>(k: keyof {[k: K]: number}) {
+                                                               ^ [1]
+   keyof_deferred_key.js:74:8
+   74|   k as string; // ERROR: the key is a `unique symbol`, not a string
+              ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- keyof_instance.js:12:1
@@ -1303,85 +1299,68 @@ References:
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:48:24
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:49:26
 
 Cannot assign `ku` to `out4` because unique symbol [1] is incompatible with unique symbol [2]. [incompatible-type]
 
-   symbol_index_signature.js:48:24
-   48| const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
+   symbol_index_signature.js:49:26
+   49|   const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
+                                ^^
+
+References:
+   symbol_index_signature.js:45:18
+   45|   ku: keyof {[k: K]: number},
+                        ^ [1]
+   symbol_index_signature.js:49:15
+   49|   const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
+                     ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:50:24
+
+Cannot assign `ku` to `out5` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+
+   symbol_index_signature.js:50:24
+   50|   const out5: string = ku; // ERROR: they are symbols, not strings
                               ^^
 
 References:
-   symbol_index_signature.js:44:33
-   44| type UnionIdx = {[k: typeof s | typeof t]: number};
-                                       ^^^^^^^^ [1]
-   symbol_index_signature.js:48:13
-   48| const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
-                   ^^^^^^^^ [2]
+   symbol_index_signature.js:45:18
+   45|   ku: keyof {[k: K]: number},
+                        ^ [1]
+   symbol_index_signature.js:50:15
+   50|   const out5: string = ku; // ERROR: they are symbols, not strings
+                     ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:49:22
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:61:22
 
-Cannot assign `ku` to `out5` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot assign `km` to `out7` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   symbol_index_signature.js:49:22
-   49| const out5: string = ku; // ERROR: they are symbols, not strings
+   symbol_index_signature.js:61:22
+   61| const out7: string = km; // ERROR: the symbol half is a key too
                             ^^
 
 References:
-   symbol_index_signature.js:44:22
-   44| type UnionIdx = {[k: typeof s | typeof t]: number};
-                            ^^^^^^^^ [1]
-   symbol_index_signature.js:49:13
-   49| const out5: string = ku; // ERROR: they are symbols, not strings
+   symbol_index_signature.js:57:34
+   57| type StrOrSymIdx = {[k: string | symbol]: number};
+                                        ^^^^^^ [1]
+   symbol_index_signature.js:61:13
+   61| const out7: string = km; // ERROR: the symbol half is a key too
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:49:22
-
-Cannot assign `ku` to `out5` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
-
-   symbol_index_signature.js:49:22
-   49| const out5: string = ku; // ERROR: they are symbols, not strings
-                            ^^
-
-References:
-   symbol_index_signature.js:44:33
-   44| type UnionIdx = {[k: typeof s | typeof t]: number};
-                                       ^^^^^^^^ [1]
-   symbol_index_signature.js:49:13
-   49| const out5: string = ku; // ERROR: they are symbols, not strings
-                   ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:60:22
-
-Cannot assign `km` to `out7` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
-
-   symbol_index_signature.js:60:22
-   60| const out7: string = km; // ERROR: the symbol half is a key too
-                            ^^
-
-References:
-   symbol_index_signature.js:56:34
-   56| type StrOrSymIdx = {[k: string | typeof s]: number};
-                                        ^^^^^^^^ [1]
-   symbol_index_signature.js:60:13
-   60| const out7: string = km; // ERROR: the symbol half is a key too
-                   ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:72:29
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:73:29
 
 Cannot get `mapped['x']` because property `x` is missing in `{[symbol]: boolean}` [1]. [prop-missing]
 
-   symbol_index_signature.js:72:29
-   72| const mv2: boolean = mapped['x']; // ERROR: a string is not a key
+   symbol_index_signature.js:73:29
+   73| const mv2: boolean = mapped['x']; // ERROR: a string is not a key
                                    ^^^
 
 References:
-   symbol_index_signature.js:69:23
-   69| declare const mapped: Mapped;
+   symbol_index_signature.js:70:23
+   70| declare const mapped: Mapped;
                              ^^^^^^ [1]
 
 
@@ -1468,4 +1447,4 @@ References:
 
 
 
-Found 102 errors
+Found 101 errors

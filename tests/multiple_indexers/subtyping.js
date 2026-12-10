@@ -52,26 +52,26 @@ import type {
 // 3. Incomparable overlapping lower indexers (property_of_dicts intersection)
 {
   declare const ov: OverlapIncompRO;
-  ov as OverlapIncompTargetOK; // OK: 'b' gets {a: number, ...} & {b: string, ...}
-  ov as OverlapIncompTargetBad; // ERROR: string ~> number on 'b'
+  ov as OverlapIncompTargetOK; // OK: symbol gets {a: number, ...} & {b: string, ...}
+  ov as OverlapIncompTargetBad; // ERROR: string ~> number on symbol
 }
 
 // 4. Partially overlapping lower indexers
 {
   declare const pl: PartialL;
-  pl as PartialU; // ERROR: writing string into 'b' violates boolean
+  pl as PartialU; // ERROR: writing string into symbol violates boolean
 
   declare const pc: PartialCovL;
-  pc as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string on 'b' & extra 'c'
+  pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
 }
 
 // 5. Union key coverage and Flow covariant sub-dicts
 {
   declare const ok: UnionCovOK;
-  ok as {readonly [k: 'a' | 'b']: number}; // OK: 'a' | 'b' covered by lower union
+  ok as {readonly [k: boolean | symbol]: number}; // OK: boolean | symbol covered by lower union
 
   declare const bad: UnionCovBad;
-  bad as {readonly [k: 'a' | 'b']: number}; // ERROR: string ~> number
+  bad as {readonly [k: boolean | symbol]: number}; // ERROR: string ~> number
 
   declare const covBad: FlowCovSubBad;
   covBad as {readonly [k: string]: number}; // ERROR: [number]: string ~> number

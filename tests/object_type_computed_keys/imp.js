@@ -17,7 +17,7 @@ import type {
   KeyofOne,
   LiteralBound,
   ValueParam,
-  LabeledLit,
+  Labeled,
   PlainWins,
   LiteralWins,
   ValueThenPlain,
@@ -55,8 +55,8 @@ declare const dict: Dict;
 dict.anything as number; // OK via the indexer
 
 declare const u: Union;
-u.a as number; // OK via the indexer
-u.c; // ERROR: `c` is not in the 'a' | 'b' indexer key set
+u[0] as number; // OK via the indexer
+u.c; // ERROR: `c` is not in the number | symbol indexer key set
 
 declare const mixed: Mixed;
 mixed.foo as string; // OK
@@ -85,7 +85,7 @@ fromWide.anything; // ERROR: the member was dropped, as it is within the file
 const emptyWide: FromWide = {}; // OK, the member was dropped
 
 declare const oneAlias: OneAlias;
-oneAlias.a as number; // OK via the indexer (a type name, not a value)
+oneAlias[0] as number; // OK via the indexer (a type name, not a value)
 const emptyAlias: OneAlias = {}; // OK, an index signature requires nothing
 
 declare const keyofOne: KeyofOne;
@@ -101,9 +101,9 @@ declare const valueParam: ValueParam<number>;
 valueParam.a as number; // OK, named property
 valueParam.b; // ERROR: property `b` is missing (named, not an indexer)
 
-declare const labeledLit: LabeledLit;
-labeledLit.a as number; // OK via the indexer (labeled, not a named property)
-labeledLit.a as string; // ERROR: number is not string
+declare const labeled: Labeled;
+labeled[0] as number; // OK via the indexer (labeled, not a named property)
+labeled[0] as string; // ERROR: number is not string
 
 declare const plainWins: PlainWins;
 plainWins.a as string; // OK, later plain property wins (same as within.js)
@@ -130,7 +130,7 @@ litOver.a as string; // OK, the literal key after the spread wins
 litOver.a as number; // ERROR: string is not number
 
 declare const dual: Dual;
-dual.b as number; // OK via the indexer over 'b' (same as value_keys.js)
+dual[0] as number; // OK via the indexer over number (same as value_keys.js)
 dual.a; // ERROR: 'a' is the value, and the type won
 
 declare const accessorFirst: AccessorFirst;
@@ -170,6 +170,6 @@ unlabeledMerged.merged; // ERROR: the rejected member was dropped by the signatu
 const emptyUnlabeledMerged: UnlabeledMerged = {}; // OK, the member was dropped
 
 declare const labeledMerged: LabeledMerged;
-labeledMerged.merged as number; // OK via the imported indexer
-labeledMerged.other; // ERROR: `other` is not in the 'merged' indexer key set
+labeledMerged[0] as number; // OK via the imported indexer
+labeledMerged.other; // ERROR: `other` is not in the number indexer key set
 const emptyLabeledMerged: LabeledMerged = {}; // OK, an index signature requires nothing

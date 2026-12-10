@@ -9,17 +9,17 @@ export type InterB = {
 };
 
 export type PartialL = {
-  [key: string]: {a: number, ...},
-  [key: 'a' | 'b']: {x: boolean, ...},
+  [key: string | symbol | boolean]: {a: number, ...},
+  [key: boolean | symbol]: {x: boolean, ...},
 };
 
 export type PartialR = {
-  [key: 'b' | 'c']: {b: string, ...},
+  [key: symbol | `c${string}`]: {b: string, ...},
 };
 
 export type OverlapSelf = {
-  [key: 'a' | 'b']: number,
-  [key: 'b' | 'c']: string,
+  [key: number | symbol]: number,
+  [key: symbol | `c${string}`]: string,
 };
 
 export interface SibA {

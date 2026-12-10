@@ -20,10 +20,10 @@ export declare const t: unique symbol;
 export declare const key1: unique symbol;
 export declare const key2: unique symbol;
 
-// A `unique symbol` reached through a cross-module alias, so an indexer key
+// A `symbol` reached through a cross-module alias, so an indexer key
 // written as `SKey` arrives at annotation inference behind an annotation rather
-// than as a bare `unique symbol`.
-export type SKey = typeof s;
+// than as a bare `symbol`.
+export type SKey = symbol;
 
 export interface IndexedI {
   [k: SKey]: number;

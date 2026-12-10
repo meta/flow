@@ -528,19 +528,19 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:12:1
 
-Cannot cast `oneAlias['a']` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `oneAlias[0]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
    type_keys.js:12:1
-   12| oneAlias['a'] as string; // ERROR: number is not string
-       ^^^^^^^^^^^^^
+   12| oneAlias[0] as string; // ERROR: number is not string
+       ^^^^^^^^^^^
 
 References:
    type_keys.js:8:18
     8|   [key: AliasA]: number,
                         ^^^^^^ [1]
-   type_keys.js:12:18
-   12| oneAlias['a'] as string; // ERROR: number is not string
-                        ^^^^^^ [2]
+   type_keys.js:12:16
+   12| oneAlias[0] as string; // ERROR: number is not string
+                      ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ type_keys.js:14:1
@@ -548,7 +548,7 @@ Error --------------------------------------------------------------------------
 Cannot get `oneAlias['b']` because `"b"` [1] is incompatible with `AliasA` [2]. [incompatible-type]
 
    type_keys.js:14:1
-   14| oneAlias['b']; // ERROR: `b` is not in the 'a' indexer key set
+   14| oneAlias['b']; // ERROR: `b` is not in the number indexer key set
        ^^^^^^^^^^^^^ [1]
 
 References:
@@ -774,7 +774,7 @@ Error --------------------------------------------------------------------------
 Cannot get `x['other']` because `"other"` [1] is incompatible with `Key` [2]. [incompatible-type]
 
    type_keys.js:115:3
-   115|   x['other']; // ERROR: `other` is not in the 'merged' indexer key set
+   115|   x['other']; // ERROR: `other` is not in the number indexer key set
           ^^^^^^^^^^ [1]
 
 References:
@@ -1363,9 +1363,9 @@ Cannot cast `labeled['a']` to `string` because `number` [1] is incompatible with
        ^^^^^^^^^^^^
 
 References:
-   within.js:78:17
-   78|   [label: 'a']: number,
-                       ^^^^^^ [1]
+   within.js:78:20
+   78|   [label: string]: number,
+                          ^^^^^^ [1]
    within.js:82:17
    82| labeled['a'] as string; // ERROR: number is not string
                        ^^^^^^ [2]

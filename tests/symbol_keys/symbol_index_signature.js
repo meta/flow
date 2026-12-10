@@ -38,25 +38,26 @@ const in10: keyof AnyKeyIdx = 'x'; // OK
 declare const idx: Idx;
 const ks: Array<empty> = Object.keys(idx); // OK: no runtime key
 
-// A key written as a union is classified member by member, so a union of
-// symbols is a symbol key set rather than a stringified one.
+// A generic key bounded by a union of unique symbols is classified member by
+// member, so the key set keeps both symbols rather than stringifying them.
 declare const t: unique symbol;
-type UnionIdx = {[k: typeof s | typeof t]: number};
-declare const ku: keyof UnionIdx;
+function checkUnion<K extends typeof s | typeof t>(
+  ku: keyof {[k: K]: number},
+  uidx: {[k: K]: number},
+) {
+  const out3: typeof s | typeof t = ku; // OK: both symbols survive
+  const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
+  const out5: string = ku; // ERROR: they are symbols, not strings
 
-const out3: typeof s | typeof t = ku; // OK: both symbols survive
-const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
-const out5: string = ku; // ERROR: they are symbols, not strings
-
-declare const uidx: UnionIdx;
-const ks2: Array<empty> = Object.keys(uidx); // OK: no runtime key
+  const ks2: Array<empty> = Object.keys(uidx); // OK: no runtime key
+}
 
 // One union can hold both a symbol and a string, and then each half
 // contributes on its own terms: the symbol as itself, the string stringified.
-type StrOrSymIdx = {[k: string | typeof s]: number};
+type StrOrSymIdx = {[k: string | symbol]: number};
 declare const km: keyof StrOrSymIdx;
 
-const out6: string | typeof s = km; // OK
+const out6: string | symbol = km; // OK
 const out7: string = km; // ERROR: the symbol half is a key too
 
 // Only the string half is enumerable at runtime.

@@ -91,14 +91,14 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------- intersection_react.js:31:11
+Error -------------------------------------------------------------------------------------- intersection_react.js:32:11
 
 Cannot get `partial['a']` because property `a` is missing in
-`{["b" | "c"]: {a: number, ...} & {b: string, ...}, [("a" | "b") & ("b" | "c")]: {x: boolean, ...} & ...` [1].
+``{[symbol | `c${string}`]: {a: number, ...} & {b: string, ...}, [(boolean | symbol) & (symbol | `c${s...`` [1].
 [prop-missing]
 
-   intersection_react.js:31:11
-   31|   partial['a']; // ERROR: property `a` missing
+   intersection_react.js:32:11
+   32|   partial['a']; // ERROR: property `a` missing
                  ^^^
 
 References:
@@ -107,30 +107,30 @@ References:
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- intersection_react.js:46:3
+Error --------------------------------------------------------------------------------------- intersection_react.js:47:3
 
 Cannot cast `ab['foo'].a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   intersection_react.js:46:3
-   46|   ab['foo'].a as string; // ERROR: number ~> string
+   intersection_react.js:47:3
+   47|   ab['foo'].a as string; // ERROR: number ~> string
          ^^^^^^^^^^^
 
 References:
    intersection_defs.js:27:23
    27|   [name: string]: {a: number, ...};
                              ^^^^^^ [1]
-   intersection_react.js:46:18
-   46|   ab['foo'].a as string; // ERROR: number ~> string
+   intersection_react.js:47:18
+   47|   ab['foo'].a as string; // ERROR: number ~> string
                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- intersection_react.js:59:4
+Error --------------------------------------------------------------------------------------- intersection_react.js:60:4
 
 Cannot create `CompBad` element because in the indexer property: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   intersection_react.js:59:4
-   59|   <CompBad {...cfg} />; // ERROR: number from defaultProps [index: number] ~> string
+   intersection_react.js:60:4
+   60|   <CompBad {...cfg} />; // ERROR: number from defaultProps [index: number] ~> string
           ^^^^^^^
 
 References:
@@ -202,9 +202,9 @@ Cannot get `o['a'].b` because property `b` is missing in `{a: number, ...}` [1].
                 ^
 
 References:
-   lookup_defs.js:8:21
-    8|   [key: 'a' | 'b']: {a: number, ...},
-                           ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:8:39
+    8|   [key: `a${string}` | `b${string}`]: {a: number, ...},
+                                             ^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- lookup.js:33:10
@@ -216,9 +216,9 @@ Cannot get `o['c'].a` because property `a` is missing in `{b: string, ...}` [1].
                 ^
 
 References:
-   lookup_defs.js:9:21
-    9|   [key: 'b' | 'c']: {b: string, ...},
-                           ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:9:39
+    9|   [key: `b${string}` | `c${string}`]: {b: string, ...},
+                                             ^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- lookup.js:36:3
@@ -232,12 +232,12 @@ Cannot get `o['b'].c` because: [incompatible-use]
          ^^^^^^^^
 
 References:
-   lookup_defs.js:8:21
-    8|   [key: 'a' | 'b']: {a: number, ...},
-                           ^^^^^^^^^^^^^^^^ [1]
-   lookup_defs.js:9:21
-    9|   [key: 'b' | 'c']: {b: string, ...},
-                           ^^^^^^^^^^^^^^^^ [2]
+   lookup_defs.js:8:39
+    8|   [key: `a${string}` | `b${string}`]: {a: number, ...},
+                                             ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:9:39
+    9|   [key: `b${string}` | `c${string}`]: {b: string, ...},
+                                             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- lookup.js:37:5
@@ -285,9 +285,9 @@ Cannot get `w['b'].a` because property `a` is missing in `{b: string, ...}` [1].
                 ^
 
 References:
-   lookup_defs.js:24:21
-   24|   [key: 'b' | 'c']: {b: string, ...},
-                           ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:24:39
+   24|   [key: `b${string}` | `c${string}`]: {b: string, ...},
+                                             ^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- lookup.js:58:12
@@ -300,9 +300,9 @@ Cannot assign object literal to `w['b']` because property `a` is missing in obje
                   ^^^^^^^^ [1]
 
 References:
-   lookup_defs.js:23:31
-   23|   writeonly [key: 'a' | 'b']: {a: number, ...},
-                                     ^^^^^^^^^^^^^^^^ [2]
+   lookup_defs.js:23:49
+   23|   writeonly [key: `a${string}` | `b${string}`]: {a: number, ...},
+                                                       ^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- lookup.js:74:3
@@ -629,12 +629,12 @@ Cannot get `inferredIncomp.c` because: [incompatible-use]
        ^^^^^^^^^^^^^^^^
 
 References:
-   lookup_defs.js:8:21
-    8|   [key: 'a' | 'b']: {a: number, ...},
-                           ^^^^^^^^^^^^^^^^ [1]
-   lookup_defs.js:9:21
-    9|   [key: 'b' | 'c']: {b: string, ...},
-                           ^^^^^^^^^^^^^^^^ [2]
+   lookup_defs.js:8:39
+    8|   [key: `a${string}` | `b${string}`]: {a: number, ...},
+                                             ^^^^^^^^^^^^^^^^ [1]
+   lookup_defs.js:9:39
+    9|   [key: `b${string}` | `c${string}`]: {b: string, ...},
+                                             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------- lookup_exports_consumer.js:19:1
@@ -705,12 +705,12 @@ References:
                           ^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- spread_rest.js:51:20
+Error --------------------------------------------------------------------------------------------- spread_rest.js:50:20
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   spread_rest.js:51:20
-   51|   const badBrand = {...numStr, ...branded}; // ERROR: boolean ~> number
+   spread_rest.js:50:20
+   50|   const badBrand = {...numStr, ...branded}; // ERROR: boolean ~> number
                           ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -722,12 +722,12 @@ References:
                           ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- spread_rest.js:52:19
+Error --------------------------------------------------------------------------------------------- spread_rest.js:51:19
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   spread_rest.js:52:19
-   52|   const badTmpl = {...numStr, ...tmpl}; // ERROR: boolean ~> number
+   spread_rest.js:51:19
+   51|   const badTmpl = {...numStr, ...tmpl}; // ERROR: boolean ~> number
                          ^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -739,37 +739,37 @@ References:
                           ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------- spread_rest.js:53:18
+Error --------------------------------------------------------------------------------------------- spread_rest.js:53:20
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   spread_rest.js:53:18
-   53|   const badNan = {...numStr, ...nanKey}; // ERROR: boolean ~> number
-                        ^^^^^^^^^^^^^^^^^^^^^^
+   spread_rest.js:53:20
+   53|     const badNan = {...a, ...b}; // ERROR: boolean ~> number
+                          ^^^^^^^^^^^^
 
 References:
-   spread_rest.js:50:38
-   50|   declare const nanKey: {[k: 'NaN']: boolean};
-                                            ^^^^^^^ [1]
+   spread_rest.js:52:69
+   52|   function badNanSpread<K extends 'NaN'>(a: NumStrBool, b: {[k: K]: boolean}) {
+                                                                           ^^^^^^^ [1]
    spread_rest_defs.js:24:20
    24|   [index: number]: number,
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- spread_rest.js:67:3
+Error ---------------------------------------------------------------------------------------------- spread_rest.js:69:3
 
 Cannot cast `rest[1]` to `string` because `Elem` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   spread_rest.js:67:3
-   67|   rest[1] as string; // ERROR: Elem ~> string
+   spread_rest.js:69:3
+   69|   rest[1] as string; // ERROR: Elem ~> string
          ^^^^^^^
 
 References:
    spread_rest_defs.js:4:20
     4|   [index: number]: Elem,
                           ^^^^ [1]
-   spread_rest.js:67:14
-   67|   rest[1] as string; // ERROR: Elem ~> string
+   spread_rest.js:69:14
+   69|   rest[1] as string; // ERROR: Elem ~> string
                     ^^^^^^ [2]
 
 
@@ -867,22 +867,22 @@ Flow is showing the union/intersection branches that got closest to passing. Oth
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
    subtyping.js:56:3
-   56|   ov as OverlapIncompTargetBad; // ERROR: string ~> number on 'b'
+   56|   ov as OverlapIncompTargetBad; // ERROR: string ~> number on symbol
          ^^
 
 References:
-   subtyping_defs.js:51:34
-   51|   readonly [key: 'b' | 'c']: {b: string, ...},
-                                        ^^^^^^ [1]
-   subtyping_defs.js:62:39
-   62|   readonly [key: 'b']: {a: number, b: number, ...},
-                                             ^^^^^^ [2]
-   subtyping_defs.js:50:30
-   50|   readonly [key: 'a' | 'b']: {a: number, ...},
-                                    ^^^^^^^^^^^^^^^^ [3]
-   subtyping_defs.js:62:24
-   62|   readonly [key: 'b']: {a: number, b: number, ...},
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   subtyping_defs.js:51:40
+   51|   readonly [key: symbol | bigint]: {b: string, ...},
+                                              ^^^^^^ [1]
+   subtyping_defs.js:62:42
+   62|   readonly [key: symbol]: {a: number, b: number, ...},
+                                                ^^^^^^ [2]
+   subtyping_defs.js:50:37
+   50|   readonly [key: boolean | symbol]: {a: number, ...},
+                                           ^^^^^^^^^^^^^^^^ [3]
+   subtyping_defs.js:62:27
+   62|   readonly [key: symbol]: {a: number, b: number, ...},
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:62:3
@@ -896,89 +896,92 @@ The above-mentioned two types must be the same because the indexer is invariantl
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    subtyping.js:62:3
-   62|   pl as PartialU; // ERROR: writing string into 'b' violates boolean
+   62|   pl as PartialU; // ERROR: writing string into symbol violates boolean
          ^^
 
 References:
-   subtyping_defs.js:67:19
-   67|   [k: 'a' | 'b']: boolean,
-                         ^^^^^^^ [1]
-   subtyping_defs.js:73:19
-   73|   [k: 'b' | 'c']: string | boolean,
-                         ^^^^^^^^^^^^^^^^ [2]
+   subtyping_defs.js:67:26
+   67|   [k: boolean | symbol]: boolean,
+                                ^^^^^^^ [1]
+   subtyping_defs.js:73:25
+   73|   [k: symbol | bigint]: string | boolean,
+                               ^^^^^^^^^^^^^^^^ [2]
    subtyping_defs.js:66:24
                               v
    66| export type PartialL = {
-   67|   [k: 'a' | 'b']: boolean,
-   68|   [k: 'b' | 'c']: string | boolean,
+   67|   [k: boolean | symbol]: boolean,
+   68|   [k: symbol | bigint]: string | boolean,
    69| };
        ^ [3]
    subtyping_defs.js:71:24
                               v
    71| export type PartialU = {
-   72|   [k: 'a']: boolean,
-   73|   [k: 'b' | 'c']: string | boolean,
+   72|   [k: boolean]: boolean,
+   73|   [k: symbol | bigint]: string | boolean,
    74| };
        ^ [4]
    subtyping.js:62:9
-   62|   pl as PartialU; // ERROR: writing string into 'b' violates boolean
+   62|   pl as PartialU; // ERROR: writing string into symbol violates boolean
                ^^^^^^^^ [5]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:65:3
 
-Cannot cast `pc` to `{readonly [k: "a" | "b"]: string}` because in the indexer property: `number` [1] is incompatible
-with `string` [2]. [incompatible-type]
+Cannot cast `pc` to `{readonly [k: boolean | symbol]: string}` because in the indexer property: `number` [1] is
+incompatible with `string` [2]. [incompatible-type]
 
    subtyping.js:65:3
-   65|   pc as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string on 'b' & extra 'c'
+   65|   pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
          ^^
 
 References:
-   subtyping_defs.js:78:28
-   78|   readonly [k: 'b' | 'c']: number,
-                                  ^^^^^^ [1]
-   subtyping.js:65:35
-   65|   pc as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string on 'b' & extra 'c'
-                                         ^^^^^^ [2]
+   subtyping_defs.js:78:34
+   78|   readonly [k: symbol | bigint]: number,
+                                        ^^^^^^ [1]
+   subtyping.js:65:42
+   65|   pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
+                                                ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:65:3
 
-Cannot cast `pc` to `{readonly [k: "a" | "b"]: string}` because in the indexer property's key: `"b" | "c"` [1] is
-incompatible with `"a" | "b"` [2]. [incompatible-type]
-
-Type `"b" | "c"` [1] includes members `c` that are not included in type `"a" | "b"` [2].
+Cannot cast `pc` to `{readonly [k: boolean | symbol]: string}` because in the indexer property's key:
+[incompatible-type]
+ - Either `bigint` [1] is incompatible with `boolean` [2].
+ - Or `bigint` [1] is incompatible with `symbol` [3].
 
    subtyping.js:65:3
-   65|   pc as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string on 'b' & extra 'c'
+   65|   pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
          ^^
 
 References:
-   subtyping_defs.js:78:16
-   78|   readonly [k: 'b' | 'c']: number,
-                      ^^^^^^^^^ [1]
+   subtyping_defs.js:78:25
+   78|   readonly [k: symbol | bigint]: number,
+                               ^^^^^^ [1]
    subtyping.js:65:23
-   65|   pc as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string on 'b' & extra 'c'
-                             ^^^^^^^^^ [2]
+   65|   pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
+                             ^^^^^^^ [2]
+   subtyping.js:65:33
+   65|   pc as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string on symbol & extra bigint
+                                       ^^^^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:74:3
 
-Cannot cast `bad` to `{readonly [k: "a" | "b"]: number}` because in the indexer property: `string` [1] is incompatible
-with `number` [2]. [incompatible-type]
+Cannot cast `bad` to `{readonly [k: boolean | symbol]: number}` because in the indexer property: `string` [1] is
+incompatible with `number` [2]. [incompatible-type]
 
    subtyping.js:74:3
-   74|   bad as {readonly [k: 'a' | 'b']: number}; // ERROR: string ~> number
+   74|   bad as {readonly [k: boolean | symbol]: number}; // ERROR: string ~> number
          ^^^
 
 References:
-   subtyping_defs.js:88:22
-   88|   readonly [k: 'b']: string,
-                            ^^^^^^ [1]
-   subtyping.js:74:36
-   74|   bad as {readonly [k: 'a' | 'b']: number}; // ERROR: string ~> number
-                                          ^^^^^^ [2]
+   subtyping_defs.js:88:25
+   88|   readonly [k: symbol]: string,
+                               ^^^^^^ [1]
+   subtyping.js:74:43
+   74|   bad as {readonly [k: boolean | symbol]: number}; // ERROR: string ~> number
+                                                 ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ subtyping.js:77:3
@@ -1250,9 +1253,9 @@ Cannot assign object literal to `o['b']` because property `y` is missing in obje
                   ^^^^^^ [1]
 
 References:
-   test.js:55:21
-   55|     [k: 'b' | 'c']: {y: string, ...},
-                           ^^^^^^^^^^^^^^^^ [2]
+   test.js:55:39
+   55|     [k: `b${string}` | `c${string}`]: {y: string, ...},
+                                             ^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:70:6
@@ -1677,8 +1680,8 @@ References:
 Error --------------------------------------------------------------------------------------------------- test.js:241:47
 
 Cannot assign `ro` to `wo` because an index signature declaring the expected key / value type is read-only in
-`{readonly [k: "a"]: number, readonly [k: "b"]: boolean}` [1] but write-only in `{writeonly [k: string]: string}` [2].
-[incompatible-variance]
+``{readonly [k: number]: number, readonly [k: `b${string}`]: boolean}`` [1] but write-only in
+`{writeonly [k: string]: string}` [2]. [incompatible-variance]
 
    test.js:241:47
    241|   const wo: {writeonly [k: string]: string} = ro; // ERROR: polarity mismatch
@@ -1686,8 +1689,8 @@ Cannot assign `ro` to `wo` because an index signature declaring the expected key
 
 References:
    test.js:240:21
-   240|   declare const ro: {readonly [k: 'a']: number, readonly [k: 'b']: boolean};
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   240|   declare const ro: {readonly [k: number]: number, readonly [k: `b${string}`]: boolean};
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    test.js:241:13
    241|   const wo: {writeonly [k: string]: string} = ro; // ERROR: polarity mismatch
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -1741,9 +1744,9 @@ with `number` [2]. [incompatible-type]
           ^^^^^^^^
 
 References:
-   test.js:246:77
-   246|   declare const numStrRO: {readonly [k: 'a']: number, readonly [k: number]: string};
-                                                                                    ^^^^^^ [1]
+   test.js:246:86
+   246|   declare const numStrRO: {readonly [k: `a${string}`]: number, readonly [k: number]: string};
+                                                                                             ^^^^^^ [1]
    test.js:247:38
    247|   numStrRO as {readonly [k: string]: number}; // ERROR: string ~> number
                                              ^^^^^^ [2]
@@ -1760,24 +1763,24 @@ The above-mentioned two types must be the same because the indexer is invariantl
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    test.js:254:3
-   254|   pl as PartialU; // ERROR: writing string into 'b' would violate boolean
+   254|   pl as PartialU; // ERROR: writing string into symbol would violate boolean
           ^^
 
 References:
-   test.js:250:36
-   250|   type PartialL = {[k: 'a' | 'b']: boolean, [k: 'b' | 'c']: string | boolean};
-                                           ^^^^^^^ [1]
-   test.js:251:55
-   251|   type PartialU = {[k: 'a']: boolean, [k: 'b' | 'c']: string | boolean};
-                                                              ^^^^^^^^^^^^^^^^ [2]
+   test.js:250:43
+   250|   type PartialL = {[k: boolean | symbol]: boolean, [k: symbol | bigint]: string | boolean};
+                                                  ^^^^^^^ [1]
+   test.js:251:65
+   251|   type PartialU = {[k: boolean]: boolean, [k: symbol | bigint]: string | boolean};
+                                                                        ^^^^^^^^^^^^^^^^ [2]
    test.js:250:19
-   250|   type PartialL = {[k: 'a' | 'b']: boolean, [k: 'b' | 'c']: string | boolean};
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   250|   type PartialL = {[k: boolean | symbol]: boolean, [k: symbol | bigint]: string | boolean};
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    test.js:251:19
-   251|   type PartialU = {[k: 'a']: boolean, [k: 'b' | 'c']: string | boolean};
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+   251|   type PartialU = {[k: boolean]: boolean, [k: symbol | bigint]: string | boolean};
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    test.js:254:9
-   254|   pl as PartialU; // ERROR: writing string into 'b' would violate boolean
+   254|   pl as PartialU; // ERROR: writing string into symbol would violate boolean
                 ^^^^^^^^ [5]
 
 
@@ -1848,41 +1851,38 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:273:3
 
-Cannot cast `ov` to `interface {readonly [k: "b"]: {x: number, y: string, ...}}` because in the indexer property's key:
-`"b" | "c"` [1] is incompatible with `"b"` [2]. [incompatible-type]
+Cannot cast `ov` to ``interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}`` because in the indexer
+property's key: `number` [1] is incompatible with `` `b${string}` `` [2]. [incompatible-type]
 
    test.js:273:3
-   273|   ov as interface {readonly [k: 'b']: {x: number, y: string, ...}}; // OK
+   273|   ov as interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}; // OK
           ^^
 
 References:
-   test.js:270:58
-   270|   type Overlap2 = {[k: 'a' | 'b']: {x: number, ...}, [k: 'b' | 'c']: {y: string, ...}};
-                                                                 ^^^^^^^^^ [1]
+   test.js:270:24
+   270|   type Overlap2 = {[k: number | `b${string}`]: {x: number, ...}, [k: `b${string}` | symbol]: {y: string, ...}};
+                               ^^^^^^ [1]
    test.js:273:33
-   273|   ov as interface {readonly [k: 'b']: {x: number, y: string, ...}}; // OK
-                                        ^^^ [2]
+   273|   ov as interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}; // OK
+                                        ^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:273:3
 
-Cannot cast `ov` to `interface {readonly [k: "b"]: {x: number, y: string, ...}}` because in the indexer property's key >
-at least one member of `"a" | "b"` [1]: `"a"` [2] is incompatible with `"b"` [3]. [incompatible-type]
+Cannot cast `ov` to ``interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}`` because in the indexer
+property's key: `symbol` [1] is incompatible with `` `b${string}` `` [2]. [incompatible-type]
 
    test.js:273:3
-   273|   ov as interface {readonly [k: 'b']: {x: number, y: string, ...}}; // OK
+   273|   ov as interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}; // OK
           ^^
 
 References:
-   test.js:270:24
-   270|   type Overlap2 = {[k: 'a' | 'b']: {x: number, ...}, [k: 'b' | 'c']: {y: string, ...}};
-                               ^^^^^^^^^ [1]
-   test.js:270:24
-   270|   type Overlap2 = {[k: 'a' | 'b']: {x: number, ...}, [k: 'b' | 'c']: {y: string, ...}};
-                               ^^^ [2]
+   test.js:270:85
+   270|   type Overlap2 = {[k: number | `b${string}`]: {x: number, ...}, [k: `b${string}` | symbol]: {y: string, ...}};
+                                                                                            ^^^^^^ [1]
    test.js:273:33
-   273|   ov as interface {readonly [k: 'b']: {x: number, y: string, ...}}; // OK
-                                        ^^^ [3]
+   273|   ov as interface {readonly [k: `b${string}`]: {x: number, y: string, ...}}; // OK
+                                        ^^^^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:284:3
@@ -2076,40 +2076,43 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:379:3
 
-Cannot cast `partialCov` to `{readonly [k: "a" | "b"]: string}` because in the indexer property: `number` [1] is
+Cannot cast `partialCov` to `{readonly [k: boolean | symbol]: string}` because in the indexer property: `number` [1] is
 incompatible with `string` [2]. [incompatible-type]
 
    test.js:379:3
-   379|   partialCov as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string
+   379|   partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
           ^^^^^^^^^^
 
 References:
-   test.js:378:64
-   378|   declare const partialCov: {[k: 'a']: string, [k: 'b' | 'c']: number};
-                                                                       ^^^^^^ [1]
-   test.js:379:43
-   379|   partialCov as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string
-                                                  ^^^^^^ [2]
+   test.js:378:74
+   378|   declare const partialCov: {[k: boolean]: string, [k: symbol | bigint]: number};
+                                                                                 ^^^^^^ [1]
+   test.js:379:50
+   379|   partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
+                                                         ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:379:3
 
-Cannot cast `partialCov` to `{readonly [k: "a" | "b"]: string}` because in the indexer property's key: `"b" | "c"` [1]
-is incompatible with `"a" | "b"` [2]. [incompatible-type]
-
-Type `"b" | "c"` [1] includes members `c` that are not included in type `"a" | "b"` [2].
+Cannot cast `partialCov` to `{readonly [k: boolean | symbol]: string}` because in the indexer property's key:
+[incompatible-type]
+ - Either `bigint` [1] is incompatible with `boolean` [2].
+ - Or `bigint` [1] is incompatible with `symbol` [3].
 
    test.js:379:3
-   379|   partialCov as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string
+   379|   partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
           ^^^^^^^^^^
 
 References:
-   test.js:378:52
-   378|   declare const partialCov: {[k: 'a']: string, [k: 'b' | 'c']: number};
-                                                           ^^^^^^^^^ [1]
+   test.js:378:65
+   378|   declare const partialCov: {[k: boolean]: string, [k: symbol | bigint]: number};
+                                                                        ^^^^^^ [1]
    test.js:379:31
-   379|   partialCov as {readonly [k: 'a' | 'b']: string}; // ERROR: number ~> string
-                                      ^^^^^^^^^ [2]
+   379|   partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
+                                      ^^^^^^^ [2]
+   test.js:379:41
+   379|   partialCov as {readonly [k: boolean | symbol]: string}; // ERROR: number ~> string
+                                                ^^^^^^ [3]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:397:56
@@ -2175,9 +2178,9 @@ Cannot cast `numFooObj[numOrFoo]` to `number` because `string` [1] is incompatib
           ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:420:66
-   420|   declare const numFooObj: {[index: number]: number, [k: 'foo']: string};
-                                                                         ^^^^^^ [1]
+   test.js:420:75
+   420|   declare const numFooObj: {[index: number]: number, [k: `foo${string}`]: string};
+                                                                                  ^^^^^^ [1]
    test.js:422:26
    422|   numFooObj[numOrFoo] as number; // ERROR: string ~> number
                                  ^^^^^^ [2]
@@ -2340,52 +2343,52 @@ References:
                             ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:563:3
+Error ---------------------------------------------------------------------------------------------------- test.js:564:3
 
-Cannot get `interPartial['b'].a` because: [incompatible-use]
+Cannot get `interPartial[interPartialSym].a` because: [incompatible-use]
  - Either property `a` is missing in `{x: boolean, ...}` [1].
  - Or property `a` is missing in `{b: string, ...}` [2].
 
-   test.js:563:3
-   563|   interPartial['b'].a; // ERROR: property `a` missing on `{x: boolean, ...} & {b: string, ...}`
-          ^^^^^^^^^^^^^^^^^^^
+   test.js:564:3
+   564|   interPartial[interPartialSym].a; // ERROR: property `a` missing on `{x: boolean, ...} & {b: string, ...}`
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:556:61
-   556|     ...({[key: string]: {a: number, ...}, [key: 'a' | 'b']: {x: boolean, ...}} & {
-                                                                    ^^^^^^^^^^^^^^^^^ [1]
-   test.js:557:25
-   557|       [key: 'b' | 'c']: {b: string, ...},
-                                ^^^^^^^^^^^^^^^^ [2]
+   test.js:556:87
+   556|     ...({[key: string | symbol | boolean]: {a: number, ...}, [key: boolean | symbol]: {x: boolean, ...}} & {
+                                                                                              ^^^^^^^^^^^^^^^^^ [1]
+   test.js:557:37
+   557|       [key: symbol | `c${string}`]: {b: string, ...},
+                                            ^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:566:3
+Error ---------------------------------------------------------------------------------------------------- test.js:567:3
 
 Cannot get `interPartial['c'].x` because: [incompatible-use]
  - Either property `x` is missing in `{a: number, ...}` [1].
  - Or property `x` is missing in `{b: string, ...}` [2].
 
-   test.js:566:3
-   566|   interPartial['c'].x; // ERROR: property `x` missing on `{a: number, ...} & {b: string, ...}`
+   test.js:567:3
+   567|   interPartial['c'].x; // ERROR: property `x` missing on `{a: number, ...} & {b: string, ...}`
           ^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:556:25
-   556|     ...({[key: string]: {a: number, ...}, [key: 'a' | 'b']: {x: boolean, ...}} & {
-                                ^^^^^^^^^^^^^^^^ [1]
-   test.js:557:25
-   557|       [key: 'b' | 'c']: {b: string, ...},
-                                ^^^^^^^^^^^^^^^^ [2]
+   test.js:556:44
+   556|     ...({[key: string | symbol | boolean]: {a: number, ...}, [key: boolean | symbol]: {x: boolean, ...}} & {
+                                                   ^^^^^^^^^^^^^^^^ [1]
+   test.js:557:37
+   557|       [key: symbol | `c${string}`]: {b: string, ...},
+                                            ^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:567:16
+Error --------------------------------------------------------------------------------------------------- test.js:568:16
 
 Cannot get `interPartial['a']` because property `a` is missing in
-`{["b" | "c"]: {a: number, ...} & {b: string, ...}, [("a" | "b") & ("b" | "c")]: {x: boolean, ...} & ...` [1].
+``{[symbol | `c${string}`]: {a: number, ...} & {b: string, ...}, [(boolean | symbol) & (symbol | `c${s...`` [1].
 [prop-missing]
 
-   test.js:567:16
-   567|   interPartial['a']; // ERROR: property `a` missing
+   test.js:568:16
+   568|   interPartial['a']; // ERROR: property `a` missing
                        ^^^
 
 References:
@@ -2394,166 +2397,166 @@ References:
                                       ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:580:3
+Error ---------------------------------------------------------------------------------------------------- test.js:582:3
 
-Cannot get `interMatchedOverlap['a'].b` because: [incompatible-use]
+Cannot get `interMatchedOverlap[0].b` because: [incompatible-use]
  - Either property `b` is missing in `{x: number, ...}` [1].
  - Or property `b` is missing in `{y: string, ...}` [2].
 
-   test.js:580:3
-   580|   interMatchedOverlap['a'].b; // ERROR: property `b` missing on `{x: number, ...} & {y: string, ...}`
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   test.js:582:3
+   582|   interMatchedOverlap[0].b; // ERROR: property `b` missing on `{x: number, ...} & {y: string, ...}`
+          ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:572:28
-   572|     ...({[key: 'a' | 'b']: {x: number, ...}} & {
-                                   ^^^^^^^^^^^^^^^^ [1]
-   test.js:573:25
-   573|       [key: 'a' | 'b']: {y: string, ...},
-                                ^^^^^^^^^^^^^^^^ [2]
+   test.js:573:34
+   573|     ...({[key: number | symbol]: {x: number, ...}} & {
+                                         ^^^^^^^^^^^^^^^^ [1]
+   test.js:574:31
+   574|       [key: number | symbol]: {y: string, ...},
+                                      ^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:584:23
+Error --------------------------------------------------------------------------------------------------- test.js:586:23
 
 Cannot get `interMatchedOverlap['c']` because property `c` is missing in
-`{["a" | "b"]: {x: number, ...} & {y: string, ...}, [("a" | "b") & ("b" | "c")]: {x: number, ...} & {...` [1].
+``{[number | symbol]: {x: number, ...} & {y: string, ...}, [(number | symbol) & (symbol | `c${string}`...`` [1].
 [prop-missing]
 
-   test.js:584:23
-   584|   interMatchedOverlap['c']; // ERROR: property `c` missing
+   test.js:586:23
+   586|   interMatchedOverlap['c']; // ERROR: property `c` missing
                               ^^^
 
 References:
-   test.js:577:38
-   577|   declare const interMatchedOverlap: InterMatchedOverlap;
+   test.js:578:38
+   578|   declare const interMatchedOverlap: InterMatchedOverlap;
                                              ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:592:37
+Error --------------------------------------------------------------------------------------------------- test.js:594:37
 
 Cannot call `[...].map` with function bound to `callbackfn` because in the return value: `number` [1] is incompatible
 with `string` [2]. [incompatible-type]
 
-   test.js:592:37
-   592|   numIdMap[numId] = [1, 2].map(x => x); // ERROR on callback return `x`, not `numIdMap[numId]`
+   test.js:594:37
+   594|   numIdMap[numId] = [1, 2].map(x => x); // ERROR on callback return `x`, not `numIdMap[numId]`
                                             ^
 
 References:
-   test.js:592:22
-   592|   numIdMap[numId] = [1, 2].map(x => x); // ERROR on callback return `x`, not `numIdMap[numId]`
+   test.js:594:22
+   594|   numIdMap[numId] = [1, 2].map(x => x); // ERROR on callback return `x`, not `numIdMap[numId]`
                              ^ [1]
-   test.js:589:41
-   589|   type NumIdMap = {[K in NumIds]: Array<string>};
+   test.js:591:41
+   591|   type NumIdMap = {[K in NumIds]: Array<string>};
                                                 ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:599:26
+Error --------------------------------------------------------------------------------------------------- test.js:600:26
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:599:26
-   599|   const badBrandSpread = {...numStrSpread, ...brandedStrObj}; // ERROR: boolean ~> number
+   test.js:600:26
+   600|   const badBrandSpread = {...numStrSpread, ...brandedStrObj}; // ERROR: boolean ~> number
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:596:54
-   596|   declare const brandedStrObj: {[k: string & {...}]: boolean};
+   test.js:598:54
+   598|   declare const brandedStrObj: {[k: string & {...}]: boolean};
                                                              ^^^^^^^ [1]
-   test.js:595:49
-   595|   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
+   test.js:597:49
+   597|   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
                                                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:600:25
+Error --------------------------------------------------------------------------------------------------- test.js:601:25
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:600:25
-   600|   const badTmplSpread = {...numStrSpread, ...tmplStrObj}; // ERROR: boolean ~> number
+   test.js:601:25
+   601|   const badTmplSpread = {...numStrSpread, ...tmplStrObj}; // ERROR: boolean ~> number
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:597:49
-   597|   declare const tmplStrObj: {[k: `1${string}`]: boolean};
+   test.js:599:49
+   599|   declare const tmplStrObj: {[k: `1${string}`]: boolean};
                                                         ^^^^^^^ [1]
-   test.js:595:49
-   595|   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
+   test.js:597:49
+   597|   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
                                                         ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:601:24
+Error --------------------------------------------------------------------------------------------------- test.js:606:26
 
 Cannot spread object literal because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:601:24
-   601|   const badNanSpread = {...numStrSpread, ...nanKeyObj}; // ERROR: boolean ~> number
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   test.js:606:26
+   606|     const badNanSpread = {...a, ...b}; // ERROR: boolean ~> number
+                                 ^^^^^^^^^^^^
 
 References:
-   test.js:598:41
-   598|   declare const nanKeyObj: {[k: 'NaN']: boolean};
-                                                ^^^^^^^ [1]
-   test.js:595:49
-   595|   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
-                                                        ^^^^^^ [2]
+   test.js:604:17
+   604|     b: {[k: K]: boolean},
+                        ^^^^^^^ [1]
+   test.js:603:26
+   603|     a: {[index: number]: number, [name: string]: number | boolean},
+                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:622:3
+Error ---------------------------------------------------------------------------------------------------- test.js:629:3
 
 Cannot cast `remapExtra['x']` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:622:3
-   622|   remapExtra['x'] as string; // ERROR: boolean ~> string
+   test.js:629:3
+   629|   remapExtra['x'] as string; // ERROR: boolean ~> string
           ^^^^^^^^^^^^^^^
 
 References:
-   test.js:618:15
-   618|         : K]: RemapExtraSrc[K],
+   test.js:625:15
+   625|         : K]: RemapExtraSrc[K],
                       ^^^^^^^^^^^^^^^^ [1]
-   test.js:622:22
-   622|   remapExtra['x'] as string; // ERROR: boolean ~> string
+   test.js:629:22
+   629|   remapExtra['x'] as string; // ERROR: boolean ~> string
                              ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:624:3
+Error ---------------------------------------------------------------------------------------------------- test.js:631:3
 
 Cannot cast `remapExtra[symKey]` to `number` because `null` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:624:3
-   624|   remapExtra[symKey] as number; // ERROR: null ~> number
+   test.js:631:3
+   631|   remapExtra[symKey] as number; // ERROR: null ~> number
           ^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:618:15
-   618|         : K]: RemapExtraSrc[K],
+   test.js:625:15
+   625|         : K]: RemapExtraSrc[K],
                       ^^^^^^^^^^^^^^^^ [1]
-   test.js:624:25
-   624|   remapExtra[symKey] as number; // ERROR: null ~> number
+   test.js:631:25
+   631|   remapExtra[symKey] as number; // ERROR: null ~> number
                                 ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:632:3
+Error ---------------------------------------------------------------------------------------------------- test.js:639:3
 
 Cannot cast `remapNarrow['x']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:632:3
-   632|   remapNarrow['x'] as number; // ERROR: string ~> number
+   test.js:639:3
+   639|   remapNarrow['x'] as number; // ERROR: string ~> number
           ^^^^^^^^^^^^^^^^
 
 References:
-   test.js:628:81
-   628|     [K in keyof RemapNarrowSrc as K extends number ? string : string | symbol]: RemapNarrowSrc[K],
+   test.js:635:81
+   635|     [K in keyof RemapNarrowSrc as K extends number ? string : string | symbol]: RemapNarrowSrc[K],
                                                                                         ^^^^^^^^^^^^^^^^^ [1]
-   test.js:632:23
-   632|   remapNarrow['x'] as number; // ERROR: string ~> number
+   test.js:639:23
+   639|   remapNarrow['x'] as number; // ERROR: string ~> number
                               ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:653:16
+Error --------------------------------------------------------------------------------------------------- test.js:660:16
 
 Cannot assign `1` to `mappedRoTmpl['xa']` because property `xa` is not writable. [cannot-write]
 
-   653|   mappedRoTmpl['xa'] = 1; // ERROR: cannot write to read-only indexer
+   660|   mappedRoTmpl['xa'] = 1; // ERROR: cannot write to read-only indexer
                        ^^^^
 
 

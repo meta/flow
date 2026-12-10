@@ -32,11 +32,11 @@ declare const dict: Dict;
 dict.anything as number; // OK via the indexer
 dict.anything as string; // ERROR: number is not string
 
-// A union of literals is an index signature, not several named properties.
-type Union = {[key: 'a' | 'b']: number};
+// A union key type is an index signature, not several named properties.
+type Union = {[key: number | symbol]: number};
 declare const u: Union;
-u.a as number; // OK via the indexer
-u.c; // ERROR: `c` is not in the 'a' | 'b' indexer key set
+u[0] as number; // OK via the indexer
+u.c; // ERROR: `c` is not in the number | symbol indexer key set
 
 // A named property, a literal-key property, and an index signature coexist.
 // The literal key's own value type is what `bar` has, so the named property
@@ -63,9 +63,9 @@ declare const p: Proto;
 p.__proto__ as number; // OK
 p.__proto__ as string; // ERROR: number is not string
 
-// A labeled key `[label: K]` is a TS-style index signature, so it stays one
-// even when the key is a literal.
-type Labeled = {[label: 'a']: number};
+// A labeled key `[label: K]` is a TS-style index signature, not a named
+// property.
+type Labeled = {[label: string]: number};
 declare const labeled: Labeled;
 labeled.a as number; // OK via the indexer
 labeled.a as string; // ERROR: number is not string

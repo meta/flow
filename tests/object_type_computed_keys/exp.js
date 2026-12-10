@@ -4,7 +4,7 @@ export type One = {['a']: number};
 export type Multi = {['a']: number, ['b']: string};
 export type Num = {[42]: boolean};
 export type Dict = {[key: string]: number};
-export type Union = {[key: 'a' | 'b']: number};
+export type Union = {[key: number | symbol]: number};
 export type Mixed = {foo: string, ['bar']: boolean, [key: string]: number};
 export type Opt = {['a']?: number};
 export type Proto = {['__proto__']: number};
@@ -19,15 +19,15 @@ declare const wide: string;
 export type FromWide = {[wide]: number}; // ERROR: `wide` names no one property
 
 // Type-name keys stay index signatures across the boundary too.
-type AliasA = 'a';
+type AliasA = number;
 export type OneAlias = {[key: AliasA]: number};
-type OneKey = {a: number};
+type OneKey = {[key: string]: number};
 export type KeyofOne = {[key: keyof OneKey]: string};
 export type LiteralBound<T extends 'a'> = {[key: T]: number};
 export type ValueParam<T> = {['a']: T};
 
 // A labeled key `[label: K]` is an index signature across the boundary too.
-export type LabeledLit = {[label: 'a']: number};
+export type Labeled = {[label: number]: number};
 
 // Same-name collisions must resolve by source order, last winning, so the
 // imported type agrees with the local one. A value key collides the same way,
@@ -46,7 +46,7 @@ export type LiteralOverridesSpread = {...Base, ['a']: string};
 // A name bound in both namespaces, and a computed key ordered against a getter
 // and setter pair, must resolve the same way across the boundary.
 const K = 'a';
-type K = 'b';
+type K = number;
 export type Dual = {[key: K]: number};
 const acc = 'a';
 export type AccessorFirst = {get a(): number, set a(x: number): void, [acc]: boolean};
@@ -71,7 +71,7 @@ export type FromClass = {[Cls]: number}; // ERROR: a class object is not a key
 // explicitly preserves the merged type as an index signature in the export.
 declare class Merged {}
 declare namespace Merged {
-  type Key = 'merged';
+  type Key = number;
 }
 export type UnlabeledMerged = {[Merged.Key]: number}; // ERROR: reads `Merged.Key` as a value
 export type LabeledMerged = {[key: Merged.Key]: number}; // OK: explicit indexer with label

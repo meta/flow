@@ -1,7 +1,5 @@
-import type {
-  NumStr,
-  OverlapIncompRO,
-} from './subtyping_defs';
+import type {IncompABBC} from './spread_rest_defs';
+import type {NumStr} from './subtyping_defs';
 
 // Object property subtyping against multiple indexers (both lower props -> upper
 // multi-indexers and lower multi-indexers -> upper props).
@@ -13,7 +11,7 @@ import type {
   const obj: NumStr = {0: 1, foo: 'a'}; // OK: '0' checked against [number], 'foo' against [string]
   obj;
 
-  declare const overlap: OverlapIncompRO;
+  declare const overlap: IncompABBC;
   overlap as {
     readonly a: {a: number, ...},
     readonly b: {a: number, b: string, ...},

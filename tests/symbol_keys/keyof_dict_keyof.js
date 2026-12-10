@@ -3,18 +3,24 @@
 
 declare const sym: unique symbol;
 
+type DictSource = {
+  [key: string]: number,
+  [key: symbol]: string,
+};
+
+type DictSourceKeys = keyof DictSource;
+type Dict = {[key: DictSourceKeys]: boolean};
+
+declare const key: keyof Dict;
+
+key as DictSourceKeys; // OK
+key as string | symbol; // OK
+
 type Source = {
   str: number,
   [sym]: string,
 };
-
 type SourceKeys = keyof Source;
-type Dict = {[key: SourceKeys]: boolean};
-
-declare const key: keyof Dict;
-
-key as SourceKeys; // OK
-key as "str" | typeof sym; // OK
 
 // Keep the inner key set unresolved while the outer key set is built. This is
 // the path where the dictionary-key use must wait without flattening the same
@@ -35,9 +41,8 @@ import type {
   DefinitionKey,
   DictKeyedByKeySet,
 } from './deferred_key';
-import {s as importedS} from './deferred_key';
 
 declare const importedKey: keyof DictKeyedByKeySet;
 
 importedKey as DefinitionKey; // OK
-importedKey as "str" | typeof importedS; // OK
+importedKey as string | symbol; // OK

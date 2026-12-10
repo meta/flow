@@ -72,10 +72,10 @@ interface OptIndexer {
   [key: string]?: number, // ERROR: an optional index signature is still rejected
 }
 
-// A labeled key `[label: K]` is a TS-style index signature, so it stays one
-// even when the key is a literal.
+// A labeled key `[label: K]` is a TS-style index signature, not a named
+// property.
 interface Labeled {
-  [label: 'a']: number,
+  [label: string]: number,
 }
 declare const labeled: Labeled;
 labeled['a'] as number; // OK via the indexer

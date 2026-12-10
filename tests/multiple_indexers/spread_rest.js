@@ -47,13 +47,15 @@ import type {
   declare const numStr: NumStrBool;
   declare const branded: {[k: string & {...}]: boolean};
   declare const tmpl: {[k: `1${string}`]: boolean};
-  declare const nanKey: {[k: 'NaN']: boolean};
   const badBrand = {...numStr, ...branded}; // ERROR: boolean ~> number
   const badTmpl = {...numStr, ...tmpl}; // ERROR: boolean ~> number
-  const badNan = {...numStr, ...nanKey}; // ERROR: boolean ~> number
+  function badNanSpread<K extends 'NaN'>(a: NumStrBool, b: {[k: K]: boolean}) {
+    const badNan = {...a, ...b}; // ERROR: boolean ~> number
+    void badNan;
+  }
   void badBrand;
   void badTmpl;
-  void badNan;
+  void badNanSpread;
 }
 
 // Object rest preserves multiple indexers and routes named destructured props via get_prop

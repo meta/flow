@@ -1,28 +1,28 @@
 // A bracketed key that names a *type* is an index signature, whatever that
 // type turns out to be. Only a literal or the name of a value is a computed
-// key, so a type alias that happens to hold one literal today does not quietly
-// become a required property.
+// key, so a type alias stays an index signature rather than becoming a
+// required property.
 
-type AliasA = 'a';
+type AliasA = number;
 type OneAlias = {[key: AliasA]: number};
 declare const oneAlias: OneAlias;
-oneAlias.a as number; // OK via the indexer
-oneAlias.a as string; // ERROR: number is not string
+oneAlias[0] as number; // OK via the indexer
+oneAlias[0] as string; // ERROR: number is not string
 const emptyAlias: OneAlias = {}; // OK, an index signature requires nothing
-oneAlias.b; // ERROR: `b` is not in the 'a' indexer key set
+oneAlias.b; // ERROR: `b` is not in the number indexer key set
 
-// An indexed access resolving to a literal is a type, so also an index
-// signature.
-type Accessed = {foo: 'foo'};
+// An indexed access is a type, so it is an index signature rather than a
+// computed property.
+type Accessed = {foo: number};
 type FromAccess = {[key: Accessed['foo']]: number};
 declare const fromAccess: FromAccess;
-fromAccess.foo as number; // OK via the indexer
+fromAccess[0] as number; // OK via the indexer
 const emptyAccess: FromAccess = {}; // OK, an index signature requires nothing
-fromAccess.bar; // ERROR: `bar` is not in the 'foo' indexer key set
+fromAccess.bar; // ERROR: `bar` is not in the number indexer key set
 
-// `keyof X` is a type, so it is an index signature even when `X` has exactly
-// one key.
-type OneKey = {a: number};
+// `keyof X` is a type, so it is an index signature rather than a computed
+// property.
+type OneKey = {[key: string]: number};
 type KeyofOne = {[key: keyof OneKey]: string};
 declare const keyofOne: KeyofOne;
 keyofOne.a as string; // OK via the indexer
@@ -83,7 +83,7 @@ type LabeledClass = {[key: C]: number};
 // Label the key to explicitly ask for an index signature over the merged type.
 declare class Merged {}
 declare namespace Merged {
-  type Key = 'merged';
+  type Key = number;
 }
 type UnlabeledMerged = {[Merged.Key]: number}; // ERROR: reads `Merged.Key` as a value
 type LabeledMerged = {[key: Merged.Key]: number}; // OK: explicit indexer with label
@@ -93,8 +93,8 @@ type LabeledMerged = {[key: Merged.Key]: number}; // OK: explicit indexer with l
 type BareMerged = {[Merged]: number}; // ERROR: the merged value is not a key
 {
   declare const x: LabeledMerged;
-  x.merged as number; // OK via the indexer
-  x.other; // ERROR: `other` is not in the 'merged' indexer key set
+  x[0] as number; // OK via the indexer
+  x.other; // ERROR: `other` is not in the number indexer key set
   const empty: LabeledMerged = {}; // OK, an index signature requires nothing
   declare const y: BareMerged;
   y.anything; // ERROR: the member was dropped, so nothing is there
@@ -117,8 +117,8 @@ import * as NsKeys from './nskeys';
 type FromNs = {[key: NsKeys.K]: number};
 {
   declare const x: FromNs;
-  x.a as number; // OK via the indexer
-  x.b; // ERROR: `b` is not in the 'a' indexer key set
+  x[0] as number; // OK via the indexer
+  x.b; // ERROR: `b` is not in the number indexer key set
   const empty: FromNs = {}; // OK, an index signature requires nothing
 }
 

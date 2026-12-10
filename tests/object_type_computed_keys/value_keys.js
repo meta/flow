@@ -91,18 +91,18 @@ type Cyclic = {x: 'k', [cyclicKey]: number}; // ERROR: the cyclic key names noth
 // the type in type position, so the member is an index signature. The scopes
 // keep one binding per name, so the read itself has to say which was meant.
 const K = 'a';
-type K = 'b';
+type K = number;
 type Dual = {[key: K]: number};
 declare const dual: Dual;
-dual.b as number; // OK via the indexer over 'b'
+dual[0] as number; // OK via the indexer over number
 dual.a; // ERROR: 'a' is the value, and the type won
 
 // Declaring them the other way round reads the same.
-type K2 = 'b';
+type K2 = number;
 const K2 = 'a';
 type DualRev = {[key: K2]: number};
 declare const dualRev: DualRev;
-dualRev.b as number; // OK via the indexer over 'b'
+dualRev[0] as number; // OK via the indexer over number
 
 // A getter and setter pair is two members sharing a name, so a computed key is
 // ordered against both of them, not just the first.

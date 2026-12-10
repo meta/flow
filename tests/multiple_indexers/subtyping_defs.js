@@ -47,55 +47,55 @@ export type BoolNumStr = {
 };
 
 export type OverlapIncompRO = {
-  readonly [key: 'a' | 'b']: {a: number, ...},
-  readonly [key: 'b' | 'c']: {b: string, ...},
+  readonly [key: boolean | symbol]: {a: number, ...},
+  readonly [key: symbol | bigint]: {b: string, ...},
 };
 
 export type OverlapIncompTargetOK = {
-  readonly [key: 'a']: {a: number, ...},
-  readonly [key: 'b']: {a: number, b: string, ...},
-  readonly [key: 'c']: {b: string, ...},
+  readonly [key: boolean]: {a: number, ...},
+  readonly [key: symbol]: {a: number, b: string, ...},
+  readonly [key: bigint]: {b: string, ...},
 };
 
 export type OverlapIncompTargetBad = {
-  readonly [key: 'a']: {a: number, ...},
-  readonly [key: 'b']: {a: number, b: number, ...},
-  readonly [key: 'c']: {b: string, ...},
+  readonly [key: boolean]: {a: number, ...},
+  readonly [key: symbol]: {a: number, b: number, ...},
+  readonly [key: bigint]: {b: string, ...},
 };
 
 export type PartialL = {
-  [k: 'a' | 'b']: boolean,
-  [k: 'b' | 'c']: string | boolean,
+  [k: boolean | symbol]: boolean,
+  [k: symbol | bigint]: string | boolean,
 };
 
 export type PartialU = {
-  [k: 'a']: boolean,
-  [k: 'b' | 'c']: string | boolean,
+  [k: boolean]: boolean,
+  [k: symbol | bigint]: string | boolean,
 };
 
 export type PartialCovL = {
-  readonly [k: 'a']: string,
-  readonly [k: 'b' | 'c']: number,
+  readonly [k: boolean]: string,
+  readonly [k: symbol | bigint]: number,
 };
 
 export type UnionCovOK = {
-  readonly [k: 'a']: number,
-  readonly [k: 'b']: number,
+  readonly [k: boolean]: number,
+  readonly [k: symbol]: number,
 };
 
 export type UnionCovBad = {
-  readonly [k: 'a']: number,
-  readonly [k: 'b']: string,
+  readonly [k: boolean]: number,
+  readonly [k: symbol]: string,
 };
 
 export type FlowCovSubBad = {
-  readonly [k: 'a']: number,
+  readonly [k: `a${string}`]: number,
   readonly [index: number]: string,
 };
 
 export type ReadOnlyAB = {
-  readonly [k: 'a']: number,
-  readonly [k: 'b']: boolean,
+  readonly [k: number]: number,
+  readonly [k: `b${string}`]: boolean,
 };
 
 export type WriteOnlyNumSym = {
