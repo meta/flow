@@ -14405,9 +14405,7 @@ fn static_method_call_object<'a>(
     let args_loc = args.loc.dupe();
     Ok(match (m.as_str(), targs, &**args_arguments) {
         ("assign", None, []) => {
-            let object_assign_desc = ErrorTypeDesc::ReasonDesc(VirtualReasonDesc::RIdentifier(
-                FlowSmolStr::new_inline("Object.assign"),
-            ));
+            let object_assign_desc = ErrorTypeDesc::Code(FlowSmolStr::new_inline("Object.assign"));
             let use_op = UseOp::frame(
                 FrameUseOp::FunMissingArg(Box::new(FunMissingArgData {
                     def: reason.dupe(),

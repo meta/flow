@@ -234,7 +234,7 @@ pub fn kept_report(counts: VoidCounts, changed: &stats::Stats) -> String {
 
 /// Whether an error describes a type as TypeScript's `void`. Errors describe their types by the
 /// normalized type once checking is done.
-fn is_ts_void(desc: &TypeOrTypeDesc<ALoc>) -> bool {
+fn is_ts_void(desc: &TypeOrTypeDesc) -> bool {
     match desc {
         TypeOrTypeDesc::Type(t) => {
             matches!(t.deref(), TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::TsVoidT))

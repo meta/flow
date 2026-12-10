@@ -1722,9 +1722,12 @@ pub fn update_lit_type_from_annot<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t
 
 pub fn is_date(t: &Type) -> bool {
     match t.deref() {
-        TypeInner::DefT(reason, def_t) => {
-            if let DefTInner::InstanceT(_) = def_t.deref() {
-                flow_typing_type::type_::desc_format::name_of_instance_reason(reason) == "Date"
+        TypeInner::DefT(_, def_t) => {
+            if let DefTInner::InstanceT(inst_t) = def_t.deref() {
+                !matches!(
+                    inst_t.inst.inst_kind,
+                    InstanceKind::InterfaceKind { inline: true, .. }
+                ) && inst_t.inst.class_name.as_deref() == Some("Date")
             } else {
                 false
             }
@@ -2441,7 +2444,7 @@ pub fn union_representative_use_op(
 }
 
 /// Keeps a type for post-inference normalization.
-pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT<ALoc> {
+pub fn type_or_type_desc_for_error(t: &Type) -> TypeOrTypeDescT {
     TypeOrTypeDescT::Type(t.dupe())
 }
 

@@ -335,5 +335,19 @@ References:
                            ^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------------- date.js:34:19
 
-Found 15 errors
+Cannot compare `Partial<Date>` [1] to `Partial<Date>` [1]. [invalid-compare]
+
+   date.js:34:19
+   34| var b2: boolean = pd > pd; // expect error
+                         ^^
+
+References:
+   date.js:33:27
+   33| declare const pd: Partial<Date>;
+                                 ^^^^ [1]
+
+
+
+Found 16 errors

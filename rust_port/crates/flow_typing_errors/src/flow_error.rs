@@ -72,7 +72,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> FlowError<L> {
     }
 
     pub fn convert_type_to_type_desc(
-        f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+        f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
         error: FlowError<L>,
     ) -> FlowError<L>
     where

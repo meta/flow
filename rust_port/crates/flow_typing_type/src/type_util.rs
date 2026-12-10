@@ -118,7 +118,6 @@ use crate::type_::VirtualUseOp;
 use crate::type_::VirtualUseOpInner;
 use crate::type_::concretize_seen::ConcretizeSeen;
 use crate::type_::type_collector::TypeCollector;
-use crate::type_::type_or_type_desc;
 
 pub fn reason_of_t(t: &Type) -> &Reason {
     match t.deref() {
@@ -1055,7 +1054,7 @@ where
             ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                 ValueReference::Type(Box::new(ValueTypeReferenceData {
                     loc: f(loc),
-                    type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                    type_desc,
                 }))
             }
         };
@@ -1082,12 +1081,10 @@ where
                         AssignVarTarget::Variable(reason) => {
                             AssignVarTarget::Variable(mod_reason(reason))
                         }
-                        AssignVarTarget::Annotation(t) => AssignVarTarget::Annotation(
-                            type_or_type_desc::map_loc(|l: &L| f(l.dupe()), t),
-                        ),
+                        AssignVarTarget::Annotation(t) => AssignVarTarget::Annotation(t),
                         AssignVarTarget::Pattern { reason, annot } => AssignVarTarget::Pattern {
                             reason: mod_reason(reason),
-                            annot: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), annot),
+                            annot,
                         },
                     })
                 }),
@@ -1102,7 +1099,7 @@ where
                     AssignVarInit::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         AssignVarInit::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
-                            type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                            type_desc,
                         }))
                     }
                 },
@@ -1112,7 +1109,7 @@ where
                 upper: deref!(upper),
             } => Cast {
                 lower: Box::new(ExpressionReferenceData { loc: f(loc), kind }),
-                upper: Box::new(type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper)),
+                upper: Box::new(upper),
             },
             ClassExtendsCheck(
                 deref!(ClassExtendsCheckData {
@@ -1123,9 +1120,9 @@ where
                 }),
             ) => ClassExtendsCheck(Box::new(ClassExtendsCheckData {
                 def_loc: f(def_loc),
-                def: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), def),
+                def,
                 extends_loc: f(extends_loc),
-                extends: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), extends),
+                extends,
             })),
             ClassMethodDefinition(
                 deref!(ClassMethodDefinitionData {
@@ -1149,7 +1146,7 @@ where
                 def: mod_reason(def),
                 name: mod_reason(name),
                 implements_loc: f(implements_loc),
-                implements: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), implements),
+                implements,
             })),
             ClassOwnProtoCheck(
                 deref!(ClassOwnProtoCheckData {
@@ -1192,7 +1189,7 @@ where
             ) => MergedDeclaration(Box::new(MergedDeclarationData {
                 conflict: conflict.dupe(),
                 first_decl_loc: f(first_decl_loc),
-                first_decl: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), first_decl),
+                first_decl,
                 current_decl: mod_reason(current_decl),
             })),
             DeclareComponentRef { op } => DeclareComponentRef { op: mod_reason(op) },
@@ -1265,7 +1262,7 @@ where
                 fn_loc: f(fn_loc),
                 fn_kind,
                 upper: mod_reason(upper),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                upper_t,
                 type_guard,
             })),
             GeneratorYield { value } => GeneratorYield {
@@ -1281,8 +1278,8 @@ where
                 }),
             ) => IndexedTypeAccess(Box::new(IndexedTypeAccessData {
                 index_loc: f(index_loc),
-                object: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), object),
-                index: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), index),
+                object,
+                index,
             })),
             InferBoundCompatibilityCheck { bound, infer } => InferBoundCompatibilityCheck {
                 bound: mod_reason(bound),
@@ -1384,7 +1381,7 @@ where
                 }),
             ) => EvalMappedType(Box::new(EvalMappedTypeData {
                 mapped_type_loc: f(mapped_type_loc),
-                mapped_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), mapped_type),
+                mapped_type,
             })),
             TypeGuardIncompatibility(
                 deref!(TypeGuardIncompatibilityData {
@@ -1396,7 +1393,7 @@ where
             ) => TypeGuardIncompatibility(Box::new(TypeGuardIncompatibilityData {
                 guard_type_loc: f(guard_type_loc),
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), guard_type),
+                guard_type,
                 param_name,
             })),
             RenderTypeInstantiation { render_type } => RenderTypeInstantiation {
@@ -1409,7 +1406,7 @@ where
                 }),
             ) => ComponentRestParamCompatibility(Box::new(ComponentRestParamCompatibilityData {
                 rest_param_loc: f(rest_param_loc),
-                rest_param: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), rest_param),
+                rest_param,
             })),
             PositiveTypeGuardConsistency(
                 deref!(PositiveTypeGuardConsistencyData {
@@ -1427,7 +1424,7 @@ where
                 param_loc: f(param_loc),
                 param_name,
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), guard_type),
+                guard_type,
                 is_return_false_statement,
             })),
             AssertionFunctionConsistency(
@@ -1444,7 +1441,7 @@ where
                 param_loc: f(param_loc),
                 param_name,
                 guard_type_reference_loc: f(guard_type_reference_loc),
-                guard_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), guard_type),
+                guard_type,
                 implicit_return,
             })),
             UnknownUse => UnknownUse,
@@ -1487,8 +1484,8 @@ where
             ) => ArrayElementCompatibility(Box::new(ArrayElementCompatibilityData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             FunCompatibility { lower, upper } => FunCompatibility {
                 lower: mod_reason(lower),
@@ -1514,19 +1511,19 @@ where
                     ValueReference::Type(deref!(ValueTypeReferenceData { loc, type_desc })) => {
                         ValueReference::Type(Box::new(ValueTypeReferenceData {
                             loc: f(loc),
-                            type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                            type_desc,
                         }))
                     }
                 },
                 receiver_loc: f(receiver_loc),
-                receiver: Box::new(type_or_type_desc::map_loc(|l: &L| f(l.dupe()), receiver)),
+                receiver: Box::new(receiver),
             })),
             FunMissingArg(deref!(FunMissingArgData { n, op, def, def_t })) => {
                 FunMissingArg(Box::new(FunMissingArgData {
                     n,
                     op: mod_reason(op),
                     def: mod_reason(def),
-                    def_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), def_t),
+                    def_t,
                 }))
             }
             FunParam(
@@ -1543,8 +1540,8 @@ where
                 name,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             FunRestParam { lower, upper } => FunRestParam {
                 lower: mod_reason(lower),
@@ -1560,8 +1557,8 @@ where
             ) => FunReturn(Box::new(FunReturnData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             ImplicitTypeParam => ImplicitTypeParam,
             IndexerKeyCompatibility(
@@ -1574,8 +1571,8 @@ where
             ) => IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             OpaqueTypeLowerBoundCompatibility { lower, upper } => {
                 OpaqueTypeLowerBoundCompatibility {
@@ -1602,8 +1599,8 @@ where
                 OpaqueTypeCustomErrorCompatibilityData {
                     lower: mod_reason(lower),
                     upper: mod_reason(upper),
-                    lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                    upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                    lower_t,
+                    upper_t,
                     name,
                     custom_error_loc: f(custom_error_loc),
                 },
@@ -1617,9 +1614,9 @@ where
                 }),
             ) => MappedTypeKeyCompatibility(Box::new(MappedTypeKeyCompatibilityData {
                 source_type_loc: f(source_type_loc),
-                source_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), source_type),
+                source_type,
                 mapped_type_loc: f(mapped_type_loc),
-                mapped_type: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), mapped_type),
+                mapped_type,
             })),
             PropertyCompatibility(
                 deref!(PropertyCompatibilityData {
@@ -1633,8 +1630,8 @@ where
                 prop,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             ReactConfigCheck => ReactConfigCheck,
             ReactGetConfig { polarity } => ReactGetConfig { polarity },
@@ -1651,8 +1648,8 @@ where
                 n,
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
-                lower_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_t),
-                upper_t: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_t),
+                lower_t,
+                upper_t,
             })),
             TupleAssignment => TupleAssignment,
             TypeArgCompatibility(
@@ -1695,7 +1692,7 @@ where
             ) => UnionRepresentative(Box::new(UnionRepresentativeData {
                 loc: f(loc),
                 reference_loc: f(reference_loc),
-                union: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), union),
+                union,
             })),
         }
     }

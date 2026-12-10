@@ -1980,10 +1980,10 @@ fn convert_type_to_type_desc_in_errors<'cx>(
         Some(typed_ast),
         file_sig,
     );
-    type TypeOrTypeDesc = type_or_type_desc::TypeOrTypeDescT<ALoc>;
+    type TypeOrTypeDesc = type_or_type_desc::TypeOrTypeDescT;
     // Errors from the same failed operation (e.g. every branch of a failed union speculation)
     // reference the same types, so each distinct type is normalized once.
-    let mut descs: BTreeMap<Type, type_or_type_desc::ErrorTypeDesc<ALoc>> = BTreeMap::new();
+    let mut descs: BTreeMap<Type, type_or_type_desc::ErrorTypeDesc> = BTreeMap::new();
     let mut convert = |tod: TypeOrTypeDesc| -> TypeOrTypeDesc {
         match tod {
             TypeOrTypeDesc::Type(t) => {

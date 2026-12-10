@@ -189,7 +189,7 @@ References:
 
 Error ------------------------------------------------------------------------------------- abstract-enum-value.js:51:23
 
-Cannot assign `x` to `s` because `EnumValue` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot assign `x` to `s` because `EnumValue<string>` [1] is incompatible with `string` [2]. [incompatible-type]
 
 You can explicitly cast your enum value to its representation type using `<expr>.valueOf()`.
 
@@ -208,7 +208,7 @@ References:
 
 Error ------------------------------------------------------------------------------------- abstract-enum-value.js:79:21
 
-Cannot assign `x` to `c` because `EnumValue` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot assign `x` to `c` because `EnumValue<string>` [1] is incompatible with `string` [2]. [incompatible-type]
 
 You can explicitly cast your enum value to its representation type using `<expr>.valueOf()`.
 

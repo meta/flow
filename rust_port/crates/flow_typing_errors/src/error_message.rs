@@ -79,7 +79,6 @@ use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::fold_virtual_use_op;
-use flow_typing_type::type_::type_or_type_desc;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 pub use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT as TypeOrTypeDesc;
 use flow_typing_type::type_::union_rep::OptimizedError;
@@ -256,8 +255,8 @@ pub struct EInvariantSubtypingWithUseOpData<L: Dupe + PartialOrd + Ord + Partial
     pub use_op: VirtualUseOp<L>,
     pub lower_loc: L,
     pub upper_loc: L,
-    pub lower_desc: TypeOrTypeDesc<L>,
-    pub upper_desc: TypeOrTypeDesc<L>,
+    pub lower_desc: TypeOrTypeDesc,
+    pub upper_desc: TypeOrTypeDesc,
     pub explanation: Option<ExplanationWithLazyParts<L>>,
 }
 
@@ -891,7 +890,7 @@ pub struct MatchNonExplicitEnumCheckData<L: Dupe + PartialOrd + Ord + PartialEq 
 pub struct MatchInvalidIdentOrMemberPatternData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub type_loc: L,
-    pub type_desc: TypeOrTypeDesc<L>,
+    pub type_desc: TypeOrTypeDesc,
 }
 
 impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> PartialEq
@@ -1082,7 +1081,7 @@ pub struct EAnnotationInferenceData<L: Dupe + PartialOrd + Ord + PartialEq + Eq>
     pub operation: AnnotationInferenceOperation,
     pub operation_loc: L,
     pub target_loc: L,
-    pub target_desc: ErrorTypeDesc<L>,
+    pub target_desc: ErrorTypeDesc,
 }
 
 // The normalized target type is presentation-only, so it does not affect error identity.
@@ -1127,7 +1126,7 @@ pub struct EIncompatibleTypeData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub lower_kind: Option<LowerKind>,
     pub lower_loc: L,
     pub lower_def_loc: L,
-    pub lower_desc: TypeOrTypeDesc<L>,
+    pub lower_desc: TypeOrTypeDesc,
     pub upper: IncompatibleUpperData<L>,
     pub use_op: Option<VirtualUseOp<L>>,
 }
@@ -1395,7 +1394,7 @@ pub struct EIndexerCheckFailedData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> 
     pub lower: ErrorTypeReferenceWithLocData<L>,
     pub upper: ErrorTypeReferenceWithLocData<L>,
     pub indexer_loc: L,
-    pub indexer_desc: TypeOrTypeDesc<L>,
+    pub indexer_desc: TypeOrTypeDesc,
     pub use_op: VirtualUseOp<L>,
 }
 
@@ -1909,7 +1908,7 @@ pub enum CallTypeArityCallee<T> {
 )]
 pub struct EUnsupportedExactData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub value_loc: L,
-    pub value_desc: TypeOrTypeDesc<L>,
+    pub value_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -1927,7 +1926,7 @@ pub struct EInvalidExactObjectIntersectionData<L: Dupe + PartialOrd + Ord + Part
     pub loc: L,
     pub prop: Name,
     pub exact_object_loc: L,
-    pub exact_object_desc: TypeOrTypeDesc<L>,
+    pub exact_object_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -2376,8 +2375,8 @@ pub struct EIncompatibleTypesWithUseOpData<L: Dupe + PartialOrd + Ord + PartialE
     pub lower_def_loc: L,
     pub upper_loc: L,
     pub upper_def_loc: L,
-    pub lower_desc: TypeOrTypeDesc<L>,
-    pub upper_desc: TypeOrTypeDesc<L>,
+    pub lower_desc: TypeOrTypeDesc,
+    pub upper_desc: TypeOrTypeDesc,
     pub explanation: Option<Explanation<L>>,
     pub example: Option<Box<ErrorMessage<L>>>,
     pub branches: Vec<ErrorMessage<L>>,
@@ -2608,7 +2607,7 @@ pub struct ECannotSpreadIndexerOnRightData<L: Dupe + PartialOrd + Ord + PartialE
     pub spread_loc: L,
     pub object: ErrorTypeReferenceWithLocData<L>,
     pub key_loc: L,
-    pub key_desc: TypeOrTypeDesc<L>,
+    pub key_desc: TypeOrTypeDesc,
     pub use_op: VirtualUseOp<L>,
 }
 
@@ -2676,9 +2675,9 @@ pub struct EUnableToSpreadData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EInexactMayOverwriteIndexerData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub spread_loc: L,
     pub key_loc: L,
-    pub key_desc: TypeOrTypeDesc<L>,
+    pub key_desc: TypeOrTypeDesc,
     pub value_loc: L,
-    pub value_desc: TypeOrTypeDesc<L>,
+    pub value_desc: TypeOrTypeDesc,
     pub object2: ErrorTypeReferenceWithLocData<L>,
     pub use_op: VirtualUseOp<L>,
 }
@@ -3131,7 +3130,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for EArithmeticOperandData
 pub struct EForInRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub rhs_loc: L,
-    pub rhs_desc: TypeOrTypeDesc<L>,
+    pub rhs_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3148,7 +3147,7 @@ pub struct EForInRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EInstanceofRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub rhs_loc: L,
-    pub rhs_desc: TypeOrTypeDesc<L>,
+    pub rhs_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3165,7 +3164,7 @@ pub struct EInstanceofRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EBinaryInLHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub lhs_loc: L,
-    pub lhs_desc: TypeOrTypeDesc<L>,
+    pub lhs_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3182,7 +3181,7 @@ pub struct EBinaryInLHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EBinaryInRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub rhs_loc: L,
-    pub rhs_desc: TypeOrTypeDesc<L>,
+    pub rhs_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3199,7 +3198,7 @@ pub struct EBinaryInRHSData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EInvalidConstructorData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub value_loc: L,
-    pub value_desc: TypeOrTypeDesc<L>,
+    pub value_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3216,7 +3215,7 @@ pub struct EInvalidConstructorData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> 
 pub struct EInvalidPrototypeData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub prototype_loc: L,
-    pub prototype_desc: TypeOrTypeDesc<L>,
+    pub prototype_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -3284,7 +3283,7 @@ pub struct EReactIntrinsicOverlapData<L: Dupe + PartialOrd + Ord + PartialEq + E
 pub struct ErrorTypeReferenceData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub reference_loc: L,
-    pub type_desc: TypeOrTypeDesc<L>,
+    pub type_desc: TypeOrTypeDesc,
 }
 
 /// A type-backed error reference whose explicit locations determine error identity.
@@ -3293,11 +3292,11 @@ pub struct ErrorTypeReferenceWithLocData<L: Dupe> {
     pub loc: L,
     pub definition_loc: L,
     pub reference_loc: L,
-    pub type_desc: TypeOrTypeDesc<L>,
+    pub type_desc: TypeOrTypeDesc,
 }
 
 impl<L: Dupe> ErrorTypeReferenceWithLocData<L> {
-    pub fn new(reason: VirtualReason<L>, reference_loc: L, type_desc: TypeOrTypeDesc<L>) -> Self {
+    pub fn new(reason: VirtualReason<L>, reference_loc: L, type_desc: TypeOrTypeDesc) -> Self {
         Self {
             loc: reason.loc().dupe(),
             definition_loc: reason.def_loc().dupe(),
@@ -3420,7 +3419,7 @@ pub struct EUnionOptimizationData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 pub struct EUnionOptimizationOnNonUnionData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
     pub arg_loc: L,
-    pub arg_desc: TypeOrTypeDesc<L>,
+    pub arg_desc: TypeOrTypeDesc,
 }
 
 #[derive(
@@ -4434,8 +4433,8 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableArray {
             lower_array_loc: f(&lower_array_loc),
             upper_array_loc: f(&upper_array_loc),
-            lower_array_desc: type_or_type_desc::map_loc(f, lower_array_desc),
-            upper_array_desc: type_or_type_desc::map_loc(f, upper_array_desc),
+            lower_array_desc,
+            upper_array_desc,
             upper_array_reference_loc: f(&upper_array_reference_loc),
         },
         ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
@@ -4448,8 +4447,8 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperty {
             lower_obj_loc: f(&lower_obj_loc),
             upper_obj_loc: f(&upper_obj_loc),
-            lower_obj_desc: type_or_type_desc::map_loc(f, lower_obj_desc),
-            upper_obj_desc: type_or_type_desc::map_loc(f, upper_obj_desc),
+            lower_obj_desc,
+            upper_obj_desc,
             upper_object_loc: f(&upper_object_loc),
             property_name,
         },
@@ -4463,8 +4462,8 @@ fn map_loc_of_lazy_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
         } => ExplanationWithLazyParts::LazyExplanationInvariantSubtypingDueToMutableProperties {
             lower_obj_loc: f(&lower_obj_loc),
             upper_obj_loc: f(&upper_obj_loc),
-            lower_obj_desc: type_or_type_desc::map_loc(f, lower_obj_desc),
-            upper_obj_desc: type_or_type_desc::map_loc(f, upper_obj_desc),
+            lower_obj_desc,
+            upper_obj_desc,
             upper_object_loc: f(&upper_object_loc),
             properties,
         },
@@ -4525,8 +4524,8 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                 ExplanationInvariantSubtypingDueToMutableArrayData {
                     lower_array_loc: f(&lower_array_loc),
                     upper_array_loc: f(&upper_array_loc),
-                    lower_array_desc: lower_array_desc.map_locs(f),
-                    upper_array_desc: upper_array_desc.map_locs(f),
+                    lower_array_desc,
+                    upper_array_desc,
                     upper_array_reference_loc: f(&upper_array_reference_loc),
                 },
             ))
@@ -4544,8 +4543,8 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                 ExplanationInvariantSubtypingDueToMutablePropertyData {
                     lower_obj_loc: f(&lower_obj_loc),
                     upper_obj_loc: f(&upper_obj_loc),
-                    lower_obj_desc: lower_obj_desc.map_locs(f),
-                    upper_obj_desc: upper_obj_desc.map_locs(f),
+                    lower_obj_desc,
+                    upper_obj_desc,
                     upper_object_loc: f(&upper_object_loc),
                     property_name,
                 },
@@ -4564,8 +4563,8 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                 ExplanationInvariantSubtypingDueToMutablePropertiesData {
                     lower_obj_loc: f(&lower_obj_loc),
                     upper_obj_loc: f(&upper_obj_loc),
-                    lower_obj_desc: lower_obj_desc.map_locs(f),
-                    upper_obj_desc: upper_obj_desc.map_locs(f),
+                    lower_obj_desc,
+                    upper_obj_desc,
                     upper_object_loc: f(&upper_object_loc),
                     properties,
                 },
@@ -4589,8 +4588,8 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                     props_plural,
                     lower_obj_loc: f(&lower_obj_loc),
                     upper_obj_loc: f(&upper_obj_loc),
-                    lower_obj_desc: lower_obj_desc.map_locs(f),
-                    upper_obj_desc: upper_obj_desc.map_locs(f),
+                    lower_obj_desc,
+                    upper_obj_desc,
                     upper_object_loc: f(&upper_object_loc),
                 },
             ))
@@ -4626,7 +4625,7 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
             },
             guard_type: MessageTypeReferenceData {
                 loc: f(&guard_type.loc),
-                desc: guard_type.desc.map_locs(f),
+                desc: guard_type.desc,
             },
             is_return_false_statement,
         },
@@ -4638,7 +4637,7 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
                 },
                 guard_type: MessageTypeReferenceData {
                     loc: f(&guard_type.loc),
-                    desc: guard_type.desc.map_locs(f),
+                    desc: guard_type.desc,
                 },
             }
         }
@@ -4654,9 +4653,9 @@ fn map_loc_of_explanation<L: Dupe, M: Dupe, F: Fn(&L) -> M>(
             Explanation::ExplanationAdditionalUnionMembers(Box::new(
                 ExplanationAdditionalUnionMembersData {
                     left_loc: f(&left_loc),
-                    left_desc: type_or_type_desc::map_loc(f, left_desc),
+                    left_desc,
                     right_loc: f(&right_loc),
-                    right_desc: type_or_type_desc::map_loc(f, right_desc),
+                    right_desc,
                     members,
                     extra_number,
                 },
@@ -4696,7 +4695,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorTypeReferenceData {
                 loc: f(r.loc),
                 reference_loc: f(r.reference_loc),
-                type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), r.type_desc),
+                type_desc: r.type_desc,
             }
         };
         let map_error_type_ref_with_reason =
@@ -4705,7 +4704,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     loc: f(r.loc),
                     definition_loc: f(r.definition_loc),
                     reference_loc: f(r.reference_loc),
-                    type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), r.type_desc),
+                    type_desc: r.type_desc,
                 }
             };
         let map_warning = |warning: ConstantConditionWarning<L>| match warning {
@@ -4774,7 +4773,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower_kind,
                 lower_loc: f(lower_loc),
                 lower_def_loc: f(lower_def_loc),
-                lower_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_desc),
+                lower_desc,
                 upper: IncompatibleUpperData {
                     loc: f(upper_loc),
                     kind: map_upper_kind(upper_kind),
@@ -4962,7 +4961,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower: map_error_type_ref_with_reason(lower),
                 upper: map_error_type_ref_with_reason(upper),
                 indexer_loc: f(indexer_loc),
-                indexer_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), indexer_desc),
+                indexer_desc,
                 use_op: map_use_op(use_op),
             })),
 
@@ -5274,7 +5273,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInvalidConstructor(Box::new(EInvalidConstructorData {
                 loc: f(loc),
                 value_loc: f(value_loc),
-                value_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), value_desc),
+                value_desc,
             })),
 
             EInvalidObjectKit(
@@ -5310,8 +5309,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 lower_def_loc: f(lower_def_loc),
                 upper_loc: f(upper_loc),
                 upper_def_loc: f(upper_def_loc),
-                lower_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_desc),
-                upper_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_desc),
+                lower_desc,
+                upper_desc,
                 explanation: explanation.map(|e| map_loc_of_explanation(&|l: &L| f(l.dupe()), e)),
                 example: example.map(|example| Box::new(map_branch(*example))),
                 branches: branches.into_iter().map(map_branch).collect(),
@@ -5331,9 +5330,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 sub_component,
                 use_op: map_use_op(use_op),
                 lower_loc: f(lower_loc),
-                lower_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_desc),
+                lower_desc,
                 upper_loc: f(upper_loc),
-                upper_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_desc),
+                upper_desc,
                 explanation: explanation
                     .map(|e| map_loc_of_lazy_explanation(&|l: &L| f(l.dupe()), e)),
             })),
@@ -5477,7 +5476,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }),
             ) => EUnsupportedExact(Box::new(EUnsupportedExactData {
                 value_loc: f(value_loc),
-                value_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), value_desc),
+                value_desc,
             })),
 
             EInvalidExactObjectIntersection(
@@ -5491,10 +5490,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 loc: f(loc),
                 prop,
                 exact_object_loc: f(exact_object_loc),
-                exact_object_desc: type_or_type_desc::map_loc(
-                    |l: &L| f(l.dupe()),
-                    exact_object_desc,
-                ),
+                exact_object_desc,
             })),
 
             EUnexpectedThisType(loc) => EUnexpectedThisType(f(loc)),
@@ -5993,8 +5989,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         lower_def_loc: f(lower_def_loc),
                         upper_loc: f(upper_loc),
                         upper_def_loc: f(upper_def_loc),
-                        lower_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lower_desc),
-                        upper_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), upper_desc),
+                        lower_desc,
+                        upper_desc,
                         explanation: explanation
                             .map(|e| map_loc_of_explanation(&|l: &L| f(l.dupe()), e)),
                         example: example.map(|example| Box::new(map_branch(*example))),
@@ -6185,7 +6181,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EBinaryInLHS(Box::new(EBinaryInLHSData {
                 loc: f(loc),
                 lhs_loc: f(lhs_loc),
-                lhs_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), lhs_desc),
+                lhs_desc,
             })),
             EBinaryInRHS(
                 deref!(EBinaryInRHSData {
@@ -6196,7 +6192,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EBinaryInRHS(Box::new(EBinaryInRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), rhs_desc),
+                rhs_desc,
             })),
             EArithmeticOperand(deref!(EArithmeticOperandData { loc, operand })) => {
                 EArithmeticOperand(Box::new(EArithmeticOperandData {
@@ -6213,7 +6209,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EForInRHS(Box::new(EForInRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), rhs_desc),
+                rhs_desc,
             })),
             EInstanceofRHS(
                 deref!(EInstanceofRHSData {
@@ -6224,7 +6220,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInstanceofRHS(Box::new(EInstanceofRHSData {
                 loc: f(loc),
                 rhs_loc: f(rhs_loc),
-                rhs_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), rhs_desc),
+                rhs_desc,
             })),
 
             EObjectComputedPropertyAccess(
@@ -6341,7 +6337,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInvalidPrototype(Box::new(EInvalidPrototypeData {
                 loc: f(loc),
                 prototype_loc: f(prototype_loc),
-                prototype_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), prototype_desc),
+                prototype_desc,
             })),
             EUnnecessaryOptionalChain(deref!((loc, lhs_expression))) => {
                 EUnnecessaryOptionalChain(Box::new((
@@ -6417,7 +6413,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 spread_loc: f(spread_loc),
                 object: map_error_type_ref_with_reason(object),
                 key_loc: f(key_loc),
-                key_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), key_desc),
+                key_desc,
                 use_op: map_use_op(use_op),
             })),
 
@@ -6452,9 +6448,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EInexactMayOverwriteIndexer(Box::new(EInexactMayOverwriteIndexerData {
                 spread_loc: f(spread_loc),
                 key_loc: f(key_loc),
-                key_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), key_desc),
+                key_desc,
                 value_loc: f(value_loc),
-                value_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), value_desc),
+                value_desc,
                 object2: map_error_type_ref_with_reason(object2),
                 use_op: map_use_op(use_op),
             })),
@@ -6659,7 +6655,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 operation,
                 operation_loc: f(operation_loc),
                 target_loc: f(target_loc),
-                target_desc: target_desc.map_locs(|l: &L| f(l.dupe())),
+                target_desc,
             })),
 
             ETrivialRecursiveDefinition(loc) => ETrivialRecursiveDefinition(f(loc)),
@@ -6955,7 +6951,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         desc,
                     } => OptimizedError::ContainsUnresolved {
                         loc: f(member_loc),
-                        desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), desc),
+                        desc,
                     },
                     OptimizedError::NoCandidateMembers => OptimizedError::NoCandidateMembers,
                     OptimizedError::NoCommonKeys => OptimizedError::NoCommonKeys,
@@ -6972,7 +6968,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => EUnionOptimizationOnNonUnion(Box::new(EUnionOptimizationOnNonUnionData {
                 loc: f(loc),
                 arg_loc: f(arg_loc),
-                arg_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), arg_desc),
+                arg_desc,
             })),
 
             ECannotCallReactComponent { component } => ECannotCallReactComponent {
@@ -7088,7 +7084,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         MatchInvalidIdentOrMemberPatternData {
                             loc: f(loc),
                             type_loc: f(type_loc),
-                            type_desc: type_or_type_desc::map_loc(|l: &L| f(l.dupe()), type_desc),
+                            type_desc,
                         },
                     )),
                     MatchInvalidBindingKind { loc, kind } => {
@@ -7259,7 +7255,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
     }
 
     pub fn convert_type_to_type_desc(
-        f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+        f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
         msg: ErrorMessage<L>,
     ) -> ErrorMessage<L>
     where
@@ -7267,7 +7263,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
     {
         use self::ErrorMessage::*;
         fn map_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
             use_op: VirtualUseOp<L>,
         ) -> VirtualUseOp<L> {
             match use_op.deref() {
@@ -7791,7 +7787,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
         }
         fn map_explanation<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
             explanation: Option<ExplanationWithLazyParts<L>>,
         ) -> Option<ExplanationWithLazyParts<L>> {
             explanation.map(|e| match e {
@@ -7841,7 +7837,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 })
         }
         fn map_eager_explanation<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
             explanation: Option<Explanation<L>>,
         ) -> Option<Explanation<L>> {
             explanation.map(|e| match e {
@@ -7868,7 +7864,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })
         }
         fn map_error_type_ref<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
             r: ErrorTypeReferenceData<L>,
         ) -> ErrorTypeReferenceData<L> {
             ErrorTypeReferenceData {
@@ -7878,7 +7874,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
         }
         fn map_error_type_ref_with_reason<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
-            f: &mut dyn FnMut(TypeOrTypeDesc<L>) -> TypeOrTypeDesc<L>,
+            f: &mut dyn FnMut(TypeOrTypeDesc) -> TypeOrTypeDesc,
             r: ErrorTypeReferenceWithLocData<L>,
         ) -> ErrorTypeReferenceWithLocData<L> {
             ErrorTypeReferenceWithLocData {
@@ -10252,7 +10248,7 @@ pub struct IncompatibleTypeUseData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> 
     pub upper_kind: UpperKind<L>,
     pub lower_loc: L,
     pub lower_kind: Option<LowerKind>,
-    pub lower_desc: ErrorTypeDesc<L>,
+    pub lower_desc: ErrorTypeDesc,
     pub use_op: VirtualUseOp<L>,
 }
 
@@ -10288,8 +10284,8 @@ pub struct IncompatibleInvariantSubtypingData<L: Dupe + PartialOrd + Ord + Parti
     pub sub_component: Option<SubComponentOfInvariantSubtypingError>,
     pub lower_loc: L,
     pub upper_loc: L,
-    pub lower_desc: ErrorTypeDesc<L>,
-    pub upper_desc: ErrorTypeDesc<L>,
+    pub lower_desc: ErrorTypeDesc,
+    pub upper_desc: ErrorTypeDesc,
     pub use_op: VirtualUseOp<L>,
     pub explanation: Option<Explanation<L>>,
 }
@@ -10383,8 +10379,8 @@ pub struct IncompatibleTypesWithExampleData<L: Dupe + PartialOrd + Ord + Partial
     pub loc: L,
     pub lower_loc: L,
     pub upper_loc: L,
-    pub lower_desc: ErrorTypeDesc<L>,
-    pub upper_desc: ErrorTypeDesc<L>,
+    pub lower_desc: ErrorTypeDesc,
+    pub upper_desc: ErrorTypeDesc,
     pub use_op: VirtualUseOp<L>,
     pub explanation: Option<Explanation<L>>,
     pub example: Box<ErrorMessage<L>>,
@@ -10426,7 +10422,7 @@ pub enum FriendlyMessageRecipe<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     PropPolarityMismatch(Box<PropPolarityMismatchData<L>>),
 }
 
-pub(crate) fn expect_type_desc<L: Dupe>(type_or_desc: TypeOrTypeDesc<L>) -> ErrorTypeDesc<L> {
+pub(crate) fn expect_type_desc(type_or_desc: TypeOrTypeDesc) -> ErrorTypeDesc {
     match type_or_desc {
         TypeOrTypeDesc::Type(_) => {
             panic!("At this point, we should no longer have TypeOrTypeDesc::Type")

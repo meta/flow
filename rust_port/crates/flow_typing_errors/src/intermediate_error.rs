@@ -315,7 +315,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
         Other,
     }
 
-    fn type_category<L: Dupe>(type_or_desc: &TypeOrTypeDescT<L>) -> TypeCategory {
+    fn type_category(type_or_desc: &TypeOrTypeDescT) -> TypeCategory {
         match type_or_desc {
             TypeOrTypeDescT::Type(t) => match &**t {
                 TypeInner::DefT(_, def_t) => match &**def_t {
@@ -365,7 +365,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
             TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::UniqueSymbol) => TypeCategory::Scalar,
             TypeOrTypeDescT::TypeDesc(
                 ErrorTypeDesc::Normalized(Elt::Decl(_))
-                | ErrorTypeDesc::ReasonDesc(_)
+                | ErrorTypeDesc::Code(_)
                 | ErrorTypeDesc::ObjectLiteral
                 | ErrorTypeDesc::ArrayLiteral
                 | ErrorTypeDesc::TupleUnknownElementFromInexact
@@ -866,7 +866,7 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
 }
 
 /// A use-op type that missed post-inference normalization has nothing to print.
-fn printed_type_desc<L: Dupe>(type_desc: &TypeOrTypeDescT<L>) -> ErrorTypeDesc<L> {
+fn printed_type_desc(type_desc: &TypeOrTypeDescT) -> ErrorTypeDesc {
     match type_desc {
         TypeOrTypeDescT::Type(_) => ErrorTypeDesc::Unknown,
         TypeOrTypeDescT::TypeDesc(desc) => desc.clone(),
@@ -919,7 +919,7 @@ fn value_desc_of_reference<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
 /// References a printed type at the location `reason` would be referenced at.
 fn printed_type_reference<L: Dupe>(
     reason: &VirtualReason<L>,
-    type_desc: &TypeOrTypeDescT<L>,
+    type_desc: &TypeOrTypeDescT,
 ) -> MessageTypeReferenceData<L> {
     MessageTypeReferenceData {
         loc: reason.annot_loc().unwrap_or(reason.def_loc()).dupe(),
@@ -928,15 +928,13 @@ fn printed_type_reference<L: Dupe>(
 }
 
 /// What a render type renders, so that "X does not render Y" doesn't read "renders Y".
-fn rendered_type_desc<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
-    desc: &ErrorTypeDesc<L>,
-) -> ErrorTypeDesc<L> {
+fn rendered_type_desc(desc: &ErrorTypeDesc) -> ErrorTypeDesc {
     match desc {
         ErrorTypeDesc::Normalized(Elt::Type(ty)) => match ty.as_ref() {
             Ty::Renders(inner, _) => ErrorTypeDesc::Normalized(Elt::Type(inner.dupe())),
             _ => desc.clone(),
         },
-        ErrorTypeDesc::ReasonDesc(_)
+        ErrorTypeDesc::Code(_)
         | ErrorTypeDesc::ObjectLiteral
         | ErrorTypeDesc::ArrayLiteral
         | ErrorTypeDesc::Uninitialized
@@ -3557,8 +3555,8 @@ where
          sub_component: Option<SubComponentOfInvariantSubtypingError>,
          lower_loc: L,
          upper_loc: L,
-         lower_desc: ErrorTypeDesc<L>,
-         upper_desc: ErrorTypeDesc<L>,
+         lower_desc: ErrorTypeDesc,
+         upper_desc: ErrorTypeDesc,
          use_op: VirtualUseOp<L>|
          -> IntermediateError<L> {
             mk_use_op_error(
@@ -3724,7 +3722,7 @@ where
                                      use_kind: super::error_message::UpperKind<L>,
                                      lower_loc: L,
                                      lower_kind: Option<super::error_message::LowerKind>,
-                                     lower_desc: ErrorTypeDesc<L>,
+                                     lower_desc: ErrorTypeDesc,
                                      use_op: VirtualUseOp<L>|
      -> IntermediateError<L> {
         use super::error_message::LowerKind;
@@ -4356,9 +4354,7 @@ where
         }
     }
 
-    let ref_of_type_desc = |loc: &L,
-                            type_desc: &ErrorTypeDesc<L>|
-     -> friendly::MessageFeature<Loc> {
+    let ref_of_type_desc = |loc: &L, type_desc: &ErrorTypeDesc| -> friendly::MessageFeature<Loc> {
         match type_desc {
             ErrorTypeDesc::Normalized(Elt::Decl(decl)) => {
                 friendly::hardcoded_string_desc_ref(&decl_description(decl), loc_of_aloc(loc))
@@ -4377,10 +4373,14 @@ where
                 let desc = flow_common::string_utils::code_span(&ty_str);
                 friendly::hardcoded_string_desc_ref(&desc, loc_of_aloc(loc))
             }
-            ErrorTypeDesc::ReasonDesc(desc) => {
-                use flow_common::reason::mk_reason;
-                let reason = mk_reason(desc.clone(), loc.dupe());
-                friendly::ref_map(&loc_of_aloc, &reason)
+            ErrorTypeDesc::Code(s) => {
+                let loc = loc_of_aloc(loc);
+                let inlines = vec![friendly::MessageInline::Code(s.to_string())];
+                if loc == LOC_NONE {
+                    friendly::MessageFeature::Inline(inlines)
+                } else {
+                    friendly::MessageFeature::Reference(inlines, loc)
+                }
             }
             ErrorTypeDesc::ObjectLiteral => {
                 friendly::hardcoded_string_desc_ref("object literal", loc_of_aloc(loc))
@@ -4437,7 +4437,7 @@ where
 
     let ref_of_type = |type_: &MessageTypeReferenceData<L>| match &type_.desc {
         ErrorTypeDesc::Unknown
-        | ErrorTypeDesc::ReasonDesc(_)
+        | ErrorTypeDesc::Code(_)
         | ErrorTypeDesc::ObjectLiteral
         | ErrorTypeDesc::ArrayLiteral
         | ErrorTypeDesc::Uninitialized
@@ -4456,7 +4456,7 @@ where
         desc => ref_of_type_desc(&type_.loc, desc),
     };
 
-    let desc_of_type_desc = |type_desc: &ErrorTypeDesc<L>| match type_desc {
+    let desc_of_type_desc = |type_desc: &ErrorTypeDesc| match type_desc {
         ErrorTypeDesc::Normalized(Elt::Decl(decl)) => friendly::MessageFeature::Inline(
             friendly::message_inlines_of_string(&decl_description(decl)),
         ),
@@ -4468,9 +4468,7 @@ where
             );
             code(&ty_str)
         }
-        ErrorTypeDesc::ReasonDesc(desc) => {
-            friendly::desc_of_reason_desc(Some(&desc.map_locs(&loc_of_aloc)))
-        }
+        ErrorTypeDesc::Code(s) => code(s),
         ErrorTypeDesc::ObjectLiteral => {
             friendly::MessageFeature::Inline(friendly::message_inlines_of_string("object literal"))
         }

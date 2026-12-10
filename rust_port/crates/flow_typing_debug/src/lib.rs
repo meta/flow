@@ -341,13 +341,13 @@ fn dump_enum_reference(enum_: &EnumReferenceData<ALoc>) -> String {
     }
 }
 
-fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT<ALoc>) -> String {
+fn dump_loc_type_desc(cx: &Context, loc: &ALoc, type_desc: &TypeOrTypeDescT) -> String {
     match type_desc {
         TypeOrTypeDescT::Type(t) => {
             dump_reason(cx, &Reason::new(reason_of_t(t).desc.clone(), loc.clone()))
         }
-        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc)) => {
-            format!("{} {desc:?}", string_of_aloc(None, loc))
+        TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Code(code)) => {
+            format!("{} Code({code:?})", string_of_aloc(None, loc))
         }
         TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ObjectLiteral) => {
             format!("{} ObjectLiteral", string_of_aloc(None, loc))
@@ -404,7 +404,7 @@ fn dump_named_type_desc(
     cx: &Context,
     loc: &ALoc,
     name: Option<&str>,
-    type_desc: &TypeOrTypeDescT<ALoc>,
+    type_desc: &TypeOrTypeDescT,
 ) -> String {
     match name {
         Some(name) => format!("{} RIdentifier({name:?})", string_of_aloc(None, loc)),
@@ -416,7 +416,7 @@ fn dump_value_as_type_reference(
     cx: &Context,
     loc: &ALoc,
     reference: Option<&ValueAsTypeReference>,
-    type_desc: &TypeOrTypeDescT<ALoc>,
+    type_desc: &TypeOrTypeDescT,
 ) -> String {
     match reference {
         Some(ValueAsTypeReference::Name(name)) => {
@@ -2545,7 +2545,7 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::ENonStrictEqualityComparison(
             deref!(ENonStrictEqualityComparisonData { lower, upper }),
         ) => {
-            let dump_type = |type_desc: &TypeOrTypeDescT<ALoc>| match type_desc {
+            let dump_type = |type_desc: &TypeOrTypeDescT| match type_desc {
                 TypeOrTypeDescT::Type(t) => dump_t(None, cx, t),
                 TypeOrTypeDescT::TypeDesc(desc) => format!("{desc:?}"),
             };
@@ -3336,7 +3336,7 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 ..
             }),
         ) => {
-            let dump_type_or_desc = |type_or_desc: &TypeOrTypeDescT<ALoc>| match type_or_desc {
+            let dump_type_or_desc = |type_or_desc: &TypeOrTypeDescT| match type_or_desc {
                 TypeOrTypeDescT::Type(t) => dump_t(None, cx, t),
                 TypeOrTypeDescT::TypeDesc(desc) => format!("{desc:?}"),
             };

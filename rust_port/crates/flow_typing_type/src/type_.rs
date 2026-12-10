@@ -973,7 +973,7 @@ pub struct ClassImplementsCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord>
     pub def: VirtualReason<L>,
     pub name: VirtualReason<L>,
     pub implements_loc: L,
-    pub implements: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub implements: type_or_type_desc::TypeOrTypeDescT,
 }
 
 /// Compared without `def_t`: the type is what the error prints, and must not tell apart errors or
@@ -983,7 +983,7 @@ pub struct FunMissingArgData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub n: i32,
     pub op: VirtualReason<L>,
     pub def: VirtualReason<L>,
-    pub def_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub def_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for FunMissingArgData<L> {
@@ -1024,7 +1024,7 @@ pub struct FunImplicitReturnData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub fn_loc: L,
     pub fn_kind: flow_common::error_ref::ExpressionFunctionKind,
     pub upper: VirtualReason<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
     pub type_guard: bool,
 }
 
@@ -1203,7 +1203,7 @@ pub struct StandaloneCallThisData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub op: VirtualReason<L>,
     pub fn_: ValueReference<L>,
     pub receiver_loc: L,
-    pub receiver: Box<type_or_type_desc::TypeOrTypeDescT<L>>,
+    pub receiver: Box<type_or_type_desc::TypeOrTypeDescT>,
 }
 
 #[derive(
@@ -1325,12 +1325,12 @@ pub struct SwitchRefinementCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord
 )]
 pub enum AssignVarTarget<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Variable(VirtualReason<L>),
-    Annotation(type_or_type_desc::TypeOrTypeDescT<L>),
+    Annotation(type_or_type_desc::TypeOrTypeDescT),
     /// The annotation of a destructuring declaration, printed as its type. The pattern has no
     /// binding of its own; its reason is the reason of the operation.
     Pattern {
         reason: VirtualReason<L>,
-        annot: type_or_type_desc::TypeOrTypeDescT<L>,
+        annot: type_or_type_desc::TypeOrTypeDescT,
     },
 }
 
@@ -1377,7 +1377,7 @@ pub enum ValueReference<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ValueTypeReferenceData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub loc: L,
-    pub type_desc: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub type_desc: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for ValueTypeReferenceData<L> {
@@ -1419,9 +1419,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for ValueTypeReferenceData
 )]
 pub struct ClassExtendsCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub def_loc: L,
-    pub def: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub def: type_or_type_desc::TypeOrTypeDescT,
     pub extends_loc: L,
-    pub extends: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub extends: type_or_type_desc::TypeOrTypeDescT,
 }
 
 #[derive(
@@ -1437,7 +1437,7 @@ pub struct ClassExtendsCheckData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub struct EvalMappedTypeData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub mapped_type_loc: L,
-    pub mapped_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub mapped_type: type_or_type_desc::TypeOrTypeDescT,
 }
 
 #[derive(
@@ -1453,9 +1453,9 @@ pub struct EvalMappedTypeData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub struct MappedTypeKeyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub source_type_loc: L,
-    pub source_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub source_type: type_or_type_desc::TypeOrTypeDescT,
     pub mapped_type_loc: L,
-    pub mapped_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub mapped_type: type_or_type_desc::TypeOrTypeDescT,
 }
 
 #[derive(
@@ -1471,8 +1471,8 @@ pub struct MappedTypeKeyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd 
 )]
 pub struct IndexedTypeAccessData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub index_loc: L,
-    pub object: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub index: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub object: type_or_type_desc::TypeOrTypeDescT,
+    pub index: type_or_type_desc::TypeOrTypeDescT,
 }
 
 #[derive(
@@ -1488,7 +1488,7 @@ pub struct IndexedTypeAccessData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 )]
 pub struct ComponentRestParamCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub rest_param_loc: L,
-    pub rest_param: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub rest_param: type_or_type_desc::TypeOrTypeDescT,
 }
 
 #[derive(
@@ -1508,7 +1508,7 @@ pub struct PositiveTypeGuardConsistencyData<L: Dupe + PartialEq + Eq + PartialOr
     pub param_loc: L,
     pub param_name: FlowSmolStr,
     pub guard_type_reference_loc: L,
-    pub guard_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub guard_type: type_or_type_desc::TypeOrTypeDescT,
     pub is_return_false_statement: bool,
 }
 
@@ -1546,7 +1546,7 @@ pub struct AssertionFunctionConsistencyData<L: Dupe + PartialEq + Eq + PartialOr
     pub param_loc: L,
     pub param_name: FlowSmolStr,
     pub guard_type_reference_loc: L,
-    pub guard_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub guard_type: type_or_type_desc::TypeOrTypeDescT,
     pub implicit_return: bool,
 }
 
@@ -1564,7 +1564,7 @@ pub struct AssertionFunctionConsistencyData<L: Dupe + PartialEq + Eq + PartialOr
 pub struct TypeGuardIncompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub guard_type_loc: L,
     pub guard_type_reference_loc: L,
-    pub guard_type: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub guard_type: type_or_type_desc::TypeOrTypeDescT,
     pub param_name: FlowSmolStr,
 }
 
@@ -1593,8 +1593,8 @@ pub struct FunParamData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub name: Option<FlowSmolStr>,
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for FunParamData<L> {
@@ -1639,8 +1639,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunParamData<L> {
 pub struct FunReturnData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for FunReturnData<L> {
@@ -1678,8 +1678,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunReturnData<L> {
 pub struct ArrayElementCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for ArrayElementCompatibilityData<L> {
@@ -1717,8 +1717,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for ArrayElementCompatibil
 pub struct IndexerKeyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for IndexerKeyCompatibilityData<L> {
@@ -1764,8 +1764,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for IndexerKeyCompatibilit
 pub struct OpaqueTypeCustomErrorCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
     pub custom_error_loc: L,
     pub name: FlowSmolStr,
 }
@@ -1784,7 +1784,7 @@ pub struct OpaqueTypeCustomErrorCompatibilityData<L: Dupe + PartialEq + Eq + Par
 pub struct UnionRepresentativeData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub loc: L,
     pub reference_loc: L,
-    pub union: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub union: type_or_type_desc::TypeOrTypeDescT,
 }
 
 /// Compared without `lower_t` and `upper_t`: the types are what the error prints, and must not
@@ -1794,8 +1794,8 @@ pub struct PropertyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord
     pub prop: Option<Name>,
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for PropertyCompatibilityData<L> {
@@ -1836,8 +1836,8 @@ pub struct TupleElementCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd +
     pub n: i32,
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
-    pub lower_t: type_or_type_desc::TypeOrTypeDescT<L>,
-    pub upper_t: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub lower_t: type_or_type_desc::TypeOrTypeDescT,
+    pub upper_t: type_or_type_desc::TypeOrTypeDescT,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for TupleElementCompatibilityData<L> {
@@ -1922,7 +1922,7 @@ pub enum MergedDeclarationConflict {
 pub struct MergedDeclarationData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub conflict: MergedDeclarationConflict,
     pub first_decl_loc: L,
-    pub first_decl: type_or_type_desc::TypeOrTypeDescT<L>,
+    pub first_decl: type_or_type_desc::TypeOrTypeDescT,
     pub current_decl: VirtualReason<L>,
 }
 
@@ -2005,7 +2005,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     },
     Cast {
         lower: Box<ExpressionReferenceData<L>>,
-        upper: Box<type_or_type_desc::TypeOrTypeDescT<L>>,
+        upper: Box<type_or_type_desc::TypeOrTypeDescT>,
     },
     ClassExtendsCheck(Box<ClassExtendsCheckData<L>>),
     ClassImplementsCheck(Box<ClassImplementsCheckData<L>>),
@@ -9270,7 +9270,7 @@ pub mod union_rep {
     pub enum OptimizedError<L: Dupe> {
         ContainsUnresolved {
             loc: L,
-            desc: type_or_type_desc::TypeOrTypeDescT<L>,
+            desc: type_or_type_desc::TypeOrTypeDescT,
         },
         NoCandidateMembers,
         NoCommonKeys,
@@ -10980,9 +10980,10 @@ pub mod type_or_type_desc {
         serde::Serialize,
         serde::Deserialize
     )]
-    pub enum ErrorTypeDesc<L: Dupe> {
+    pub enum ErrorTypeDesc {
         Normalized(ALocElt),
-        ReasonDesc(VirtualReasonDesc<L>),
+        /// A source-level code snippet such as `Object.assign`, printed as `` `...` ``.
+        Code(FlowSmolStr),
         /// The type of an object literal expression, printed as "object literal".
         ObjectLiteral,
         /// The type of an array literal expression, printed as "array literal".
@@ -11012,53 +11013,25 @@ pub mod type_or_type_desc {
         Unknown,
     }
 
-    impl<L: Dupe> ErrorTypeDesc<L> {
-        pub fn map_locs<M: Dupe>(self, f: impl Fn(&L) -> M) -> ErrorTypeDesc<M> {
-            match self {
-                Self::Normalized(ty) => ErrorTypeDesc::Normalized(ty),
-                Self::ReasonDesc(desc) => ErrorTypeDesc::ReasonDesc(desc.map_locs(&f)),
-                Self::ObjectLiteral => ErrorTypeDesc::ObjectLiteral,
-                Self::ArrayLiteral => ErrorTypeDesc::ArrayLiteral,
-                Self::Uninitialized => ErrorTypeDesc::Uninitialized,
-                Self::PossiblyUninitialized => ErrorTypeDesc::PossiblyUninitialized,
-                Self::TupleOutOfBoundsAccess(i) => ErrorTypeDesc::TupleOutOfBoundsAccess(i),
-                Self::VoidedNull => ErrorTypeDesc::VoidedNull,
-                Self::NullOrVoid => ErrorTypeDesc::NullOrVoid,
-                Self::TupleUnknownElementFromInexact => {
-                    ErrorTypeDesc::TupleUnknownElementFromInexact
-                }
-                Self::UnknownUnspecifiedProperty => ErrorTypeDesc::UnknownUnspecifiedProperty,
-                Self::RendersNothing => ErrorTypeDesc::RendersNothing,
-                Self::ReactElement(name) => ErrorTypeDesc::ReactElement(name),
-                Self::UniqueSymbol => ErrorTypeDesc::UniqueSymbol,
-                Self::UnknownFunction => ErrorTypeDesc::UnknownFunction,
-                Self::Unknown => ErrorTypeDesc::Unknown,
-            }
-        }
-    }
-
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    pub enum TypeOrTypeDescT<L: Dupe> {
+    pub enum TypeOrTypeDescT {
         Type(Type),
-        TypeDesc(ErrorTypeDesc<L>),
+        TypeDesc(ErrorTypeDesc),
     }
 
-    impl<L> serde::Serialize for TypeOrTypeDescT<L>
-    where
-        L: Dupe + serde::Serialize,
-    {
+    impl serde::Serialize for TypeOrTypeDescT {
         fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
         where
             S: serde::Serializer,
         {
             #[derive(serde::Serialize)]
-            enum TypeOrTypeDescSerde<'a, L: Dupe> {
+            enum TypeOrTypeDescSerde<'a> {
                 Type,
-                TypeDesc(&'a ErrorTypeDesc<L>),
+                TypeDesc(&'a ErrorTypeDesc),
             }
 
             match self {
-                TypeOrTypeDescT::Type(_) => TypeOrTypeDescSerde::<L>::Type.serialize(serializer),
+                TypeOrTypeDescT::Type(_) => TypeOrTypeDescSerde::Type.serialize(serializer),
                 TypeOrTypeDescT::TypeDesc(desc) => {
                     TypeOrTypeDescSerde::TypeDesc(desc).serialize(serializer)
                 }
@@ -11066,18 +11039,15 @@ pub mod type_or_type_desc {
         }
     }
 
-    impl<'de, L> serde::Deserialize<'de> for TypeOrTypeDescT<L>
-    where
-        L: Dupe + serde::Deserialize<'de>,
-    {
+    impl<'de> serde::Deserialize<'de> for TypeOrTypeDescT {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
             D: serde::Deserializer<'de>,
         {
             #[derive(serde::Deserialize)]
-            enum TypeOrTypeDescSerde<L: Dupe> {
+            enum TypeOrTypeDescSerde {
                 Type,
-                TypeDesc(ErrorTypeDesc<L>),
+                TypeDesc(ErrorTypeDesc),
             }
 
             Ok(match TypeOrTypeDescSerde::deserialize(deserializer)? {
@@ -11091,20 +11061,8 @@ pub mod type_or_type_desc {
     // (one thread at a time). The only non-Send/Sync field is Type(Rc<TypeInner>),
     // which is never concurrently accessed. This mirrors OCaml's MultiWorkerLwt
     // which uses multi-process parallelism where marshalling handles isolation.
-    unsafe impl<L: Dupe + Send> Send for TypeOrTypeDescT<L> {}
-    unsafe impl<L: Dupe + Sync> Sync for TypeOrTypeDescT<L> {}
-
-    pub fn map_loc<F, A, B>(f: F, t: TypeOrTypeDescT<A>) -> TypeOrTypeDescT<B>
-    where
-        F: Fn(&A) -> B,
-        A: Dupe,
-        B: Dupe,
-    {
-        match t {
-            TypeOrTypeDescT::Type(ty) => TypeOrTypeDescT::Type(ty),
-            TypeOrTypeDescT::TypeDesc(desc) => TypeOrTypeDescT::TypeDesc(desc.map_locs(f)),
-        }
-    }
+    unsafe impl Send for TypeOrTypeDescT {}
+    unsafe impl Sync for TypeOrTypeDescT {}
 }
 
 pub fn unknown_use() -> UseOp {
@@ -13201,14 +13159,6 @@ pub mod desc_format {
         )
     }
 
-    pub fn name_of_instance_reason(r: &Reason) -> String {
-        match r.desc(true) {
-            Some(VirtualReasonDesc::RType(name)) => name.to_string(),
-            Some(desc) => flow_common::reason::string_of_desc(desc),
-            None => String::new(),
-        }
-    }
-
     // TypeT reasons have desc = type `name`
     pub fn type_reason(name: Name, loc: ALoc) -> Reason {
         flow_common::reason::mk_reason(
@@ -13217,13 +13167,6 @@ pub mod desc_format {
             ),
             loc,
         )
-    }
-
-    pub fn name_of_type_reason(r: &Reason) -> Name {
-        match r.desc(true) {
-            Some(VirtualReasonDesc::RType(name)) => Name::new(name.dupe()),
-            _ => panic!("not a type reason"),
-        }
     }
 }
 

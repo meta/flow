@@ -1578,26 +1578,27 @@ mod type_converter {
                         None,
                     )))))
                 }
-                DefTInner::EnumValueT(enum_info)
-                    if let EnumInfoInner::AbstractEnum { representation_t } =
-                        enum_info.deref().deref() =>
-                {
-                    builtin_application::<I>(
+                DefTInner::EnumValueT(enum_info) => match enum_info.deref().deref() {
+                    EnumInfoInner::AbstractEnum { representation_t } => builtin_application::<I>(
                         env,
                         state,
                         reason,
                         "EnumValue",
                         std::slice::from_ref(representation_t),
-                    )
-                }
-                DefTInner::EnumValueT(_) => {
-                    let symbol = reason_utils::local_type_alias_symbol(env, reason)?;
-                    Ok(Arc::new(ty::Ty::Generic(Box::new((
-                        symbol,
-                        ty::GenKind::EnumKind,
-                        None,
-                    )))))
-                }
+                    ),
+                    EnumInfoInner::ConcreteEnum(concrete) => {
+                        let symbol = symbol_from_loc(
+                            env,
+                            concrete.enum_id.0.dupe(),
+                            concrete.enum_name.dupe(),
+                        )?;
+                        Ok(Arc::new(ty::Ty::Generic(Box::new((
+                            symbol,
+                            ty::GenKind::EnumKind,
+                            None,
+                        )))))
+                    }
+                },
                 DefTInner::TypeT(..) => Err(terr(
                     ErrorKind::UnexpectedTypeCtor(flow_typing_type::type_::string_of_ctor(t)),
                     None,
@@ -3128,12 +3129,18 @@ mod type_converter {
         name: &str,
         args: &[Type],
     ) -> Result<ALocTy, Error> {
-        let builtin = flow_typing_flow_common::flow_js_utils::lookup_builtin_type(
+        match flow_typing_flow_common::flow_js_utils::lookup_builtin_type_result(
             env.cx,
             name,
             reason.dupe(),
-        );
-        type_app::<I>(env, state, false, false, &builtin, Some(args))
+        ) {
+            Ok(builtin) => type_app::<I>(env, state, false, false, &builtin, Some(args)),
+            Err(_) => args
+                .iter()
+                .map(|t| type__::<I>(env, state, None, t))
+                .collect::<Result<Vec<_>, _>>()
+                .map(|targs| generic_talias(builtin_symbol(FlowSmolStr::from(name)), Some(targs))),
+        }
     }
 
     fn nominal_t<'cx, I: NormalizerInput>(

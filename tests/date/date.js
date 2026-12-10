@@ -30,3 +30,5 @@ var n1:number = d - 12; // expect error
 var n2:number = d & 255; // expect error
 var n3:number = d + 12; // expect error
 var b1:boolean = d > d; // ok
+declare const pd: Partial<Date>;
+var b2: boolean = pd > pd; // expect error

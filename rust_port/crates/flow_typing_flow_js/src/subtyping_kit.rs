@@ -148,7 +148,6 @@ use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc;
-use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::void;
@@ -7983,7 +7982,7 @@ pub fn rec_sub_t<'cx>(
                 }, use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, repr_l, repr_u)
         }
-        (DefT(enum_reason, deref!(EnumValueT(ei))), _)
+        (DefT(_, deref!(EnumValueT(ei))), _)
             if let repr = match ei.deref().deref() {
                     EnumInfoInner::ConcreteEnum(c) => &c.representation_t,
                     EnumInfoInner::AbstractEnum { representation_t } => representation_t,
@@ -8036,18 +8035,13 @@ pub fn rec_sub_t<'cx>(
                     ),
                 }
             };
-            let mut error_data = flow_js_utils::incompatible_types_error_data(
+            let error_data = flow_js_utils::incompatible_types_error_data(
                 l,
                 u,
                 use_op,
                 explanation,
                 vec![],
             );
-            if let Some(desc) = enum_reason.desc(false) {
-                error_data.lower_desc = type_or_type_desc::TypeOrTypeDescT::TypeDesc(
-                    ErrorTypeDesc::ReasonDesc(desc.clone()),
-                );
-            }
             flow_js_utils::add_output_with_env(
                 cx,env,
                 ErrorMessage::EEnumError(EnumErrorKind::EnumIncompatible(Box::new(error_data))),

@@ -1418,8 +1418,8 @@ pub fn ast_transforms_of_error(
                         .as_ref()
                         .map(flow_common::reason::string_of_desc)
                         .unwrap_or_default(),
-                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ReasonDesc(desc)) => {
-                        flow_common::reason::string_of_desc::<Loc>(desc)
+                    TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Code(code)) => {
+                        flow_common::string_utils::code_span(code)
                     }
                     TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::ObjectLiteral) => {
                         "object literal".to_string()

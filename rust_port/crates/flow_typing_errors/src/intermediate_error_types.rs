@@ -943,23 +943,23 @@ pub enum ExplanationWithLazyParts<L: Dupe> {
     LazyExplanationInvariantSubtypingDueToMutableArray {
         lower_array_loc: L,
         upper_array_loc: L,
-        lower_array_desc: TypeOrTypeDesc<L>,
-        upper_array_desc: TypeOrTypeDesc<L>,
+        lower_array_desc: TypeOrTypeDesc,
+        upper_array_desc: TypeOrTypeDesc,
         upper_array_reference_loc: L,
     },
     LazyExplanationInvariantSubtypingDueToMutableProperty {
         lower_obj_loc: L,
         upper_obj_loc: L,
-        lower_obj_desc: TypeOrTypeDesc<L>,
-        upper_obj_desc: TypeOrTypeDesc<L>,
+        lower_obj_desc: TypeOrTypeDesc,
+        upper_obj_desc: TypeOrTypeDesc,
         upper_object_loc: L,
         property_name: Option<FlowSmolStr>,
     },
     LazyExplanationInvariantSubtypingDueToMutableProperties {
         lower_obj_loc: L,
         upper_obj_loc: L,
-        lower_obj_desc: TypeOrTypeDesc<L>,
-        upper_obj_desc: TypeOrTypeDesc<L>,
+        lower_obj_desc: TypeOrTypeDesc,
+        upper_obj_desc: TypeOrTypeDesc,
         upper_object_loc: L,
         properties: Vec<Name>,
     },
@@ -1012,8 +1012,8 @@ pub struct ExplanationCustomErrorData<L: Dupe> {
 pub struct ExplanationInvariantSubtypingDueToMutableArrayData<L: Dupe> {
     pub lower_array_loc: L,
     pub upper_array_loc: L,
-    pub lower_array_desc: ErrorTypeDesc<L>,
-    pub upper_array_desc: ErrorTypeDesc<L>,
+    pub lower_array_desc: ErrorTypeDesc,
+    pub upper_array_desc: ErrorTypeDesc,
     pub upper_array_reference_loc: L,
 }
 
@@ -1031,8 +1031,8 @@ pub struct ExplanationInvariantSubtypingDueToMutableArrayData<L: Dupe> {
 pub struct ExplanationInvariantSubtypingDueToMutablePropertyData<L: Dupe> {
     pub lower_obj_loc: L,
     pub upper_obj_loc: L,
-    pub lower_obj_desc: ErrorTypeDesc<L>,
-    pub upper_obj_desc: ErrorTypeDesc<L>,
+    pub lower_obj_desc: ErrorTypeDesc,
+    pub upper_obj_desc: ErrorTypeDesc,
     pub upper_object_loc: L,
     pub property_name: Option<FlowSmolStr>,
 }
@@ -1051,8 +1051,8 @@ pub struct ExplanationInvariantSubtypingDueToMutablePropertyData<L: Dupe> {
 pub struct ExplanationInvariantSubtypingDueToMutablePropertiesData<L: Dupe> {
     pub lower_obj_loc: L,
     pub upper_obj_loc: L,
-    pub lower_obj_desc: ErrorTypeDesc<L>,
-    pub upper_obj_desc: ErrorTypeDesc<L>,
+    pub lower_obj_desc: ErrorTypeDesc,
+    pub upper_obj_desc: ErrorTypeDesc,
     pub upper_object_loc: L,
     pub properties: Vec<Name>,
 }
@@ -1072,8 +1072,8 @@ pub struct ExplanationPropertyMissingDueToNeutralOptionalPropertyData<L: Dupe> {
     pub props_plural: bool,
     pub lower_obj_loc: L,
     pub upper_obj_loc: L,
-    pub lower_obj_desc: ErrorTypeDesc<L>,
-    pub upper_obj_desc: ErrorTypeDesc<L>,
+    pub lower_obj_desc: ErrorTypeDesc,
+    pub upper_obj_desc: ErrorTypeDesc,
     pub upper_object_loc: L,
 }
 
@@ -1090,9 +1090,9 @@ pub struct ExplanationPropertyMissingDueToNeutralOptionalPropertyData<L: Dupe> {
 )]
 pub struct ExplanationAdditionalUnionMembersData<L: Dupe> {
     pub left_loc: L,
-    pub left_desc: TypeOrTypeDesc<L>,
+    pub left_desc: TypeOrTypeDesc,
     pub right_loc: L,
-    pub right_desc: TypeOrTypeDesc<L>,
+    pub right_desc: TypeOrTypeDesc,
     pub members: Vec<FlowSmolStr>,
     pub extra_number: i32,
 }
@@ -1240,7 +1240,7 @@ pub enum Frame<L: Dupe> {
 pub enum AssignTargetDesc<L: Dupe> {
     Variable(Option<VirtualReasonDesc<L>>),
     Expression(ExpressionReferenceKind),
-    Annotation(ErrorTypeDesc<L>),
+    Annotation(ErrorTypeDesc),
 }
 
 #[derive(
@@ -1257,7 +1257,7 @@ pub enum AssignTargetDesc<L: Dupe> {
 pub enum ValueDesc<L: Dupe> {
     Reason(Option<VirtualReasonDesc<L>>),
     Expression(ExpressionReferenceKind),
-    Type(ErrorTypeDesc<L>),
+    Type(ErrorTypeDesc),
 }
 
 #[derive(
@@ -1275,7 +1275,7 @@ pub enum CalleeDesc<L: Dupe> {
     Reason(Option<VirtualReasonDesc<L>>),
     Expression(ExpressionReferenceKind),
     Method(FlowSmolStr),
-    Type(ErrorTypeDesc<L>),
+    Type(ErrorTypeDesc),
 }
 
 #[derive(
@@ -1291,8 +1291,8 @@ pub enum CalleeDesc<L: Dupe> {
 )]
 pub enum RootMessage<L: Dupe> {
     RootCannotAccessIndex {
-        index: ErrorTypeDesc<L>,
-        object_: ErrorTypeDesc<L>,
+        index: ErrorTypeDesc,
+        object_: ErrorTypeDesc,
     },
     RootCannotAddComputedProperty,
     RootCannotAssign {
@@ -1314,7 +1314,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotCallObjectAssign,
     RootCannotCast {
         lower: ExpressionReferenceKind,
-        upper: ErrorTypeDesc<L>,
+        upper: ErrorTypeDesc,
     },
     RootCannotCheckAgainstSwitchDiscriminant(L),
     RootCannotCoerce {
@@ -1342,7 +1342,7 @@ pub enum RootMessage<L: Dupe> {
     RootCannotDefineShadowedProtoProperty,
     RootCannotDelete(ExpressionReferenceKind),
     RootCannotExpectImplicitReturn {
-        upper: ErrorTypeDesc<L>,
+        upper: ErrorTypeDesc,
         fn_kind: flow_common::error_ref::ExpressionFunctionKind,
     },
     RootCannotExtendClass {
@@ -1537,7 +1537,7 @@ pub struct MessageCannotUseTypeForAnnotationInferenceData<L: Dupe> {
     pub operation: AnnotationInferenceOperation,
     pub operation_loc: L,
     pub target_loc: L,
-    pub target_desc: ErrorTypeDesc<L>,
+    pub target_desc: ErrorTypeDesc,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1606,8 +1606,8 @@ pub struct MessageIncompatibleTupleArityData<L: Dupe> {
 pub struct MessageIncompatibleGeneralWithPrintedTypesData<L: Dupe> {
     pub lower_loc: L,
     pub upper_loc: L,
-    pub lower_desc: ErrorTypeDesc<L>,
-    pub upper_desc: ErrorTypeDesc<L>,
+    pub lower_desc: ErrorTypeDesc,
+    pub upper_desc: ErrorTypeDesc,
 }
 
 #[derive(
@@ -1623,7 +1623,7 @@ pub struct MessageIncompatibleGeneralWithPrintedTypesData<L: Dupe> {
 )]
 pub struct MessageTypeReferenceData<L: Dupe> {
     pub loc: L,
-    pub desc: ErrorTypeDesc<L>,
+    pub desc: ErrorTypeDesc,
 }
 
 #[derive(
@@ -1858,8 +1858,8 @@ pub struct MessageIncompatibleDueToInvariantSubtypingData<L: Dupe> {
     pub sub_component: Option<SubComponentOfInvariantSubtypingError>,
     pub lower_loc: L,
     pub upper_loc: L,
-    pub lower_desc: ErrorTypeDesc<L>,
-    pub upper_desc: ErrorTypeDesc<L>,
+    pub lower_desc: ErrorTypeDesc,
+    pub upper_desc: ErrorTypeDesc,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -2100,7 +2100,7 @@ pub enum Message<L: Dupe> {
     MessageCannotAccessEnumMember(Box<MessageCannotAccessEnumMemberData<L>>),
 
     MessageCannotAccessEnumWithComputedProp {
-        description: ErrorTypeDesc<L>,
+        description: ErrorTypeDesc,
         enum_: EnumReferenceData<L>,
     },
 

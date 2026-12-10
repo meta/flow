@@ -218,7 +218,7 @@ pub fn type_to_desc_for_errors<'cx>(
     cx: &mut Context<'cx>,
     genv: &Genv<'_, 'cx>,
     t: &Type,
-) -> ErrorTypeDesc<ALoc> {
+) -> ErrorTypeDesc {
     match t.deref() {
         TypeInner::DefT(_, def_t)
             if let DefTInner::ObjT(o) = def_t.deref()
