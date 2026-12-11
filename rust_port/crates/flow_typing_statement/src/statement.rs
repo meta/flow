@@ -12757,6 +12757,171 @@ fn assign_member<'a>(
     })
 }
 
+/// Handle CommonJS export assignments (`module.exports = ...`, `exports.<prop> = ...`,
+/// `module.exports.<prop> = ...`) when the corresponding global (`module` / `exports`) is not
+/// declared in any loaded library definition.
+fn try_cjs_export_assignment<'a>(
+    cx: &mut Context<'a>,
+    pat_loc: &ALoc,
+    lhs_loc: &ALoc,
+    lhs: &ast::pattern::Pattern<ALoc, ALoc>,
+    rhs: &expression::Expression<ALoc, ALoc>,
+    mem: &expression::Member<ALoc, ALoc>,
+    t: &Type,
+) -> Result<
+    Option<(
+        (ALoc, Type),
+        expression::ExpressionInner<ALoc, (ALoc, Type)>,
+    )>,
+    CheckExprError,
+> {
+    // Only identifier properties are valid CJS exports in Flow (matching
+    // `module_exports_checker`, `type_sig_parse`, and `module_info_analyzer`).
+    let expression::member::Property::PropertyIdentifier(prop_id) = &mem.property else {
+        return Ok(None);
+    };
+    let typed_ident = |expr_loc: &ALoc, id: &ast::Identifier<ALoc, ALoc>, id_t: Type| {
+        expression::Expression::new(expression::ExpressionInner::Identifier {
+            loc: (expr_loc.dupe(), id_t.dupe()),
+            inner: ast::Identifier::new(ast::IdentifierInner {
+                loc: (id.loc.dupe(), id_t),
+                name: id.name.dupe(),
+                comments: id.comments.dupe(),
+            }),
+        })
+    };
+    let typed_prop = |id: &ast::Identifier<ALoc, ALoc>, prop_t: Type| {
+        expression::member::Property::PropertyIdentifier(ast::Identifier::new(
+            ast::IdentifierInner {
+                loc: (id.loc.dupe(), prop_t),
+                name: id.name.dupe(),
+                comments: id.comments.dupe(),
+            },
+        ))
+    };
+    let object = match mem.object.deref() {
+        expression::ExpressionInner::Identifier {
+            loc: obj_loc,
+            inner: obj_id,
+        } if obj_id.name.as_str() == "module"
+            && prop_id.name.as_str() == "exports"
+            && type_env::is_global_var(cx, obj_loc.dupe())
+            && cx.builtin_value_opt("module").is_none() =>
+        {
+            typed_ident(obj_loc, obj_id, mixed_t::at(obj_loc.dupe()))
+        }
+        expression::ExpressionInner::Identifier {
+            loc: obj_loc,
+            inner: obj_id,
+        } if obj_id.name.as_str() == "exports"
+            && type_env::is_global_var(cx, obj_loc.dupe())
+            && cx.builtin_value_opt("exports").is_none() =>
+        {
+            typed_ident(obj_loc, obj_id, mixed_t::at(obj_loc.dupe()))
+        }
+        expression::ExpressionInner::Member {
+            loc: mod_exp_loc,
+            inner: inner_mem,
+        } if let expression::member::Property::PropertyIdentifier(exp_id) = &inner_mem.property
+            && exp_id.name.as_str() == "exports"
+            && let expression::ExpressionInner::Identifier {
+                loc: mod_loc,
+                inner: mod_id,
+            } = inner_mem.object.deref()
+            && mod_id.name.as_str() == "module"
+            && type_env::is_global_var(cx, mod_loc.dupe())
+            && cx.builtin_value_opt("module").is_none() =>
+        {
+            let mod_expr = typed_ident(mod_loc, mod_id, mixed_t::at(mod_loc.dupe()));
+            if let Some(refined_t) = refinement::get(false, cx, &mem.object, mod_exp_loc.dupe())? {
+                let exp_prop = typed_prop(exp_id, refined_t.dupe());
+                let object = expression::Expression::new(expression::ExpressionInner::Member {
+                    loc: (mod_exp_loc.dupe(), refined_t.dupe()),
+                    inner: expression::Member {
+                        object: mod_expr,
+                        property: exp_prop,
+                        comments: inner_mem.comments.clone(),
+                    }
+                    .into(),
+                });
+                let lhs_prop_ref = mk_pattern_reference(lhs);
+                let reason = mk_reason(None, lhs_loc.dupe());
+                let prop_name = Name::new(prop_id.name.dupe());
+                let prop_reason = mk_reason(None, prop_id.loc.dupe());
+                let prop_t = tvar_resolver::collect_and_fully_resolve_where::<JobError>(
+                    cx,
+                    prop_reason.dupe(),
+                    |cx, prop_t| {
+                        let use_op = UseOp::op(type_::RootUseOp::SetProperty(Box::new(
+                            type_::SetPropertyData {
+                                lhs: reason.dupe(),
+                                prop: ExpressionReferenceData {
+                                    loc: prop_id.loc.dupe(),
+                                    kind: lhs_prop_ref.kind.dupe(),
+                                },
+                                value: mk_expression_reference(rhs),
+                            },
+                        )));
+                        flow_js::flow_non_speculating(
+                            cx,
+                            (
+                                &refined_t,
+                                &UseT::new(UseTInner::SetPropT(
+                                    use_op,
+                                    reason.dupe(),
+                                    Box::new(mk_named_prop(
+                                        prop_reason.dupe(),
+                                        false,
+                                        prop_name.dupe(),
+                                    )),
+                                    SetMode::Assign,
+                                    WriteCtx::Normal,
+                                    t.dupe(),
+                                    Some(prop_t.dupe()),
+                                )),
+                            ),
+                        )?;
+                        Ok(())
+                    },
+                )?;
+                let property = typed_prop(prop_id, prop_t.dupe());
+                let lhs_inner = expression::ExpressionInner::Member {
+                    loc: (pat_loc.dupe(), prop_t.dupe()),
+                    inner: expression::Member {
+                        object,
+                        property,
+                        comments: mem.comments.clone(),
+                    }
+                    .into(),
+                };
+                return Ok(Some(((lhs_loc.dupe(), prop_t), lhs_inner)));
+            }
+            let exp_prop = typed_prop(exp_id, mixed_t::at(exp_id.loc.dupe()));
+            expression::Expression::new(expression::ExpressionInner::Member {
+                loc: (mod_exp_loc.dupe(), mixed_t::at(mod_exp_loc.dupe())),
+                inner: expression::Member {
+                    object: mod_expr,
+                    property: exp_prop,
+                    comments: inner_mem.comments.clone(),
+                }
+                .into(),
+            })
+        }
+        _ => return Ok(None),
+    };
+    let property = typed_prop(prop_id, t.dupe());
+    let lhs_inner = expression::ExpressionInner::Member {
+        loc: (pat_loc.dupe(), t.dupe()),
+        inner: expression::Member {
+            object,
+            property,
+            comments: mem.comments.clone(),
+        }
+        .into(),
+    };
+    Ok(Some(((lhs_loc.dupe(), t.dupe()), lhs_inner)))
+}
+
 // traverse simple assignment expressions (`lhs = rhs`)
 fn simple_assignment<'a>(
     cx: &mut Context<'a>,
@@ -12824,39 +12989,50 @@ fn simple_assignment<'a>(
             }
             match unwrapped_expr.deref() {
                 expression::ExpressionInner::Member { inner: mem, .. } => {
-                    let lhs_prop_ref = mk_pattern_reference(lhs);
-                    let make_op = |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
-                        UseOp::op(type_::RootUseOp::SetProperty(Box::new(
-                            type_::SetPropertyData {
-                                lhs: lhs_r,
-                                prop,
-                                value: mk_expression_reference(rhs),
-                            },
-                        )))
+                    let ((assign_loc, assign_t), lhs_inner) = if !assertion
+                        && let Some(cjs_lhs) =
+                            try_cjs_export_assignment(cx, &pat_loc, lhs_loc, lhs, rhs, mem, &t)?
+                    {
+                        cjs_lhs
+                    } else {
+                        let lhs_prop_ref = mk_pattern_reference(lhs);
+                        let make_op =
+                            |lhs_r: Reason, prop: ExpressionReferenceData<ALoc>| -> UseOp {
+                                UseOp::op(type_::RootUseOp::SetProperty(Box::new(
+                                    type_::SetPropertyData {
+                                        lhs: lhs_r,
+                                        prop,
+                                        value: mk_expression_reference(rhs),
+                                    },
+                                )))
+                            };
+                        let pat_loc_c = pat_loc.dupe();
+                        let reconstruct_ast_internal = |mem: expression::Member<
+                            ALoc,
+                            (ALoc, Type),
+                        >,
+                                                        _t: Type|
+                         -> expression::ExpressionInner<
+                            ALoc,
+                            (ALoc, Type),
+                        > {
+                            expression::ExpressionInner::Member {
+                                loc: (pat_loc_c.dupe(), _t),
+                                inner: mem.into(),
+                            }
+                        };
+                        assign_member(
+                            cx,
+                            OptState::NonOptional,
+                            &make_op,
+                            t.dupe(),
+                            lhs_loc.dupe(),
+                            lhs_prop_ref,
+                            &reconstruct_ast_internal,
+                            SetMode::Assign,
+                            mem,
+                        )?
                     };
-                    let pat_loc_c = pat_loc.dupe();
-                    let reconstruct_ast_internal = |mem: expression::Member<ALoc, (ALoc, Type)>,
-                                                    _t: Type|
-                     -> expression::ExpressionInner<
-                        ALoc,
-                        (ALoc, Type),
-                    > {
-                        expression::ExpressionInner::Member {
-                            loc: (pat_loc_c.dupe(), _t),
-                            inner: mem.into(),
-                        }
-                    };
-                    let ((assign_loc, assign_t), lhs_inner) = assign_member(
-                        cx,
-                        OptState::NonOptional,
-                        &make_op,
-                        t.dupe(),
-                        lhs_loc.dupe(),
-                        lhs_prop_ref,
-                        &reconstruct_ast_internal,
-                        SetMode::Assign,
-                        mem,
-                    )?;
                     let t = assign_t.dupe();
                     let typed_expr = reconstruct_ast.call(
                         expression::Expression::new(lhs_inner),

@@ -329,6 +329,18 @@ fn synthesizable_expression<'cx>(
         {
             let ploc = &id.loc;
             let name = &id.name;
+            if name.as_str() == "exports"
+                && let ExpressionInner::Identifier {
+                    loc: mod_loc,
+                    inner: mod_id,
+                } = inner.object.deref()
+                && mod_id.name.as_str() == "module"
+                && type_env::is_global_var(cx, mod_loc.dupe())
+                && cx.builtin_value_opt("module").is_none()
+                && let Some(t) = flow_typing_statement::refinement::get(false, cx, exp, loc.dupe())?
+            {
+                return Ok(t);
+            }
             let t = synthesizable_expression(cx, encl_ctx, &inner.object)?;
             match flow_typing_statement::refinement::get(false, cx, exp, loc.dupe())? {
                 Some(t) => t,
@@ -820,24 +832,90 @@ fn resolve_hint<'cx>(
     hint.map::<Cx, _, _, _, _>(cx, &map_base_hint, &map_targs, &map_arg_list, &map_jsx)
 }
 
+fn is_missing_cjs_export_hint<'cx>(
+    cx: &mut Context<'cx>,
+    var_info: &env_api::EnvInfo<ALoc>,
+    hint: &flow_env_builder::name_def_types::AstHint,
+) -> bool {
+    if cx.is_global_lib_context() {
+        return false;
+    }
+    let flow_common::hint::Hint::HintDecomp(
+        ops,
+        flow_env_builder::name_def_types::HintNode::ValueHint(_, exp),
+        _,
+    ) = hint
+    else {
+        return false;
+    };
+    if !matches!(
+        ops.first().1.inner(),
+        flow_common::hint::HintDecompositionInner::DecompObjProp(_)
+    ) {
+        return false;
+    }
+    let is_global_ident = |id_loc: &ALoc| {
+        var_info
+            .env_values
+            .get_ordinary(id_loc)
+            .is_some_and(env_api::is_global_var)
+    };
+    match exp.deref() {
+        ast::expression::ExpressionInner::Identifier { loc, inner }
+            if inner.name.as_str() == "exports" && is_global_ident(loc) =>
+        {
+            cx.builtin_value_opt("exports").is_none()
+        }
+        ast::expression::ExpressionInner::Member { loc, inner }
+            if let ast::expression::member::Property::PropertyIdentifier(prop_id) =
+                &inner.property
+                && prop_id.name.as_str() == "exports"
+                && let ast::expression::ExpressionInner::Identifier {
+                    loc: mod_loc,
+                    inner: mod_id,
+                } = inner.object.deref()
+                && mod_id.name.as_str() == "module"
+                && is_global_ident(mod_loc) =>
+        {
+            cx.builtin_value_opt("module").is_none()
+                && var_info.env_values.get_ordinary(loc).is_none_or(|read| {
+                    env_api::is_global_var(read) && cx.builtin_value_opt("exports").is_none()
+                })
+        }
+        _ => false,
+    }
+}
+
 fn resolve_hints<'cx>(
     cx: &mut Context<'cx>,
     loc: ALoc,
     hints: &[flow_env_builder::name_def_types::AstHint],
 ) -> Vec<type_hint::ConcrHint> {
+    let var_info = cx.environment().var_info.dupe();
     hints
         .iter()
-        .map(|h| resolve_hint(cx, loc.dupe(), h.clone()))
+        .filter_map(|h| {
+            if is_missing_cjs_export_hint(cx, &var_info, h) {
+                None
+            } else {
+                Some(resolve_hint(cx, loc.dupe(), h.clone()))
+            }
+        })
         .collect()
 }
 
 pub fn lazily_resolve_hints<'cx>(
-    _cx: &mut Context<'cx>,
+    cx: &mut Context<'cx>,
+    var_info: &env_api::EnvInfo<ALoc>,
     loc: ALoc,
     hints: &[flow_env_builder::name_def_types::AstHint],
 ) -> type_::LazyHintT<Cx> {
-    let has_hint = !hints.is_empty();
-    let hints_owned: Vec<flow_env_builder::name_def_types::AstHint> = hints.to_vec();
+    let hints_owned: Vec<flow_env_builder::name_def_types::AstHint> = hints
+        .iter()
+        .filter(|h| !is_missing_cjs_export_hint(cx, var_info, h))
+        .cloned()
+        .collect();
+    let has_hint = !hints_owned.is_empty();
     let lazy_hint = move |cx: &mut Context<'_>,
                           expected_only: bool,
                           implicit_instantiation: bool,
@@ -1986,7 +2064,9 @@ fn resolve_binding<'cx>(
             }),
         )) => {
             let param_loc = ctx_reason.loc().dupe();
-            let type_::LazyHintT(has_hint, lazy_hint) = lazily_resolve_hints(cx, loc.dupe(), hints);
+            let var_info = cx.environment().var_info.dupe();
+            let type_::LazyHintT(has_hint, lazy_hint) =
+                lazily_resolve_hints(cx, &var_info, loc.dupe(), hints);
             let t = match lazy_hint(cx, false, true, None, ctx_reason.dupe())? {
                 type_::HintEvalResult::HintAvailable(t, _) => {
                     let t = if default_expression.is_some() {

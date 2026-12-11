@@ -2144,6 +2144,20 @@ pub fn get_refinement<'cx>(
     desc: impl Into<Option<ReasonDesc>>,
     loc: ALoc,
 ) -> Result<Option<Type>, JobError> {
+    let is_unrefined_global_exports = {
+        let env = cx.environment();
+        matches!(
+            find_var_opt(&env.var_info, &loc),
+            Ok(read)
+                if matches!(
+                    read.write_locs.as_slice(),
+                    [WriteLoc::Global(name)] if name.as_str() == "exports"
+                )
+        )
+    };
+    if is_unrefined_global_exports && cx.builtin_value_opt("exports").is_none() {
+        return Ok(None);
+    }
     let reason = flow_common::reason::mk_reason(desc, loc.dupe());
     match read_entry(LookupMode::ForValue, cx, loc.dupe(), reason)? {
         Ok(x) => Ok(Some(flow_js::reposition_non_speculating(

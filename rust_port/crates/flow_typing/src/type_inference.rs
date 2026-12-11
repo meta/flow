@@ -820,7 +820,7 @@ fn initialize_env_with_mode<'cx>(
         for (loc, hints) in &ast_hint_map {
             hint_map.insert(
                 env_api::EnvKey::ordinary(loc.dupe()),
-                crate::env_resolution::lazily_resolve_hints(cx, loc.dupe(), hints),
+                crate::env_resolution::lazily_resolve_hints(cx, &info, loc.dupe(), hints),
             );
         }
         let pred_func_map = info
