@@ -441,6 +441,76 @@ pub fn export_default_expr<M: JsdocLoc>(
     type_of_comment_chain(&[decl.comments.as_ref(), outer_comments])
 }
 
+/// Classifies a JSDoc `@type` annotation applied to a function, method, getter, or setter.
+/// `Function` carries both the enclosing `Annotation` and its already-matched `types::Function`.
+pub enum FuncAnnot<'a, M: Dupe> {
+    Function(&'a Annotation<M, M>, &'a types::Function<M, M>),
+    Getter(&'a Annotation<M, M>),
+    Setter(&'a Annotation<M, M>),
+}
+
+impl<M: Dupe> Clone for FuncAnnot<'_, M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<M: Dupe> Copy for FuncAnnot<'_, M> {}
+
+impl<'a, M: JsdocLoc> FuncAnnot<'a, M> {
+    pub fn from_annot(annot: &'a Annotation<M, M>) -> Option<Self> {
+        match annot.annotation.deref() {
+            TypeInner::Function { inner, .. } => Some(Self::Function(annot, inner.as_ref())),
+            _ => None,
+        }
+    }
+
+    pub fn from_class_method(kind: class::MethodKind, annot: &'a Annotation<M, M>) -> Option<Self> {
+        match kind {
+            class::MethodKind::Method => Self::from_annot(annot),
+            class::MethodKind::Get => Some(Self::Getter(annot)),
+            class::MethodKind::Set => Some(Self::Setter(annot)),
+            class::MethodKind::Constructor => None,
+        }
+    }
+
+    pub fn as_function(&self) -> Option<&'a types::Function<M, M>> {
+        match self {
+            Self::Function(_, ft) => Some(ft),
+            Self::Getter(_) | Self::Setter(_) => None,
+        }
+    }
+
+    pub fn function_annot(&self) -> Option<&'a Annotation<M, M>> {
+        match self {
+            Self::Function(a, _) => Some(a),
+            Self::Getter(_) | Self::Setter(_) => None,
+        }
+    }
+
+    pub fn getter_annot(&self) -> Option<&'a Annotation<M, M>> {
+        match self {
+            Self::Getter(a) => Some(a),
+            Self::Function(_, _) | Self::Setter(_) => None,
+        }
+    }
+
+    pub fn param_at(&self, index: usize) -> (Option<Annotation<M, M>>, bool) {
+        match self {
+            Self::Setter(a) if index == 0 => (Some((*a).clone()), false),
+            Self::Function(_, ft) => func_param_at(ft, index),
+            _ => (None, false),
+        }
+    }
+
+    pub fn rest_tail(&self, source_param_count: usize) -> Option<Annotation<M, M>> {
+        match self {
+            Self::Function(_, ft) => rest_tail_annotation(ft, source_param_count),
+            Self::Getter(_) | Self::Setter(_) => None,
+        }
+    }
+}
+
 /// Looks up the JSDoc fallback annotation and optionality for the `index`-th positional JS
 /// parameter against a JSDoc function type `ft`.
 pub fn func_param_at<M: JsdocLoc>(

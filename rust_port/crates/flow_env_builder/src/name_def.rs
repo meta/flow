@@ -1428,14 +1428,6 @@ pub fn expression_is_definitely_synthesizable(
     synthesizable(autocomplete_hooks, expr)
 }
 
-#[derive(Clone, Copy)]
-enum JsdocFuncAnnot<'a> {
-    None,
-    Function(&'a ast::types::Annotation<ALoc, ALoc>),
-    Getter(&'a ast::types::Annotation<ALoc, ALoc>),
-    Setter(&'a ast::types::Annotation<ALoc, ALoc>),
-}
-
 fn def_of_function(
     assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
     tparams_map: TparamsMap,
@@ -2652,7 +2644,7 @@ impl<'a> DefFinder<'a> {
         namespace_types: &NamespaceTypesMap,
         arrow: bool,
         hooklike: bool,
-        jsdoc_func: JsdocFuncAnnot<'_>,
+        jsdoc_func: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
         function_loc: ALoc,
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
@@ -2661,17 +2653,10 @@ impl<'a> DefFinder<'a> {
         let params = &expr.params;
         let body = &expr.body;
 
-        let jsdoc_this_param = match jsdoc_func {
-            JsdocFuncAnnot::Function(a) => match a.annotation.deref() {
-                ast::types::TypeInner::Function { inner, .. } => inner.params.this.clone(),
-                _ => None,
-            },
-            _ => None,
-        };
-        let jsdoc_fn_annot_owned = match jsdoc_func {
-            JsdocFuncAnnot::Function(a) => Some(a.clone()),
-            _ => None,
-        };
+        let jsdoc_this_param = jsdoc_func
+            .and_then(|jf| jf.as_function())
+            .and_then(|ft| ft.params.this.clone());
+        let jsdoc_fn_annot_owned = jsdoc_func.and_then(|jf| jf.function_annot()).cloned();
 
         let scope_kind = func_scope_kind(false, expr);
         if jsdoc_this_param.is_none()
@@ -2802,22 +2787,20 @@ impl<'a> DefFinder<'a> {
             }
 
             let (func_hints, jsdoc_func) = match &jsdoc_annot {
-                Some(a)
-                    if matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. }) =>
-                {
-                    (vec![], JsdocFuncAnnot::Function(a))
-                }
-                Some(a) => {
-                    this.type_annotation(a)?;
-                    (
-                        vec![Hint::HintT(
-                            HintNode::AnnotationHint(this.tparams.clone(), a.clone()),
-                            HintKind::ExpectedTypeHint,
-                        )],
-                        JsdocFuncAnnot::None,
-                    )
-                }
-                None => (vec![], JsdocFuncAnnot::None),
+                Some(a) => match flow_parser_utils::jsdoc_type::FuncAnnot::from_annot(a) {
+                    Some(jf) => (vec![], Some(jf)),
+                    None => {
+                        this.type_annotation(a)?;
+                        (
+                            vec![Hint::HintT(
+                                HintNode::AnnotationHint(this.tparams.dupe(), a.clone()),
+                                HintKind::ExpectedTypeHint,
+                            )],
+                            None,
+                        )
+                    }
+                },
+                None => (vec![], None),
             };
             this.visit_function(&scope_kind, &func_hints, &func_hints, jsdoc_func, expr)?;
             let reason = mk_reason(None, sig_loc.dupe());
@@ -2952,7 +2935,7 @@ impl<'a> DefFinder<'a> {
         scope_kind: &ScopeKind,
         func_hints: &AstHints,
         func_return_hints: &AstHints,
-        jsdoc_func: JsdocFuncAnnot<'_>,
+        jsdoc_func: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         self.in_scope(scope_kind.clone(), |this| {
@@ -2968,13 +2951,7 @@ impl<'a> DefFinder<'a> {
             let return_ = &expr.return_;
             let fun_tparams = &expr.tparams;
 
-            let jsdoc_fn_type = match jsdoc_func {
-                JsdocFuncAnnot::Function(a) => match a.annotation.deref() {
-                    ast::types::TypeInner::Function { inner, .. } => Some(inner.as_ref()),
-                    _ => None,
-                },
-                _ => None,
-            };
+            let jsdoc_fn_type = jsdoc_func.and_then(|jf| jf.as_function());
 
             if let Some(tparams) = fun_tparams {
                 this.type_params(&ast_visitor::TypeParamsContext::Function, tparams)?;
@@ -3021,13 +2998,8 @@ impl<'a> DefFinder<'a> {
                     pred.clone(),
                 ));
                 let hints = Hint::decompose(decomp, func_hints.clone());
-                let (jsdoc_param_override, jsdoc_param_optional) = match jsdoc_func {
-                    JsdocFuncAnnot::Setter(a) if i == 0 => (Some(a.clone()), false),
-                    _ => match jsdoc_fn_type {
-                        Some(ft) => flow_parser_utils::jsdoc_type::func_param_at(ft, i),
-                        None => (None, false),
-                    },
-                };
+                let (jsdoc_param_override, jsdoc_param_optional) =
+                    jsdoc_func.map_or((None, false), |jf| jf.param_at(i));
                 this.visit_function_param(
                     &hints,
                     effect_,
@@ -3042,9 +3014,7 @@ impl<'a> DefFinder<'a> {
                     pred.clone(),
                 ));
                 let hints = Hint::decompose(decomp, func_hints.clone());
-                let jsdoc_rest_override = jsdoc_fn_type.and_then(|ft| {
-                    flow_parser_utils::jsdoc_type::rest_tail_annotation(ft, params_list.len())
-                });
+                let jsdoc_rest_override = jsdoc_func.and_then(|jf| jf.rest_tail(params_list.len()));
                 this.visit_function_rest_param(&hints, effect_, jsdoc_rest_override, rest_param)?;
             }
             this.function_return_annotation(return_)?;
@@ -3053,31 +3023,25 @@ impl<'a> DefFinder<'a> {
                 ast::function::ReturnAnnot::TypeGuard(tg) => tg.loc.dupe(),
                 ast::function::ReturnAnnot::Missing(loc) => loc.dupe(),
             };
-            let jsdoc_return_annot = match jsdoc_func {
-                JsdocFuncAnnot::Getter(a) => {
-                    if matches!(return_, ast::function::ReturnAnnot::Missing(_)) {
+            let jsdoc_return_annot = if !matches!(return_, ast::function::ReturnAnnot::Missing(_)) {
+                None
+            } else if let Some(a) = jsdoc_func.and_then(|jf| jf.getter_annot()) {
+                this.type_annotation(a)?;
+                Some(a.clone())
+            } else if let Some(ft) = jsdoc_fn_type {
+                match &ft.return_ {
+                    ast::types::function::ReturnAnnotation::Available(a) => {
                         this.type_annotation(a)?;
                         Some(a.clone())
-                    } else {
+                    }
+                    ast::types::function::ReturnAnnotation::TypeGuard(tg) => {
+                        this.type_guard(tg)?;
                         None
                     }
+                    ast::types::function::ReturnAnnotation::Missing(_) => None,
                 }
-                _ => match jsdoc_fn_type {
-                    Some(ft) if matches!(return_, ast::function::ReturnAnnot::Missing(_)) => {
-                        match &ft.return_ {
-                            ast::types::function::ReturnAnnotation::Available(a) => {
-                                this.type_annotation(a)?;
-                                Some(a.clone())
-                            }
-                            ast::types::function::ReturnAnnotation::TypeGuard(tg) => {
-                                this.type_guard(tg)?;
-                                None
-                            }
-                            ast::types::function::ReturnAnnotation::Missing(_) => None,
-                        }
-                    }
-                    _ => None,
-                },
+            } else {
+                None
             };
             let return_hint = match return_ {
                 ast::function::ReturnAnnot::Available(annot) => {
@@ -4386,13 +4350,7 @@ impl<'a> DefFinder<'a> {
                 let hints_before = hints_before_synthesizable_check.clone();
                 let loc = loc.dupe();
                 self.in_new_tparams_env(false, |this| {
-                    this.visit_function(
-                        &scope_kind,
-                        &hints_clone,
-                        &hints_before,
-                        JsdocFuncAnnot::None,
-                        &inner_fn,
-                    )?;
+                    this.visit_function(&scope_kind, &hints_clone, &hints_before, None, &inner_fn)?;
                     if let Some(crate::env_api::EnvEntry::AssigningWrite(reason)) =
                         this.env_info.env_entries.get_ordinary(&loc)
                     {
@@ -4426,7 +4384,7 @@ impl<'a> DefFinder<'a> {
                     &BTreeMap::new(),
                     false,
                     false,
-                    JsdocFuncAnnot::None,
+                    None,
                     fn_loc.dupe(),
                     inner,
                 )?;
@@ -4920,35 +4878,29 @@ impl<'a> DefFinder<'a> {
                         }
                         NormalProperty::Method { key, value, .. } => {
                             let (func_hints, jsdoc_func) = match &prop_jsdoc {
-                                Some(a)
-                                    if matches!(
-                                        a.annotation.deref(),
-                                        ast::types::TypeInner::Function { .. }
-                                    ) =>
-                                {
-                                    (
-                                        visit_object_key_and_compute_hint(self, key)?,
-                                        JsdocFuncAnnot::Function(a),
-                                    )
-                                }
                                 Some(a) => {
-                                    self.type_annotation(a)?;
-                                    let _ = visit_object_key_and_compute_hint(self, key)?;
-                                    (
-                                        vec![Hint::HintT(
-                                            HintNode::AnnotationHint(
-                                                self.tparams.clone(),
-                                                a.clone(),
-                                            ),
-                                            HintKind::ExpectedTypeHint,
-                                        )],
-                                        JsdocFuncAnnot::None,
-                                    )
+                                    match flow_parser_utils::jsdoc_type::FuncAnnot::from_annot(a) {
+                                        Some(jf) => (
+                                            visit_object_key_and_compute_hint(self, key)?,
+                                            Some(jf),
+                                        ),
+                                        None => {
+                                            self.type_annotation(a)?;
+                                            let _ = visit_object_key_and_compute_hint(self, key)?;
+                                            (
+                                                vec![Hint::HintT(
+                                                    HintNode::AnnotationHint(
+                                                        self.tparams.dupe(),
+                                                        a.clone(),
+                                                    ),
+                                                    HintKind::ExpectedTypeHint,
+                                                )],
+                                                None,
+                                            )
+                                        }
+                                    }
                                 }
-                                None => (
-                                    visit_object_key_and_compute_hint(self, key)?,
-                                    JsdocFuncAnnot::None,
-                                ),
+                                None => (visit_object_key_and_compute_hint(self, key)?, None),
                             };
                             let (fn_loc, fn_expr) = value;
                             self.visit_function_expr(
@@ -4968,10 +4920,9 @@ impl<'a> DefFinder<'a> {
                         NormalProperty::Get { key, value, .. } => {
                             let func_hints = visit_object_key_and_compute_hint(self, key)?;
                             let (fn_loc, fn_expr) = value;
-                            let jsdoc_func = match &prop_jsdoc {
-                                Some(a) => JsdocFuncAnnot::Getter(a),
-                                None => JsdocFuncAnnot::None,
-                            };
+                            let jsdoc_func = prop_jsdoc
+                                .as_ref()
+                                .map(flow_parser_utils::jsdoc_type::FuncAnnot::Getter);
                             self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
@@ -4989,10 +4940,9 @@ impl<'a> DefFinder<'a> {
                         NormalProperty::Set { key, value, .. } => {
                             let func_hints = visit_object_key_and_compute_hint(self, key)?;
                             let (fn_loc, fn_expr) = value;
-                            let jsdoc_func = match &prop_jsdoc {
-                                Some(a) => JsdocFuncAnnot::Setter(a),
-                                None => JsdocFuncAnnot::None,
-                            };
+                            let jsdoc_func = prop_jsdoc
+                                .as_ref()
+                                .map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter);
                             self.visit_function_expr(
                                 &func_hints,
                                 &func_hints,
@@ -6472,7 +6422,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                             &BTreeMap::new(),
                             arrow,
                             hooklike,
-                            JsdocFuncAnnot::None,
+                            None,
                             loc,
                             &func,
                         )?;
@@ -6852,7 +6802,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             &BTreeMap::new(),
             false,
             false,
-            JsdocFuncAnnot::None,
+            None,
             loc.dupe(),
             func,
         )?;
@@ -6926,7 +6876,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
     ) -> Result<(), EnvInvariant<ALoc>> {
         let scope_kind = func_scope_kind(false, expr);
         self.in_new_tparams_env(false, |this| {
-            this.visit_function(&scope_kind, &vec![], &vec![], JsdocFuncAnnot::None, expr)?;
+            this.visit_function(&scope_kind, &vec![], &vec![], None, expr)?;
             Ok(())
         })?;
         Ok(())
@@ -7040,12 +6990,9 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             .jsdoc_enabled
             .then(|| flow_parser_utils::jsdoc_type::class_method(meth))
             .flatten();
-        let jsdoc_func = match (&meth.kind, &jsdoc_annot) {
-            (ast::class::MethodKind::Method, Some(a)) => JsdocFuncAnnot::Function(a),
-            (ast::class::MethodKind::Get, Some(a)) => JsdocFuncAnnot::Getter(a),
-            (ast::class::MethodKind::Set, Some(a)) => JsdocFuncAnnot::Setter(a),
-            _ => JsdocFuncAnnot::None,
-        };
+        let jsdoc_func = jsdoc_annot.as_ref().and_then(|a| {
+            flow_parser_utils::jsdoc_type::FuncAnnot::from_class_method(meth.kind, a)
+        });
 
         self.object_key(key)?;
         let scope_kind = func_scope_kind(meth.kind == ast::class::MethodKind::Constructor, value);

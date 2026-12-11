@@ -2418,14 +2418,6 @@ fn hook_check<'a>(
 // * flow to check types/create graphs for merge-time checking
 // ***************************************************************
 
-#[derive(Clone, Copy)]
-pub enum JsdocFuncOverride<'a> {
-    None,
-    Function(&'a ast::types::Annotation<ALoc, ALoc>),
-    Getter(&'a ast::types::Annotation<ALoc, ALoc>),
-    Setter(&'a ast::types::Annotation<ALoc, ALoc>),
-}
-
 fn cast_with_jsdoc_annot<'a>(
     cx: &mut Context<'a>,
     tparams_map: FlowOrdMap<SubstName, Type>,
@@ -2456,16 +2448,11 @@ fn mk_jsdoc_function_expr<'a>(
     func: &ast::function::Function<ALoc, ALoc>,
     jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
-    let is_fn_type = jsdoc_annot
-        .is_some_and(|a| matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. }));
-    let jsdoc_override = match jsdoc_annot {
-        Some(a) if is_fn_type => JsdocFuncOverride::Function(a),
-        _ => JsdocFuncOverride::None,
-    };
+    let jsdoc_override = jsdoc_annot.and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot);
     let (mut t, typed_func) =
         mk_function_expression(cx, false, reason, fn_loc.dupe(), jsdoc_override, func)?;
     if let Some(a) = jsdoc_annot
-        && !is_fn_type
+        && jsdoc_override.is_none()
     {
         let tmp = expression::Expression::new(expression::ExpressionInner::Function {
             loc: fn_loc,
@@ -5983,10 +5970,9 @@ fn object_prop<'a>(
                     } else {
                         None
                     };
-                    let jsdoc_override = match &jsdoc_annot {
-                        Some(a) => JsdocFuncOverride::Getter(a),
-                        None => JsdocFuncOverride::None,
-                    };
+                    let jsdoc_override = jsdoc_annot
+                        .as_ref()
+                        .map(flow_parser_utils::jsdoc_type::FuncAnnot::Getter);
                     let (function_type, typed_func) = mk_function_expression(
                         cx,
                         false,
@@ -6083,10 +6069,9 @@ fn object_prop<'a>(
                     } else {
                         None
                     };
-                    let jsdoc_override = match &jsdoc_annot {
-                        Some(a) => JsdocFuncOverride::Setter(a),
-                        None => JsdocFuncOverride::None,
-                    };
+                    let jsdoc_override = jsdoc_annot
+                        .as_ref()
+                        .map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter);
                     let (function_type, typed_func) = mk_function_expression(
                         cx,
                         false,
@@ -8320,27 +8305,14 @@ fn expression_<'a>(
         ExpressionInner::Function { inner, .. } => {
             let reason = mk_reason(None, inner.sig_loc.dupe());
             let (t, func) = match &inner.id {
-                None => mk_function_expression(
-                    cx,
-                    true,
-                    reason,
-                    loc.dupe(),
-                    JsdocFuncOverride::None,
-                    inner,
-                )?,
+                None => mk_function_expression(cx, true, reason, loc.dupe(), None, inner)?,
                 Some(_) => {
                     let prev_scope_kind = type_env::set_scope_kind(
                         cx,
                         flow_env_builder::name_def_types::ScopeKind::Ordinary,
                     );
-                    let (t, func) = mk_function_expression(
-                        cx,
-                        true,
-                        reason,
-                        loc.dupe(),
-                        JsdocFuncOverride::None,
-                        inner,
-                    )?;
+                    let (t, func) =
+                        mk_function_expression(cx, true, reason, loc.dupe(), None, inner)?;
                     type_env::set_scope_kind(cx, prev_scope_kind);
                     (t, func)
                 }
@@ -16043,7 +16015,7 @@ pub fn mk_class_sig<'a>(
                             tparams_map,
                             reason.dupe(),
                             false,
-                            JsdocFuncOverride::None,
+                            None,
                             function_,
                         )?;
                         let func_sig = func_sig_data.clone();
@@ -16160,7 +16132,7 @@ pub fn mk_class_sig<'a>(
         meth_kind: type_annotation::MethodKind,
         tparams_map: &FlowOrdMap<SubstName, Type>,
         reason: Reason,
-        jsdoc_override: JsdocFuncOverride<'_>,
+        jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
         func: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<
         (
@@ -16997,7 +16969,7 @@ pub fn mk_class_sig<'a>(
                     ts_accessibility: Option<ast::class::ts_accessibility::TSAccessibility<ALoc>>,
                     decorators: &std::sync::Arc<[ast::class::Decorator<ALoc, ALoc>]>,
                     comments: Option<ast::Syntax<ALoc, ()>>,
-                    jsdoc_override: JsdocFuncOverride<'_>,
+                    jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
                     get_typed_method_key: Box<
                         dyn FnOnce(
                             &mut Context<'_>,
@@ -17510,18 +17482,12 @@ pub fn mk_class_sig<'a>(
                                 .check_jsdoc()
                                 .then(|| flow_parser_utils::jsdoc_type::class_method(method))
                                 .flatten();
-                            let jsdoc_override = match (&method.kind, &jsdoc_method_annot) {
-                                (ast::class::MethodKind::Method, Some(a)) => {
-                                    JsdocFuncOverride::Function(a)
-                                }
-                                (ast::class::MethodKind::Get, Some(a)) => {
-                                    JsdocFuncOverride::Getter(a)
-                                }
-                                (ast::class::MethodKind::Set, Some(a)) => {
-                                    JsdocFuncOverride::Setter(a)
-                                }
-                                _ => JsdocFuncOverride::None,
-                            };
+                            let jsdoc_override = jsdoc_method_annot.as_ref().and_then(|a| {
+                                flow_parser_utils::jsdoc_type::FuncAnnot::from_class_method(
+                                    method.kind,
+                                    a,
+                                )
+                            });
                             match &method.key {
                                 Key::PrivateName(private_name) => {
                                     let method_loc = &method.loc;
@@ -19808,7 +19774,7 @@ pub fn mk_record_sig<'a>(
                                         &tparams_map_with_this,
                                         reason.dupe(),
                                         true,
-                                        JsdocFuncOverride::None,
+                                        None,
                                         func,
                                     )?;
                                 let params_ref: Rc<
@@ -20704,7 +20670,7 @@ pub fn mk_func_sig<'a>(
     tparams_map: &FlowOrdMap<SubstName, Type>,
     reason: Reason,
     literal: bool,
-    jsdoc_override: JsdocFuncOverride<'_>,
+    jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<
     (
@@ -20717,13 +20683,7 @@ pub fn mk_func_sig<'a>(
     use flow_typing_loc_env::func_class_sig_types::func;
     use flow_typing_loc_env::func_stmt_config_types;
 
-    let jsdoc_fn_type = match jsdoc_override {
-        JsdocFuncOverride::Function(a) => match a.annotation.deref() {
-            ast::types::TypeInner::Function { inner, .. } => Some(inner.as_ref()),
-            _ => None,
-        },
-        _ => None,
-    };
+    let jsdoc_fn_type = jsdoc_override.and_then(|jf| jf.as_function());
 
     let constructor = matches!(meth_kind, type_annotation::MethodKind::ConstructorKind);
     let getset = matches!(
@@ -21086,7 +21046,7 @@ pub fn mk_func_sig<'a>(
     fn mk_params<'a>(
         cx: &mut Context<'a>,
         tparams_map: &FlowOrdMap<SubstName, Type>,
-        jsdoc_override: JsdocFuncOverride<'_>,
+        jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
         jsdoc_fn_type: Option<&ast::types::Function<ALoc, ALoc>>,
         params: &ast::function::Params<ALoc, ALoc>,
     ) -> Result<func_class_sig_types::func::FuncParams, JobError> {
@@ -21116,20 +21076,13 @@ pub fn mk_func_sig<'a>(
                 })
             }));
         for (i, param) in param_list.iter().enumerate() {
-            let (jsdoc_param_override, jsdoc_optional) = match jsdoc_override {
-                JsdocFuncOverride::Setter(a) if i == 0 => (Some(a.clone()), false),
-                _ => match jsdoc_fn_type {
-                    Some(ft) => flow_parser_utils::jsdoc_type::func_param_at(ft, i),
-                    None => (None, false),
-                },
-            };
+            let (jsdoc_param_override, jsdoc_optional) =
+                jsdoc_override.map_or((None, false), |jf| jf.param_at(i));
             let p = mk_param(cx, tparams_map, jsdoc_param_override, jsdoc_optional, param)?;
             crate::func_params::add_param(p, &mut fparams);
         }
         if let Some(rest) = rest {
-            let jsdoc_rest_override = jsdoc_fn_type.and_then(|ft| {
-                flow_parser_utils::jsdoc_type::rest_tail_annotation(ft, param_list.len())
-            });
+            let jsdoc_rest_override = jsdoc_override.and_then(|jf| jf.rest_tail(param_list.len()));
             match mk_rest(cx, tparams_map, jsdoc_rest_override, rest)? {
                 Ok(rest) => crate::func_params::add_rest(rest, &mut fparams),
                 Err(err) => {
@@ -21340,10 +21293,7 @@ pub fn mk_func_sig<'a>(
         hook_check(cx, *effect_, id);
     }
     let mut returns = None;
-    let jsdoc_getter_annot = match jsdoc_override {
-        JsdocFuncOverride::Getter(a) => Some(a),
-        _ => None,
-    };
+    let jsdoc_getter_annot = jsdoc_override.and_then(|jf| jf.getter_annot());
     let (return_t, return_ast, type_guard_opt) = match (return_, type_guard_incompatible) {
         (ast::function::ReturnAnnot::Missing(loc), _) if let Some(ja) = jsdoc_getter_annot => {
             let (t, _) = type_annotation::mk_type_available_annotation(
@@ -21824,7 +21774,7 @@ fn function_decl<'a>(
     arrow: bool,
     statics: &BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     reason: Reason,
-    jsdoc_override: JsdocFuncOverride<'_>,
+    jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
     func: &ast::function::Function<ALoc, ALoc>,
     default_this: Option<Type>,
 ) -> Result<
@@ -21895,12 +21845,9 @@ fn mk_function_declaration<'a>(
         .check_jsdoc()
         .then(|| flow_parser_utils::jsdoc_type::function_decl(func, outer_comments))
         .flatten();
-    let jsdoc_override = match &jsdoc_annot {
-        Some(a) if matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. }) => {
-            JsdocFuncOverride::Function(a)
-        }
-        _ => JsdocFuncOverride::None,
-    };
+    let jsdoc_override = jsdoc_annot
+        .as_ref()
+        .and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot);
     let (mut fun_type, func_ast) = mk_function(
         cx,
         true,
@@ -21912,7 +21859,7 @@ fn mk_function_declaration<'a>(
         func,
     )?;
     if let Some(a) = &jsdoc_annot
-        && !matches!(a.annotation.deref(), ast::types::TypeInner::Function { .. })
+        && jsdoc_override.is_none()
     {
         let tmp = expression::Expression::new(expression::ExpressionInner::Function {
             loc: fun_loc,
@@ -21929,7 +21876,7 @@ fn mk_function_expression<'a>(
     needs_this_param: bool,
     reason: Reason,
     fun_loc: ALoc,
-    jsdoc_override: JsdocFuncOverride<'_>,
+    jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     mk_function(
@@ -21956,7 +21903,7 @@ pub fn mk_function<'a>(
     statics: &BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
     reason: Reason,
     fun_loc: ALoc,
-    jsdoc_override: JsdocFuncOverride<'_>,
+    jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     let node_cache = cx.node_cache();
@@ -21976,14 +21923,9 @@ pub fn mk_function<'a>(
             Ok(cached)
         }
         None => {
-            let jsdoc_has_this = matches!(
-                jsdoc_override,
-                JsdocFuncOverride::Function(a)
-                    if matches!(
-                        a.annotation.deref(),
-                        ast::types::TypeInner::Function { inner, .. } if inner.params.this.is_some()
-                    )
-            );
+            let jsdoc_has_this = jsdoc_override
+                .and_then(|jf| jf.as_function())
+                .is_some_and(|ft| ft.params.this.is_some());
             let default_this = if jsdoc_has_this {
                 type_::dummy_this(fun_loc.dupe())
             } else {
@@ -22036,16 +21978,8 @@ pub fn mk_arrow<'a>(
     // the body of the function. Now we want to avoid re-binding `this` to
     // objects through which the function may be called.
     let default_this = None;
-    let (fun_type, reconstruct_ast) = function_decl(
-        cx,
-        None,
-        true,
-        statics,
-        reason,
-        JsdocFuncOverride::None,
-        func,
-        default_this,
-    )?;
+    let (fun_type, reconstruct_ast) =
+        function_decl(cx, None, true, statics, reason, None, func, default_this)?;
     Ok((fun_type.dupe(), reconstruct_ast(fun_type)))
 }
 

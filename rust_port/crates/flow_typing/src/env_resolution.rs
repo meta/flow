@@ -959,11 +959,9 @@ fn resolve_annotated_function<'cx>(
         );
     }
     let tparams_map = mk_tparams_map(cx, tparams_map);
+    let jsdoc_override = jsdoc_annot.and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot);
     if let Some(annot) = jsdoc_annot
-        && !matches!(
-            annot.annotation.deref(),
-            ast::types::TypeInner::Function { .. }
-        )
+        && jsdoc_override.is_none()
     {
         if bind_this && function_.params.this_.is_none() {
             let default_this = flow_js_utils::default_this_type(cx, bind_this, function_)
@@ -988,21 +986,14 @@ fn resolve_annotated_function<'cx>(
             namespace_types,
         ));
     }
-    let jsdoc_has_this = jsdoc_annot.is_some_and(|a| {
-        matches!(
-            a.annotation.deref(),
-            ast::types::TypeInner::Function { inner, .. } if inner.params.this.is_some()
-        )
-    });
+    let jsdoc_has_this = jsdoc_override
+        .and_then(|jf| jf.as_function())
+        .is_some_and(|ft| ft.params.this.is_some());
     let default_this = if jsdoc_has_this {
         type_::dummy_this(function_loc.dupe())
     } else {
         flow_js_utils::default_this_type(cx, bind_this, function_)
             .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()))
-    };
-    let jsdoc_override = match jsdoc_annot {
-        Some(a) => statement::JsdocFuncOverride::Function(a),
-        None => statement::JsdocFuncOverride::None,
     };
     let sig_data = statement::mk_func_sig(
         cx,
@@ -1842,7 +1833,7 @@ fn resolve_binding<'cx>(
                 &tparams_map,
                 reason_fun,
                 true,
-                statement::JsdocFuncOverride::None,
+                None,
                 function_,
             )?;
             let (ref func_sig, ref reconstruct, ref deferred_tg_check) = sig_data;
@@ -1894,7 +1885,7 @@ fn resolve_binding<'cx>(
                     statics,
                     reason_fun,
                     function_loc.dupe(),
-                    statement::JsdocFuncOverride::None,
+                    None,
                     function_,
                 )?
             };
@@ -2269,7 +2260,7 @@ fn resolve_inferred_function<'cx>(
         statics,
         reason.dupe(),
         function_loc.dupe(),
-        statement::JsdocFuncOverride::None,
+        None,
         function_,
     )?;
     let (fun_type, _) = &fn_;
