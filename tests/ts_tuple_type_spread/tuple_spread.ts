@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 // In a tuple type written in TypeScript, as in TypeScript, a spread of unknown length and the
 // spreads of unknown length and optional elements after it are one rest element of their union.
 type Concat<A extends ReadonlyArray<unknown>, B extends ReadonlyArray<unknown>> = [...A, ...B];
@@ -31,10 +38,15 @@ function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
 // The rest element of a tuple type with no other elements is a TypeScript array, as the tuple type is.
 export type Collapsed = Concat<Array<string>, Array<number>>;
 
-// A required element after them would be a leading rest element, which a tuple type cannot have.
-type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean]; // ERROR (TypeScript accepts)
+// Leading rest elements from instantiating a spread with an array before required elements.
+type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean];
 declare const leading: Leading<Array<string>>;
-leading as never; // OK: the tuple type is `any`
-type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]]; // ERROR (TypeScript accepts)
+const leadingOk1: [...string[], boolean] = leading; // OK
+const leadingOk2: ReadonlyArray<string | boolean> = leading; // OK
+const leadingBad1: [...number[], boolean] = leading; // ERROR: string ~> number
+const leadingBad2: [...string[], number] = leading; // ERROR: boolean ~> number
+
+type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]];
 declare const leadingFromTuple: LeadingFromTuple<Array<string>>;
-leadingFromTuple as never; // OK: the tuple type is `any`
+const leadingFromTupleOk: [...string[], boolean] = leadingFromTuple; // OK
+const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number

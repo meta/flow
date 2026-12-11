@@ -12,117 +12,335 @@ References:
                                    ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------- tuple_spread.ts:6:34
+Error ---------------------------------------------------------------------------------------- flow_tuple_spread.js:8:20
+
+Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   flow_tuple_spread.js:8:20
+   8| type LeadingFlow = [...Array<string>, boolean]; // ERROR
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   flow_tuple_spread.js:8:24
+   8| type LeadingFlow = [...Array<string>, boolean]; // ERROR
+                             ^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:12:19
+
+Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
+
+   flow_tuple_spread.js:12:19
+   12| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   flow_tuple_spread.js:12:31
+   12| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
+                                     ^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:32:54
+
+Cannot assign `multiRest` to `bad1` because in index `1`: [incompatible-type]
+ - Either `number` [1] is incompatible with `string` [2].
+ - Or `number` [1] is incompatible with `1` [3].
+
+   non_last_rest.ts:32:54
+   32|   const bad1: [boolean, ...(string | 1)[], symbol] = multiRest; // ERROR: number ~> string | 1
+                                                            ^^^^^^^^^
+
+References:
+   non_last_rest.ts:14:42
+   14| type MultiRestInst = MultiRest<string[], number[]>;
+                                                ^^^^^^ [1]
+   non_last_rest.ts:32:29
+   32|   const bad1: [boolean, ...(string | 1)[], symbol] = multiRest; // ERROR: number ~> string | 1
+                                   ^^^^^^ [2]
+   non_last_rest.ts:32:38
+   32|   const bad1: [boolean, ...(string | 1)[], symbol] = multiRest; // ERROR: number ~> string | 1
+                                            ^ [3]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:33:63
+
+Cannot assign `multiRest` to `bad2` because in index `2`: `symbol` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   non_last_rest.ts:33:63
+   33|   const bad2: [boolean, ...(string | 1 | number)[], string] = multiRest; // ERROR: symbol ~> string
+                                                                     ^^^^^^^^^
+
+References:
+   non_last_rest.ts:13:85
+   13| type MultiRest<A extends unknown[], B extends unknown[]> = [boolean, ...A, 1, ...B, symbol];
+                                                                                           ^^^^^^ [1]
+   non_last_rest.ts:33:53
+   33|   const bad2: [boolean, ...(string | 1 | number)[], string] = multiRest; // ERROR: symbol ~> string
+                                                           ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:34:56
+
+Cannot assign `mid` to `bad3` because `[boolean, ...Array<string>, number]` [1] is incompatible with
+`[boolean, ...Array<string>, string, number]` [2]. [incompatible-type]
+
+   non_last_rest.ts:34:56
+   34|   const bad3: [boolean, ...string[], string, number] = mid; // ERROR
+                                                              ^^^
+
+References:
+   non_last_rest.ts:16:20
+   16| declare const mid: Mid;
+                          ^^^ [1]
+   non_last_rest.ts:34:15
+   34|   const bad3: [boolean, ...string[], string, number] = mid; // ERROR
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:35:68
+
+Cannot assign `mid` to `bad4` because `[boolean, ...Array<string | number>]` [1] has 1 or more elements but
+`[boolean, string | number, ...Array<string | number>]` [2] has 2 or more elements. [invalid-tuple-arity]
+
+   non_last_rest.ts:35:68
+   35|   const bad4: [boolean, string | number, ...(string | number)[]] = mid; // ERROR
+                                                                          ^^^
+
+References:
+   non_last_rest.ts:16:20
+   16| declare const mid: Mid;
+                          ^^^ [1]
+   non_last_rest.ts:35:15
+   35|   const bad4: [boolean, string | number, ...(string | number)[]] = mid; // ERROR
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:42:25
+
+Cannot assign `mid[1]` to `i1Bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   non_last_rest.ts:42:25
+   42|   const i1Bad: string = mid[1]; // ERROR: number ~> string
+                               ^^^^^^
+
+References:
+   non_last_rest.ts:11:35
+   11| type Mid = [boolean, ...string[], number];
+                                         ^^^^^^ [1]
+   non_last_rest.ts:42:16
+   42|   const i1Bad: string = mid[1]; // ERROR: number ~> string
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:44:25
+
+Cannot assign `lead[0]` to `l0Bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   non_last_rest.ts:44:25
+   44|   const l0Bad: string = lead[0]; // ERROR: number ~> string
+                               ^^^^^^^
+
+References:
+   non_last_rest.ts:10:34
+   10| export type Lead = [...string[], number];
+                                        ^^^^^^ [1]
+   non_last_rest.ts:44:16
+   44|   const l0Bad: string = lead[0]; // ERROR: number ~> string
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:46:21
+
+Cannot assign `mid.length` to `lenBad` because `number` [1] is incompatible with `2` [2]. [incompatible-type]
+
+   non_last_rest.ts:46:21
+   46|   const lenBad: 2 = mid.length; // ERROR: number ~> 2
+                           ^^^^^^^^^^
+
+References:
+   non_last_rest.ts:16:20
+   16| declare const mid: Mid;
+                          ^^^ [1]
+   non_last_rest.ts:46:17
+   46|   const lenBad: 2 = mid.length; // ERROR: number ~> 2
+                       ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:51:12
+
+Cannot assign `true` to `mid[1]` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `string` [2].
+ - Or `true` [1] is incompatible with `number` [3].
+
+   non_last_rest.ts:51:12
+   51|   mid[1] = true; // ERROR: boolean ~> string | number
+                  ^^^^ [1]
+
+References:
+   non_last_rest.ts:11:25
+   11| type Mid = [boolean, ...string[], number];
+                               ^^^^^^ [2]
+   non_last_rest.ts:11:35
+   11| type Mid = [boolean, ...string[], number];
+                                         ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:55:20
+
+Invalid tuple type [1], required tuple element [2] must be after optional tuple element [3].
+[tuple-required-after-optional]
+
+   non_last_rest.ts:55:20
+   55| type ReqAfterOpt = [boolean?, ...string[], number]; // ERROR
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   non_last_rest.ts:55:44
+   55| type ReqAfterOpt = [boolean?, ...string[], number]; // ERROR
+                                                  ^^^^^^ [2]
+   non_last_rest.ts:55:21
+   55| type ReqAfterOpt = [boolean?, ...string[], number]; // ERROR
+                           ^^^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   tuple_spread.ts:6:34
-   6| const arraysBad: Array<string> = arrays; // ERROR: number ~> string
-                                       ^^^^^^
+   tuple_spread.ts:13:34
+   13| const arraysBad: Array<string> = arrays; // ERROR: number ~> string
+                                        ^^^^^^
 
 References:
-   tuple_spread.ts:4:59
-   4| declare const arrays: Concat<Array<string>, ReadonlyArray<number>>;
-                                                                ^^^^^^ [1]
-   tuple_spread.ts:6:24
-   6| const arraysBad: Array<string> = arrays; // ERROR: number ~> string
-                             ^^^^^^ [2]
+   tuple_spread.ts:11:59
+   11| declare const arrays: Concat<Array<string>, ReadonlyArray<number>>;
+                                                                 ^^^^^^ [1]
+   tuple_spread.ts:13:24
+   13| const arraysBad: Array<string> = arrays; // ERROR: number ~> string
+                              ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:11:52
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:18:52
 
 Cannot assign `middle` to `middleBad` because in index `1`: [incompatible-type]
  - Either `number` [1] is incompatible with `string` [2].
  - Or `number` [1] is incompatible with `1` [3].
 
-   tuple_spread.ts:11:52
-   11| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
+   tuple_spread.ts:18:52
+   18| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
                                                           ^^^^^^
 
 References:
-   tuple_spread.ts:9:51
-    9| declare const middle: Middle<Array<string>, Array<number>>;
+   tuple_spread.ts:16:51
+   16| declare const middle: Middle<Array<string>, Array<number>>;
                                                          ^^^^^^ [1]
-   tuple_spread.ts:11:37
-   11| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
+   tuple_spread.ts:18:37
+   18| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
                                            ^^^^^^ [2]
-   tuple_spread.ts:11:46
-   11| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
+   tuple_spread.ts:18:46
+   18| const middleBad: [boolean, ...Array<string | 1>] = middle; // ERROR: number ~> string | 1
                                                     ^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:22:10
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:29:10
 
 Cannot return array literal because array literal [1] is incompatible with `[...A, ...B]` [2]. [incompatible-type]
 
-   tuple_spread.ts:22:10
-   22|   return ['x']; // ERROR
+   tuple_spread.ts:29:10
+   29|   return ['x']; // ERROR
                 ^^^^^ [1]
 
 References:
-   tuple_spread.ts:21:72
-   21| function concatOfGenerics<A extends unknown[], B extends unknown[]>(): [...A, ...B] {
+   tuple_spread.ts:28:72
+   28| function concatOfGenerics<A extends unknown[], B extends unknown[]>(): [...A, ...B] {
                                                                               ^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:25:10
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:32:10
 
 Cannot return array literal because array literal [1] is incompatible with `[...Array<string>, ...A]` [2].
 [incompatible-type]
 
-   tuple_spread.ts:25:10
-   25|   return ['x']; // ERROR
+   tuple_spread.ts:32:10
+   32|   return ['x']; // ERROR
                 ^^^^^ [1]
 
 References:
-   tuple_spread.ts:24:51
-   24| function arrayThenGeneric<A extends unknown[]>(): [...string[], ...A] {
+   tuple_spread.ts:31:51
+   31| function arrayThenGeneric<A extends unknown[]>(): [...string[], ...A] {
                                                          ^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:28:10
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:35:10
 
 Cannot return array literal because array literal [1] is incompatible with `[...A, ...Array<string>]` [2].
 [incompatible-type]
 
-   tuple_spread.ts:28:10
-   28|   return ['x']; // ERROR
+   tuple_spread.ts:35:10
+   35|   return ['x']; // ERROR
                 ^^^^^ [1]
 
 References:
-   tuple_spread.ts:27:51
-   27| function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
+   tuple_spread.ts:34:51
+   34| function genericThenArray<A extends unknown[]>(): [...A, ...string[]] {
                                                          ^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:35:50
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:46:45
 
-Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
+Cannot assign `leading` to `leadingBad1` because in index `0`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
 
-   tuple_spread.ts:35:50
-   35| type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean]; // ERROR (TypeScript accepts)
-                                                        ^^^^^^^^^^^^^^^
-
-References:
-   tuple_spread.ts:36:32
-   36| declare const leading: Leading<Array<string>>;
-                                      ^^^^^^^^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:38:59
-
-Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
-
-   tuple_spread.ts:38:59
-   38| type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]]; // ERROR (TypeScript accepts)
-                                                                 ^^^^^^^^^^^^^^^^^^^^
+   tuple_spread.ts:46:45
+   46| const leadingBad1: [...number[], boolean] = leading; // ERROR: string ~> number
+                                                   ^^^^^^^
 
 References:
-   tuple_spread.ts:39:50
-   39| declare const leadingFromTuple: LeadingFromTuple<Array<string>>;
-                                                        ^^^^^^^^^^^^^ [1]
+   tuple_spread.ts:43:38
+   43| declare const leading: Leading<Array<string>>;
+                                            ^^^^^^ [1]
+   tuple_spread.ts:46:24
+   46| const leadingBad1: [...number[], boolean] = leading; // ERROR: string ~> number
+                              ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:47:44
+
+Cannot assign `leading` to `leadingBad2` because in index `1`: `boolean` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   tuple_spread.ts:47:44
+   47| const leadingBad2: [...string[], number] = leading; // ERROR: boolean ~> number
+                                                  ^^^^^^^
+
+References:
+   tuple_spread.ts:42:57
+   42| type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean];
+                                                               ^^^^^^^ [1]
+   tuple_spread.ts:47:34
+   47| const leadingBad2: [...string[], number] = leading; // ERROR: boolean ~> number
+                                        ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:52:52
+
+Cannot assign `leadingFromTuple` to `leadingFromTupleBad` because in index `1`: `boolean` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   tuple_spread.ts:52:52
+   52| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
+                                                          ^^^^^^^^^^^^^^^^
+
+References:
+   tuple_spread.ts:49:70
+   49| type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]];
+                                                                            ^^^^^^^ [1]
+   tuple_spread.ts:52:42
+   52| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
+                                                ^^^^^^ [2]
 
 
 
-Found 8 errors
+Found 20 errors

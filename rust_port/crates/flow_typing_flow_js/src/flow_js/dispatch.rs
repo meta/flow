@@ -4417,10 +4417,11 @@ fn __flow_impl<'cx>(
             if tuple_type_inexact != Some(true)
                 && let NominalT { nominal_type, .. } = l.deref()
                 && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
-                    items,
+                    data,
                 )) = &nominal_type.nominal_id
             {
-                let spread = items
+                let spread = data
+                    .elements
                     .iter()
                     .zip(nominal_type.nominal_type_args.iter())
                     .map(|(item, (_, reason, t, _))| match item {
@@ -4438,7 +4439,7 @@ fn __flow_impl<'cx>(
                             },
                             None,
                         ))),
-                        nominal::GenericTupleElement::Rest => {
+                        nominal::GenericTupleElement::Rest { .. } => {
                             ResolvedParam::ResolvedSpreadArg(Box::new(ResolvedSpreadArgData(
                                 reason.dupe(),
                                 ROArrayAT(Box::new(ROArrayATData {
@@ -4449,7 +4450,7 @@ fn __flow_impl<'cx>(
                                 None,
                             )))
                         }
-                        nominal::GenericTupleElement::Variadic => {
+                        nominal::GenericTupleElement::Variadic { .. } => {
                             ResolvedParam::ResolvedVariadicSpreadArg(t.dupe())
                         }
                     })

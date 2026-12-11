@@ -8826,13 +8826,19 @@ pub mod nominal {
         /// runs: a recursive type refers to itself. Its upper bound is that evaluation, which is
         /// read once the evaluation is over.
         StuckEvalForRunningEvaluation(Rc<(super::eval::Id, Destructor)>),
-        StuckEvalForSpreadTupleType(Rc<Vec<GenericTupleElement>>),
+        StuckEvalForSpreadTupleType(Rc<SpreadTupleTypeData>),
     }
 
-    /// A tuple type with a spread of a type known only through its bound that cannot be its rest
-    /// element is a generic tuple type, a stuck evaluation whose type arguments are its elements.
-    /// This is what each one is: an element, a rest element of the type argument, or the spread
-    /// of the type argument.
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct SpreadTupleTypeData {
+        pub elements: Vec<GenericTupleElement>,
+        pub strictness_kind: TypeStrictnessKind,
+    }
+
+    /// A tuple type with a spread of a type known only through its bound, or a concrete non-last
+    /// array spread in TypeScript, is a generalized tuple type, a stuck evaluation whose type
+    /// arguments are its elements. This is what each one is: an element, a rest element of the
+    /// type argument, or the spread of the type argument.
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub enum GenericTupleElement {
         Element {
@@ -8840,8 +8846,22 @@ pub mod nominal {
             optional: bool,
             polarity: Polarity,
         },
-        Rest,
-        Variadic,
+        Rest {
+            polarity: Polarity,
+        },
+        Variadic {
+            polarity: Polarity,
+        },
+    }
+
+    impl GenericTupleElement {
+        pub fn polarity(&self) -> Polarity {
+            match self {
+                Self::Element { polarity, .. }
+                | Self::Rest { polarity }
+                | Self::Variadic { polarity } => *polarity,
+            }
+        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

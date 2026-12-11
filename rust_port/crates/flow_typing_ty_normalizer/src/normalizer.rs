@@ -3238,8 +3238,13 @@ mod type_converter {
                 },
             );
         }
-        if let K::StuckEvalForSpreadTupleType(items) = kind {
+        if let K::StuckEvalForSpreadTupleType(data) = kind {
             use nominal::GenericTupleElement as G;
+            let items = &data.elements;
+            let readonly = !items.is_empty()
+                && items
+                    .iter()
+                    .all(|item| item.polarity() == Polarity::Positive);
             let elements = items
                 .iter()
                 .zip(args)
@@ -3253,24 +3258,33 @@ mod type_converter {
                         } => ty::TupleElement::TupleElement {
                             name: name.clone(),
                             t,
-                            polarity: type_polarity(*polarity),
+                            polarity: if readonly {
+                                ty::Polarity::Neutral
+                            } else {
+                                type_polarity(*polarity)
+                            },
                             optional: *optional,
                         },
-                        G::Rest => ty::TupleElement::TupleSpread {
+                        G::Rest { polarity } => ty::TupleElement::TupleSpread {
                             name: None,
                             t: Arc::new(ty::Ty::Arr(ty::ArrT {
-                                arr_readonly: false,
+                                arr_readonly: !readonly && *polarity == Polarity::Positive,
                                 arr_elt_t: t,
                             })),
                         },
-                        G::Variadic => ty::TupleElement::TupleSpread { name: None, t },
+                        G::Variadic { .. } => ty::TupleElement::TupleSpread { name: None, t },
                     })
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
-            return Ok(Arc::new(ty::Ty::Tup {
+            let tup = Arc::new(ty::Ty::Tup {
                 elements: elements.into(),
                 inexact: false,
-            }));
+            });
+            return Ok(if readonly {
+                Arc::new(ty::Ty::Utility(ty::Utility::ReadOnly(tup)))
+            } else {
+                tup
+            });
         }
         let (input, destructor) = match (kind, args.as_slice()) {
             (K::StuckEvalForNonMaybeType, [t]) => (*t, D::NonMaybeType),

@@ -4109,29 +4109,13 @@ fn generic_tuple_elements(
     let NominalT { nominal_type, .. } = t.deref() else {
         return None;
     };
-    let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(items)) =
+    let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data)) =
         &nominal_type.nominal_id
     else {
         return None;
     };
-    let strictness_kind = match nominal_type.upper_t.as_deref() {
-        Some(DefT(
-            _,
-            deref!(ArrT(deref!(TupleAT(deref!(TupleATData {
-                strictness_kind,
-                ..
-            }))))),
-        ))
-        | Some(DefT(
-            _,
-            deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
-                strictness_kind,
-                ..
-            }))))),
-        )) => *strictness_kind,
-        _ => TypeStrictnessKind::Flow,
-    };
-    let elements = items
+    let elements = data
+        .elements
         .iter()
         .cloned()
         .zip(
@@ -4141,7 +4125,7 @@ fn generic_tuple_elements(
                 .map(|(_, _, t, _)| t.dupe()),
         )
         .collect();
-    Some((elements, strictness_kind))
+    Some((elements, data.strictness_kind))
 }
 
 /// What a generic tuple type is checked against in `u`.
@@ -4234,10 +4218,10 @@ fn generic_tuple_subtype<'cx>(
                         &type_util::slot_value_t(t, *optional),
                         &elem_t,
                     )?,
-                    G::Rest => {
+                    G::Rest { .. } => {
                         FlowJs::rec_flow_t_with_env(cx, env, trace, elem_use_op.dupe(), t, &elem_t)?
                     }
-                    G::Variadic => {
+                    G::Variadic { .. } => {
                         FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t, &elems_t)?
                     }
                 }
@@ -4253,7 +4237,7 @@ fn generic_tuple_subtype<'cx>(
             flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
         )
     };
-    let is_rest = |item: &G| matches!(item, G::Rest);
+    let is_rest = |item: &G| matches!(item, G::Rest { .. });
     let is_required = |item: &G| {
         matches!(
             item,
@@ -4267,8 +4251,8 @@ fn generic_tuple_subtype<'cx>(
         G::Element {
             polarity, optional, ..
         } => Some((*polarity, *optional)),
-        G::Rest => Some((Polarity::Neutral, false)),
-        G::Variadic => None,
+        G::Rest { polarity } => Some((*polarity, false)),
+        G::Variadic { .. } => None,
     };
     let lower_rest = lower.iter().any(|(item, _)| is_rest(item));
     let upper_variable = upper
