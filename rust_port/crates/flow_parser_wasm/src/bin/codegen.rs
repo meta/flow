@@ -1074,7 +1074,7 @@ fn generate_estree_visitor_keys_flow() {
 
 'use strict';
 
-export type VisitorKeys = Readonly<{{[string]: ReadonlyArray<string>}}>;
+export type VisitorKeys = Readonly<{{[key: string]: ReadonlyArray<string>}}>;
 
 declare module.exports: VisitorKeys;
 ",

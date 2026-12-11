@@ -1132,9 +1132,9 @@ type JestPrettyFormatColors = {
   ...
 };
 
-type JestPrettyFormatIndent = (string) => string;
+type JestPrettyFormatIndent = (str: string) => string;
 type JestPrettyFormatRefs = Array<any>;
-type JestPrettyFormatPrint = (any) => string;
+type JestPrettyFormatPrint = (val: any) => string;
 type JestPrettyFormatStringOrNull = string | null;
 
 type JestPrettyFormatOptions = {|
@@ -1165,7 +1165,7 @@ type JestPrettyFormatPlugin = {
     opts: JestPrettyFormatOptions,
     colors: JestPrettyFormatColors
   ) => string,
-  test: (any) => boolean,
+  test: (val: any) => boolean,
   ...
 };
 

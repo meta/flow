@@ -17,6 +17,6 @@
 
 'use strict';
 
-export type VisitorKeys = Readonly<{[string]: ReadonlyArray<string>}>;
+export type VisitorKeys = Readonly<{[key: string]: ReadonlyArray<string>}>;
 
 declare module.exports: VisitorKeys;

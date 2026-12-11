@@ -19,7 +19,7 @@ type VisitorOptions = Readonly<{
   childVisitorKeys?: VisitorKeysType | null,
 }>;
 
-function isNode(node: unknown) /*: implies node is {readonly [string]: unknown} */ {
+function isNode(node: unknown) /*: implies node is {readonly [key: string]: unknown} */ {
   return (
     typeof node === 'object' && node != null && typeof node.type === 'string'
   );
@@ -87,7 +87,7 @@ type NodeChildValueOrArray = NodeChildValue | ReadonlyArray<?NodeChildValue>;
     this.visitChildren(node);
   }
 
-  visitArray: (?ReadonlyArray<?ESNode>) => void = (arr): void => {
+  visitArray: (arr: ?ReadonlyArray<?ESNode>) => void = (arr): void => {
     if (arr == null) {
       return;
     }

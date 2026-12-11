@@ -19,7 +19,7 @@ declare module 'prompt-confirm' {
           }>,
     ): Confirm;
 
-    ask(cb: (?string) => void): void;
+    ask(cb: (answer: ?string) => void): void;
     run(): Promise<?string>;
   }
   declare module.exports: typeof Confirm;

@@ -2554,7 +2554,7 @@ declare module 'fs' {
       ...
     }>,
     writeFile(
-      FSPromisePath | FileHandle,
+      file: FSPromisePath | FileHandle,
       data: string | Buffer | Uint8Array,
       options?: string | WriteOptions,
     ): Promise<void>,
@@ -3351,9 +3351,9 @@ declare module 'perf_hooks' {
     setResourceTimingBufferSize(maxSize: number): void;
     readonly timeOrigin: number;
     timerify<TArgs extends Iterable<unknown>, TReturn>(
-      fn: (...TArgs) => TReturn,
+      fn: (...args: TArgs) => TReturn,
       options?: Readonly<{histogram?: RecordableHistogram}>,
-    ): (...TArgs) => TReturn;
+    ): (...args: TArgs) => TReturn;
     toJSON(): unknown;
   }
 
@@ -3545,7 +3545,7 @@ type readline$InterfaceCompleter = (
   | [Array<string>, string]
   | ((
       line: string,
-      ((err: ?Error, data: [Array<string>, string]) => void),
+      callback: (err: ?Error, data: [Array<string>, string]) => void,
     ) => void);
 
 declare class readline$Interface extends events$EventEmitter {
@@ -4108,7 +4108,7 @@ type tls$Certificate = {
   fingerprint256: string,
   ext_key_usage?: Array<string>,
   subjectaltname?: string,
-  infoAccess?: {[string]: Array<string>, ...},
+  infoAccess?: {[key: string]: Array<string>, ...},
   issuerCertificate?: tls$Certificate,
   ...
 };
@@ -4300,7 +4300,7 @@ declare module 'url' {
     hostname: string | null,
     hash: string | null,
     search: string | null,
-    query: string | null | {[string]: string, ...},
+    query: string | null | {[key: string]: string, ...},
     pathname: string | null,
     path: string | null,
     href: string,
@@ -4313,7 +4313,7 @@ declare module 'url' {
 
   declare type UrlWithParsedQuery = {|
     ...Url,
-    query: {[string]: string, ...},
+    query: {[key: string]: string, ...},
   |};
 
   declare function parse(
@@ -4355,7 +4355,7 @@ declare module 'url' {
         | string
         | URLSearchParams
         | Array<[string, string]>
-        | {[string]: string, ...},
+        | {[key: string]: string, ...},
     ): void;
     append(name: string, value: string): void;
     delete(name: string, value?: void): void;
@@ -4507,7 +4507,7 @@ type util$ParseArgsOptionsToValues<TOptions> = {
   [key in keyof TOptions]: util$ParseArgsOptionToValue<{|
     multiple: false,
     ...TOptions[key],
-  |}>,
+  |}>;
 };
 
 type util$ParseArgsToken =
@@ -4548,7 +4548,7 @@ declare module 'util' {
   declare function stripVTControlCharacters(str: string): string;
 
   declare function parseArgs<
-    TOptions extends {readonly [string]: util$ParseArgsOption} = {},
+    TOptions extends {readonly [key: string]: util$ParseArgsOption} = {},
   >(config: {
     args?: Array<string>,
     options?: TOptions,
@@ -4562,7 +4562,7 @@ declare module 'util' {
   };
 
   declare function parseArgs<
-    TOptions extends {[string]: util$ParseArgsOption} = {},
+    TOptions extends {[key: string]: util$ParseArgsOption} = {},
   >(config: {
     args?: Array<string>,
     options?: TOptions,
@@ -4849,7 +4849,7 @@ type zlib$brotliOptions = {
   finishFlush?: number,
   chunkSize?: number,
   params?: {
-    [number]: boolean | number,
+    [index: number]: boolean | number,
     ...
   },
   maxOutputLength?: number,
@@ -4861,7 +4861,7 @@ type zlib$zstdOptions = {
   finishFlush?: number,
   chunkSize?: number,
   params?: {
-    [number]: boolean | number,
+    [index: number]: boolean | number,
     ...
   },
   maxOutputLength?: number,
@@ -5644,18 +5644,18 @@ declare class Process extends events$EventEmitter {
   emitWarning(warning: string | Error): void;
   emitWarning(
     warning: string,
-    typeOrCtor: string | ((...empty) => unknown),
+    typeOrCtor: string | ((...args: empty) => unknown),
   ): void;
   emitWarning(
     warning: string,
     type: string,
-    codeOrCtor: string | ((...empty) => unknown),
+    codeOrCtor: string | ((...args: empty) => unknown),
   ): void;
   emitWarning(
     warning: string,
     type: string,
     code: string,
-    ctor?: (...empty) => unknown,
+    ctor?: (...args: empty) => unknown,
   ): void;
   execArgv: Array<string>;
   execPath: string;
@@ -5685,7 +5685,7 @@ declare class Process extends events$EventEmitter {
     },
     rss: () => number,
   };
-  nextTick: <T>(cb: (...T) => unknown, ...T) => void;
+  nextTick: <T>(cb: (...args: T) => unknown, ...args: T) => void;
   pid: number;
   platform: string;
   release: {
