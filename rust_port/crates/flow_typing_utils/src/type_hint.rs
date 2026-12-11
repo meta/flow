@@ -2062,20 +2062,32 @@ fn walk_decomposition<'cx>(
 
 fn fully_resolve_final_result<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
     t: Type,
     kind: HintKind,
-) -> HintEvalResult {
-    if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
-        flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
-            vec![format!(
-                "Encountered placeholder type: {}",
-                flow_typing_debug::dump_t(Some(3), cx, &t),
-            )]
-        });
-        HintEvalResult::EncounteredPlaceholder(t)
-    } else {
-        HintEvalResult::HintAvailable(t, kind)
+) -> Result<HintEvalResult, JobError> {
+    if !flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
+        return Ok(HintEvalResult::HintAvailable(t, kind));
     }
+    let hint_env = env.signature_tvar_env();
+    if let Some(concrete) = cx.run_in_hint_eval_mode(|cx| {
+        in_sandbox_cx(cx, &t, |cx, t| {
+            Ok(FlowJs::singleton_concrete_type_for_inspection_with_env(
+                cx, &hint_env, reason, &t,
+            )?)
+        })
+    })? && !flow_js_utils::tvar_visitors::has_placeholders(cx, &concrete)
+    {
+        return Ok(HintEvalResult::HintAvailable(concrete, kind));
+    }
+    flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
+        vec![format!(
+            "Encountered placeholder type: {}",
+            flow_typing_debug::dump_t(Some(3), cx, &t),
+        )]
+    });
+    Ok(HintEvalResult::EncounteredPlaceholder(t))
 }
 
 fn evaluate_hint_ops<'cx>(
@@ -2179,10 +2191,10 @@ fn evaluate_hint_ops<'cx>(
         }
         _ => cx.run_in_hint_eval_mode(|cx| loop_ops(cx, &hint_env, opts, reason, t, &ops))?,
     };
-    Ok(match result {
-        None => HintEvalResult::DecompositionError,
-        Some(t) => fully_resolve_final_result(cx, t, kind),
-    })
+    match result {
+        None => Ok(HintEvalResult::DecompositionError),
+        Some(t) => fully_resolve_final_result(cx, env, reason, t, kind),
+    }
 }
 
 fn evaluate_hint_inner<'cx>(
@@ -2207,7 +2219,7 @@ fn evaluate_hint_inner<'cx>(
             any_t::annot(flow_common::reason::mk_reason(None, ALoc::default())),
             HintKind::ExpectedTypeHint,
         ),
-        Hint::HintT(t, kind) => fully_resolve_final_result(cx, t?, kind),
+        Hint::HintT(t, kind) => fully_resolve_final_result(cx, env, reason, t?, kind)?,
         Hint::HintDecomp(ops, t, kind) => {
             let ops_vec = ops.into_vec();
             evaluate_hint_ops(cx, env, opts, reason, t?, kind, ops_vec)?
