@@ -400,22 +400,19 @@ fn binder_of_member_reference(
     // across IDE requests, so they are rolled back rather than left behind.
     let (expanded, object_ty) = cx.run_and_rolled_back_cache(|cx| {
         let errors = cx.errors();
-        let genv = ty_normalizer_flow::mk_genv(
-            Options {
-                expand_internal_types: true,
-                expand_enum_members: false,
-                evaluate_type_destructors: EvaluateTypeDestructorsMode::EvaluateNone,
-                optimize_types: false,
-                omit_targ_defaults_option: false,
-                merge_bot_and_any_kinds: true,
-                verbose_normalizer: false,
-                max_depth: Some(MAX_DEPTH_OF_MEMBER_LOOKUP),
-                max_type_size: None,
-                toplevel_is_type_identifier_reference: false,
-            },
-            typed_ast_opt,
-            file_sig,
-        );
+        let options = Options {
+            expand_internal_types: true,
+            expand_enum_members: false,
+            evaluate_type_destructors: EvaluateTypeDestructorsMode::EvaluateNone,
+            optimize_types: false,
+            omit_targ_defaults_option: false,
+            merge_bot_and_any_kinds: true,
+            verbose_normalizer: false,
+            max_depth: Some(MAX_DEPTH_OF_MEMBER_LOOKUP),
+            max_type_size: None,
+            toplevel_is_type_identifier_reference: false,
+        };
+        let genv = ty_normalizer_flow::mk_genv(options.clone(), typed_ast_opt, file_sig.dupe());
         let expanded = ty_normalizer_flow::expand_members(
             force_instance,
             Some(vec![prop_name.dupe()]),
@@ -423,7 +420,15 @@ fn binder_of_member_reference(
             &genv,
             object_type,
         );
-        let object_ty = ty_normalizer_flow::from_type(cx, &genv, object_type);
+        let owner_genv = ty_normalizer_flow::mk_genv(
+            Options {
+                evaluate_type_destructors: EvaluateTypeDestructorsMode::EvaluateForHover,
+                ..options
+            },
+            typed_ast_opt,
+            file_sig,
+        );
+        let object_ty = ty_normalizer_flow::from_type(cx, &owner_genv, object_type);
         cx.reset_errors(errors);
         (expanded, object_ty)
     });
