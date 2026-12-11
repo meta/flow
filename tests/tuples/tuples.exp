@@ -2298,73 +2298,87 @@ References:
                                       ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:139:1
+Error -------------------------------------------------------------------------------------------------- spread.js:142:3
 
-Cannot call `noReversal1` because `T` [1] is underconstrained by call of `noReversal1` [2]. Either add explicit type
-arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+Cannot cast `x` to `[10]` because in index `0`: `9` [1] is incompatible with `10` [2]. [incompatible-type]
 
-   spread.js:139:1
-   139| noReversal1([1, 9, 2]); // ERROR
-        ^^^^^^^^^^^
+   spread.js:142:3
+   142|   x as [10]; // ERROR
+          ^
 
 References:
-   spread.js:138:30
-   138| declare function noReversal1<T>(xs: [1, ...T, 2]): T;
-                                     ^ [1]
-   spread.js:139:1
-   139| noReversal1([1, 9, 2]); // ERROR
-        ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   spread.js:140:32
+   140|   const x = middleReversal([1, 9, 2]); // OK
+                                       ^ [1]
+   spread.js:142:9
+   142|   x as [10]; // ERROR
+                ^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:142:1
+Error ------------------------------------------------------------------------------------------------- spread.js:144:23
+
+Cannot call `middleReversal` with array literal bound to `xs` because in index `2`: `3` [1] is incompatible with
+`2` [2]. [incompatible-type]
+
+   spread.js:144:23
+   144| middleReversal([1, 9, 3]); // ERROR
+                              ^ [1]
+
+References:
+   spread.js:138:50
+   138| declare function middleReversal<T>(xs: [1, ...T, 2]): T;
+                                                         ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- spread.js:147:1
 
 Cannot call `noReversal2` because `T` [1] is underconstrained by call of `noReversal2` [2]. Either add explicit type
 arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
 
-   spread.js:142:1
-   142| noReversal2([1, 2, 3]); // ERROR
+   spread.js:147:1
+   147| noReversal2([1, 2, 3]); // ERROR
         ^^^^^^^^^^^
 
 References:
-   spread.js:141:30
-   141| declare function noReversal2<T>(xs: [...T, ...any]): T;
+   spread.js:146:30
+   146| declare function noReversal2<T>(xs: [...T, ...any]): T;
                                      ^ [1]
-   spread.js:142:1
-   142| noReversal2([1, 2, 3]); // ERROR
+   spread.js:147:1
+   147| noReversal2([1, 2, 3]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:155:3
+Error -------------------------------------------------------------------------------------------------- spread.js:160:3
 
 Cannot cast `x[0]` to `empty` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   spread.js:155:3
-   155|   x[0] as empty; // ERROR
+   spread.js:160:3
+   160|   x[0] as empty; // ERROR
           ^^^^
 
 References:
-   spread.js:154:21
-   154|   declare const x: [0, 1, ...[]];
+   spread.js:159:21
+   159|   declare const x: [0, 1, ...[]];
                             ^ [1]
-   spread.js:155:11
-   155|   x[0] as empty; // ERROR
+   spread.js:160:11
+   160|   x[0] as empty; // ERROR
                   ^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- spread.js:161:3
+Error -------------------------------------------------------------------------------------------------- spread.js:166:3
 
 Cannot cast `x[0]` to `empty` because `0` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   spread.js:161:3
-   161|   x[0] as empty; // ERROR
+   spread.js:166:3
+   166|   x[0] as empty; // ERROR
           ^^^^
 
 References:
-   spread.js:160:21
-   160|   declare const x: [0, 1, ...[2, 3]];
+   spread.js:165:21
+   165|   declare const x: [0, 1, ...[2, 3]];
                             ^ [1]
-   spread.js:161:11
-   161|   x[0] as empty; // ERROR
+   spread.js:166:11
+   166|   x[0] as empty; // ERROR
                   ^^^^^ [2]
 
 
@@ -3156,4 +3170,4 @@ References:
 
 
 
-Found 196 errors
+Found 197 errors

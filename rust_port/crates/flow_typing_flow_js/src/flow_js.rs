@@ -227,7 +227,7 @@ mod helpers;
 pub(crate) use helpers::mk_react_dro;
 mod inheritance_helpers;
 mod instantiation_helpers;
-mod multi_arg_helpers;
+pub(crate) mod multi_arg_helpers;
 pub mod recursion_check;
 mod unification_helpers;
 

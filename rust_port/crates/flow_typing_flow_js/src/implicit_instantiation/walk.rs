@@ -75,6 +75,7 @@ use flow_typing_type::type_::dummy_prototype;
 use flow_typing_type::type_::empty_tuple_view;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
+use flow_typing_type::type_::nominal::GenericTupleElement;
 use flow_typing_type::type_::null;
 use flow_typing_type::type_::object::ObjectToolReactConfigData;
 use flow_typing_type::type_::placeholder_t;
@@ -84,6 +85,9 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::*;
 use crate::check_polarity;
+use crate::flow_js::multi_arg_helpers::is_generic_tuple_type;
+use crate::flow_js::multi_arg_helpers::pack_spread_tuple_from_items;
+use crate::subtyping_kit::generic_tuple_elements;
 
 const MAX_DEPTH: u32 = 32;
 
@@ -7027,9 +7031,9 @@ impl<'e> Walker<'e> {
         lower: bool,
     ) -> Result<(), FlowJsException> {
         let other = self.resolve(cx, if lower { u } else { l });
-        // A generic tuple type gives its elements through its upper bound, as subtyping reads it
-        // against a tuple type that is not generic.
-        let other = match other.deref() {
+        // A generalized tuple type gives its leading elements through its upper bound, while a
+        // middle or trailing spread followed by elements can also split its full item list directly.
+        let other_upper = match other.deref() {
             TypeInner::NominalT { nominal_type, .. }
                 if !lower
                     && let nominal::Id::StuckEval(
@@ -7037,37 +7041,72 @@ impl<'e> Walker<'e> {
                     ) = &nominal_type.nominal_id
                     && let Some(upper) = &nominal_type.upper_t =>
             {
-                self.resolve(cx, upper)
+                Some(self.resolve(cx, upper))
             }
-            _ => other,
+            _ => None,
         };
         if !lower {
             self.spread_tuple_pairs.push((l.dupe(), u.dupe()));
         }
         let mut offset = 0;
         let n = items.len();
-        for (k, item) in items.into_iter().enumerate() {
+        let mut iter = items.into_iter().enumerate();
+        while let Some((k, item)) = iter.next() {
             let (t, part) = match item {
                 TupleItem::Elem(t) => {
-                    let part = arr_elem_at(&other, offset);
+                    let target = other_upper.as_ref().unwrap_or(&other);
+                    let part = arr_elem_at(target, offset);
                     offset += 1;
                     (t, part)
                 }
                 TupleItem::Spread(t) if k + 1 == n => {
-                    let part = arr_slice(&other, offset, None);
+                    let part = if is_generic_tuple_type(&other)
+                        && let Some((middle, _)) = arr_tail_split(cx, &other, offset, 0)
+                    {
+                        Some(middle)
+                    } else {
+                        let target = other_upper.as_ref().unwrap_or(&other);
+                        arr_slice(target, offset, None)
+                    };
                     (t, part)
                 }
                 TupleItem::Spread(t) => match self.known_length(cx, &t) {
                     Some(len) => {
-                        let part = arr_slice(&other, offset, Some(len));
+                        let target = other_upper.as_ref().unwrap_or(&other);
+                        let part = arr_slice(target, offset, Some(len));
                         offset += len;
                         (t, part)
                     }
-                    None if !self.second_pass => {
-                        self.deferred.push((l.dupe(), u.dupe()));
-                        return Ok(());
-                    }
                     None => {
+                        let rest_items: Vec<TupleItem> = iter.map(|(_, it)| it).collect();
+                        let tail_elems: Option<Vec<Type>> = rest_items
+                            .iter()
+                            .map(|it| match it {
+                                TupleItem::Elem(et) => Some(et.dupe()),
+                                TupleItem::Spread(_) => None,
+                            })
+                            .collect();
+                        if let Some(tail_elems) = tail_elems
+                            && let Some((middle, suffix)) =
+                                arr_tail_split(cx, &other, offset, tail_elems.len())
+                        {
+                            if lower {
+                                self.walk(cx, &t, &middle)?;
+                                for (tail_t, suf_t) in tail_elems.iter().zip(suffix.iter()) {
+                                    self.walk(cx, tail_t, suf_t)?;
+                                }
+                            } else {
+                                self.walk(cx, &middle, &t)?;
+                                for (tail_t, suf_t) in tail_elems.iter().zip(suffix.iter()) {
+                                    self.walk(cx, suf_t, tail_t)?;
+                                }
+                            }
+                            return Ok(());
+                        }
+                        if !self.second_pass {
+                            self.deferred.push((l.dupe(), u.dupe()));
+                            return Ok(());
+                        }
                         return self.give_up(cx, "spread of unknown length", l, u);
                     }
                 },
@@ -8226,16 +8265,97 @@ fn tuple_rest(t: &Type) -> Option<Type> {
 }
 
 /// The element types of a tuple, or of an array literal with a tuple view.
-/// Whether `t` is a generic tuple type.
-fn is_generic_tuple_type(t: &Type) -> bool {
-    matches!(
-        t.deref(),
-        TypeInner::NominalT { nominal_type, .. }
-            if matches!(
-                nominal_type.nominal_id,
-                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
-            )
-    )
+/// Splits `t` at a middle or trailing spread followed by `tail_len` trailing elements: returns
+/// the mutable middle slice (starting at `offset` and ending `tail_len` elements before the end)
+/// and those trailing element types, as TypeScript's `sliceTupleType` does.
+fn arr_tail_split<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    offset: usize,
+    tail_len: usize,
+) -> Option<(Type, Vec<Type>)> {
+    use GenericTupleElement as G;
+    if let TypeInner::NominalT { reason, .. } = t.deref()
+        && let Some((items, strictness_kind, _)) = generic_tuple_elements(t)
+    {
+        let start_len = items
+            .iter()
+            .take_while(|(item, _)| matches!(item, G::Element { .. }))
+            .count();
+        let end_len = items
+            .iter()
+            .rev()
+            .take_while(|(item, _)| matches!(item, G::Element { .. }))
+            .count();
+        if offset > start_len || tail_len > end_len {
+            return None;
+        }
+        let split_at = items.len() - tail_len;
+        let suffix: Vec<Type> = items[split_at..]
+            .iter()
+            .map(|(item, et)| match item {
+                G::Element { optional, .. } => type_util::slot_value_t(et, *optional),
+                _ => et.dupe(),
+            })
+            .collect();
+        // Slicing a tuple produces a mutable tuple, as in TypeScript's `sliceTupleType`.
+        let middle_items: Vec<(G, Type)> = items[offset..split_at]
+            .iter()
+            .map(|(item, et)| {
+                let mutable_item = match item {
+                    G::Element { name, optional, .. } => G::Element {
+                        name: name.dupe(),
+                        optional: *optional,
+                        polarity: Polarity::Neutral,
+                    },
+                    G::Rest { .. } => G::Rest {
+                        polarity: Polarity::Neutral,
+                    },
+                    G::Variadic { .. } => G::Variadic {
+                        polarity: Polarity::Neutral,
+                    },
+                };
+                (mutable_item, et.dupe())
+            })
+            .collect();
+        let middle = pack_spread_tuple_from_items(
+            cx,
+            &unknown_use(),
+            reason,
+            middle_items,
+            None,
+            strictness_kind,
+            ArrLiteral::NonLiteral,
+        );
+        return Some((middle, suffix));
+    }
+    let TypeInner::DefT(_, d) = t.deref() else {
+        return None;
+    };
+    let DefTInner::ArrT(a) = d.deref() else {
+        return None;
+    };
+    let elements = match a.deref() {
+        ArrType::TupleAT(tuple) if !tuple.inexact && tuple.rest.is_none() => &tuple.elements,
+        ArrType::ArrayAT(arr)
+            if let Some(view) = &arr.tuple_view
+                && !view.inexact
+                && view.rest.is_none() =>
+        {
+            &view.elements
+        }
+        _ => return None,
+    };
+    if offset + tail_len > elements.len() {
+        return None;
+    }
+    let mid_len = elements.len() - offset - tail_len;
+    let middle = arr_slice(t, offset, Some(mid_len))?;
+    let suffix = elements[offset + mid_len..]
+        .iter()
+        .map(|e| type_util::slot_value_t(&e.t, e.optional))
+        .collect();
+    Some((middle, suffix))
 }
 
 fn tuple_elements(t: &Type) -> Option<Vec<Type>> {

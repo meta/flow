@@ -336,3 +336,30 @@ promisePipeline([pSrc]); // ERROR
 promisePipeline([pSrc, pTf]); // ERROR
 promisePipeline(pSrc); // ERROR
 promisePipeline(pSrc, pTf); // ERROR
+
+// Middle and trailing spread reversal (conditional `infer` and rest parameter slicing)
+type Last<T extends unknown[]> = T extends [...unknown[], infer L] ? L : never;
+type Init<T extends unknown[]> = T extends [...infer I, unknown] ? I : never;
+type Tail<T extends unknown[]> = T extends [unknown, ...infer R] ? R : never;
+type Middle4<T extends unknown[]> = T extends [unknown, ...infer M, unknown] ? M : never;
+type RoInit<T extends readonly unknown[]> = T extends readonly [...infer I, unknown] ? I : never;
+type Mid4 = [boolean, ...string[], number, symbol];
+declare const m4: Middle4<Mid4>;
+declare const tMid: Tail<Mid>;
+declare const roInit: RoInit<RoMid>;
+{
+  const lastOk: Last<Mid> = 1; // OK
+  const lastBad: Last<Mid> = 'a'; // ERROR
+  const initOk: Init<Mid> = [true, 'a', 'b']; // OK
+  const initBad: Init<Mid> = [true, 1]; // ERROR
+  const m4Ok0: string | number = m4[0]; // OK
+  const m4Ok1: string | number = m4[1]; // OK
+  const m4Bad: boolean = m4[0]; // ERROR
+  const tMidOk: [...string[], number] = tMid; // OK
+  const tMidBad: [...number[], number] = tMid; // ERROR
+  const roInitOk: [boolean, ...string[]] = roInit; // OK
+
+  const fRest: (...args: [boolean, ...number[], string]) => void = (a, ...rest) => {
+    const ok: [...number[], string] = rest; // OK
+  };
+}

@@ -1072,6 +1072,87 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:352:30
+
+Cannot assign `'a'` to `lastBad` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   non_last_rest.ts:352:30
+   352|   const lastBad: Last<Mid> = 'a'; // ERROR
+                                     ^^^ [1]
+
+References:
+   non_last_rest.ts:352:18
+   352|   const lastBad: Last<Mid> = 'a'; // ERROR
+                         ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:354:37
+
+Cannot assign array literal to `initBad` because in index `1`: `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   non_last_rest.ts:354:37
+   354|   const initBad: Init<Mid> = [true, 1]; // ERROR
+                                            ^ [1]
+
+References:
+   non_last_rest.ts:11:25
+    11| type Mid = [boolean, ...string[], number];
+                                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:357:26
+
+Cannot assign `m4[0]` to `m4Bad` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   non_last_rest.ts:357:26
+   357|   const m4Bad: boolean = m4[0]; // ERROR
+                                 ^^^^^
+
+References:
+   non_last_rest.ts:346:26
+   346| type Mid4 = [boolean, ...string[], number, symbol];
+                                 ^^^^^^ [1]
+   non_last_rest.ts:357:16
+   357|   const m4Bad: boolean = m4[0]; // ERROR
+                       ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:357:26
+
+Cannot assign `m4[0]` to `m4Bad` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   non_last_rest.ts:357:26
+   357|   const m4Bad: boolean = m4[0]; // ERROR
+                                 ^^^^^
+
+References:
+   non_last_rest.ts:346:36
+   346| type Mid4 = [boolean, ...string[], number, symbol];
+                                           ^^^^^^ [1]
+   non_last_rest.ts:357:16
+   357|   const m4Bad: boolean = m4[0]; // ERROR
+                       ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:359:42
+
+Cannot assign `tMid` to `tMidBad` because in index `0`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   non_last_rest.ts:359:42
+   359|   const tMidBad: [...number[], number] = tMid; // ERROR
+                                                 ^^^^
+
+References:
+   non_last_rest.ts:11:25
+    11| type Mid = [boolean, ...string[], number];
+                                ^^^^^^ [1]
+   non_last_rest.ts:359:22
+   359|   const tMidBad: [...number[], number] = tMid; // ERROR
+                             ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
@@ -1241,4 +1322,4 @@ References:
 
 
 
-Found 70 errors
+Found 75 errors

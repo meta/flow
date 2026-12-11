@@ -135,8 +135,13 @@ tail<[2, 3]>([ 1, 2, 3]); // OK
 }
 tail([666, 2, 3]); // ERROR
 
-declare function noReversal1<T>(xs: [1, ...T, 2]): T;
-noReversal1([1, 9, 2]); // ERROR
+declare function middleReversal<T>(xs: [1, ...T, 2]): T;
+{
+  const x = middleReversal([1, 9, 2]); // OK
+  x as [9]; // OK
+  x as [10]; // ERROR
+}
+middleReversal([1, 9, 3]); // ERROR
 
 declare function noReversal2<T>(xs: [...T, ...any]): T;
 noReversal2([1, 2, 3]); // ERROR
