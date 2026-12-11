@@ -11,7 +11,6 @@ use crate::vcs::FileChange;
 use crate::vcs_utils::Env;
 pub use crate::vcs_utils::ErrorStatus;
 use crate::vcs_utils::exec;
-use crate::vcs_utils::exec_with_deadline;
 use crate::vcs_utils::split_null_terminated_lines;
 
 async fn hg(cwd: Option<&str>, args: &[&str]) -> Result<String, ErrorStatus> {
@@ -34,31 +33,6 @@ pub async fn merge_base(cwd: Option<&str>, a: &str, b: &str) -> Result<String, E
         }
         Err(err) => Err(err),
     }
-}
-
-pub async fn merge_base_with_deadline(
-    cwd: Option<&str>,
-    a: &str,
-    b: &str,
-    deadline: std::time::Instant,
-) -> Result<String, ErrorStatus> {
-    let revset = format!("ancestor({},{})", a, b);
-    let env = Env::Extend(vec![
-        ("NOSCMLOG".to_owned(), "1".to_owned()),
-        ("HGPLAIN".to_owned(), "1".to_owned()),
-    ]);
-    let stdout = exec_with_deadline(
-        Some(env),
-        cwd,
-        "hg",
-        &["log", "-T", "{node}", "-r", &revset],
-        deadline,
-    )
-    .await?;
-    stdout
-        .get(..40)
-        .map(str::to_owned)
-        .ok_or_else(|| ErrorStatus::Errored("Malformed merge-base".to_owned()))
 }
 
 pub async fn merge_base_and_timestamp(
