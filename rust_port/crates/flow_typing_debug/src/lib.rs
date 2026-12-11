@@ -213,7 +213,6 @@ use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::GetEnumTData;
 use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
@@ -1618,13 +1617,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),
-        UseTInner::GetEnumT(deref!(GetEnumTData { kind, .. })) => {
-            let extra = match kind {
-                type_::GetEnumKind::GetEnumObject => "get enum object",
-                type_::GetEnumKind::GetEnumValue => "get enum value",
-            };
-            p(cx, use_t, true, extra)
-        }
         UseTInner::FilterOptionalT(..) | UseTInner::FilterMaybeT(..) => p(cx, use_t, false, ""),
         UseTInner::DeepReadOnlyT(..) | UseTInner::HooklikeT(..) => p(cx, use_t, true, ""),
         UseTInner::SealGenericT(

@@ -3024,15 +3024,6 @@ pub struct ExtendsUseTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GetEnumTData {
-    pub use_op: UseOp,
-    pub loc: ALoc,
-    pub orig_t: Option<Type>,
-    pub kind: GetEnumKind,
-    pub collector: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct OptionalIndexedAccessTData {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3816,7 +3807,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     CondT(Box<CondTData>),
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
-    GetEnumT(Box<GetEnumTData>),
     FilterOptionalT(Reason, type_collector::TypeCollector, bool),
     FilterMaybeT(Reason, type_collector::TypeCollector, bool),
     DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
@@ -3929,7 +3919,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::CondT(a) => UseTInner::CondT(a.clone()),
             UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
-            UseTInner::GetEnumT(a) => UseTInner::GetEnumT(a.clone()),
             UseTInner::FilterOptionalT(a, b, c) => {
                 UseTInner::FilterOptionalT(a.clone(), b.clone(), *c)
             }
@@ -4064,7 +4053,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::CondT(a1), UseTInner::CondT(a2)) => a1 == a2,
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
-            (UseTInner::GetEnumT(a1), UseTInner::GetEnumT(a2)) => a1 == a2,
             (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2
             }
@@ -4234,7 +4222,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::CondT(a) => a.hash(state),
             UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
-            UseTInner::GetEnumT(a) => a.hash(state),
             UseTInner::FilterOptionalT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
@@ -4318,7 +4305,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::CondT(..) => 44,
                 UseTInner::ExtendsUseT(..) => 45,
                 UseTInner::ResolveUnionT(..) => 47,
-                UseTInner::GetEnumT(..) => 51,
                 UseTInner::FilterOptionalT(..) => 52,
                 UseTInner::FilterMaybeT(..) => 53,
                 UseTInner::DeepReadOnlyT(..) => 54,
@@ -4477,7 +4463,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::CondT(a1), UseTInner::CondT(a2)) => a1.cmp(a2),
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
-            (UseTInner::GetEnumT(a1), UseTInner::GetEnumT(a2)) => a1.cmp(a2),
             (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
@@ -4643,7 +4628,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::CondT(a) => f.debug_tuple("CondT").field(a).finish(),
             UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
-            UseTInner::GetEnumT(a) => f.debug_tuple("GetEnumT").field(a).finish(),
             UseTInner::FilterOptionalT(a, b, c) => f
                 .debug_tuple("FilterOptionalT")
                 .field(a)
@@ -7707,6 +7691,7 @@ pub enum ConcretizationKind {
     ConcretizeForWalk(Arc<BTreeSet<SubstName>>),
     ConcretizeForClassExtends(Type),
     ConcretizeForEnumExhaustiveCheck,
+    ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
     ConcretizeForOperatorsChecking,
     ConcretizeForComputedObjectKeys,
@@ -7837,12 +7822,6 @@ pub enum FrozenKind {
     NotFrozen,
     FrozenProp,
     FrozenDirect,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum GetEnumKind {
-    GetEnumObject,
-    GetEnumValue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13536,7 +13515,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::ElemT(..) => "ElemT".to_string(),
-        UseTInner::GetEnumT(..) => "GetEnumT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::ExtendsUseT(..) => "ExtendsUseT".to_string(),
         UseTInner::GetElemT(..) => "GetElemT".to_string(),
@@ -13572,6 +13550,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
                 "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
+            }
+            ConcretizationKind::ConcretizeForEnumType => {
+                "ConcretizeT ConcretizeForEnumType".to_string()
             }
             ConcretizationKind::ConcretizeForPredicate(v) => {
                 format!(

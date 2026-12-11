@@ -56,7 +56,6 @@ use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::GetEnumTData;
 use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::LookupDefaultResult;
@@ -10963,73 +10962,8 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-        // ************
-        // * GetEnumT *
-        // ************
-        (
-            DefT(enum_reason, deref!(EnumValueT(enum_info))),
-            GetEnumT(
-                deref!(GetEnumTData {
-                    orig_t,
-                    kind: GetEnumKind::GetEnumObject,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            let enum_value_t = match orig_t {
-                Some(t) => t.dupe(),
-                None => l.dupe(),
-            };
-            let enum_obj = Type::new(DefT(
-                enum_reason.dupe(),
-                DefT::new(EnumObjectT {
-                    enum_value_t,
-                    enum_info: enum_info.dupe(),
-                }),
-            ));
-            collector.add(enum_obj);
-        }
-        (
-            _,
-            GetEnumT(
-                deref!(GetEnumTData {
-                    kind: GetEnumKind::GetEnumObject,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-        (
-            DefT(_, deref!(EnumObjectT { enum_value_t, .. })),
-            GetEnumT(
-                deref!(GetEnumTData {
-                    kind: GetEnumKind::GetEnumValue,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(enum_value_t.dupe());
-        }
-        // **********************************
-        // * Flow Enums exhaustive checking *
-        // **********************************
-        (
-            _,
-            GetEnumT(
-                deref!(GetEnumTData {
-                    kind: GetEnumKind::GetEnumValue,
+                    kind: ConcretizationKind::ConcretizeForEnumExhaustiveCheck
+                        | ConcretizationKind::ConcretizeForEnumType,
                     collector,
                     ..
                 }),

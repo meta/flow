@@ -19,7 +19,6 @@ use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::GetEnumTData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MapTypeTData;
@@ -1304,14 +1303,23 @@ pub(super) fn eval_destructor<'cx>(
                     rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::EnumType => {
-                    let u = UseT::new(UseTInner::GetEnumT(Box::new(GetEnumTData {
-                        use_op: use_op.dupe(),
-                        loc: reason.loc().dupe(),
-                        orig_t: Some(t.dupe()),
-                        kind: GetEnumKind::GetEnumObject,
-                        collector: tout.dupe(),
-                    })));
-                    rec_flow(cx, env, trace, (t, &u))
+                    for concrete_t in possible_concrete_types_for_enum_type(cx, env, reason, t)? {
+                        match concrete_t.deref() {
+                            TypeInner::DefT(enum_reason, def_t)
+                                if let DefTInner::EnumValueT(enum_info) = def_t.deref() =>
+                            {
+                                tout.add(Type::new(TypeInner::DefT(
+                                    enum_reason.dupe(),
+                                    DefT::new(DefTInner::EnumObjectT {
+                                        enum_value_t: t.dupe(),
+                                        enum_info: enum_info.dupe(),
+                                    }),
+                                )));
+                            }
+                            _ => tout.add(concrete_t),
+                        }
+                    }
+                    Ok(())
                 }
             }
         }

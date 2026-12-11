@@ -2209,7 +2209,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::CondT(data) => data.loc.dupe(),
         UseTInner::ExtendsUseT(data) => data.reason.loc().dupe(),
         UseTInner::ResolveUnionT(data) => data.reason.loc().dupe(),
-        UseTInner::GetEnumT(data) => data.loc.dupe(),
         UseTInner::FilterOptionalT(reason, _, _) | UseTInner::FilterMaybeT(reason, _, _) => {
             reason.loc().dupe()
         }

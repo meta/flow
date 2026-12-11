@@ -3424,6 +3424,21 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     )
 }
 
+pub(super) fn possible_concrete_types_for_enum_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForEnumType,
+        cx,
+        env,
+        reason,
+        t,
+    )
+}
+
 pub(super) fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

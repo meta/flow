@@ -93,7 +93,6 @@ use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetEnumKind;
 use flow_typing_type::type_::GetPrivatePropTData;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::InstType;

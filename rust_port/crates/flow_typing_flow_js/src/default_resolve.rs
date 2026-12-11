@@ -29,7 +29,6 @@ use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::GetEnumTData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
@@ -338,10 +337,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::ExtendsUseT(..) => Ok(()),
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
-        }
-        UseTInner::GetEnumT(deref!(GetEnumTData { collector, .. })) => {
-            collector.add(any.dupe());
-            Ok(())
         }
         UseTInner::HooklikeT(_, collector) | UseTInner::DeepReadOnlyT(_, collector, _) => {
             collector.add(any.dupe());

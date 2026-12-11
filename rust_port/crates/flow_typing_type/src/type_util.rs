@@ -57,7 +57,6 @@ use crate::type_::FunParamData;
 use crate::type_::FunReturnData;
 use crate::type_::GenericTData;
 use crate::type_::GetElemTData;
-use crate::type_::GetEnumTData;
 use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
 use crate::type_::HasOwnPropTData;
@@ -946,21 +945,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         tout: tout.dupe(),
                     },
                 )))
-            })
-        }
-        UseTInner::GetEnumT(data) => {
-            let loc = data.loc.dupe();
-            let orig_t = data.orig_t.dupe();
-            let kind = data.kind.clone();
-            let collector = data.collector.dupe();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::GetEnumT(Box::new(GetEnumTData {
-                    use_op,
-                    loc: loc.dupe(),
-                    orig_t: orig_t.dupe(),
-                    kind: kind.clone(),
-                    collector: collector.dupe(),
-                })))
             })
         }
         UseTInner::GetStaticsT(use_op, reason, collector) => {
