@@ -11195,9 +11195,11 @@ where
                         ),
                         text("If the check is valid, you might want to make"),
                     ];
-                    match suggested_loc.as_ref() {
-                        Some(loc) => msg.push(friendly::no_desc_ref(&loc_of_aloc(loc))),
-                        None => msg.push(text(" the type of this expression")),
+                    match suggested_loc.as_ref().map(&loc_of_aloc) {
+                        Some(sugg_loc) if !intermediate_error.loc.contains(&sugg_loc) => {
+                            msg.push(friendly::no_desc_ref(&sugg_loc));
+                        }
+                        _ => msg.push(text(" the type of this expression")),
                     }
                     msg.push(text(" nullable (`T` -> `?T`)."));
                     msg

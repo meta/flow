@@ -40,6 +40,7 @@ use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::has_dts_ext;
 use flow_parser::loc::Loc;
+use flow_parser::loc_sig::LocSig;
 use flow_parser_utils::file_sig::FileSig;
 use flow_type_sig::compact_table;
 use flow_type_sig::type_sig;
@@ -980,7 +981,12 @@ fn detect_constant_conditions<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError
             ConstantConditionWarning::Likely {
                 suggested_loc: reason
                     .as_ref()
-                    .and_then(|reason| reason.annot_loc().or_else(|| reason.def_loc_opt()))
+                    .and_then(|reason| {
+                        reason.annot_loc().or_else(|| {
+                            let def_loc = reason.def_loc();
+                            (*def_loc != loc && *def_loc != ALoc::none()).then_some(def_loc)
+                        })
+                    })
                     .duped(),
             }
         } else {
