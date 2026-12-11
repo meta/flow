@@ -7265,7 +7265,7 @@ fn __flow_impl<'cx>(
         // *************************
         // * statics can be read   *
         // *************************
-        (DefT(_, deref!(InstanceT(inst_t))), GetStaticsT(reason_op, collector)) => {
+        (DefT(_, deref!(InstanceT(inst_t))), GetStaticsT(_, reason_op, collector)) => {
             let static_ = helpers::reposition_reason(
                 cx,
                 env,
@@ -7286,10 +7286,10 @@ fn __flow_impl<'cx>(
                 collector.add(static_);
             }
         }
-        (AnyT(_, _) | PlaceholderT(_), GetStaticsT(reason_op, collector)) => {
+        (AnyT(_, _) | PlaceholderT(_), GetStaticsT(_, reason_op, collector)) => {
             collector.add(flow_js_utils::any_result(l, reason_op.dupe()));
         }
-        (ObjProtoT(_), GetStaticsT(reason_op, collector)) => {
+        (ObjProtoT(_), GetStaticsT(_, reason_op, collector)) => {
             collector.add(helpers::reposition_reason(
                 cx,
                 env,
@@ -10225,7 +10225,7 @@ fn __flow_impl<'cx>(
                 trace,
                 (
                     instance,
-                    &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                    &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
                 ),
             )?;
             let method_type = tvar_resolver::collect_and_fully_resolve_where(
@@ -10266,13 +10266,14 @@ fn __flow_impl<'cx>(
         }
         (DefT(reason, deref!(ClassT(instance))), _) if flow_js_utils::object_like_op(u) => {
             let collector = type_collector::TypeCollector::create();
+            let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
             rec_flow(
                 cx,
                 env,
                 trace,
                 (
                     instance,
-                    &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                    &UseT::new(GetStaticsT(statics_use_op, reason.dupe(), collector.dupe())),
                 ),
             )?;
             for static_ in collector.collect_to_vec() {
@@ -10303,13 +10304,14 @@ fn __flow_impl<'cx>(
         */
         (DefT(reason, deref!(ClassT(instance))), CallT(..)) => {
             let collector = type_collector::TypeCollector::create();
+            let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
             rec_flow(
                 cx,
                 env,
                 trace,
                 (
                     instance,
-                    &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                    &UseT::new(GetStaticsT(statics_use_op, reason.dupe(), collector.dupe())),
                 ),
             )?;
             for static_ in collector.collect_to_vec() {
@@ -11474,7 +11476,10 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (&repositioned, &u))?;
             }
         }
-        (DefT(reason, deref!(ClassT(instance))), ExtendsUseT(..)) => {
+        (
+            DefT(reason, deref!(ClassT(instance))),
+            ExtendsUseT(deref!(ExtendsUseTData { use_op, .. })),
+        ) => {
             let collector = type_collector::TypeCollector::create();
             rec_flow(
                 cx,
@@ -11482,7 +11487,7 @@ fn __flow_impl<'cx>(
                 trace,
                 (
                     instance,
-                    &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                    &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
                 ),
             )?;
             for static_ in collector.collect_to_vec() {

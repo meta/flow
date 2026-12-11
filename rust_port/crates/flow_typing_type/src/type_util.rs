@@ -964,8 +964,18 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
+        UseTInner::GetStaticsT(use_op, reason, collector) => {
+            let reason = reason.dupe();
+            let collector = collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::GetStaticsT(
+                    use_op,
+                    reason.dupe(),
+                    collector.dupe(),
+                ))
+            })
+        }
         UseTInner::CallElemT(..)
-        | UseTInner::GetStaticsT(..)
         | UseTInner::GetProtoT(_, _)
         | UseTInner::MixinT(_, _)
         | UseTInner::ConvertEmptyPropsToMixedT(_, _)

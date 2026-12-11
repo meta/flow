@@ -491,7 +491,7 @@ References:
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:27:19
 
-`{f?: number, g: number}` [1] is not an instance type. [incompatible-use]
+Cannot get `y6.f` because `{f?: number, g: number}` [1] is not an instance type. [incompatible-use]
 
    ops_on_react_config.js:27:19
    27| export const x6 = y6.f;

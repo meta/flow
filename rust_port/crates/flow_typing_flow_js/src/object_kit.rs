@@ -1662,6 +1662,7 @@ pub(super) fn run_with_env<'cx>(
         )?;
         Ok(())
     };
+    let statics_use_op = use_op.dupe();
     let statics = |cx: &mut Context<'cx>,
                    env: &FlowJsEnv,
                    r: &Reason,
@@ -1673,7 +1674,11 @@ pub(super) fn run_with_env<'cx>(
             env,
             trace,
             i,
-            &UseT::new(UseTInner::GetStaticsT(r.dupe(), collector.dupe())),
+            &UseT::new(UseTInner::GetStaticsT(
+                statics_use_op.dupe(),
+                r.dupe(),
+                collector.dupe(),
+            )),
         )?;
         Ok(collector
             .union_opt(r.dupe())

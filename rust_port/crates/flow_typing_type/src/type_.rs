@@ -3608,7 +3608,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     SetElemT(Box<SetElemTData>),
     GetElemT(Box<GetElemTData>),
     CallElemT(Box<CallElemTData<CX>>),
-    GetStaticsT(Reason, type_collector::TypeCollector),
+    GetStaticsT(UseOp, Reason, type_collector::TypeCollector),
     GetProtoT(Reason, type_collector::TypeCollector),
 
     // Repositioning
@@ -3730,7 +3730,7 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::SetElemT(a) => UseTInner::SetElemT(a.clone()),
             UseTInner::GetElemT(a) => UseTInner::GetElemT(a.clone()),
             UseTInner::CallElemT(a) => UseTInner::CallElemT(a.clone()),
-            UseTInner::GetStaticsT(a, b) => UseTInner::GetStaticsT(a.dupe(), b.dupe()),
+            UseTInner::GetStaticsT(a, b, c) => UseTInner::GetStaticsT(a.dupe(), b.dupe(), c.dupe()),
             UseTInner::GetProtoT(a, b) => UseTInner::GetProtoT(a.clone(), b.clone()),
             UseTInner::ReposLowerT {
                 reason,
@@ -3847,8 +3847,8 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1 == a2,
             (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1 == a2,
             (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1 == a2,
-            (UseTInner::GetStaticsT(a1, b1), UseTInner::GetStaticsT(a2, b2)) => {
-                a1 == a2 && b1 == b2
+            (UseTInner::GetStaticsT(a1, b1, c1), UseTInner::GetStaticsT(a2, b2, c2)) => {
+                a1 == a2 && b1 == b2 && c1 == c2
             }
             (UseTInner::GetProtoT(a1, b1), UseTInner::GetProtoT(a2, b2)) => a1 == a2 && b1 == b2,
             (
@@ -4008,9 +4008,10 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::SetElemT(a) => a.hash(state),
             UseTInner::GetElemT(a) => a.hash(state),
             UseTInner::CallElemT(a) => a.hash(state),
-            UseTInner::GetStaticsT(a, b) => {
+            UseTInner::GetStaticsT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
+                c.hash(state);
             }
             UseTInner::GetProtoT(a, b) => {
                 a.hash(state);
@@ -4247,8 +4248,8 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1.cmp(a2),
             (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1.cmp(a2),
             (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1.cmp(a2),
-            (UseTInner::GetStaticsT(a1, b1), UseTInner::GetStaticsT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
+            (UseTInner::GetStaticsT(a1, b1, c1), UseTInner::GetStaticsT(a2, b2, c2)) => {
+                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
             (UseTInner::GetProtoT(a1, b1), UseTInner::GetProtoT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
@@ -4426,7 +4427,12 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::SetElemT(a) => f.debug_tuple("SetElemT").field(a).finish(),
             UseTInner::GetElemT(a) => f.debug_tuple("GetElemT").field(a).finish(),
             UseTInner::CallElemT(a) => f.debug_tuple("CallElemT").field(a).finish(),
-            UseTInner::GetStaticsT(a, b) => f.debug_tuple("GetStaticsT").field(a).field(b).finish(),
+            UseTInner::GetStaticsT(a, b, c) => f
+                .debug_tuple("GetStaticsT")
+                .field(a)
+                .field(b)
+                .field(c)
+                .finish(),
             UseTInner::GetProtoT(a, b) => f.debug_tuple("GetProtoT").field(a).field(b).finish(),
             UseTInner::ReposLowerT {
                 reason,

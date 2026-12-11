@@ -8589,8 +8589,11 @@ pub fn rec_sub_t<'cx>(
         ) => {
             let collector = TypeCollector::create();
             FlowJs::rec_flow_with_env(
-                cx, env, trace, instance,
-                &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                cx,
+                env,
+                trace,
+                instance,
+                &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
             )?;
             for static_ in collector.collect_to_vec() {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &static_, u)?;
@@ -8623,8 +8626,11 @@ pub fn rec_sub_t<'cx>(
         (DefT(reason, deref!(ClassT(instance))), DefT(_, deref!(FunT(_, _)))) => {
             let collector = TypeCollector::create();
             FlowJs::rec_flow_with_env(
-                cx, env, trace, instance,
-                &UseT::new(GetStaticsT(reason.dupe(), collector.dupe())),
+                cx,
+                env,
+                trace,
+                instance,
+                &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
             )?;
             for static_ in collector.collect_to_vec() {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &static_, u)?;

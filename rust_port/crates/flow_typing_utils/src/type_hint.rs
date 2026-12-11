@@ -566,6 +566,7 @@ fn instantiate_callee<'cx>(
                         let class_reason = type_util::reason_of_t(t);
                         let collector = TypeCollector::create();
                         let use_t = UseT::new(UseTInner::GetStaticsT(
+                            unknown_use(),
                             class_reason.dupe(),
                             collector.dupe(),
                         ));
