@@ -82,11 +82,11 @@ function initFlowParserWASM(): void {
   // or record syntax opt in via their `.options.json`), an `enableTypes`
   // flag that mirrors OCaml's `types` option (on by default; fixtures that
   // need to exercise the no-type-grammar path opt out via `types: false`),
-  // a `sourceType` integer (0=unspecified, 1=script, 2=module), and a final
-  // zero to keep Flow's legacy comment syntax disabled. The Rust parser does
-  // docblock `@flow` pragma detection internally when
-  // `enableTypesPragmaDetection` is set; the JS adapter `parse()` resolves
-  // `flow: 'detect'` to that flag.
+  // a `sourceType` integer (0=unspecified, 1=script, 2=module), a `@flow`
+  // pragma mode integer (0=ignore, 1=detect, 2=require), and a final zero to
+  // keep Flow's legacy comment syntax disabled. The Rust parser does docblock
+  // `@flow` pragma detection internally; `parse()` resolves
+  // `flow: 'detect' | 'require-pragma'` to the pragma mode.
   flowParse = FlowParserWASM.cwrap('hermesParse', 'number', [
     'number',
     'number',
@@ -249,14 +249,13 @@ function parse(source: string, options: ParserOptions): Program | BabelFile {
       flag(options.enableRecords),
       enableTypes,
       sourceTypeCode,
-      // When set, the Rust parser scans the docblock for `@flow`. Files with
-      // the pragma parse all Flow syntax; files without it still parse
-      // unambiguous Flow syntax such as `import type`.
-      // The JS public `parse()` in src/index.js sets this when the caller
-      // requests `flow: 'detect'`; raw direct callers of `FlowParser.parse`
-      // (e.g. the wasm fixture runner) leave it off and supply
-      // `enableTypes` directly.
-      flag(options.enableTypesPragmaDetection),
+      // With `flow: 'detect'` or `flow: 'require-pragma'`, the Rust parser
+      // scans the docblock for `@flow`. Files with the pragma parse all Flow
+      // syntax; files without it still parse unambiguous Flow syntax such as
+      // `import type` under 'detect', and no Flow syntax under
+      // 'require-pragma'. Direct callers that leave `flow` unset (e.g. the
+      // wasm fixture runner) supply `enableTypes` directly.
+      options.flow === 'detect' ? 1 : options.flow === 'require-pragma' ? 2 : 0,
       0,
       flag(options.babel),
       flag(options.transformOptions?.TransformEnumSyntax?.enable),

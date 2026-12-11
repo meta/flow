@@ -29,6 +29,7 @@ pub mod strip_flow;
 
 use std::ffi::CString;
 
+use flow_parser::ParseOptions;
 use flow_parser::TokenSinkResult;
 use flow_parser::ast;
 use flow_parser::ast::statement::ExportKind;
@@ -36,6 +37,7 @@ use flow_parser::ast::statement::ImportKind;
 use flow_parser::ast::statement::StatementInner;
 use flow_parser::ast::statement::export_named_declaration::Specifier as ExportSpecifier;
 use flow_parser::ast::statement::import_declaration::Specifier as ImportSpecifier;
+use flow_parser::file_key::has_ts_ext;
 use flow_parser::loc::Loc;
 use position::PositionResult;
 #[cfg(not(target_arch = "wasm32"))]
@@ -58,6 +60,32 @@ impl TryFrom<i32> for SourceType {
             0 => Ok(Self::Unspecified),
             1 => Ok(Self::Script),
             2 => Ok(Self::Module),
+            other => Err(other),
+        }
+    }
+}
+
+/// How the docblock `@flow` pragma selects Flow syntax, encoded by the
+/// JavaScript parser's integer ABI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum FlowPragma {
+    /// The pragma is not scanned; `enable_types` selects type syntax.
+    Ignore = 0,
+    /// Without the pragma, only unambiguous Flow syntax parses.
+    Detect = 1,
+    /// Without the pragma, no Flow syntax parses.
+    Require = 2,
+}
+
+impl TryFrom<i32> for FlowPragma {
+    type Error = i32;
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Ignore),
+            1 => Ok(Self::Detect),
+            2 => Ok(Self::Require),
             other => Err(other),
         }
     }
@@ -113,14 +141,14 @@ fn nonneg_u32(v: i32) -> u32 {
 /// - enable_enums: enable Flow enum syntax (off by default per OCaml `default_parse_options`)
 /// - enable_records: enable Flow record syntax (`#{ ... }`); off by default
 /// - enable_types: enable Flow/TS type-grammar (on by default; fixtures opt out via `types: false`)
-/// - enable_types_pragma_detection: when non-zero, scan the docblock for
-///   `@flow` and override `enable_types` based on whether the pragma is
-///   present (matches Hermes' C++ pragma scan in
-///   `xplat/static_h/lib/Parser/FlowHelpers.cpp`). When zero, `enable_types`
-///   is honored verbatim. The pragma scan walks leading whitespace, `//` and
-///   `/* */` comments, and directive-prologue string literals up to the
-///   first non-directive token; in each collected comment it searches for
-///   `@flow` followed by a non-word boundary.
+/// - flow_pragma: integer encoding of [`FlowPragma`]. When not
+///   [`FlowPragma::Ignore`], scan the docblock for `@flow` and override
+///   `enable_types` based on whether the pragma is present (matches Hermes'
+///   C++ pragma scan in `xplat/static_h/lib/Parser/FlowHelpers.cpp`). The
+///   pragma scan walks leading whitespace, `//` and `/* */` comments, and
+///   directive-prologue string literals up to the first non-directive token;
+///   in each collected comment it searches for `@flow` followed by a non-word
+///   boundary.
 /// - enable_types_in_comments: ignored compatibility slot. This Hermes-compatible
 ///   entry point always treats Flow's legacy comment syntax (`/*: T */`,
 ///   `/*:: ... */`) as plain JavaScript comments.
@@ -141,7 +169,7 @@ pub extern "C" fn hermesParse(
     enable_records: i32,
     enable_types: i32,
     source_type: i32,
-    enable_types_pragma_detection: i32,
+    flow_pragma: i32,
     _enable_types_in_comments: i32,
     babel: i32,
     lower_enums: i32,
@@ -154,6 +182,13 @@ pub extern "C" fn hermesParse(
         Err(other) => panic!(
             "hermesParse: invalid source_type={other}; expected 0 (unspecified), \
              1 (script), or 2 (module)."
+        ),
+    };
+    let flow_pragma = match FlowPragma::try_from(flow_pragma) {
+        Ok(flow_pragma) => flow_pragma,
+        Err(other) => panic!(
+            "hermesParse: invalid flow_pragma={other}; expected 0 (ignore), \
+             1 (detect), or 2 (require)."
         ),
     };
 
@@ -275,32 +310,49 @@ pub extern "C" fn hermesParse(
         return Box::into_raw(result);
     }
 
-    // When pragma detection is requested, mirror upstream Hermes'
-    // ParseFlowSetting::ALL vs ParseFlowSetting::UNAMBIGUOUS split:
-    // no pragma still enables unambiguous Flow syntax such as `import type`,
-    // while ambiguous call/new type-argument syntax stays disabled.
-    let (resolved_enable_types, resolved_enable_ambiguous_types) =
-        if enable_types_pragma_detection != 0 {
-            (true, has_flow_pragma(source_str))
-        } else {
-            let enable_types = enable_types != 0;
-            (enable_types, enable_types)
-        };
-
-    let parse_options = flow_parser::ParseOptions {
+    let enable_types = enable_types != 0;
+    let parse_options = ParseOptions {
         components: enable_components != 0,
         enums: enable_enums != 0,
         pattern_matching: enable_match != 0,
         records: enable_records != 0,
         esproposal_decorators: enable_decorators != 0,
-        types: resolved_enable_types,
-        ambiguous_types: resolved_enable_ambiguous_types,
+        types: enable_types,
+        ambiguous_types: enable_types,
         enable_types_in_comments: false,
         use_strict: false,
         module_ref_prefix: None,
         ambient: false,
         allow_return_outside_function: allow_return_outside != 0,
         oxc_type_feature_parser_rules: false,
+    };
+    // Mirror upstream Hermes' ParseFlowSetting: a file with the pragma parses
+    // all Flow syntax (ALL). Without it, `Detect` still parses unambiguous Flow
+    // syntax such as `import type` (UNAMBIGUOUS), while `Require` parses no
+    // Flow syntax at all (NONE). TypeScript files do not need the pragma.
+    let parse_options = match flow_pragma {
+        FlowPragma::Ignore => parse_options,
+        FlowPragma::Detect => ParseOptions {
+            types: true,
+            ambiguous_types: has_flow_pragma(source_str),
+            ..parse_options
+        },
+        FlowPragma::Require if has_flow_pragma(source_str) || has_ts_ext(&filename_str) => {
+            ParseOptions {
+                types: true,
+                ambiguous_types: true,
+                ..parse_options
+            }
+        }
+        FlowPragma::Require => ParseOptions {
+            components: false,
+            enums: false,
+            pattern_matching: false,
+            records: false,
+            types: false,
+            ambiguous_types: false,
+            ..parse_options
+        },
     };
 
     let file_key = flow_parser::file_key::FileKey::new(
@@ -1445,7 +1497,7 @@ mod tests {
             1, // enable_records
             1, // enable_types
             source_type as i32,
-            0,  // enable_types_pragma_detection
+            0,  // flow_pragma
             0,  // enable_types_in_comments
             0,  // babel
             0,  // lower_enums

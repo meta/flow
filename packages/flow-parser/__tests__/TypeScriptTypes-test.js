@@ -157,6 +157,9 @@ describe.each([
       const code = `const value: number = 1; // OK\n${source} // OK`;
       const expected = parse(code, {sourceFilename, flow: 'all'});
       expect(parse(code, {sourceFilename, flow: 'detect'})).toEqual(expected); // OK
+      expect(parse(code, {sourceFilename, flow: 'require-pragma'})).toEqual(
+        expected,
+      ); // OK
       expect(
         FlowParser.parse(code, {sourceFilename, enableTypes: false}),
       ).toMatchObject({body: expected.body}); // OK
@@ -186,6 +189,21 @@ describe.each([undefined, 'test.js', 'test.ts.js'])(
         type: 'ExpressionStatement',
         expression: {type: 'BinaryExpression', operator: '>'},
       }); // OK
+    });
+
+    // Require-pragma mode rejects all Flow syntax without a Flow pragma.
+    test.each([
+      'const value: number = 1;',
+      "import type {T} from 'm';",
+      'component C() {}',
+    ])('Flow syntax %s', source => {
+      expect(() =>
+        parse(source, {sourceFilename, flow: 'require-pragma'}),
+      ).toThrow(); // ERROR
+      expect(
+        parse(`// @flow\n${source}`, {sourceFilename, flow: 'require-pragma'})
+          .body,
+      ).toHaveLength(1); // OK
     });
   },
 );

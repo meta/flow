@@ -15,7 +15,7 @@ import type {Expression} from 'flow-estree';
 export type ParserOptions = {
   allowReturnOutsideFunction?: boolean,
   babel?: boolean,
-  flow?: 'all' | 'detect',
+  flow?: 'all' | 'detect' | 'require-pragma',
   enableExperimentalComponentSyntax?: boolean,
   enableExperimentalDecorators?: boolean,
   enableExperimentalFlowMatchSyntax?: boolean,
@@ -23,7 +23,6 @@ export type ParserOptions = {
   enableEnums?: boolean,
   enableRecords?: boolean,
   enableTypes?: boolean,
-  enableTypesPragmaDetection?: boolean,
   reactRuntimeTarget?: '18' | '19',
   sourceFilename?: string,
   sourceType?: 'module' | 'script' | 'unambiguous',

@@ -36,8 +36,12 @@ function getOptions(opts?: ParserOptions): ParserOptions {
 
   // Default to detecting whether to parse Flow syntax by the presence
   // of an @flow pragma.
-  if (options.flow !== 'all' && options.flow !== 'detect') {
-    throw new Error('flow option must be "all" or "detect"');
+  if (
+    options.flow !== 'all' &&
+    options.flow !== 'detect' &&
+    options.flow !== 'require-pragma'
+  ) {
+    throw new Error('flow option must be "all", "detect", or "require-pragma"');
   }
 
   if (options.sourceType === 'unambiguous') {
@@ -128,16 +132,11 @@ export function parse(
 ): BabelFile | ESTreeProgram {
   const options = getOptions(opts);
 
-  // Resolve `flow: 'all' | 'detect'` to the Rust parser's option set.
   // `flow: 'all'` always parses Flow type syntax (`enableTypes: true`).
-  // `flow: 'detect'` opts the Rust parser into docblock-pragma scanning
-  // (`enableTypesPragmaDetection: true`); the Rust side mirrors C++
-  // hermes-parser by parsing all Flow syntax with `@flow`, and only
-  // unambiguous Flow syntax without it.
+  // `flow: 'detect'` and `flow: 'require-pragma'` have the Rust parser scan
+  // the docblock for `@flow`; see `FlowParser.parse`.
   if (options.flow === 'all') {
     options.enableTypes = true;
-  } else {
-    options.enableTypesPragmaDetection = true;
   }
   // Flow Rust parser outputs ESTree-compatible AST directly. The wire→ESTree
   // loc/range normalization (source-filename assignment and `range` on every
