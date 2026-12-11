@@ -346,6 +346,20 @@ References:
 
 Error --------------------------------------------------------------------------------------------- infer_capture.ts:9:5
 
+`Readonly<[_0?: unknown, ...Array<Tail[number]>]>` [1] is not an object. [not-an-object]
+
+   infer_capture.ts:9:5
+   9|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
+          ^^^^^^^^^^^^
+
+References:
+   infer_capture.ts:8:72
+   8| type _ArrayTail<TArray extends UnknownArray> = TArray extends readonly [unknown?, ...infer Tail]
+                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- infer_capture.ts:9:5
+
 `Readonly<[]>` [1] is not an object. [not-an-object]
 
    infer_capture.ts:9:5
@@ -555,4 +569,4 @@ References:
 
 
 
-Found 34 errors
+Found 35 errors

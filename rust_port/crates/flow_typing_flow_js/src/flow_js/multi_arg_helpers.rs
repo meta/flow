@@ -998,6 +998,244 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     })
 }
 
+/// An element of a tuple being constructed or transformed (`ReadOnly`, `Partial`, `Required`,
+/// `ArrRestT`, or spread resolution).
+pub(super) enum SpreadTupleItem {
+    Element(TupleElement),
+    Rest { t: Type, polarity: Polarity },
+    Variadic { t: Type, polarity: Polarity },
+}
+
+/// Extracts the strictness kind and literal flag of a `StuckEvalForSpreadTupleType`.
+pub(super) fn generic_tuple_meta(nominal_type: &NominalType) -> (TypeStrictnessKind, ArrLiteral) {
+    let strictness_kind = match &nominal_type.nominal_id {
+        nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data)) => {
+            data.strictness_kind
+        }
+        _ => TypeStrictnessKind::Flow,
+    };
+    let literal = match nominal_type.upper_t.as_deref() {
+        Some(TypeInner::DefT(
+            _,
+            deref!(DefTInner::ArrT(deref!(ArrType::TupleAT(deref!(
+                TupleATData { literal, .. }
+            ))))),
+        ))
+        | Some(TypeInner::DefT(
+            _,
+            deref!(DefTInner::ArrT(deref!(ArrType::ArrayAT(deref!(
+                ArrayATData { literal, .. }
+            ))))),
+        ))
+        | Some(TypeInner::DefT(
+            _,
+            deref!(DefTInner::ArrT(deref!(ArrType::ROArrayAT(deref!(
+                ROArrayATData { literal, .. }
+            ))))),
+        )) => *literal,
+        _ => ArrLiteral::NonLiteral,
+    };
+    (strictness_kind, literal)
+}
+
+fn propagate_dro<'cx>(cx: &mut Context<'cx>, elem: Type, arrtype: &ArrType) -> Type {
+    match arrtype {
+        ArrType::ROArrayAT(
+            deref!(ROArrayATData {
+                react_dro: Some(l),
+                ..
+            }),
+        )
+        | ArrType::ArrayAT(
+            deref!(ArrayATData {
+                react_dro: Some(l),
+                ..
+            }),
+        )
+        | ArrType::TupleAT(
+            deref!(TupleATData {
+                react_dro: Some(l),
+                ..
+            }),
+        ) => mk_react_dro(cx, unknown_use(), l.clone(), elem),
+        _ => elem,
+    }
+}
+
+/// Builds a normalized tuple type from `items`, validating elements, expanding variadic bounds for
+/// `upper_t`, and packing via `pack_spread_tuple_from_items`.
+pub(super) fn build_tuple_from_items<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    items: Vec<SpreadTupleItem>,
+    strictness_kind: TypeStrictnessKind,
+    literal: ArrLiteral,
+) -> Result<Type, FlowJsException> {
+    use nominal::GenericTupleElement as G;
+
+    // `[...T]` is `T`.
+    if let [
+        SpreadTupleItem::Variadic {
+            t,
+            polarity: Polarity::Neutral,
+        },
+    ] = items.as_slice()
+    {
+        return Ok(t.dupe());
+    }
+
+    let all_elements: Vec<TupleElement> = items
+        .iter()
+        .filter_map(|item| match item {
+            SpreadTupleItem::Element(elem) => Some(elem.clone()),
+            SpreadTupleItem::Rest { .. } | SpreadTupleItem::Variadic { .. } => None,
+        })
+        .collect();
+    let (valid, _) = flow_js_utils::validate_tuple_elements(
+        cx,
+        env,
+        reason_op,
+        literal == ArrLiteral::NonLiteral,
+        &all_elements,
+    )?;
+    if !valid {
+        return Ok(any_t::error(reason_op.dupe()));
+    }
+
+    let mut items: Vec<(G, Type)> = items
+        .into_iter()
+        .map(|item| match item {
+            SpreadTupleItem::Element(TupleElement {
+                name,
+                optional,
+                polarity,
+                t,
+                ..
+            }) => (
+                G::Element {
+                    name,
+                    optional,
+                    polarity,
+                },
+                t,
+            ),
+            SpreadTupleItem::Rest { t, polarity, .. } => (G::Rest { polarity }, t),
+            SpreadTupleItem::Variadic { t, polarity } => (G::Variadic { polarity }, t),
+        })
+        .collect();
+    collapse_spread_tuple_rests(cx, use_op, &mut items);
+
+    let mut bound_items = Vec::new();
+    for (item, t) in &items {
+        let G::Variadic { polarity } = *item else {
+            bound_items.push((item.clone(), t.dupe()));
+            continue;
+        };
+        let bound = match t.deref() {
+            TypeInner::GenericT(deref!(GenericTData { bound, .. })) => Some(bound.dupe()),
+            TypeInner::NominalT { nominal_type, .. } => nominal_type.upper_t.dupe(),
+            _ => None,
+        };
+        let expanded = match bound {
+            Some(bound) => {
+                match possible_concrete_types_for_inspection(cx, env, reason_of_t(&bound), &bound)?
+                    .as_slice()
+                {
+                    [TypeInner::DefT(_, deref!(DefTInner::ArrT(arrtype)))] => {
+                        let tuple_parts = match arrtype.as_ref() {
+                            ArrType::TupleAT(
+                                deref!(TupleATData {
+                                    elements,
+                                    rest,
+                                    inexact: false,
+                                    ..
+                                }),
+                            ) if !elements.is_empty() => Some((elements, rest)),
+                            ArrType::ArrayAT(
+                                deref!(ArrayATData {
+                                    tuple_view: Some(tv),
+                                    ..
+                                }),
+                            ) if !tv.inexact && !tv.elements.is_empty() => {
+                                Some((&tv.elements, &tv.rest))
+                            }
+                            _ => None,
+                        };
+                        tuple_parts.map(|(elements, rest)| {
+                            let mut out: Vec<(G, Type)> = elements
+                                .iter()
+                                .map(|elem| {
+                                    (
+                                        G::Element {
+                                            name: elem.name.dupe(),
+                                            optional: elem.optional,
+                                            polarity,
+                                        },
+                                        propagate_dro(cx, elem.t.dupe(), arrtype),
+                                    )
+                                })
+                                .collect();
+                            if let Some(rest) = rest {
+                                out.push((
+                                    G::Rest { polarity },
+                                    propagate_dro(cx, rest.t.dupe(), arrtype),
+                                ));
+                            }
+                            out
+                        })
+                    }
+                    [TypeInner::NominalT { nominal_type, .. }]
+                        if let nominal::Id::StuckEval(
+                            nominal::StuckEvalKind::StuckEvalForSpreadTupleType(inner_data),
+                        ) = &nominal_type.nominal_id
+                            && inner_data
+                                .elements
+                                .iter()
+                                .any(|i| matches!(i, G::Element { .. })) =>
+                    {
+                        Some(
+                            inner_data
+                                .elements
+                                .iter()
+                                .zip(nominal_type.nominal_type_args.iter())
+                                .map(|(inner, (_, _, inner_t, _))| {
+                                    let mapped = match inner {
+                                        G::Element { name, optional, .. } => G::Element {
+                                            name: name.dupe(),
+                                            optional: *optional,
+                                            polarity,
+                                        },
+                                        G::Rest { .. } => G::Rest { polarity },
+                                        G::Variadic { .. } => G::Variadic { polarity },
+                                    };
+                                    (mapped, inner_t.dupe())
+                                })
+                                .collect(),
+                        )
+                    }
+                    _ => None,
+                }
+            }
+            None => None,
+        };
+        match expanded {
+            Some(expanded) => bound_items.extend(expanded),
+            None => bound_items.push((item.clone(), t.dupe())),
+        }
+    }
+    Ok(pack_spread_tuple_from_items(
+        cx,
+        use_op,
+        reason_op,
+        items,
+        Some(&bound_items),
+        strictness_kind,
+        literal,
+    ))
+}
+
 /// The type of the elements of `t`, a type known only through its bound that a tuple type spreads.
 pub(super) fn spread_element_type<'cx>(cx: &mut Context<'cx>, use_op: UseOp, t: &Type) -> Type {
     let reason = reason_of_t(t);
@@ -1039,30 +1277,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
     use flow_typing_type::type_::ro_of_arrtype;
     use flow_typing_type::type_util::reason_of_resolved_param;
     use flow_typing_type::type_util::type_ex_set;
-
-    fn propagate_dro<'cx>(cx: &mut Context<'cx>, elem: Type, arrtype: &ArrType) -> Type {
-        match arrtype {
-            ArrType::ROArrayAT(
-                deref!(ROArrayATData {
-                    react_dro: Some(l),
-                    ..
-                }),
-            )
-            | ArrType::ArrayAT(
-                deref!(ArrayATData {
-                    react_dro: Some(l),
-                    ..
-                }),
-            )
-            | ArrType::TupleAT(
-                deref!(TupleATData {
-                    react_dro: Some(l),
-                    ..
-                }),
-            ) => mk_react_dro(cx, unknown_use(), l.clone(), elem),
-            _ => elem,
-        }
-    }
 
     // Turn tuple rest params into single params
     fn flatten_spread_args<'cx>(
@@ -1265,8 +1479,6 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         strictness_kind: TypeStrictnessKind,
         literal: ArrLiteral,
     ) -> Result<Type, FlowJsException> {
-        use nominal::GenericTupleElement as G;
-
         let (elems, _, inexact_spread) = flatten_spread_args(cx, env, resolved)?;
         if inexact_spread {
             if let Some(last) = resolved.iter().last()
@@ -1281,168 +1493,41 @@ pub(super) fn finish_resolve_spread_list<'cx>(
             }
             return Ok(any_t::error(reason_op.dupe()));
         }
-        let items_of = |cx: &mut Context<'cx>, elems: &[ResolvedParam]| -> Vec<(G, Type)> {
-            elems
-                .iter()
-                .filter_map(|elem| match elem {
-                    ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => Some((
-                        G::Element {
-                            name: elem.name.dupe(),
-                            optional: elem.optional,
-                            polarity: elem.polarity,
-                        },
-                        elem.t.dupe(),
-                    )),
-                    // Spreads of empty tuples: `flatten_spread_args` spread the others.
-                    ResolvedParam::ResolvedSpreadArg(
-                        deref!(ResolvedSpreadArgData(
-                            _,
-                            ArrType::TupleAT(_)
-                                | ArrType::ArrayAT(deref!(ArrayATData {
-                                    tuple_view: Some(_),
-                                    ..
-                                })),
-                            _,
-                        )),
-                    ) => None,
-                    ResolvedParam::ResolvedSpreadArg(
-                        deref!(ResolvedSpreadArgData(_, arrtype, _,)),
-                    ) => Some((
-                        G::Rest {
-                            polarity: Polarity::Neutral,
-                        },
-                        propagate_dro(cx, elemt_of_arrtype(arrtype), arrtype),
-                    )),
-                    ResolvedParam::ResolvedAnySpreadArg(t) => Some((
-                        G::Rest {
-                            polarity: Polarity::Neutral,
-                        },
-                        t.dupe(),
-                    )),
-                    ResolvedParam::ResolvedVariadicSpreadArg(t) => Some((
-                        G::Variadic {
-                            polarity: Polarity::Neutral,
-                        },
-                        t.dupe(),
-                    )),
-                })
-                .collect()
-        };
-        let mut items = items_of(cx, &elems);
-
-        // `[...T]` is `T`.
-        if let [
-            (
-                G::Variadic {
-                    polarity: Polarity::Neutral,
-                },
-                t,
-            ),
-        ] = items.as_slice()
-        {
-            return Ok(t.dupe());
-        }
-
-        let all_elements: Vec<TupleElement> = elems
-            .iter()
+        let items: Vec<SpreadTupleItem> = elems
+            .into_iter()
             .filter_map(|elem| match elem {
-                ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => Some(elem.clone()),
-                _ => None,
+                ResolvedParam::ResolvedArg(deref!(ResolvedArgData(elem, _))) => {
+                    Some(SpreadTupleItem::Element(elem))
+                }
+                // Spreads of empty tuples: `flatten_spread_args` spread the others.
+                ResolvedParam::ResolvedSpreadArg(
+                    deref!(ResolvedSpreadArgData(
+                        _,
+                        ArrType::TupleAT(_)
+                            | ArrType::ArrayAT(deref!(ArrayATData {
+                                tuple_view: Some(_),
+                                ..
+                            })),
+                        _,
+                    )),
+                ) => None,
+                ResolvedParam::ResolvedSpreadArg(deref!(ResolvedSpreadArgData(_, arrtype, _,))) => {
+                    Some(SpreadTupleItem::Rest {
+                        t: propagate_dro(cx, elemt_of_arrtype(&arrtype), &arrtype),
+                        polarity: Polarity::Neutral,
+                    })
+                }
+                ResolvedParam::ResolvedAnySpreadArg(t) => Some(SpreadTupleItem::Rest {
+                    t,
+                    polarity: Polarity::Neutral,
+                }),
+                ResolvedParam::ResolvedVariadicSpreadArg(t) => Some(SpreadTupleItem::Variadic {
+                    t,
+                    polarity: Polarity::Neutral,
+                }),
             })
             .collect();
-        let (valid, _) = flow_js_utils::validate_tuple_elements(
-            cx,
-            env,
-            reason_op,
-            literal == ArrLiteral::NonLiteral,
-            &all_elements,
-        )?;
-        if !valid {
-            return Ok(any_t::error(reason_op.dupe()));
-        }
-        collapse_spread_tuple_rests(cx, use_op, &mut items);
-
-        // The upper bound is the tuple with the elements each variadic element's bound is known to
-        // have in its place, as TypeScript's constraint of a generic tuple type: the bound is
-        // spread as any spread is, and a variadic element whose bound has no known elements stays.
-        let mut bound_items = Vec::new();
-        for (item, t) in &items {
-            let G::Variadic { polarity } = *item else {
-                bound_items.push((item.clone(), t.dupe()));
-                continue;
-            };
-            let bound = match t.deref() {
-                TypeInner::GenericT(deref!(GenericTData { bound, .. })) => Some(bound.dupe()),
-                TypeInner::NominalT { nominal_type, .. } => nominal_type.upper_t.dupe(),
-                _ => None,
-            };
-            let expanded = match bound {
-                Some(bound) => match possible_concrete_types_for_inspection(
-                    cx,
-                    env,
-                    reason_of_t(&bound),
-                    &bound,
-                )?
-                .as_slice()
-                {
-                    [TypeInner::DefT(reason, deref!(DefTInner::ArrT(arrtype)))] => {
-                        let spread = ResolvedParam::ResolvedSpreadArg(Box::new(
-                            ResolvedSpreadArgData(reason.dupe(), (**arrtype).clone(), None),
-                        ));
-                        let (spread, _, _) =
-                            flatten_spread_args(cx, env, &[spread].into_iter().collect())?;
-                        spread
-                            .iter()
-                            .any(|param| matches!(param, ResolvedParam::ResolvedArg(_)))
-                            .then(|| items_of(cx, &spread))
-                    }
-                    [TypeInner::NominalT { nominal_type, .. }]
-                        if let nominal::Id::StuckEval(
-                            nominal::StuckEvalKind::StuckEvalForSpreadTupleType(inner_data),
-                        ) = &nominal_type.nominal_id
-                            && inner_data
-                                .elements
-                                .iter()
-                                .any(|i| matches!(i, G::Element { .. })) =>
-                    {
-                        Some(
-                            inner_data
-                                .elements
-                                .iter()
-                                .zip(nominal_type.nominal_type_args.iter())
-                                .map(|(inner, (_, _, inner_t, _))| {
-                                    let mapped = match inner {
-                                        G::Element { name, optional, .. } => G::Element {
-                                            name: name.dupe(),
-                                            optional: *optional,
-                                            polarity,
-                                        },
-                                        G::Rest { .. } => G::Rest { polarity },
-                                        G::Variadic { .. } => G::Variadic { polarity },
-                                    };
-                                    (mapped, inner_t.dupe())
-                                })
-                                .collect(),
-                        )
-                    }
-                    _ => None,
-                },
-                None => None,
-            };
-            match expanded {
-                Some(expanded) => bound_items.extend(expanded),
-                None => bound_items.push((item.clone(), t.dupe())),
-            }
-        }
-        Ok(pack_spread_tuple_from_items(
-            cx,
-            use_op,
-            reason_op,
-            items,
-            Some(&bound_items),
-            strictness_kind,
-            literal,
-        ))
+        build_tuple_from_items(cx, env, use_op, reason_op, items, strictness_kind, literal)
     }
 
     fn finish_array<'cx>(

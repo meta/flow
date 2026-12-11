@@ -1,43 +1,66 @@
-Error ---------------------------------------------------------------------------------------- flow_tuple_spread.js:4:83
+Error ---------------------------------------------------------------------------------------- flow_tuple_spread.js:6:83
 
 Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
 
-   flow_tuple_spread.js:4:83
-   4| type Concat<A extends ReadonlyArray<unknown>, B extends ReadonlyArray<unknown>> = [...A, ...B]; // ERROR
+   flow_tuple_spread.js:6:83
+   6| type Concat<A extends ReadonlyArray<unknown>, B extends ReadonlyArray<unknown>> = [...A, ...B]; // ERROR
                                                                                         ^^^^^^^^^^^^
 
 References:
-   flow_tuple_spread.js:5:30
-   5| declare const arrays: Concat<Array<string>, ReadonlyArray<number>>;
+   flow_tuple_spread.js:7:30
+   7| declare const arrays: Concat<Array<string>, ReadonlyArray<number>>;
                                    ^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- flow_tuple_spread.js:8:20
+Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:10:20
 
 Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
 
-   flow_tuple_spread.js:8:20
-   8| type LeadingFlow = [...Array<string>, boolean]; // ERROR
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   flow_tuple_spread.js:10:20
+   10| type LeadingFlow = [...Array<string>, boolean]; // ERROR
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow_tuple_spread.js:8:24
-   8| type LeadingFlow = [...Array<string>, boolean]; // ERROR
-                             ^^^^^^^^^^^^^ [1]
+   flow_tuple_spread.js:10:24
+   10| type LeadingFlow = [...Array<string>, boolean]; // ERROR
+                              ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:12:19
+Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:14:19
 
 Cannot spread non-tuple (`Array<string>` [1]) into tuple type. [tuple-invalid-type-spread]
 
-   flow_tuple_spread.js:12:19
-   12| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
+   flow_tuple_spread.js:14:19
+   14| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   flow_tuple_spread.js:12:31
-   12| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
+   flow_tuple_spread.js:14:31
+   14| type MiddleFlow = [number, ...Array<string>, boolean]; // ERROR
                                      ^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:22:28
+
+Cannot assign array literal to `dlBad` because in index `0`: `true` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   flow_tuple_spread.js:22:28
+   22| const dlBad: DoubleLead = [true]; // ERROR
+                                  ^^^^ [1]
+
+References:
+   non_last_rest.ts:10:34
+   10| export type Lead = [...string[], number];
+                                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- flow_tuple_spread.js:23:50
+
+Cannot have element after spread of inexact tuple. [element-after-inexact-tuple-spread]
+
+   23| type SpreadAfterInexact = [...[boolean, ...], ...Lead]; // ERROR
+                                                        ^^^^
 
 
 Error ------------------------------------------------------------------------------------------- non_last_rest.ts:32:54
@@ -468,6 +491,281 @@ References:
                                           ^^^^^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:166:29
+
+Cannot assign array literal to `badRoShort` because array literal [1] is incompatible with
+`Readonly<[boolean, ...Array<string>, number]>` [2]. [incompatible-type]
+
+   non_last_rest.ts:166:29
+   166|   const badRoShort: RoMid = [true]; // ERROR: too few elements
+                                    ^^^^^^ [1]
+
+References:
+   non_last_rest.ts:166:21
+   166|   const badRoShort: RoMid = [true]; // ERROR: too few elements
+                            ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:167:35
+
+Cannot assign array literal to `badRoTail` because in index `1`: `"a"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   non_last_rest.ts:167:35
+   167|   const badRoTail: RoMid = [true, 'a']; // ERROR: string ~> number
+                                          ^^^ [1]
+
+References:
+   non_last_rest.ts:150:46
+   150| type RoMid = readonly [boolean, ...string[], number];
+                                                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:168:27
+
+Cannot assign `roMid` to `badRoToMut` because tuple element at index `0` is read-only in
+`Readonly<[boolean, ...Array<string>, number]>` [1] but writable in `[boolean, ...Array<string>, number]` [2].
+[incompatible-variance]
+
+   non_last_rest.ts:168:27
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                                  ^^^^^
+
+References:
+   non_last_rest.ts:154:22
+   154| declare const roMid: RoMid;
+                             ^^^^^ [1]
+   non_last_rest.ts:168:21
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                            ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:168:27
+
+Cannot assign `roMid` to `badRoToMut` because tuple element at index `1` is read-only in
+`Readonly<[boolean, ...Array<string>, number]>` [1] but writable in `[boolean, ...Array<string>, number]` [2].
+[incompatible-variance]
+
+   non_last_rest.ts:168:27
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                                  ^^^^^
+
+References:
+   non_last_rest.ts:154:22
+   154| declare const roMid: RoMid;
+                             ^^^^^ [1]
+   non_last_rest.ts:168:21
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                            ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:168:27
+
+Cannot assign `roMid` to `badRoToMut` because tuple element at index `2` is read-only in
+`Readonly<[boolean, ...Array<string>, number]>` [1] but writable in `[boolean, ...Array<string>, number]` [2].
+[incompatible-variance]
+
+   non_last_rest.ts:168:27
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                                  ^^^^^
+
+References:
+   non_last_rest.ts:154:22
+   154| declare const roMid: RoMid;
+                             ^^^^^ [1]
+   non_last_rest.ts:168:21
+   168|   const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+                            ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:169:56
+
+Cannot assign `roMid` to `badRoToArr` because `Readonly<[boolean, ...Array<string>, number]>` [1] is incompatible with
+`Array<boolean | string | number>` [2]. [incompatible-type]
+
+   non_last_rest.ts:169:56
+   169|   const badRoToArr: Array<boolean | string | number> = roMid; // ERROR: readonly -> mutable array
+                                                               ^^^^^
+
+References:
+   non_last_rest.ts:154:22
+   154| declare const roMid: RoMid;
+                             ^^^^^ [1]
+   non_last_rest.ts:169:21
+   169|   const badRoToArr: Array<boolean | string | number> = roMid; // ERROR: readonly -> mutable array
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:170:50
+
+Cannot assign `roLead` to `badRoLeadToArr` because `Readonly<[...Array<string>, number]>` [1] is incompatible with
+`Array<string | number>` [2]. [incompatible-type]
+
+   non_last_rest.ts:170:50
+   170|   const badRoLeadToArr: Array<string | number> = roLead; // ERROR: readonly -> mutable array
+                                                         ^^^^^^
+
+References:
+   non_last_rest.ts:155:23
+   155| declare const roLead: RoLead;
+                              ^^^^^^ [1]
+   non_last_rest.ts:170:25
+   170|   const badRoLeadToArr: Array<string | number> = roLead; // ERROR: readonly -> mutable array
+                                ^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:172:3
+
+Cannot assign `true` to `roMid[0]` because tuple element at index `0` [1] is not writable. [cannot-write]
+
+   172|   roMid[0] = true; // ERROR: readonly
+          ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:173:3
+
+Cannot assign `'hi'` to `roMid[1]` because tuple element at index `1` [1] is not writable. [cannot-write]
+
+   173|   roMid[1] = 'hi'; // ERROR: readonly
+          ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:174:3
+
+Cannot assign `'hi'` to `roLead[0]` because read-only arrays cannot be written to. [cannot-write]
+
+   174|   roLead[0] = 'hi'; // ERROR: readonly
+          ^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:182:44
+
+Cannot assign `drest2` to `drest2Bad` because `Array<string | number>` [1] is incompatible with
+`[...Array<string>, number]` [2]. [incompatible-type]
+
+   non_last_rest.ts:182:44
+   182|   const drest2Bad: [...string[], number] = drest2; // ERROR
+                                                   ^^^^^^
+
+References:
+   non_last_rest.ts:179:23
+   179|   const [d1a, d1b, ...drest2] = mid;
+                              ^^^^^^ [1]
+   non_last_rest.ts:182:20
+   182|   const drest2Bad: [...string[], number] = drest2; // ERROR
+                           ^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:197:26
+
+Cannot assign array literal to `plBad` because in array element: [incompatible-type]
+ - Either `true` [1] is incompatible with `string` [2].
+ - Or `true` [1] is incompatible with `number` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:197:26
+   197|   const plBad: P_Lead = [true]; // ERROR
+                                 ^^^^ [1]
+
+References:
+   non_last_rest.ts:10:24
+    10| export type Lead = [...string[], number];
+                               ^^^^^^ [2]
+   non_last_rest.ts:10:34
+    10| export type Lead = [...string[], number];
+                                         ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:199:48
+
+Cannot assign array literal to `rpBad` because in index `1`: [incompatible-type]
+ - Either `undefined` [1] is incompatible with `string` [2].
+ - Or `undefined` [1] is incompatible with `number` [3].
+
+   non_last_rest.ts:199:48
+   199|   const rpBad: Required<Partial<Mid>> = [true, undefined]; // ERROR
+                                                       ^^^^^^^^^ [1]
+
+References:
+   non_last_rest.ts:11:25
+    11| type Mid = [boolean, ...string[], number];
+                                ^^^^^^ [2]
+   non_last_rest.ts:11:35
+    11| type Mid = [boolean, ...string[], number];
+                                          ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:206:30
+
+Cannot assign array literal to `reqBad` because in index `1`: `undefined` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   non_last_rest.ts:206:30
+   206|   const reqBad: Req = [true, undefined, 1]; // ERROR
+                                     ^^^^^^^^^ [1]
+
+References:
+   non_last_rest.ts:202:35
+   202| type Req = Required<[boolean, ...(string | undefined)[], number]>;
+                                          ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:215:49
+
+Cannot assign `roX` to `h3Bad` because tuple element at index `0` is read-only in `Readonly<[...A, number]>` [1] but
+writable in `[boolean, ...Array<string>, number]` [2]. [incompatible-variance]
+
+   non_last_rest.ts:215:49
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                                                        ^^^
+
+References:
+   non_last_rest.ts:211:17
+   211|   roX: readonly [...A, number],
+                        ^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:215:16
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:215:49
+
+Cannot assign `roX` to `h3Bad` because tuple element at index `1` is read-only in `Readonly<[...A, number]>` [1] but
+writable in `[boolean, ...Array<string>, number]` [2]. [incompatible-variance]
+
+   non_last_rest.ts:215:49
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                                                        ^^^
+
+References:
+   non_last_rest.ts:211:17
+   211|   roX: readonly [...A, number],
+                        ^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:215:16
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:215:49
+
+Cannot assign `roX` to `h3Bad` because tuple element at index `2` is read-only in `Readonly<[...A, number]>` [1] but
+writable in `[boolean, ...Array<string>, number]` [2]. [incompatible-variance]
+
+   non_last_rest.ts:215:49
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                                                        ^^^
+
+References:
+   non_last_rest.ts:211:17
+   211|   roX: readonly [...A, number],
+                        ^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:215:16
+   215|   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
@@ -637,4 +935,4 @@ References:
 
 
 
-Found 37 errors
+Found 56 errors

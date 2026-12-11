@@ -2814,6 +2814,147 @@ fn __flow_impl<'cx>(
             )?;
         }
 
+        // `ReadOnly`, `Partial`, and `Required` map the elements of a generalized tuple type
+        // directly so trailing elements after a rest or variadic spread are kept (and, for
+        // `Partial`, optional elements after a rest collapse into the rest element as in
+        // TypeScript).
+        (
+            NominalT {
+                reason: lreason,
+                nominal_type,
+            },
+            ObjKitT(use_op, reason_op, resolve_tool, tool, tout),
+        ) if let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
+            data,
+        )) = &nominal_type.nominal_id
+            && matches!(
+                resolve_tool.as_ref(),
+                object::ResolveTool::Resolve(object::Resolve::Next)
+            )
+            && matches!(
+                tool.as_ref(),
+                object::Tool::ReadOnly | object::Tool::Partial | object::Tool::Required
+            ) =>
+        {
+            #[derive(Clone, Copy)]
+            enum TupleObjTool {
+                ReadOnly,
+                Partial,
+                Required,
+            }
+            let tuple_tool = match tool.as_ref() {
+                object::Tool::ReadOnly => TupleObjTool::ReadOnly,
+                object::Tool::Partial => TupleObjTool::Partial,
+                _ => TupleObjTool::Required,
+            };
+            let (strictness_kind, literal) = generic_tuple_meta(nominal_type);
+            let mapped = data
+                .elements
+                .iter()
+                .zip(nominal_type.nominal_type_args.iter())
+                .map(
+                    |(item, (_, r, t, _))| -> Result<SpreadTupleItem, FlowJsException> {
+                        Ok(match (tuple_tool, item) {
+                            (
+                                TupleObjTool::ReadOnly,
+                                nominal::GenericTupleElement::Element { name, optional, .. },
+                            ) => SpreadTupleItem::Element(TupleElement {
+                                reason: r.dupe(),
+                                name: name.dupe(),
+                                t: t.dupe(),
+                                polarity: Polarity::Positive,
+                                optional: *optional,
+                            }),
+                            (TupleObjTool::ReadOnly, nominal::GenericTupleElement::Rest { .. }) => {
+                                SpreadTupleItem::Rest {
+                                    t: t.dupe(),
+                                    polarity: Polarity::Positive,
+                                }
+                            }
+                            (
+                                TupleObjTool::ReadOnly,
+                                nominal::GenericTupleElement::Variadic { .. },
+                            ) => SpreadTupleItem::Variadic {
+                                t: t.dupe(),
+                                polarity: Polarity::Positive,
+                            },
+                            (
+                                TupleObjTool::Partial,
+                                nominal::GenericTupleElement::Element { name, polarity, .. },
+                            ) => SpreadTupleItem::Element(TupleElement {
+                                reason: r.dupe(),
+                                name: name.dupe(),
+                                t: t.dupe(),
+                                polarity: *polarity,
+                                optional: true,
+                            }),
+                            (
+                                TupleObjTool::Partial,
+                                nominal::GenericTupleElement::Rest { polarity },
+                            ) => SpreadTupleItem::Rest {
+                                t: type_util::union_of_ts(
+                                    r.dupe(),
+                                    vec![t.dupe(), void::why(r.dupe())],
+                                    None,
+                                ),
+                                polarity: *polarity,
+                            },
+                            (
+                                TupleObjTool::Partial,
+                                nominal::GenericTupleElement::Variadic { polarity },
+                            ) => SpreadTupleItem::Variadic {
+                                t: flow_cache::eval::id(
+                                    cx,
+                                    t.dupe(),
+                                    TypeDestructorT::new(TypeDestructorTInner(
+                                        use_op.dupe(),
+                                        r.dupe(),
+                                        Rc::new(Destructor::PartialType),
+                                    )),
+                                ),
+                                polarity: *polarity,
+                            },
+                            (
+                                TupleObjTool::Required,
+                                nominal::GenericTupleElement::Element { name, polarity, .. },
+                            ) => SpreadTupleItem::Element(TupleElement {
+                                reason: r.dupe(),
+                                name: name.dupe(),
+                                t: t.dupe(),
+                                polarity: *polarity,
+                                optional: false,
+                            }),
+                            (
+                                TupleObjTool::Required,
+                                nominal::GenericTupleElement::Rest { polarity },
+                            ) => SpreadTupleItem::Rest {
+                                t: filter_optional_with_env(cx, env, reason_op, t)?,
+                                polarity: *polarity,
+                            },
+                            (
+                                TupleObjTool::Required,
+                                nominal::GenericTupleElement::Variadic { polarity },
+                            ) => SpreadTupleItem::Variadic {
+                                t: flow_cache::eval::id(
+                                    cx,
+                                    t.dupe(),
+                                    TypeDestructorT::new(TypeDestructorTInner(
+                                        use_op.dupe(),
+                                        r.dupe(),
+                                        Rc::new(Destructor::RequiredType),
+                                    )),
+                                ),
+                                polarity: *polarity,
+                            },
+                        })
+                    },
+                )
+                .collect::<Result<Vec<_>, _>>()?;
+            let result =
+                build_tuple_from_items(cx, env, use_op, lreason, mapped, strictness_kind, literal)?;
+            tout.add(result);
+        }
+
         // Use the upper bound of NominalT if it's available, for operations that must be
         // performed on some concretized types. Object kit resolves an `ExactObjectType` itself,
         // to keep it exact.
@@ -4412,40 +4553,43 @@ fn __flow_impl<'cx>(
             let spread_variadic = |cx: &mut Context<'cx>| {
                 continue_with(cx, vec![ResolvedParam::ResolvedVariadicSpreadArg(l.dupe())])
             };
-            // A generic tuple type spreads its elements, in a tuple type, an array literal or an
-            // argument list, as in TypeScript.
+            // A generalized tuple type spreads its elements, in a tuple type, an array literal or
+            // an argument list, as in TypeScript. A spread copies its elements into writable ones,
+            // anchored at the spread site so errors on this spread are reported in the current file.
             if tuple_type_inexact != Some(true)
                 && let NominalT { nominal_type, .. } = l.deref()
                 && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
                     data,
                 )) = &nominal_type.nominal_id
             {
+                let (strictness_kind, _) = generic_tuple_meta(nominal_type);
                 let spread = data
                     .elements
                     .iter()
                     .zip(nominal_type.nominal_type_args.iter())
-                    .map(|(item, (_, reason, t, _))| match item {
-                        nominal::GenericTupleElement::Element {
-                            name,
-                            optional,
-                            polarity,
-                        } => ResolvedParam::ResolvedArg(Box::new(ResolvedArgData(
-                            TupleElement {
-                                reason: reason.dupe(),
-                                name: name.dupe(),
-                                t: t.dupe(),
-                                polarity: *polarity,
-                                optional: *optional,
-                            },
-                            None,
-                        ))),
+                    .map(|(item, (_, _, t, _))| match item {
+                        nominal::GenericTupleElement::Element { name, optional, .. } => {
+                            ResolvedParam::ResolvedArg(Box::new(ResolvedArgData(
+                                TupleElement {
+                                    reason: reason.dupe(),
+                                    name: name.dupe(),
+                                    t: t.dupe(),
+                                    polarity: Polarity::Neutral,
+                                    optional: *optional,
+                                },
+                                None,
+                            )))
+                        }
                         nominal::GenericTupleElement::Rest { .. } => {
                             ResolvedParam::ResolvedSpreadArg(Box::new(ResolvedSpreadArgData(
                                 reason.dupe(),
-                                ROArrayAT(Box::new(ROArrayATData {
+                                ArrayAT(Box::new(ArrayATData {
                                     elem_t: t.dupe(),
+                                    tuple_view: None,
                                     react_dro: None,
+                                    strictness_kind,
                                     literal: ArrLiteral::NonLiteral,
+                                    fresh: false,
                                 })),
                                 None,
                             )))
@@ -8707,6 +8851,86 @@ fn __flow_impl<'cx>(
         // **************************************************
         // * array pattern can consume the rest of an array *
         // **************************************************
+        (
+            NominalT { nominal_type, .. },
+            ArrRestT(
+                deref!(ArrRestTData {
+                    literal,
+                    use_op,
+                    reason,
+                    index,
+                    tout,
+                    ..
+                }),
+            ),
+        ) if let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
+            data,
+        )) = &nominal_type.nominal_id =>
+        {
+            let i = *index as usize;
+            let items = &data.elements;
+            let (strictness_kind, _) = generic_tuple_meta(nominal_type);
+            let fixed_len = items
+                .iter()
+                .take_while(|item| matches!(item, nominal::GenericTupleElement::Element { .. }))
+                .count();
+            let literal = ArrLiteral::of_literal(*literal);
+            let result = if i <= fixed_len {
+                let sliced: Vec<SpreadTupleItem> = items[i..]
+                    .iter()
+                    .zip(nominal_type.nominal_type_args[i..].iter())
+                    .map(|(item, (_, r, t, _))| match item {
+                        nominal::GenericTupleElement::Element { name, optional, .. } => {
+                            SpreadTupleItem::Element(TupleElement {
+                                reason: r.dupe(),
+                                name: name.dupe(),
+                                t: t.dupe(),
+                                polarity: Polarity::Neutral,
+                                optional: *optional,
+                            })
+                        }
+                        nominal::GenericTupleElement::Rest { .. } => SpreadTupleItem::Rest {
+                            t: t.dupe(),
+                            polarity: Polarity::Neutral,
+                        },
+                        nominal::GenericTupleElement::Variadic { .. } => {
+                            SpreadTupleItem::Variadic {
+                                t: t.dupe(),
+                                polarity: Polarity::Neutral,
+                            }
+                        }
+                    })
+                    .collect();
+                build_tuple_from_items(cx, env, use_op, reason, sliced, strictness_kind, literal)?
+            } else {
+                let ts: Vec<Type> = items[fixed_len..]
+                    .iter()
+                    .zip(nominal_type.nominal_type_args[fixed_len..].iter())
+                    .map(|(item, (_, _, t, _))| match item {
+                        nominal::GenericTupleElement::Element { optional, .. } => {
+                            type_util::slot_value_t(t, *optional)
+                        }
+                        nominal::GenericTupleElement::Rest { .. } => t.dupe(),
+                        nominal::GenericTupleElement::Variadic { .. } => {
+                            spread_element_type(cx, use_op.dupe(), t)
+                        }
+                    })
+                    .collect();
+                let elem_t = type_util::union_of_ts(reason.dupe().replace_desc_new(None), ts, None);
+                Type::new(DefT(
+                    reason.dupe(),
+                    DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
+                        elem_t,
+                        tuple_view: None,
+                        react_dro: None,
+                        strictness_kind,
+                        literal,
+                        fresh: false,
+                    }))))),
+                ))
+            };
+            tout.add(result);
+        }
         (
             DefT(_, deref!(ArrT(arrtype))),
             ArrRestT(

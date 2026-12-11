@@ -3289,11 +3289,22 @@ fn resolve_with_env<'cx, A>(
                             ..elem.clone()
                         })
                         .collect();
+                    let rest = rest
+                        .as_ref()
+                        .map(|elem| {
+                            Ok::<TupleElement, FlowJsException>(TupleElement {
+                                t: crate::flow_js::filter_optional_with_env(
+                                    cx, env, reason, &elem.t,
+                                )?,
+                                ..elem.clone()
+                            })
+                        })
+                        .transpose()?;
                     let elem_t = type_util::union_of_ts(
                         type_util::reason_of_t(elem_t).dupe(),
                         elements
                             .iter()
-                            .chain(rest)
+                            .chain(&rest)
                             .map(|elem| elem.t.dupe())
                             .collect(),
                         None,
@@ -3311,7 +3322,7 @@ fn resolve_with_env<'cx, A>(
                                     elements: elements.into(),
                                     arity,
                                     inexact: *inexact,
-                                    rest: rest.dupe(),
+                                    rest,
                                     react_dro: react_dro.clone(),
                                     strictness_kind: *strictness_kind,
                                     literal: arr.literal(),

@@ -145,3 +145,72 @@ compose(cSrc); // ERROR
 compose(cSrc, cTf); // ERROR
 iterPull(src); // ERROR
 iterPull(tf, { signal: 'a' }); // ERROR
+
+// Readonly, Partial, Required, nested spreads, and destructuring (ObjKitT / ArrRestT / ResolveSpreadT)
+type RoMid = readonly [boolean, ...string[], number];
+type RoLead = readonly [...string[], number];
+type Nested = [...[boolean, ...string[], number], symbol];
+declare const sym: symbol;
+declare const roMid: RoMid;
+declare const roLead: RoLead;
+declare const nested: Nested;
+{
+  const ok1: RoMid = [true, 'a', 1]; // OK
+  const ok2: RoMid = mid; // OK
+  const ok3: Nested = [true, 1, sym]; // OK
+  const ok4: Nested = [true, 'a', 1, sym]; // OK
+  const ok5: [boolean, ...(string | number)[], symbol] = nested; // OK
+  const ok6: ReadonlyArray<boolean | string | number> = roMid; // OK
+  const ok7: ReadonlyArray<string | number> = roLead; // OK
+
+  const badRoShort: RoMid = [true]; // ERROR: too few elements
+  const badRoTail: RoMid = [true, 'a']; // ERROR: string ~> number
+  const badRoToMut: Mid = roMid; // ERROR: readonly -> mutable
+  const badRoToArr: Array<boolean | string | number> = roMid; // ERROR: readonly -> mutable array
+  const badRoLeadToArr: Array<string | number> = roLead; // ERROR: readonly -> mutable array
+
+  roMid[0] = true; // ERROR: readonly
+  roMid[1] = 'hi'; // ERROR: readonly
+  roLead[0] = 'hi'; // ERROR: readonly
+
+  const [d0, ...drest1] = mid;
+  const d0Ok: boolean = d0; // OK
+  const drest1Ok: [...string[], number] = drest1; // OK
+  const [d1a, d1b, ...drest2] = mid;
+  const d1bOk: string | number = d1b; // OK
+  const drest2Ok: Array<string | number> = drest2; // OK
+  const drest2Bad: [...string[], number] = drest2; // ERROR
+
+  const [r0, ...rrest1] = roMid;
+  const rrest1Mut: [...string[], number] = rrest1; // OK: destructuring copies
+  const rrest1Ro: readonly [...string[], number] = rrest1; // OK
+
+  type P_Mid = Partial<Mid>;
+  const pEmpty: P_Mid = []; // OK
+  const pOne: P_Mid = [true]; // OK
+  const pTwo: P_Mid = [true, 1]; // OK
+  const pThree: P_Mid = [true, 'a', 1]; // OK
+
+  type P_Lead = Partial<Lead>;
+  const plEmpty: P_Lead = []; // OK
+  const plMix: P_Lead = ['a', 1, undefined]; // OK
+  const plBad: P_Lead = [true]; // ERROR
+
+  const rpBad: Required<Partial<Mid>> = [true, undefined]; // ERROR
+}
+
+type Req = Required<[boolean, ...(string | undefined)[], number]>;
+declare const req: Req;
+{
+  const reqOk: Mid = req; // OK
+  const reqBad: Req = [true, undefined, 1]; // ERROR
+}
+
+function nestedReadonlyVariadic<B extends readonly string[], A extends readonly [boolean, ...B]>(
+  x: [...A, number],
+  roX: readonly [...A, number],
+) {
+  const h1: [boolean, ...string[], number] = x; // OK
+  const h2: readonly [boolean, ...string[], number] = roX; // OK
+  const h3Bad: [boolean, ...string[], number] = roX; // ERROR
+}
