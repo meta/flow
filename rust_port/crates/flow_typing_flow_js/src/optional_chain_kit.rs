@@ -78,7 +78,7 @@ fn run_on_concretized<'cx>(
             }
             return Ok(());
         }
-        TypeInner::IntersectionT(r, rep) if !matches!(upper.deref(), UseTInner::TestPropT(..)) => {
+        TypeInner::IntersectionT(_, rep) if !matches!(upper.deref(), UseTInner::TestPropT(..)) => {
             let upper = match upper.deref() {
                 UseTInner::GetPropT(data) if data.id.is_some() => {
                     UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
@@ -103,12 +103,12 @@ fn run_on_concretized<'cx>(
             // intersection as the type for the callee node. (This happens in
             // Default_resolver.)
             callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), &upper);
-            let r_loc = r.loc().dupe();
+            let lhs_loc = lhs_reason.loc().dupe();
             let upper_for_default = upper.dupe();
             let default_resolve_fn: Box<
                 dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>,
             > = {
-                let r_loc_clone = r_loc.dupe();
+                let lhs_loc_clone = lhs_loc.dupe();
                 let upper_clone = upper_for_default.dupe();
                 Box::new(move |cx, env: &FlowJsEnv| {
                     let flow_fn = |cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| {
@@ -119,7 +119,7 @@ fn run_on_concretized<'cx>(
                         &flow_fn,
                         None,
                         env,
-                        r_loc_clone,
+                        lhs_loc_clone,
                         &upper_clone,
                     )?;
                     Ok(())
@@ -160,7 +160,7 @@ fn run_on_concretized<'cx>(
                 None,
                 Some(upper.dupe()),
                 Some(default_resolve_fn),
-                r_loc,
+                lhs_loc,
                 cases,
             )?;
             return Ok(());
