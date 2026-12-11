@@ -705,12 +705,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ImplementsT(op, t) => {
-            let t = t.dupe();
-            call_util(op, &move |op| {
-                UseT::new(UseTInner::ImplementsT(op, t.dupe()))
-            })
-        }
         UseTInner::ToStringT {
             orig_t,
             reason,

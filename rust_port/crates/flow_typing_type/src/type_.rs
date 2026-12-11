@@ -3738,7 +3738,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Operations on runtime types
     ConstructorT(Box<ConstructorTData<CX>>),
     SuperT(Box<SuperTData>),
-    ImplementsT(UseOp, Type),
     MixinT(Reason, type_collector::TypeCollector),
     ToStringT {
         orig_t: Option<Type>,
@@ -3858,7 +3857,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
             UseTInner::SuperT(a) => UseTInner::SuperT(a.clone()),
-            UseTInner::ImplementsT(a, b) => UseTInner::ImplementsT(a.clone(), b.clone()),
             UseTInner::MixinT(a, b) => UseTInner::MixinT(a.clone(), b.clone()),
             UseTInner::ToStringT {
                 orig_t,
@@ -3976,9 +3974,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
             (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1 == a2,
-            (UseTInner::ImplementsT(a1, b1), UseTInner::ImplementsT(a2, b2)) => {
-                a1 == a2 && b1 == b2
-            }
             (UseTInner::MixinT(a1, b1), UseTInner::MixinT(a2, b2)) => a1 == a2 && b1 == b2,
             (
                 UseTInner::ToStringT {
@@ -4134,10 +4129,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
             UseTInner::SuperT(a) => a.hash(state),
-            UseTInner::ImplementsT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::MixinT(a, b) => {
                 a.hash(state);
                 b.hash(state);
@@ -4281,7 +4272,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
                 UseTInner::SuperT(..) => 21,
-                UseTInner::ImplementsT(..) => 22,
                 UseTInner::MixinT(..) => 23,
                 UseTInner::ToStringT { .. } => 24,
                 UseTInner::SpecializeT(..) => 25,
@@ -4367,9 +4357,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
             (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1.cmp(a2),
-            (UseTInner::ImplementsT(a1, b1), UseTInner::ImplementsT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
-            }
             (UseTInner::MixinT(a1, b1), UseTInner::MixinT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
@@ -4540,7 +4527,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
             UseTInner::SuperT(a) => f.debug_tuple("SuperT").field(a).finish(),
-            UseTInner::ImplementsT(a, b) => f.debug_tuple("ImplementsT").field(a).field(b).finish(),
             UseTInner::MixinT(a, b) => f.debug_tuple("MixinT").field(a).field(b).finish(),
             UseTInner::ToStringT {
                 orig_t,
@@ -13540,7 +13526,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::GetProtoT(..) => "GetProtoT".to_string(),
         UseTInner::GetStaticsT(..) => "GetStaticsT".to_string(),
         UseTInner::HasOwnPropT(..) => "HasOwnPropT".to_string(),
-        UseTInner::ImplementsT(..) => "ImplementsT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
                 "ConcretizeT ConcretizeForLowerBounds".to_string()

@@ -8356,12 +8356,7 @@ pub fn rec_sub_t<'cx>(
         (DefT(_, deref!(ClassT(_) | ArrT(_))), DefT(_, deref!(InstanceT(inst))))
             if matches!(inst.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
         {
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                u,
-                &UseT::new(ImplementsT(use_op, l.dupe())),
-            )
+            FlowJs::check_implements_with_env(cx, env, trace, &use_op, u, l)
         }
         #[rustfmt::skip]
         (

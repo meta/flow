@@ -793,6 +793,46 @@ impl FlowJs {
         )
     }
 
+    pub(super) fn check_implements_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        interface: &Type,
+        implementor: &Type,
+    ) -> Result<(), FlowJsException> {
+        inheritance_helpers::check_implements(cx, env, trace, use_op, interface, implementor)
+    }
+
+    /// Externally visible check that `implementor` implements the interface `interface`.
+    /// Traps runaway recursion.
+    pub fn check_implements<'cx>(
+        cx: &mut Context<'cx>,
+        use_op: &UseOp,
+        interface: &Type,
+        implementor: &Type,
+    ) -> Result<(), FlowJsException> {
+        let env = FlowJsEnv::entry();
+        match inheritance_helpers::check_implements(
+            cx,
+            &env,
+            DepthTrace::dummy_trace(),
+            use_op,
+            interface,
+            implementor,
+        ) {
+            Ok(()) => Ok(()),
+            Err(FlowJsException::LimitExceeded) => {
+                let reason = type_util::reason_of_t(interface);
+                let use_op_reason = flow_js_utils::primary_reason_of_use_op(use_op)
+                    .unwrap_or_else(|| reason.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, reason, &use_op_reason);
+                helpers::add_recursion_limit_error(cx, &env, loc, Some(use_op.dupe()))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     pub(super) fn instantiate_this_class_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

@@ -114,5 +114,20 @@ Cannot implement `C1` [1] because it is not an interface. [cannot-implement]
                            ^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:52:7
 
-Found 8 errors
+Cannot implement `ICycleA` [1] with `C9` because property `b` is missing in `C9` [2] but exists in `ICycleB` [1].
+[incompatible-type]
+
+   test.js:52:7
+   52| class C9 implements ICycleA {
+             ^^ [2]
+
+References:
+   test.js:52:21
+   52| class C9 implements ICycleA {
+                           ^^^^^^^ [1]
+
+
+
+Found 9 errors

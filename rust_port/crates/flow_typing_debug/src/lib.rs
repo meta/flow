@@ -1530,10 +1530,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &string_of_use_op(use_op))
         }
         UseTInner::SuperT(deref!(SuperTData { .. })) => p(cx, use_t, true, ""),
-        UseTInner::ImplementsT(_, arg) => {
-            let extra = kid(tvars, arg);
-            p(cx, use_t, false, &extra)
-        }
         UseTInner::SetElemT(
             deref!(SetElemTData {
                 key_t: ix,

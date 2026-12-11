@@ -2182,7 +2182,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),
         UseTInner::SuperT(data) => data.reason.loc().dupe(),
-        UseTInner::ImplementsT(_, t) => loc_of_t(t).dupe(),
         UseTInner::MixinT(reason, _) => reason.loc().dupe(),
         UseTInner::ToStringT { reason, .. } => reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),

@@ -1605,10 +1605,12 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                     },
                 )));
                 validate_heritage_typeapp(cx, typeapp, false, true);
-                cx.add_post_inference_validation_flow(
-                    i,
-                    UseT::new(UseTInner::ImplementsT(use_op, this.dupe())),
-                );
+                let this = this.dupe();
+                cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+                    flow_js_utils::flow_js_result_to_job_error(FlowJs::check_implements(
+                        cx, &use_op, &i, &this,
+                    ))
+                }));
             }
         }
     }

@@ -16,6 +16,7 @@ use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
+use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::DerivedReference;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
@@ -779,6 +780,347 @@ pub(super) fn inst_structural_subtype<'cx>(
                 // silently skip; other rules will produce errors as
                 // needed.
                 _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that `implementor` implements the interface `interface`.
+pub(super) fn check_implements<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    interface: &Type,
+    implementor: &Type,
+) -> Result<(), FlowJsException> {
+    check_implements_rec(
+        cx,
+        env,
+        trace,
+        use_op,
+        interface,
+        implementor,
+        &mut BTreeSet::new(),
+    )
+}
+
+/// `checked` holds the interfaces already checked, which the supers of a cyclic interface lead
+/// back to.
+fn check_implements_rec<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    interface: &Type,
+    implementor: &Type,
+    checked: &mut BTreeSet<(Type, UseOp)>,
+) -> Result<(), FlowJsException> {
+    let trace = DepthTrace::rec_trace(trace);
+    recursion_check::check(cx, trace)?;
+    for l in &possible_concrete_types_for_inspection(cx, env, reason_of_t(interface), interface)? {
+        if !checked.insert((l.dupe(), use_op.dupe())) {
+            continue;
+        }
+        match l.deref() {
+            TypeInner::AnyT(..)
+            | TypeInner::ObjProtoT(_)
+            | TypeInner::FunProtoT(_)
+            | TypeInner::NullProtoT(_)
+            | TypeInner::DefT(_, deref!(DefTInner::NullT(_))) => {}
+            TypeInner::PlaceholderT(_) if !env.restrictive_placeholders() => {}
+            // structural subtype multiple inheritance
+            TypeInner::IntersectionT(_, rep) => {
+                for member in rep.members_iter() {
+                    let member_use_op = match use_op.deref() {
+                        VirtualUseOpInner::Op(VirtualRootUseOp::ClassImplementsCheck(
+                            deref!(ClassImplementsCheckData {
+                                def,
+                                implements_loc,
+                                ..
+                            }),
+                        )) => VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(Box::new(
+                            ClassImplementsCheckData {
+                                def: def.dupe(),
+                                implements_loc: implements_loc.dupe(),
+                                implements: TypeOrTypeDescT::Type(member.dupe()),
+                            },
+                        ))),
+                        _ => use_op.dupe(),
+                    };
+                    check_implements_rec(
+                        cx,
+                        env,
+                        trace,
+                        &member_use_op,
+                        member,
+                        implementor,
+                        checked,
+                    )?;
+                }
+            }
+            // Concretization keeps a TS enum namespace, which stands for its values here as any
+            // other namespace does.
+            TypeInner::NamespaceT(ns) => {
+                check_implements_rec(
+                    cx,
+                    env,
+                    trace,
+                    use_op,
+                    &ns.values_type,
+                    implementor,
+                    checked,
+                )?;
+            }
+            // Like TypeScript, a class declared in TypeScript can be implemented as an interface.
+            TypeInner::DefT(reason_inst, deref!(DefTInner::InstanceT(inst_t)))
+                if matches!(&inst_t.inst.inst_kind, InstanceKind::InterfaceKind { .. })
+                    || (matches!(&inst_t.inst.inst_kind, InstanceKind::ClassKind)
+                        && inst_t.inst.strictness_kind.is_typescript_loose()) =>
+            {
+                let inst = &inst_t.inst;
+                let upper_inst_abstract = inst.inst_abstract;
+                let super_ = &inst_t.super_;
+                let implementor_strictness_kind = match implementor.deref() {
+                    TypeInner::DefT(_, deref!(DefTInner::InstanceT(instance))) => {
+                        instance.inst.strictness_kind
+                    }
+                    TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => obj.strictness_kind,
+                    _ => TypeStrictnessKind::Flow,
+                };
+                let strictness_kind = inst.strictness_kind.join(implementor_strictness_kind);
+                structural_subtype(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    upper_inst_abstract,
+                    strictness_kind,
+                    implementor,
+                    l,
+                    (
+                        inst.own_props.dupe(),
+                        inst.proto_props.dupe(),
+                        inst.inst_call_t,
+                        inst.inst_construct_t,
+                        &inst.inst_dicts,
+                    ),
+                )?;
+                // An interface can extend a class, as TypeScript's `interface
+                // RegExpMatchArray extends Array<string>` does, and then has the
+                // class's members. Checking such a super as an interface would
+                // report the class as "not an interface", at the class's location, so
+                // class supers are checked here instead.
+                // Each super carries the member names already checked by more derived
+                // declarations on its own chain.
+                let checked_names: BTreeSet<Name> =
+                    std::iter::once(Name::new(FlowSmolStr::new_inline("constructor")))
+                        .chain(cx.find_props(inst.own_props.dupe()).keys().duped())
+                        .chain(cx.find_props(inst.proto_props.dupe()).keys().duped())
+                        .collect();
+                let mut supers = vec![(super_.dupe(), checked_names)];
+                let mut seen_classes = BTreeSet::new();
+                while let Some((super_, checked_names)) = supers.pop() {
+                    for super_t in possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        reason_of_t(&super_),
+                        &super_,
+                    )? {
+                        match super_t.deref() {
+                            TypeInner::IntersectionT(_, rep) => {
+                                supers.extend(
+                                    rep.members_iter()
+                                        .map(|member| (member.dupe(), checked_names.clone())),
+                                );
+                            }
+                            TypeInner::DefT(_, deref!(DefTInner::InstanceT(super_inst)))
+                                if !matches!(
+                                    super_inst.inst.inst_kind,
+                                    InstanceKind::InterfaceKind { .. }
+                                ) =>
+                            {
+                                if !seen_classes.insert((super_t.dupe(), checked_names.clone())) {
+                                    continue;
+                                }
+                                match implementor.deref() {
+                                    // Private (`#`) members are not checked.
+                                    TypeInner::DefT(
+                                        _,
+                                        deref!(DefTInner::InstanceT(_) | DefTInner::ObjT(_)),
+                                    ) => {
+                                        let mut unchecked = |props: properties::Id| {
+                                            properties::PropertiesMap::from_btree_map(
+                                                cx.find_props(props)
+                                                    .iter()
+                                                    .filter(|(name, _)| {
+                                                        !checked_names.contains(*name)
+                                                    })
+                                                    .map(|(name, prop)| (name.dupe(), prop.dupe()))
+                                                    .collect(),
+                                            )
+                                        };
+                                        let own_props = unchecked(super_inst.inst.own_props.dupe());
+                                        let proto_props =
+                                            unchecked(super_inst.inst.proto_props.dupe());
+                                        let mut super_checked_names = checked_names.clone();
+                                        super_checked_names.extend(own_props.keys().duped());
+                                        super_checked_names.extend(proto_props.keys().duped());
+                                        let own_props = cx.generate_property_map(own_props);
+                                        let proto_props = cx.generate_property_map(proto_props);
+                                        structural_subtype(
+                                            cx,
+                                            env,
+                                            trace,
+                                            use_op.dupe(),
+                                            super_inst.inst.inst_abstract,
+                                            super_inst
+                                                .inst
+                                                .strictness_kind
+                                                .join(implementor_strictness_kind),
+                                            implementor,
+                                            &super_t,
+                                            (
+                                                own_props,
+                                                proto_props,
+                                                super_inst.inst.inst_call_t,
+                                                super_inst.inst.inst_construct_t,
+                                                &super_inst.inst.inst_dicts,
+                                            ),
+                                        )?;
+                                        supers
+                                            .push((super_inst.super_.dupe(), super_checked_names));
+                                    }
+                                    // An array's members come from a builtin instance, so
+                                    // compare that instance with the class. A tuple's
+                                    // members are those of `ReadonlyArray`.
+                                    TypeInner::DefT(r, deref!(DefTInner::ArrT(arr))) => {
+                                        let (name, elem_t) = match arr.as_ref() {
+                                            ArrType::ArrayAT(
+                                                deref!(ArrayATData { elem_t, .. }),
+                                            ) => ("Array", elem_t),
+                                            ArrType::TupleAT(
+                                                deref!(TupleATData { elem_t, .. }),
+                                            )
+                                            | ArrType::ROArrayAT(
+                                                deref!(ROArrayATData { elem_t, .. }),
+                                            ) => ("ReadonlyArray", elem_t),
+                                        };
+                                        let instance = get_builtin_typeapp(
+                                            cx,
+                                            env,
+                                            r,
+                                            None,
+                                            name,
+                                            vec![elem_t.dupe()],
+                                        );
+                                        rec_flow_t(
+                                            cx,
+                                            env,
+                                            trace,
+                                            use_op.dupe(),
+                                            (&instance, &super_t),
+                                        )?;
+                                    }
+                                    _ => rec_flow_t(
+                                        cx,
+                                        env,
+                                        trace,
+                                        use_op.dupe(),
+                                        (implementor, &super_t),
+                                    )?,
+                                }
+                            }
+                            _ => {
+                                let repos_trace = DepthTrace::rec_trace(trace);
+                                let super_t = reposition_reason(
+                                    cx,
+                                    env,
+                                    Some(repos_trace),
+                                    reason_inst,
+                                    false,
+                                    &super_t,
+                                )?;
+                                check_implements_rec(
+                                    cx,
+                                    env,
+                                    repos_trace,
+                                    use_op,
+                                    &super_t,
+                                    implementor,
+                                    checked,
+                                )?;
+                            }
+                        }
+                    }
+                }
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ObjT(obj)))
+                if obj.strictness_kind.is_typescript_loose()
+                    && obj_type::is_indexed(&obj.flags.obj_kind)
+                    && matches!(
+                        implementor.deref(),
+                        TypeInner::DefT(_, deref!(DefTInner::ObjT(_)))
+                    ) =>
+            {
+                // TS-mode: an interface may extend an indexed object type (e.g. an `Omit` of a type
+                // with an index signature). The structural check below would skip the indexer, so an
+                // object is checked against the object type with ordinary subtyping instead.
+                rec_flow_t(cx, env, trace, use_op.dupe(), (implementor, l))?;
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ObjT(obj)))
+                if obj.strictness_kind.is_typescript_loose()
+                    && !obj_type::is_indexed(&obj.flags.obj_kind) =>
+            {
+                // TS-mode: a class may `implements` a resolved object type
+                // (e.g. `class C implements Omit<HTMLAttrs, "k">`). Run the same
+                // structural check as the InterfaceKind arm above. Indexed ObjTs
+                // (e.g. `Record<string, number>`) are excluded: structural_subtype
+                // would silently accept indexer-free classes, since
+                // inst_structural_subtype only enforces the upper indexer when the
+                // lower instance hierarchy carries inst_dicts.
+                let ObjType {
+                    props_tmap,
+                    flags: _,
+                    call_t,
+                    proto_t: _,
+                    strictness_kind: _,
+                    literal: _,
+                } = obj.as_ref();
+                let proto_props = cx.generate_property_map(properties::PropertiesMap::new());
+                structural_subtype(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    false,
+                    obj.strictness_kind,
+                    implementor,
+                    l,
+                    (props_tmap.dupe(), proto_props, *call_t, None, &[]),
+                )?;
+            }
+            _ => {
+                let mut cur = use_op;
+                let implements_loc = loop {
+                    match root_of_use_op(cur) {
+                        VirtualRootUseOp::Speculation(inner) => cur = inner,
+                        VirtualRootUseOp::ClassImplementsCheck(data) => {
+                            break Some(data.implements_loc.dupe());
+                        }
+                        _ => break None,
+                    }
+                };
+                let type_ref = match implements_loc {
+                    Some(loc) => flow_js_utils::type_reference_at_loc_for_error(l, loc),
+                    None => flow_js_utils::type_reference_for_error(l),
+                };
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EUnsupportedImplements(type_ref),
+                )?;
             }
         }
     }

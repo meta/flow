@@ -268,7 +268,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::SuperT(..) => Ok(()),
-        UseTInner::ImplementsT(..) => Ok(()),
         UseTInner::MixinT(_, collector) => {
             collector.add(any.dupe());
             Ok(())

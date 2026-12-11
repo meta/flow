@@ -42,3 +42,13 @@ interface IPoly<T> {
 class C8<T> implements IPoly<T> {
   x: T;
 }
+
+interface ICycleA extends ICycleB {
+  a: number;
+}
+interface ICycleB extends ICycleA {
+  b: string;
+}
+class C9 implements ICycleA {
+  a: number;
+} // error: property `b` not found
