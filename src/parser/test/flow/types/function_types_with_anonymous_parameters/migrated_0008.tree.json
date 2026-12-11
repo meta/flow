@@ -1,71 +1,294 @@
 {
-  "type":"Program",
-  "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":4,"column":0}},
-  "range":[0,156],
-  "body":[
+  "body": [
     {
-      "type":"VariableDeclaration",
-      "loc":{"source":null,"start":{"line":3,"column":0},"end":{"line":3,"column":28}},
-      "range":[127,155],
-      "declarations":[
+      "declarations": [
         {
-          "type":"VariableDeclarator",
-          "loc":{"source":null,"start":{"line":3,"column":4},"end":{"line":3,"column":27}},
-          "range":[131,154],
-          "id":{
-            "type":"Identifier",
-            "loc":{"source":null,"start":{"line":3,"column":4},"end":{"line":3,"column":5}},
-            "range":[131,132],
-            "name":"f",
-            "typeAnnotation":null,
-            "optional":false
-          },
-          "init":{
-            "type":"ArrowFunctionExpression",
-            "loc":{"source":null,"start":{"line":3,"column":8},"end":{"line":3,"column":27}},
-            "range":[135,154],
-            "id":null,
-            "params":[],
-            "body":{
-              "type":"Literal",
-              "loc":{"source":null,"start":{"line":3,"column":24},"end":{"line":3,"column":27}},
-              "range":[151,154],
-              "value":123,
-              "raw":"123"
-            },
-            "async":false,
-            "generator":false,
-            "predicate":null,
-            "expression":true,
-            "returnType":{
-              "type":"TypeAnnotation",
-              "loc":{"source":null,"start":{"line":3,"column":10},"end":{"line":3,"column":20}},
-              "range":[137,147],
-              "typeAnnotation":{
-                "type":"NumberTypeAnnotation",
-                "loc":{"source":null,"start":{"line":3,"column":13},"end":{"line":3,"column":19}},
-                "range":[140,146]
+          "id": {
+            "loc": {
+              "end": {
+                "column": 5,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 4,
+                "line": 3
               }
             },
-            "typeParameters":null
-          }
+            "name": "f",
+            "optional": false,
+            "range": [
+              131,
+              132
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "init": {
+            "async": false,
+            "body": {
+              "loc": {
+                "end": {
+                  "column": 0,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 0,
+                  "line": 4
+                }
+              },
+              "range": [
+                156,
+                156
+              ],
+              "raw": "null",
+              "type": "Literal",
+              "value": null
+            },
+            "expression": true,
+            "generator": false,
+            "id": null,
+            "loc": {
+              "end": {
+                "column": 28,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 8,
+                "line": 3
+              }
+            },
+            "params": [],
+            "predicate": null,
+            "range": [
+              135,
+              155
+            ],
+            "returnType": {
+              "loc": {
+                "end": {
+                  "column": 27,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 10,
+                  "line": 3
+                }
+              },
+              "range": [
+                137,
+                154
+              ],
+              "type": "TypeAnnotation",
+              "typeAnnotation": {
+                "loc": {
+                  "end": {
+                    "column": 27,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 12,
+                    "line": 3
+                  }
+                },
+                "params": [
+                  {
+                    "loc": {
+                      "end": {
+                        "column": 19,
+                        "line": 3
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 13,
+                        "line": 3
+                      }
+                    },
+                    "name": null,
+                    "optional": false,
+                    "range": [
+                      140,
+                      146
+                    ],
+                    "type": "FunctionTypeParam",
+                    "typeAnnotation": {
+                      "loc": {
+                        "end": {
+                          "column": 19,
+                          "line": 3
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 13,
+                          "line": 3
+                        }
+                      },
+                      "range": [
+                        140,
+                        146
+                      ],
+                      "type": "NumberTypeAnnotation"
+                    }
+                  }
+                ],
+                "range": [
+                  139,
+                  154
+                ],
+                "rest": null,
+                "returnType": {
+                  "loc": {
+                    "end": {
+                      "column": 27,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 24,
+                      "line": 3
+                    }
+                  },
+                  "range": [
+                    151,
+                    154
+                  ],
+                  "raw": "123",
+                  "type": "NumberLiteralTypeAnnotation",
+                  "value": 123
+                },
+                "this": null,
+                "type": "FunctionTypeAnnotation",
+                "typeParameters": null
+              }
+            },
+            "type": "ArrowFunctionExpression",
+            "typeParameters": null
+          },
+          "loc": {
+            "end": {
+              "column": 28,
+              "line": 3
+            },
+            "source": null,
+            "start": {
+              "column": 4,
+              "line": 3
+            }
+          },
+          "range": [
+            131,
+            155
+          ],
+          "type": "VariableDeclarator"
         }
       ],
-      "kind":"var"
+      "kind": "var",
+      "loc": {
+        "end": {
+          "column": 28,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 3
+        }
+      },
+      "range": [
+        127,
+        155
+      ],
+      "type": "VariableDeclaration"
     }
   ],
-  "comments":[
+  "comments": [
     {
-      "type":"Line",
-      "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":1,"column":73}},
-      "range":[0,73],
-      "value":" Anonymous function types are disallowed as arrow function return types"
+      "loc": {
+        "end": {
+          "column": 73,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        73
+      ],
+      "type": "Line",
+      "value": " Anonymous function types are disallowed as arrow function return types"
     },
     {
-      "type":"Line",
-      "loc":{"source":null,"start":{"line":2,"column":0},"end":{"line":2,"column":52}},
-      "range":[74,126],
-      "value":" So the `=>` clearly belongs to the arrow function"
+      "loc": {
+        "end": {
+          "column": 52,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 2
+        }
+      },
+      "range": [
+        74,
+        126
+      ],
+      "type": "Line",
+      "value": " So the `=>` clearly belongs to the arrow function"
     }
-  ]
+  ],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 28,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 27,
+          "line": 3
+        }
+      },
+      "message": "Unexpected token `;`, expected the token `=>`"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 0,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 4
+        }
+      },
+      "message": "Unexpected end of input"
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 4
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    156
+  ],
+  "type": "Program"
 }

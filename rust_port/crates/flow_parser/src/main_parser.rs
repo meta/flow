@@ -1137,4 +1137,118 @@ mod tests {
             )); // OK
         }
     }
+
+    #[test]
+    fn arrow_return_type_disambiguation() {
+        // 7.5a: conditional consequents with parenthesized/async expressions followed by `: b => c`.
+        for source in [
+            "cond ? x => ({ x }) : y => ({ y });",
+            "cond ? (a) : b => c;",
+            "cond ? (a): T => body : alt;",
+            "cond ? (a): T => ({ x }) : b => ({ y });",
+            "cond ? async (a) : b => c;",
+            "cond ? async (a): Promise<T> => b : c;",
+            "cond ? async <T>(x) : y => z;",
+            "cond ? async <A, B>(x) : y => z;",
+            "cond ? x = (a) : b => c;",
+            "cond ? (a) : b => { return 1; };",
+            "cond ? (a): a is string => true : false;",
+            "switch (x) { case cond ? async() : b: break; }",
+            "switch (x) { case cond ? async(...a) : b: break; }",
+            "outer ? cond ? async() : b : c;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+        }
+
+        // Memoization prevents exponential backtracking on chained conditionals.
+        let mut chained = String::from("x");
+        for i in (0..40).rev() {
+            chained = format!("c{i} ? (a{i}) : b{i} => {chained}");
+        }
+        let (_, errors) = parse_program_without_file(false, None, None, Ok(&chained));
+        assert!(errors.is_empty(), "chained conditionals: {errors:?}");
+
+        // Rollback after arrow body must not leak private field uses.
+        let (_, errors) = parse_program_without_file(
+            false,
+            None,
+            None,
+            Ok("class C { m() { f<T>(cond ? (package) : b => this.#missing); } }"),
+        );
+        let private_errors = errors
+            .iter()
+            .filter(|(_, e)| matches!(e, ParseError::UnboundPrivate(_)))
+            .count();
+        assert_eq!(private_errors, 1, "unexpected private errors: {errors:?}");
+
+        // 7.5b: parenthesized return types vs function-type return types on arrow functions.
+        for source in [
+            "const f = (x): (T) => R => body;",
+            "const f = (x): (string) => R => body;",
+            "const f = (x): (readonly) => R => body;",
+            "const f = (x): (keyof) => R => body;",
+            "const f = (x): (infer) => R => body;",
+            "const f = (x): (interface) => R => body;",
+            "const f = (x): (static) => R => body;",
+            "const f = (x): (A, B) => C => body;",
+            "const f = (x): ({ a: number }) => R => body;",
+            "const f = (x): ([number]) => R => body;",
+            "const f = (x): ({}) => R => body;",
+            "const f = (x): ([]) => R => body;",
+            "const f = (x): ((number)) => 123;",
+            "const f = (x): ((T)) => body;",
+            "const f = (x): (A | B) => body;",
+            "const f = (x): (A & B) => body;",
+            "const f = (x): (?T) => body;",
+            "const f = (x): (Foo<T>) => body;",
+            "const f = (x): (A.B) => body;",
+            "const f = (x): (string[]) => body;",
+            "const f = (x): (null) => body;",
+            "const f = (x): (void) => body;",
+            "const f = (x): (true) => body;",
+            "const f = (x): (false) => body;",
+            "const f = (x): ({ a?: number }) => body;",
+            "const f = (x): ({ a: number | string }) => body;",
+            "const f = (x): string | (number) => 123;",
+            "const f = (x): string & (number) => 123;",
+            "const f = (x): | (number) => 123;",
+            "const f = (x): renders (Foo) => 123;",
+            "const f = (x): ?(number) => 123 => 123;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+        }
+
+        // In Oxc, `(x): (T) => body` steals `=>` as a function type and errors (missing outer `=>`).
+        for source in [
+            "const f = (x): (T) => body;",
+            "const f = (x): (number) => 123;",
+            "const f = (x): (string) => body;",
+            "const f = (x): ({ a: number }) => body;",
+            "const f = (x): ([number]) => body;",
+            "const f = (x): ?(number) => 123;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(!errors.is_empty(), "expected error for: {source}");
+        }
+
+        // `((T)) => R => body` parses `((T))` as return type and `R => body` as curried arrow body.
+        let (program, errors) =
+            parse_program_without_file(false, None, None, Ok("const f = (x): ((T)) => R => body;"));
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(matches!(
+            &*program.statements[0],
+            StatementInner::VariableDeclaration { inner, .. }
+                if matches!(
+                    inner.declarations[0].init.as_deref(),
+                    Some(ExpressionInner::ArrowFunction { inner: arrow, .. })
+                        if matches!(
+                            &arrow.body,
+                            crate::ast::function::Body::BodyExpression(expr)
+                                if matches!(&**expr, ExpressionInner::ArrowFunction { .. })
+                        )
+                )
+        ));
+    }
 }

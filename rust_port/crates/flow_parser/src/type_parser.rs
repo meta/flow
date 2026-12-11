@@ -280,10 +280,16 @@ pub(super) fn parse_union_no_wrap(env: &mut ParserEnv) -> Result<types::Type<Loc
     } else {
         Vec::new()
     };
-    let left = env.with_function_type_parens_context(
-        has_leading_operator.then_some(FunctionTypeParensContext::Union),
-        intersection,
-    )?;
+    let left = if has_leading_operator {
+        env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+            env.with_function_type_parens_context(
+                Some(FunctionTypeParensContext::Union),
+                intersection,
+            )
+        })?
+    } else {
+        env.with_function_type_parens_context(None, intersection)?
+    };
     union_with(env, leading, start_loc, left)
 }
 
@@ -299,10 +305,12 @@ fn union_with(
         mut acc: Vec<types::Type<Loc, Loc>>,
     ) -> Result<types::Union<Loc, Loc>, Rollback> {
         while eat::maybe(env, TokenKind::TBitOr)? {
-            acc.push(env.with_function_type_parens_context(
-                Some(FunctionTypeParensContext::Union),
-                intersection,
-            )?);
+            acc.push(env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                env.with_function_type_parens_context(
+                    Some(FunctionTypeParensContext::Union),
+                    intersection,
+                )
+            })?);
         }
         let mut types = acc.into_iter().collect::<Vec<_>>();
         if types.len() < 2 {
@@ -339,10 +347,12 @@ fn intersection(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> 
         Vec::new()
     };
     let left = if has_leading_operator {
-        env.with_function_type_parens_context(
-            Some(FunctionTypeParensContext::Intersection),
-            anon_function_without_parens,
-        )?
+        env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+            env.with_function_type_parens_context(
+                Some(FunctionTypeParensContext::Intersection),
+                anon_function_without_parens,
+            )
+        })?
     } else {
         anon_function_without_parens(env)?
     };
@@ -361,10 +371,12 @@ fn intersection_with(
         mut acc: Vec<types::Type<Loc, Loc>>,
     ) -> Result<types::Intersection<Loc, Loc>, Rollback> {
         while eat::maybe(env, TokenKind::TBitAnd)? {
-            acc.push(env.with_function_type_parens_context(
-                Some(FunctionTypeParensContext::Intersection),
-                anon_function_without_parens,
-            )?);
+            acc.push(env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                env.with_function_type_parens_context(
+                    Some(FunctionTypeParensContext::Intersection),
+                    anon_function_without_parens,
+                )
+            })?);
         }
         let mut types = acc.into_iter().collect::<Vec<_>>();
         if types.len() < 2 {
@@ -455,13 +467,17 @@ fn prefix(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
         }
         TokenKind::TNot if in_jsdoc => {
             eat::token(env)?;
-            env.with_function_type_parens_context(None, prefix)
+            env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                env.with_function_type_parens_context(None, prefix)
+            })
         }
         TokenKind::TEllipsis if in_jsdoc => {
             let (loc, arr) = with_loc(None, env, |env| {
                 let leading = peek::comments(env);
                 expect::token(env, TokenKind::TEllipsis)?;
-                let argument = env.with_function_type_parens_context(None, prefix)?;
+                let argument = env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                    env.with_function_type_parens_context(None, prefix)
+                })?;
                 Ok(types::Array {
                     argument,
                     comments: mk_comments_opt(Some(leading.into()), None),
@@ -950,10 +966,12 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                 let leading = peek::comments(env);
                 eat::token(env)?;
                 let trailing = eat::trailing_comments(env);
-                let argument = env.with_function_type_parens_context(
-                    Some(FunctionTypeParensContext::TypeOperator),
-                    prefix,
-                )?;
+                let argument = env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                    env.with_function_type_parens_context(
+                        Some(FunctionTypeParensContext::TypeOperator),
+                        prefix,
+                    )
+                })?;
                 Ok(types::Keyof {
                     argument,
                     comments: mk_comments_opt(Some(leading.into()), Some(trailing.into())),
@@ -972,10 +990,12 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                 let argument = if token_needs_identifier_reparse_before_label(env) {
                     generic_type_from_current_identifier_name(env)?
                 } else {
-                    env.with_function_type_parens_context(
-                        Some(FunctionTypeParensContext::TypeOperator),
-                        prefix,
-                    )?
+                    env.with_allow_oxc_arrow_return_fn_type(false, |env| {
+                        env.with_function_type_parens_context(
+                            Some(FunctionTypeParensContext::TypeOperator),
+                            prefix,
+                        )
+                    })?
                 };
                 Ok(types::ReadOnly {
                     argument,
@@ -1586,7 +1606,7 @@ fn render_type(env: &mut ParserEnv) -> Result<types::Renders<Loc, Loc>, Rollback
     let operator_loc = peek::loc(env).dupe();
     eat::token(env)?;
     let trailing = eat::trailing_comments(env);
-    let argument = prefix(env)?;
+    let argument = env.with_allow_oxc_arrow_return_fn_type(false, prefix)?;
     Ok(types::Renders {
         operator_loc,
         argument,
@@ -2126,7 +2146,47 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
     let leading = peek::comments(env);
     expect::token(env, TokenKind::TLparen)?;
 
+    let allow_oxc_arrow_return_fn_type = env.allow_oxc_arrow_return_fn_type();
+    let first_token = peek::token(env).clone();
+    let first_loc = peek::loc(env).dupe();
+
+    // Probe whether `({...})` / `([...])` at the top of an arrow return type is a
+    // valid JS destructuring binding pattern followed by `,` or `) =>` (matching oxc's
+    // `is_start_of_function_type_or_constructor_type` / `skip_parameter_start`).
+    let is_oxc_binding_pattern_param = allow_oxc_arrow_return_fn_type
+        && matches!(first_token, TokenKind::TLcurly | TokenKind::TLbracket)
+        && {
+            let mut matched = false;
+            match try_parse::to_parse(env, |env| {
+                env.with_error_callback(
+                    |_| Err(Rollback),
+                    |env| {
+                        eat::push_lex_mode(env, LexMode::Normal);
+                        let _pattern =
+                            pattern_parser::pattern(env, false, ParseError::StrictParamName)?;
+                        eat::pop_lex_mode(env);
+                        if peek::token(env) == &TokenKind::TComma
+                            || (peek::token(env) == &TokenKind::TRparen
+                                && peek::token_after_current_is_arrow(env))
+                        {
+                            matched = true;
+                        }
+                        Err::<(), Rollback>(Rollback)
+                    },
+                )
+            }) {
+                try_parse::ParseResult::ParsedSuccessfully(())
+                | try_parse::ParseResult::FailedToParse => {}
+            }
+            matched
+        };
+
     let ret = env.with_no_anon_function_type(false, |env| {
+        if is_oxc_binding_pattern_param && env.is_ts() {
+            return Ok(ParamListOrType::ParamList(
+                function_param_list_without_parens(env, Vec::new())?,
+            ));
+        }
         match peek::token(env).clone() {
             TokenKind::TEof | TokenKind::TEllipsis => {
                 // (... is definitely the beginning of a param list
@@ -2193,6 +2253,7 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
             | TokenKind::TWriteonly
             | TokenKind::TKeyof
             | TokenKind::TInfer
+            | TokenKind::TInterface
             | TokenKind::TAsserts
             | TokenKind::TIs
             | TokenKind::TImplies => {
@@ -2201,6 +2262,13 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
                     Ok(ParamListOrType::ParamList(function_param_list_with_first(
                         env, param,
                     )?))
+                } else if allow_oxc_arrow_return_fn_type
+                    && peek::token(env) != &TokenKind::TNew
+                    && peek::token_after_current_is_rparen_or_comma(env)
+                {
+                    Ok(ParamListOrType::Type(
+                        generic_type_from_current_identifier_name(env)?,
+                    ))
                 } else {
                     Ok(ParamListOrType::Type(type_inner(env)?))
                 }
@@ -2217,6 +2285,14 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
                 Ok(ParamListOrType::ParamList(function_param_list_with_first(
                     env, param,
                 )?))
+            }
+            TokenKind::TStatic
+                if allow_oxc_arrow_return_fn_type
+                    && peek::token_after_current_is_rparen_or_comma(env) =>
+            {
+                Ok(ParamListOrType::Type(
+                    generic_type_from_current_identifier_name(env)?,
+                ))
             }
             TokenKind::TIdentifier { .. } | TokenKind::TStatic => {
                 // This could be a function parameter or a generic type
@@ -2277,20 +2353,65 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
         }
     })?;
 
+    /// Whether `first_token` (covering the entire inner type when `t.loc() == &first_loc`)
+    /// is a valid Oxc function-type parameter start (`BindingIdentifier` or `this`).
+    fn token_is_oxc_binding_ident(token: &TokenKind, in_jsdoc: bool) -> bool {
+        match token {
+            TokenKind::TIdentifier { value, raw, .. } => {
+                if in_jsdoc && raw == "function" {
+                    false
+                } else {
+                    !is_reserved(value) || value == "this"
+                }
+            }
+            TokenKind::TAnyType
+            | TokenKind::TUnknownType
+            | TokenKind::TMixedType
+            | TokenKind::TEmptyType
+            | TokenKind::TStringType
+            | TokenKind::TNumberType
+            | TokenKind::TBigintType
+            | TokenKind::TBooleanType(_)
+            | TokenKind::TSymbolType
+            | TokenKind::TUndefinedType
+            | TokenKind::TNeverType
+            | TokenKind::TReadonly
+            | TokenKind::TWriteonly
+            | TokenKind::TKeyof
+            | TokenKind::TInfer
+            | TokenKind::TInterface
+            | TokenKind::TStatic
+            | TokenKind::TAsserts
+            | TokenKind::TIs
+            | TokenKind::TImplies
+            | TokenKind::TThis => true,
+            _ => false,
+        }
+    }
+
+    let is_oxc_single_param = |t: &types::Type<Loc, Loc>, in_jsdoc: bool| -> bool {
+        is_oxc_binding_pattern_param
+            || (t.loc() == &first_loc && token_is_oxc_binding_ident(&first_token, in_jsdoc))
+    };
+
     // Now that we allow anonymous parameters in function types, we need to
     // disambiguate a little bit more
+    let in_jsdoc = env.in_jsdoc_type();
     let ret = match ret {
         ParamListOrType::ParamList(_) => ret,
-        ParamListOrType::Type(_) if env.no_anon_function_type() => ret,
-        ParamListOrType::Type(t) => match peek::token(env) {
-            TokenKind::TComma => {
+        ParamListOrType::Type(t) => {
+            if (!env.no_anon_function_type()
+                || (allow_oxc_arrow_return_fn_type && is_oxc_single_param(&t, in_jsdoc)))
+                && peek::token(env) == &TokenKind::TComma
+            {
                 // Reinterpret `(type,` as a ParamList
                 expect::token(env, TokenKind::TComma)?;
                 let param = anonymous_function_param(env, t);
                 ParamListOrType::ParamList(function_param_list_without_parens(env, vec![param])?)
+            } else {
+                ParamListOrType::Type(t)
             }
-            _ => ParamListOrType::Type(t),
-        },
+        }
     };
 
     let internal = peek::comments(env);
@@ -2307,7 +2428,9 @@ fn param_list_or_type(env: &mut ParserEnv) -> Result<ParamListOrType, Rollback> 
             ParamListOrType::ParamList(params)
         }
         ParamListOrType::Type(t)
-            if !env.no_anon_function_type() && peek::token(env) == &TokenKind::TArrow =>
+            if (!env.no_anon_function_type()
+                || (allow_oxc_arrow_return_fn_type && is_oxc_single_param(&t, in_jsdoc)))
+                && peek::token(env) == &TokenKind::TArrow =>
         {
             // Reinterpret `(type) =>` as a ParamList after consuming `)`, so the
             // arrow is the current token instead of token 2.

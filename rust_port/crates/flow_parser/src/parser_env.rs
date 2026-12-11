@@ -50,6 +50,10 @@ pub(crate) mod wrapped_lex_env {
     }
 
     impl WrappedLexCursor {
+        pub(crate) fn span_start(&self) -> usize {
+            self.span_start
+        }
+
         pub(super) fn span_end(&self) -> usize {
             self.span_end
         }
@@ -370,7 +374,9 @@ pub(crate) struct ParserEnvFlags {
     no_in: bool,
     no_call: bool,
     no_let: bool,
+    no_arrow_return_type: bool,
     no_anon_function_type: bool,
+    allow_oxc_arrow_return_fn_type: bool,
     no_conditional_type: bool,
     function_type_parens_context: Option<FunctionTypeParensContext>,
     no_new: bool,
@@ -405,6 +411,10 @@ pub struct ParserEnv<'a> {
     privates: Vec<(HashSet<String>, Vec<(String, Loc)>)>,
     /* The position up to which comments have been consumed, exclusive. */
     consumed_comments_pos: Position,
+    /* Start offsets already known not to begin a parenthesized/generic arrow with a return
+     * type in a conditional consequent. Preserved across try_parse rollbacks to avoid
+     * exponential backtracking on chained conditionals. */
+    not_parenthesized_arrow: HashSet<usize>,
 }
 
 enum TokenSink<'a> {
@@ -505,7 +515,9 @@ fn init_env_with_lex_env<'a>(
             no_in: false,
             no_call: false,
             no_let: false,
+            no_arrow_return_type: false,
             no_anon_function_type: false,
+            allow_oxc_arrow_return_fn_type: false,
             no_conditional_type: false,
             function_type_parens_context: None,
             no_new: false,
@@ -526,6 +538,7 @@ fn init_env_with_lex_env<'a>(
         parse_options,
         privates: Vec::new(),
         consumed_comments_pos: Position { line: 0, column: 0 },
+        not_parenthesized_arrow: HashSet::new(),
     }
 }
 
@@ -657,8 +670,24 @@ impl<'a> ParserEnv<'a> {
         self.flags.no_let
     }
 
+    pub(crate) fn no_arrow_return_type(&self) -> bool {
+        self.flags.no_arrow_return_type
+    }
+
     pub(crate) fn no_anon_function_type(&self) -> bool {
         self.flags.no_anon_function_type
+    }
+
+    pub(crate) fn allow_oxc_arrow_return_fn_type(&self) -> bool {
+        self.flags.allow_oxc_arrow_return_fn_type
+    }
+
+    pub(crate) fn is_not_parenthesized_arrow(&self, offset: usize) -> bool {
+        self.not_parenthesized_arrow.contains(&offset)
+    }
+
+    pub(crate) fn mark_not_parenthesized_arrow(&mut self, offset: usize) {
+        self.not_parenthesized_arrow.insert(offset);
     }
 
     pub(crate) fn no_conditional_type(&self) -> bool {
@@ -950,6 +979,18 @@ impl<'a> ParserEnv<'a> {
         result
     }
 
+    pub(crate) fn with_no_arrow_return_type<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
+        &mut self,
+        no_arrow_return_type: bool,
+        f: F,
+    ) -> T {
+        let saved_flags = self.flags;
+        self.flags.no_arrow_return_type = no_arrow_return_type;
+        let result = f(self);
+        self.flags = saved_flags;
+        result
+    }
+
     pub(crate) fn with_no_anon_function_type<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
         &mut self,
         no_anon_function_type: bool,
@@ -957,6 +998,19 @@ impl<'a> ParserEnv<'a> {
     ) -> T {
         let saved_flags = self.flags;
         self.flags.no_anon_function_type = no_anon_function_type;
+        self.flags.allow_oxc_arrow_return_fn_type = no_anon_function_type;
+        let result = f(self);
+        self.flags = saved_flags;
+        result
+    }
+
+    pub(crate) fn with_allow_oxc_arrow_return_fn_type<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
+        &mut self,
+        allow_oxc_arrow_return_fn_type: bool,
+        f: F,
+    ) -> T {
+        let saved_flags = self.flags;
+        self.flags.allow_oxc_arrow_return_fn_type = allow_oxc_arrow_return_fn_type;
         let result = f(self);
         self.flags = saved_flags;
         result
@@ -1980,6 +2034,16 @@ pub(crate) mod peek {
         }
     }
 
+    pub(crate) fn token_after_current_is_rparen_or_comma(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| {
+            matches!(token, TokenKind::TRparen | TokenKind::TComma)
+        })
+    }
+
+    pub(crate) fn token_after_current_is_arrow(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| token == &TokenKind::TArrow)
+    }
+
     pub(crate) fn type_guard_second_token_kind(env: &mut ParserEnv) -> TokenKind {
         lexer_lookahead1_token_kind(env)
     }
@@ -2940,6 +3004,8 @@ pub mod try_parse {
         saved_lex_mode_stack: Vec<LexMode>,
         saved_lex_cursor: wrapped_lex_env::WrappedLexCursor,
         saved_consumed_comments_pos: Position,
+        saved_privates_depth: usize,
+        saved_used_privates_len: usize,
         token_buffer: bool,
     }
 
@@ -2966,6 +3032,8 @@ pub mod try_parse {
             saved_lex_mode_stack: env.lex_mode_stack.clone(),
             saved_lex_cursor: env.lookahead.committed_cursor(),
             saved_consumed_comments_pos: env.consumed_comments_pos,
+            saved_privates_depth: env.privates.len(),
+            saved_used_privates_len: env.privates.last().map_or(0, |(_, used)| used.len()),
             token_buffer,
         }
     }
@@ -3003,6 +3071,10 @@ pub mod try_parse {
         env.last_lex_result = saved_state.saved_last_lex_result;
         env.lex_mode_stack = saved_state.saved_lex_mode_stack;
         env.consumed_comments_pos = saved_state.saved_consumed_comments_pos;
+        env.privates.truncate(saved_state.saved_privates_depth);
+        if let Some((_, used)) = env.privates.last_mut() {
+            used.truncate(saved_state.saved_used_privates_len);
+        }
         let new_lex_mode = env.lex_mode();
         env.lookahead
             .reset_to(new_lex_mode, saved_state.saved_lex_cursor);
@@ -3060,7 +3132,7 @@ pub mod try_parse {
         // A parse only appends to the innermost class's used privates: classes inside it push
         // and pop their own frames. So the length of that list is enough to restore them.
         privates_depth: usize,
-        used_privates_len: usize,
+        used_privates: Vec<(String, Loc)>,
         tokens: VecDeque<TokenSinkResult>,
     }
 
@@ -3109,7 +3181,9 @@ pub mod try_parse {
                     lex_cursor: env.lookahead.committed_cursor(),
                     consumed_comments_pos: env.consumed_comments_pos,
                     privates_depth: env.privates.len(),
-                    used_privates_len: env.privates.last().map_or(0, |(_, used)| used.len()),
+                    used_privates: env.privates.last_mut().map_or_else(Vec::new, |(_, used)| {
+                        used.split_off(saved_state.saved_used_privates_len)
+                    }),
                     tokens,
                 };
                 restore_state(env, saved_state);
@@ -3154,7 +3228,7 @@ pub mod try_parse {
             lex_cursor,
             consumed_comments_pos,
             privates_depth,
-            used_privates_len,
+            used_privates,
             tokens,
         } = deferred;
         env.errors.extend(errors);
@@ -3165,10 +3239,9 @@ pub mod try_parse {
         env.last_lex_result = last_lex_result;
         env.lex_mode_stack = lex_mode_stack;
         env.consumed_comments_pos = consumed_comments_pos;
-        // Drop what the parses tried since then recorded; rolling back doesn't undo it.
         env.privates.truncate(privates_depth);
         if let Some((_, used)) = env.privates.last_mut() {
-            used.truncate(used_privates_len);
+            used.extend(used_privates);
         }
         let new_lex_mode = env.lex_mode();
         env.lookahead.reset_to(new_lex_mode, lex_cursor);

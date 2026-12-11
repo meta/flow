@@ -139,6 +139,10 @@ AssignmentExpression :
   ArrowFunctionExpression got too tricky. Oh well.
 */
 pub(super) fn assignment_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
+    env.with_no_arrow_return_type(false, assignment_cover_in_context)
+}
+
+fn assignment_cover_in_context(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
     fn assignment_but_not_arrow_function_cover(
         env: &mut ParserEnv,
     ) -> Result<PatternCover, Rollback> {
@@ -148,7 +152,7 @@ pub(super) fn assignment_cover(env: &mut ParserEnv) -> Result<PatternCover, Roll
             Some(operator) => {
                 let (loc, assignment) = with_loc(Some(start_loc), env, |env| {
                     let left = as_pattern(env, None, expr_or_pattern)?;
-                    let right = assignment(env)?;
+                    let right = assignment_in_context(env)?;
                     Ok(expression::Assignment {
                         operator,
                         left,
@@ -227,15 +231,6 @@ pub(super) fn assignment_cover(env: &mut ParserEnv) -> Result<PatternCover, Roll
         }
     }
 
-    fn try_assignment_but_not_arrow_function_or_rollback(
-        env: &mut ParserEnv,
-    ) -> Result<PatternCover, Rollback> {
-        match try_assignment_but_not_arrow_function(env)? {
-            try_parse::Outcome::Accept(ret) => Ok(ret),
-            try_parse::Outcome::Defer(_) => Err(Rollback),
-        }
-    }
-
     fn try_assignment_or_arrow_function(
         env: &mut ParserEnv,
         try_arrow_function_first: bool,
@@ -247,35 +242,48 @@ pub(super) fn assignment_cover(env: &mut ParserEnv) -> Result<PatternCover, Roll
         }
 
         if try_arrow_function_first {
-            return match try_parse::to_parse(env, try_arrow_function) {
-                try_parse::ParseResult::ParsedSuccessfully(expr) => Ok(expr),
-                try_parse::ParseResult::FailedToParse => match try_parse::to_parse(
-                    env,
-                    try_assignment_but_not_arrow_function_or_rollback,
-                ) {
-                    try_parse::ParseResult::ParsedSuccessfully(expr) => Ok(expr),
-                    try_parse::ParseResult::FailedToParse => assignment_gone_wrong(env),
-                },
+            let require_colon = env.no_arrow_return_type();
+            let start_offset = peek::lex_cursor(env).span_start();
+            if !(require_colon && env.is_not_parenthesized_arrow(start_offset))
+                && let try_parse::ParseResult::ParsedSuccessfully(expr) =
+                    try_parse::to_parse(env, |env| try_arrow_function(env, require_colon))
+            {
+                return Ok(expr);
+            }
+            return match try_parse::to_parse_or_defer(env, try_assignment_but_not_arrow_function) {
+                try_parse::DeferredParseResult::ParsedSuccessfully(expr) => Ok(expr),
+                try_parse::DeferredParseResult::Deferred(deferred) if deferred.can_commit(env) => {
+                    Ok(try_parse::commit_deferred(env, deferred))
+                }
+                _ => assignment_gone_wrong(env),
             };
         }
+        let start_offset = peek::lex_cursor(env).span_start();
         match try_parse::to_parse_or_defer(env, try_assignment_but_not_arrow_function) {
             try_parse::DeferredParseResult::ParsedSuccessfully(expr) => Ok(expr),
             // It parsed cleanly, but `(x):` may also begin an arrow function with a return
-            // type, so try that first.
+            // type, so try that first. In a conditional consequent (`no_arrow_return_type`),
+            // require a following `:` to terminate the conditional so `cond ? (a) : b => c`
+            // does not greedily consume the conditional's `:`.
             try_parse::DeferredParseResult::Deferred(deferred) => {
-                match try_parse::to_parse(env, try_arrow_function) {
-                    try_parse::ParseResult::ParsedSuccessfully(expr) => Ok(expr),
-                    // Reuse the first parse rather than parse the same tokens again. In
-                    // `a ? (b ? (c) : d) : e`, every parenthesized consequent is followed by
-                    // `:`, so parsing again would double the work at each level of nesting.
-                    try_parse::ParseResult::FailedToParse if deferred.can_commit(env) => {
-                        Ok(try_parse::commit_deferred(env, deferred))
-                    }
-                    try_parse::ParseResult::FailedToParse => assignment_gone_wrong(env),
+                let require_colon = env.no_arrow_return_type();
+                if !(require_colon && env.is_not_parenthesized_arrow(start_offset))
+                    && let try_parse::ParseResult::ParsedSuccessfully(expr) =
+                        try_parse::to_parse(env, |env| try_arrow_function(env, require_colon))
+                {
+                    return Ok(expr);
+                }
+                // Reuse the first parse rather than parse the same tokens again. In
+                // `a ? (b ? (c) : d) : e`, every parenthesized consequent is followed by
+                // `:`, so parsing again would double the work at each level of nesting.
+                if deferred.can_commit(env) {
+                    Ok(try_parse::commit_deferred(env, deferred))
+                } else {
+                    assignment_gone_wrong(env)
                 }
             }
             try_parse::DeferredParseResult::FailedToParse => {
-                match try_parse::to_parse(env, try_arrow_function) {
+                match try_parse::to_parse(env, |env| try_arrow_function(env, false)) {
                     try_parse::ParseResult::ParsedSuccessfully(expr) => Ok(expr),
                     try_parse::ParseResult::FailedToParse => assignment_gone_wrong(env),
                 }
@@ -332,6 +340,13 @@ pub(super) fn assignment(
     env: &mut ParserEnv,
 ) -> Result<expression::Expression<Loc, Loc>, Rollback> {
     let cover = assignment_cover(env)?;
+    as_expression(env, cover)
+}
+
+fn assignment_in_context(
+    env: &mut ParserEnv,
+) -> Result<expression::Expression<Loc, Loc>, Rollback> {
+    let cover = assignment_cover_in_context(env)?;
     as_expression(env, cover)
 }
 
@@ -494,9 +509,11 @@ fn conditional_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
         eat::token(env)?;
 
         // no_in is ignored for the consequent
-        let consequent = env.with_no_in(false, |env_no_in| assignment(env_no_in))?;
+        let consequent = env.with_no_in(false, |env_no_in| {
+            env_no_in.with_no_arrow_return_type(true, assignment_in_context)
+        })?;
         expect::token(env, TokenKind::TColon)?;
-        let (loc, alternate) = with_loc(Some(start_loc), env, assignment)?;
+        let (loc, alternate) = with_loc(Some(start_loc), env, assignment_in_context)?;
         Ok(PatternCover::CoverExpr(expression::Expression::new(
             ExpressionInner::Conditional {
                 loc,
@@ -3289,7 +3306,10 @@ fn regexp(env: &mut ParserEnv) -> Result<expression::Expression<Loc, Loc>, Rollb
     ))
 }
 
-fn try_arrow_function(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
+fn try_arrow_function(
+    env: &mut ParserEnv,
+    require_colon_for_return_type: bool,
+) -> Result<PatternCover, Rollback> {
     // Certain errors (almost all errors) cause a rollback
     fn error_callback(err: ParseError) -> Result<(), Rollback> {
         match err {
@@ -3318,13 +3338,14 @@ fn try_arrow_function(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
                 Ok((function::Body::BodyBlock(body_block), contains_use_strcit))
             }
             _ => {
-                let expr = assignment(env)?;
+                let expr = assignment_in_context(env)?;
                 Ok((function::Body::BodyExpression(expr), false))
             }
         }
     }
 
     env.with_error_callback(error_callback, |env| {
+        let start_offset = peek::lex_cursor(env).span_start();
         let start_loc = peek::loc(env).dupe();
 
         // a T_ASYNC could either be a parameter name or it could be indicating
@@ -3402,24 +3423,27 @@ fn try_arrow_function(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
             // arrow function before we see the =>. If there are no params, that
             // implies "()" which is only ever found in arrow params. Similarly,
             // rest params indicate arrow functions. Therefore, if we see a rest
-            // param or an empty param list then we can disable the rollback and
-            // instead generate errors as if we were parsing an arrow function
-            match &params {
-                function::Params {
-                    loc: _,
-                    params: _,
-                    rest: Some(_),
-                    this_: None,
-                    comments: _,
-                } => env.without_error_callback(),
-                function::Params {
-                    loc: _,
-                    params,
-                    rest: _,
-                    this_: None,
-                    comments: _,
-                } if params.is_empty() => env.without_error_callback(),
-                _ => {}
+            // param or an empty param list (and not `async(...)` which is a valid
+            // call expression) then we can disable the rollback and instead
+            // generate errors as if we were parsing an arrow function
+            if !async_flag {
+                match &params {
+                    function::Params {
+                        loc: _,
+                        params: _,
+                        rest: Some(_),
+                        this_: None,
+                        comments: _,
+                    } => env.without_error_callback(),
+                    function::Params {
+                        loc: _,
+                        params,
+                        rest: _,
+                        this_: None,
+                        comments: _,
+                    } if params.is_empty() => env.without_error_callback(),
+                    _ => {}
+                }
             }
 
             // Disallow this param annotations in arrow functions
@@ -3444,6 +3468,13 @@ fn try_arrow_function(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
             env.enter_function(async_flag, false, simple_params, |env| {
                 let (end_loc, (body, contains_use_strict)) =
                     with_loc(Some(start_loc.dupe()), env, concise_function_body)?;
+                if require_colon_for_return_type
+                    && !matches!(return_annot, function::ReturnAnnot::Missing(_))
+                    && peek::token(env) != &TokenKind::TColon
+                {
+                    env.mark_not_parenthesized_arrow(start_offset);
+                    return Err(Rollback);
+                }
                 declaration_parser::strict_function_post_check(
                     env,
                     contains_use_strict,
