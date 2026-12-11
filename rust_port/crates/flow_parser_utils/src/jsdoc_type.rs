@@ -97,8 +97,16 @@ pub fn enabled_for_loc<M: JsdocLoc>(loc: &M) -> bool {
 fn type_of_comments<M: JsdocLoc, T: Dupe>(
     comments: Option<&Syntax<M, T>>,
 ) -> Option<Annotation<M, M>> {
-    let (comment_loc, doc) = jsdoc::of_comments(comments)?;
-    let loc = comment_loc.as_concrete_loc()?;
+    let syntax = comments?;
+    let (loc, doc) = syntax.leading.iter().rev().find_map(|c| {
+        if c.kind != CommentKind::Block {
+            return None;
+        }
+        let doc = jsdoc::parse(&c.text)?;
+        doc.type_tag()?;
+        let loc = c.loc.as_concrete_loc()?;
+        Some((loc, doc))
+    })?;
     match doc.parse_type(loc)? {
         ParsedType::Type(annot) => Some(M::from_annot(annot)),
         ParsedType::Const => None,

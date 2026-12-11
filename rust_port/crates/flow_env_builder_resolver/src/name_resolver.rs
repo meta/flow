@@ -6928,13 +6928,15 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     let saved_in_constructor =
                         std::mem::replace(&mut r.env_state.in_constructor, field_inits.is_some());
                     let saved_field_initializer = std::mem::take(&mut r.env_state.field_initializer);
-                    let saved_yields_read_generator_next = std::mem::replace(
-                        &mut r.env_state.yields_read_generator_next,
-                        matches!(return_, flow_parser::ast::function::ReturnAnnot::Available(_)),
-                    );
                     let jsdoc_this_loc = r.pending_jsdoc_this_loc.take();
                     let jsdoc_has_return = std::mem::take(&mut r.pending_jsdoc_has_return);
                     let jsdoc_tg = r.pending_jsdoc_type_guard.take();
+                    let jsdoc_has_available_return = jsdoc_has_return && jsdoc_tg.is_none();
+                    let saved_yields_read_generator_next = std::mem::replace(
+                        &mut r.env_state.yields_read_generator_next,
+                        matches!(return_, flow_parser::ast::function::ReturnAnnot::Available(_))
+                            || jsdoc_has_available_return,
+                    );
                     let saved_inferred_candidate = r.env_state.inferred_type_guard_candidate.dupe();
                     r.env_state.inferred_type_guard_candidate = if jsdoc_has_return {
                         None
@@ -11796,20 +11798,25 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 None
             }
         });
+        let jsdoc_this_loc = jsdoc_fn.and_then(|ft| {
+            if func.params.this_.is_none() {
+                ft.params.this.as_ref().map(|tp| tp.loc.dupe())
+            } else {
+                None
+            }
+        });
+        let has_this_param = func.params.this_.is_some() || jsdoc_this_loc.is_some();
         let (jsdoc_tg, jsdoc_has_return) = jsdoc_annot
             .as_ref()
             .map(|a| Self::jsdoc_type_guard_info(a, func))
             .unwrap_or((None, false));
+        let prev_this = std::mem::replace(&mut self.pending_jsdoc_this_loc, jsdoc_this_loc);
         let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
         let prev_has_ret = std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
         let res = if jsdoc_tparams.is_some()
             && let Some(ft) = jsdoc_fn
         {
-            self.this_binding_function_id_opt(
-                loc.dupe(),
-                func.params.this_.is_some(),
-                func.id.as_ref(),
-            )?;
+            self.this_binding_function_id_opt(loc.dupe(), has_this_param, func.id.as_ref())?;
             let generator_return_loc = match (func.generator, &func.return_) {
                 (false, _) => None,
                 (
@@ -11853,7 +11860,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 func,
                 &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
                 |this, fun_loc, has_this_annot, id| {
-                    this.this_binding_function_id_opt(fun_loc.dupe(), has_this_annot, id)
+                    this.this_binding_function_id_opt(
+                        fun_loc.dupe(),
+                        has_this_annot || has_this_param,
+                        id,
+                    )
                 },
                 |this,
                  _enable_enums,
@@ -11877,6 +11888,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 },
             )
         };
+        self.pending_jsdoc_this_loc = prev_this;
         self.pending_jsdoc_type_guard = prev_tg;
         self.pending_jsdoc_has_return = prev_has_ret;
         res
@@ -13676,6 +13688,11 @@ struct DeadCodeMarker<'a, Cx: Context> {
     jsx_base_name: Option<FlowSmolStr>,
     /// As in `NameResolverState`.
     yields_read_generator_next: bool,
+    jsdoc_enabled: bool,
+    first_stmt_loc: Option<ALoc>,
+    program_comments: Option<ast::Syntax<ALoc, ()>>,
+    export_comments: Option<ast::Syntax<ALoc, ()>>,
+    pending_jsdoc_has_available_return: bool,
 }
 
 impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
@@ -13691,7 +13708,32 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
             write_entries,
             jsx_base_name,
             yields_read_generator_next: false,
+            jsdoc_enabled: false,
+            first_stmt_loc: None,
+            program_comments: None,
+            export_comments: None,
+            pending_jsdoc_has_available_return: false,
         }
+    }
+
+    fn program_comments_for(&self, stmt_loc: &ALoc) -> Option<&ast::Syntax<ALoc, ()>> {
+        if self.first_stmt_loc.as_ref() == Some(stmt_loc) {
+            self.program_comments.as_ref()
+        } else {
+            None
+        }
+    }
+
+    fn jsdoc_annot_has_available_return(
+        annot: &ast::types::Annotation<ALoc, ALoc>,
+        func: &flow_parser::ast::function::Function<ALoc, ALoc>,
+    ) -> bool {
+        matches!(func.return_, ast::function::ReturnAnnot::Missing(_))
+            && matches!(
+                annot.annotation.deref(),
+                TypeInner::Function { inner, .. }
+                    if matches!(inner.return_, ast::types::function::ReturnAnnotation::Available(_))
+            )
     }
 
     fn any_identifier(&mut self, loc: ALoc, name: FlowSmolStr) {
@@ -13827,12 +13869,14 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
         if self.cx.exhaustive_check(loc).is_none() {
             self.cx.add_exhaustive_check(loc.dupe(), (vec![], false));
         }
+        let jsdoc_has_available_return =
+            std::mem::take(&mut self.pending_jsdoc_has_available_return);
         let saved_yields_read_generator_next = std::mem::replace(
             &mut self.yields_read_generator_next,
             matches!(
                 return_,
                 flow_parser::ast::function::ReturnAnnot::Available(_)
-            ),
+            ) || jsdoc_has_available_return,
         );
         let result = scope_builder::lambda(
             self,
@@ -13851,6 +13895,11 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
     }
 
     fn run(&mut self, program: &Program<ALoc, ALoc>, jsdoc_enabled: bool) {
+        self.jsdoc_enabled = jsdoc_enabled;
+        if jsdoc_enabled {
+            self.first_stmt_loc = program.statements.first().map(|s| s.loc().dupe());
+            self.program_comments = program.comments.dupe();
+        }
         let Ok(()) = AstVisitor::program(self, program);
         if jsdoc_enabled {
             flow_parser_utils::jsdoc_type::visit_types(program, |annot| {
@@ -14300,16 +14349,124 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         self.function_expression_without_name(true, loc, func)
     }
 
+    fn export_named_declaration(
+        &mut self,
+        loc: &ALoc,
+        decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        if self.jsdoc_enabled
+            && let Some(inner_decl) = &decl.declaration
+            && matches!(
+                inner_decl.deref(),
+                ast::statement::StatementInner::FunctionDeclaration { .. }
+            )
+        {
+            self.export_comments = decl
+                .comments
+                .dupe()
+                .or_else(|| self.program_comments_for(loc).duped());
+        }
+        let res = ast_visitor::export_named_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        res
+    }
+
+    fn export_default_declaration(
+        &mut self,
+        loc: &ALoc,
+        decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        if self.jsdoc_enabled
+            && let ast::statement::export_default_declaration::Declaration::Declaration(inner_decl) =
+                &decl.declaration
+            && matches!(
+                inner_decl.deref(),
+                ast::statement::StatementInner::FunctionDeclaration { .. }
+            )
+        {
+            self.export_comments = decl
+                .comments
+                .dupe()
+                .or_else(|| self.program_comments_for(loc).duped());
+        }
+        let res = ast_visitor::export_default_declaration_default(self, loc, decl);
+        self.export_comments = None;
+        res
+    }
+
+    fn class_method(
+        &mut self,
+        meth: &flow_parser::ast::class::Method<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        let ast::class::Method {
+            loc: _,
+            kind,
+            key,
+            value: (f_loc, f),
+            static_: _,
+            override_: _,
+            ts_accessibility: _,
+            decorators,
+            comments: _,
+        } = meth;
+        let Ok(()) = self.object_key(key);
+        let has_ret = self.jsdoc_enabled
+            && *kind == ast::class::MethodKind::Method
+            && f.generator
+            && flow_parser_utils::jsdoc_type::class_method(meth)
+                .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, f));
+        let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
+        let Ok(()) = self.function_(f_loc, f);
+        self.pending_jsdoc_has_available_return = prev;
+        for d in decorators.iter() {
+            let Ok(()) = self.class_decorator(d);
+        }
+        Ok(())
+    }
+
+    fn object_property(
+        &mut self,
+        prop: &flow_parser::ast::expression::object::NormalProperty<ALoc, ALoc>,
+    ) -> Result<(), !> {
+        if let ast::expression::object::NormalProperty::Method {
+            key,
+            value: (f_loc, func),
+            ..
+        } = prop
+        {
+            let Ok(()) = self.object_key(key);
+            let has_ret = self.jsdoc_enabled
+                && func.generator
+                && flow_parser_utils::jsdoc_type::object_property(prop)
+                    .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, func));
+            let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
+            let Ok(()) = self.function_(f_loc, func);
+            self.pending_jsdoc_has_available_return = prev;
+            Ok(())
+        } else {
+            ast_visitor::object_property_default(self, prop)
+        }
+    }
+
     fn function_declaration(
         &mut self,
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), !> {
+        let export_comments = self.export_comments.take();
+        let has_ret = self.jsdoc_enabled && func.generator && {
+            let outer = export_comments
+                .as_ref()
+                .or_else(|| self.program_comments_for(loc));
+            flow_parser_utils::jsdoc_type::function_decl(func, outer)
+                .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, func))
+        };
+        let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
         self.mark_dead_write(env_api::EnvKey::new(
             env_api::DefLocType::FunctionThisLoc,
             loc.dupe(),
         ));
-        scope_builder::function_declaration(
+        let res = scope_builder::function_declaration(
             self,
             true,
             true,
@@ -14342,7 +14499,9 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
                     body,
                 )
             },
-        )
+        );
+        self.pending_jsdoc_has_available_return = prev;
+        res
     }
 
     fn function_param_pattern(

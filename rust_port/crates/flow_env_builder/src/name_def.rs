@@ -2962,6 +2962,22 @@ impl<'a> DefFinder<'a> {
             } else if let Some(ft) = jsdoc_fn_type
                 && let Some(this_tp) = &ft.params.this
             {
+                this.add_ordinary_binding_with_kind(
+                    this_tp.loc.dupe(),
+                    mk_reason(None, this_tp.loc.dupe()),
+                    DefinitionReferenceKind::This,
+                    Def::Binding(Box::new(Binding::Root(Root::Annotation(Box::new(
+                        AnnotationData {
+                            tparams_map: this.tparams.clone(),
+                            optional: false,
+                            has_default_expression: false,
+                            react_deep_read_only: None,
+                            param_loc: None,
+                            annot: (this_tp.annot.loc.dupe(), this_tp.annot.annotation.clone()),
+                            concrete: None,
+                        },
+                    ))))),
+                );
                 this.type_annotation(&this_tp.annot)?;
             }
 
@@ -3130,10 +3146,7 @@ impl<'a> DefFinder<'a> {
                             ),
                             async_,
                         };
-                        (
-                            return_annot.loc.dupe(),
-                            GeneratorNextDef::Annotated(gen_val),
-                        )
+                        (return_loc.dupe(), GeneratorNextDef::Annotated(gen_val))
                     }
                     (
                         ast::function::ReturnAnnot::Missing(loc)
@@ -6770,37 +6783,10 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             _ => JsdocFuncAnnot::None,
         };
 
-        let jsdoc_this_param = if value.params.this_.is_none()
-            && let JsdocFuncAnnot::Function(a) = jsdoc_func
-            && let ast::types::TypeInner::Function { inner: ft, .. } = a.annotation.deref()
-        {
-            ft.params.this.clone()
-        } else {
-            None
-        };
-
         self.object_key(key)?;
         let scope_kind = func_scope_kind(meth.kind == ast::class::MethodKind::Constructor, value);
         self.in_new_tparams_env(true, |this| {
             this.visit_function(&scope_kind, &vec![], &vec![], jsdoc_func, value)?;
-            if let Some(ref this_tp) = jsdoc_this_param {
-                this.add_ordinary_binding_with_kind(
-                    this_tp.loc.dupe(),
-                    mk_reason(None, this_tp.loc.dupe()),
-                    DefinitionReferenceKind::This,
-                    Def::Binding(Box::new(Binding::Root(Root::Annotation(Box::new(
-                        AnnotationData {
-                            tparams_map: this.tparams.clone(),
-                            optional: false,
-                            has_default_expression: false,
-                            react_deep_read_only: None,
-                            param_loc: None,
-                            annot: (this_tp.annot.loc.dupe(), this_tp.annot.annotation.clone()),
-                            concrete: None,
-                        },
-                    ))))),
-                );
-            }
             Ok(())
         })?;
         for decorator in decorators.iter() {
