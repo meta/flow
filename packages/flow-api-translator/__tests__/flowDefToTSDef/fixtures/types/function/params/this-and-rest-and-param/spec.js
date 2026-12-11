@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  *
  * @flow strict-local
- * @format
+ * @noformat
  */
 
 type T = (this: string, named: number, anonymous, ...rest: boolean[]) => void;

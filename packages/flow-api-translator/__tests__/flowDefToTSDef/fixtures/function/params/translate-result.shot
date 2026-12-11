@@ -8,7 +8,7 @@ exports[`flowDefToTSDef function/params 1`] = `
  * LICENSE file in the root directory of this source tree.
  *
  *
- * @format
+ * @noformat
  */
 
 declare function foo(

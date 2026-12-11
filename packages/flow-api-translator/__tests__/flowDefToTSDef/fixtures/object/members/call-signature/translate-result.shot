@@ -8,7 +8,7 @@ exports[`flowDefToTSDef object/members/call-signature 1`] = `
  * LICENSE file in the root directory of this source tree.
  *
  *
- * @format
+ * @noformat
  */
 
 type Foo = {

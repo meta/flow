@@ -8,7 +8,7 @@ exports[`flowDefToTSDef class/members/accessor 1`] = `
  * LICENSE file in the root directory of this source tree.
  *
  *
- * @format
+ * @noformat
  */
 
 declare class Foo {
