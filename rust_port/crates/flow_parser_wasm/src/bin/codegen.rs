@@ -83,10 +83,6 @@
 
 use std::str::FromStr;
 
-use proc_macro2::TokenStream;
-use quote::format_ident;
-use quote::quote;
-
 use flow_parser_wasm::node_kinds::DispatchType;
 use flow_parser_wasm::node_kinds::NodeDef;
 use flow_parser_wasm::node_kinds::PropType;
@@ -94,6 +90,9 @@ use flow_parser_wasm::node_kinds::SCHEMA;
 use flow_parser_wasm::node_kinds::SERIALIZE_SCHEMA;
 use flow_parser_wasm::node_kinds::SerializeBody;
 use flow_parser_wasm::node_kinds::SerializeMapping;
+use proc_macro2::TokenStream;
+use quote::format_ident;
+use quote::quote;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -129,7 +128,7 @@ fn generate_js() {
  *
  * @noflow
  * @format
- * @generated
+ * \x40generated
  */
 
 /*
@@ -365,9 +364,7 @@ fn print_custom_deserializer(def: &NodeDef) {
             print_babel_string_with_extra_deserializer(def, false)
         }
         "BabelNumberLiteralTypeAnnotation" => print_babel_number_with_extra_deserializer(def),
-        "BabelBigIntLiteralTypeAnnotation" => {
-            print_babel_bigint_type_deserializer(def)
-        }
+        "BabelBigIntLiteralTypeAnnotation" => print_babel_bigint_type_deserializer(def),
         "BabelJSXText" => print_babel_string_with_extra_deserializer(def, false),
         "BabelEnumRuntime" => print_babel_enum_runtime_deserializer(def),
         other => panic!("custom_emit set for {}, but no handler defined", other),
@@ -385,7 +382,10 @@ fn print_babel_string_with_extra_deserializer(def: &NodeDef, separate_raw_value:
         println!("    const rawValue = value;");
     }
     println!("    const raw = this.deserializeString();");
-    println!("    return {{type: '{}', loc, value, extra: {{rawValue, raw}}}};", def.estree_type);
+    println!(
+        "    return {{type: '{}', loc, value, extra: {{rawValue, raw}}}};",
+        def.estree_type
+    );
     println!("  }},");
 }
 
@@ -395,7 +395,10 @@ fn print_babel_number_with_extra_deserializer(def: &NodeDef) {
     println!("    const loc = this.addEmptyLoc();");
     println!("    const value = this.deserializeNumber();");
     println!("    const raw = this.deserializeString();");
-    println!("    return {{type: '{}', loc, value, extra: {{rawValue: value, raw}}}};", def.estree_type);
+    println!(
+        "    return {{type: '{}', loc, value, extra: {{rawValue: value, raw}}}};",
+        def.estree_type
+    );
     println!("  }},");
 }
 
@@ -413,7 +416,10 @@ fn print_babel_bigint_type_deserializer(def: &NodeDef) {
     println!("        value = null;");
     println!("      }}");
     println!("    }}");
-    println!("    return {{type: '{}', loc, value, extra: {{rawValue: bigint, raw}}}};", def.estree_type);
+    println!(
+        "    return {{type: '{}', loc, value, extra: {{rawValue: bigint, raw}}}};",
+        def.estree_type
+    );
     println!("  }},");
 }
 
@@ -432,7 +438,10 @@ fn print_babel_regexp_deserializer(def: &NodeDef) {
     println!("    const raw = this.deserializeString();");
     println!("    const pattern = this.deserializeString();");
     println!("    const flags = this.deserializeString();");
-    println!("    return {{type: '{}', loc, extra: {{raw}}, pattern, flags}};", def.estree_type);
+    println!(
+        "    return {{type: '{}', loc, extra: {{raw}}, pattern, flags}};",
+        def.estree_type
+    );
     println!("  }},");
 }
 
@@ -464,7 +473,10 @@ fn print_bigint_literal_type_annotation_deserializer(def: &NodeDef) {
     println!("        value = null;");
     println!("      }}");
     println!("    }}");
-    println!("    return {{type: '{}', loc, value, raw, bigint}};", def.estree_type);
+    println!(
+        "    return {{type: '{}', loc, value, raw, bigint}};",
+        def.estree_type
+    );
     println!("  }},");
 }
 
@@ -613,7 +625,9 @@ fn build_dispatch_method(
     let method_ident = format_ident!("{}", method_name);
     let param_ident = format_ident!("{}", param_name);
 
-    let arms = mappings.iter().map(|mapping| build_match_arm(mapping, &inner_short));
+    let arms = mappings
+        .iter()
+        .map(|mapping| build_match_arm(mapping, &inner_short));
 
     quote! {
         fn #method_ident(
@@ -720,16 +734,24 @@ const UNEMITTED_WIRE_KINDS: &[&str] = &[
 const VISITOR_KEY_OVERRIDES: &[(&str, &[&str])] = &[
     // Direct upstream overrides.
     ("IfStatement", &["test", "consequent", "alternate"]),
-    ("ConditionalExpression", &["test", "consequent", "alternate"]),
+    (
+        "ConditionalExpression",
+        &["test", "consequent", "alternate"],
+    ),
     ("WhileStatement", &["test", "body"]),
     ("VariableDeclarator", &["id", "init"]),
-
     // Reconciliation overrides: schema wire-order differs from upstream
     // ESTree visitor order. Upstream's order reflects child traversal
     // semantics (e.g. body is visited last for class declarations).
     (
         "ArrowFunctionExpression",
-        &["params", "body", "typeParameters", "returnType", "predicate"],
+        &[
+            "params",
+            "body",
+            "typeParameters",
+            "returnType",
+            "predicate",
+        ],
     ),
     (
         "TaggedTemplateExpression",
@@ -782,15 +804,32 @@ const VISITOR_KEY_OVERRIDES: &[(&str, &[&str])] = &[
         "DeclareInterface",
         &["id", "typeParameters", "extends", "body"],
     ),
-    ("ExportAllDeclaration", &["exported", "source", "attributes"]),
+    (
+        "ExportAllDeclaration",
+        &["exported", "source", "attributes"],
+    ),
     ("ExportSpecifier", &["exported", "local"]),
     (
         "FunctionDeclaration",
-        &["id", "params", "body", "typeParameters", "returnType", "predicate"],
+        &[
+            "id",
+            "params",
+            "body",
+            "typeParameters",
+            "returnType",
+            "predicate",
+        ],
     ),
     (
         "FunctionExpression",
-        &["id", "params", "body", "typeParameters", "returnType", "predicate"],
+        &[
+            "id",
+            "params",
+            "body",
+            "typeParameters",
+            "returnType",
+            "predicate",
+        ],
     ),
     (
         "FunctionTypeAnnotation",
@@ -849,7 +888,7 @@ fn extra_visitor_inserts(node: &str) -> &'static [&'static str] {
 
 fn generate_estree_visitor_keys() {
     // Header: copy verbatim from upstream's `formatAndWriteSrcArtifact` HEADER
-    // template (with `flow=false`, which produces `@noflow`). The `@generated`
+    // template (with `flow=false`, which produces `@noflow`). The generated-file
     // tag is split with concatenation via the `tag` interpolation so this
     // Rust source itself is not tagged as generated.
     let header = format!(
@@ -920,8 +959,7 @@ module.exports = {{
                     | PropType::NonEmptyNodeList
                     | PropType::OptionalNode
                     | PropType::MaybeNode
-            )
-                && !upstream_excluded.contains(&name)
+            ) && !upstream_excluded.contains(&name)
                 && !extra_excluded.contains(&name)
             {
                 entry.push(name);
@@ -1072,8 +1110,7 @@ fn print_visitor_keys_entry(name: &str, props: &[&str]) {
 
 /// Default fbsource-relative path to Flow's ESTree types, used when
 /// `FLOW_ESTREE_TYPES_JS` is not set.
-const DEFAULT_FLOW_ESTREE_TYPES_PATH: &str =
-    "fbcode/flow/packages/flow-estree/src/types.js";
+const DEFAULT_FLOW_ESTREE_TYPES_PATH: &str = "fbcode/flow/packages/flow-estree/src/types.js";
 
 /// Names of NodeKinds that Flow's `types.js` does not surface as a single
 /// `export interface` declaration. Each entry is verified by hand:
@@ -1090,17 +1127,17 @@ const DEFAULT_FLOW_ESTREE_TYPES_PATH: &str =
 const KNOWN_TYPES_WITHOUT_INTERFACE: &[&str] = &[
     // Refinement splits: types.js defines multiple interfaces sharing the
     // `+type` discriminant plus a union alias.
-    "BinaryExpression",          // → BinaryExpressionWithoutIn | BinaryExpressionIn
-    "MemberExpression",          // → MemberExpressionWith{,Non}ComputedName
-    "MethodDefinition",          // → MethodDefinition{Constructor,WithComputedName,WithNonComputedName}
-    "PropertyDefinition",        // → PropertyDefinitionWith{,Non}ComputedName
-    "Property",                  // → ObjectProperty{Non,}Shorthand{,Static} + Destructuring*
-    "ObjectTypeProperty",        // → ObjectType{MethodSignature,PropertySignature,AccessorSignature}
-    "ExportNamedDeclaration",    // → ExportNamedDeclarationWith{Specifiers,Declaration}
-    "DeclareExportDeclaration",  // → DeclareExportDeclaration{NamedWith{Declaration,Specifiers},Default}
-    "TypeOperator",              // → Renders{,Star,Question}TypeOperator
+    "BinaryExpression",         // → BinaryExpressionWithoutIn | BinaryExpressionIn
+    "MemberExpression",         // → MemberExpressionWith{,Non}ComputedName
+    "MethodDefinition", // → MethodDefinition{Constructor,WithComputedName,WithNonComputedName}
+    "PropertyDefinition", // → PropertyDefinitionWith{,Non}ComputedName
+    "Property",         // → ObjectProperty{Non,}Shorthand{,Static} + Destructuring*
+    "ObjectTypeProperty", // → ObjectType{MethodSignature,PropertySignature,AccessorSignature}
+    "ExportNamedDeclaration", // → ExportNamedDeclarationWith{Specifiers,Declaration}
+    "DeclareExportDeclaration", // → DeclareExportDeclaration{NamedWith{Declaration,Specifiers},Default}
+    "TypeOperator",             // → Renders{,Star,Question}TypeOperator
     // Custom-encoded literal collapse.
-    "Literal",                   // → Literal = BigIntLiteral | BooleanLiteral | …
+    "Literal", // → Literal = BigIntLiteral | BooleanLiteral | …
     // Optional-chain refinements: types.js merges these into CallExpression /
     // MemberExpression with `+optional: boolean`.
     "OptionalCallExpression",
@@ -1411,7 +1448,7 @@ fn generate_estree_predicates() {
 
     // Header — matches upstream's `formatAndWriteSrcArtifact({flow:
     // 'strict-local'})` template byte-for-byte (Copyright + @flow strict-local
-    // + @generated + lint pragmas + 'use strict';). Tag is split via
+    // + generated-file marker + lint pragmas + 'use strict';). Tag is split via
     // interpolation so this Rust source is not itself flagged as generated.
     let header = format!(
         "\
@@ -1563,8 +1600,7 @@ fn generate_estree_predicates() {
 
 /// Default fbsource-relative path to upstream
 /// `hermes-estree/src/generated/HermesESTreeSelectorTypes.js.flow`.
-const DEFAULT_HERMES_ESTREE_SELECTOR_TYPES_PATH: &str =
-    "xplat/static_h/tools/hermes-parser/js/hermes-estree/src/generated/HermesESTreeSelectorTypes.js.flow";
+const DEFAULT_HERMES_ESTREE_SELECTOR_TYPES_PATH: &str = "xplat/static_h/tools/hermes-parser/js/hermes-estree/src/generated/HermesESTreeSelectorTypes.js.flow";
 
 /// Generate `flow-estree/src/generated/HermesESTreeSelectorTypes.js.flow`.
 ///

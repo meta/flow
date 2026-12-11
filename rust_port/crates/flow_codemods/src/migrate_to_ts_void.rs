@@ -281,107 +281,137 @@ fn checked_return_type(use_op: &VirtualUseOp<ALoc>) -> Option<ALoc> {
 /// The `void`s an error rejects.
 pub fn rejected_ts_voids(msg: &ErrorMessage<ALoc>, acc: &mut Vec<Rejected>) {
     match msg {
-        ErrorMessage::EIncompatibleType(deref!(EIncompatibleTypeData {
-            lower_desc,
-            lower_def_loc,
-            ..
-        })) => {
+        ErrorMessage::EIncompatibleType(
+            deref!(EIncompatibleTypeData {
+                lower_desc,
+                lower_def_loc,
+                ..
+            }),
+        ) => {
             if is_ts_void(lower_desc) {
                 acc.push(Rejected::Void(lower_def_loc.dupe()));
             }
         }
-        ErrorMessage::EIncompatibleTypesWithUseOp(deref!(EIncompatibleTypesWithUseOpData {
-            use_op,
-            lower_loc,
-            lower_desc,
-            lower_def_loc,
-            upper_def_loc,
-            branches,
-            ..
-        })) => {
+        ErrorMessage::EIncompatibleTypesWithUseOp(
+            deref!(EIncompatibleTypesWithUseOpData {
+                use_op,
+                lower_loc,
+                lower_desc,
+                lower_def_loc,
+                upper_def_loc,
+                branches,
+                ..
+            }),
+        ) => {
             if is_ts_void(lower_desc) {
-                acc.push(match (checked_return_type(use_op), root_of_use_op(use_op)) {
-                    (Some(return_type), _) => Rejected::Return {
-                        void: lower_def_loc.dupe(),
-                        return_type,
+                acc.push(
+                    match (checked_return_type(use_op), root_of_use_op(use_op)) {
+                        (Some(return_type), _) => Rejected::Return {
+                            void: lower_def_loc.dupe(),
+                            return_type,
+                        },
+                        (
+                            None,
+                            VirtualRootUseOp::FunImplicitReturn(
+                                deref!(FunImplicitReturnData { upper, .. }),
+                            ),
+                        ) => Rejected::MissingReturn(upper.loc().dupe()),
+                        (None, _) => Rejected::Flow {
+                            void: lower_def_loc.dupe(),
+                            lower: lower_loc.dupe(),
+                            upper: upper_def_loc.dupe(),
+                        },
                     },
-                    (
-                        None,
-                        VirtualRootUseOp::FunImplicitReturn(deref!(FunImplicitReturnData {
-                            upper, ..
-                        })),
-                    ) => Rejected::MissingReturn(upper.loc().dupe()),
-                    (None, _) => Rejected::Flow {
-                        void: lower_def_loc.dupe(),
-                        lower: lower_loc.dupe(),
-                        upper: upper_def_loc.dupe(),
-                    },
-                });
+                );
             }
             for branch in branches {
                 rejected_ts_voids(branch, acc);
             }
         }
-        ErrorMessage::EExpectedStringLit(deref!(EExpectedStringLitData { lower: reference, .. }))
-        | ErrorMessage::EExpectedNumberLit(deref!(EExpectedNumberLitData {
-            lower: reference, ..
-        }))
-        | ErrorMessage::EExpectedBooleanLit(deref!(EExpectedBooleanLitData {
-            lower: reference, ..
-        }))
-        | ErrorMessage::EExpectedBigIntLit(deref!(EExpectedBigIntLitData {
-            lower: reference, ..
-        }))
-        | ErrorMessage::EPropNotFoundInLookup(deref!(EPropNotFoundInLookupData {
-            object: reference,
-            ..
-        }))
-        | ErrorMessage::EObjectComputedPropertyAccess(deref!(EObjectComputedPropertyAccessData {
-            object: reference,
-            ..
-        })) => {
+        ErrorMessage::EExpectedStringLit(
+            deref!(EExpectedStringLitData {
+                lower: reference,
+                ..
+            }),
+        )
+        | ErrorMessage::EExpectedNumberLit(
+            deref!(EExpectedNumberLitData {
+                lower: reference,
+                ..
+            }),
+        )
+        | ErrorMessage::EExpectedBooleanLit(
+            deref!(EExpectedBooleanLitData {
+                lower: reference,
+                ..
+            }),
+        )
+        | ErrorMessage::EExpectedBigIntLit(
+            deref!(EExpectedBigIntLitData {
+                lower: reference,
+                ..
+            }),
+        )
+        | ErrorMessage::EPropNotFoundInLookup(
+            deref!(EPropNotFoundInLookupData {
+                object: reference,
+                ..
+            }),
+        )
+        | ErrorMessage::EObjectComputedPropertyAccess(
+            deref!(EObjectComputedPropertyAccessData {
+                object: reference,
+                ..
+            }),
+        ) => {
             if is_ts_void(&reference.type_desc) {
                 acc.push(Rejected::Void(reference.reference_loc.dupe()));
             }
         }
-        ErrorMessage::EIncompatibleSpeculation(deref!(EIncompatibleSpeculationData {
-            branches,
-            ..
-        })) => {
+        ErrorMessage::EIncompatibleSpeculation(
+            deref!(EIncompatibleSpeculationData { branches, .. }),
+        ) => {
             for branch in branches {
                 rejected_ts_voids(branch, acc);
             }
         }
         // The branches of a union are checked within the union's use: a returned `void` they all
         // reject is rejected by the return type, which is the union.
-        ErrorMessage::EUnionSpeculationFailed(deref!(EUnionSpeculationFailedData {
-            use_op,
-            branches,
-            ..
-        })) => {
+        ErrorMessage::EUnionSpeculationFailed(
+            deref!(EUnionSpeculationFailedData {
+                use_op,
+                branches,
+                ..
+            }),
+        ) => {
             let mut branch_acc = vec![];
             for branch in branches {
                 rejected_ts_voids(branch, &mut branch_acc);
             }
             let return_type = checked_return_type(use_op);
-            acc.extend(branch_acc.into_iter().map(|rejected| match (rejected, &return_type) {
-                (Rejected::Void(void) | Rejected::Flow { void, .. }, Some(return_type)) => {
-                    Rejected::Return {
-                        void,
-                        return_type: return_type.dupe(),
-                    }
-                }
-                (rejected, _) => rejected,
-            }));
+            acc.extend(
+                branch_acc
+                    .into_iter()
+                    .map(|rejected| match (rejected, &return_type) {
+                        (Rejected::Void(void) | Rejected::Flow { void, .. }, Some(return_type)) => {
+                            Rejected::Return {
+                                void,
+                                return_type: return_type.dupe(),
+                            }
+                        }
+                        (rejected, _) => rejected,
+                    }),
+            );
         }
-        ErrorMessage::EConstantCondition(deref!(EConstantConditionData {
-            constant_condition_kind: ConstantConditionKind::TsVoid,
-            warning:
-                ConstantConditionWarning::Likely {
+        ErrorMessage::EConstantCondition(
+            deref!(EConstantConditionData {
+                constant_condition_kind: ConstantConditionKind::TsVoid,
+                warning: ConstantConditionWarning::Likely {
                     suggested_loc: Some(loc),
                 },
-            ..
-        })) => acc.push(Rejected::Void(loc.dupe())),
+                ..
+            }),
+        ) => acc.push(Rejected::Void(loc.dupe())),
         _ => {}
     }
 }
@@ -587,10 +617,9 @@ fn written_ts_voids(cctx: &mut TypedCodemodContext<'_>, loc: Loc) -> Vec<Loc> {
     if loc.source.as_ref() != Some(&cctx.file) {
         return vec![loc];
     }
-    let Some(t) = typed_ast_finder::find_exact_match_annotation(
-        &cctx.typed_ast,
-        ALoc::of_loc(loc.dupe()),
-    ) else {
+    let Some(t) =
+        typed_ast_finder::find_exact_match_annotation(&cctx.typed_ast, ALoc::of_loc(loc.dupe()))
+    else {
         return vec![loc];
     };
     let reason = type_util::reason_of_t(&t).dupe();
@@ -606,7 +635,11 @@ fn written_ts_voids(cctx: &mut TypedCodemodContext<'_>, loc: Loc) -> Vec<Loc> {
             _ => None,
         })
         .collect();
-    if written.is_empty() { vec![loc] } else { written }
+    if written.is_empty() {
+        vec![loc]
+    } else {
+        written
+    }
 }
 
 pub mod stats {
@@ -916,9 +949,10 @@ fn admitting_void(t: &ast::types::Type<Loc, Loc>) -> Option<ast::types::Type<Loc
                 _ => t.dupe(),
             };
             let (t0, t1, ts) = &inner.types;
-            let has_undefined = [t0, t1].into_iter().chain(ts).any(|t| {
-                matches!(t.deref(), ast::types::TypeInner::Undefined { .. })
-            });
+            let has_undefined = [t0, t1]
+                .into_iter()
+                .chain(ts)
+                .any(|t| matches!(t.deref(), ast::types::TypeInner::Undefined { .. }));
             has_undefined.then(|| {
                 ast::types::Type::new(ast::types::TypeInner::Union {
                     loc: loc.dupe(),
@@ -998,9 +1032,7 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
                             | ast::types::TypeInner::Undefined { .. }
                     )
                 });
-                let is_rejected_void = |t: &ast::types::Type<Loc, Loc>| {
-                    matches!(t.deref(), ast::types::TypeInner::Void { loc, .. } if self.targets.contains(loc))
-                };
+                let is_rejected_void = |t: &ast::types::Type<Loc, Loc>| matches!(t.deref(), ast::types::TypeInner::Void { loc, .. } if self.targets.contains(loc));
                 if !admits_undefined || !members.iter().any(|t| is_rejected_void(t)) {
                     return ast_visitor::map_type_default(self, t);
                 }
@@ -1161,9 +1193,18 @@ impl<'ast> AstVisitor<'ast, Loc> for Mapper {
             let return_undefined = ast_builder::statements::return_(
                 None,
                 None,
-                Some(ast_builder::expressions::identifier(None, None, "undefined")),
+                Some(ast_builder::expressions::identifier(
+                    None,
+                    None,
+                    "undefined",
+                )),
             );
-            let body = block.body.iter().cloned().chain([return_undefined]).collect();
+            let body = block
+                .body
+                .iter()
+                .cloned()
+                .chain([return_undefined])
+                .collect();
             function_.body = ast::function::Body::BodyBlock((
                 body_loc.dupe(),
                 ast::statement::Block {
@@ -1185,5 +1226,5 @@ pub fn is_changeable(file: &FileKey, program: &ast::Program<Loc, Loc>) -> bool {
             .all_comments
             .iter()
             .take_while(|comment| header_end.is_none_or(|end| comment.loc.start < end))
-            .any(|comment| comment.text.contains("@generated"))
+            .any(|comment| comment.text.contains("\x40generated"))
 }
