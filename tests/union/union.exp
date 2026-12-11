@@ -159,56 +159,10 @@ References:
 
 Error ---------------------------------------------------------------------------------------- short_enum_error.js:41:10
 
-Cannot cast `_` to `T2` because: [incompatible-type]
+Cannot cast `_` to `T2` because in at least one member of `T1` [1]: [incompatible-type]
  - Either `"a"` [1] is incompatible with `number` [2].
  - Or `"a"` [1] is incompatible with `number` [3].
  - Or `"a"` [1] is incompatible with `number` [4].
-
-   short_enum_error.js:41:10
-   41|     _ as T1 as T2; // error -- expanded pair-wise due to mismatching tags
-                ^^ [1]
-
-References:
-   short_enum_error.js:36:22
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                            ^ [2]
-   short_enum_error.js:36:28
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                  ^ [3]
-   short_enum_error.js:36:34
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                        ^ [4]
-
-
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:41:10
-
-Cannot cast `_` to `T2` because: [incompatible-type]
- - Either `"b"` [1] is incompatible with `number` [2].
- - Or `"b"` [1] is incompatible with `number` [3].
- - Or `"b"` [1] is incompatible with `number` [4].
-
-   short_enum_error.js:41:10
-   41|     _ as T1 as T2; // error -- expanded pair-wise due to mismatching tags
-                ^^ [1]
-
-References:
-   short_enum_error.js:36:22
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                            ^ [2]
-   short_enum_error.js:36:28
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                  ^ [3]
-   short_enum_error.js:36:34
-   36|     const obj = { a: 1, b: 2, c: 3 };
-                                        ^ [4]
-
-
-Error ---------------------------------------------------------------------------------------- short_enum_error.js:41:10
-
-Cannot cast `_` to `T2` because: [incompatible-type]
- - Either `"c"` [1] is incompatible with `number` [2].
- - Or `"c"` [1] is incompatible with `number` [3].
- - Or `"c"` [1] is incompatible with `number` [4].
 
    short_enum_error.js:41:10
    41|     _ as T1 as T2; // error -- expanded pair-wise due to mismatching tags
@@ -332,4 +286,4 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
 
 
 
-Found 19 errors
+Found 17 errors

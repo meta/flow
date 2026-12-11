@@ -915,38 +915,21 @@ References:
 
 Error ----------------------------------------------------------------------------- props_implicit_instantiation.js:16:1
 
-Cannot cast `props1` to `{readonly bar: string, readonly foo: number}` because in property `bar`: `number` [1] is
-incompatible with `string` [2]. [incompatible-type]
+Cannot cast `props1` to `{readonly bar: string, readonly foo: number}` because properties `bar` and `foo` of
+`{readonly bar: number, readonly foo: string}` [1] are incompatible with
+`{readonly bar: string, readonly foo: number}` [2]. [incompatible-type]
 
    props_implicit_instantiation.js:16:1
    16| props1 as {readonly foo: number, readonly bar: string}; // error: string != number
        ^^^^^^
 
 References:
-   props_implicit_instantiation.js:14:39
+   props_implicit_instantiation.js:14:1
    14| declare component B(foo: string, bar: number);
-                                             ^^^^^^ [1]
-   props_implicit_instantiation.js:16:48
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   props_implicit_instantiation.js:16:11
    16| props1 as {readonly foo: number, readonly bar: string}; // error: string != number
-                                                      ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------- props_implicit_instantiation.js:16:1
-
-Cannot cast `props1` to `{readonly bar: string, readonly foo: number}` because in property `foo`: `string` [1] is
-incompatible with `number` [2]. [incompatible-type]
-
-   props_implicit_instantiation.js:16:1
-   16| props1 as {readonly foo: number, readonly bar: string}; // error: string != number
-       ^^^^^^
-
-References:
-   props_implicit_instantiation.js:14:26
-   14| declare component B(foo: string, bar: number);
-                                ^^^^^^ [1]
-   props_implicit_instantiation.js:16:26
-   16| props1 as {readonly foo: number, readonly bar: string}; // error: string != number
-                                ^^^^^^ [2]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------- props_implicit_instantiation.js:21:1
@@ -1118,4 +1101,4 @@ expression. [signature-verification-failure]
 
 
 
-Found 57 errors
+Found 56 errors

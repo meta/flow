@@ -2884,36 +2884,20 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:86:7
 
-Cannot cast `x` to `B` because in property `foo`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `x` to `B` because properties `foo` and `tag` of `{readonly foo: number, readonly tag: "A"}` [1] are
+incompatible with `{readonly foo: string, readonly tag: "B"}` [2]. [incompatible-type]
 
    refinement.js:86:7
    86|       x as B; // error A ~> B
              ^
 
 References:
-   refinement.js:78:38
-   78|   type A = Readonly<{ tag: 'A', foo: number }>;
-                                            ^^^^^^ [1]
-   refinement.js:79:38
-   79|   type B = Readonly<{ tag: 'B', foo: string }>;
-                                            ^^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------- refinement.js:86:7
-
-Cannot cast `x` to `B` because in property `tag`: `"A"` [1] is incompatible with `"B"` [2]. [incompatible-type]
-
-   refinement.js:86:7
+   refinement.js:81:20
+   81|   declare const x: A | B;
+                          ^ [1]
+   refinement.js:86:12
    86|       x as B; // error A ~> B
-             ^
-
-References:
-   refinement.js:78:28
-   78|   type A = Readonly<{ tag: 'A', foo: number }>;
-                                  ^^^ [1]
-   refinement.js:79:28
-   79|   type B = Readonly<{ tag: 'B', foo: string }>;
-                                  ^^^ [2]
+                  ^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- refinement.js:97:7
@@ -3034,104 +3018,59 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:117:7
 
-Cannot cast `x` to `B` because in property `foo`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `x` to `B` because properties `foo` and `tag1` of
+`{readonly foo: number, readonly tag1: "A", readonly tag2: 1}` [1] are incompatible with
+`{readonly foo: string, readonly tag1: "B", readonly tag2: 1}` [2]. [incompatible-type]
 
    refinement.js:117:7
    117|       x as B; // error A ~> B
               ^
 
 References:
-   refinement.js:103:48
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                                       ^^^^^^ [1]
-   refinement.js:104:48
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                                       ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- refinement.js:117:7
-
-Cannot cast `x` to `B` because in property `tag1`: `"A"` [1] is incompatible with `"B"` [2]. [incompatible-type]
-
-   refinement.js:117:7
+   refinement.js:106:20
+   106|   declare const x: A | B;
+                           ^ [1]
+   refinement.js:117:12
    117|       x as B; // error A ~> B
-              ^
-
-References:
-   refinement.js:103:29
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                    ^^^ [1]
-   refinement.js:104:29
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                    ^^^ [2]
+                   ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:122:7
 
-Cannot cast `x` to `A` because in property `foo`: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot cast `x` to `A` because properties `foo` and `tag1` of
+`{readonly foo: string, readonly tag1: "B", readonly tag2: 1}` [1] are incompatible with
+`{readonly foo: number, readonly tag1: "A", readonly tag2: 1}` [2]. [incompatible-type]
 
    refinement.js:122:7
    122|       x as A; // error B ~> A
               ^
 
 References:
-   refinement.js:104:48
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                                       ^^^^^^ [1]
-   refinement.js:103:48
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                                       ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- refinement.js:122:7
-
-Cannot cast `x` to `A` because in property `tag1`: `"B"` [1] is incompatible with `"A"` [2]. [incompatible-type]
-
-   refinement.js:122:7
+   refinement.js:106:24
+   106|   declare const x: A | B;
+                               ^ [1]
+   refinement.js:122:12
    122|       x as A; // error B ~> A
-              ^
-
-References:
-   refinement.js:104:29
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                    ^^^ [1]
-   refinement.js:103:29
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                    ^^^ [2]
+                   ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:123:7
 
-Cannot cast `x` to `B` because in property `foo`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `x` to `B` because properties `foo` and `tag1` of
+`{readonly foo: number, readonly tag1: "A", readonly tag2: 1}` [1] are incompatible with
+`{readonly foo: string, readonly tag1: "B", readonly tag2: 1}` [2]. [incompatible-type]
 
    refinement.js:123:7
    123|       x as B; // error A ~> B
               ^
 
 References:
-   refinement.js:103:48
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                                       ^^^^^^ [1]
-   refinement.js:104:48
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                                       ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------- refinement.js:123:7
-
-Cannot cast `x` to `B` because in property `tag1`: `"A"` [1] is incompatible with `"B"` [2]. [incompatible-type]
-
-   refinement.js:123:7
+   refinement.js:106:20
+   106|   declare const x: A | B;
+                           ^ [1]
+   refinement.js:123:12
    123|       x as B; // error A ~> B
-              ^
-
-References:
-   refinement.js:103:29
-   103|   type A = Readonly<{ tag1: 'A', tag2: 1, foo: number }>;
-                                    ^^^ [1]
-   refinement.js:104:29
-   104|   type B = Readonly<{ tag1: 'B', tag2: 1, foo: string }>;
-                                    ^^^ [2]
+                   ^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- refinement.js:136:5
@@ -6544,4 +6483,4 @@ References:
 
 
 
-Found 353 errors
+Found 349 errors

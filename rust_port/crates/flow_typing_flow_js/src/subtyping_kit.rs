@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -32,6 +33,7 @@ use flow_typing_errors::error_message::EPrimitiveAsInterfaceData;
 use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
 use flow_typing_errors::error_message::EPropPolarityMismatchData;
 use flow_typing_errors::error_message::EPropsExtraAgainstExactObjectData;
+use flow_typing_errors::error_message::EPropsIncompatibleInSubtypingData;
 use flow_typing_errors::error_message::EPropsNotFoundInInvariantSubtypingData;
 use flow_typing_errors::error_message::EPropsNotFoundInSubtypingData;
 use flow_typing_errors::error_message::ETupleArityMismatchData;
@@ -131,6 +133,7 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::VirtualFrameUseOp;
+use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::any_t;
@@ -146,6 +149,7 @@ use flow_typing_type::type_::nominal::GenericTupleElement;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;
+use flow_typing_type::type_::root_of_use_op;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc;
 use flow_typing_type::type_::union_rep;
@@ -2715,17 +2719,105 @@ fn flow_obj_to_obj<'cx>(
 
     // Properties in u must either exist in l, or match l's indexer.
     type InvSubFailed = Vec<(Name, Type, Type)>;
+    type DeferredCovariantProp = (Name, UseOp, Type, bool, Type, bool);
     type LhsMissing = Vec<(Name, Property)>;
     type PolMismatchErrs = Vec<(Option<Name>, (Polarity, Polarity))>;
-    let (invariant_subtyping_failed_prop_names, lhs_missing_props, polarity_mismatch_errs): (
+    let root_op = {
+        let mut cur = &use_op;
+        loop {
+            match root_of_use_op(cur) {
+                VirtualRootUseOp::Speculation(inner) => cur = inner,
+                root => break root,
+            }
+        }
+    };
+    let is_common_interface = matches!(root_op, VirtualRootUseOp::ConformToCommonInterface(_));
+    let is_react_create_element = matches!(root_op, VirtualRootUseOp::ReactCreateElementCall(_));
+    let (
+        invariant_subtyping_failed_prop_names,
+        deferred_covariant_props,
+        lhs_missing_props,
+        polarity_mismatch_errs,
+    ): (
         InvSubFailed,
+        Vec<DeferredCovariantProp>,
         LhsMissing,
         PolMismatchErrs,
     ) = {
         let mut invariant_subtyping_failed_prop_names: InvSubFailed = Vec::new();
+        let mut deferred_covariant_props: Vec<DeferredCovariantProp> = Vec::new();
         let mut lhs_missing_props: LhsMissing = Vec::new();
         let mut polarity_mismatch_errs: PolMismatchErrs = Vec::new();
-        for (name, up) in cx.find_props(uflds.dupe()).iter() {
+        let u_props = cx.find_props(uflds.dupe());
+        let l_props = cx.find_props(lflds.dupe());
+        let can_group_covariant = !env.speculating()
+            && !env.in_implicit_instantiation()
+            && !is_common_interface
+            && u_props.len() > 1;
+        let is_inline_obj =
+            lit || l_obj.literal.is_expression() || lreason.loc() == lreason.def_loc();
+        let inline_key_loc_counts: HashMap<Option<ALoc>, usize> =
+            if can_group_covariant && is_inline_obj {
+                let mut counts: HashMap<Option<ALoc>, usize> = HashMap::new();
+                for name in u_props.keys() {
+                    if let Some(lp) = l_props.get(name) {
+                        let key_loc = property::first_loc(lp);
+                        if is_react_create_element
+                            && name.as_str_opt() == Some("children")
+                            && key_loc.is_none()
+                        {
+                            continue;
+                        }
+                        *counts.entry(key_loc).or_insert(0) += 1;
+                    }
+                }
+                counts
+            } else {
+                HashMap::new()
+            };
+        let is_grouped_covariant_prop = |name: &Name, lp: &Property| -> bool {
+            if !can_group_covariant {
+                return false;
+            }
+            if !is_inline_obj {
+                return true;
+            }
+            let key_loc = property::first_loc(lp);
+            if is_react_create_element && name.as_str_opt() == Some("children") && key_loc.is_none()
+            {
+                return false;
+            }
+            inline_key_loc_counts.get(&key_loc).copied().unwrap_or(0) > 1
+        };
+        let mut check_covariant_slot = |cx: &mut Context<'cx>,
+                                        name: &Name,
+                                        prop_use_op: UseOp,
+                                        lower_slot: (&Type, bool),
+                                        upper_slot: (&Type, bool),
+                                        defer_for_grouping: bool|
+         -> Result<(), FlowJsException> {
+            if defer_for_grouping {
+                deferred_covariant_props.push((
+                    name.dupe(),
+                    prop_use_op,
+                    lower_slot.0.dupe(),
+                    lower_slot.1,
+                    upper_slot.0.dupe(),
+                    upper_slot.1,
+                ));
+                Ok(())
+            } else {
+                FlowJs::flow_slot_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    prop_use_op,
+                    lower_slot,
+                    upper_slot,
+                )
+            }
+        };
+        for (name, up) in u_props.iter() {
             // Lazily construct reason_prop and propref - only needed in non-literal
             // and non-invariant-subtyping branches.
             let mk_propref = || {
@@ -2746,31 +2838,31 @@ fn flow_obj_to_obj<'cx>(
                     use_op.dupe(),
                 )
             };
-            match (cx.get_prop(lflds.dupe(), name), ldicts) {
+            match (l_props.get(name), ldicts) {
                 (Some(lp), _) => {
                     if lit {
                         // prop from unaliased LB: check <:
                         let bivariant_handled = if strictness_kind.is_typescript_loose() {
-                            try_property_method_bivariant(cx, env, trace, mk_use_op(), &lp, up)?
+                            try_property_method_bivariant(cx, env, trace, mk_use_op(), lp, up)?
                         } else {
                             false
                         };
                         if !bivariant_handled {
                             match (
                                 property::read_slot_of_property_type(&property_type_for_subtyping(
-                                    &lp,
+                                    lp,
                                     strictness_kind,
                                 )),
                                 property::read_slot_of_property_type(&property::property_type(up)),
                             ) {
                                 (Some((lt, lower_optional)), Some((ut, upper_optional))) => {
-                                    FlowJs::flow_slot_with_env(
+                                    check_covariant_slot(
                                         cx,
-                                        env,
-                                        Some(trace),
+                                        name,
                                         mk_use_op(),
                                         (&lt, lower_optional),
                                         (&ut, upper_optional),
+                                        is_grouped_covariant_prop(name, lp),
                                     )?;
                                 }
                                 _ => {}
@@ -2779,7 +2871,7 @@ fn flow_obj_to_obj<'cx>(
                     } else {
                         // prop from aliased LB
                         let bivariant_handled = if strictness_kind.is_typescript_loose() {
-                            try_property_method_bivariant(cx, env, trace, mk_use_op(), &lp, up)?
+                            try_property_method_bivariant(cx, env, trace, mk_use_op(), lp, up)?
                         } else {
                             false
                         };
@@ -2787,7 +2879,7 @@ fn flow_obj_to_obj<'cx>(
                             vec![]
                         } else {
                             match (
-                                property_type_for_subtyping(&lp, strictness_kind),
+                                property_type_for_subtyping(lp, strictness_kind),
                                 property::property_type(up),
                             ) {
                                 (
@@ -2807,13 +2899,35 @@ fn flow_obj_to_obj<'cx>(
                                     // invariant. Skip the try_unify path and do a covariant
                                     // subtype check; do not record this property as an
                                     // invariant-subtyping failure.
-                                    FlowJs::flow_slot_with_env(
+                                    check_covariant_slot(
                                         cx,
-                                        env,
-                                        Some(trace),
+                                        name,
                                         mk_use_op(),
                                         (lt, lower_optional),
                                         (ut, upper_optional),
+                                        is_grouped_covariant_prop(name, lp),
+                                    )?;
+                                    vec![]
+                                }
+                                (
+                                    PropertyType::OrdinaryField {
+                                        type_: ref lt,
+                                        polarity: Polarity::Positive | Polarity::Neutral,
+                                        optional: lower_optional,
+                                    },
+                                    PropertyType::OrdinaryField {
+                                        type_: ref ut,
+                                        polarity: Polarity::Positive,
+                                        optional: upper_optional,
+                                    },
+                                ) if is_grouped_covariant_prop(name, lp) => {
+                                    check_covariant_slot(
+                                        cx,
+                                        name,
+                                        mk_use_op(),
+                                        (lt, lower_optional),
+                                        (ut, upper_optional),
+                                        true,
                                     )?;
                                     vec![]
                                 }
@@ -3193,10 +3307,85 @@ fn flow_obj_to_obj<'cx>(
         }
         (
             invariant_subtyping_failed_prop_names,
+            deferred_covariant_props,
             lhs_missing_props,
             polarity_mismatch_errs,
         )
     };
+
+    if deferred_covariant_props.len() <= 1 {
+        for (_, prop_use_op, lt, lower_optional, ut, upper_optional) in deferred_covariant_props {
+            FlowJs::flow_slot_with_env(
+                cx,
+                env,
+                Some(trace),
+                prop_use_op,
+                (&lt, lower_optional),
+                (&ut, upper_optional),
+            )?;
+        }
+    } else {
+        let errors_before_grouped = cx.errors();
+        let mut failed_props: Vec<Name> = Vec::new();
+        for (name, prop_use_op, lt, lower_optional, ut, upper_optional) in deferred_covariant_props
+        {
+            if failed_props.len() <= 1 {
+                let before_prop = cx.errors();
+                FlowJs::flow_slot_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    prop_use_op,
+                    (&lt, lower_optional),
+                    (&ut, upper_optional),
+                )?;
+                if cx.errors().len() > before_prop.len() {
+                    failed_props.push(name);
+                    if failed_props.len() > 1 {
+                        cx.reset_errors(errors_before_grouped.dupe());
+                    }
+                }
+            } else if speculation_kit::try_singleton_custom_with_error(
+                cx,
+                env,
+                Box::new(move |cx, env| {
+                    FlowJs::flow_slot_with_env(
+                        cx,
+                        env,
+                        Some(trace),
+                        prop_use_op,
+                        (&lt, lower_optional),
+                        (&ut, upper_optional),
+                    )
+                }),
+            )?
+            .is_some()
+            {
+                failed_props.push(name);
+            }
+        }
+        if failed_props.len() > 1 {
+            let prop_names = Vec1::try_from_vec(failed_props).expect("failed_props is non-empty");
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EPropsIncompatibleInSubtyping(Box::new(
+                    EPropsIncompatibleInSubtypingData {
+                        prop_names,
+                        lower: flow_js_utils::type_reference_with_reason_for_error(
+                            l,
+                            lreason.dupe(),
+                        ),
+                        upper: flow_js_utils::type_reference_with_reason_for_error(
+                            u,
+                            ureason.dupe(),
+                        ),
+                        use_op: use_op.dupe(),
+                    },
+                )),
+            )?;
+        }
+    }
 
     match invariant_subtyping_failed_prop_names.as_slice() {
         [] => {}
@@ -4339,6 +4528,103 @@ fn generic_tuple_subtype<'cx>(
     Ok(())
 }
 
+fn flow_union_with_enum_representative<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    l: &Type,
+    rep: &union_rep::UnionRep,
+    u: &Type,
+) -> Result<(), FlowJsException> {
+    if !rep.is_optimized_finally() {
+        rep.optimize_enum_only(cx, |cx, t| type_mapper::union_flatten(cx, t.duped()));
+    }
+    match rep.check_enum_with_tag() {
+        Some((enums, Some(tag))) => {
+            let representative = rep.members_iter().next().duped();
+            if let Some(representative) = representative {
+                match speculation_kit::try_singleton_throw_on_failure(
+                    cx,
+                    env,
+                    trace,
+                    representative.dupe(),
+                    UseT::new(UseT(use_op.dupe(), u.dupe())),
+                ) {
+                    Err(FlowJsException::SpeculationSingletonError) => {
+                        let use_op = flow_js_utils::union_representative_use_op(
+                            cx,
+                            l,
+                            &representative,
+                            use_op,
+                        );
+                        FlowJs::rec_flow_with_env(
+                            cx,
+                            env,
+                            trace,
+                            &representative,
+                            &UseT::new(UseT(use_op, u.dupe())),
+                        )?;
+                    }
+                    Ok(()) => {
+                        let singleton_check =
+                            |cx: &mut Context<'cx>,
+                             elt: UnionEnum|
+                             -> Result<(), FlowJsException> {
+                                if Some(tag) == union_rep::tag_of_member(u) {
+                                    if !enums.iter().all(|e| *e == elt) {
+                                        flow_js_utils::add_output_with_env(
+                                            cx,
+                                            env,
+                                            flow_js_utils::incompatible_types_error(
+                                                l,
+                                                u,
+                                                use_op.dupe(),
+                                                None,
+                                            ),
+                                        )?;
+                                    }
+                                } else {
+                                    flow_all_in_union(
+                                        cx,
+                                        env,
+                                        &trace,
+                                        rep,
+                                        &UseT::new(UseT(use_op.dupe(), u.dupe())),
+                                    )?;
+                                }
+                                Ok(())
+                            };
+                        match u.deref() {
+                            DefT(_, deref!(SingletonStrT { value: x, .. })) => {
+                                singleton_check(cx, UnionEnum::Str(x.dupe()))?;
+                            }
+                            DefT(_, deref!(SingletonBoolT { value: x, .. })) => {
+                                singleton_check(cx, UnionEnum::Bool(*x))?;
+                            }
+                            DefT(_, deref!(SingletonNumT { value: x, .. })) => {
+                                singleton_check(cx, UnionEnum::Num(x.dupe()))?;
+                            }
+                            _ => {
+                                flow_all_in_union(
+                                    cx,
+                                    env,
+                                    &trace,
+                                    rep,
+                                    &UseT::new(UseT(use_op, u.dupe())),
+                                )?;
+                            }
+                        }
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            Ok(())
+        }
+        _ => flow_all_in_union(cx, env, &trace, rep, &UseT::new(UseT(use_op, u.dupe()))),
+    }
+}
+
 pub fn union_to_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4361,7 +4647,7 @@ pub fn union_to_union<'cx>(
             }
         }
         flow_js_utils::UnionOptimizationGuardResult::Maybe => {
-            flow_all_in_union(cx, env, &trace, rep, &UseT::new(UseT(use_op, u.dupe())))?;
+            flow_union_with_enum_representative(cx, env, trace, use_op, l, rep, u)?;
         }
         flow_js_utils::UnionOptimizationGuardResult::False { diff } => {
             if cx.is_verbose() {
@@ -5688,98 +5974,7 @@ pub fn rec_sub_t<'cx>(
                     _ => {}
                 }
             }
-            if !rep.is_optimized_finally() {
-                rep.optimize_enum_only(cx, |cx, t| type_mapper::union_flatten(cx, t.duped()));
-            }
-            match rep.check_enum_with_tag() {
-                Some((enums, Some(tag))) => {
-                    let mut members = rep.members_iter();
-                    match members.next() {
-                        None => {}
-                        Some(representative) => {
-                            let representative = representative.dupe();
-                            drop(members);
-                            match speculation_kit::try_singleton_throw_on_failure(
-                                cx, env,
-                                trace,
-                                representative.dupe(),
-                                UseT::new(UseT(use_op.dupe(), u.dupe())),
-                            ) {
-                                Err(FlowJsException::SpeculationSingletonError) => {
-                                    let use_op = flow_js_utils::union_representative_use_op(
-                                        cx,
-                                        l,
-                                        &representative,
-                                        use_op,
-                                    );
-                                    FlowJs::rec_flow_with_env(
-                                        cx, env,
-                                        trace,
-                                        &representative,
-                                        &UseT::new(UseT(use_op, u.dupe())),
-                                    )?;
-                                }
-                                Ok(()) => {
-                                    let singleton_check =
-                                        |cx: &mut Context<'cx>, elt: UnionEnum| -> Result<(), FlowJsException> {
-                                            if Some(tag) == union_rep::tag_of_member(u) {
-                                                if !enums.iter().all(|e| *e == elt) {
-                                                    flow_js_utils::add_output_with_env(
-                                                        cx,env,
-                                                        flow_js_utils::incompatible_types_error(
-                                                            l,
-                                                            u,
-                                                            use_op.dupe(),
-                                                            None,
-                                                        ),
-                                                    )?;
-                                                }
-                                            } else {
-                                                flow_all_in_union(
-                                                    cx, env,
-                                                    &trace,
-                                                    rep,
-                                                    &UseT::new(UseT(
-                                                        use_op.dupe(),
-                                                        u.dupe(),
-                                                    )),
-                                                )?;
-                                            }
-                                            Ok(())
-                                        };
-                                    match u.deref() {
-                                        DefT(_, deref!(SingletonStrT { value: x, .. })) => {
-                                            singleton_check(cx, UnionEnum::Str(x.dupe()))?;
-                                        }
-                                        DefT(_, deref!(SingletonBoolT { value: x, .. })) => {
-                                            singleton_check(cx, UnionEnum::Bool(*x))?;
-                                        }
-                                        DefT(_, deref!(SingletonNumT { value: x, .. })) => {
-                                            singleton_check(cx, UnionEnum::Num(x.dupe()))?;
-                                        }
-                                        _ => {
-                                            flow_all_in_union(
-                                                cx, env,
-                                                &trace,
-                                                rep,
-                                                &UseT::new(UseT(use_op, u.dupe())),
-                                            )?;
-                                        }
-                                    }
-                                }
-                                Err(e) => return Err(e),
-                            }
-                        }
-                    }
-                    Ok(())
-                }
-                _ => flow_all_in_union(
-                    cx, env,
-                    &trace,
-                    rep,
-                    &UseT::new(UseT(use_op, u.dupe())),
-                ),
-            }
+            flow_union_with_enum_representative(cx, env, trace, use_op, l, rep, u)
         }
         (_, IntersectionT(_, rep)) => {
             if cx.is_verbose() {

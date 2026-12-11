@@ -103,6 +103,7 @@ use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::EPropPolarityMismatchData;
 use flow_typing_errors::error_message::EPropsExtraAgainstExactObjectData;
+use flow_typing_errors::error_message::EPropsIncompatibleInSubtypingData;
 use flow_typing_errors::error_message::EPropsNotFoundInInvariantSubtypingData;
 use flow_typing_errors::error_message::EPropsNotFoundInSubtypingData;
 use flow_typing_errors::error_message::EReactIntrinsicOverlapData;
@@ -2269,6 +2270,23 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
             let names: Vec<String> = prop_names.iter().map(|n| n.to_string()).collect();
             format!(
                 "EPropsNotFoundInSubtyping ([{}], {}, {}, {})",
+                names.join(","),
+                dump_error_type_reference(cx, lower),
+                dump_error_type_reference(cx, upper),
+                string_of_use_op(use_op)
+            )
+        }
+        ErrorMessage::EPropsIncompatibleInSubtyping(
+            deref!(EPropsIncompatibleInSubtypingData {
+                prop_names,
+                lower,
+                upper,
+                use_op,
+            }),
+        ) => {
+            let names: Vec<String> = prop_names.iter().map(|n| n.to_string()).collect();
+            format!(
+                "EPropsIncompatibleInSubtyping ([{}], {}, {}, {})",
                 names.join(","),
                 dump_error_type_reference(cx, lower),
                 dump_error_type_reference(cx, upper),

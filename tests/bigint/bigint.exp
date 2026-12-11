@@ -512,24 +512,8 @@ Unsupported key in object literal. Only identifier, string literal, and number l
 
 Error --------------------------------------------------------------------------------------------------- unions.js:5:10
 
-Cannot return `x` because `1` [1] is incompatible with `bigints` [2]. [incompatible-type]
-
-   unions.js:5:10
-   5|   return x; // fast path error
-               ^
-
-References:
-   unions.js:4:15
-   4| function f(x: nums): bigints {
-                    ^^^^ [1]
-   unions.js:4:22
-   4| function f(x: nums): bigints {
-                           ^^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- unions.js:5:10
-
-Cannot return `x` because `2` [1] is incompatible with `bigints` [2]. [incompatible-type]
+Cannot return `x` because in at least one member of `nums` [1]: `1` [1] is incompatible with `bigints` [2].
+[incompatible-type]
 
    unions.js:5:10
    5|   return x; // fast path error
@@ -546,24 +530,8 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- unions.js:9:10
 
-Cannot return `x` because `1n` [1] is incompatible with `nums` [2]. [incompatible-type]
-
-   unions.js:9:10
-   9|   return x; // fast path error
-               ^
-
-References:
-   unions.js:8:15
-   8| function g(x: bigints): nums {
-                    ^^^^^^^ [1]
-   unions.js:8:25
-   8| function g(x: bigints): nums {
-                              ^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- unions.js:9:10
-
-Cannot return `x` because `2n` [1] is incompatible with `nums` [2]. [incompatible-type]
+Cannot return `x` because in at least one member of `bigints` [1]: `1n` [1] is incompatible with `nums` [2].
+[incompatible-type]
 
    unions.js:9:10
    9|   return x; // fast path error
@@ -579,4 +547,4 @@ References:
 
 
 
-Found 42 errors
+Found 40 errors

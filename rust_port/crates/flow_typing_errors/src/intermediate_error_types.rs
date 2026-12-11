@@ -1934,6 +1934,13 @@ pub struct MessagePropsMissingWithPrintedTypeData<L: Dupe> {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct MessagePropsIncompatibleWithPrintedTypeData<L: Dupe> {
+    pub lower: MessageTypeReferenceData<L>,
+    pub upper: MessageTypeReferenceData<L>,
+    pub props: Vec1<FlowSmolStr>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MessageIndexerCheckFailedData<L: Dupe> {
     pub prop: FlowSmolStr,
     pub lower: MessageTypeReferenceData<L>,
@@ -2645,6 +2652,8 @@ pub enum Message<L: Dupe> {
     MessageConstructSignatureMissing(Box<MessageConstructSignatureMissingData<L>>),
 
     MessagePropsMissingWithPrintedType(Box<MessagePropsMissingWithPrintedTypeData<L>>),
+
+    MessagePropsIncompatibleWithPrintedType(Box<MessagePropsIncompatibleWithPrintedTypeData<L>>),
 
     MessageIndexerCheckFailed(Box<MessageIndexerCheckFailedData<L>>),
 

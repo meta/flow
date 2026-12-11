@@ -61,3 +61,10 @@ needsNumber(combined);
 // to the catch-all which now applies the representative optimization.
 declare const codes: 10 | 20 | 30;
 codes(); // error: number is not callable, via catch-all
+
+// Case 9: Enum union against a non-enum union (union_to_union path).
+(strs as {x: number} | null); // error: single representative error
+
+// Case 10: UnionRepresentative must not inflate branch score over closer branches.
+declare const closer: {p: 'a' | 'b'};
+(closer as {p: 'a' | 'c'} | {p: number | null}); // error: must keep {p: 'a' | 'c'} branch

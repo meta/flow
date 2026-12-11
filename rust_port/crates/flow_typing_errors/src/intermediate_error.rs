@@ -157,6 +157,7 @@ use super::intermediate_error_types::MessageNoNamedExportData;
 use super::intermediate_error_types::MessageOnlyDefaultExportData;
 use super::intermediate_error_types::MessagePropExtraAgainstExactObjectData;
 use super::intermediate_error_types::MessagePropPolarityMismatchData;
+use super::intermediate_error_types::MessagePropsIncompatibleWithPrintedTypeData;
 use super::intermediate_error_types::MessagePropsMissingWithPrintedTypeData;
 use super::intermediate_error_types::MessageReactIntrinsicOverlapData;
 use super::intermediate_error_types::MessageRedeclareComponentPropData;
@@ -188,6 +189,7 @@ use crate::error_message::EExpectedStringLitData;
 use crate::error_message::EIncompatiblePropData;
 use crate::error_message::EIncompatibleTypesWithUseOpData;
 use crate::error_message::EPropNotFoundInLookupData;
+use crate::error_message::EPropsIncompatibleInSubtypingData;
 use crate::error_message::EnumReferenceData;
 use crate::error_message::IncompatibleInvariantSubtypingData;
 use crate::error_message::IncompatibleTypeUseData;
@@ -198,6 +200,7 @@ use crate::error_message::PrivatePropMissingInLookupData;
 use crate::error_message::PropMissingInSubtypingData;
 use crate::error_message::PropPolarityMismatchData;
 use crate::error_message::PropsExtraAgainstExactObjectData;
+use crate::error_message::PropsIncompatibleInSubtypingData;
 use crate::error_message::PropsMissingInInvariantSubtypingData;
 use crate::error_message::PropsMissingInSubtypingData;
 use crate::error_message::SpeculationData;
@@ -268,7 +271,8 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 VirtualFrameUseOp::ImplicitTypeParam
                 | VirtualFrameUseOp::RecordConstructor
                 | VirtualFrameUseOp::SpreadArg(..) => 0,
-                VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..) => 0,
+                VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
+                | VirtualFrameUseOp::UnionRepresentative(..) => 0,
                 _ => FRAME_SCORE,
             }
         },
@@ -863,6 +867,26 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
                             prop_loc: prop_loc.dupe(),
                             use_op: use_op_new,
                             suggestion: suggestion.clone(),
+                        },
+                    )))
+            }
+            FlowErrorMessage::EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData {
+                    prop_names,
+                    lower,
+                    upper,
+                    use_op,
+                }),
+            ) => {
+                let ((lower_new, upper_new), use_op_new) =
+                    dedupe_by_flip(lower.clone(), upper.clone(), use_op.clone());
+                lower == &lower_new
+                    || is_not_duplicate(FlowErrorMessage::EPropsIncompatibleInSubtyping(Box::new(
+                        EPropsIncompatibleInSubtypingData {
+                            prop_names: prop_names.clone(),
+                            lower: lower_new,
+                            upper: upper_new,
+                            use_op: use_op_new,
                         },
                     )))
             }
@@ -4140,6 +4164,33 @@ where
 
         (
             None,
+            FriendlyMessageRecipe::PropsIncompatibleInSubtyping(
+                deref!(PropsIncompatibleInSubtypingData {
+                    props,
+                    loc,
+                    lower,
+                    upper,
+                    use_op,
+                }),
+            ),
+        ) => mk_use_op_error(
+            loc_of_aloc(&loc),
+            use_op,
+            None,
+            Message::MessagePropsIncompatibleWithPrintedType(Box::new(
+                MessagePropsIncompatibleWithPrintedTypeData {
+                    lower,
+                    upper,
+                    props: Vec1::try_from_vec(
+                        props.iter().map(|s| FlowSmolStr::new(s.as_str())).collect(),
+                    )
+                    .unwrap(),
+                },
+            )),
+        ),
+
+        (
+            None,
             FriendlyMessageRecipe::PropsMissingInInvariantSubtyping(
                 deref!(PropsMissingInInvariantSubtypingData {
                     props,
@@ -4632,6 +4683,26 @@ where
         hardcoded_string_desc_ref(&type_guard_description(&reference.kind), &reference.loc)
     };
 
+    let format_prop_list = |all_props: &[FlowSmolStr], max_props: usize| {
+        let num_props = all_props.len();
+        let (displayed, truncated_count) = if num_props > max_props {
+            (&all_props[..max_props], num_props - max_props)
+        } else {
+            (all_props, 0)
+        };
+        let mut features = vec![text("properties ")];
+        let prop_msgs: Vec<_> = displayed
+            .iter()
+            .map(|p| friendly::Message(vec![code(p.as_str())]))
+            .collect();
+        let friendly::Message(concat_result) = friendly::conjunction_concat(prop_msgs, "and", None);
+        features.extend(concat_result);
+        if truncated_count > 0 {
+            features.push(text(&format!(", ... ({} more)", truncated_count)));
+        }
+        features
+    };
+
     let explanation_to_friendly_msgs = |explanation: &Explanation<L>| -> friendly::Message<Loc> {
         use super::intermediate_error_types::Explanation::*;
 
@@ -5114,12 +5185,11 @@ where
                     properties,
                 } = data.as_ref();
 
-                let prop_codes: Vec<friendly::Message<Loc>> = properties
+                let all_props: Vec<FlowSmolStr> = properties
                     .iter()
-                    .map(|prop| friendly::Message(vec![code(&prop.display_smol_str())]))
+                    .map(|prop| prop.display_smol_str())
                     .collect();
-                let mut props_msg: Vec<friendly::MessageFeature<Loc>> = vec![text("properties ")];
-                props_msg.extend(friendly::conjunction_concat(prop_codes, "and", None).0);
+                let props_msg = format_prop_list(&all_props, 10);
 
                 let fix_suggestion: Vec<friendly::MessageFeature<Loc>> =
                     match (lower_obj_desc, upper_obj_desc) {
@@ -9015,30 +9085,39 @@ where
                     ])
                 } else {
                     let all_props: Vec<_> = std::iter::once(first_prop).chain(rest_props).collect();
-                    let max_props = 10;
-                    let num_props = all_props.len();
-                    let (displayed, truncated_count) = if num_props > max_props {
-                        (&all_props[..max_props], num_props - max_props)
-                    } else {
-                        (&all_props[..], 0)
-                    };
-                    let mut features = vec![text("properties ")];
-                    let prop_msgs: Vec<_> = displayed
-                        .iter()
-                        .map(|p| friendly::Message(vec![code(p.as_str())]))
-                        .collect();
-                    let friendly::Message(concat_result) =
-                        friendly::conjunction_concat(prop_msgs, "and", None);
-                    features.extend(concat_result);
-                    if truncated_count > 0 {
-                        features.push(text(&format!(", ... ({} more)", truncated_count)));
-                    }
+                    let mut features = format_prop_list(&all_props, 10);
                     features.extend(vec![
                         text(" are missing in "),
                         lower,
                         text(" but exist in "),
                         upper,
                     ]);
+                    friendly::Message(features)
+                }
+            }
+            MessagePropsIncompatibleWithPrintedType(
+                deref!(MessagePropsIncompatibleWithPrintedTypeData {
+                    lower,
+                    upper,
+                    props,
+                }),
+            ) => {
+                let lower = ref_of_type_desc(&lower.loc, &lower.desc);
+                let upper = ref_of_type_desc(&upper.loc, &upper.desc);
+                let (first_prop, rest_props) = props.clone().split_off_first();
+                if rest_props.is_empty() {
+                    friendly::Message(vec![
+                        text("property "),
+                        code(&first_prop),
+                        text(" of "),
+                        lower,
+                        text(" is incompatible with "),
+                        upper,
+                    ])
+                } else {
+                    let all_props: Vec<_> = std::iter::once(first_prop).chain(rest_props).collect();
+                    let mut features = format_prop_list(&all_props, 10);
+                    features.extend(vec![text(" of "), lower, text(" are incompatible with "), upper]);
                     friendly::Message(features)
                 }
             }
@@ -11252,12 +11331,9 @@ where
                     ref_of_type_desc(upper_loc, upper_desc),
                 ]),
                 Some(SubComponentOfInvariantSubtypingError::ObjectProps(props)) => {
-                    let prop_codes: Vec<friendly::Message<Loc>> = props
-                        .iter()
-                        .map(|prop| friendly::Message(vec![code(&prop.display_smol_str())]))
-                        .collect();
-                    let mut features = vec![text("properties ")];
-                    features.extend(friendly::conjunction_concat(prop_codes, "and", None).0);
+                    let all_props: Vec<FlowSmolStr> =
+                        props.iter().map(|prop| prop.display_smol_str()).collect();
+                    let mut features = format_prop_list(&all_props, 10);
                     features.push(text(" of "));
                     features.push(ref_of_type_desc(lower_loc, lower_desc));
                     features.push(text(" are not exactly the same as those of "));

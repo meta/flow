@@ -1349,6 +1349,24 @@ pub struct EPropsNotFoundInSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq 
     pub use_op: VirtualUseOp<L>,
 }
 
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct EPropsIncompatibleInSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub prop_names: Vec1<Name>,
+    pub lower: ErrorTypeReferenceWithLocData<L>,
+    pub upper: ErrorTypeReferenceWithLocData<L>,
+    pub use_op: VirtualUseOp<L>,
+}
+
 // Construct signature ([new(): T] on an interface) is missing from the lower
 // where the upper interface expects one. Distinct from [EPropNotFoundInSubtyping]
 // because construct sigs live in their own [inst_construct_t] slot, not in
@@ -3589,6 +3607,8 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EPropsNotFoundInSubtyping(Box<EPropsNotFoundInSubtypingData<L>>),
 
+    EPropsIncompatibleInSubtyping(Box<EPropsIncompatibleInSubtypingData<L>>),
+
     EPropsNotFoundInInvariantSubtyping(Box<EPropsNotFoundInInvariantSubtypingData<L>>),
 
     EPropsExtraAgainstExactObject(Box<EPropsExtraAgainstExactObjectData<L>>),
@@ -4911,6 +4931,20 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => EPropsNotFoundInSubtyping(Box::new(EPropsNotFoundInSubtypingData {
+                prop_names,
+                lower: map_error_type_ref_with_reason(lower),
+                upper: map_error_type_ref_with_reason(upper),
+                use_op: map_use_op(use_op),
+            })),
+
+            EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData {
+                    prop_names,
+                    lower,
+                    upper,
+                    use_op,
+                }),
+            ) => EPropsIncompatibleInSubtyping(Box::new(EPropsIncompatibleInSubtypingData {
                 prop_names,
                 lower: map_error_type_ref_with_reason(lower),
                 upper: map_error_type_ref_with_reason(upper),
@@ -9177,6 +9211,20 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 use_op: map_use_op(f, use_op),
             })),
 
+            EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData {
+                    prop_names,
+                    lower,
+                    upper,
+                    use_op,
+                }),
+            ) => EPropsIncompatibleInSubtyping(Box::new(EPropsIncompatibleInSubtypingData {
+                prop_names,
+                lower: map_error_type_ref_with_reason(f, lower),
+                upper: map_error_type_ref_with_reason(f, upper),
+                use_op: map_use_op(f, use_op),
+            })),
+
             EPropsNotFoundInInvariantSubtyping(
                 deref!(EPropsNotFoundInInvariantSubtypingData {
                     prop_names,
@@ -9384,6 +9432,9 @@ where
         ) => util(use_op),
         ErrorMessage::EPropsNotFoundInSubtyping(
             deref!(EPropsNotFoundInSubtypingData { use_op, .. }),
+        ) => util(use_op),
+        ErrorMessage::EPropsIncompatibleInSubtyping(
+            deref!(EPropsIncompatibleInSubtypingData { use_op, .. }),
         ) => util(use_op),
         ErrorMessage::EPropsNotFoundInInvariantSubtyping(
             deref!(EPropsNotFoundInInvariantSubtypingData { use_op, .. }),
@@ -9995,6 +10046,9 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
                 deref!(EConstructSignatureMissingInSubtypingData { .. }),
             )
             | Self::EPropsNotFoundInSubtyping(deref!(EPropsNotFoundInSubtypingData { .. }))
+            | Self::EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData { .. }),
+            )
             | Self::EPropsNotFoundInInvariantSubtyping(..)
             | Self::EPropsExtraAgainstExactObject(
                 deref!(EPropsExtraAgainstExactObjectData { .. }),
@@ -10330,6 +10384,25 @@ pub struct PropsMissingInSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + 
     serde::Serialize,
     serde::Deserialize
 )]
+pub struct PropsIncompatibleInSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub props: Vec1<FlowSmolStr>,
+    pub loc: L,
+    pub lower: MessageTypeReferenceData<L>,
+    pub upper: MessageTypeReferenceData<L>,
+    pub use_op: VirtualUseOp<L>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize
+)]
 pub struct PropsMissingInInvariantSubtypingData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub props: Vec1<FlowSmolStr>,
     pub loc: L,
@@ -10405,6 +10478,7 @@ pub enum FriendlyMessageRecipe<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     PrivatePropMissingInLookup(Box<PrivatePropMissingInLookupData<L>>),
     PropMissingInSubtyping(Box<PropMissingInSubtypingData<L>>),
     PropsMissingInSubtyping(Box<PropsMissingInSubtypingData<L>>),
+    PropsIncompatibleInSubtyping(Box<PropsIncompatibleInSubtypingData<L>>),
     PropsMissingInInvariantSubtyping(Box<PropsMissingInInvariantSubtypingData<L>>),
     PropsExtraAgainstExactObject(Box<PropsExtraAgainstExactObjectData<L>>),
     IndexerCheckFailed(Box<IndexerCheckFailedData<L>>),
@@ -10705,6 +10779,30 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => PropsMissingInSubtyping(Box::new(PropsMissingInSubtypingData {
+                props: Vec1::try_from_vec(
+                    prop_names.iter().map(|n| n.display_smol_str()).collect(),
+                )
+                .expect("prop_names is non-empty Vec1"),
+                loc: lower.loc,
+                lower: MessageTypeReferenceData {
+                    loc: lower.reference_loc,
+                    desc: expect_type_desc(lower.type_desc),
+                },
+                upper: MessageTypeReferenceData {
+                    loc: upper.reference_loc,
+                    desc: expect_type_desc(upper.type_desc),
+                },
+                use_op,
+            })),
+
+            ErrorMessage::EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData {
+                    prop_names,
+                    lower,
+                    upper,
+                    use_op,
+                }),
+            ) => PropsIncompatibleInSubtyping(Box::new(PropsIncompatibleInSubtypingData {
                 props: Vec1::try_from_vec(
                     prop_names.iter().map(|n| n.display_smol_str()).collect(),
                 )
@@ -13967,6 +14065,9 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ))
             | ErrorMessage::EIncompatibleTypesWithUseOp(
                 deref!(EIncompatibleTypesWithUseOpData { use_op, .. }),
+            )
+            | ErrorMessage::EPropsIncompatibleInSubtyping(
+                deref!(EPropsIncompatibleInSubtypingData { use_op, .. }),
             ) => Self::error_code_of_use_op(&Some(use_op.dupe()), IncompatibleType),
             ErrorMessage::EInvariantSubtypingWithUseOp(
                 deref!(EInvariantSubtypingWithUseOpData { use_op, .. }),

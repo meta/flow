@@ -189,5 +189,62 @@ References:
                             ^^ [2]
 
 
+Error -------------------------------------------------------------------------------- union_enum_representative.js:66:2
 
-Found 10 errors
+Cannot cast `strs` to `{x: number} | null` because in at least one member of `"a" | "b" | "c"` [1]: [incompatible-type]
+ - Either `"a"` [2] is incompatible with `{x: number}` [3].
+ - Or `"a"` [2] is incompatible with `null` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_enum_representative.js:66:2
+   66| (strs as {x: number} | null); // error: single representative error
+        ^^^^
+
+References:
+   union_enum_representative.js:46:21
+   46| declare const strs: "a" | "b" | "c";
+                           ^^^^^^^^^^^^^^^ [1]
+   union_enum_representative.js:46:21
+   46| declare const strs: "a" | "b" | "c";
+                           ^^^ [2]
+   union_enum_representative.js:66:10
+   66| (strs as {x: number} | null); // error: single representative error
+                ^^^^^^^^^^^ [3]
+   union_enum_representative.js:66:24
+   66| (strs as {x: number} | null); // error: single representative error
+                              ^^^^ [4]
+
+
+Error -------------------------------------------------------------------------------- union_enum_representative.js:70:2
+
+Cannot cast `closer` to `{p: "a" | "c"} | {p: number | null}` because: [incompatible-type]
+ - Either in property `p`: `"a" | "b"` [1] is incompatible with `"a" | "c"` [2].
+    - Type `"a" | "b"` [1] includes members `b` that are not included in type `"a" | "c"` [2].
+ - Or in property `p` > at least one member of `"a" | "b"` [1]: `"a"` [3] is incompatible with `number` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_enum_representative.js:70:2
+   70| (closer as {p: 'a' | 'c'} | {p: number | null}); // error: must keep {p: 'a' | 'c'} branch
+        ^^^^^^
+
+References:
+   union_enum_representative.js:69:27
+   69| declare const closer: {p: 'a' | 'b'};
+                                 ^^^^^^^^^ [1]
+   union_enum_representative.js:70:16
+   70| (closer as {p: 'a' | 'c'} | {p: number | null}); // error: must keep {p: 'a' | 'c'} branch
+                      ^^^^^^^^^ [2]
+   union_enum_representative.js:69:27
+   69| declare const closer: {p: 'a' | 'b'};
+                                 ^^^ [3]
+   union_enum_representative.js:70:33
+   70| (closer as {p: 'a' | 'c'} | {p: number | null}); // error: must keep {p: 'a' | 'c'} branch
+                                       ^^^^^^ [4]
+
+
+
+Found 12 errors
