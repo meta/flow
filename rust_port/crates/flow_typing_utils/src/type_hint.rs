@@ -441,7 +441,7 @@ fn instantiate_contextual_type<'cx>(
     inferred: &FlowOrdMap<SubstName, Type>,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    let ts = FlowJs::possible_concrete_types_for_match_arg(cx, false, true, reason, t)?;
+    let ts = FlowJs::possible_concrete_types_for_match_arg(cx, true, reason, t)?;
     if !ts.iter().any(|t| {
         matches!(t.deref(), TypeInner::GenericT(deref!(GenericTData { name, .. })) if inferred.contains_key(name))
     }) {

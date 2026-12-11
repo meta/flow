@@ -3672,14 +3672,13 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
 pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    keep_unions: bool,
     keep_bounded: bool,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
     singleton_concrete_type(
         ConcretizationKind::ConcretizeForMatchArg {
-            keep_unions,
+            unions: None,
             keep_bounded,
             intersections: MatchArgIntersections::Reduce,
         },
@@ -3693,7 +3692,7 @@ pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
 pub(super) fn possible_concrete_types_for_match_arg<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    keep_unions: bool,
+    unions: Option<type_collector::TypeCollector>,
     keep_bounded: bool,
     intersections: MatchArgIntersections,
     reason: &Reason,
@@ -3701,7 +3700,7 @@ pub(super) fn possible_concrete_types_for_match_arg<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForMatchArg {
-            keep_unions,
+            unions,
             keep_bounded,
             intersections,
         },

@@ -7734,7 +7734,9 @@ pub enum ConcretizationKind {
     ConcretizeForDestructuring,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
-        keep_unions: bool,
+        /// Unions encountered during concretization, recorded before flattening their members in
+        /// a single pass so match exhaustiveness can extract disjoint-object sentinel properties.
+        unions: Option<type_collector::TypeCollector>,
         /// Keep a type known only through its bound, such as a type parameter, instead of
         /// concretizing its bound.
         keep_bounded: bool,
@@ -11154,6 +11156,12 @@ pub mod concretize_seen {
             self.seen.borrow_mut().insert(tvar);
         }
 
+        pub fn extend_seen(&self, other: &Self) {
+            self.seen
+                .borrow_mut()
+                .extend(other.seen.borrow().iter().copied());
+        }
+
         pub fn is_expanding_type_app(&self, t: &Type) -> bool {
             self.expanding_type_apps.borrow().contains(t)
         }
@@ -13612,7 +13620,7 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 "ConcretizeT ConcretizeForDestructuring".to_string()
             }
             ConcretizationKind::ConcretizeForMatchArg {
-                keep_unions,
+                unions,
                 keep_bounded,
                 intersections,
             } => {
@@ -13622,8 +13630,10 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                     MatchArgIntersections::RecordOtherMembers(_) => "record_other_members",
                 };
                 format!(
-                    "ConcretizeT ConcretizeForMatchArg {{keep_unions={}, keep_bounded={}, intersections={}}}",
-                    keep_unions, keep_bounded, intersections
+                    "ConcretizeT ConcretizeForMatchArg {{record_unions={}, keep_bounded={}, intersections={}}}",
+                    unions.is_some(),
+                    keep_bounded,
+                    intersections
                 )
             }
         },

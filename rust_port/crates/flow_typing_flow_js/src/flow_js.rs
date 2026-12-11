@@ -1103,25 +1103,17 @@ impl FlowJs {
     fn singleton_concrete_type_for_match_arg_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        keep_unions: bool,
         keep_bounded: bool,
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_match_arg(
-            cx,
-            env,
-            keep_unions,
-            keep_bounded,
-            reason,
-            t,
-        )
+        helpers::singleton_concrete_type_for_match_arg(cx, env, keep_bounded, reason, t)
     }
 
     pub fn possible_concrete_types_for_match_arg_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        keep_unions: bool,
+        unions: Option<type_collector::TypeCollector>,
         keep_bounded: bool,
         intersections: MatchArgIntersections,
         reason: &Reason,
@@ -1130,7 +1122,7 @@ impl FlowJs {
         helpers::possible_concrete_types_for_match_arg(
             cx,
             env,
-            keep_unions,
+            unions,
             keep_bounded,
             intersections,
             reason,
@@ -1638,7 +1630,6 @@ impl FlowJs {
 
     pub fn singleton_concrete_type_for_match_arg<'cx>(
         cx: &mut Context<'cx>,
-        keep_unions: bool,
         keep_bounded: bool,
         reason: &Reason,
         t: &Type,
@@ -1646,7 +1637,6 @@ impl FlowJs {
         Self::singleton_concrete_type_for_match_arg_with_env(
             cx,
             &FlowJsEnv::entry(),
-            keep_unions,
             keep_bounded,
             reason,
             t,
@@ -1655,7 +1645,6 @@ impl FlowJs {
 
     pub fn possible_concrete_types_for_match_arg<'cx>(
         cx: &mut Context<'cx>,
-        keep_unions: bool,
         keep_bounded: bool,
         reason: &Reason,
         t: &Type,
@@ -1663,7 +1652,7 @@ impl FlowJs {
         Self::possible_concrete_types_for_match_arg_with_env(
             cx,
             &FlowJsEnv::entry(),
-            keep_unions,
+            None,
             keep_bounded,
             MatchArgIntersections::Reduce,
             reason,

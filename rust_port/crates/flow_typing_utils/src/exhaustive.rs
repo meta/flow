@@ -79,7 +79,6 @@ fn singleton_concrete_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<Type,
     flow_js_utils::flow_js_result_to_job_error(FlowJs::singleton_concrete_type_for_match_arg(
         cx,
         false,
-        false,
         reason_of_t(t),
         t,
     ))
@@ -88,7 +87,7 @@ fn singleton_concrete_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<Type,
 fn possible_concrete_types<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    keep_unions: bool,
+    unions: Option<type_collector::TypeCollector>,
     intersections: MatchArgIntersections,
     t: &Type,
 ) -> Result<Vec<Type>, JobError> {
@@ -96,7 +95,7 @@ fn possible_concrete_types<'cx>(
         FlowJs::possible_concrete_types_for_match_arg_with_env(
             cx,
             env,
-            keep_unions,
+            unions,
             true,
             intersections,
             reason_of_t(t),
@@ -993,28 +992,14 @@ mod value_union_builder {
         use flow_typing_type::type_::ObjKind as TypeObjKind;
         use flow_typing_type::type_::TupleATData;
 
-        let union_intersections = match &intersections {
-            MatchArgIntersections::Keep => MatchArgIntersections::Keep,
-            MatchArgIntersections::Reduce | MatchArgIntersections::RecordOtherMembers(_) => {
-                MatchArgIntersections::Reduce
-            }
-        };
-        let possible = possible_concrete_types(cx, env, true, intersections, t)?;
-        let mut ts: Vec<Type> = Vec::new();
-        let mut all_sentinel_props: BTreeSet<flow_common::reason::Name> = BTreeSet::new();
-        for pt in possible {
-            match pt.deref() {
-                TypeInner::UnionT(_, rep) => {
-                    attempt_union_rep_optimization(cx, rep);
-                    if let Some(props) = rep.disjoint_object_union_props() {
-                        all_sentinel_props.extend(props);
-                    }
-                    let union_ts =
-                        possible_concrete_types(cx, env, false, union_intersections.clone(), &pt)?;
-                    ts.extend(union_ts);
-                }
-                _ => {
-                    ts.push(pt);
+        let unions = type_collector::TypeCollector::create();
+        let ts = possible_concrete_types(cx, env, Some(unions.dupe()), intersections, t)?;
+        let mut all_sentinel_props: BTreeSet<Name> = BTreeSet::new();
+        for pt in unions.collect_to_vec() {
+            if let TypeInner::UnionT(_, rep) = pt.deref() {
+                attempt_union_rep_optimization(cx, rep);
+                if let Some(props) = rep.disjoint_object_union_props() {
+                    all_sentinel_props.extend(props);
                 }
             }
         }
