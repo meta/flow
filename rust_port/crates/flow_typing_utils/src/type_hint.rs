@@ -710,12 +710,15 @@ fn instantiate_callee<'cx>(
                                                         CallArgInner::Arg(t) => CallArg::arg(
                                                             checked_t(cx, t, loc.dupe()),
                                                         ),
-                                                        CallArgInner::SpreadArg(t) => {
-                                                            CallArg::spread_arg(checked_t(
-                                                                cx,
-                                                                t,
-                                                                loc.dupe(),
-                                                            ))
+                                                        CallArgInner::SpreadArg(spread) => {
+                                                            CallArg::spread_arg(
+                                                                checked_t(
+                                                                    cx,
+                                                                    &spread.0,
+                                                                    loc.dupe(),
+                                                                ),
+                                                                spread.1.dupe(),
+                                                            )
                                                         }
                                                     }
                                                 }

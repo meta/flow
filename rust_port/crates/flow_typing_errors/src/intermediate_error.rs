@@ -265,7 +265,9 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 // ImplicitTypeParam is an internal marker use_op that doesn't get
                 // rendered in error messages. So it doesn't necessarily signal anything
                 // about the user's intent.
-                VirtualFrameUseOp::ImplicitTypeParam | VirtualFrameUseOp::RecordConstructor => 0,
+                VirtualFrameUseOp::ImplicitTypeParam
+                | VirtualFrameUseOp::RecordConstructor
+                | VirtualFrameUseOp::SpreadArg(..) => 0,
                 VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..) => 0,
                 _ => FRAME_SCORE,
             }
@@ -608,7 +610,8 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         | TypeGuardCompatibility
         | RendersCompatibility
         | ReactDeepReadOnly(..)
-        | UnionRepresentative(..) => frame,
+        | UnionRepresentative(..)
+        | SpreadArg(..) => frame,
     }
 }
 
@@ -1630,6 +1633,23 @@ where
                             VirtualRootUseOp::UnknownUse => {
                                 let (all_frames, explanations) = frames;
                                 (None, custom_error_message, loc, all_frames, explanations)
+                            }
+
+                            VirtualRootUseOp::ArraySpread(deref!(spread_loc)) => {
+                                let root_loc = loc_of_aloc(spread_loc);
+                                let final_loc = if root_loc.contains(&loc) {
+                                    loc
+                                } else {
+                                    root_loc
+                                };
+                                let (all_frames, explanations) = frames;
+                                (
+                                    None,
+                                    custom_error_message,
+                                    final_loc,
+                                    all_frames,
+                                    explanations,
+                                )
                             }
 
                             VirtualRootUseOp::Speculation(_) if speculation => {
@@ -2893,6 +2913,26 @@ where
 
                         VirtualFrameUseOp::FunCompatibility { lower, .. } => {
                             let frame_loc = loc_of_aloc(&lower.loc);
+                            let final_loc = if frame_loc.contains(&loc) {
+                                loc
+                            } else {
+                                frame_loc
+                            };
+                            loop_impl(
+                                final_loc,
+                                frames,
+                                inner.dupe(),
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                            )
+                        }
+
+                        VirtualFrameUseOp::SpreadArg(deref!(spread_loc)) => {
+                            let frame_loc = loc_of_aloc(spread_loc);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {

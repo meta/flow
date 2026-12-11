@@ -1201,7 +1201,7 @@ impl TypeVisitor<()> for InferTypePositions<'_> {
                 if let Destructor::SpreadTupleType(spread) = defer_use_t.2.deref()
                     && (self.is_infer_type(type_)
                         || spread.unresolved.iter().any(|param| {
-                            matches!(param, UnresolvedParam::UnresolvedSpreadArg(t) if self.is_infer_type(t))
+                            matches!(param, UnresolvedParam::UnresolvedSpreadArg(spread) if self.is_infer_type(&spread.0))
                         }))
                 {
                     self.in_rest = true;

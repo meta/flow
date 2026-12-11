@@ -1630,6 +1630,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     | VirtualRootUseOp::ComponentRestParamCompatibility(..)
                     | VirtualRootUseOp::PositiveTypeGuardConsistency(..)
                     | VirtualRootUseOp::AssertionFunctionConsistency(..)
+                    | VirtualRootUseOp::ArraySpread(..)
                     | VirtualRootUseOp::UnknownUse => false,
                 },
                 VirtualFrameUseOp::UnifyFlip if !should_replace => match root_of_op2 {
@@ -2614,7 +2615,7 @@ pub(super) fn call_args_iter<E, F: FnMut(&Type) -> Result<(), E>>(
 ) -> Result<(), E> {
     for arg in args {
         match arg.deref() {
-            CallArgInner::Arg(t) | CallArgInner::SpreadArg(t) => f(t)?,
+            CallArgInner::Arg(t) | CallArgInner::SpreadArg(deref!((t, _))) => f(t)?,
         }
     }
     Ok(())
@@ -2960,6 +2961,7 @@ fn recursion_limit_use_op_placement(
             VirtualRootUseOp::AssertionFunctionConsistency(
                 deref!(AssertionFunctionConsistencyData { exit_reason, .. }),
             ) => loc_only_if_current(exit_reason.loc()),
+            VirtualRootUseOp::ArraySpread(loc) => loc_only_if_current(loc),
         },
     }
 }

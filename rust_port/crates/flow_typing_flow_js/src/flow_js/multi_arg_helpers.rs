@@ -350,7 +350,7 @@ fn multiflow_args<'cx>(
                             })));
                         }
                         let mut result = flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                            UnresolvedParam::UnresolvedSpreadArg(spread_array),
+                            UnresolvedParam::UnresolvedSpreadArg(Box::new((spread_array, None))),
                         );
                         for elem in rev_elems.iter() {
                             result.push_front(elem.clone());
@@ -416,7 +416,9 @@ pub(super) fn resolve_call_list<'cx>(
                     None,
                 )))
             }
-            CallArgInner::SpreadArg(t) => UnresolvedParam::UnresolvedSpreadArg(t.dupe()),
+            CallArgInner::SpreadArg(deref!((t, loc))) => {
+                UnresolvedParam::UnresolvedSpreadArg(Box::new((t.dupe(), loc.dupe())))
+            }
         })
         .collect();
     resolve_spread_list_rec(
@@ -531,6 +533,42 @@ pub(super) fn resolve_spread_list<'cx>(
     ))
 }
 
+fn strip_spread_anchor(use_op: UseOp) -> UseOp {
+    match use_op.deref() {
+        VirtualUseOpInner::Op(VirtualRootUseOp::ArraySpread(_)) => unknown_use(),
+        VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => {
+            let stripped = strip_spread_anchor(inner.as_ref().dupe());
+            if stripped.ptr_eq(inner) {
+                use_op
+            } else {
+                UseOp::op(RootUseOp::Speculation(Arc::new(stripped)))
+            }
+        }
+        VirtualUseOpInner::Frame(VirtualFrameUseOp::SpreadArg(_), inner) => inner.dupe(),
+        VirtualUseOpInner::Frame(frame, inner) => {
+            let stripped = strip_spread_anchor(inner.dupe());
+            if stripped.ptr_eq(inner) {
+                use_op
+            } else {
+                UseOp::frame(frame.clone(), stripped)
+            }
+        }
+        VirtualUseOpInner::Op(_) => use_op,
+    }
+}
+
+fn with_spread_anchor(use_op: UseOp, loc: ALoc) -> UseOp {
+    match use_op.deref() {
+        VirtualUseOpInner::Op(VirtualRootUseOp::UnknownUse) => {
+            UseOp::op(RootUseOp::ArraySpread(Box::new(loc)))
+        }
+        VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => UseOp::op(
+            RootUseOp::Speculation(Arc::new(with_spread_anchor(inner.as_ref().dupe(), loc))),
+        ),
+        _ => UseOp::frame(FrameUseOp::SpreadArg(Box::new(loc)), use_op),
+    }
+}
+
 pub(super) fn resolve_spread_list_rec<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -541,6 +579,7 @@ pub(super) fn resolve_spread_list_rec<'cx>(
     mut unresolved: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
     resolve_to: SpreadResolve,
 ) -> Result<(), FlowJsException> {
+    let use_op = strip_spread_anchor(use_op);
     loop {
         let next = match unresolved.first() {
             None => {
@@ -564,7 +603,11 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                     next_elem, generic,
                 ))));
             }
-            UnresolvedParam::UnresolvedSpreadArg(next_t) => {
+            UnresolvedParam::UnresolvedSpreadArg(deref!((next_t, spread_loc))) => {
+                let use_op = match spread_loc {
+                    Some(loc) => with_spread_anchor(use_op, loc),
+                    None => use_op,
+                };
                 return flow_opt(
                     cx,
                     env,

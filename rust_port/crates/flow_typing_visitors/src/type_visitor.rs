@@ -621,7 +621,8 @@ pub fn call_arg_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     arg: &CallArg,
 ) -> Acc {
     match &**arg {
-        CallArgInner::Arg(t) | CallArgInner::SpreadArg(t) => visitor.type_(cx, pole, acc, t),
+        CallArgInner::Arg(t) => visitor.type_(cx, pole, acc, t),
+        CallArgInner::SpreadArg(spread) => visitor.type_(cx, pole, acc, &spread.0),
     }
 }
 
@@ -702,7 +703,7 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
                     UnresolvedArg(
                         deref!(flow_typing_type::type_::UnresolvedArgData(element, _)),
                     ) => visitor.tuple_element(cx, pole_todo(), acc, element),
-                    UnresolvedSpreadArg(t) => visitor.type_(cx, pole_todo(), acc, t),
+                    UnresolvedSpreadArg(spread) => visitor.type_(cx, pole_todo(), acc, &spread.0),
                 }
             })
         }

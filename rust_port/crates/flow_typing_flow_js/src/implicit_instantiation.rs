@@ -597,7 +597,7 @@ pub(crate) fn reverse_resolve_spread_multiflow_subtype_full_no_resolution<'cx>(
                 .into_iter()
                 .map(|el| UnresolvedParam::UnresolvedArg(Box::new(UnresolvedArgData(el, None))))
                 .chain(std::iter::once(UnresolvedParam::UnresolvedSpreadArg(
-                    rest_param_t.dupe(),
+                    Box::new((rest_param_t.dupe(), None)),
                 )))
                 .collect();
             let reason_out = reason.dupe().replace_desc(None);
@@ -1718,7 +1718,8 @@ pub mod kit {
         };
         args.iter().any(|arg| {
             let t = match &**arg {
-                CallArgInner::Arg(t) | CallArgInner::SpreadArg(t) => t,
+                CallArgInner::Arg(t) => t,
+                CallArgInner::SpreadArg(spread) => &spread.0,
             };
             matches!(
                 cx.find_resolved(t).deref(),

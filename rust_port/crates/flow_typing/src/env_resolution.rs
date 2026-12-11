@@ -487,7 +487,7 @@ fn synth_arg_list<'cx>(
                         synthesize_expression_for_instantiation(cx, target_loc.dupe(), e),
                     )?;
                     let (loc, t) = result.loc().dupe();
-                    Ok((loc, type_::CallArg::spread_arg(t)))
+                    Ok((loc.dupe(), type_::CallArg::spread_arg(t, Some(loc))))
                 }
             }
         })
@@ -650,9 +650,10 @@ fn resolve_hint<'cx>(
                             )))
                         }
                         ArrayElementPatternHint::ArrayRestElementPatternHint(h) => {
-                            Ok(type_::UnresolvedParam::UnresolvedSpreadArg(
+                            Ok(type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((
                                 resolve_hint_node(cx, loc.dupe(), h)?,
-                            ))
+                                None,
+                            ))))
                         }
                     })
                     .collect::<Result<_, JobError>>()?;
@@ -1604,7 +1605,10 @@ fn resolve_binding<'cx>(
                                             EnclosingContext::NoContext,
                                             &spread.argument,
                                         )?;
-                                        Ok(type_::UnresolvedParam::UnresolvedSpreadArg(t))
+                                        Ok(type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((
+                                            t,
+                                            Some(spread.argument.loc().dupe()),
+                                        ))))
                                     }
                                 }
                             })

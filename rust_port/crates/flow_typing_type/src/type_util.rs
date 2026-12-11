@@ -1355,6 +1355,7 @@ where
             MakeReadOnly { loc: deref!(loc) } => MakeReadOnly {
                 loc: Box::new(f(loc)),
             },
+            ArraySpread(deref!(loc)) => ArraySpread(Box::new(f(loc))),
             SetProperty(
                 deref!(SetPropertyData {
                     lhs,
@@ -1710,6 +1711,7 @@ where
                 reference_loc: f(reference_loc),
                 union,
             })),
+            SpreadArg(deref!(loc)) => SpreadArg(Box::new(f(loc))),
         }
     }
 

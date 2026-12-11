@@ -2360,6 +2360,7 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::SwitchRefinementCheck(_) => None,
         RootUseOp::PositiveTypeGuardConsistency(data) => Some(&data.reason),
         RootUseOp::AssertionFunctionConsistency(data) => Some(&data.exit_reason),
+        RootUseOp::ArraySpread(loc) => return Some(mk_reason(None, loc.as_ref().dupe())),
         RootUseOp::UnknownUse => None,
     };
     reason.duped()
@@ -11931,8 +11932,8 @@ where
             ) => {
                 resolved_rev.push_front((tuple_el.clone(), generic.clone()));
             }
-            (UnresolvedParam::UnresolvedSpreadArg(t), None) => {
-                first_spread = Some((reason_of_t(t).dupe(), t.dupe()));
+            (UnresolvedParam::UnresolvedSpreadArg(spread), None) => {
+                first_spread = Some((reason_of_t(&spread.0).dupe(), spread.0.dupe()));
             }
             (_, Some(_)) => {
                 unresolved_rev.push_front(el);

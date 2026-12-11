@@ -4516,9 +4516,12 @@ fn __flow_impl<'cx>(
                                         Some(UnresolvedParam::UnresolvedArg(
                                             deref!(UnresolvedArgData(elem, _)),
                                         )) => elem.reason.loc().dupe(),
-                                        Some(UnresolvedParam::UnresolvedSpreadArg(t)) => {
-                                            reason_of_t(t).loc().dupe()
-                                        }
+                                        Some(UnresolvedParam::UnresolvedSpreadArg(
+                                            deref!((t, spread_loc)),
+                                        )) => spread_loc
+                                            .as_ref()
+                                            .unwrap_or_else(|| reason_of_t(t).loc())
+                                            .dupe(),
                                         None => reason_op.loc().dupe(),
                                     };
                                     ErrorMessage::ETupleElementAfterRestSpread(loc)

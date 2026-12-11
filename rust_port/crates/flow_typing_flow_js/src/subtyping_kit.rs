@@ -1060,7 +1060,7 @@ fn funt_to_funt_check_params_contravariant<'cx>(
         .map(|p| CallArg::arg(type_util::slot_value_t(&p.t, p.optional)))
         .collect();
     if let Some(FunRestParam(_, _, rest)) = &ft2.rest_param {
-        args.push(CallArg::spread_arg(rest.dupe()));
+        args.push(CallArg::spread_arg(rest.dupe(), None));
     }
     FlowJs::multiflow_subtype_with_env(cx, env, trace, use_op.dupe(), ureason, &args, ft1)
 }

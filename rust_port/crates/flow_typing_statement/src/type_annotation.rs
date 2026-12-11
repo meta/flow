@@ -6105,7 +6105,8 @@ fn convert_tuple_element<'a>(
             ..
         } => {
             let annot_ast = convert_inner(cx, env, annot)?;
-            let (_, t) = annot_ast.loc();
+            let (annot_loc, t) = annot_ast.loc();
+            let annot_loc = annot_loc.dupe();
             let t = t.dupe();
             let name_typed: Option<ast::Identifier<ALoc, (ALoc, Type)>> =
                 spread_name.as_ref().map(|n| {
@@ -6122,7 +6123,10 @@ fn convert_tuple_element<'a>(
                     annot: annot_ast,
                 },
             };
-            (type_::UnresolvedParam::UnresolvedSpreadArg(t), element_ast)
+            (
+                type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((t, Some(annot_loc)))),
+                element_ast,
+            )
         }
     })
 }

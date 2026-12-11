@@ -724,12 +724,12 @@ pub fn call_arg_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                 CallArg::arg(inner_t_prime)
             }
         }
-        CallArgInner::SpreadArg(inner_t) => {
-            let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-            if inner_t.ptr_eq(&inner_t_prime) {
+        CallArgInner::SpreadArg(spread) => {
+            let inner_t_prime = mapper.type_(cx, map_cx, spread.0.dupe());
+            if spread.0.ptr_eq(&inner_t_prime) {
                 a
             } else {
-                CallArg::spread_arg(inner_t_prime)
+                CallArg::spread_arg(inner_t_prime, spread.1.dupe())
             }
         }
     }
@@ -1489,12 +1489,15 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                             generic.clone(),
                         )))
                     }
-                    UnresolvedParam::UnresolvedSpreadArg(inner_t) => {
-                        let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-                        if !inner_t.ptr_eq(&inner_t_prime) {
+                    UnresolvedParam::UnresolvedSpreadArg(spread) => {
+                        let inner_t_prime = mapper.type_(cx, map_cx, spread.0.dupe());
+                        if !spread.0.ptr_eq(&inner_t_prime) {
                             unresolved_changed = true;
                         }
-                        UnresolvedParam::UnresolvedSpreadArg(inner_t_prime)
+                        UnresolvedParam::UnresolvedSpreadArg(Box::new((
+                            inner_t_prime,
+                            spread.1.dupe(),
+                        )))
                     }
                 })
                 .collect();

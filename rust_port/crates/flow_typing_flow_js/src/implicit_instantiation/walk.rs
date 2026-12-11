@@ -2988,7 +2988,8 @@ impl<'e> Walker<'e> {
         for arg in args.iter() {
             let ts = match arg.deref() {
                 CallArgInner::Arg(t) => vec![t.dupe()],
-                CallArgInner::SpreadArg(t) => {
+                CallArgInner::SpreadArg(spread) => {
+                    let t = &spread.0;
                     let t = self.resolve(cx, t);
                     if let Some(elements) = tuple_elements(&t) {
                         elements
@@ -8288,7 +8289,7 @@ fn spread_tuple_items(d: &DestructorSpreadTupleTypeData, spread: &Type) -> Optio
         UnresolvedParam::UnresolvedArg(deref!(UnresolvedArgData(elem, _))) => {
             TupleItem::Elem(type_util::slot_value_t(&elem.t, elem.optional))
         }
-        UnresolvedParam::UnresolvedSpreadArg(t) => TupleItem::Spread(t.dupe()),
+        UnresolvedParam::UnresolvedSpreadArg(spread) => TupleItem::Spread(spread.0.dupe()),
     }));
     Some(items)
 }

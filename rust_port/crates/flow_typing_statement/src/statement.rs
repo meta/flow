@@ -6645,10 +6645,11 @@ pub fn expression_or_spread<'a>(
             comments,
         }) => {
             let e_prime = expression(None, None, None, cx, argument)?;
-            let (_, t) = e_prime.loc();
+            let (arg_loc, t) = e_prime.loc();
+            let arg_loc = arg_loc.dupe();
             let t = t.dupe();
             (
-                CallArg::spread_arg(t),
+                CallArg::spread_arg(t, Some(arg_loc)),
                 ExpressionOrSpread::Spread(expression::SpreadElement {
                     loc: loc.dupe(),
                     argument: e_prime,
@@ -6726,10 +6727,11 @@ fn array_elements<'a>(
                         cx,
                         spread_argument,
                     )?;
-                    let (_, t) = argument.loc();
+                    let (arg_loc, t) = argument.loc();
+                    let arg_loc = arg_loc.dupe();
                     let t = t.dupe();
                     (
-                        type_::UnresolvedParam::UnresolvedSpreadArg(t),
+                        type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((t, Some(arg_loc)))),
                         ArrayElement::Spread(expression::SpreadElement {
                             loc: spread_loc.dupe(),
                             argument,
@@ -7558,12 +7560,12 @@ fn expression_<'a>(
                     // generic tuple, so only its contextual type is read.
                     let mut spreads_generic = false;
                     for param in elem_spread_list.iter() {
-                        if let type_::UnresolvedParam::UnresolvedSpreadArg(t) = param
+                        if let type_::UnresolvedParam::UnresolvedSpreadArg(spread) = param
                             && flow_js_utils::flow_js_result_to_job_error(
                                 FlowJs::possible_concrete_types_for_inspection(
                                     cx,
-                                    reason_of_t(t),
-                                    t,
+                                    reason_of_t(&spread.0),
+                                    &spread.0,
                                 ),
                             )?
                             .iter()
@@ -7637,7 +7639,8 @@ fn expression_<'a>(
                 None => {
                     for argt in &argts {
                         let t = match argt.deref() {
-                            CallArgInner::Arg(t) | CallArgInner::SpreadArg(t) => t,
+                            CallArgInner::Arg(t) => t,
+                            CallArgInner::SpreadArg(spread) => &spread.0,
                         };
                         flow_js::flow_t_non_speculating(cx, (t, &str_module_t::at(loc.dupe())))?;
                     }
@@ -14095,7 +14098,7 @@ fn jsx_normalize_children_prop<'a>(
             type_::UnresolvedParam::UnresolvedArg(deref!(type_::UnresolvedArgData(elem, _))) => {
                 elem.t
             }
-            type_::UnresolvedParam::UnresolvedSpreadArg(a) => {
+            type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                 flow_js_utils::add_output_non_speculating(
                     cx,
                     ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -14103,7 +14106,7 @@ fn jsx_normalize_children_prop<'a>(
                         UnsupportedSyntax::SpreadArgument,
                     ))),
                 );
-                any_t::error(reason_of_t(&a).dupe())
+                any_t::error(reason_of_t(&spread.0).dupe())
             }
         })
         .collect()
@@ -14163,8 +14166,8 @@ fn react_jsx_desugar<'a>(
                 ) => {
                     argts.push(CallArg::arg(elem.t.dupe()));
                 }
-                type_::UnresolvedParam::UnresolvedSpreadArg(t) => {
-                    argts.push(CallArg::spread_arg(t.dupe()));
+                type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
+                    argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
                 }
             }
         }
@@ -14312,8 +14315,8 @@ fn non_react_jsx_desugar<'a>(
             type_::UnresolvedParam::UnresolvedArg(deref!(type_::UnresolvedArgData(elem, _))) => {
                 argts.push(CallArg::arg(elem.t.dupe()));
             }
-            type_::UnresolvedParam::UnresolvedSpreadArg(t) => {
-                argts.push(CallArg::spread_arg(t.dupe()));
+            type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
+                argts.push(CallArg::spread_arg(spread.0.dupe(), spread.1.dupe()));
             }
         }
     }
@@ -14504,10 +14507,14 @@ fn jsx_body<'a>(
         }
         ast::jsx::Child::SpreadChild { inner: sc, .. } => {
             let typed_e = expression(None, None, None, _cx, &sc.expression)?;
-            let (_, t) = typed_e.loc();
+            let (arg_loc, t) = typed_e.loc();
+            let arg_loc = arg_loc.dupe();
             let t = t.dupe();
             (
-                Some(type_::UnresolvedParam::UnresolvedSpreadArg(t.dupe())),
+                Some(type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((
+                    t.dupe(),
+                    Some(arg_loc),
+                )))),
                 ast::jsx::Child::SpreadChild {
                     loc: (loc, t.dupe()),
                     inner: ast::jsx::SpreadChild {
@@ -14892,8 +14899,8 @@ fn static_method_call_object<'a>(
                 try_map_pair_vecs(rest_args, |a| expression_or_spread(cx, a))?;
             let target_t = match (first_arg, &*first_arg_t) {
                 (_, CallArgInner::Arg(t)) => t.dupe(),
-                (expression::ExpressionOrSpread::Spread(s), CallArgInner::SpreadArg(arr)) => {
-                    let reason = reason_of_t(arr).dupe();
+                (expression::ExpressionOrSpread::Spread(s), CallArgInner::SpreadArg(spread)) => {
+                    let reason = reason_of_t(&spread.0).dupe();
                     flow_js_utils::add_output_non_speculating(
                         cx,
                         ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -14903,8 +14910,11 @@ fn static_method_call_object<'a>(
                     );
                     any_t::error(reason)
                 }
-                (expression::ExpressionOrSpread::Expression(e), CallArgInner::SpreadArg(arr)) => {
-                    let reason = reason_of_t(arr).dupe();
+                (
+                    expression::ExpressionOrSpread::Expression(e),
+                    CallArgInner::SpreadArg(spread),
+                ) => {
+                    let reason = reason_of_t(&spread.0).dupe();
                     flow_js_utils::add_output_non_speculating(
                         cx,
                         ErrorMessage::EUnsupportedSyntax(Box::new((

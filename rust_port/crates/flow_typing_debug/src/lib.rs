@@ -1000,7 +1000,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let call_arg_kid = |tvars: &mut BTreeSet<i32>, arg: &type_::CallArg| -> String {
         match arg.deref() {
             CallArgInner::Arg(t) => kid(tvars, t),
-            CallArgInner::SpreadArg(t) => format!("...{}", kid(tvars, t)),
+            CallArgInner::SpreadArg(spread) => format!("...{}", kid(tvars, &spread.0)),
         }
     };
 
@@ -1354,8 +1354,8 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                     .iter()
                     .map(|arg| match arg.deref() {
                         CallArgInner::Arg(t) => kid(tvars, t),
-                        CallArgInner::SpreadArg(t) => {
-                            format!("...{}", kid(tvars, t))
+                        CallArgInner::SpreadArg(spread) => {
+                            format!("...{}", kid(tvars, &spread.0))
                         }
                     })
                     .collect();

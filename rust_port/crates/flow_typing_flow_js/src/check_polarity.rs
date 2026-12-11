@@ -991,8 +991,16 @@ fn check_tuple_spread_polarity<'cx>(
                 let polarity = own_polarity(elem.polarity);
                 check_polarity_impl(cx, env, trace, seen, tparams, polarity, &elem.t)?;
             }
-            UnresolvedParam::UnresolvedSpreadArg(t) => {
-                check_spread_argument_polarity(cx, env, trace, seen, tparams, elem_polarity, t)?;
+            UnresolvedParam::UnresolvedSpreadArg(spread) => {
+                check_spread_argument_polarity(
+                    cx,
+                    env,
+                    trace,
+                    seen,
+                    tparams,
+                    elem_polarity,
+                    &spread.0,
+                )?;
             }
         }
     }

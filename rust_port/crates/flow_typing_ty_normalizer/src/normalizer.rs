@@ -3848,8 +3848,8 @@ mod type_converter {
                         optional: elem.optional,
                     });
                 }
-                UnresolvedParam::UnresolvedSpreadArg(t) => {
-                    let t = type__::<I>(env, state, None, t)?;
+                UnresolvedParam::UnresolvedSpreadArg(spread) => {
+                    let t = type__::<I>(env, state, None, &spread.0)?;
                     tail.push(ty::TupleElement::TupleSpread { name: None, t });
                 }
             }

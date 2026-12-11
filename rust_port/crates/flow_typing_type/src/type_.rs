@@ -2077,6 +2077,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     ComponentRestParamCompatibility(Box<ComponentRestParamCompatibilityData<L>>),
     PositiveTypeGuardConsistency(Box<PositiveTypeGuardConsistencyData<L>>),
     AssertionFunctionConsistency(Box<AssertionFunctionConsistencyData<L>>),
+    ArraySpread(Box<L>),
     UnknownUse,
 }
 
@@ -2145,6 +2146,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
         upper: VirtualReason<L>,
     },
     UnionRepresentative(Box<UnionRepresentativeData<L>>),
+    SpreadArg(Box<L>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -6116,7 +6118,7 @@ pub struct OptMethodCallType {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CallArgInner {
     Arg(Type),
-    SpreadArg(Type),
+    SpreadArg(Box<(Type, Option<ALoc>)>),
 }
 
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -6139,8 +6141,8 @@ impl CallArg {
         Self::new(CallArgInner::Arg(t))
     }
 
-    pub fn spread_arg(t: Type) -> Self {
-        Self::new(CallArgInner::SpreadArg(t))
+    pub fn spread_arg(t: Type, loc: Option<ALoc>) -> Self {
+        Self::new(CallArgInner::SpreadArg(Box::new((t, loc))))
     }
 
     pub fn ptr_eq(&self, other: &CallArg) -> bool {
@@ -7629,7 +7631,7 @@ pub struct UnresolvedArgData(
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UnresolvedParam {
     UnresolvedArg(Box<UnresolvedArgData>),
-    UnresolvedSpreadArg(Type),
+    UnresolvedSpreadArg(Box<(Type, Option<ALoc>)>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13284,6 +13286,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         }
         VirtualRootUseOp::PositiveTypeGuardConsistency(..) => "PositiveTypeGuardConsistency",
         VirtualRootUseOp::AssertionFunctionConsistency(..) => "AssertionFunctionConsistency",
+        VirtualRootUseOp::ArraySpread(..) => "ArraySpread",
         VirtualRootUseOp::UnknownUse => "UnknownUse",
     }
 }
@@ -13330,6 +13333,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             "EnumRepresentationTypeCompatibility"
         }
         VirtualFrameUseOp::UnionRepresentative(..) => "UnionRepresentative",
+        VirtualFrameUseOp::SpreadArg(..) => "SpreadArg",
     }
 }
 

@@ -1721,7 +1721,9 @@ pub mod special_cased_functions {
         for that in rest_arg_ts {
             let (that, kind) = match that.deref() {
                 CallArgInner::Arg(t) => (t.dupe(), type_::default_obj_assign_kind()),
-                CallArgInner::SpreadArg(t) => (t.dupe(), ObjAssignKind::ObjSpreadAssign),
+                CallArgInner::SpreadArg(spread) => {
+                    (spread.0.dupe(), ObjAssignKind::ObjSpreadAssign)
+                }
             };
             let chain_use_op = UseOp::op(RootUseOp::ObjectChain { op: reason.dupe() });
             result = tvar_resolver::collect_and_fully_resolve_where(

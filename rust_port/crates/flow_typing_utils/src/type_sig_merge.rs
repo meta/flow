@@ -2372,7 +2372,7 @@ fn merge_annot<'cx>(
                         deref!(type_sig::TupleSpreadData { loc: _, name: _, t }),
                     ) => {
                         let t = merge_impl(env, cx, file, t, false, false);
-                        type_::UnresolvedParam::UnresolvedSpreadArg(t)
+                        type_::UnresolvedParam::UnresolvedSpreadArg(Box::new((t, None)))
                     }
                 })
                 .collect();
