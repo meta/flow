@@ -603,6 +603,9 @@ pub(crate) fn matching_dicts_for_name<'a>(
     key: &Name,
     dicts: &'a [DictType],
 ) -> Vec<&'a DictType> {
+    if dicts.is_empty() {
+        return Vec::new();
+    }
     let key_t = flow_js_utils::type_of_key_name(key.dupe(), r);
     let mut matching: Vec<&DictType> = dicts
         .iter()
