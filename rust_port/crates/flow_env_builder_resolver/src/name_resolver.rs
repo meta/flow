@@ -2213,8 +2213,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let enable_enums = cx.enable_enums();
         let file = cx.file();
         let is_ts = flow_common::files::has_ts_ext(&file);
-        let jsdoc_enabled =
-            !is_lib && cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&file);
+        let jsdoc_enabled = !is_lib && cx.check_jsdoc();
         let enable_const_params = cx.enable_const_params();
         let strict_property_initialization = cx.strict_property_initialization();
         let cache = Rc::new(RefCell::new(ValCache::new()));
@@ -14846,8 +14845,7 @@ pub fn prepass<Cx: Context>(
             allow_declare_global_captures,
             program,
         );
-    let jsdoc_enabled =
-        cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file());
+    let jsdoc_enabled = cx.check_jsdoc();
     if jsdoc_enabled {
         struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);
         impl<'ast> AstVisitor<'ast, ALoc> for JsdocIdentCollector<'_> {

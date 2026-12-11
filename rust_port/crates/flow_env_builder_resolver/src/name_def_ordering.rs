@@ -806,7 +806,6 @@ where
         // Skip default
         self.function_param_pattern_annotated(argument);
         if self.cx.check_jsdoc()
-            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
             && let Some(ja) = flow_parser_utils::jsdoc_type::param(param)
         {
             let Ok(()) = self.type_annotation(&ja);
@@ -823,7 +822,6 @@ where
         let argument = &expr.argument;
         self.function_param_pattern_annotated(argument);
         if self.cx.check_jsdoc()
-            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
             && let Some(ja) =
                 flow_parser_utils::jsdoc_type::rest_param(argument, expr.comments.as_ref())
         {
@@ -920,7 +918,6 @@ where
         }
         let Ok(()) = self.object_key(key);
         if self.cx.check_jsdoc()
-            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
             && let Some(ja) = flow_parser_utils::jsdoc_type::class_method(meth)
         {
             let Ok(()) = self.type_annotation(&ja);
@@ -957,7 +954,6 @@ where
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
                 if self.cx.check_jsdoc()
-                    && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
                     && let Some(ja) = flow_parser_utils::jsdoc_type::class_property(prop)
                 {
                     let Ok(()) = self.type_annotation(&ja);
@@ -982,7 +978,6 @@ where
         match annot {
             ast::types::AnnotationOrHint::Missing(_) => {
                 if self.cx.check_jsdoc()
-                    && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
                     && let Some(ja) = flow_parser_utils::jsdoc_type::class_private_field(prop)
                 {
                     let Ok(()) = self.type_annotation(&ja);
@@ -1403,8 +1398,7 @@ where
             let params_list = &params.params;
             let rest = &params.rest;
             let this_ = &params.this_;
-            let jsdoc_enabled = self.cx.check_jsdoc()
-                && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file());
+            let jsdoc_enabled = self.cx.check_jsdoc();
             for param in params_list.iter() {
                 // Only process RegularParam - ParamProperty doesn't have pattern bindings
                 if let ast::function::Param::RegularParam { argument, .. } = param {
@@ -4226,7 +4220,7 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
         key.loc.dupe(),
         def,
     );
-    if cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(&cx.file()) {
+    if cx.check_jsdoc() {
         use flow_parser::ast_visitor;
         struct JsdocDepsVisitor<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>> {
             use_visitor: UseVisitor<'a, 'cx, Cx, Fl>,

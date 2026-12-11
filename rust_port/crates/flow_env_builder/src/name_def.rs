@@ -1826,11 +1826,7 @@ impl<'a> DefFinder<'a> {
         toplevel_scope: ScopeKind,
         ast: &ast::Program<ALoc, ALoc>,
     ) -> Self {
-        let jsdoc_enabled = check_jsdoc
-            && ast
-                .loc
-                .source()
-                .is_some_and(flow_parser_utils::jsdoc_type::enabled_for_file);
+        let jsdoc_enabled = check_jsdoc;
         let (first_stmt_loc, program_comments) = if jsdoc_enabled {
             (
                 ast.statements.first().map(|s| s.loc().dupe()),

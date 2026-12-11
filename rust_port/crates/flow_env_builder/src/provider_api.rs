@@ -178,8 +178,7 @@ pub fn find_providers<L: LocSig + flow_parser_utils::jsdoc_type::JsdocLoc>(
     program: &flow_parser::ast::Program<L, L>,
     check_jsdoc: bool,
 ) -> Info<L> {
-    let jsdoc_enabled = check_jsdoc && flow_parser_utils::jsdoc_type::enabled_for_loc(&program.loc);
-    let jsdoc_annotated_locs = if jsdoc_enabled {
+    let jsdoc_annotated_locs = if check_jsdoc {
         collect_jsdoc_annotated_locs(program)
     } else {
         std::collections::BTreeSet::new()

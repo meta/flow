@@ -38,21 +38,15 @@ mod private {
     use flow_aloc::ALoc;
     use flow_aloc::LocToALocMapper;
     use flow_parser::ast::types::Annotation;
-    use flow_parser::file_key::FileKey;
     use flow_parser::loc::Loc;
     use flow_parser::polymorphic_ast_mapper;
 
     pub trait Sealed: Dupe + Sized {
-        fn source(&self) -> Option<&FileKey>;
         fn as_concrete_loc(&self) -> Option<&Loc>;
         fn from_annot(annot: Annotation<Loc, Loc>) -> Annotation<Self, Self>;
     }
 
     impl Sealed for Loc {
-        fn source(&self) -> Option<&FileKey> {
-            self.source.as_ref()
-        }
-
         fn as_concrete_loc(&self) -> Option<&Loc> {
             Some(self)
         }
@@ -63,10 +57,6 @@ mod private {
     }
 
     impl Sealed for ALoc {
-        fn source(&self) -> Option<&FileKey> {
-            self.source()
-        }
-
         fn as_concrete_loc(&self) -> Option<&Loc> {
             if self.is_keyed() {
                 None
@@ -88,10 +78,6 @@ impl JsdocLoc for ALoc {}
 
 pub fn enabled_for_file(file: &FileKey) -> bool {
     !file.is_lib_file() && !file_key::has_ts_ext(file.as_str())
-}
-
-pub fn enabled_for_loc<M: JsdocLoc>(loc: &M) -> bool {
-    loc.source().is_some_and(enabled_for_file)
 }
 
 fn has_type_tag<M: Dupe, T: Dupe>(comments: Option<&Syntax<M, T>>) -> bool {

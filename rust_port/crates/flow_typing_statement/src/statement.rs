@@ -2426,10 +2426,6 @@ pub enum JsdocFuncOverride<'a> {
     Setter(&'a ast::types::Annotation<ALoc, ALoc>),
 }
 
-fn jsdoc_enabled(cx: &Context<'_>) -> bool {
-    cx.check_jsdoc() && flow_parser_utils::jsdoc_type::enabled_for_file(cx.file())
-}
-
 fn cast_with_jsdoc_annot<'a>(
     cx: &mut Context<'a>,
     tparams_map: FlowOrdMap<SubstName, Type>,
@@ -2546,7 +2542,7 @@ fn statement_<'a>(
         CheckExprError,
     > {
         let kind = decls.kind;
-        let enable_jsdoc = jsdoc_enabled(cx);
+        let enable_jsdoc = cx.check_jsdoc();
         let declarations: Vec<_> = decls
             .declarations
             .iter()
@@ -2888,7 +2884,7 @@ fn statement_<'a>(
             })
         }
         StatementInner::Expression { inner, .. } => {
-            let stmt_comments = if jsdoc_enabled(cx) {
+            let stmt_comments = if cx.check_jsdoc() {
                 flow_parser_utils::jsdoc_type::select_comments(
                     inner.comments.as_ref(),
                     outer_comments,
@@ -3382,7 +3378,7 @@ fn statement_<'a>(
                     let right_ast = eval_right(cx)?;
                     let vdecl_loc = decl.declarations[0].loc.dupe();
                     let id = &decl.declarations[0].id;
-                    let jsdoc_annot = jsdoc_enabled(cx)
+                    let jsdoc_annot = cx.check_jsdoc()
                         .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0))
                         .flatten();
                     type_annotation::check_unique_symbol_loop_binding(cx, id, jsdoc_annot.as_ref());
@@ -3539,7 +3535,7 @@ fn statement_<'a>(
                     let id = &decl.declarations[0].id;
                     let elem_t_clone = elem_t.dupe();
                     let right_loc_clone = right_loc.dupe();
-                    let jsdoc_annot = jsdoc_enabled(cx)
+                    let jsdoc_annot = cx.check_jsdoc()
                         .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0))
                         .flatten();
                     type_annotation::check_unique_symbol_loop_binding(cx, id, jsdoc_annot.as_ref());
@@ -4352,7 +4348,7 @@ fn statement_<'a>(
                     ))),
                 );
             }
-            let export_outer = if jsdoc_enabled(cx) {
+            let export_outer = if cx.check_jsdoc() {
                 flow_parser_utils::jsdoc_type::select_comments(
                     inner.comments.as_ref(),
                     outer_comments,
@@ -4448,7 +4444,7 @@ fn statement_<'a>(
                     polymorphic_ast_mapper::statement(&mut typed_ast_utils::ErrorMapper, stmt);
                 return Ok(stmt_ast);
             }
-            let export_outer = if jsdoc_enabled(cx) {
+            let export_outer = if cx.check_jsdoc() {
                 flow_parser_utils::jsdoc_type::select_comments(
                     inner.comments.as_ref(),
                     outer_comments,
@@ -4538,7 +4534,7 @@ fn statement_<'a>(
                 statement::export_default_declaration::Declaration::Expression(expr) => {
                     let expr_ast = expression(None, None, None, cx, expr)?;
                     let (_, expr_t) = expr_ast.loc();
-                    let t = if jsdoc_enabled(cx)
+                    let t = if cx.check_jsdoc()
                         && let Some(annot) = flow_parser_utils::jsdoc_type::export_default_expr(
                             inner,
                             export_outer,
@@ -5814,7 +5810,7 @@ fn object_prop<'a>(
                                 v,
                             )?;
                             let (_, value_t) = value.loc();
-                            let t = if jsdoc_enabled(cx)
+                            let t = if cx.check_jsdoc()
                                 && let Property::NormalProperty(normal_prop) = prop
                                 && let Some(annot) =
                                     flow_parser_utils::jsdoc_type::object_property(normal_prop)
@@ -5895,7 +5891,7 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, prop_loc.dupe());
-                    let jsdoc_annot = if jsdoc_enabled(cx)
+                    let jsdoc_annot = if cx.check_jsdoc()
                         && let Property::NormalProperty(normal_prop) = prop
                     {
                         flow_parser_utils::jsdoc_type::object_property(normal_prop)
@@ -5980,7 +5976,7 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
-                    let jsdoc_annot = if jsdoc_enabled(cx)
+                    let jsdoc_annot = if cx.check_jsdoc()
                         && let Property::NormalProperty(normal_prop) = prop
                     {
                         flow_parser_utils::jsdoc_type::object_property(normal_prop)
@@ -6080,7 +6076,7 @@ fn object_prop<'a>(
                 }
                 Ok(name) => {
                     let reason = mk_reason(None, vloc.dupe());
-                    let jsdoc_annot = if jsdoc_enabled(cx)
+                    let jsdoc_annot = if cx.check_jsdoc()
                         && let Property::NormalProperty(normal_prop) = prop
                     {
                         flow_parser_utils::jsdoc_type::object_property(normal_prop)
@@ -6461,7 +6457,7 @@ fn object_<'a>(
                         cx,
                         v,
                     )?;
-                    let vt = if jsdoc_enabled(cx)
+                    let vt = if cx.check_jsdoc()
                         && let Some(annot) =
                             flow_parser_utils::jsdoc_type::object_property(normal_prop)
                     {
@@ -6501,7 +6497,8 @@ fn object_<'a>(
                         &ck.expression,
                     )?;
                     let (_, kt) = k_typed.loc();
-                    let jsdoc_annot = jsdoc_enabled(cx)
+                    let jsdoc_annot = cx
+                        .check_jsdoc()
                         .then(|| flow_parser_utils::jsdoc_type::object_property(normal_prop))
                         .flatten();
                     let (vt, typed_func) = if let Some(ref annot) = jsdoc_annot {
@@ -6557,7 +6554,7 @@ fn object_<'a>(
                     let reason = mk_reason(None, v_loc);
                     let v_typed = expression(None, None, Some(as_const), cx, v)?;
                     let (_, raw_vt) = v_typed.loc();
-                    let vt_cast = if jsdoc_enabled(cx)
+                    let vt_cast = if cx.check_jsdoc()
                         && let Some(annot) =
                             flow_parser_utils::jsdoc_type::object_property(normal_prop)
                     {
@@ -13178,7 +13175,8 @@ fn assignment<'a>(
 > {
     match assign.operator {
         None => {
-            let jsdoc_annot = jsdoc_enabled(cx)
+            let jsdoc_annot = cx
+                .check_jsdoc()
                 .then(|| flow_parser_utils::jsdoc_type::assignment(assign, outer_comments))
                 .flatten();
             simple_assignment(cx, loc, &assign.left, &assign.right, jsdoc_annot.as_ref())
@@ -16721,7 +16719,7 @@ pub fn mk_class_sig<'a>(
                                             let name = &id_pair.name;
                                             let jsdoc_annot = match annot {
                                                 ast::types::AnnotationOrHint::Missing(_)
-                                                    if jsdoc_enabled(cx) =>
+                                                    if cx.check_jsdoc() =>
                                                 {
                                                     flow_parser_utils::jsdoc_type::class_property(
                                                         prop,
@@ -17508,7 +17506,8 @@ pub fn mk_class_sig<'a>(
                     use ast::expression::object::Key;
                     match elem {
                         BodyElement::Method(method) => {
-                            let jsdoc_method_annot = jsdoc_enabled(cx)
+                            let jsdoc_method_annot = cx
+                                .check_jsdoc()
                                 .then(|| flow_parser_utils::jsdoc_type::class_method(method))
                                 .flatten();
                             let jsdoc_override = match (&method.kind, &jsdoc_method_annot) {
@@ -17904,7 +17903,8 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
-                                let jsdoc_prop_annot = jsdoc_enabled(cx)
+                                let jsdoc_prop_annot = cx
+                                    .check_jsdoc()
                                     .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
                                     .flatten();
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
@@ -18096,7 +18096,8 @@ pub fn mk_class_sig<'a>(
                                     }) => cx.under_declaration_context(),
                                     _ => false,
                                 };
-                                let jsdoc_prop_annot = jsdoc_enabled(cx)
+                                let jsdoc_prop_annot = cx
+                                    .check_jsdoc()
                                     .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
                                     .flatten();
                                 let (field, annot_t, annot_ast, get_value) = mk_field(
@@ -18239,7 +18240,8 @@ pub fn mk_class_sig<'a>(
                                     v
                                 })
                                 .collect();
-                            let jsdoc_pf_annot = jsdoc_enabled(cx)
+                            let jsdoc_pf_annot = cx
+                                .check_jsdoc()
                                 .then(|| flow_parser_utils::jsdoc_type::class_private_field(pf))
                                 .flatten();
                             let (field, annot_t, annot_ast, get_value) = mk_field(
@@ -20890,7 +20892,7 @@ pub fn mk_func_sig<'a>(
                     None
                 } else {
                     jsdoc_override_annot.or_else(|| {
-                        jsdoc_enabled(cx)
+                        cx.check_jsdoc()
                             .then(|| flow_parser_utils::jsdoc_type::param(param))
                             .flatten()
                     })
@@ -20995,7 +20997,7 @@ pub fn mk_func_sig<'a>(
             None
         } else {
             jsdoc_override_annot.or_else(|| {
-                jsdoc_enabled(cx)
+                cx.check_jsdoc()
                     .then(|| flow_parser_utils::jsdoc_type::rest_param(argument, comments.as_ref()))
                     .flatten()
             })
@@ -21889,7 +21891,8 @@ fn mk_function_declaration<'a>(
     func: &ast::function::Function<ALoc, ALoc>,
     outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
-    let jsdoc_annot = jsdoc_enabled(cx)
+    let jsdoc_annot = cx
+        .check_jsdoc()
         .then(|| flow_parser_utils::jsdoc_type::function_decl(func, outer_comments))
         .flatten();
     let jsdoc_override = match &jsdoc_annot {

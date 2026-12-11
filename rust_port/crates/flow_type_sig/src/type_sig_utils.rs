@@ -303,13 +303,8 @@ fn parse_module<'arena: 'ast, 'ast>(
         platform_availability_set,
         strictness_kind,
     );
-    let jsdoc_enabled = opts.check_jsdoc
-        && !opts.is_lib_file
-        && !opts.is_ts_file
-        && !opts.is_dts_file
-        && source
-            .as_ref()
-            .is_none_or(flow_parser_utils::jsdoc_type::enabled_for_file);
+    let jsdoc_enabled =
+        opts.check_jsdoc && !opts.is_lib_file && !opts.is_ts_file && !opts.is_dts_file;
     let mut tbls = parse::Tables::new(arenas, strictness_kind, jsdoc_enabled);
     if jsdoc_enabled {
         tbls.set_program_comments(ast.comments.as_ref());

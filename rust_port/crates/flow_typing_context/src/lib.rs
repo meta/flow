@@ -1128,7 +1128,11 @@ pub fn docblock_overrides(
         metadata.overridable.munge_underscores = false;
     }
 
-    if docblock_info.check_jsdoc() && metadata.frozen.check_jsdoc {
+    if docblock_info.check_jsdoc()
+        && metadata.frozen.check_jsdoc
+        && !file_key.is_lib_file()
+        && !flow_common::files::has_ts_ext(file_key)
+    {
         metadata.overridable.check_jsdoc = true;
     }
 
