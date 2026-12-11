@@ -776,5 +776,47 @@ mod tests {
                 .parse_type(&loc)
                 .is_none()
         );
+
+        // Unclosed or bare `@type` overrides earlier `@type` without swallowing a following tag.
+        assert!(
+            jsdoc::parse("*\n * @type {number}\n * @type {unclosed\n ")
+                .unwrap()
+                .parse_type(&loc)
+                .is_none()
+        );
+        let bare_then_type =
+            jsdoc::parse("*\n * @type {number}\n * @type\n * @type {string}\n ").unwrap();
+        assert!(matches!(
+            bare_then_type.parse_type(&loc),
+            Some(jsdoc::ParsedType::Type(a)) if matches!(a.annotation.deref(), TypeInner::String { .. })
+        ));
+        let bare_then_deprecated = jsdoc::parse("*\n * @type\n * @deprecated old\n ").unwrap();
+        assert!(bare_then_deprecated.parse_type(&loc).is_none());
+        assert_eq!(
+            bare_then_deprecated.deprecated().map(String::as_str),
+            Some(" old")
+        );
+
+        // `type_of_comment_list` stops at the last comment carrying `@type` (no fallthrough).
+        let mk_block = |text: &str| crate::ast::Comment {
+            loc: loc.clone(),
+            kind: crate::ast::CommentKind::Block,
+            text: text.into(),
+            on_newline: true,
+        };
+        assert!(matches!(
+            jsdoc::type_of_comment_list(&[
+                mk_block("* @type {number} "),
+                mk_block("* @type {const} "),
+            ]),
+            Some(jsdoc::ParsedType::Const)
+        ));
+        assert!(
+            jsdoc::type_of_comment_list(&[
+                mk_block("* @type {number} "),
+                mk_block("* @type {unclosed "),
+            ])
+            .is_none()
+        );
     }
 }

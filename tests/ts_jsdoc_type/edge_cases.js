@@ -128,3 +128,66 @@ outerFn = () => {
   const o: { p: number } = { p: 1 };
   o.p = 2; // OK
 };
+
+// 14. Empty destructuring params with JSDoc @type (outer, inline, default, forward typeof cycle)
+/** @type {(p: { a: number }) => void} */
+export function outerEmptyObj({}) {}
+outerEmptyObj({ a: 1 }); // OK
+outerEmptyObj({ a: 'bad' }); // ERROR
+
+export function inlineEmptyObj(/** @type {{ a: number }} */ {}): void {}
+inlineEmptyObj({ a: 1 }); // OK
+inlineEmptyObj({ a: 'bad' }); // ERROR
+
+/** @type {(p: [number]) => void} */
+export function outerEmptyArr([]) {}
+outerEmptyArr([1]); // OK
+outerEmptyArr(['bad']); // ERROR
+
+declare function takeFn(f: unknown): number;
+function emptyParamCycleFn(/** @type {typeof laterEmpty1} */ {} = {}): void {}
+const laterEmpty1 = takeFn(emptyParamCycleFn); // ERROR: definition-cycle
+
+class EmptyParamCycleClass {
+  m(/** @type {typeof laterEmpty2} */ {}): void {}
+}
+const laterEmpty2 = takeFn(EmptyParamCycleClass); // ERROR: definition-cycle
+
+const emptyParamCycleArrow = (/** @type {typeof laterEmpty3} */ [] = []): void => {};
+const laterEmpty3 = takeFn(emptyParamCycleArrow); // ERROR: definition-cycle
+
+// 15. Unclosed/bare @type in single comment and inner @type blocking outer export @type
+/**
+ * @type {number}
+ * @type {unclosed
+ */
+export const unclosedSecond = 'ok'; // OK (unclosed @type clears earlier @type)
+
+/**
+ * @type {number}
+ * @type
+ * @type {string}
+ */
+export const bareThenString = 123; // ERROR: 123 incompatible with string
+
+/** @type {number} */
+export /** @type {const} */ const innerConstBlocksOuter = 'ok'; // OK
+/** @type {number} */
+export /** @type {} */ const innerEmptyBlocksOuter = 'ok'; // OK
+
+// 16. Single-layer readonly tuple & array rest params
+/** @type {(...args: readonly [number, string]) => void} */
+export function readonlyTupleRest(a, ...rest) {
+  const badA: string = a; // ERROR: number -> string
+  const badR: number = rest[0]; // ERROR: string -> number
+  rest[0] = 'x'; // ERROR: cannot-write
+}
+
+/** @type {(...args: readonly number[]) => void} */
+export function readonlyArrRest(a) {
+  const badA: string = a; // 2 ERRORs: number & undefined -> string
+}
+
+/** @type {(...args: readonly readonly number[]) => void} */
+export function doubleReadonlyArrRest(a) {} // ERROR: unsupported-syntax + missing-local-annot
+
