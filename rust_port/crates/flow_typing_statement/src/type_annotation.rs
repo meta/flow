@@ -2665,7 +2665,12 @@ fn convert_inner<'a>(
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
                             let tp = ts.into_iter().next().unwrap();
-                            let reason = reason::mk_reason(None, type_util::loc_of_t(&tp).dupe());
+                            let arg_loc = targs_ast
+                                .as_ref()
+                                .and_then(|targs| targs.arguments.first())
+                                .map(|arg| arg.loc().0.dupe())
+                                .unwrap_or_else(|| loc.dupe());
+                            let reason = reason::mk_reason(None, arg_loc);
                             let eval_id = mk_eval_id(cx, loc.dupe());
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(
@@ -2691,7 +2696,12 @@ fn convert_inner<'a>(
                             let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
                             let tp = ts.into_iter().next().unwrap();
-                            let reason = reason::mk_reason(None, type_util::loc_of_t(&tp).dupe());
+                            let arg_loc = targs_ast
+                                .as_ref()
+                                .and_then(|targs| targs.arguments.first())
+                                .map(|arg| arg.loc().0.dupe())
+                                .unwrap_or_else(|| loc.dupe());
+                            let reason = reason::mk_reason(None, arg_loc);
                             let eval_id = mk_eval_id(cx, loc.dupe());
                             let result_t =
                                 FlowJs::mk_possibly_evaluated_destructor_for_annotations(

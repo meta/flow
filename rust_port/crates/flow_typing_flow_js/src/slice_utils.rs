@@ -2917,14 +2917,39 @@ fn resolve_with_env<'cx, A>(
                     (_, InstanceKind::RecordKind { .. })
                         if let Some(op) = record_banned_type_util_op(tool) =>
                     {
+                        let op_loc = {
+                            let mut cur = &use_op;
+                            loop {
+                                match root_of_use_op(cur) {
+                                    VirtualRootUseOp::Speculation(inner) => cur = inner,
+                                    VirtualRootUseOp::TypeApplication {
+                                        type_:
+                                            TypeApplicationTarget::Reason(op_reason)
+                                            | TypeApplicationTarget::Typeof(
+                                                deref!(TypeofApplicationData {
+                                                    reason: op_reason,
+                                                    ..
+                                                }),
+                                            ),
+                                    } => break op_reason.loc().dupe(),
+                                    VirtualRootUseOp::FunCall(deref!(FunCallData { op, .. }))
+                                    | VirtualRootUseOp::FunCallMethod(
+                                        deref!(FunCallMethodData { op, .. }),
+                                    ) => break op.loc().dupe(),
+                                    _ => {
+                                        break reason
+                                            .annot_loc()
+                                            .unwrap_or_else(|| reason.def_loc())
+                                            .dupe();
+                                    }
+                                }
+                            }
+                        };
                         add_output(
                             cx,
                             env,
                             ErrorMessage::ERecordError(RecordErrorKind::RecordBannedTypeUtil {
-                                op_loc: reason
-                                    .annot_loc()
-                                    .unwrap_or_else(|| reason.def_loc())
-                                    .dupe(),
+                                op_loc,
                                 op,
                                 record: flow_js_utils::type_reference_with_reason_for_error(
                                     &t,

@@ -10016,7 +10016,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             },
 
             Self::ERecordError(e) => match e {
-                RecordErrorKind::RecordBannedTypeUtil { record, .. } => Some(record.loc.dupe()),
+                RecordErrorKind::RecordBannedTypeUtil { op_loc, .. } => Some(op_loc.dupe()),
                 RecordErrorKind::RecordInvalidName { loc, .. }
                 | RecordErrorKind::RecordInvalidNew { loc, .. }
                 | RecordErrorKind::RecordDeclarationInvalidSyntax { loc, .. } => Some(loc.dupe()),

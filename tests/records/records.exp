@@ -236,19 +236,19 @@ Cannot implement `R` [1] because it is not an interface. [cannot-implement]
                              ^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- declaration.js:411:29
+Error -------------------------------------------------------------------------------------------- declaration.js:411:20
 
 Operation `Readonly` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
-   declaration.js:411:29
-   411|   type ReadonlyR = Readonly<R>; // ERROR
-                                    ^ [2]
-
-References:
    declaration.js:411:20
    411|   type ReadonlyR = Readonly<R>; // ERROR
                            ^^^^^^^^^^^ [1]
+
+References:
+   declaration.js:411:29
+   411|   type ReadonlyR = Readonly<R>; // ERROR
+                                    ^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- declaration.js:412:27
@@ -269,49 +269,49 @@ Operation `Required` [1] is not allowed on record `R` [1]. To fix, turn the reco
                                     ^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- declaration.js:414:21
+Error -------------------------------------------------------------------------------------------- declaration.js:414:16
 
 Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
+   declaration.js:414:16
+   414|   type PickR = Pick<R, 'a'>; // ERROR
+                       ^^^^^^^^^^^^ [1]
+
+References:
    declaration.js:414:21
-    414|   type PickR = Pick<R, 'a'>; // ERROR
-                             ^ [2]
-
-References:
-   <BUILTINS>/lib.es5.js:1591:5
-   1591|     [P in K]: T[P];
-             ^^^^^^^^^^^^^^ [1]
+   414|   type PickR = Pick<R, 'a'>; // ERROR
+                            ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- declaration.js:416:21
+Error -------------------------------------------------------------------------------------------- declaration.js:416:16
 
 Operation mapped type [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
-   declaration.js:416:21
-    416|   type OmitR = Omit<R, 'a'>; // ERROR
-                             ^ [2]
+   declaration.js:416:16
+   416|   type OmitR = Omit<R, 'a'>; // ERROR
+                       ^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es5.js:1591:5
-   1591|     [P in K]: T[P];
-             ^^^^^^^^^^^^^^ [1]
+   declaration.js:416:21
+   416|   type OmitR = Omit<R, 'a'>; // ERROR
+                            ^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- declaration.js:418:24
+Error -------------------------------------------------------------------------------------------- declaration.js:418:17
 
 Operation `$Exact` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
-   declaration.js:418:24
-   418|   type ExactR = $Exact<R>; // ERROR
-                               ^ [2]
-
-References:
    declaration.js:418:17
    418|   type ExactR = $Exact<R>; // ERROR
                         ^^^^^^^^^ [1]
+
+References:
+   declaration.js:418:24
+   418|   type ExactR = $Exact<R>; // ERROR
+                               ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- declaration.js:421:3
@@ -457,19 +457,19 @@ References:
                ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- exported.js:5:34
+Error ------------------------------------------------------------------------------------------------- exported.js:5:25
 
 Operation `Readonly` [1] is not allowed on record `R` [2]. To fix, turn the record type into an object type first using
 `{...MyRecord}`, for example: `TypeUtil<{...MyRecord}>`. [record-banned-type-util]
 
-   exported.js:5:34
-   5| export type ReadonlyR = Readonly<R>; // ERROR
-                                       ^ [2]
-
-References:
    exported.js:5:25
    5| export type ReadonlyR = Readonly<R>; // ERROR
                               ^^^^^^^^^^^ [1]
+
+References:
+   exported.js:5:34
+   5| export type ReadonlyR = Readonly<R>; // ERROR
+                                       ^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ expression.js:7:5
