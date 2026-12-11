@@ -862,7 +862,12 @@ fn __flow_impl<'cx>(
     {
         return Ok(None);
     }
-    if flow_typing_flow_common::flow_cache::flow_constraint::get(cx, l, u) {
+    if flow_typing_flow_common::flow_cache::flow_constraint::get(
+        cx,
+        env.restrictive_placeholders(),
+        l,
+        u,
+    ) {
         print_types_if_verbose(cx, &trace, Some("(cached)"), l, u);
         return Ok(None);
     }

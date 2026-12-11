@@ -12224,11 +12224,11 @@ pub struct FlowSet<CX: ContextFamily = ()> {
     // the canonical set, restoring the pre-snapshot state. The vast
     // majority of inserts succeed (entries kept) and never pay the
     // rollback cost.
-    set: BTreeSet<(Type, UseT<CX>)>,
-    // Per-level rollback logs. Each entry is the (l, u) pair inserted at
-    // that level. There is always one base level whose log is unused
-    // (entries at the base never need to be rolled back).
-    logs: Vec<Vec<(Type, UseT<CX>)>>,
+    set: BTreeSet<(bool, Type, UseT<CX>)>,
+    // Per-level rollback logs. Each entry is the (restrictive_placeholders, l, u)
+    // tuple inserted at that level. There is always one base level whose log is
+    // unused (entries at the base never need to be rolled back).
+    logs: Vec<Vec<(bool, Type, UseT<CX>)>>,
 }
 
 impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
@@ -12250,16 +12250,21 @@ impl<CX: ContextFamily> Default for FlowSet<CX> {
 }
 
 impl<CX: ContextFamily> FlowSet<CX> {
-    /// Returns whether the pair is inserted into the set.
-    pub fn add(&mut self, l: Type, u: UseT<CX>) -> bool {
+    /// Returns whether the entry is inserted into the set.
+    pub fn add(&mut self, restrictive_placeholders: bool, l: Type, u: UseT<CX>) -> bool {
         // The base level is never rolled back, so outside speculation the
-        // pair is not logged.
+        // entry is not logged.
         if self.logs.len() == 1 {
-            return self.set.insert((l, u));
+            return self.set.insert((restrictive_placeholders, l, u));
         }
-        let inserted = self.set.insert((l.dupe(), u.dupe()));
+        let inserted = self
+            .set
+            .insert((restrictive_placeholders, l.dupe(), u.dupe()));
         if inserted {
-            self.logs.last_mut().unwrap().push((l, u));
+            self.logs
+                .last_mut()
+                .unwrap()
+                .push((restrictive_placeholders, l, u));
         }
         inserted
     }
@@ -12268,7 +12273,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
     where
         F: FnMut(R, (&Type, &UseT<CX>)) -> R,
     {
-        self.set.iter().fold(init, |acc, (l, u)| f(acc, (l, u)))
+        self.set.iter().fold(init, |acc, (_, l, u)| f(acc, (l, u)))
     }
 
     pub fn level_count(&self) -> usize {
@@ -12338,9 +12343,9 @@ impl<CX: ContextFamily> FlowSet<CX> {
         }
     }
 
-    fn rollback_log(&mut self, log: Vec<(Type, UseT<CX>)>) {
-        for pair in &log {
-            self.set.remove(pair);
+    fn rollback_log(&mut self, log: Vec<(bool, Type, UseT<CX>)>) {
+        for entry in &log {
+            self.set.remove(entry);
         }
     }
 }

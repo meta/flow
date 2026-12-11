@@ -62,7 +62,12 @@ pub mod flow_constraint {
     }
 
     // attempt to read LB/UB pair from cache, add if absent
-    pub fn get<'cx>(cx: &mut Context<'cx>, l: &Type, u: &UseT<Cx>) -> bool {
+    pub fn get<'cx>(
+        cx: &mut Context<'cx>,
+        restrictive_placeholders: bool,
+        l: &Type,
+        u: &UseT<Cx>,
+    ) -> bool {
         match (l.deref(), u.deref()) {
             // Don't cache constraints involving type variables, since the
             // corresponding typing rules are already sufficiently robust.
@@ -119,7 +124,11 @@ pub mod flow_constraint {
                 } else {
                     key_of_use_t(u)
                 };
-                let found = !cx.constraint_cache_mut().add(l.dupe(), u_owned.dupe());
+                let found = !cx.constraint_cache_mut().add(
+                    restrictive_placeholders,
+                    l.dupe(),
+                    u_owned.dupe(),
+                );
                 if !found {
                     // New entry
                 } else if cx.is_verbose() {
