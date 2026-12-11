@@ -2307,68 +2307,138 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
             })?;
         // A rest parameter whose spread stays generic, or of a type still to be inferred, receives
-        // the generic tuple type of the arguments after the other parameters, as in TypeScript.
+        // the generalized tuple type of the arguments after the other parameters when they spread
+        // a type parameter — or, for a generalized tuple rest parameter (such as `[A, ...B[], C]`),
+        // when they contain any spread of unknown length or `any`, as in TypeScript.
+        // Flatten leading fixed-length tuple spreads so a spread covering positional parameters
+        // (e.g. `f(...[a], ...rest, z)`) still feeds `parlist` and leaves the rest intact.
         if let Some(FunRestParam(_, _, rest_t)) = &rest_param
             && let rest_t_concrete =
                 possible_concrete_types_for_inspection(cx, env, reason_of_t(rest_t), rest_t)?
+            && let has_generic_tuple_rest = rest_t_concrete.iter().any(is_generic_tuple_type)
             && match rest_t_concrete.as_slice() {
                 [] => true,
                 [t] => is_generic_spread_operand(t),
-                _ => false,
+                _ => has_generic_tuple_rest,
             }
-            && resolved
-                .iter()
-                .take(parlist.len())
-                .all(|param| matches!(param, ResolvedParam::ResolvedArg(_)))
-            && resolved.iter().skip(parlist.len()).any(is_generic_spread)
             && !resolved.iter().any(is_inexact_spread)
         {
-            let fixed = resolved.iter().take(parlist.len()).cloned().collect();
-            let rest = resolved
+            let mut expanded_leading: Vec<ResolvedParam> = Vec::with_capacity(resolved.len());
+            let mut all_leading_fixed = true;
+            for param in resolved.iter() {
+                if expanded_leading.len() >= parlist.len() {
+                    expanded_leading.push(param.clone());
+                    continue;
+                }
+                match param {
+                    ResolvedParam::ResolvedArg(_) => expanded_leading.push(param.clone()),
+                    ResolvedParam::ResolvedSpreadArg(
+                        deref!(ResolvedSpreadArgData(_, arrtype, generic)),
+                    ) => {
+                        let fixed_elems = match arrtype {
+                            ArrType::TupleAT(
+                                deref!(TupleATData {
+                                    elements,
+                                    rest: None,
+                                    inexact: false,
+                                    ..
+                                }),
+                            ) => Some(elements),
+                            ArrType::ArrayAT(
+                                deref!(ArrayATData {
+                                    tuple_view: Some(tv),
+                                    ..
+                                }),
+                            ) if tv.rest.is_none() && !tv.inexact => Some(&tv.elements),
+                            _ => None,
+                        };
+                        match fixed_elems {
+                            Some(elements) => {
+                                for elem in elements.iter() {
+                                    expanded_leading.push(ResolvedParam::ResolvedArg(Box::new(
+                                        ResolvedArgData(
+                                            TupleElement {
+                                                t: propagate_dro(cx, elem.t.dupe(), arrtype),
+                                                polarity: Polarity::Neutral,
+                                                ..elem.clone()
+                                            },
+                                            generic.clone(),
+                                        ),
+                                    )));
+                                }
+                            }
+                            None => {
+                                all_leading_fixed = false;
+                                break;
+                            }
+                        }
+                    }
+                    _ => {
+                        all_leading_fixed = false;
+                        break;
+                    }
+                }
+            }
+            let rest_slice = expanded_leading.get(parlist.len()..).unwrap_or(&[]);
+            let has_any_spread = rest_slice
                 .iter()
-                .skip(parlist.len())
-                .map(as_variadic)
-                .collect();
-            let (args, _) = flatten_call_arg(cx, reason_op, fixed)?;
-            multiflow_full(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                false,
-                def_reason,
-                ft,
-                &None,
-                &None,
-                args,
-                parlist,
-            )?;
-            let rest_args = generic_tuple_type(
-                cx,
-                env,
-                &use_op,
-                reason_op,
-                &rest,
-                ft.strictness_kind,
-                ArrLiteral::Literal,
-            )?;
-            let use_op = VirtualUseOp::frame(
-                VirtualFrameUseOp::FunRestParam {
-                    lower: reason_of_t(&rest_args).dupe(),
-                    upper: reason_of_t(rest_t).dupe(),
-                },
-                use_op,
-            );
-            return rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    &rest_args,
-                    &UseT::new(UseTInner::UseT(use_op, rest_t.dupe())),
-                ),
-            );
+                .any(|param| matches!(param, ResolvedParam::ResolvedAnySpreadArg(_)));
+            if all_leading_fixed
+                && ((!has_any_spread && rest_slice.iter().any(is_generic_spread))
+                    || (has_generic_tuple_rest
+                        && (has_any_spread || rest_slice.iter().any(is_rest_spread))))
+            {
+                let fixed = expanded_leading
+                    .iter()
+                    .take(parlist.len())
+                    .cloned()
+                    .collect();
+                let (args, _) = flatten_call_arg(cx, reason_op, fixed)?;
+                multiflow_full(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason_op,
+                    false,
+                    def_reason,
+                    ft,
+                    &None,
+                    &None,
+                    args,
+                    parlist,
+                )?;
+                let rest_args = if let [ResolvedParam::ResolvedAnySpreadArg(any)] = rest_slice {
+                    flow_js_utils::any_result(any, reason_op.dupe())
+                } else {
+                    let rest = rest_slice.iter().map(as_variadic).collect();
+                    generic_tuple_type(
+                        cx,
+                        env,
+                        &use_op,
+                        reason_op,
+                        &rest,
+                        ft.strictness_kind,
+                        ArrLiteral::Literal,
+                    )?
+                };
+                let use_op = VirtualUseOp::frame(
+                    VirtualFrameUseOp::FunRestParam {
+                        lower: reason_of_t(&rest_args).dupe(),
+                        upper: reason_of_t(rest_t).dupe(),
+                    },
+                    use_op,
+                );
+                return rec_flow(
+                    cx,
+                    env,
+                    trace,
+                    (
+                        &rest_args,
+                        &UseT::new(UseTInner::UseT(use_op, rest_t.dupe())),
+                    ),
+                );
+            }
         }
         let (args, spread_arg) = flatten_call_arg(cx, reason_op, resolved)?;
         multiflow_full(

@@ -1180,6 +1180,36 @@ fn expression_has_autocomplete(
     }
 }
 
+/// Whether `expr` is (or branches into) an array literal containing a non-last spread, which
+/// needs its contextual hint preserved across synthesizable enclosing arrays/conditionals so
+/// `in_tuple_context` can detect generalized tuple targets without altering synthesizability.
+fn has_non_last_array_spread(expr: &ast::expression::Expression<ALoc, ALoc>) -> bool {
+    use ast::expression::ArrayElement;
+    use ast::expression::ExpressionInner;
+    match expr.deref() {
+        ExpressionInner::Array { inner, .. } => {
+            let n = inner.elements.len();
+            inner
+                .elements
+                .iter()
+                .enumerate()
+                .any(|(i, elem)| match elem {
+                    ArrayElement::Spread(s) => i + 1 < n || has_non_last_array_spread(&s.argument),
+                    ArrayElement::Expression(e) => has_non_last_array_spread(e),
+                    ArrayElement::Hole(_) => false,
+                })
+        }
+        ExpressionInner::Conditional { inner, .. } => {
+            has_non_last_array_spread(&inner.consequent)
+                || has_non_last_array_spread(&inner.alternate)
+        }
+        ExpressionInner::Logical { inner, .. } => {
+            has_non_last_array_spread(&inner.left) || has_non_last_array_spread(&inner.right)
+        }
+        _ => false,
+    }
+}
+
 pub fn expression_is_definitely_synthesizable(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     expr: &ast::expression::Expression<ALoc, ALoc>,
@@ -4340,7 +4370,17 @@ impl<'a> DefFinder<'a> {
                 inner,
                 ..
             } => {
-                self.visit_array_expression(&hints, arr_loc.dupe(), inner)?;
+                use ast::expression::ArrayElement;
+                let elem_hints = if inner.elements.iter().any(|elem| match elem {
+                    ArrayElement::Expression(e) => has_non_last_array_spread(e),
+                    ArrayElement::Spread(s) => has_non_last_array_spread(&s.argument),
+                    ArrayElement::Hole(_) => false,
+                }) {
+                    &hints_before_synthesizable_check
+                } else {
+                    &hints
+                };
+                self.visit_array_expression(elem_hints, arr_loc.dupe(), inner)?;
             }
             ast::expression::ExpressionInner::ArrowFunction { inner, .. } => {
                 let inner_fn: ast::function::Function<ALoc, ALoc> = (**inner).clone();
@@ -4438,7 +4478,14 @@ impl<'a> DefFinder<'a> {
                 self.visit_unary_expression(&hints, inner)?;
             }
             ast::expression::ExpressionInner::Conditional { inner, .. } => {
-                self.visit_conditional(&hints, inner)?;
+                let branch_hints = if has_non_last_array_spread(&inner.consequent)
+                    || has_non_last_array_spread(&inner.alternate)
+                {
+                    &hints_before_synthesizable_check
+                } else {
+                    &hints
+                };
+                self.visit_conditional(branch_hints, inner)?;
             }
             ast::expression::ExpressionInner::AsConstExpression { inner, .. } => {
                 self.visit_expression(cond, &hints, &inner.expression)?;

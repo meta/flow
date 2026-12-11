@@ -7580,12 +7580,20 @@ fn expression_<'a>(
                     let reason = mk_reason(None, loc.dupe());
                     let (elem_spread_list, elements) =
                         array_elements(cx, as_const, has_hint, &inner.elements)?;
-                    // Only a literal that spreads a type known only through its bound can be a
-                    // generic tuple, so only its contextual type is read.
+                    // Only a literal that spreads a type known only through its bound, or has a
+                    // spread before another element, can form a generalized tuple type in a tuple
+                    // context, so only then is its contextual type read. A concrete non-last spread
+                    // has unknown length, so it can only match a variable-length tuple (one with a
+                    // rest element or `StuckEvalForSpreadTupleType`), never a fixed-length tuple.
+                    let elem_count = elem_spread_list.len();
                     let mut spreads_generic = false;
-                    for param in elem_spread_list.iter() {
-                        if let type_::UnresolvedParam::UnresolvedSpreadArg(spread) = param
-                            && flow_js_utils::flow_js_result_to_job_error(
+                    let mut has_non_last_spread = false;
+                    for (index, param) in elem_spread_list.iter().enumerate() {
+                        if let type_::UnresolvedParam::UnresolvedSpreadArg(spread) = param {
+                            if index + 1 < elem_count {
+                                has_non_last_spread = true;
+                            }
+                            if flow_js_utils::flow_js_result_to_job_error(
                                 FlowJs::possible_concrete_types_for_inspection(
                                     cx,
                                     reason_of_t(&spread.0),
@@ -7594,12 +7602,15 @@ fn expression_<'a>(
                             )?
                             .iter()
                             .any(is_generic_spread_operand)
-                        {
-                            spreads_generic = true;
-                            break;
+                            {
+                                spreads_generic = true;
+                                break;
+                            }
                         }
                     }
-                    let tuple_context = spreads_generic && in_tuple_context(cx, &loc, &reason)?;
+                    let tuple_context = (spreads_generic
+                        && in_tuple_context(cx, &loc, &reason, false)?)
+                        || (has_non_last_spread && in_tuple_context(cx, &loc, &reason, true)?);
                     let t =
                         flow_js_utils::flow_js_result_to_job_error(FlowJs::resolve_spread_list(
                             cx,
@@ -20367,6 +20378,7 @@ fn in_tuple_context<'a>(
     cx: &mut Context<'a>,
     loc: &ALoc,
     reason: &Reason,
+    variable_length_only: bool,
 ) -> Result<bool, JobError> {
     let type_::LazyHintT(has_hint, lazy_hint) = type_env::get_hint(cx, loc.dupe());
     if !has_hint {
@@ -20378,20 +20390,58 @@ fn in_tuple_context<'a>(
         else {
             return Ok(false);
         };
-        let ts = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_inspection(cx, reason, &hint),
-        )?;
-        Ok(ts.iter().any(|t| match t.deref() {
-            TypeInner::DefT(_, d) => matches!(
-                d.deref(),
-                DefTInner::ArrT(arrtype) if matches!(arrtype.deref(), type_::ArrType::TupleAT(_))
-            ),
-            TypeInner::NominalT { nominal_type, .. } => matches!(
-                nominal_type.nominal_id,
-                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
-            ),
-            _ => false,
-        }))
+        fn is_tuple_like<'cx>(
+            cx: &mut Context<'cx>,
+            reason: &Reason,
+            t: &Type,
+            variable_length_only: bool,
+            seen: &mut Vec<flow_typing_generics::GenericId>,
+        ) -> Result<bool, JobError> {
+            let ts = flow_js_utils::flow_js_result_to_job_error(
+                FlowJs::possible_concrete_types_for_inspection(cx, reason, t),
+            )?;
+            for cur in ts {
+                match cur.deref() {
+                    TypeInner::DefT(_, d)
+                        if matches!(
+                            d.deref(),
+                            DefTInner::ArrT(arrtype)
+                                if matches!(
+                                    arrtype.deref(),
+                                    type_::ArrType::TupleAT(tup)
+                                        if !variable_length_only || tup.rest.is_some()
+                                )
+                        ) =>
+                    {
+                        return Ok(true);
+                    }
+                    TypeInner::NominalT { nominal_type, .. }
+                        if matches!(
+                            nominal_type.nominal_id,
+                            nominal::Id::StuckEval(
+                                nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_)
+                            )
+                        ) =>
+                    {
+                        return Ok(true);
+                    }
+                    TypeInner::GenericT(deref!(type_::GenericTData { id, bound, .. }))
+                        if !seen.contains(id) =>
+                    {
+                        seen.push(id.clone());
+                        let res = is_tuple_like(cx, reason, bound, variable_length_only, seen)?;
+                        seen.pop();
+                        if res {
+                            return Ok(true);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(false)
+        }
+        let mut seen = Vec::new();
+        is_tuple_like(cx, reason, &hint, variable_length_only, &mut seen)
     });
     tuple_context
 }

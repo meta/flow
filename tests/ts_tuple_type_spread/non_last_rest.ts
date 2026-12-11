@@ -214,3 +214,38 @@ function nestedReadonlyVariadic<B extends readonly string[], A extends readonly 
   const h2: readonly [boolean, ...string[], number] = roX; // OK
   const h3Bad: [boolean, ...string[], number] = roX; // ERROR
 }
+
+// Spread array literals, tuple-context hints, spread calls, fixed-tuple leading spreads, and `...any`
+declare const roStrArr: readonly string[];
+declare const tfs: Transform[];
+declare const srcs: Source[];
+declare const cond: boolean;
+declare const anyVal: any;
+declare function twoPos(a: number, b: boolean, ...rest: [...string[], symbol]): void;
+declare function fLeadAny(...args: [...string[], number]): void;
+function wrapMid<T extends Mid>(x: T): T { return x; }
+{
+  const okSpread1: Mid = [true, ...strArr, 1]; // OK
+  const okSpread2: Mid = [true, ...roStrArr, 1]; // OK
+  const badSpreadShort: Mid = [true, ...strArr]; // ERROR: missing trailing number
+  const badSpreadTail: Mid = [true, ...strArr, 'x']; // ERROR: string ~> number
+
+  const nestedArr: [[...string[], number], boolean] = [[...strArr, 2], true]; // OK
+  const ternArr: [...string[], number] = cond ? [...strArr, 1] : [...strArr, 2]; // OK
+  const wrapped: Mid = wrapMid([true, ...strArr, 1]); // OK
+
+  const f4: (...args: Mid) => void = fnRest; // OK
+  const f5: (...args: [boolean, ...string[], string]) => void = fnRest; // ERROR: number ~> string
+
+  fsPull(...tfs, { signal: 'a' });
+  fsPull(...tfs); // ERROR
+  iterPull(src, ...tfs, { signal: 'a' });
+  const srcOnly: [Source] = [src];
+  iterPull(...srcOnly, ...tfs, { signal: 'a' });
+  merge(...srcs, { signal: 'a' });
+  const ab: [number, boolean] = [1, true];
+  twoPos(...ab, ...strArr, sym); // OK
+  fLeadAny(...anyVal); // OK
+  fLeadAny(...anyVal, 1); // OK
+  fLeadAny(...anyVal, 'bad'); // ERROR
+}

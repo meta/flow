@@ -766,6 +766,85 @@ References:
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:230:31
+
+Cannot assign array literal to `badSpreadShort` because array literal [1] is incompatible with
+`[boolean, ...Array<string>, number]` [2]. [incompatible-type]
+
+   non_last_rest.ts:230:31
+   230|   const badSpreadShort: Mid = [true, ...strArr]; // ERROR: missing trailing number
+                                      ^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   non_last_rest.ts:230:25
+   230|   const badSpreadShort: Mid = [true, ...strArr]; // ERROR: missing trailing number
+                                ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:231:48
+
+Cannot assign array literal to `badSpreadTail` because in index `2`: `"x"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   non_last_rest.ts:231:48
+   231|   const badSpreadTail: Mid = [true, ...strArr, 'x']; // ERROR: string ~> number
+                                                       ^^^ [1]
+
+References:
+   non_last_rest.ts:11:35
+    11| type Mid = [boolean, ...string[], number];
+                                          ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:238:65
+
+Cannot assign `fnRest` to `f5` because in index `2`: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   non_last_rest.ts:238:65
+   238|   const f5: (...args: [boolean, ...string[], string]) => void = fnRest; // ERROR: number ~> string
+                                                                        ^^^^^^
+
+References:
+   non_last_rest.ts:11:35
+    11| type Mid = [boolean, ...string[], number];
+                                          ^^^^^^ [1]
+   non_last_rest.ts:238:46
+   238|   const f5: (...args: [boolean, ...string[], string]) => void = fnRest; // ERROR: number ~> string
+                                                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:241:3
+
+Cannot call `fsPull` because `Array<Transform>` [1] is incompatible with
+`[...Array<Transform>, options: PullOptions]` [2]. [incompatible-type]
+
+   non_last_rest.ts:241:3
+   241|   fsPull(...tfs); // ERROR
+          ^^^^^^
+
+References:
+   non_last_rest.ts:241:3
+   241|   fsPull(...tfs); // ERROR
+          ^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:116:34
+   116| declare function fsPull(...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:250:23
+
+Cannot call `fLeadAny` because in index `1`: `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   non_last_rest.ts:250:23
+   250|   fLeadAny(...anyVal, 'bad'); // ERROR
+                              ^^^^^ [1]
+
+References:
+   non_last_rest.ts:225:50
+   225| declare function fLeadAny(...args: [...string[], number]): void;
+                                                         ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
@@ -935,4 +1014,4 @@ References:
 
 
 
-Found 56 errors
+Found 61 errors
