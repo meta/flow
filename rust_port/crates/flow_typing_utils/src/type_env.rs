@@ -1208,7 +1208,11 @@ fn predicate_of_refinement<'cx>(
                     (loc.dupe(), *sense, BigIntLiteral(lit.0, lit.1.dupe())),
                 ))))
             }
-            RefinementKind::SentinelR { prop, other_loc } => {
+            RefinementKind::SentinelR {
+                prop,
+                other_loc,
+                loc,
+            } => {
                 flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
                     vec![format!(
                         "reading from location {} (in sentinel refinement)",
@@ -1218,7 +1222,7 @@ fn predicate_of_refinement<'cx>(
                 let other_t =
                     checked_find_loc_env_write(cx, DefLocType::ExpressionLoc, other_loc.dupe());
                 Some(Predicate::new(PredicateInner::BinaryP(
-                    BinaryTest::SentinelProp(prop.dupe()),
+                    BinaryTest::SentinelProp(Box::new((prop.dupe(), loc.dupe()))),
                     other_t,
                 )))
             }

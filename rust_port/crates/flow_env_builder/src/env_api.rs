@@ -351,6 +351,7 @@ pub mod refi {
         SentinelR {
             prop: FlowSmolStr,
             other_loc: L,
+            loc: L,
         },
         PropExistsR {
             propname: FlowSmolStr,

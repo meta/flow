@@ -5731,7 +5731,7 @@ pub enum BinaryTest {
     // e1 instanceof e2
     InstanceofTest,
     // e1.key === e2
-    SentinelProp(FlowSmolStr),
+    SentinelProp(Box<(FlowSmolStr, ALoc)>),
     // e1 === e2
     EqTest,
 }
@@ -13551,7 +13551,7 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
 pub fn string_of_binary_test(test: &BinaryTest) -> String {
     match test {
         BinaryTest::InstanceofTest => "instanceof".to_string(),
-        BinaryTest::SentinelProp(key) => format!("sentinel prop {}", key),
+        BinaryTest::SentinelProp(deref!((key, _))) => format!("sentinel prop {}", key),
         BinaryTest::EqTest => "===".to_string(),
     }
 }

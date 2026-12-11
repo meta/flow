@@ -1929,7 +1929,10 @@ fn type_of_hint_decomposition<'cx>(
                                             }
                                         };
                                         PredicateInner::BinaryP(
-                                            BinaryTest::SentinelProp(prop.dupe()),
+                                            BinaryTest::SentinelProp(Box::new((
+                                                prop.dupe(),
+                                                reason.loc().dupe(),
+                                            ))),
                                             other_t,
                                         )
                                     };

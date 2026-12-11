@@ -2140,6 +2140,7 @@ struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     pending_jsdoc_type_guard: Option<(ALoc, FlowSmolStr, bool)>,
     active_jsdoc_type_guard: Option<(ALoc, ALoc, FlowSmolStr, bool)>,
     pending_jsdoc_has_return: bool,
+    match_arg_loc: Option<(ALoc, ALoc)>,
     _phantom: std::marker::PhantomData<Fl>,
 }
 
@@ -2253,6 +2254,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             pending_jsdoc_type_guard: None,
             active_jsdoc_type_guard: None,
             pending_jsdoc_has_return: false,
+            match_arg_loc: None,
             _phantom: std::marker::PhantomData,
         }
     }
@@ -4882,6 +4884,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     fn visit_match_case<'ast, B, F>(
         &mut self,
         case: &'ast flow_parser::ast::match_::Case<ALoc, ALoc, B>,
+        arg_loc: &ALoc,
         on_case_body: &mut F,
     ) -> (
         PartialEnvSnapshot,
@@ -4920,7 +4923,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     },
                 );
 
-                r.visit_match_pattern(&arg, pattern)?;
+                let prev_match_arg_loc = r
+                    .match_arg_loc
+                    .replace((case_match_root_loc.dupe(), arg_loc.dupe()));
+                let pattern_res = r.visit_match_pattern(&arg, pattern);
+                r.match_arg_loc = prev_match_arg_loc;
+                pattern_res?;
 
                 match r.get_val_of_expression(&arg) {
                     Some(refined_value) if !r.env_state.skip_read_recording => {
@@ -8487,24 +8495,30 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
 
         let get_refis = |this: &mut Self,
                          ploc: ALoc,
-                         _object: &Expression<ALoc, ALoc>,
+                         object: &Expression<ALoc, ALoc>,
                          prop_name: FlowSmolStr| {
-            match refinement_key::RefinementKey::of_expression(_object) {
+            match refinement_key::RefinementKey::of_expression(object) {
                 Some(refinement_key) => {
                     let reason = VirtualReason::new(None, ploc);
                     this.env_state.write_entries.insert(
                         env_api::EnvKey::new(env_api::DefLocType::ExpressionLoc, other_loc.dupe()),
                         env_api::EnvEntry::AssigningWrite(reason),
                     );
+                    let sentinel_loc = match &this.match_arg_loc {
+                        Some((root_loc, arg_loc)) if object.loc() == root_loc => arg_loc.dupe(),
+                        _ => object.loc().dupe(),
+                    };
                     let refinement = if sense {
                         RefinementKind::SentinelR {
                             prop: prop_name,
                             other_loc: other_loc.dupe(),
+                            loc: sentinel_loc,
                         }
                     } else {
                         RefinementKind::NotR(Rc::new(RefinementKind::SentinelR {
                             prop: prop_name,
                             other_loc: other_loc.dupe(),
+                            loc: sentinel_loc,
                         }))
                     };
                     let mut refining_locs = empty_refining_locs();
@@ -11285,7 +11299,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             r.identifier(&ast_utils::match_root_ident(match_keyword_loc.dupe()))?;
             let cases_info: Vec<_> = cases
                 .iter()
-                .map(|case| r.visit_match_case(case, &mut on_case_body))
+                .map(|case| r.visit_match_case(case, arg.loc(), &mut on_case_body))
                 .collect();
             let match_expr = flow_parser::ast::expression::Expression::new(
                 flow_parser::ast::expression::ExpressionInner::Identifier {

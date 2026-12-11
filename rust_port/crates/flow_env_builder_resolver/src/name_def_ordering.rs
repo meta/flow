@@ -406,7 +406,11 @@ where
                     }
                     let Ok(()) = this.arg_list(arguments.as_ref());
                 }
-                RefinementKind::SentinelR { prop: _, other_loc } => {
+                RefinementKind::SentinelR {
+                    prop: _,
+                    other_loc,
+                    loc: _,
+                } => {
                     this.add(
                         other_loc.dupe(),
                         EnvKey::new(DefLocType::ExpressionLoc, other_loc.dupe()),

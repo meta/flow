@@ -970,7 +970,9 @@ fn is_initializing(ev_cx: &EffectVisitorContext, cx: &mut Context<'_>, loc: &ALo
             RefinementKind::AndR(l, r) => refines_safe(cx, l) || refines_safe(cx, r),
             RefinementKind::OrR(l, r) => refines_safe(cx, l) && refines_safe(cx, r),
             RefinementKind::NotR(r) => !not_refines_safe(cx, r),
-            RefinementKind::SentinelR { prop, other_loc } if prop.as_str() == "current" => {
+            RefinementKind::SentinelR {
+                prop, other_loc, ..
+            } if prop.as_str() == "current" => {
                 let reason = flow_common::reason::mk_reason(None, other_loc.dupe());
                 let t = type_env::find_write(cx, env_api::DefLocType::ExpressionLoc, reason);
                 let mut seen = TvarSeenSet::new();

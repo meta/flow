@@ -12,6 +12,7 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
@@ -2798,8 +2799,8 @@ fn binary_predicate<'cx>(
             left,
             &InstanceofRhs::TypeOperand(right.dupe()),
         ),
-        BinaryTest::SentinelProp(key) => {
-            sentinel_prop_test(key, cx, env, result_collector, sense, left, right)
+        BinaryTest::SentinelProp(deref!((key, loc))) => {
+            sentinel_prop_test(key, loc, cx, env, result_collector, sense, left, right)
         }
         BinaryTest::EqTest => Ok(eq_test(cx, result_collector, sense, left, right)),
     }
@@ -3330,6 +3331,7 @@ fn instanceof_test<'cx>(
 
 fn sentinel_prop_test<'cx>(
     key: &str,
+    loc: &ALoc,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     result_collector: &PredicateResultCollector,
@@ -3337,11 +3339,12 @@ fn sentinel_prop_test<'cx>(
     obj: &Type,
     t: &Type,
 ) -> Result<(), FlowJsException> {
-    sentinel_prop_test_generic(key, cx, env, result_collector, obj, sense, obj, t)
+    sentinel_prop_test_generic(key, loc, cx, env, result_collector, obj, sense, obj, t)
 }
 
 fn sentinel_prop_test_generic<'cx>(
     key: &str,
+    loc: &ALoc,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     result_collector: &PredicateResultCollector,
@@ -3407,7 +3410,7 @@ fn sentinel_prop_test_generic<'cx>(
                         cx,
                         env,
                         ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
-                            prop_loc: reason_of_t(obj).loc().dupe(),
+                            prop_loc: loc.dupe(),
                             prop_name: Some(Name::new(key)),
                             use_op: unknown_use(),
                         })),
@@ -3468,7 +3471,7 @@ fn sentinel_prop_test_generic<'cx>(
                         ErrorMessage::ETupleElementNotReadable(Box::new(
                             ETupleElementNotReadableData {
                                 use_op: unknown_use(),
-                                loc: reason_of_t(tuple).loc().dupe(),
+                                loc: loc.dupe(),
                                 index_def_loc: reason_of_t(tuple).def_loc().dupe(),
                                 index: i as i32,
                                 name: name.as_ref().map(|n| n.dupe()),
@@ -3588,6 +3591,7 @@ fn sentinel_prop_test_generic<'cx>(
                         for l in ts.iter() {
                             sentinel_prop_test_generic(
                                 key,
+                                loc,
                                 cx,
                                 env,
                                 result_collector,
