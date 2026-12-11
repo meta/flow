@@ -2870,9 +2870,10 @@ impl<'e> Walker<'e> {
             signature.rest_param,
             |cx, t| self.concretize(cx, t),
         )?;
-        let Some((args, tail)) = self.flatten_args(cx, args)? else {
+        let raw_args = args;
+        let Some((args, tail)) = self.flatten_args(cx, raw_args)? else {
             // A spread of something else: the arguments before it, and the rest gets no evidence.
-            let before: Vec<CallArg> = args
+            let before: Vec<CallArg> = raw_args
                 .iter()
                 .take_while(|a| matches!(&***a, CallArgInner::Arg(_)))
                 .cloned()
@@ -2921,23 +2922,49 @@ impl<'e> Walker<'e> {
                     }
                 }
             } else {
-                // A rest parameter whose type is inferred receives the tuple of the arguments, the
-                // spread array when nothing else gets its elements, or an array of all the
-                // elements.
-                match &tail {
-                    None => pairs.push((
-                        mk_tuple(reason_op, rest_args, None, true),
-                        rest.dupe(),
-                        false,
-                    )),
-                    Some(Tail {
-                        array: Some(arr), ..
-                    }) if rest_args.is_empty() && args.len() == params.len() => {
-                        pairs.push((arr.dupe(), rest.dupe(), false))
-                    }
-                    Some(Tail { elems, .. }) => {
-                        let ts = rest_args.into_iter().chain(elems.iter().duped()).collect();
-                        pairs.push((mk_array(reason_op, ts), rest.dupe(), false))
+                // When a call with spreads targets a generalized tuple or spread tuple rest
+                // parameter (including `EvalT(SpreadTupleType)` and `ReadOnlyType`), keep the
+                // rest arguments structural (mirroring `finish_multiflow_full`) instead of
+                // collapsing spreads into a flat array.
+                let mut structured_rest = None;
+                if tail.is_some()
+                    && self.is_spread_or_generic_tuple(cx, rest)
+                    && let Some(rest_call_args) =
+                        self.slice_call_args_after_fixed(cx, raw_args, params.len())
+                    && let Some(lower_items) =
+                        self.call_args_as_generic_tuple(cx, &rest_call_args)?
+                {
+                    structured_rest = Some(pack_spread_tuple_from_items(
+                        cx,
+                        &unknown_use(),
+                        reason_op,
+                        lower_items,
+                        None,
+                        TypeStrictnessKind::TypeScriptLoose,
+                        ArrLiteral::Literal,
+                    ));
+                }
+                if let Some(rest_tuple) = structured_rest {
+                    pairs.push((rest_tuple, rest.dupe(), false));
+                } else {
+                    // A rest parameter whose type is inferred receives the tuple of the arguments,
+                    // the spread array when nothing else gets its elements, or an array of all the
+                    // elements.
+                    match &tail {
+                        None => pairs.push((
+                            mk_tuple(reason_op, rest_args, None, true),
+                            rest.dupe(),
+                            false,
+                        )),
+                        Some(Tail {
+                            array: Some(arr), ..
+                        }) if rest_args.is_empty() && args.len() == params.len() => {
+                            pairs.push((arr.dupe(), rest.dupe(), false))
+                        }
+                        Some(Tail { elems, .. }) => {
+                            let ts = rest_args.into_iter().chain(elems.iter().duped()).collect();
+                            pairs.push((mk_array(reason_op, ts), rest.dupe(), false))
+                        }
                     }
                 }
             }
@@ -5176,6 +5203,82 @@ impl<'e> Walker<'e> {
         Ok(())
     }
 
+    /// Whether `t` is a generalized tuple type or an unevaluated spread-tuple destructor
+    /// (possibly wrapped in `ReadOnlyType` / `PartialType` / `RequiredType`).
+    fn is_spread_or_generic_tuple<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+        let mut cur = self.resolve(cx, t);
+        for _ in 0..8 {
+            if is_generic_tuple_type(&cur) {
+                return true;
+            }
+            match cur.deref() {
+                TypeInner::EvalT {
+                    type_, defer_use_t, ..
+                } => match defer_use_t.2.deref() {
+                    Destructor::SpreadTupleType(_) => return true,
+                    Destructor::ReadOnlyType
+                    | Destructor::PartialType
+                    | Destructor::RequiredType => {
+                        cur = self.resolve(cx, type_);
+                    }
+                    _ => return false,
+                },
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// Expands leading fixed-length tuple spreads up to `fixed_count` and returns the remaining
+    /// `CallArg`s for the rest parameter, or `None` if an unknown-length spread precedes
+    /// `fixed_count`.
+    fn slice_call_args_after_fixed<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        args: &[CallArg],
+        fixed_count: usize,
+    ) -> Option<Vec<CallArg>> {
+        let mut out = Vec::with_capacity(args.len());
+        for arg in args {
+            if out.len() >= fixed_count {
+                out.push(arg.dupe());
+                continue;
+            }
+            match arg.deref() {
+                CallArgInner::Arg(_) => out.push(arg.dupe()),
+                CallArgInner::SpreadArg(spread) => {
+                    let resolved = self.resolve(cx, &spread.0);
+                    let TypeInner::DefT(_, d) = resolved.deref() else {
+                        return None;
+                    };
+                    let DefTInner::ArrT(a) = d.deref() else {
+                        return None;
+                    };
+                    let elems = match a.deref() {
+                        ArrType::TupleAT(tup) if !tup.inexact && tup.rest.is_none() => {
+                            &tup.elements
+                        }
+                        ArrType::ArrayAT(arr)
+                            if let Some(view) = &arr.tuple_view
+                                && !view.inexact
+                                && view.rest.is_none() =>
+                        {
+                            &view.elements
+                        }
+                        _ => return None,
+                    };
+                    for elem in elems.iter() {
+                        out.push(CallArg::arg(type_util::slot_value_t(
+                            &elem.t,
+                            elem.optional,
+                        )));
+                    }
+                }
+            }
+        }
+        Some(out.into_iter().skip(fixed_count).collect())
+    }
+
     /// Mirrors `subtyping_kit::expand_variadics_for_concrete_target` recursively for non-marker
     /// variadics.
     fn expand_variadics_for_concrete_target<'cx>(
@@ -5290,6 +5393,78 @@ impl<'e> Walker<'e> {
         }
         collapse_generic_tuple_rests(&mut expanded);
         Ok(expanded)
+    }
+
+    /// Converts call arguments for a generalized tuple rest parameter into generalized tuple
+    /// elements, keeping spreads structural rather than flattening them into an array.
+    fn call_args_as_generic_tuple<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        args: &[CallArg],
+    ) -> Result<Option<Vec<(GenericTupleElement, Type)>>, FlowJsException> {
+        use GenericTupleElement as G;
+        let mut items = Vec::new();
+        for arg in args {
+            match arg.deref() {
+                CallArgInner::Arg(t) => {
+                    items.push((
+                        G::Element {
+                            name: None,
+                            optional: false,
+                            polarity: Polarity::Neutral,
+                        },
+                        t.dupe(),
+                    ));
+                }
+                CallArgInner::SpreadArg(spread) => {
+                    let resolved = self.resolve(cx, &spread.0);
+                    if let Some((elems, _, _)) = generic_tuple_elements(&resolved) {
+                        for (item, elem_t) in elems {
+                            let item = match item {
+                                G::Element { name, optional, .. } => G::Element {
+                                    name,
+                                    optional,
+                                    polarity: Polarity::Neutral,
+                                },
+                                G::Rest { .. } => G::Rest {
+                                    polarity: Polarity::Neutral,
+                                },
+                                G::Variadic { .. } => G::Variadic {
+                                    polarity: Polarity::Neutral,
+                                },
+                            };
+                            items.push((item, elem_t));
+                        }
+                    } else if let Some((elems, _, _)) = arr_tuple_elements(&resolved) {
+                        items.extend(elems);
+                    } else if let Some(elem_t) = self.array_elem(cx, &resolved) {
+                        items.push((
+                            G::Rest {
+                                polarity: Polarity::Neutral,
+                            },
+                            elem_t,
+                        ));
+                    } else if matches!(resolved.deref(), TypeInner::GenericT(_)) {
+                        items.push((
+                            G::Variadic {
+                                polarity: Polarity::Neutral,
+                            },
+                            resolved,
+                        ));
+                    } else if let Some(elem_t) = self.iterable_elem(cx, &resolved)? {
+                        items.push((
+                            G::Rest {
+                                polarity: Polarity::Neutral,
+                            },
+                            elem_t,
+                        ));
+                    } else {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        Ok(Some(items))
     }
 
     /// Two tuple elements, as subtyping compares them (`tuple_element_compat`): the lower slot's

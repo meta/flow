@@ -1153,37 +1153,37 @@ References:
                              ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:374:25
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:377:25
 
 Cannot assign `x` to `bad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   non_last_rest.ts:374:25
-   374|     const bad: string = x; // ERROR
+   non_last_rest.ts:377:25
+   377|     const bad: string = x; // ERROR
                                 ^
 
 References:
-   non_last_rest.ts:372:31
-   372|   const gp1: number = genPipe(1, 2, (x) => {
+   non_last_rest.ts:375:31
+   375|   const gp1: number = genPipe(1, 2, (x) => {
                                       ^ [1]
-   non_last_rest.ts:374:16
-   374|     const bad: string = x; // ERROR
+   non_last_rest.ts:377:16
+   377|     const bad: string = x; // ERROR
                        ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:374:25
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:377:25
 
 Cannot assign `x` to `bad` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   non_last_rest.ts:374:25
-   374|     const bad: string = x; // ERROR
+   non_last_rest.ts:377:25
+   377|     const bad: string = x; // ERROR
                                 ^
 
 References:
-   non_last_rest.ts:372:34
-   372|   const gp1: number = genPipe(1, 2, (x) => {
+   non_last_rest.ts:375:34
+   375|   const gp1: number = genPipe(1, 2, (x) => {
                                          ^ [1]
-   non_last_rest.ts:374:16
-   374|     const bad: string = x; // ERROR
+   non_last_rest.ts:377:16
+   377|     const bad: string = x; // ERROR
                        ^^^^^^ [2]
 
 

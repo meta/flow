@@ -365,13 +365,24 @@ declare const roInit: RoInit<RoMid>;
   };
 }
 
-// Generic inference for generalized tuple rest params (non-spread calls)
+// Generic inference for generalized tuple rest params (including spread calls and constructors)
 declare function genPipe<T>(...args: [...T[], (x: T) => void]): T;
+declare function genPipe2<T, R>(...args: [...T[], (x: T) => R]): R;
+declare function genMiddle<A, B, C>(...args: [A, ...B[], C]): [A, B, C];
 declare function roPipe<T>(...args: readonly [...T[], (x: T) => void]): T;
+declare class GenC<T> { constructor(...args: [...T[], (x: T) => void]); }
 {
   const gp1: number = genPipe(1, 2, (x) => {
     const n: number = x; // OK
     const bad: string = x; // ERROR
   });
+  const gp2 = genPipe('a', ...strArr, (x) => {
+    const s: string = x; // OK
+  });
+  const gp2Ok: string = gp2; // OK
+  const gp3: string = genPipe2(1, ...[2, 3], (x) => x.toFixed()); // OK
+  const gmOk: [boolean, string, number] = genMiddle(true, ...strArr, 1); // OK
   const roP1: string = roPipe('a', 'b', (x) => { const s: string = x; }); // OK
+  const roP2: string = roPipe('a', ...strArr, (x) => { const s: string = x; }); // OK
+  new GenC('a', ...strArr, (x) => { const s: string = x; }); // OK
 }
