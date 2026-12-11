@@ -977,7 +977,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         UseTInner::CallElemT(..)
         | UseTInner::GetProtoT(_, _)
         | UseTInner::MixinT(_, _)
-        | UseTInner::ConvertEmptyPropsToMixedT(_, _)
         | UseTInner::DeepReadOnlyT(_, _, _)
         | UseTInner::HooklikeT(_, _)
         | UseTInner::FilterOptionalT(_, _, _)

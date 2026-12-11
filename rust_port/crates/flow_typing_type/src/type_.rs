@@ -3823,7 +3823,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
     OptionalIndexedAccessT(Box<OptionalIndexedAccessTData>),
-    ConvertEmptyPropsToMixedT(ALoc, type_collector::TypeCollector),
     ExitRendersT {
         renders_reason: Reason,
         u: Box<UseT<CX>>,
@@ -3941,9 +3940,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::HooklikeT(a, b) => UseTInner::HooklikeT(a.clone(), b.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::OptionalIndexedAccessT(a) => UseTInner::OptionalIndexedAccessT(a.clone()),
-            UseTInner::ConvertEmptyPropsToMixedT(a, b) => {
-                UseTInner::ConvertEmptyPropsToMixedT(a.clone(), b.clone())
-            }
             UseTInner::ExitRendersT { renders_reason, u } => UseTInner::ExitRendersT {
                 renders_reason: renders_reason.clone(),
                 u: u.clone(),
@@ -4083,10 +4079,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
                 a1 == a2
             }
-            (
-                UseTInner::ConvertEmptyPropsToMixedT(a1, b1),
-                UseTInner::ConvertEmptyPropsToMixedT(a2, b2),
-            ) => a1 == a2 && b1 == b2,
             (
                 UseTInner::ExitRendersT {
                     renders_reason: a1,
@@ -4264,10 +4256,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::OptionalIndexedAccessT(a) => a.hash(state),
-            UseTInner::ConvertEmptyPropsToMixedT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::ExitRendersT { renders_reason, u } => {
                 renders_reason.hash(state);
                 u.hash(state);
@@ -4337,7 +4325,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::HooklikeT(..) => 55,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::OptionalIndexedAccessT(..) => 57,
-                UseTInner::ConvertEmptyPropsToMixedT(..) => 59,
                 UseTInner::ExitRendersT { .. } => 60,
                 UseTInner::EvalTypeDestructorT(..) => 61,
                 UseTInner::GetKeysDictKeyT { .. } => 62,
@@ -4507,10 +4494,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
                 a1.cmp(a2)
             }
-            (
-                UseTInner::ConvertEmptyPropsToMixedT(a1, b1),
-                UseTInner::ConvertEmptyPropsToMixedT(a2, b2),
-            ) => a1.cmp(a2).then_with(|| b1.cmp(b2)),
             (
                 UseTInner::ExitRendersT {
                     renders_reason: a1,
@@ -4684,11 +4667,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::OptionalIndexedAccessT(a) => {
                 f.debug_tuple("OptionalIndexedAccessT").field(a).finish()
             }
-            UseTInner::ConvertEmptyPropsToMixedT(a, b) => f
-                .debug_tuple("ConvertEmptyPropsToMixedT")
-                .field(a)
-                .field(b)
-                .finish(),
             UseTInner::ExitRendersT { renders_reason, u } => f
                 .debug_struct("ExitRendersT")
                 .field("renders_reason", renders_reason)
@@ -13692,7 +13670,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::HooklikeT(..) => "HooklikeT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
         UseTInner::OptionalIndexedAccessT(..) => "OptionalIndexedAccessT".to_string(),
-        UseTInner::ConvertEmptyPropsToMixedT(..) => "ConvertEmptyPropsToMixedT".to_string(),
         UseTInner::ExitRendersT { .. } => "ExitRendersT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),
     }

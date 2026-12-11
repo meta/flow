@@ -81,8 +81,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::ToStringT { .. }
         | UseTInner::GetKeysDictKeyT { .. }
         | UseTInner::ValueToTypeReferenceT(..)
-        | UseTInner::EvalTypeDestructorT(..)
-        | UseTInner::ConvertEmptyPropsToMixedT(..) => false,
+        | UseTInner::EvalTypeDestructorT(..) => false,
     }
 }
 

@@ -497,7 +497,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         UseTInner::ReposUseT(..) => false,
         UseTInner::SealGenericT(..) => false,
         UseTInner::ResolveUnionT(..) => false,
-        UseTInner::ConvertEmptyPropsToMixedT(..) => false,
         UseTInner::HooklikeT(..) => false,
         UseTInner::SpecializeT(..) => false,
         UseTInner::ValueToTypeReferenceT(..) => false,

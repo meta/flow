@@ -1321,12 +1321,6 @@ fn __flow_impl<'cx>(
                 helpers::reposition_for_flow(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
             rec_flow(cx, env, trace, (&repos_t, u))?;
         }
-        (DefT(reason, deref!(EmptyT)), ConvertEmptyPropsToMixedT(_, collector)) => {
-            collector.add(mixed_t::make(reason.dupe()));
-        }
-        (_, ConvertEmptyPropsToMixedT(_, collector)) => {
-            collector.add(l.dupe());
-        }
         // ***************
         // * annotations *
         // ***************

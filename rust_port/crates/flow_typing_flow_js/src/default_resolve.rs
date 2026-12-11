@@ -356,10 +356,6 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ConvertEmptyPropsToMixedT(_, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ExitRendersT {
             renders_reason: _,
             u,
