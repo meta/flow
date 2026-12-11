@@ -3908,12 +3908,16 @@ fn __flow_impl<'cx>(
             for t in rep.members_iter() {
                 let u_inner = match use_op.deref() {
                     VirtualUseOpInner::Op(VirtualRootUseOp::ClassImplementsCheck(
-                        deref!(ClassImplementsCheckData { def, .. }),
+                        deref!(ClassImplementsCheckData {
+                            def,
+                            implements_loc,
+                            ..
+                        }),
                     )) => {
                         let new_use_op = VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(
                             Box::new(ClassImplementsCheckData {
                                 def: def.dupe(),
-                                implements_loc: type_util::ref_loc_of_t(t).dupe(),
+                                implements_loc: implements_loc.dupe(),
                                 implements: TypeOrTypeDescT::Type(t.dupe()),
                             }),
                         ));
@@ -9471,11 +9475,25 @@ fn __flow_impl<'cx>(
                 (props_tmap.dupe(), proto_props, *call_t, None, &[]),
             )?;
         }
-        (_, ImplementsT(_, _)) => {
+        (_, ImplementsT(use_op, _)) => {
+            let mut cur = use_op;
+            let implements_loc = loop {
+                match root_of_use_op(cur) {
+                    VirtualRootUseOp::Speculation(inner) => cur = inner,
+                    VirtualRootUseOp::ClassImplementsCheck(data) => {
+                        break Some(data.implements_loc.dupe());
+                    }
+                    _ => break None,
+                }
+            };
+            let type_ref = match implements_loc {
+                Some(loc) => flow_js_utils::type_reference_at_loc_for_error(l, loc),
+                None => flow_js_utils::type_reference_for_error(l),
+            };
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
-                ErrorMessage::EUnsupportedImplements(flow_js_utils::type_reference_for_error(l)),
+                ErrorMessage::EUnsupportedImplements(type_ref),
             )?;
         }
 

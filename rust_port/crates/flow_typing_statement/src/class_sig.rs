@@ -1612,7 +1612,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                                 .dupe()
                                 .unwrap_or_else(|| FlowSmolStr::new_inline("<<anonymous class>>")),
                         },
-                        implements_loc: type_util::ref_loc_of_t(&i).dupe(),
+                        implements_loc: annot_loc.dupe(),
                         implements: TypeOrTypeDescT::Type(i.dupe()),
                     },
                 )));
