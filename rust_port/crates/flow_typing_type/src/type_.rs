@@ -2096,6 +2096,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     ArraySpread(Box<L>),
     GeneratorReturn(Box<L>),
     OpaqueTypeBound(Box<(L, L)>),
+    TypeParamDefault(Box<(L, L)>),
     UnknownUse,
 }
 
@@ -13460,6 +13461,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::ArraySpread(..) => "ArraySpread",
         VirtualRootUseOp::GeneratorReturn(..) => "GeneratorReturn",
         VirtualRootUseOp::OpaqueTypeBound(..) => "OpaqueTypeBound",
+        VirtualRootUseOp::TypeParamDefault(..) => "TypeParamDefault",
         VirtualRootUseOp::UnknownUse => "UnknownUse",
     }
 }

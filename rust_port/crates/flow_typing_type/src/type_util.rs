@@ -1368,6 +1368,9 @@ where
                 OpaqueTypeBound(Box::new((f(lower_loc), f(upper_loc))))
             }
             ArraySpread(deref!(loc)) => ArraySpread(Box::new(f(loc))),
+            TypeParamDefault(deref!((default_loc, bound_loc))) => {
+                TypeParamDefault(Box::new((f(default_loc), f(bound_loc))))
+            }
             GeneratorReturn(deref!(loc)) => GeneratorReturn(Box::new(f(loc))),
             SetProperty(
                 deref!(SetPropertyData {

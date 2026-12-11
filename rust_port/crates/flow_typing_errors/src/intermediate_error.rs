@@ -1697,6 +1697,27 @@ where
                                 )
                             }
 
+                            VirtualRootUseOp::TypeParamDefault(
+                                deref!((default_loc, bound_loc)),
+                            ) => {
+                                let default_loc = loc_of_aloc(default_loc);
+                                let bound_loc = loc_of_aloc(bound_loc);
+                                let final_loc =
+                                    if default_loc.contains(&loc) || bound_loc.contains(&loc) {
+                                        loc
+                                    } else {
+                                        default_loc
+                                    };
+                                let (all_frames, explanations) = frames;
+                                (
+                                    None,
+                                    custom_error_message,
+                                    final_loc,
+                                    all_frames,
+                                    explanations,
+                                )
+                            }
+
                             VirtualRootUseOp::Speculation(_) if speculation => {
                                 let (all_frames, explanations) = frames;
                                 (None, custom_error_message, loc, all_frames, explanations)

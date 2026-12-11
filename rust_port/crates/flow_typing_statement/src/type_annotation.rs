@@ -6956,9 +6956,19 @@ fn mk_type_param_inner<'a>(
         None => (None, None),
         Some(default_annot) => {
             let annot_ast = convert_inner(cx, env, default_annot)?;
-            let (_, t) = annot_ast.loc();
+            let (default_loc, t) = annot_ast.loc();
             let t = t.dupe();
-            cx.add_post_inference_subtyping_check(t.dupe(), type_::unknown_use(), bound_t.dupe());
+            let bound_loc = match &bound_ast {
+                ast::types::AnnotationOrHint::Available(bound_annot) => {
+                    bound_annot.annotation.loc().0.dupe()
+                }
+                ast::types::AnnotationOrHint::Missing(_) => default_loc.dupe(),
+            };
+            let use_op = UseOp::op(type_::RootUseOp::TypeParamDefault(Box::new((
+                default_loc.dupe(),
+                bound_loc,
+            ))));
+            cx.add_post_inference_subtyping_check(t.dupe(), use_op, bound_t.dupe());
             (Some(t), Some(annot_ast))
         }
     };

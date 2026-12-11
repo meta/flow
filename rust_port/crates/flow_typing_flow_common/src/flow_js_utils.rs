@@ -2364,6 +2364,9 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::OpaqueTypeBound(deref!((lower_loc, _))) => {
             return Some(mk_reason(None, lower_loc.dupe()));
         }
+        RootUseOp::TypeParamDefault(deref!((default_loc, _))) => {
+            return Some(mk_reason(None, default_loc.dupe()));
+        }
         RootUseOp::UnknownUse => None,
     };
     reason.duped()
