@@ -845,19 +845,19 @@ References:
                                                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:330:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:331:1
 
 Cannot call `streamPipeline` because `[PipelineSource<string>, PipelineDestination<string, void>]` [1] is incompatible
 with `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, callback...` [2].
 [incompatible-type]
 
-   non_last_rest.ts:330:1
-   330| streamPipeline(pSrc, pDest); // ERROR
+   non_last_rest.ts:331:1
+   331| streamPipeline(pSrc, pDest); // ERROR
         ^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:330:1
-   330| streamPipeline(pSrc, pDest); // ERROR
+   non_last_rest.ts:331:1
+   331| streamPipeline(pSrc, pDest); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:262:15
                       v
@@ -868,20 +868,20 @@ References:
           ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:331:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:332:1
 
 Cannot call `streamPipeline` because `[PipelineSource<string>, (err: ErrnoException | null) => void]` [1] is
 incompatible with
 `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, callback...` [2].
 [incompatible-type]
 
-   non_last_rest.ts:331:1
-   331| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
+   non_last_rest.ts:332:1
+   332| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
         ^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:331:1
-   331| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
+   non_last_rest.ts:332:1
+   332| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:262:15
                       v
@@ -892,13 +892,13 @@ References:
           ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:332:34
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:333:34
 
 Cannot call `streamPipeline` because in index `3`: `"not-a-cb"` [1] is incompatible with
 `(err: ErrnoException | null) => void` [2]. [incompatible-type]
 
-   non_last_rest.ts:332:34
-   332| streamPipeline(pSrc, pTf, pDest, 'not-a-cb'); // ERROR
+   non_last_rest.ts:333:34
+   333| streamPipeline(pSrc, pTf, pDest, 'not-a-cb'); // ERROR
                                          ^^^^^^^^^^ [1]
 
 References:
@@ -907,20 +907,20 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:333:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:334:1
 
 Cannot call `pipeTo` because: [incompatible-type]
  - Either `Readonly<[]>` [1] is incompatible with `[...Array<Transform>, writer: PartialWriter]` [2].
  - Or `Readonly<[]>` [1] is incompatible with
    `[...Array<Transform>, writer: PartialWriter, options: PipeToOptions]` [3].
 
-   non_last_rest.ts:333:1
-   333| pipeTo(); // ERROR
+   non_last_rest.ts:334:1
+   334| pipeTo(); // ERROR
         ^^^^^^
 
 References:
-   non_last_rest.ts:333:1
-   333| pipeTo(); // ERROR
+   non_last_rest.ts:334:1
+   334| pipeTo(); // ERROR
         ^^^^^^^^ [1]
    non_last_rest.ts:267:34
    267| declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter]): Promise<void>;
@@ -930,7 +930,7 @@ References:
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:334:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:335:1
 
 Cannot call `pipeTo` because: [incompatible-type]
  - Either in property `0.kind`: `"transform"` [1] is incompatible with `"writer"` [2].
@@ -939,8 +939,8 @@ Cannot call `pipeTo` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   non_last_rest.ts:334:1
-   334| pipeTo(tf); // ERROR
+   non_last_rest.ts:335:1
+   335| pipeTo(tf); // ERROR
         ^^^^^^
 
 References:
@@ -950,15 +950,15 @@ References:
    non_last_rest.ts:107:42
    107| interface PartialWriter { readonly kind: 'writer'; }
                                                  ^^^^^^^^ [2]
-   non_last_rest.ts:334:1
-   334| pipeTo(tf); // ERROR
+   non_last_rest.ts:335:1
+   335| pipeTo(tf); // ERROR
         ^^^^^^^^^^ [3]
    non_last_rest.ts:268:34
    268| declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter, options: PipeToOptions]): Promise<void>;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:335:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:336:1
 
 Cannot call `promisePipeline` because: [incompatible-type]
  - Either `[Array<PipelineSource<string>>]` [1] is incompatible with
@@ -969,13 +969,13 @@ Cannot call `promisePipeline` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   non_last_rest.ts:335:1
-   335| promisePipeline([pSrc]); // ERROR
+   non_last_rest.ts:336:1
+   336| promisePipeline([pSrc]); // ERROR
         ^^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:335:1
-   335| promisePipeline([pSrc]); // ERROR
+   non_last_rest.ts:336:1
+   336| promisePipeline([pSrc]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:276:15
    276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
@@ -985,7 +985,7 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:336:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:337:1
 
 Cannot call `promisePipeline` because: [incompatible-type]
  - Either in index `1`: property `dest` is missing in `PipelineTransform<string, string>` [1] but exists in
@@ -996,8 +996,8 @@ Cannot call `promisePipeline` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   non_last_rest.ts:336:1
-   336| promisePipeline([pSrc, pTf]); // ERROR
+   non_last_rest.ts:337:1
+   337| promisePipeline([pSrc, pTf]); // ERROR
         ^^^^^^^^^^^^^^^
 
 References:
@@ -1007,15 +1007,15 @@ References:
    non_last_rest.ts:272:77
    272|   streams: readonly [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   non_last_rest.ts:336:1
-   336| promisePipeline([pSrc, pTf]); // ERROR
+   non_last_rest.ts:337:1
+   337| promisePipeline([pSrc, pTf]); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    non_last_rest.ts:276:15
    276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:337:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:338:1
 
 Cannot call `promisePipeline` because: [incompatible-type]
  - Either `[PipelineSource<string>]` [1] is incompatible with
@@ -1026,13 +1026,13 @@ Cannot call `promisePipeline` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   non_last_rest.ts:337:1
-   337| promisePipeline(pSrc); // ERROR
+   non_last_rest.ts:338:1
+   338| promisePipeline(pSrc); // ERROR
         ^^^^^^^^^^^^^^^
 
 References:
-   non_last_rest.ts:337:1
-   337| promisePipeline(pSrc); // ERROR
+   non_last_rest.ts:338:1
+   338| promisePipeline(pSrc); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^ [1]
    non_last_rest.ts:276:15
    276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
@@ -1042,7 +1042,7 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------- non_last_rest.ts:338:1
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:339:1
 
 Cannot call `promisePipeline` because: [incompatible-type]
  - Either in index `1`: property `dest` is missing in `PipelineTransform<string, string>` [1] but exists in
@@ -1053,8 +1053,8 @@ Cannot call `promisePipeline` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   non_last_rest.ts:338:1
-   338| promisePipeline(pSrc, pTf); // ERROR
+   non_last_rest.ts:339:1
+   339| promisePipeline(pSrc, pTf); // ERROR
         ^^^^^^^^^^^^^^^
 
 References:
@@ -1064,35 +1064,35 @@ References:
    non_last_rest.ts:276:71
    276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   non_last_rest.ts:338:1
-   338| promisePipeline(pSrc, pTf); // ERROR
+   non_last_rest.ts:339:1
+   339| promisePipeline(pSrc, pTf); // ERROR
         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    non_last_rest.ts:279:15
    279|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>, options: PipelineOptions]
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:352:30
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:353:30
 
 Cannot assign `'a'` to `lastBad` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   non_last_rest.ts:352:30
-   352|   const lastBad: Last<Mid> = 'a'; // ERROR
+   non_last_rest.ts:353:30
+   353|   const lastBad: Last<Mid> = 'a'; // ERROR
                                      ^^^ [1]
 
 References:
-   non_last_rest.ts:352:18
-   352|   const lastBad: Last<Mid> = 'a'; // ERROR
+   non_last_rest.ts:353:18
+   353|   const lastBad: Last<Mid> = 'a'; // ERROR
                          ^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:354:37
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:355:37
 
 Cannot assign array literal to `initBad` because in index `1`: `1` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   non_last_rest.ts:354:37
-   354|   const initBad: Init<Mid> = [true, 1]; // ERROR
+   non_last_rest.ts:355:37
+   355|   const initBad: Init<Mid> = [true, 1]; // ERROR
                                             ^ [1]
 
 References:
@@ -1101,56 +1101,90 @@ References:
                                 ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:357:26
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:358:26
 
 Cannot assign `m4[0]` to `m4Bad` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
-   non_last_rest.ts:357:26
-   357|   const m4Bad: boolean = m4[0]; // ERROR
+   non_last_rest.ts:358:26
+   358|   const m4Bad: boolean = m4[0]; // ERROR
                                  ^^^^^
 
 References:
-   non_last_rest.ts:346:26
-   346| type Mid4 = [boolean, ...string[], number, symbol];
+   non_last_rest.ts:347:26
+   347| type Mid4 = [boolean, ...string[], number, symbol];
                                  ^^^^^^ [1]
-   non_last_rest.ts:357:16
-   357|   const m4Bad: boolean = m4[0]; // ERROR
+   non_last_rest.ts:358:16
+   358|   const m4Bad: boolean = m4[0]; // ERROR
                        ^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:357:26
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:358:26
 
 Cannot assign `m4[0]` to `m4Bad` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
 
-   non_last_rest.ts:357:26
-   357|   const m4Bad: boolean = m4[0]; // ERROR
+   non_last_rest.ts:358:26
+   358|   const m4Bad: boolean = m4[0]; // ERROR
                                  ^^^^^
 
 References:
-   non_last_rest.ts:346:36
-   346| type Mid4 = [boolean, ...string[], number, symbol];
+   non_last_rest.ts:347:36
+   347| type Mid4 = [boolean, ...string[], number, symbol];
                                            ^^^^^^ [1]
-   non_last_rest.ts:357:16
-   357|   const m4Bad: boolean = m4[0]; // ERROR
+   non_last_rest.ts:358:16
+   358|   const m4Bad: boolean = m4[0]; // ERROR
                        ^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ non_last_rest.ts:359:42
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:360:42
 
 Cannot assign `tMid` to `tMidBad` because in index `0`: `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   non_last_rest.ts:359:42
-   359|   const tMidBad: [...number[], number] = tMid; // ERROR
+   non_last_rest.ts:360:42
+   360|   const tMidBad: [...number[], number] = tMid; // ERROR
                                                  ^^^^
 
 References:
    non_last_rest.ts:11:25
     11| type Mid = [boolean, ...string[], number];
                                 ^^^^^^ [1]
-   non_last_rest.ts:359:22
-   359|   const tMidBad: [...number[], number] = tMid; // ERROR
+   non_last_rest.ts:360:22
+   360|   const tMidBad: [...number[], number] = tMid; // ERROR
                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:374:25
+
+Cannot assign `x` to `bad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   non_last_rest.ts:374:25
+   374|     const bad: string = x; // ERROR
+                                ^
+
+References:
+   non_last_rest.ts:372:31
+   372|   const gp1: number = genPipe(1, 2, (x) => {
+                                      ^ [1]
+   non_last_rest.ts:374:16
+   374|     const bad: string = x; // ERROR
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:374:25
+
+Cannot assign `x` to `bad` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   non_last_rest.ts:374:25
+   374|     const bad: string = x; // ERROR
+                                ^
+
+References:
+   non_last_rest.ts:372:34
+   372|   const gp1: number = genPipe(1, 2, (x) => {
+                                         ^ [1]
+   non_last_rest.ts:374:16
+   374|     const bad: string = x; // ERROR
+                       ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
@@ -1322,4 +1356,4 @@ References:
 
 
 
-Found 75 errors
+Found 77 errors

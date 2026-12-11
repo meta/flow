@@ -292,6 +292,7 @@ declare const pDest: PipelineDestination<string, void>;
 
 streamPipeline(pSrc, pDest, (err) => { const e: ErrnoException | null = err; });
 streamPipeline(pSrc, pTf, pTf, pDest, (err) => { const e: ErrnoException | null = err; });
+streamPipeline(pSrc, ...pTfs, pDest, (err) => { const e: ErrnoException | null = err; });
 pipeTo(writer);
 pipeTo(tf, tf, writer);
 pipeTo(tf, writer, { preventClose: true });
@@ -362,4 +363,15 @@ declare const roInit: RoInit<RoMid>;
   const fRest: (...args: [boolean, ...number[], string]) => void = (a, ...rest) => {
     const ok: [...number[], string] = rest; // OK
   };
+}
+
+// Generic inference for generalized tuple rest params (non-spread calls)
+declare function genPipe<T>(...args: [...T[], (x: T) => void]): T;
+declare function roPipe<T>(...args: readonly [...T[], (x: T) => void]): T;
+{
+  const gp1: number = genPipe(1, 2, (x) => {
+    const n: number = x; // OK
+    const bad: string = x; // ERROR
+  });
+  const roP1: string = roPipe('a', 'b', (x) => { const s: string = x; }); // OK
 }

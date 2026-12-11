@@ -87,6 +87,8 @@ use super::*;
 use crate::check_polarity;
 use crate::flow_js::multi_arg_helpers::is_generic_tuple_type;
 use crate::flow_js::multi_arg_helpers::pack_spread_tuple_from_items;
+use crate::subtyping_kit::arr_tuple_elements;
+use crate::subtyping_kit::collapse_generic_tuple_rests;
 use crate::subtyping_kit::generic_tuple_elements;
 
 const MAX_DEPTH: u32 = 32;
@@ -2222,6 +2224,67 @@ impl<'e> Walker<'e> {
                     Some(u) => self.walk(cx, &l, &u),
                     None => self.give_up(cx, "type application", &l, &u),
                 }
+            }
+            // A generalized tuple type against an array type, as in subtyping (`generic_tuple_subtype`).
+            (TypeInner::NominalT { .. }, TypeInner::DefT(_, ud))
+                if let Some((lower, lower_strictness, lower_literal)) = generic_tuple_elements(&l)
+                    && let DefTInner::ArrT(ua) = ud.deref()
+                    && let Some((elem_t, readonly)) = match ua.deref() {
+                        ArrType::ROArrayAT(a) => Some((a.elem_t.dupe(), true)),
+                        ArrType::ArrayAT(a)
+                            if lower_strictness
+                                .join(a.strictness_kind)
+                                .is_typescript_loose() =>
+                        {
+                            Some((a.elem_t.dupe(), false))
+                        }
+                        _ => None,
+                    } =>
+            {
+                if readonly
+                    || lower_literal
+                    || lower
+                        .iter()
+                        .all(|(item, _)| Polarity::compat(item.polarity(), Polarity::Neutral))
+                {
+                    let elems_t = Type::new(TypeInner::DefT(
+                        type_util::reason_of_t(&u).dupe(),
+                        DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
+                            ROArrayATData {
+                                elem_t: elem_t.dupe(),
+                                react_dro: None,
+                                literal: ArrLiteral::NonLiteral,
+                            },
+                        ))))),
+                    ));
+                    for (item, t) in lower {
+                        match item {
+                            GenericTupleElement::Element { optional, .. } => {
+                                self.walk_slot(cx, (&t, optional), (&elem_t, false))?;
+                            }
+                            GenericTupleElement::Rest { .. } => {
+                                self.walk(cx, &t, &elem_t)?;
+                            }
+                            GenericTupleElement::Variadic { .. } => {
+                                self.walk(cx, &t, &elems_t)?;
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            }
+            // A tuple or array literal against a generalized tuple type, element by element,
+            // counted from the end after its rest element, as in `generic_tuple_subtype`.
+            (_, TypeInner::NominalT { .. })
+                if let Some((upper, upper_strictness, _)) = generic_tuple_elements(&u)
+                    && let Some((lower, lower_strictness, lower_literal)) =
+                        generic_tuple_elements(&l)
+                            .map(|(elems, s, lit)| (elems, Some(s), lit))
+                            .or_else(|| arr_tuple_elements(&l)) =>
+            {
+                let strictness =
+                    lower_strictness.map_or(upper_strictness, |s| s.join(upper_strictness));
+                self.walk_generic_tuple_items(cx, &lower, lower_literal, &upper, strictness)
             }
             (
                 TypeInner::NominalT {
@@ -4872,7 +4935,35 @@ impl<'e> Walker<'e> {
                 for (l, u) in pairs {
                     self.walk_tuple_element(cx, &l, &u, literal, strictness)?;
                 }
-                self.lacks_elements(cx, lt.elements.len(), &ut.elements);
+                if let Some(lrest) = &lt.rest {
+                    let lrest = lrest.clone();
+                    let extra_u: Vec<TupleElement> = ut
+                        .elements
+                        .iter()
+                        .skip(lt.elements.len())
+                        .cloned()
+                        .collect();
+                    for u in extra_u {
+                        self.walk_tuple_element(cx, &lrest, &u, literal, strictness)?;
+                    }
+                } else {
+                    self.lacks_elements(cx, lt.elements.len(), &ut.elements);
+                }
+                if let Some(urest) = &ut.rest {
+                    let urest = urest.clone();
+                    let extra_l: Vec<TupleElement> = lt
+                        .elements
+                        .iter()
+                        .skip(ut.elements.len())
+                        .cloned()
+                        .collect();
+                    for l in extra_l {
+                        self.walk_tuple_element(cx, &l, &urest, literal, strictness)?;
+                    }
+                }
+                if let (Some(lrest), Some(urest)) = (&lt.rest, &ut.rest) {
+                    self.walk_tuple_element(cx, lrest, urest, literal, strictness)?;
+                }
                 Ok(())
             }
             (_, ArrType::ROArrayAT(u)) => {
@@ -4916,13 +5007,289 @@ impl<'e> Walker<'e> {
                     for (l, u) in pairs {
                         self.walk_tuple_element(cx, &l, &u, literal, strictness)?;
                     }
-                    self.lacks_elements(cx, view.elements.len(), &u.elements);
+                    if let Some(lrest) = &view.rest {
+                        let lrest = lrest.clone();
+                        let extra_u: Vec<TupleElement> = u
+                            .elements
+                            .iter()
+                            .skip(view.elements.len())
+                            .cloned()
+                            .collect();
+                        for u in extra_u {
+                            self.walk_tuple_element(cx, &lrest, &u, literal, strictness)?;
+                        }
+                    } else {
+                        self.lacks_elements(cx, view.elements.len(), &u.elements);
+                    }
+                    if let Some(urest) = &u.rest {
+                        let urest = urest.clone();
+                        let extra_l: Vec<TupleElement> = view
+                            .elements
+                            .iter()
+                            .skip(u.elements.len())
+                            .cloned()
+                            .collect();
+                        for l in extra_l {
+                            self.walk_tuple_element(cx, &l, &urest, literal, strictness)?;
+                        }
+                    }
+                    if let (Some(lrest), Some(urest)) = (&view.rest, &u.rest) {
+                        self.walk_tuple_element(cx, lrest, urest, literal, strictness)?;
+                    }
+                    Ok(())
+                }
+                None if self.collect_all_bounds => {
+                    let elem_t = l.elem_t.dupe();
+                    for ue in u.elements.iter() {
+                        self.walk_slot(cx, (&elem_t, false), (&ue.t, ue.optional))?;
+                    }
+                    if let Some(urest) = &u.rest {
+                        self.walk(cx, &elem_t, &urest.t)?;
+                    }
                     Ok(())
                 }
                 None => Ok(()),
             },
+            (ArrType::ROArrayAT(l), ArrType::TupleAT(u)) if self.collect_all_bounds => {
+                let elem_t = l.elem_t.dupe();
+                for ue in u.elements.iter() {
+                    self.walk_slot(cx, (&elem_t, false), (&ue.t, ue.optional))?;
+                }
+                if let Some(urest) = &u.rest {
+                    self.walk(cx, &elem_t, &urest.t)?;
+                }
+                Ok(())
+            }
             _ => Ok(()),
         }
+    }
+
+    /// Walks two generalized tuple item lists element by element, mirroring
+    /// `subtyping_kit::generic_tuple_subtype`.
+    fn walk_generic_tuple_items<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        lower: &[(GenericTupleElement, Type)],
+        lower_literal: bool,
+        upper: &[(GenericTupleElement, Type)],
+        strictness: TypeStrictnessKind,
+    ) -> Result<(), FlowJsException> {
+        use GenericTupleElement as G;
+        let is_rest = |item: &G| matches!(item, G::Rest { .. });
+        let is_required = |item: &G| {
+            matches!(
+                item,
+                G::Element {
+                    optional: false,
+                    ..
+                }
+            )
+        };
+        let slot = |item: &G| match item {
+            G::Element {
+                polarity, optional, ..
+            } => Some((*polarity, *optional)),
+            G::Rest { polarity } => Some((*polarity, false)),
+            G::Variadic { .. } => None,
+        };
+        let expanded_lower;
+        let lower = if lower.iter().any(|(item, _)| slot(item).is_none())
+            && !upper.iter().any(|(item, _)| slot(item).is_none())
+        {
+            expanded_lower = self.expand_variadics_for_concrete_target(cx, lower)?;
+            expanded_lower.as_slice()
+        } else {
+            lower
+        };
+        let lower_rest = lower.iter().any(|(item, _)| is_rest(item));
+        let upper_variable = upper
+            .iter()
+            .any(|(item, _)| slot(item).is_none() || is_rest(item));
+        let upper_min_length = upper
+            .iter()
+            .filter(|(item, _)| slot(item).is_none() || is_required(item))
+            .count();
+        if !((lower_rest || lower.len() >= upper_min_length)
+            && (upper_variable || (!lower_rest && lower.len() <= upper.len())))
+        {
+            return Ok(());
+        }
+        let num_start = upper
+            .iter()
+            .position(|(item, _)| is_rest(item))
+            .unwrap_or(upper.len());
+        let num_end = upper.len()
+            - upper
+                .iter()
+                .rposition(|(item, _)| is_rest(item))
+                .map_or(0, |i| i + 1);
+        for (n, (lower_item, t1)) in lower.iter().enumerate() {
+            let position = if upper_variable && n >= num_start {
+                (upper.len() - 1).checked_sub((lower.len() - 1 - n).min(num_end))
+            } else {
+                Some(n)
+            };
+            let Some((upper_item, t2)) = position.and_then(|i| upper.get(i)) else {
+                return Ok(());
+            };
+            match (slot(lower_item), slot(upper_item)) {
+                _ if is_required(upper_item) && !is_required(lower_item) => return Ok(()),
+                (Some((_, opt1)), Some((p2, opt2))) => {
+                    let uopt = opt2 && opt1;
+                    match (lower_literal, p2) {
+                        (true, _) | (_, Polarity::Positive) => {
+                            self.walk_slot(cx, (t1, opt1), (t2, uopt))?;
+                        }
+                        (_, Polarity::Neutral) if strictness.is_typescript_loose() => {
+                            self.walk_slot(cx, (t1, opt1), (t2, uopt))?;
+                        }
+                        (_, Polarity::Negative) => {
+                            self.walk_slot(cx, (t2, uopt), (t1, opt1))?;
+                        }
+                        (_, Polarity::Neutral) => {
+                            self.walk_invariant_slots(cx, (t1, opt1), (t2, uopt))?;
+                        }
+                    }
+                }
+                (None, None) => {
+                    self.walk(cx, t1, t2)?;
+                }
+                (None, Some(_)) if is_rest(upper_item) => {
+                    let arr = Type::new(TypeInner::DefT(
+                        type_util::reason_of_t(t2).dupe(),
+                        DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
+                            ArrayATData {
+                                elem_t: t2.dupe(),
+                                tuple_view: None,
+                                react_dro: None,
+                                strictness_kind: strictness,
+                                literal: ArrLiteral::NonLiteral,
+                                fresh: false,
+                            },
+                        ))))),
+                    ));
+                    self.walk(cx, t1, &arr)?;
+                }
+                (None, Some(_)) | (Some(_), None) => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+
+    /// Mirrors `subtyping_kit::expand_variadics_for_concrete_target` recursively for non-marker
+    /// variadics.
+    fn expand_variadics_for_concrete_target<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        lower: &[(GenericTupleElement, Type)],
+    ) -> Result<Vec<(GenericTupleElement, Type)>, FlowJsException> {
+        use GenericTupleElement as G;
+        fn expand_one<'cx>(
+            walker: &Walker<'_>,
+            cx: &mut Context<'cx>,
+            t: &Type,
+            polarity: Polarity,
+            seen: &mut Vec<flow_typing_generics::GenericId>,
+            out: &mut Vec<(G, Type)>,
+        ) {
+            if walker.mentions(cx, t) {
+                out.push((G::Variadic { polarity }, t.dupe()));
+                return;
+            }
+            let resolved = walker.resolve(cx, t);
+            let mut cur = match resolved.deref() {
+                TypeInner::GenericT(deref!(GenericTData { id, bound, .. })) => {
+                    if seen.contains(id) {
+                        out.push((G::Variadic { polarity }, t.dupe()));
+                        return;
+                    }
+                    seen.push(id.clone());
+                    Some((bound.dupe(), true))
+                }
+                TypeInner::NominalT { nominal_type, .. } => {
+                    nominal_type.upper_t.as_ref().map(|b| (b.dupe(), false))
+                }
+                _ => None,
+            };
+            let mut pushed = if matches!(&cur, Some((_, true))) {
+                1
+            } else {
+                0
+            };
+            while let Some((b, _)) = &cur {
+                let b = walker.resolve(cx, b);
+                if let TypeInner::GenericT(deref!(GenericTData { id, bound, .. })) = b.deref() {
+                    if seen.contains(id) {
+                        cur = None;
+                        break;
+                    }
+                    seen.push(id.clone());
+                    pushed += 1;
+                    cur = Some((bound.dupe(), true));
+                } else {
+                    cur = Some((b, false));
+                    break;
+                }
+            }
+            let did_expand = if let Some((bound, _)) = cur {
+                if let Some((inner, _, _)) = generic_tuple_elements(&bound) {
+                    for (inner_item, inner_t) in inner {
+                        match inner_item {
+                            G::Element { name, optional, .. } => out.push((
+                                G::Element {
+                                    name,
+                                    optional,
+                                    polarity,
+                                },
+                                inner_t,
+                            )),
+                            G::Rest { .. } => out.push((G::Rest { polarity }, inner_t)),
+                            G::Variadic { .. } => {
+                                expand_one(walker, cx, &inner_t, polarity, seen, out);
+                            }
+                        }
+                    }
+                    true
+                } else if let Some((inner, _, _)) = arr_tuple_elements(&bound) {
+                    for (inner_item, inner_t) in inner {
+                        let mapped = match inner_item {
+                            G::Element { name, optional, .. } => G::Element {
+                                name,
+                                optional,
+                                polarity,
+                            },
+                            G::Rest { .. } => G::Rest { polarity },
+                            G::Variadic { .. } => G::Variadic { polarity },
+                        };
+                        out.push((mapped, inner_t));
+                    }
+                    true
+                } else if let Some(elem_t) = walker.array_elem(cx, &bound) {
+                    out.push((G::Rest { polarity }, elem_t));
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            seen.truncate(seen.len() - pushed);
+            if !did_expand {
+                out.push((G::Variadic { polarity }, t.dupe()));
+            }
+        }
+        let mut expanded: Vec<(G, Type)> = Vec::with_capacity(lower.len());
+        let mut seen = Vec::new();
+        for (item, t) in lower {
+            match *item {
+                G::Variadic { polarity } => {
+                    expand_one(self, cx, t, polarity, &mut seen, &mut expanded);
+                }
+                _ => expanded.push((item.clone(), t.dupe())),
+            }
+        }
+        collapse_generic_tuple_rests(&mut expanded);
+        Ok(expanded)
     }
 
     /// Two tuple elements, as subtyping compares them (`tuple_element_compat`): the lower slot's
@@ -5864,11 +6231,13 @@ impl<'e> Walker<'e> {
                 }
             }
             TypeInner::ThisInstanceT(d) => Head::Inst(d.instance.inst.class_id.dupe()),
+            TypeInner::NominalT { .. } if is_generic_tuple_type(&t) => Head::Arr,
             TypeInner::EvalT {
                 type_, defer_use_t, ..
             } => match defer_use_t.2.deref() {
                 Destructor::ReadOnlyType => self.head_at(cx, type_, depth + 1),
                 Destructor::SpreadType(..) => Head::Obj,
+                Destructor::SpreadTupleType(..) => Head::Arr,
                 _ => Head::Other,
             },
             _ => Head::Other,
@@ -7031,8 +7400,6 @@ impl<'e> Walker<'e> {
         lower: bool,
     ) -> Result<(), FlowJsException> {
         let other = self.resolve(cx, if lower { u } else { l });
-        // A generalized tuple type gives its leading elements through its upper bound, while a
-        // middle or trailing spread followed by elements can also split its full item list directly.
         let other_upper = match other.deref() {
             TypeInner::NominalT { nominal_type, .. }
                 if !lower
@@ -7092,13 +7459,13 @@ impl<'e> Walker<'e> {
                         {
                             if lower {
                                 self.walk(cx, &t, &middle)?;
-                                for (tail_t, suf_t) in tail_elems.iter().zip(suffix.iter()) {
-                                    self.walk(cx, tail_t, suf_t)?;
+                                for (te, se) in tail_elems.iter().zip(suffix.iter()) {
+                                    self.walk(cx, te, se)?;
                                 }
                             } else {
                                 self.walk(cx, &middle, &t)?;
-                                for (tail_t, suf_t) in tail_elems.iter().zip(suffix.iter()) {
-                                    self.walk(cx, suf_t, tail_t)?;
+                                for (te, se) in tail_elems.iter().zip(suffix.iter()) {
+                                    self.walk(cx, se, te)?;
                                 }
                             }
                             return Ok(());
@@ -8264,7 +8631,6 @@ fn tuple_rest(t: &Type) -> Option<Type> {
     rest.map(|e| e.t.dupe())
 }
 
-/// The element types of a tuple, or of an array literal with a tuple view.
 /// Splits `t` at a middle or trailing spread followed by `tail_len` trailing elements: returns
 /// the mutable middle slice (starting at `offset` and ending `tail_len` elements before the end)
 /// and those trailing element types, as TypeScript's `sliceTupleType` does.
