@@ -60,6 +60,7 @@ use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
@@ -89,6 +90,8 @@ use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisStatus;
 use flow_typing_type::type_::TupleView;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeDestructorT;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeGuardInner;
 use flow_typing_type::type_::TypeInner;
@@ -97,9 +100,12 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
+use flow_typing_type::type_::nominal;
+use flow_typing_type::type_::num_module_t;
 use flow_typing_type::type_::object;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::poly;
@@ -991,6 +997,36 @@ fn overload_takes_call<'cx>(
             Ok(spread_index >= min_arg_count && (has_rest || spread_index < params.len()))
         }
         None => {
+            let mut min_arg_count = min_arg_count;
+            if let Some(FunRestParam(_, _, rest_t)) = &rest_param
+                && let [t] = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx, env, reason, rest_t,
+                )?
+                .as_slice()
+                && let TypeInner::NominalT { nominal_type, .. } = t.deref()
+                && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
+                    data,
+                )) = &nominal_type.nominal_id
+            {
+                // Unlike fixed-length tuples, trailing `void` elements after a rest are required
+                // in TypeScript, so count every required element.
+                let req_count = data
+                    .elements
+                    .iter()
+                    .filter(|item| {
+                        matches!(
+                            item,
+                            nominal::GenericTupleElement::Element {
+                                optional: false,
+                                ..
+                            }
+                        )
+                    })
+                    .count();
+                if req_count > 0 {
+                    min_arg_count = params.len() + req_count;
+                }
+            }
             let arg_count = instantiation_hint.arg_count as usize;
             Ok(arg_count >= min_arg_count && (has_rest || arg_count <= params.len()))
         }
@@ -2094,6 +2130,175 @@ fn fully_resolve_final_result<'cx>(
     Ok(HintEvalResult::EncounteredPlaceholder(t))
 }
 
+/// When a call with known `arg_count` (no spreads) targets a function (or union/intersection of
+/// functions) whose rest parameter is a generalized tuple type (such as `[A, ...B[], C]`), compute
+/// the contextual parameter type at `arg_index` by aligning trailing elements from `arg_count` (as
+/// TypeScript's `getContextualTypeForElementExpression`). Returns `None` when no callable branch
+/// uses a generalized tuple rest parameter at `arg_index`, letting callers use the standard path.
+fn call_arg_hint_for_spread_tuple_rest<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    callee_t: &Type,
+    arg_index: usize,
+    arg_count: usize,
+) -> Result<Option<Type>, FlowJsException> {
+    use flow_typing_type::type_::nominal::GenericTupleElement as G;
+
+    fn collect_funs<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason: &Reason,
+        t: &Type,
+        out: &mut Vec<Rc<FunType>>,
+    ) -> Result<(), FlowJsException> {
+        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)?;
+        for member in ts {
+            match member.deref() {
+                TypeInner::DefT(_, def) if let DefTInner::FunT(_, fun) = def.deref() => {
+                    out.push(fun.dupe());
+                }
+                TypeInner::IntersectionT(_, rep) => {
+                    for inter_member in rep.members_iter() {
+                        collect_funs(cx, env, reason, inter_member, out)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    let mut funs = Vec::new();
+    collect_funs(cx, env, reason, callee_t, &mut funs)?;
+    if funs.is_empty() {
+        return Ok(None);
+    }
+
+    let mut has_spread_tuple_rest = false;
+    let mut results = Vec::new();
+    for fun in &funs {
+        let Some(FunRestParam(_, _, rest_t)) = &fun.rest_param else {
+            if arg_index < fun.params.len() && arg_count <= fun.params.len() {
+                let min_args = fun
+                    .params
+                    .iter()
+                    .rposition(|p| !p.optional)
+                    .map_or(0, |k| k + 1);
+                if arg_count >= min_args {
+                    results.push(fun.params[arg_index].t.dupe());
+                }
+            }
+            continue;
+        };
+        let concrete_rest =
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, rest_t)?;
+        let spread_tuple = match concrete_rest.as_slice() {
+            [t] if let TypeInner::NominalT { nominal_type, .. } = t.deref()
+                && let nominal::Id::StuckEval(
+                    nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data),
+                ) = &nominal_type.nominal_id =>
+            {
+                Some((&data.elements, &nominal_type.nominal_type_args))
+            }
+            _ => None,
+        };
+        let Some((items, args)) = spread_tuple else {
+            if arg_index < fun.params.len() {
+                results.push(fun.params[arg_index].t.dupe());
+            } else {
+                let rel_i = arg_index - fun.params.len();
+                let index_t = Type::new(TypeInner::DefT(
+                    reason.dupe().replace_desc_new(None),
+                    DefT::new(DefTInner::SingletonNumT {
+                        from_annot: true,
+                        value: NumberLiteral(rel_i as f64, rel_i.to_string().into()),
+                    }),
+                ));
+                let elem = Type::new(TypeInner::EvalT {
+                    type_: rest_t.dupe(),
+                    defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
+                        unknown_use(),
+                        reason.dupe(),
+                        Rc::new(Destructor::ElementType {
+                            index_type: index_t,
+                        }),
+                    )),
+                    id: eval::Id::generate_id(),
+                });
+                results.push(elem);
+            }
+            continue;
+        };
+        if arg_index < fun.params.len() {
+            results.push(fun.params[arg_index].t.dupe());
+            continue;
+        }
+        has_spread_tuple_rest = true;
+        let rel_i = arg_index - fun.params.len();
+        let rel_len = arg_count.saturating_sub(fun.params.len());
+        let min_req = items
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    G::Element {
+                        optional: false,
+                        ..
+                    }
+                )
+            })
+            .count();
+        if rel_len < min_req {
+            continue;
+        }
+        let num_start = items
+            .iter()
+            .position(|e| !matches!(e, G::Element { .. }))
+            .unwrap_or(items.len());
+        let num_end = items
+            .iter()
+            .rev()
+            .take_while(|e| matches!(e, G::Element { .. }))
+            .count();
+        let chosen = if rel_i < num_start {
+            args.get(rel_i).map(|(_, _, t, _)| t.dupe())
+        } else if rel_len > rel_i && rel_len - rel_i <= num_end {
+            args.get(items.len() - (rel_len - rel_i))
+                .map(|(_, _, t, _)| t.dupe())
+        } else {
+            let mid_end = items.len().saturating_sub(num_end);
+            let ts: Vec<Type> = items[num_start..mid_end]
+                .iter()
+                .zip(args[num_start..mid_end].iter())
+                .map(|(item, (_, r, t, _))| match item {
+                    G::Element { optional, .. } => type_util::slot_value_t(t, *optional),
+                    G::Rest { .. } => t.dupe(),
+                    G::Variadic { .. } => Type::new(TypeInner::EvalT {
+                        type_: t.dupe(),
+                        defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
+                            unknown_use(),
+                            r.dupe(),
+                            Rc::new(Destructor::ElementType {
+                                index_type: num_module_t::why(r.dupe()),
+                            }),
+                        )),
+                        id: eval::Id::generate_id(),
+                    }),
+                })
+                .collect();
+            (!ts.is_empty()).then(|| type_util::union_of_ts(reason.dupe(), ts, None))
+        };
+        if let Some(t) = chosen {
+            results.push(t);
+        }
+    }
+    if !has_spread_tuple_rest || results.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(type_util::union_of_ts(reason.dupe(), results, None)))
+}
+
 fn evaluate_hint_ops<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2113,6 +2318,7 @@ fn evaluate_hint_ops<'cx>(
     ) -> Result<Option<Type>, JobError> {
         let mut cached = true;
         let mut inferred = FlowOrdMap::new();
+        let mut last_call_arg_count: Option<usize> = None;
         for (id, op) in ops {
             // A contextual instantiation also gives the types it infers for the type parameters
             // it keeps, which the decompositions after it read: none of them is cached.
@@ -2130,10 +2336,14 @@ fn evaluate_hint_ops<'cx>(
                     None => return Ok(None),
                 }
             }
+            let call_arg_count = last_call_arg_count.take();
             let result = match op.inner() {
                 ConcrHintDecompositionInner::InstantiateCallee(instantiation_hint)
                     if opts.instantiation == HintInstantiation::Contextual =>
                 {
+                    if instantiation_hint.spread_index.is_none() {
+                        last_call_arg_count = Some(instantiation_hint.arg_count as usize);
+                    }
                     let mut callee_inferred = FlowOrdMap::new();
                     let result = in_sandbox_cx(cx, &t, |cx, t| {
                         let (t, callee) =
@@ -2144,23 +2354,52 @@ fn evaluate_hint_ops<'cx>(
                     inferred = callee_inferred;
                     result
                 }
-                _ => match cached
-                    .then(|| cx.hint_eval_cache_find_opt(*id as i32, opts.instantiation))
+                ConcrHintDecompositionInner::DecompFuncParam(_, i, None)
+                    if let Some(arg_count) = call_arg_count
+                        && let Some(param_t) =
+                            in_sandbox_cx(
+                                cx,
+                                &t,
+                                |cx, t| match call_arg_hint_for_spread_tuple_rest(
+                                    cx,
+                                    env,
+                                    reason,
+                                    &t,
+                                    *i as usize,
+                                    arg_count,
+                                )? {
+                                    Some(pt) => Ok(pt),
+                                    None => Err(UnconstrainedTvarException.into()),
+                                },
+                            )? =>
                 {
-                    Some(Some(result)) => result,
-                    _ => {
-                        let result =
-                            type_of_hint_decomposition(cx, env, opts, op.inner(), reason, &t)?;
-                        if cached {
-                            cx.add_hint_eval_cache_entry(
-                                *id as i32,
-                                opts.instantiation,
-                                result.clone(),
-                            );
-                        }
-                        result
+                    Some(param_t)
+                }
+                _ => {
+                    if let ConcrHintDecompositionInner::InstantiateCallee(instantiation_hint) =
+                        op.inner()
+                        && instantiation_hint.spread_index.is_none()
+                    {
+                        last_call_arg_count = Some(instantiation_hint.arg_count as usize);
                     }
-                },
+                    match cached
+                        .then(|| cx.hint_eval_cache_find_opt(*id as i32, opts.instantiation))
+                    {
+                        Some(Some(result)) => result,
+                        _ => {
+                            let result =
+                                type_of_hint_decomposition(cx, env, opts, op.inner(), reason, &t)?;
+                            if cached {
+                                cx.add_hint_eval_cache_entry(
+                                    *id as i32,
+                                    opts.instantiation,
+                                    result.clone(),
+                                );
+                            }
+                            result
+                        }
+                    }
+                }
             };
             match result {
                 Some(t1) => t = t1,

@@ -845,6 +845,233 @@ References:
                                                          ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:330:1
+
+Cannot call `streamPipeline` because `[PipelineSource<string>, PipelineDestination<string, void>]` [1] is incompatible
+with `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, callback...` [2].
+[incompatible-type]
+
+   non_last_rest.ts:330:1
+   330| streamPipeline(pSrc, pDest); // ERROR
+        ^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:330:1
+   330| streamPipeline(pSrc, pDest); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:262:15
+                      v
+   262|   ...streams: [
+   263|     ...[PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
+   264|     callback: (err: ErrnoException | null) => void,
+   265|   ]
+          ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:331:1
+
+Cannot call `streamPipeline` because `[PipelineSource<string>, (err: ErrnoException | null) => void]` [1] is
+incompatible with
+`[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, callback...` [2].
+[incompatible-type]
+
+   non_last_rest.ts:331:1
+   331| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
+        ^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:331:1
+   331| streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:262:15
+                      v
+   262|   ...streams: [
+   263|     ...[PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
+   264|     callback: (err: ErrnoException | null) => void,
+   265|   ]
+          ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:332:34
+
+Cannot call `streamPipeline` because in index `3`: `"not-a-cb"` [1] is incompatible with
+`(err: ErrnoException | null) => void` [2]. [incompatible-type]
+
+   non_last_rest.ts:332:34
+   332| streamPipeline(pSrc, pTf, pDest, 'not-a-cb'); // ERROR
+                                         ^^^^^^^^^^ [1]
+
+References:
+   non_last_rest.ts:264:15
+   264|     callback: (err: ErrnoException | null) => void,
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:333:1
+
+Cannot call `pipeTo` because: [incompatible-type]
+ - Either `Readonly<[]>` [1] is incompatible with `[...Array<Transform>, writer: PartialWriter]` [2].
+ - Or `Readonly<[]>` [1] is incompatible with
+   `[...Array<Transform>, writer: PartialWriter, options: PipeToOptions]` [3].
+
+   non_last_rest.ts:333:1
+   333| pipeTo(); // ERROR
+        ^^^^^^
+
+References:
+   non_last_rest.ts:333:1
+   333| pipeTo(); // ERROR
+        ^^^^^^^^ [1]
+   non_last_rest.ts:267:34
+   267| declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter]): Promise<void>;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:268:34
+   268| declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter, options: PipeToOptions]): Promise<void>;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:334:1
+
+Cannot call `pipeTo` because: [incompatible-type]
+ - Either in property `0.kind`: `"transform"` [1] is incompatible with `"writer"` [2].
+ - Or `[Transform]` [3] is incompatible with `[...Array<Transform>, writer: PartialWriter, options: PipeToOptions]` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:334:1
+   334| pipeTo(tf); // ERROR
+        ^^^^^^
+
+References:
+   non_last_rest.ts:105:38
+   105| interface Transform { readonly kind: 'transform'; }
+                                             ^^^^^^^^^^^ [1]
+   non_last_rest.ts:107:42
+   107| interface PartialWriter { readonly kind: 'writer'; }
+                                                 ^^^^^^^^ [2]
+   non_last_rest.ts:334:1
+   334| pipeTo(tf); // ERROR
+        ^^^^^^^^^^ [3]
+   non_last_rest.ts:268:34
+   268| declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter, options: PipeToOptions]): Promise<void>;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:335:1
+
+Cannot call `promisePipeline` because: [incompatible-type]
+ - Either `[Array<PipelineSource<string>>]` [1] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>]` [2].
+ - Or `[Array<PipelineSource<string>>]` [1] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, options:...` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:335:1
+   335| promisePipeline([pSrc]); // ERROR
+        ^^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:335:1
+   335| promisePipeline([pSrc]); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:276:15
+   276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:279:15
+   279|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>, options: PipelineOptions]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:336:1
+
+Cannot call `promisePipeline` because: [incompatible-type]
+ - Either in index `1`: property `dest` is missing in `PipelineTransform<string, string>` [1] but exists in
+   `PipelineDestination<any, any>` [2].
+ - Or `[Array<PipelineSource<string> | PipelineTransform<string, string>>]` [3] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>]` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:336:1
+   336| promisePipeline([pSrc, pTf]); // ERROR
+        ^^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:289:20
+   289| declare const pTf: PipelineTransform<string, string>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:272:77
+   272|   streams: readonly [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
+                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:336:1
+   336| promisePipeline([pSrc, pTf]); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   non_last_rest.ts:276:15
+   276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:337:1
+
+Cannot call `promisePipeline` because: [incompatible-type]
+ - Either `[PipelineSource<string>]` [1] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>]` [2].
+ - Or `[PipelineSource<string>]` [1] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, options:...` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:337:1
+   337| promisePipeline(pSrc); // ERROR
+        ^^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:337:1
+   337| promisePipeline(pSrc); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:276:15
+   276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:279:15
+   279|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>, options: PipelineOptions]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:338:1
+
+Cannot call `promisePipeline` because: [incompatible-type]
+ - Either in index `1`: property `dest` is missing in `PipelineTransform<string, string>` [1] but exists in
+   `PipelineDestination<any, any>` [2].
+ - Or `[PipelineSource<string>, PipelineTransform<string, string>]` [3] is incompatible with
+   `[PipelineSource<any>, ...Array<PipelineTransform<any, any>>, PipelineDestination<any, any>, options:...` [4].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   non_last_rest.ts:338:1
+   338| promisePipeline(pSrc, pTf); // ERROR
+        ^^^^^^^^^^^^^^^
+
+References:
+   non_last_rest.ts:289:20
+   289| declare const pTf: PipelineTransform<string, string>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:276:71
+   276|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   non_last_rest.ts:338:1
+   338| promisePipeline(pSrc, pTf); // ERROR
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   non_last_rest.ts:279:15
+   279|   ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>, options: PipelineOptions]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
@@ -1014,4 +1241,4 @@ References:
 
 
 
-Found 61 errors
+Found 70 errors

@@ -249,3 +249,90 @@ function wrapMid<T extends Mid>(x: T): T { return x; }
   fLeadAny(...anyVal, 1); // OK
   fLeadAny(...anyVal, 'bad'); // ERROR
 }
+
+// Call arity and contextual callback typing (overloads, function rest + trailing function, @types/node pipeline/pipeTo)
+interface ErrnoException extends Error { code?: string; }
+interface WritableStream { readonly kind: 'writable'; }
+interface PipelineOptions { signal?: string; end?: boolean; }
+interface PipelineSource<T> { readonly src: T; }
+interface PipelineTransform<S, D> { readonly from: S; readonly to: D; }
+interface PipelineDestination<S, P> { readonly dest: S; readonly out: P; }
+
+declare function streamPipeline(
+  ...streams: [
+    ...[PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
+    callback: (err: ErrnoException | null) => void,
+  ]
+): WritableStream;
+declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter]): Promise<void>;
+declare function pipeTo(...args: [...transforms: Transform[], writer: PartialWriter, options: PipeToOptions]): Promise<void>;
+declare function pipeToSync(...args: [...transforms: Transform[], writer: PartialWriter]): void;
+declare function pipeToSync(...args: [...transforms: Transform[], writer: PartialWriter, options: PipeToOptions]): void;
+declare function promisePipeline(
+  streams: readonly [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>],
+  options?: PipelineOptions,
+): Promise<void>;
+declare function promisePipeline(
+  ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>]
+): Promise<void>;
+declare function promisePipeline(
+  ...streams: [PipelineSource<any>, ...PipelineTransform<any, any>[], PipelineDestination<any, any>, options: PipelineOptions]
+): Promise<void>;
+
+declare function pipeTwoCbs(...args: [...fns: Array<(x: number) => void>, last: (y: string) => void]): void;
+declare function midCb(
+  ...args: [first: (a: boolean) => void, ...mids: Array<(b: number) => void>, last: (c: string) => void]
+): void;
+
+declare const writer: PartialWriter;
+declare const pSrc: PipelineSource<string>;
+declare const pTf: PipelineTransform<string, string>;
+declare const pTfs: PipelineTransform<string, string>[];
+declare const pDest: PipelineDestination<string, void>;
+
+streamPipeline(pSrc, pDest, (err) => { const e: ErrnoException | null = err; });
+streamPipeline(pSrc, pTf, pTf, pDest, (err) => { const e: ErrnoException | null = err; });
+pipeTo(writer);
+pipeTo(tf, tf, writer);
+pipeTo(tf, writer, { preventClose: true });
+pipeTo(...tfs, writer);
+pipeTo(...tfs, writer, { preventClose: true });
+pipeToSync(writer);
+pipeToSync(tf, writer);
+pipeToSync(tf, tf, writer, { preventClose: false });
+promisePipeline([pSrc, pDest]);
+promisePipeline([pSrc, pTf, pDest], { end: true });
+promisePipeline([pSrc, ...pTfs, pDest]);
+promisePipeline(pSrc, pDest);
+promisePipeline(pSrc, pTf, pDest);
+promisePipeline(pSrc, pTf, pDest, { signal: 'a' });
+promisePipeline(pSrc, ...pTfs, pDest);
+
+pipeTwoCbs(
+  (x) => { const n: number = x; }, // OK
+  (y) => { const s: string = y; }, // OK
+);
+midCb(
+  (a) => { const ok: boolean = a; }, // OK
+  (b) => { const ok: number = b; }, // OK
+  (c) => { const ok: string = c; }, // OK
+);
+
+// Trailing `void` after a rest is required (not trimmed in overload arity or contextual hints)
+declare function fVoidTailOv(...args: [...string[], cb: (x: number) => void, extra: void]): number;
+declare function fVoidTailOv(cb: (x: string) => void): string;
+{
+  const r1: string = fVoidTailOv((x) => { const s: string = x; }); // OK: picks 1-arg overload
+  const r2: number = fVoidTailOv((x) => { const n: number = x; }, undefined); // OK: picks rest overload
+  const r3: number = fVoidTailOv('a', (x) => { const n: number = x; }, undefined); // OK
+}
+
+streamPipeline(pSrc, pDest); // ERROR
+streamPipeline(pSrc, (err: ErrnoException | null) => {}); // ERROR
+streamPipeline(pSrc, pTf, pDest, 'not-a-cb'); // ERROR
+pipeTo(); // ERROR
+pipeTo(tf); // ERROR
+promisePipeline([pSrc]); // ERROR
+promisePipeline([pSrc, pTf]); // ERROR
+promisePipeline(pSrc); // ERROR
+promisePipeline(pSrc, pTf); // ERROR
