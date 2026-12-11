@@ -1880,14 +1880,38 @@ pub fn opaque_type<'a>(
                 cx.type_strictness_kind(),
                 PolyTKind::Regular,
             );
-            if let (Some(l), Some(u)) = (&lower_bound_t, &underlying_t) {
-                cx.add_post_inference_subtyping_check(l.dupe(), unknown_use(), u.dupe());
+            if let (Some(l), Some(u)) = (&lower_bound_t, &underlying_t)
+                && let (Some(l_ast), Some(u_ast)) = (&lower_bound_ast, &impl_type_ast)
+            {
+                let use_op = UseOp::op(type_::RootUseOp::OpaqueTypeBound(Box::new((
+                    l_ast.loc().0.dupe(),
+                    u_ast.loc().0.dupe(),
+                ))));
+                cx.add_post_inference_subtyping_check(l.dupe(), use_op, u.dupe());
             }
-            if let (Some(l), Some(u)) = (&underlying_t, &upper_bound_t) {
-                cx.add_post_inference_subtyping_check(l.dupe(), unknown_use(), u.dupe());
+            if let (Some(l), Some(u)) = (&underlying_t, &upper_bound_t)
+                && let (Some(l_ast), Some(u_ast)) = (
+                    &impl_type_ast,
+                    upper_bound_ast.as_ref().or(legacy_upper_bound_ast.as_ref()),
+                )
+            {
+                let use_op = UseOp::op(type_::RootUseOp::OpaqueTypeBound(Box::new((
+                    l_ast.loc().0.dupe(),
+                    u_ast.loc().0.dupe(),
+                ))));
+                cx.add_post_inference_subtyping_check(l.dupe(), use_op, u.dupe());
             }
-            if let (Some(l), Some(u)) = (&lower_bound_t, &upper_bound_t) {
-                cx.add_post_inference_subtyping_check(l.dupe(), unknown_use(), u.dupe());
+            if let (Some(l), Some(u)) = (&lower_bound_t, &upper_bound_t)
+                && let (Some(l_ast), Some(u_ast)) = (
+                    &lower_bound_ast,
+                    upper_bound_ast.as_ref().or(legacy_upper_bound_ast.as_ref()),
+                )
+            {
+                let use_op = UseOp::op(type_::RootUseOp::OpaqueTypeBound(Box::new((
+                    l_ast.loc().0.dupe(),
+                    u_ast.loc().0.dupe(),
+                ))));
+                cx.add_post_inference_subtyping_check(l.dupe(), use_op, u.dupe());
             }
             let opaque_type_ast = statement::OpaqueType {
                 id: ast::Identifier::new(ast::IdentifierInner {

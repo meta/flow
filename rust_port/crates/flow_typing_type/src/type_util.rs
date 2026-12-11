@@ -1355,6 +1355,9 @@ where
             MakeReadOnly { loc: deref!(loc) } => MakeReadOnly {
                 loc: Box::new(f(loc)),
             },
+            OpaqueTypeBound(deref!((lower_loc, upper_loc))) => {
+                OpaqueTypeBound(Box::new((f(lower_loc), f(upper_loc))))
+            }
             ArraySpread(deref!(loc)) => ArraySpread(Box::new(f(loc))),
             GeneratorReturn(deref!(loc)) => GeneratorReturn(Box::new(f(loc))),
             SetProperty(

@@ -1659,6 +1659,25 @@ where
                                 (None, custom_error_message, loc, all_frames, explanations)
                             }
 
+                            VirtualRootUseOp::OpaqueTypeBound(deref!((lower_loc, upper_loc))) => {
+                                let lower_loc = loc_of_aloc(lower_loc);
+                                let upper_loc = loc_of_aloc(upper_loc);
+                                let final_loc =
+                                    if lower_loc.contains(&loc) || upper_loc.contains(&loc) {
+                                        loc
+                                    } else {
+                                        lower_loc
+                                    };
+                                let (all_frames, explanations) = frames;
+                                (
+                                    None,
+                                    custom_error_message,
+                                    final_loc,
+                                    all_frames,
+                                    explanations,
+                                )
+                            }
+
                             VirtualRootUseOp::ArraySpread(deref!(anchor_loc))
                             | VirtualRootUseOp::GeneratorReturn(deref!(anchor_loc)) => {
                                 let root_loc = loc_of_aloc(anchor_loc);
