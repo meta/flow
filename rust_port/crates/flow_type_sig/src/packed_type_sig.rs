@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use flow_common::flow_import_specifier::Userland;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_parser::file_key::FileKey;
 
 use crate::compact_table::Index;
 use crate::compact_table::Table;
@@ -73,6 +74,9 @@ pub struct ModuleDef<Loc> {
 #[derive(Debug, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Builtins<Loc> {
     pub module_refs: Table<Userland>,
+    /// Importing file for `module_refs[idx]` when originating from a source `declare global`
+    /// augmentation file, so relative specifiers resolve against the augmenting file's directory.
+    pub module_ref_sources: BTreeMap<usize, FileKey>,
     pub local_defs: Table<PackedDef<Index<Loc>>>,
     pub remote_refs: Table<RemoteRef<Index<Loc>>>,
     pub pattern_defs: Table<Packed<Index<Loc>>>,

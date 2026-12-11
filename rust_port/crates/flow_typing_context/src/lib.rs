@@ -877,6 +877,12 @@ impl ContextArena {
         id
     }
 
+    pub fn sig_file_mut(&mut self, id: SigFileId) -> &mut SigFile {
+        assert_eq!(id.arena, self.id, "sig file does not belong to this arena");
+        Rc::get_mut(&mut self.sig_files[id.index])
+            .expect("sig file must not be shared before dependencies are wired")
+    }
+
     pub fn dependency(&self, file: &FileKey) -> Option<(ContextId, SigFileId)> {
         self.dependencies.get(file).copied()
     }

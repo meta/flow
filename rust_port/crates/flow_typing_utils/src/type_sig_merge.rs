@@ -6741,12 +6741,46 @@ pub fn force_builtin_module<'cx>(
     (reason.dupe(), module)
 }
 
+pub type BuiltinSourceRequireResolver = Rc<
+    dyn Fn(
+        &mut Context<'_>,
+        &FileKey,
+        &Userland,
+        &flow_typing_context::MkBuiltins,
+    ) -> ResolvedRequire,
+>;
+
+pub fn attach_builtin_source_requires(
+    arena: &mut ContextArena,
+    file_id: SigFileId,
+    builtins: &packed_type_sig::Builtins<Loc>,
+    mk_builtins: &flow_typing_context::MkBuiltins,
+    source_resolver: BuiltinSourceRequireResolver,
+) {
+    let sig_file = arena.sig_file_mut(file_id);
+    for (&idx, source_file) in &builtins.module_ref_sources {
+        let (specifier, builtin_fallback) = sig_file.dependencies.get_mut(Index::<()>::new(idx));
+        let specifier = specifier.dupe();
+        let fallback = builtin_fallback.dupe();
+        let source_file = source_file.dupe();
+        let resolver = source_resolver.clone();
+        let mk_builtins = mk_builtins.dupe();
+        *builtin_fallback = Rc::new(flow_lazy::Lazy::new(
+            move |cx: &mut Context<'_>| match resolver(cx, &source_file, &specifier, &mk_builtins) {
+                ResolvedRequire::MissingModule => fallback.get_forced(cx).clone(),
+                resolved => resolved,
+            },
+        ));
+    }
+}
+
 pub fn merge_builtins(
     arena: &mut ContextArena,
     file_key: FileKey,
     builtin_locs: Arc<Table<Loc>>,
     builtins: Arc<packed_type_sig::Builtins<Loc>>,
 ) -> (
+    SigFileId,
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>>,
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>>,
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyModule<Cx>>,
@@ -7207,6 +7241,7 @@ pub fn merge_builtins(
             .collect();
 
     (
+        file_id,
         builtin_values,
         builtin_types,
         builtin_modules,

@@ -159,12 +159,11 @@ fn has_ts_global_augmentation(
     file: &FileKey,
     ast: &Program<Loc, Loc>,
 ) -> bool {
-    let is_builtin_ts = files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
     !is_lib_file
-        && (files::has_ts_ext(file) || is_builtin_ts)
+        && (files::has_ts_ext(file)
+            || files::is_builtin_ts_module(&options.file_options, &file.to_absolute()))
         && is_external_module(ast)
-        && (((!options.ts_augmentation_support.global_enabled() || is_builtin_ts)
-            && has_top_level_declare_global(ast))
+        && (has_top_level_declare_global(ast)
             || (has_dts_ext(file.as_str()) && has_top_level_namespace_export(ast)))
 }
 

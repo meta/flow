@@ -183,8 +183,56 @@ pub fn mk_check_file(
     cache: &mut CheckCache,
 ) -> CheckFileAndCompEnv {
     let base_metadata = mk_context_metadata(&options, master_cx.global_libdefs());
+    let has_module_name_mappers = !options.module_name_mappers.is_empty();
+    let has_source_refs = options.ts_augmentation_support.global_enabled()
+        && master_cx
+            .builtins_group()
+            .is_some_and(|g| !g.builtins.module_ref_sources.is_empty());
 
-    let mk_builtins_fn = cache.builtins(|arena| mk_builtins(&base_metadata, master_cx, arena));
+    let mk_builtins_fn = cache.builtins(|arena| {
+        let source_resolver = has_source_refs.then(|| {
+            let builtins_arena_id = arena.id();
+            let tx = transaction.dupe();
+            let libs = all_unordered_libs.dupe();
+            let md = base_metadata.clone();
+            Rc::new(
+                move |cx: &mut Context<'_>,
+                      source_file: &FileKey,
+                      mref: &Userland,
+                      mk_b: &MkBuiltins| {
+                    let Some(parse) = tx.get_typed_parse(source_file) else {
+                        return ResolvedRequire::MissingModule;
+                    };
+                    let spec = FlowImportSpecifier::Userland(mref.dupe());
+                    let Some(resolved) = parse
+                        .requires()
+                        .iter()
+                        .zip(
+                            parse
+                                .resolved_requires_unsafe()
+                                .get_resolved_modules()
+                                .iter(),
+                        )
+                        .find_map(|(r, m)| (r == &spec).then(|| m.to_result()))
+                    else {
+                        return ResolvedRequire::MissingModule;
+                    };
+                    dep_module_t(
+                        cx,
+                        &spec,
+                        resolved,
+                        &tx,
+                        &libs,
+                        &md,
+                        mk_b,
+                        builtins_arena_id,
+                        has_module_name_mappers,
+                    )
+                },
+            ) as flow_typing_utils::type_sig_merge::BuiltinSourceRequireResolver
+        });
+        mk_builtins(&base_metadata, master_cx, arena, source_resolver)
+    });
 
     /// Create a type representing the exports of a dependency. For checked
     /// dependencies, we will create a "sig tvar" with a lazy thunk that evaluates

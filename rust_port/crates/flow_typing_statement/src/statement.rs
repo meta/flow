@@ -5621,10 +5621,12 @@ pub fn declare_namespace<'a>(
     let is_supported_global = matches!(id, statement::declare_namespace::Id::Global(_))
         && cx.is_ts_global_augmentation()
         && type_env::in_toplevel_scope(cx);
-    let prev_scope_kind = type_env::set_scope_kind(
-        cx,
-        flow_env_builder::name_def_types::ScopeKind::DeclareModule,
-    );
+    let scope_kind = if is_supported_global && cx.ts_augmentation_support().global_enabled() {
+        flow_env_builder::name_def_types::ScopeKind::DeclareNamespace
+    } else {
+        flow_env_builder::name_def_types::ScopeKind::DeclareModule
+    };
+    let prev_scope_kind = type_env::set_scope_kind(cx, scope_kind);
     let body_statements = if is_supported_global {
         let supported_statements: Vec<_> = body_block
             .body

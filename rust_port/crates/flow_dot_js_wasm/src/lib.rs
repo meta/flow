@@ -387,7 +387,7 @@ fn prepare_file<'cx>(
             },
         );
     let ccx = arena.add_component();
-    let mk_builtins = merge::mk_builtins(&metadata, &master_cx, arena);
+    let mk_builtins = merge::mk_builtins(&metadata, &master_cx, arena, None);
     let cx_id = arena.add_context(
         ccx,
         metadata.clone(),

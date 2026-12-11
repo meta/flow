@@ -2219,7 +2219,18 @@ pub fn merge_lib_files(
     );
     let builtin_leader_file_key = ordered_asts
         .first()
-        .and_then(|(_, ast)| ast.loc.source.dupe());
+        .and_then(|(_, ast)| ast.loc.source.dupe())
+        .or_else(|| {
+            sig_opts
+                .ts_augmentation_support
+                .global_enabled()
+                .then(|| {
+                    global_augmentation_asts
+                        .first()
+                        .and_then(|(_, ast, _)| ast.loc.source.dupe())
+                })
+                .flatten()
+        });
     let ordered_asts: Vec<_> = ordered_asts
         .iter()
         .map(|(strictness_kind, ast)| (ast.as_ref(), *strictness_kind))
@@ -2255,6 +2266,7 @@ pub fn mk_builtins(
     metadata: &Metadata,
     master_cx: &MasterContext,
     arena: &mut ContextArena,
+    source_resolver: Option<type_sig_merge::BuiltinSourceRequireResolver>,
 ) -> MkBuiltins {
     match master_cx {
         MasterContext::EmptyMasterContext { .. } => {
@@ -2267,7 +2279,8 @@ pub fn mk_builtins(
             builtins,
             augmentation_index: _,
         } => {
-            let (values, types, modules, umd_values) = type_sig_merge::merge_builtins(
+            let has_source_resolver = source_resolver.is_some();
+            let (file_id, values, types, modules, umd_values) = type_sig_merge::merge_builtins(
                 arena,
                 builtin_leader_file_key.dupe(),
                 builtins.builtin_locs.dupe(),
@@ -2289,7 +2302,11 @@ pub fn mk_builtins(
                 let types = types.dupe();
                 let modules = modules.dupe();
                 let wildcard_modules = wildcard_modules.dupe();
-                let ccx = arena.add_component();
+                let ccx = if has_source_resolver {
+                    arena.dependency_component()
+                } else {
+                    arena.add_component()
+                };
                 arena.add_context(
                     ccx,
                     {
@@ -2328,7 +2345,7 @@ pub fn mk_builtins(
                     flow_utils_concurrency::check_budget::CheckBudget::new(None),
                 )
             };
-            Rc::new(move |_dst_cx: &mut Context<'_>| {
+            let mk_builtins_fn: MkBuiltins = Rc::new(move |_dst_cx: &mut Context<'_>| {
                 Builtins::of_name_map_with_readers(
                     Rc::new(move |dst_cx: &mut Context<'_>, lazy_val: &LazyVal<Cx>| {
                         lazy_val
@@ -2348,7 +2365,17 @@ pub fn mk_builtins(
                     umd_values.dupe(),
                     namespace_members.dupe(),
                 )
-            })
+            });
+            if let Some(source_resolver) = source_resolver {
+                type_sig_merge::attach_builtin_source_requires(
+                    arena,
+                    file_id,
+                    &builtins.builtins,
+                    &mk_builtins_fn,
+                    source_resolver,
+                );
+            }
+            mk_builtins_fn
         }
     }
 }

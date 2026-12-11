@@ -91,9 +91,13 @@ fn parse_libs<'arena: 'ast, 'ast>(
     }
     for (ast, strictness_kind, file_sig) in global_augmentation_asts {
         tbls.set_strictness_kind(*strictness_kind);
+        let global_enabled = opts.ts_augmentation_support.global_enabled();
+        if global_enabled {
+            tbls.set_current_source(ast.loc.source.dupe());
+        }
         let module_scope =
             parse::scope::create_augmentation_module(&mut scopes, global_scope, *strictness_kind);
-        let parent = if file_sig.requires().is_empty() {
+        let parent = if file_sig.requires().is_empty() || global_enabled {
             module_scope
         } else {
             global_scope
@@ -109,20 +113,13 @@ fn parse_libs<'arena: 'ast, 'ast>(
                     flow_parser::ast::statement::declare_namespace::Id::Global(_)
                 )
             {
-                if !opts.ts_augmentation_support.global_enabled()
-                    || ast.loc.source.as_ref().is_some_and(|file| {
-                        file.is_lib_file()
-                            || flow_common::files::has_builtin_ts_module_name(file.as_str())
-                    })
-                {
-                    parse::declare_global(
-                        opts,
-                        augmentation_scope,
-                        &mut scopes,
-                        &mut tbls,
-                        decl.as_ref(),
-                    );
-                }
+                parse::declare_global(
+                    opts,
+                    augmentation_scope,
+                    &mut scopes,
+                    &mut tbls,
+                    decl.as_ref(),
+                );
             } else if let flow_parser::ast::statement::StatementInner::NamespaceExportDeclaration {
                 inner,
                 ..
@@ -134,6 +131,9 @@ fn parse_libs<'arena: 'ast, 'ast>(
             } else {
                 parse::statement(opts, module_scope, &mut scopes, &mut tbls, stmt);
             }
+        }
+        if global_enabled {
+            tbls.set_current_source(None);
         }
     }
     // `globalThis` holds the globals of every library file.
@@ -205,6 +205,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
         patterns,
         additional_errors,
         strictness_kind: _,
+        current_source: _,
         lib_merge_order: _,
         jsdoc_enabled: _,
         program_comments: _,
@@ -219,7 +220,15 @@ fn pack_builtins<'arena: 'ast, 'ast>(
     // copy
     let mut cx = create_pack_cx(additional_errors);
     let (locs, _) = locs.copy(|loc| loc.dupe());
-    let (module_refs, _) = module_refs.copy(|u| u.dupe());
+    let mut module_ref_sources = BTreeMap::new();
+    let mut mref_idx = 0usize;
+    let (module_refs, _) = module_refs.copy(|entry| {
+        if let Some(src) = &entry.source {
+            module_ref_sources.insert(mref_idx, src.dupe());
+        }
+        mref_idx += 1;
+        entry.specifier.dupe()
+    });
     let (local_defs, _) = local_defs.copy(|binding| pack::pack_local_binding(&mut cx, binding));
     let (remote_refs, _) = remote_refs.copy(|binding| pack::pack_remote_binding(binding));
     let (pattern_defs, _) = pattern_defs.copy(|parsed| pack::pack_parsed(&mut cx, parsed));
@@ -257,6 +266,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
     };
     let builtins = Builtins {
         module_refs,
+        module_ref_sources,
         local_defs,
         remote_refs,
         pattern_defs,
@@ -440,6 +450,7 @@ fn pack<'arena, 'ast>(
         patterns,
         additional_errors,
         strictness_kind: _,
+        current_source: _,
         lib_merge_order: _,
         jsdoc_enabled: _,
         program_comments: _,
@@ -456,7 +467,7 @@ fn pack<'arena, 'ast>(
     // copy
     let mut cx = create_pack_cx(additional_errors);
     let (locs, _) = locs.copy(|loc| loc.dupe());
-    let (module_refs, _) = module_refs.copy(|u| u.dupe());
+    let (module_refs, _) = module_refs.copy(|entry| entry.specifier.dupe());
     let (local_defs, dirty_local_defs) =
         local_defs.copy(|binding| pack::pack_local_binding(&mut cx, binding));
     let (remote_refs, _) = remote_refs.copy(|binding| pack::pack_remote_binding(binding));
@@ -645,6 +656,7 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
         patterns,
         additional_errors,
         strictness_kind: _,
+        current_source: _,
         lib_merge_order: _,
         jsdoc_enabled: _,
         program_comments: _,
@@ -674,7 +686,7 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
 
     let mut cx = create_pack_cx(additional_errors);
     let (locs, _) = locs.copy(|loc| loc.dupe());
-    let (module_refs, _) = module_refs.copy(|u| u.dupe());
+    let (module_refs, _) = module_refs.copy(|entry| entry.specifier.dupe());
     let (local_defs, dirty_local_defs) =
         local_defs.copy(|binding| pack::pack_local_binding(&mut cx, binding));
     let (remote_refs, _) = remote_refs.copy(pack::pack_remote_binding);

@@ -13632,7 +13632,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         };
         let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
         let _completion = if matches!(id, Id::Global(_)) {
-            if self.has_imports {
+            if self.has_imports && !self.cx.ts_augmentation_support().global_enabled() {
                 self.with_isolated_env(|resolver| {
                     resolver.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
                 })
@@ -14780,7 +14780,8 @@ pub fn prepass<Cx: Context>(
         JsxMode::JsxPragma(_, ast) => Some(ast),
     };
     let enable_enums = cx.enable_enums();
-    let allow_declare_global_captures = file_sig.requires().is_empty();
+    let allow_declare_global_captures =
+        file_sig.requires().is_empty() || cx.ts_augmentation_support().global_enabled();
     let scopes = scope_builder::program(enable_enums, true, allow_declare_global_captures, program);
     let (_ssa_completion_state, (ssa_values, mut unbound_names)) =
         ssa_builder::program_with_scope_and_jsx_pragma(

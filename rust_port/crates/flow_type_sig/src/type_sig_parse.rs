@@ -687,8 +687,14 @@ pub(super) struct LocNode<'arena>(pub(super) Node<'arena, Loc>);
 #[derive(Clone, Dupe)]
 pub(super) struct LocalDefNode<'arena, 'ast>(pub(super) Node<'arena, LocalBinding<'arena, 'ast>>);
 
+#[derive(Clone, Dupe, PartialEq, Eq, Hash)]
+pub(super) struct ModuleRefKey {
+    pub(super) specifier: Userland,
+    pub(super) source: Option<FileKey>,
+}
+
 #[derive(Clone, Dupe)]
-pub(super) struct ModuleRefNode<'arena>(pub(super) Node<'arena, Userland>);
+pub(super) struct ModuleRefNode<'arena>(pub(super) Node<'arena, ModuleRefKey>);
 
 #[derive(Clone, Dupe)]
 pub(super) struct RemoteRefNode<'arena>(pub(super) Node<'arena, RemoteBinding<'arena>>);
@@ -754,12 +760,13 @@ fn loc_of_binding<'arena>(binding: &BindingNode<'arena, '_>) -> LocNode<'arena> 
 pub(super) struct Tables<'arena, 'ast> {
     pub(super) locs: Builder<'arena, Loc>,
     pub(super) local_defs: Builder<'arena, LocalBinding<'arena, 'ast>>,
-    pub(super) module_refs: InternedBuilder<'arena, Userland>,
+    pub(super) module_refs: InternedBuilder<'arena, ModuleRefKey>,
     pub(super) remote_refs: Builder<'arena, RemoteBinding<'arena>>,
     pub(super) pattern_defs: Builder<'arena, Parsed<'arena, 'ast>>,
     pub(super) patterns: Builder<'arena, Pattern<'arena, 'ast>>,
     pub(super) additional_errors: Vec<signature_error::BindingValidation<LocNode<'arena>>>,
     pub(super) strictness_kind: TypeStrictnessKind,
+    pub(super) current_source: Option<FileKey>,
     /// The position of each library file in the order the libraries are merged in.
     pub(super) lib_merge_order: BTreeMap<FileKey, usize>,
     pub(super) jsdoc_enabled: bool,
@@ -781,6 +788,7 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
             patterns: Builder::new(arena),
             additional_errors: Vec::new(),
             strictness_kind,
+            current_source: None,
             lib_merge_order: BTreeMap::new(),
             jsdoc_enabled,
             program_comments: None,
@@ -801,6 +809,10 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
 
     pub(super) fn set_strictness_kind(&mut self, strictness_kind: TypeStrictnessKind) {
         self.strictness_kind = strictness_kind;
+    }
+
+    pub(super) fn set_current_source(&mut self, source: Option<FileKey>) {
+        self.current_source = source;
     }
 
     pub(super) fn set_lib_merge_order(&mut self, lib_merge_order: BTreeMap<FileKey, usize>) {
@@ -831,11 +843,15 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
         'arena: 'ast,
     {
         let strictness_kind = self.strictness_kind;
+        let current_source = self.current_source.dupe();
         Lazy::new(Box::new(move |opts, scopes, tbls| {
             let previous = tbls.strictness_kind;
+            let previous_source = tbls.current_source.dupe();
             tbls.strictness_kind = strictness_kind;
+            tbls.current_source = current_source;
             let value = value(opts, scopes, tbls);
             tbls.strictness_kind = previous;
+            tbls.current_source = previous_source;
             value
         }))
     }
@@ -849,7 +865,10 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
     }
 
     fn push_module_ref(&mut self, mref: Userland) -> ModuleRefNode<'arena> {
-        ModuleRefNode(self.module_refs.push(mref))
+        ModuleRefNode(self.module_refs.push(ModuleRefKey {
+            specifier: mref,
+            source: self.current_source.dupe(),
+        }))
     }
 
     fn push_remote_ref(&mut self, rref: RemoteBinding<'arena>) -> RemoteRefNode<'arena> {
@@ -1521,7 +1540,7 @@ pub(crate) mod scope {
                 ..
             } => module_augmentations
                 .iter()
-                .find(|(_, mref, _)| mref.0.data().as_str() == specifier.as_str())
+                .find(|(_, mref, _)| mref.0.data().specifier.as_str() == specifier.as_str())
                 .map(|(_, _, scope_id)| *scope_id),
             _ => return None,
         };

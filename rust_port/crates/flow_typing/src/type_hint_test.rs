@@ -433,7 +433,7 @@ mod tests {
         );
         let master_cx = type_loader::get_master_cx();
         let ccx = arena.add_component();
-        let mk_builtins = merge::mk_builtins(&md, &master_cx, arena);
+        let mk_builtins = merge::mk_builtins(&md, &master_cx, arena, None);
         let cx_id = arena.add_context(
             ccx,
             md.clone(),
