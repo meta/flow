@@ -2141,7 +2141,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
         opaque_t_reason: VirtualReason<L>,
     },
     TypeGuardCompatibility,
-    RendersCompatibility,
+    RendersCompatibility(Option<Box<L>>),
     UnifyFlip,
     EnumRepresentationTypeCompatibility {
         lower: VirtualReason<L>,
@@ -13357,7 +13357,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualFrameUseOp::OpaqueTypeUpperBound { .. } => "OpaqueTypeUpperBound",
         VirtualFrameUseOp::UnifyFlip => "UnifyFlip",
         VirtualFrameUseOp::TypeGuardCompatibility => "TypeGuardCompatibility",
-        VirtualFrameUseOp::RendersCompatibility => "RendersCompatibility",
+        VirtualFrameUseOp::RendersCompatibility(..) => "RendersCompatibility",
         VirtualFrameUseOp::EnumRepresentationTypeCompatibility { .. } => {
             "EnumRepresentationTypeCompatibility"
         }

@@ -12,9 +12,12 @@ Cannot create `Layout` element because in property `header`: `Footer` element [1
 
    -:12:18
    12| <Layout header={<Footer />} />; // ERROR: doesn't render Header
-                        ^^^^^^ [1]
+                        ^^^^^^
 
 References:
+   -:5:1
+    5| component Footer() { return <footer /> }
+       ^^^^^^^^^^^^^^^^^^ [1]
    -:7:26
     7| component Layout(header: renders Header) {
                                 ^^^^^^^^^^^^^^ [2]
@@ -30,9 +33,12 @@ Cannot create `Layout` element because in property `header`: `Footer` element [1
 
    -:18:18
    18| <Layout header={<Footer />} />; // ERROR
-                        ^^^^^^ [1]
+                        ^^^^^^
 
 References:
+   -:9:1
+    9| component Footer() {return <footer />}
+       ^^^^^^^^^^^^^^^^^^ [1]
    -:11:11
    11|   header: renders Header,
                  ^^^^^^^^^^^^^^ [2]

@@ -2179,18 +2179,6 @@ pub(super) fn reposition_reason<'cx>(
     use_desc: bool,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    reposition_reason_with_react_element(cx, env, trace, reason, use_desc, None, t)
-}
-
-pub(super) fn reposition_reason_with_react_element<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    use_desc: bool,
-    react_element: Option<&flow_typing_type::type_::ReactElementOrigin>,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
     let loc = reason.loc().dupe();
     let desc = if use_desc {
         Some(reason.desc(false))
@@ -2198,17 +2186,7 @@ pub(super) fn reposition_reason_with_react_element<'cx>(
         None
     };
     let annot_loc = reason.annot_loc().map(|l| l.dupe());
-    reposition_inner(
-        cx,
-        env,
-        trace,
-        loc,
-        desc,
-        annot_loc,
-        react_element,
-        true,
-        t.dupe(),
-    )
+    reposition_inner(cx, env, trace, loc, desc, annot_loc, true, t.dupe())
 }
 
 /// Set the position of `t`, preserving top-level `OpenT` wrappers for value/binding callers.
@@ -2221,7 +2199,7 @@ pub(super) fn reposition<'cx>(
     annot_loc: Option<ALoc>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
-    reposition_inner(cx, env, trace, loc, desc, annot_loc, None, false, t)
+    reposition_inner(cx, env, trace, loc, desc, annot_loc, false, t)
 }
 
 pub(super) fn reposition_for_flow<'cx>(
@@ -2233,7 +2211,7 @@ pub(super) fn reposition_for_flow<'cx>(
     annot_loc: Option<ALoc>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
-    reposition_inner(cx, env, trace, loc, desc, annot_loc, None, true, t)
+    reposition_inner(cx, env, trace, loc, desc, annot_loc, true, t)
 }
 
 fn reposition_inner<'cx>(
@@ -2243,7 +2221,6 @@ fn reposition_inner<'cx>(
     loc: ALoc,
     desc: Option<Option<&ReasonDesc>>,
     annot_loc: Option<ALoc>,
-    react_element: Option<&flow_typing_type::type_::ReactElementOrigin>,
     unwrap_open: bool,
     t: Type,
 ) -> Result<Type, FlowJsException> {
@@ -2256,7 +2233,6 @@ fn reposition_inner<'cx>(
     use flow_typing_type::type_::DefTInner;
     use flow_typing_type::type_::NominalType;
     use flow_typing_type::type_::NominalTypeInner;
-    use flow_typing_type::type_::ReactElementOrigin;
     use flow_typing_type::type_::constraint::Constraints;
     use flow_typing_type::type_::constraint::forcing_state::ForcingState;
     use flow_typing_type::type_::empty_t;
@@ -2276,7 +2252,6 @@ fn reposition_inner<'cx>(
         env: &FlowJsEnv,
         trace: Option<DepthTrace>,
         desc: Option<Option<&ReasonDesc>>,
-        react_element: Option<&ReactElementOrigin>,
         unwrap_open: bool,
         mod_reason: &dyn Fn(Reason) -> Reason,
         seen: &mut IntHashMap<i32, Option<Type>>,
@@ -2326,7 +2301,6 @@ fn reposition_inner<'cx>(
                     env,
                     trace,
                     desc,
-                    react_element,
                     unwrap_open,
                     mod_reason,
                     seen,
@@ -2385,7 +2359,6 @@ fn reposition_inner<'cx>(
                     env,
                     Some(eval_trace),
                     desc,
-                    None,
                     unwrap_open,
                     mod_reason,
                     seen,
@@ -2395,17 +2368,7 @@ fn reposition_inner<'cx>(
             TypeInner::UnionT(r, rep) => {
                 let r = mod_reason(r.dupe());
                 let rep = rep.try_ident_map_reasons(|inner_t| {
-                    recurse(
-                        cx,
-                        env,
-                        trace,
-                        desc,
-                        react_element,
-                        false,
-                        mod_reason,
-                        seen,
-                        inner_t,
-                    )
+                    recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)
                 })?;
                 Ok(Type::new(TypeInner::UnionT(r, rep)))
             }
@@ -2417,17 +2380,8 @@ fn reposition_inner<'cx>(
                 let underlying_t = match &nominal_type.underlying_t {
                     nominal::UnderlyingT::FullyOpaque => nominal_type.underlying_t.clone(),
                     nominal::UnderlyingT::OpaqueWithLocal { t: inner_t } => {
-                        let t_prime = recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            false,
-                            mod_reason,
-                            seen,
-                            inner_t,
-                        )?;
+                        let t_prime =
+                            recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)?;
                         if Type::ptr_eq(inner_t, &t_prime) {
                             nominal_type.underlying_t.clone()
                         } else {
@@ -2440,17 +2394,8 @@ fn reposition_inner<'cx>(
                             custom_error_loc,
                         }),
                     ) => {
-                        let t_prime = recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            false,
-                            mod_reason,
-                            seen,
-                            inner_t,
-                        )?;
+                        let t_prime =
+                            recurse(cx, env, trace, desc, false, mod_reason, seen, inner_t)?;
                         if Type::ptr_eq(inner_t, &t_prime) {
                             nominal_type.underlying_t.clone()
                         } else {
@@ -2462,36 +2407,12 @@ fn reposition_inner<'cx>(
                     }
                 };
                 let lower_t = option_utils::try_ident_map(
-                    |lt| {
-                        recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            false,
-                            mod_reason,
-                            seen,
-                            lt,
-                        )
-                    },
+                    |lt| recurse(cx, env, trace, desc, false, mod_reason, seen, lt),
                     Type::ptr_eq,
                     nominal_type.lower_t.dupe(),
                 )?;
                 let upper_t = option_utils::try_ident_map(
-                    |ut| {
-                        recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            false,
-                            mod_reason,
-                            seen,
-                            ut,
-                        )
-                    },
+                    |ut| recurse(cx, env, trace, desc, false, mod_reason, seen, ut),
                     Type::ptr_eq,
                     nominal_type.upper_t.dupe(),
                 )?;
@@ -2507,33 +2428,22 @@ fn reposition_inner<'cx>(
                 }))
             }
             TypeInner::DefT(r, def_t)
-                if let DefTInner::RendersT(renders_form, existing_elem) = def_t.deref() =>
-            {
-                let r = mod_reason(r.dupe());
-                let new_elem = react_element.duped().or_else(|| existing_elem.dupe());
-                let new_form = match renders_form.deref() {
-                    CanonicalRendersForm::StructuralRenders {
+                if let DefTInner::RendersT(renders_form, existing_elem) = def_t.deref()
+                    && let CanonicalRendersForm::StructuralRenders {
                         renders_variant,
                         renders_structural_type: inner_t,
-                    } => Rc::new(CanonicalRendersForm::StructuralRenders {
-                        renders_variant: *renders_variant,
-                        renders_structural_type: recurse(
-                            cx,
-                            env,
-                            trace,
-                            desc,
-                            react_element,
-                            false,
-                            mod_reason,
-                            seen,
-                            inner_t,
-                        )?,
-                    }),
-                    _ => renders_form.dupe(),
-                };
+                    } = renders_form.deref() =>
+            {
+                let r = mod_reason(r.dupe());
+                let new_form = Rc::new(CanonicalRendersForm::StructuralRenders {
+                    renders_variant: *renders_variant,
+                    renders_structural_type: recurse(
+                        cx, env, trace, desc, false, mod_reason, seen, inner_t,
+                    )?,
+                });
                 Ok(Type::new(TypeInner::DefT(
                     r,
-                    DefTType::new(DefTInner::RendersT(new_form, new_elem)),
+                    DefTType::new(DefTInner::RendersT(new_form, existing_elem.dupe())),
                 )))
             }
             _ => Ok(mod_reason_of_t(mod_reason, t)),
@@ -2545,7 +2455,6 @@ fn reposition_inner<'cx>(
         env,
         trace,
         desc,
-        react_element,
         unwrap_open,
         &mod_reason,
         &mut IntHashMap::default(),

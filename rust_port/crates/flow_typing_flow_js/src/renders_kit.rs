@@ -13,6 +13,7 @@ use dupe::Dupe;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
+use flow_data_structure_wrapper::int_map::IntHashSet;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EIncompatibleTypesWithUseOpData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -61,7 +62,37 @@ fn reconstruct_render_type(
 }
 
 fn frame_renders_compat(use_op: UseOp) -> UseOp {
-    VirtualUseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op)
+    VirtualUseOp::frame(VirtualFrameUseOp::RendersCompatibility(None), use_op)
+}
+
+fn frame_renders_super(reasonl: &Reason, use_op: UseOp) -> UseOp {
+    VirtualUseOp::frame(
+        VirtualFrameUseOp::RendersCompatibility(Some(Box::new(reasonl.loc().dupe()))),
+        use_op,
+    )
+}
+
+fn is_default_renders<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+    let mut cur = t.dupe();
+    let mut seen = IntHashSet::default();
+    loop {
+        match cur.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if !seen.insert(id) {
+                    return false;
+                }
+                cur = cx.resolve_tvar(id);
+            }
+            TypeInner::DefT(_, def_t) => {
+                return matches!(
+                    def_t.deref(),
+                    DefTInner::RendersT(deref!(CanonicalRendersForm::DefaultRenders), _)
+                );
+            }
+            _ => return false,
+        }
+    }
 }
 
 fn incompatible_renders_error(lower: &Type, upper: &Type, use_op: UseOp) -> ErrorMessage<ALoc> {
@@ -167,22 +198,24 @@ pub fn rec_renders_to_renders<'cx>(
             {
                 Ok(())
             } else {
-                // We reposition the super using l's reason for better error messages
-                let repositioned_super = FlowJs::reposition_reason_with_react_element(
-                    cx,
-                    env,
-                    Some(trace),
-                    reasonl,
-                    true,
-                    elem_l,
-                    renders_super,
-                )?;
+                let (use_op, super_t) = if is_default_renders(cx, renders_super) {
+                    (
+                        frame_renders_compat(use_op),
+                        reconstruct_render_type(
+                            reasonl,
+                            &CanonicalRendersForm::DefaultRenders,
+                            elem_l,
+                        ),
+                    )
+                } else {
+                    (frame_renders_super(reasonl, use_op), renders_super.dupe())
+                };
                 FlowJs::rec_flow_t_with_env(
                     cx,
                     env,
                     trace,
-                    frame_renders_compat(use_op),
-                    &repositioned_super,
+                    use_op,
+                    &super_t,
                     &reconstruct_render_type(reasonu, u, elem_u),
                 )?;
                 Ok(())
@@ -209,23 +242,19 @@ pub fn rec_renders_to_renders<'cx>(
                 t,
             )? {
                 let u_type = reconstruct_render_type(reasonu, u, elem_u);
-                let repositioned_super = FlowJs::reposition_reason_with_react_element(
-                    cx,
-                    env,
-                    Some(trace),
-                    reasonl,
-                    true,
-                    elem_l,
-                    renders_super,
-                )?;
-                FlowJs::rec_flow_t_with_env(
-                    cx,
-                    env,
-                    trace,
-                    frame_renders_compat(use_op),
-                    &repositioned_super,
-                    &u_type,
-                )?;
+                let (use_op, super_t) = if is_default_renders(cx, renders_super) {
+                    (
+                        frame_renders_compat(use_op),
+                        reconstruct_render_type(
+                            reasonl,
+                            &CanonicalRendersForm::DefaultRenders,
+                            elem_l,
+                        ),
+                    )
+                } else {
+                    (frame_renders_super(reasonl, use_op), renders_super.dupe())
+                };
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &super_t, &u_type)?;
             }
             Ok(())
         }

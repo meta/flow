@@ -7266,7 +7266,7 @@ pub fn rec_sub_t<'cx>(
                 }
                 ComponentKind::Structural => rendersl.dupe(),
             };
-            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op);
+            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility(None), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &rendersl, rendersu)
         }
         #[rustfmt::skip]
@@ -7290,7 +7290,7 @@ pub fn rec_sub_t<'cx>(
             (idu, Some(name_u.as_str())),
         ) => {
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), configu, configl)?;
-            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility, use_op);
+            let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility(None), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, rendersl, rendersu)
         }
         (DefT(reasonl, deref!(RendersT(r1, elem_l))), DefT(reasonu, deref!(RendersT(r2, elem_u)))) => {

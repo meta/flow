@@ -2722,9 +2722,12 @@ Cannot return `match` because `React.Node` [1] does not render `Other` [2]. [inc
 
    render_types.js:115:41
    115|   return match (input) { const inner => inner }; // ERROR
-                                                ^^^^^ [1]
+                                                ^^^^^
 
 References:
+   render_types.js:114:30
+   114| function rejectsOther(input: renders Inner): renders Other {
+                                     ^^^^^^^^^^^^^ [1]
    render_types.js:114:46
    114| function rejectsOther(input: renders Inner): renders Other {
                                                      ^^^^^^^^^^^^^ [2]

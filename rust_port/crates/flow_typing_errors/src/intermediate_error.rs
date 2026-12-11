@@ -612,10 +612,10 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         | ConstrainedAssignment(..)
         | MappedTypeKeyCompatibility(..)
         | TypeGuardCompatibility
-        | RendersCompatibility
         | ReactDeepReadOnly(..)
         | UnionRepresentative(..)
         | SpreadArg(..) => frame,
+        RendersCompatibility(_) => RendersCompatibility(None),
     }
 }
 
@@ -2737,8 +2737,7 @@ where
                         | VirtualFrameUseOp::ReactGetConfig { .. }
                         | VirtualFrameUseOp::RecordConstructor
                         | VirtualFrameUseOp::MappedTypeKeyCompatibility(..)
-                        | VirtualFrameUseOp::TupleAssignment
-                        | VirtualFrameUseOp::RendersCompatibility => loop_impl(
+                        | VirtualFrameUseOp::TupleAssignment => loop_impl(
                             loc,
                             frames,
                             inner.dupe(),
@@ -2749,6 +2748,31 @@ where
                             opt_incompatibility_pair,
                             speculation,
                         ),
+
+                        VirtualFrameUseOp::RendersCompatibility(anchor) => {
+                            let final_loc = match anchor {
+                                Some(deref!(anchor_loc)) => {
+                                    let frame_loc = loc_of_aloc(anchor_loc);
+                                    if frame_loc.contains(&loc) {
+                                        loc
+                                    } else {
+                                        frame_loc
+                                    }
+                                }
+                                None => loc,
+                            };
+                            loop_impl(
+                                final_loc,
+                                frames,
+                                inner.dupe(),
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                            )
+                        }
 
                         VirtualFrameUseOp::ReactDeepReadOnly(deref!((_, DroType::DebugAnnot))) => {
                             loop_impl(
@@ -4031,7 +4055,7 @@ where
                     upper_desc,
                 });
                 let message = match use_op.deref() {
-                    VirtualUseOpInner::Frame(VirtualFrameUseOp::RendersCompatibility, _) => {
+                    VirtualUseOpInner::Frame(VirtualFrameUseOp::RendersCompatibility(..), _) => {
                         Message::MessageDoesNotRenderWithPrintedTypes(data)
                     }
                     _ => Message::MessageIncompatibleGeneralWithPrintedTypes(data),

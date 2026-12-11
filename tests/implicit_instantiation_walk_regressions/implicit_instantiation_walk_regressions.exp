@@ -664,14 +664,17 @@ References:
 
 Error ----------------------------------------------------------------------------------------- jsx_render_hint.js:33:16
 
-Cannot create `Page` element because in property `header`: `Boundary` element [1] does not render `Header` [2].
+Cannot create `Page` element because in property `header`: `Other` element [1] does not render `Header` [2].
 [incompatible-type]
 
    jsx_render_hint.js:33:16
    33| <Page header={<Boundary><Other /></Boundary>} />; // error
-                      ^^^^^^^^ [1]
+                      ^^^^^^^^
 
 References:
+   jsx_render_hint.js:6:1
+    6| component Other() {
+       ^^^^^^^^^^^^^^^^^ [1]
    jsx_render_hint.js:9:24
     9| component Page(header: renders Header, footer?: renders Header) {
                               ^^^^^^^^^^^^^^ [2]

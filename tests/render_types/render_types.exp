@@ -12,15 +12,18 @@ References:
            ^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------- fragment.js:9:26
+Error ------------------------------------------------------------------------------------------------- fragment.js:9:29
 
-Cannot assign `<>...</>` to `el3` because `Fragment` element [1] does not render `Bad` [2]. [incompatible-type]
+Cannot assign `<>...</>` to `el3` because `React.Node` [1] does not render `Bad` [2]. [incompatible-type]
 
-   fragment.js:9:26
+   fragment.js:9:29
    9| const el3: renders Bad = <><Bar/></>; // ERROR
-                               ^^^^^^^^^^^ [1]
+                                  ^^^
 
 References:
+   fragment.js:4:17
+   4| component Bar() renders Foo { return <Foo /> }
+                      ^^^^^^^^^^^ [1]
    fragment.js:9:12
    9| const el3: renders Bad = <><Bar/></>; // ERROR
                  ^^^^^^^^^^^ [2]
@@ -28,14 +31,17 @@ References:
 
 Error ---------------------------------------------------------------------------------------- generic_provider.js:93:23
 
-Cannot create `AcceptsFirst` element because in property `child`: `GenericProvider` element [1] does not render
-`First` [2]. [incompatible-type]
+Cannot create `AcceptsFirst` element because in property `child`: `Second` element [1] does not render `First` [2].
+[incompatible-type]
 
    generic_provider.js:93:23
    93| <AcceptsFirst child={<GenericProvider><Second /></GenericProvider>} />; // ERROR
-                             ^^^^^^^^^^^^^^^ [1]
+                             ^^^^^^^^^^^^^^^
 
 References:
+   generic_provider.js:50:1
+   50| component Second() {
+       ^^^^^^^^^^^^^^^^^^ [1]
    generic_provider.js:58:31
    58| component AcceptsFirst(child: renders First) {
                                      ^^^^^^^^^^^^^ [2]
@@ -44,14 +50,17 @@ References:
 Error ----------------------------------------------------------------------------------------- generic_provider.js:96:6
 
 Cannot create `AcceptsEither` element because in property `child`: [incompatible-type]
- - Either `EitherGenericProvider` element [1] does not render `First` [2].
- - Or `EitherGenericProvider` element [1] does not render `Second` [2].
+ - Either `Third` element [1] does not render `First` [2].
+ - Or `Third` element [1] does not render `Second` [2].
 
    generic_provider.js:96:6
    96|     <EitherGenericProvider
-            ^^^^^^^^^^^^^^^^^^^^^ [1]
+            ^^^^^^^^^^^^^^^^^^^^^
 
 References:
+   generic_provider.js:54:1
+   54| component Third() {
+       ^^^^^^^^^^^^^^^^^ [1]
    generic_provider.js:66:32
    66| component AcceptsEither(child: renders (First | Second)) {
                                       ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -63,9 +72,12 @@ Cannot cast `<Foo />` to `renders Bar` because `Foo` element [1] does not render
 
    import.js:7:2
    7| <Foo /> as renders Bar; // ERROR
-       ^^^ [1]
+       ^^^
 
 References:
+   export.js:1:8
+   1| export component Foo() { return null }
+             ^^^^^^^^^^^^^^^ [1]
    import.js:7:12
    7| <Foo /> as renders Bar; // ERROR
                  ^^^^^^^^^^^ [2]
@@ -77,9 +89,12 @@ Cannot cast `<Bar />` to `renders Foo` because `Bar` element [1] does not render
 
    import.js:8:2
    8| <Bar /> as renders Foo; // ERROR
-       ^^^ [1]
+       ^^^
 
 References:
+   import.js:6:1
+   6| component Bar() { return null }
+      ^^^^^^^^^^^^^^^ [1]
    import.js:8:12
    8| <Bar /> as renders Foo; // ERROR
                  ^^^^^^^^^^^ [2]
@@ -92,9 +107,12 @@ Cannot cast `<MaybeFoo />` to `renders Foo` because a value that renders nothing
 
    import.js:10:2
    10| <MaybeFoo /> as renders Foo; // ERROR
-        ^^^^^^^^ [1]
+        ^^^^^^^^
 
 References:
+   export.js:6:29
+    6| export component MaybeFoo() renders? Foo { return null }
+                                   ^^^^^^^^^^^^ [1]
    import.js:10:17
    10| <MaybeFoo /> as renders Foo; // ERROR
                        ^^^^^^^^^^^ [2]
@@ -106,16 +124,16 @@ Cannot cast `<StarFoo />` to `renders Foo` because `ReadonlyArray<renders* Foo>`
 [incompatible-type]
 
    import.js:14:2
-     14| <StarFoo /> as renders Foo; // ERROR
-          ^^^^^^^
+   14| <StarFoo /> as renders Foo; // ERROR
+        ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1175:15
-   1175| declare class ReadonlyArray<T> {
-                       ^^^^^^^^^^^^^ [1]
+   export.js:7:28
+    7| export component StarFoo() renders* Foo { return null }
+                                  ^^^^^^^^^^^^ [1]
    import.js:14:16
-     14| <StarFoo /> as renders Foo; // ERROR
-                        ^^^^^^^^^^^ [2]
+   14| <StarFoo /> as renders Foo; // ERROR
+                      ^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- import.js:14:2
@@ -125,9 +143,12 @@ Cannot cast `<StarFoo />` to `renders Foo` because a value that renders nothing 
 
    import.js:14:2
    14| <StarFoo /> as renders Foo; // ERROR
-        ^^^^^^^ [1]
+        ^^^^^^^
 
 References:
+   export.js:7:28
+    7| export component StarFoo() renders* Foo { return null }
+                                  ^^^^^^^^^^^^ [1]
    import.js:14:16
    14| <StarFoo /> as renders Foo; // ERROR
                       ^^^^^^^^^^^ [2]
@@ -139,16 +160,16 @@ Cannot cast `<StarFoo />` to `renders? Foo` because `ReadonlyArray<renders* Foo>
 [incompatible-type]
 
    import.js:15:2
-     15| <StarFoo /> as renders? Foo; // ERROR
-          ^^^^^^^
+   15| <StarFoo /> as renders? Foo; // ERROR
+        ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1175:15
-   1175| declare class ReadonlyArray<T> {
-                       ^^^^^^^^^^^^^ [1]
+   export.js:7:28
+    7| export component StarFoo() renders* Foo { return null }
+                                  ^^^^^^^^^^^^ [1]
    import.js:15:16
-     15| <StarFoo /> as renders? Foo; // ERROR
-                        ^^^^^^^^^^^^ [2]
+   15| <StarFoo /> as renders? Foo; // ERROR
+                      ^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- import_typeof_renders.js:15:25
@@ -157,9 +178,12 @@ Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not ren
 
    import_typeof_renders.js:15:25
    15| const bad1: U_direct = <NotPoly />; // ERROR
-                               ^^^^^^^ [1]
+                               ^^^^^^^
 
 References:
+   import_typeof_renders.js:14:1
+   14| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    import_typeof_renders.js:15:13
    15| const bad1: U_direct = <NotPoly />; // ERROR
                    ^^^^^^^^ [2]
@@ -171,9 +195,12 @@ Cannot assign `<NotPoly />` to `bad2` because `NotPoly` element [1] does not ren
 
    import_typeof_renders.js:16:25
    16| const bad2: U_typeof = <NotPoly />; // ERROR
-                               ^^^^^^^ [1]
+                               ^^^^^^^
 
 References:
+   import_typeof_renders.js:14:1
+   14| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    import_typeof_renders.js:16:13
    16| const bad2: U_typeof = <NotPoly />; // ERROR
                    ^^^^^^^^ [2]
@@ -185,9 +212,12 @@ Cannot assign `<NotPoly />` to `bad3` because `NotPoly` element [1] does not ren
 
    import_typeof_renders.js:17:29
    17| const bad3: U_cjs_getter = <NotPoly />; // ERROR
-                                   ^^^^^^^ [1]
+                                   ^^^^^^^
 
 References:
+   import_typeof_renders.js:14:1
+   14| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    import_typeof_renders.js:17:13
    17| const bad3: U_cjs_getter = <NotPoly />; // ERROR
                    ^^^^^^^^^^^^ [2]
@@ -199,9 +229,12 @@ Cannot assign `<NotPoly />` to `badTypeof` because `NotPoly` element [1] does no
 
    import_typeof_renders_import.js:8:30
    8| const badTypeof: U_typeof = <NotPoly />; // ERROR
-                                   ^^^^^^^ [1]
+                                   ^^^^^^^
 
 References:
+   import_typeof_renders_import.js:4:1
+   4| component NotPoly() {
+      ^^^^^^^^^^^^^^^^^^^ [1]
    import_typeof_renders_import.js:8:18
    8| const badTypeof: U_typeof = <NotPoly />; // ERROR
                        ^^^^^^^^ [2]
@@ -214,9 +247,12 @@ Cannot assign `<NotPoly />` to `badCJSGetter` because `NotPoly` element [1] does
 
    import_typeof_renders_import.js:9:37
    9| const badCJSGetter: U_cjs_getter = <NotPoly />; // ERROR
-                                          ^^^^^^^ [1]
+                                          ^^^^^^^
 
 References:
+   import_typeof_renders_import.js:4:1
+   4| component NotPoly() {
+      ^^^^^^^^^^^^^^^^^^^ [1]
    import_typeof_renders_import.js:9:21
    9| const badCJSGetter: U_cjs_getter = <NotPoly />; // ERROR
                           ^^^^^^^^^^^^ [2]
@@ -340,14 +376,17 @@ appear in renders. If you want to express the idea of rendering zero or one item
 
 Error ----------------------------------------------------------------------------------------------------- poly.js:33:6
 
-Cannot create `FooContainer` element because in property `children`: `Fragment` element [1] does not render `Foo` [2].
+Cannot create `FooContainer` element because in property `children`: `Bar` element [1] does not render `Foo` [2].
 [incompatible-type]
 
    poly.js:33:6
    33|     <Fragment>
-            ^^^^^^^^ [1]
+            ^^^^^^^^
 
 References:
+   poly.js:16:1
+   16| component Bar() {
+       ^^^^^^^^^^^^^^^ [1]
    poly.js:20:34
    20| component FooContainer(children: renders Foo) {
                                         ^^^^^^^^^^^ [2]
@@ -360,9 +399,12 @@ Cannot cast `el` to `renders NotAButton` because `Button` element [1] does not r
 
    poly_component_type.js:8:1
    8| el as renders NotAButton; // ERROR
-      ^^ [1]
+      ^^
 
 References:
+   poly_component_type.js:4:1
+   4| declare component Button();
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    poly_component_type.js:8:7
    8| el as renders NotAButton; // ERROR
             ^^^^^^^^^^^^^^^^^^ [2]
@@ -375,9 +417,12 @@ Cannot cast `<Poly2 />` to `renders? NotAButton` because `Button` element [1] do
 
    poly_component_type.js:15:9
    15| <Poly2><Button /></Poly2> as renders? NotAButton; // ERROR
-               ^^^^^^ [1]
+               ^^^^^^
 
 References:
+   poly_component_type.js:4:1
+    4| declare component Button();
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    poly_component_type.js:15:30
    15| <Poly2><Button /></Poly2> as renders? NotAButton; // ERROR
                                     ^^^^^^^^^^^^^^^^^^^ [2]
@@ -390,9 +435,12 @@ Cannot cast `<Poly2 />` to `renders* NotAButton` because `Button` element [1] do
 
    poly_component_type.js:17:9
    17| <Poly2><Button /></Poly2> as renders* NotAButton; // ERROR
-               ^^^^^^ [1]
+               ^^^^^^
 
 References:
+   poly_component_type.js:4:1
+    4| declare component Button();
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    poly_component_type.js:17:30
    17| <Poly2><Button /></Poly2> as renders* NotAButton; // ERROR
                                     ^^^^^^^^^^^^^^^^^^^ [2]
@@ -427,9 +475,12 @@ Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not ren
 
    poly_no_args.js:15:18
    15| const bad1: U = <NotPoly />; // ERROR
-                        ^^^^^^^ [1]
+                        ^^^^^^^
 
 References:
+   poly_no_args.js:14:1
+   14| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    poly_no_args.js:15:13
    15| const bad1: U = <NotPoly />; // ERROR
                    ^ [2]
@@ -443,9 +494,12 @@ Cannot assign `<NotPoly />` to `bad2` because: [incompatible-type]
 
    poly_no_args.js:16:22
    16| const bad2: Multi = <NotPoly />; // ERROR
-                            ^^^^^^^ [1]
+                            ^^^^^^^
 
 References:
+   poly_no_args.js:14:1
+   14| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    poly_no_args.js:8:21
     8| export type Multi = renders (Poly | Poly2);
                            ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -471,9 +525,12 @@ Cannot assign `<NotPoly />` to `bad1` because `NotPoly` element [1] does not ren
 
    poly_no_args_import.js:14:18
    14| const bad1: U = <NotPoly />; // ERROR
-                        ^^^^^^^ [1]
+                        ^^^^^^^
 
 References:
+   poly_no_args_import.js:13:1
+   13| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    poly_no_args_import.js:14:13
    14| const bad1: U = <NotPoly />; // ERROR
                    ^ [2]
@@ -485,9 +542,12 @@ Cannot assign `<NotPoly />` to `bad2` because `NotPoly` element [1] does not ren
 
    poly_no_args_import.js:15:19
    15| const bad2: U2 = <NotPoly />; // ERROR
-                         ^^^^^^^ [1]
+                         ^^^^^^^
 
 References:
+   poly_no_args_import.js:13:1
+   13| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    poly_no_args_import.js:15:13
    15| const bad2: U2 = <NotPoly />; // ERROR
                    ^^ [2]
@@ -501,9 +561,12 @@ Cannot assign `<NotPoly />` to `bad3` because: [incompatible-type]
 
    poly_no_args_import.js:16:22
    16| const bad3: Multi = <NotPoly />; // ERROR
-                            ^^^^^^^ [1]
+                            ^^^^^^^
 
 References:
+   poly_no_args_import.js:13:1
+   13| component NotPoly() { return null }
+       ^^^^^^^^^^^^^^^^^^^ [1]
    poly_no_args.js:8:21
     8| export type Multi = renders (Poly | Poly2);
                            ^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -533,9 +596,12 @@ Cannot cast `<Bar />` to `renders? MenuItem` because `Bar` element [1] does not 
 
    renders_maybe.js:23:3
    23| (<Bar />) as renders? MenuItem; // ERROR
-         ^^^ [1]
+         ^^^
 
 References:
+   renders_maybe.js:13:1
+   13| component Bar() {
+       ^^^^^^^^^^^^^^^ [1]
    renders_maybe.js:23:14
    23| (<Bar />) as renders? MenuItem; // ERROR
                     ^^^^^^^^^^^^^^^^^ [2]
@@ -547,9 +613,12 @@ Cannot cast `Bad` to `renders? MenuItem` because `React.Node` [1] does not rende
 
    renders_maybe.js:30:1
    30| Bad as renders? MenuItem; // ERROR
-       ^^^ [1]
+       ^^^
 
 References:
+   renders_maybe.js:29:20
+   29| declare const Bad: renders? (MenuItem | BlueMenuItem | MaybeMenuItem | Bar);
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_maybe.js:30:8
    30| Bad as renders? MenuItem; // ERROR
               ^^^^^^^^^^^^^^^^^ [2]
@@ -603,8 +672,8 @@ References:
 
 Error -------------------------------------------------------------------------------------------- renders_maybe.js:39:1
 
-Cannot cast `rendersMaybeUnion` to `renders MenuItem` because a value that renders nothing [1] does not render
-`MenuItem` [2]. [incompatible-type]
+Cannot cast `rendersMaybeUnion` to `renders MenuItem` because `React.Node` [1] does not render `MenuItem` [2].
+[incompatible-type]
 
    renders_maybe.js:39:1
    39| rendersMaybeUnion as renders MenuItem; // ERROR
@@ -621,14 +690,17 @@ References:
 
 Error -------------------------------------------------------------------------------------------- renders_maybe.js:39:1
 
-Cannot cast `rendersMaybeUnion` to `renders MenuItem` because `React.Node` [1] does not render `MenuItem` [2].
-[incompatible-type]
+Cannot cast `rendersMaybeUnion` to `renders MenuItem` because a value that renders nothing [1] does not render
+`MenuItem` [2]. [incompatible-type]
 
    renders_maybe.js:39:1
    39| rendersMaybeUnion as renders MenuItem; // ERROR
-       ^^^^^^^^^^^^^^^^^ [1]
+       ^^^^^^^^^^^^^^^^^
 
 References:
+   renders_maybe.js:38:34
+   38| declare const rendersMaybeUnion: renders? (MenuItem | Bar);
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    renders_maybe.js:39:22
    39| rendersMaybeUnion as renders MenuItem; // ERROR
                             ^^^^^^^^^^^^^^^^ [2]
@@ -689,9 +761,9 @@ Cannot cast `<Bar />` to `?renders MenuItem | renders BlueMenuItem` because: [in
         ^^^^^^^
 
 References:
-   renders_maybe.js:54:3
-   54| (<Bar />) as (renders MenuItem) | (renders BlueMenuItem) | null | undefined; // ERROR, `null` and `undefined` not tried
-         ^^^ [1]
+   renders_maybe.js:13:1
+   13| component Bar() {
+       ^^^^^^^^^^^^^^^ [1]
    renders_maybe.js:54:15
    54| (<Bar />) as (renders MenuItem) | (renders BlueMenuItem) | null | undefined; // ERROR, `null` and `undefined` not tried
                      ^^^^^^^^^^^^^^^^ [2]
@@ -708,9 +780,12 @@ Cannot cast `<Bar />` to `?renders (BlueMenuItem | MenuItem)` because: [incompat
 
    renders_maybe.js:55:3
    55| (<Bar />) as ?(renders (MenuItem | BlueMenuItem)); // ERROR
-         ^^^ [1]
+         ^^^
 
 References:
+   renders_maybe.js:13:1
+   13| component Bar() {
+       ^^^^^^^^^^^^^^^ [1]
    renders_maybe.js:55:16
    55| (<Bar />) as ?(renders (MenuItem | BlueMenuItem)); // ERROR
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
@@ -780,9 +855,12 @@ Cannot cast array literal to `renders* MenuItem` because `Bad` element [1] does 
 
    renders_star.js:31:35
    31| [<MenuItem />, <BlueMenuItem />, <Bad />] as renders* MenuItem; // ERROR
-                                         ^^^ [1]
+                                         ^^^
 
 References:
+   renders_star.js:24:1
+   24| component Bad() { return null }
+       ^^^^^^^^^^^^^^^ [1]
    renders_star.js:31:46
    31| [<MenuItem />, <BlueMenuItem />, <Bad />] as renders* MenuItem; // ERROR
                                                     ^^^^^^^^^^^^^^^^^ [2]
@@ -958,9 +1036,16 @@ Cannot cast `rendersFooOrBar` to `renders Foo | renders Bar` because: [incompati
 
    renders_to_renders.js:38:3
    38|   rendersFooOrBar as typeof rendersFooOrRendersBar; // ERROR
-         ^^^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^
 
 References:
+   renders_to_renders.js:21:32
+                                      v--------
+   21| declare const rendersFooOrBar: renders (
+   22|   | Foo
+   23|   | Bar
+   24| );
+       ^ [1]
    renders_to_renders.js:26:5
    26|   | renders Foo
            ^^^^^^^^^^^ [2]
@@ -975,9 +1060,12 @@ Cannot cast `rendersFoo` to `renders Bar` because `React.Node` [1] does not rend
 
    renders_to_renders.js:44:3
    44|   rendersFoo as renders Bar; // ERROR
-         ^^^^^^^^^^ [1]
+         ^^^^^^^^^^
 
 References:
+   renders_to_renders.js:18:27
+   18| declare const rendersFoo: renders Foo;
+                                 ^^^^^^^^^^^ [1]
    renders_to_renders.js:44:17
    44|   rendersFoo as renders Bar; // ERROR
                        ^^^^^^^^^^^ [2]
@@ -989,9 +1077,12 @@ Cannot cast `rendersFoo` to `renders Bar` because `React.Node` [1] does not rend
 
    renders_to_renders.js:45:3
    45|   rendersFoo as renders Bar; // ERROR
-         ^^^^^^^^^^ [1]
+         ^^^^^^^^^^
 
 References:
+   renders_to_renders.js:18:27
+   18| declare const rendersFoo: renders Foo;
+                                 ^^^^^^^^^^^ [1]
    renders_to_renders.js:45:17
    45|   rendersFoo as renders Bar; // ERROR
                        ^^^^^^^^^^^ [2]
@@ -1055,9 +1146,16 @@ Cannot cast `rendersQux` to `renders (Baz | Foo)` because: [incompatible-type]
 
    renders_to_renders.js:62:3
    62|   rendersQux as renders (Foo | Baz); // ERROR
-         ^^^^^^^^^^ [1]
+         ^^^^^^^^^^
 
 References:
+   renders_to_renders.js:11:17
+                       v--------
+   11| component Qux() renders (
+   12|   | Foo
+   13|   | Bar
+   14| ) {
+       ^ [1]
    renders_to_renders.js:62:17
    62|   rendersQux as renders (Foo | Baz); // ERROR
                        ^^^^^^^^^^^^^^^^^^^ [2]
@@ -1136,9 +1234,12 @@ Cannot cast `rendersBazOrBaz` to `renders Bar` because `React.Node` [1] does not
 
    renders_to_renders.js:78:3
    78|   rendersBazOrBaz as renders Bar; // ERROR
-         ^^^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^
 
 References:
+   renders_to_renders.js:8:17
+    8| component Baz() renders Foo {
+                       ^^^^^^^^^^^ [1]
    renders_to_renders.js:78:22
    78|   rendersBazOrBaz as renders Bar; // ERROR
                             ^^^^^^^^^^^ [2]
@@ -1152,9 +1253,16 @@ Cannot cast `rendersFooOrBar` to `renders (Baz | Foo)` because: [incompatible-ty
 
    renders_to_renders.js:88:3
    88|   rendersFooOrBar as renders (
-         ^^^^^^^^^^^^^^^ [1]
+         ^^^^^^^^^^^^^^^
 
 References:
+   renders_to_renders.js:21:32
+                                      v--------
+   21| declare const rendersFooOrBar: renders (
+   22|   | Foo
+   23|   | Bar
+   24| );
+       ^ [1]
    renders_to_renders.js:88:22
                             v--------
    88|   rendersFooOrBar as renders (
@@ -1491,9 +1599,12 @@ Cannot cast `<Bar />` to `renders "svg"` because `Bar` element [1] does not rend
 
    svg.js:22:2
    22| <Bar /> as renders 'svg'; // error
-        ^^^ [1]
+        ^^^
 
 References:
+   svg.js:21:1
+   21| declare component Bar();
+       ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    svg.js:22:20
    22| <Bar /> as renders 'svg'; // error
                           ^^^^^ [2]
@@ -1507,9 +1618,12 @@ Cannot cast `a` to `renders (Bar | Foo)` because: [incompatible-type]
 
    union_promotion.js:6:1
    6| a as renders (Foo | Bar); // ERROR
-      ^ [1]
+      ^
 
 References:
+   union_promotion.js:5:18
+   5| declare const a: renders Baz;
+                       ^^^^^^^^^^^ [1]
    union_promotion.js:6:6
    6| a as renders (Foo | Bar); // ERROR
            ^^^^^^^^^^^^^^^^^^^ [2]

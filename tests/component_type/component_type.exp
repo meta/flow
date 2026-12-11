@@ -521,9 +521,9 @@ that renders nothing [1] does not render `A` [2]. [incompatible-type]
        ^
 
 References:
-   everything_implicit_instantiation.js:8:23
-    8| const C = idComponent(B);
-                             ^ [1]
+   everything_implicit_instantiation.js:6:82
+    6| declare component B(ref: React.RefSetter<Set<string>>, foo: string, bar: number) renders? A;
+                                                                                        ^^^^^^^^^^ [1]
    everything_implicit_instantiation.js:12:77
    12| C as component(ref: React.RefSetter<Set<string>>, foo: string, bar: number) renders A; // error
                                                                                    ^^^^^^^^^ [2]
@@ -1065,9 +1065,9 @@ Cannot cast `C` to `component() renders A` because a value that renders nothing 
        ^
 
 References:
-   renders_implicit_instantiation.js:9:23
-    9| const C = idComponent(B);
-                             ^ [1]
+   renders_implicit_instantiation.js:7:23
+    7| declare component B() renders? A;
+                             ^^^^^^^^^^ [1]
    renders_implicit_instantiation.js:12:18
    12| C as component() renders A; // error: renders A ~> renders? A
                         ^^^^^^^^^ [2]
@@ -1075,16 +1075,16 @@ References:
 
 Error --------------------------------------------------------------------------- renders_implicit_instantiation.js:13:1
 
-Cannot cast `C` to `component() renders? A2` because `B` element [1] does not render `A2` [2]. [incompatible-type]
+Cannot cast `C` to `component() renders? A2` because `React.Node` [1] does not render `A2` [2]. [incompatible-type]
 
    renders_implicit_instantiation.js:13:1
    13| C as component() renders? A2; // error: renders? A2 ~> renders? A
        ^
 
 References:
-   renders_implicit_instantiation.js:9:23
-    9| const C = idComponent(B);
-                             ^ [1]
+   renders_implicit_instantiation.js:7:23
+    7| declare component B() renders? A;
+                             ^^^^^^^^^^ [1]
    renders_implicit_instantiation.js:13:18
    13| C as component() renders? A2; // error: renders? A2 ~> renders? A
                         ^^^^^^^^^^^ [2]

@@ -758,26 +758,6 @@ impl FlowJs {
         helpers::reposition_reason(cx, env, trace, reason, use_desc.unwrap_or(false), t)
     }
 
-    pub(crate) fn reposition_reason_with_react_element<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        reason: &Reason,
-        use_desc: bool,
-        react_element: Option<&flow_typing_type::type_::ReactElementOrigin>,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition_reason_with_react_element(
-            cx,
-            env,
-            trace,
-            reason,
-            use_desc,
-            react_element,
-            t,
-        )
-    }
-
     pub(super) fn multiflow_subtype_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

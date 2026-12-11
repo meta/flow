@@ -1696,7 +1696,7 @@ where
                 opaque_t_reason: mod_reason(opaque_t_reason),
             },
             TypeGuardCompatibility => TypeGuardCompatibility,
-            RendersCompatibility => RendersCompatibility,
+            RendersCompatibility(loc) => RendersCompatibility(loc.map(|l| Box::new(f(*l)))),
             UnifyFlip => UnifyFlip,
             EnumRepresentationTypeCompatibility { lower, upper } => {
                 EnumRepresentationTypeCompatibility {
