@@ -1317,7 +1317,11 @@ fn __flow_impl<'cx>(
             let annot_loc = r.annot_loc().map(|l| l.dupe());
             let repos_t =
                 helpers::reposition_for_flow(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
-            rec_flow(cx, env, trace, (&repos_t, u))?;
+            return Ok(Some(TailCall::RecFlow(
+                repos_t,
+                u.dupe(),
+                DepthTrace::rec_trace(trace),
+            )));
         }
         // ***************
         // * annotations *
