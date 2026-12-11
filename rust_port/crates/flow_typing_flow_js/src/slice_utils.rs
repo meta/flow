@@ -751,13 +751,6 @@ pub fn get_prop<'a>(
     match (p, dicts) {
         (Some(p), _) => Some(Cow::Borrowed(p)),
         (None, []) => None,
-        (None, [d]) => Some(Cow::Owned(mk_slice_prop(
-            Some(type_util::loc_of_t(&d.key).dupe()),
-            read_dict(r, d),
-            Polarity::Neutral,
-            false,
-            true,
-        ))),
         (None, dicts) => {
             let specific = matching_dicts_for_name(r, key, dicts);
             let first = *specific.first()?;
@@ -2318,11 +2311,7 @@ fn intersect_slice_contents<'cx>(
             (Some(p1), None) => {
                 let opt = property::is_optional(p1);
                 let mut acc = p1.dupe();
-                let targets = match other_dicts2 {
-                    [d] => vec![d],
-                    ds => matching_dicts_for_name(r2, k, ds),
-                };
-                for d2 in targets {
+                for d2 in matching_dicts_for_name(r2, k, other_dicts2) {
                     acc = merge_props(&acc, &read_dict_prop(r2, d2, opt));
                 }
                 Some(acc)
@@ -2330,11 +2319,7 @@ fn intersect_slice_contents<'cx>(
             (None, Some(p2)) => {
                 let opt = property::is_optional(p2);
                 let mut acc = p2.dupe();
-                let targets = match other_dicts1 {
-                    [d] => vec![d],
-                    ds => matching_dicts_for_name(r1, k, ds),
-                };
-                for d1 in targets {
+                for d1 in matching_dicts_for_name(r1, k, other_dicts1) {
                     acc = merge_props(&read_dict_prop(r1, d1, opt), &acc);
                 }
                 Some(acc)
@@ -2402,8 +2387,9 @@ fn intersect_slice_contents<'cx>(
                     }
                 }
             }
-            // Incomparable overlapping pairs for object intersection (e.g. `['a'|'b'] & ['b'|'c']`),
-            // skipping pairs where both sides were already emitted (preserving `A & A` idempotence).
+            // Incomparable overlapping pairs for object intersection (e.g.
+            // `[boolean | symbol] & [symbol | bigint]`), skipping pairs where both sides
+            // were already emitted (preserving `A & A` idempotence).
             if restrict_to_overlap {
                 for (i, d1) in ds1.iter().enumerate() {
                     for (j, d2) in ds2.iter().enumerate() {

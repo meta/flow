@@ -2602,6 +2602,93 @@ References:
                                       ^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:688:3
+
+Cannot cast `ssni.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:688:3
+   688|   ssni.foo as empty; // ERROR: string ~> empty
+          ^^^^^^^^
+
+References:
+   test.js:684:15
+   684|     ...({foo: string, 0: {a: number, ...}, ...} & {[index: number]: {b: boolean, ...}, ...}),
+                      ^^^^^^ [1]
+   test.js:688:15
+   688|   ssni.foo as empty; // ERROR: string ~> empty
+                      ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:695:3
+
+Cannot cast `ssbi.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:695:3
+   695|   ssbi.foo as empty; // ERROR: string ~> empty
+          ^^^^^^^^
+
+References:
+   test.js:692:43
+   692|   type SpreadSingleBoolInter = {...({foo: string, ...} & {[k: boolean]: number, ...})};
+                                                  ^^^^^^ [1]
+   test.js:695:15
+   695|   ssbi.foo as empty; // ERROR: string ~> empty
+                      ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:700:3
+
+Cannot cast `ssbii.foo` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:700:3
+   700|   ssbii.foo as empty; // ERROR: string ~> empty
+          ^^^^^^^^^
+
+References:
+   test.js:697:45
+   697|   type SpreadSingleBigIntInter = {...({foo: string, ...} & {[k: bigint]: number, ...})};
+                                                    ^^^^^^ [1]
+   test.js:700:16
+   700|   ssbii.foo as empty; // ERROR: string ~> empty
+                       ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:706:3
+
+Cannot cast `wnk[0]` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test.js:706:3
+   706|   wnk[0] as empty; // ERROR: number ~> empty
+          ^^^^^^
+
+References:
+   test.js:704:36
+   704|   declare const wnk: WithNumKey<0, number>;
+                                           ^^^^^^ [1]
+   test.js:706:13
+   706|   wnk[0] as empty; // ERROR: number ~> empty
+                    ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:710:53
+
+Cannot assign object literal to `badSymPropWithStrDict` because property `[iterator]` is missing in
+`{[k: string]: number}` [1] but exists in object literal [2]. Any property that does not exist in
+`{[k: string]: number}` [1] must be compatible with its indexer `string` [3]. [incompatible-type]
+
+   test.js:710:53
+   710|   const badSymPropWithStrDict: SymPropWithStrDict = {[Symbol.iterator]() {}}; // ERROR: symbol prop fails `[k: string]`
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+References:
+   test.js:709:63
+   709|   type SymPropWithStrDict = {[Symbol.iterator]: () => void} & {[k: string]: number};
+                                                                      ^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:709:68
+   709|   type SymPropWithStrDict = {[Symbol.iterator]: () => void} & {[k: string]: number};
+                                                                           ^^^^^^ [3]
+
+
 Error ---------------------------------------------------------------------------------------------- unification.js:17:3
 
 Cannot cast `arr` to `Array<BoolStr>` because in array element: `NumStr` [1] is not exactly the same as `BoolStr` [2].
@@ -2893,4 +2980,4 @@ References:
 
 
 
-Found 156 errors
+Found 161 errors

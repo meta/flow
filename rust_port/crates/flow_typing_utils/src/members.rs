@@ -220,81 +220,99 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                         merge_map.insert(name, v);
                     }
                 }
-                let obj_kind =
-                    match (&o1.flags.obj_kind, &o2.flags.obj_kind) {
-                        (ObjKind::Indexed(ds1), ObjKind::Indexed(ds2)) => {
-                            match (ds1.as_slice(), ds2.as_slice()) {
-                                (
-                                    [
-                                        DictType {
-                                            key: k1,
-                                            value: v1,
-                                            dict_polarity: Polarity::Positive,
-                                            ..
-                                        },
-                                    ],
-                                    [
-                                        DictType {
-                                            key: k2,
-                                            value: v2,
-                                            dict_polarity: Polarity::Positive,
-                                            ..
-                                        },
-                                    ],
-                                ) => ObjKind::indexed(DictType {
+                let obj_kind = match (&o1.flags.obj_kind, &o2.flags.obj_kind) {
+                    (ObjKind::Indexed(ds1), ObjKind::Indexed(ds2)) => {
+                        match (ds1.as_slice(), ds2.as_slice()) {
+                            (
+                                [
+                                    DictType {
+                                        key: k1,
+                                        value: v1,
+                                        dict_polarity: Polarity::Positive,
+                                        ..
+                                    },
+                                ],
+                                [
+                                    DictType {
+                                        key: k2,
+                                        value: v2,
+                                        dict_polarity: Polarity::Positive,
+                                        ..
+                                    },
+                                ],
+                            ) => {
+                                Some(ObjKind::indexed(DictType {
                                     dict_name: None,
                                     key: flow_typing_type::type_::create_intersection(
                                         inter_rep::make(k1.dupe(), k2.dupe(), Rc::from([])),
                                     ),
                                     value: merge_type(cx, (v1.dupe(), v2.dupe())),
                                     dict_polarity: Polarity::Positive,
-                                }),
-                                _ => {
-                                    let mut merged: Vec<DictType> =
-                                        Vec::with_capacity(ds1.len() + ds2.len());
-                                    let mut matched2 = vec![false; ds2.len()];
-                                    for d1 in ds1.iter() {
-                                        let mut found = None;
-                                        for (j, d2) in ds2.iter().enumerate() {
-                                            if !matched2[j] && d1.key == d2.key {
-                                                matched2[j] = true;
-                                                found = Some(d2);
-                                                break;
-                                            }
-                                        }
-                                        match found {
-                                            Some(d2)
-                                                if d1.dict_polarity == Polarity::Positive
-                                                    && d2.dict_polarity == Polarity::Positive =>
-                                            {
-                                                merged.push(DictType {
-                                                    dict_name: None,
-                                                    key: d1.key.dupe(),
-                                                    value: merge_type(
-                                                        cx,
-                                                        (d1.value.dupe(), d2.value.dupe()),
-                                                    ),
-                                                    dict_polarity: Polarity::Positive,
-                                                });
-                                            }
-                                            Some(_) | None => merged.push(d1.dupe()),
+                                }))
+                            }
+                            _ => {
+                                let mut merged: Vec<DictType> =
+                                    Vec::with_capacity(ds1.len() + ds2.len());
+                                let mut matched2 = vec![false; ds2.len()];
+                                let mut can_merge = true;
+                                for d1 in ds1.iter() {
+                                    let mut found = None;
+                                    for (j, d2) in ds2.iter().enumerate() {
+                                        if !matched2[j]
+                                            && (flow_typing_flow_common::concrete_type_eq::eq(
+                                                cx, &d1.key, &d2.key,
+                                            ) || (flow_js_utils::annot_key_subtype(
+                                                &d1.key, &d2.key,
+                                            ) && flow_js_utils::annot_key_subtype(
+                                                &d2.key, &d1.key,
+                                            )))
+                                        {
+                                            matched2[j] = true;
+                                            found = Some(d2);
+                                            break;
                                         }
                                     }
+                                    match found {
+                                        Some(d2)
+                                            if d1.dict_polarity == Polarity::Positive
+                                                && d2.dict_polarity == Polarity::Positive =>
+                                        {
+                                            merged.push(DictType {
+                                                dict_name: None,
+                                                key: d1.key.dupe(),
+                                                value: merge_type(
+                                                    cx,
+                                                    (d1.value.dupe(), d2.value.dupe()),
+                                                ),
+                                                dict_polarity: Polarity::Positive,
+                                            });
+                                        }
+                                        Some(_) => {
+                                            can_merge = false;
+                                            break;
+                                        }
+                                        None => merged.push(d1.dupe()),
+                                    }
+                                }
+                                if !can_merge {
+                                    None
+                                } else {
                                     for (j, d2) in ds2.iter().enumerate() {
                                         if !matched2[j] {
                                             merged.push(d2.dupe());
                                         }
                                     }
-                                    obj_type::obj_kind_from_dicts(merged, ObjKind::Inexact)
+                                    Some(obj_type::obj_kind_from_dicts(merged, ObjKind::Inexact))
                                 }
                             }
                         }
-                        (ObjKind::Indexed(ds), _) | (_, ObjKind::Indexed(ds)) => {
-                            ObjKind::Indexed(ds.dupe())
-                        }
-                        (ObjKind::Inexact, _) | (_, ObjKind::Inexact) => ObjKind::Inexact,
-                        (ObjKind::Exact, ObjKind::Exact) => ObjKind::Exact,
-                    };
+                    }
+                    (ObjKind::Indexed(ds), _) | (_, ObjKind::Indexed(ds)) => {
+                        Some(ObjKind::Indexed(ds.dupe()))
+                    }
+                    (ObjKind::Inexact, _) | (_, ObjKind::Inexact) => Some(ObjKind::Inexact),
+                    (ObjKind::Exact, ObjKind::Exact) => Some(ObjKind::Exact),
+                };
                 let merge_call = match (o1.call_t, o2.call_t) {
                     (None, None) => Some(None),
                     (Some(_), None) => {
@@ -326,8 +344,8 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                 };
                 // Only merge objects if every property can be merged.
                 let should_merge = merge_map.values().all(|x| *x) && o1.proto_t == o2.proto_t;
-                match (should_merge, &obj_kind, merge_call) {
-                    (true, ObjKind::Indexed(_), Some(call)) => {
+                match (should_merge, obj_kind, merge_call) {
+                    (true, Some(obj_kind @ ObjKind::Indexed(_)), Some(call)) => {
                         let map: properties::PropertiesMap = map1
                             .iter()
                             .filter(|(name, _)| map2.get(name).is_none())

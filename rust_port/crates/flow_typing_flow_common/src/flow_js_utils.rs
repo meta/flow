@@ -8264,7 +8264,7 @@ pub trait GetPropHelper {
     -> Option<for<'b> fn(&mut Context<'b>, &FlowJsEnv, &Type, &Type) -> Result<bool, JobError>>;
 }
 
-/// Convert a numeric indexer key (`number`, a numeric literal, or a union of them)
+/// Convert a numeric indexer key (`number` or a numeric literal from generic instantiation)
 /// to its string-coerced form as an object property key, since JS coerces numeric
 /// property keys to strings.
 pub fn numeric_indexer_key_as_string(key: &Type) -> Option<Type> {
@@ -8297,13 +8297,6 @@ pub fn numeric_indexer_key_as_string(key: &Type) -> Option<Type> {
             }
             _ => None,
         },
-        TypeInner::UnionT(_, rep) => {
-            let mut strs = Vec::new();
-            for m in rep.members_iter() {
-                strs.push(numeric_indexer_key_as_string(m)?);
-            }
-            Some(type_util::union_of_ts(reason.dupe(), strs, None))
-        }
         _ => None,
     }
 }
@@ -8339,8 +8332,8 @@ pub fn annot_key_subtype(a: &Type, b: &Type) -> bool {
     use flow_typing_type::type_::NumberLiteral;
     use flow_typing_type::type_util;
 
-    // `quick_subtype` ignores `Literal` flavors on `StrGeneralT`/`NumGeneralT`, so guard
-    // general (`AnyLiteral`) against truthy (`Truthy`) before falling through to `quick_subtype`.
+    // `quick_subtype` ignores `Literal` flavors on `StrGeneralT`/`NumGeneralT`/`BigIntGeneralT`,
+    // so guard general (`AnyLiteral`) against truthy (`Truthy`) before falling through to `quick_subtype`.
     match (a.deref(), b.deref()) {
         (_, TypeInner::AnyT(_, _)) => return true,
         (TypeInner::AnyT(_, _), _) => return false,
@@ -8353,6 +8346,9 @@ pub fn annot_key_subtype(a: &Type, b: &Type) -> bool {
                 ) | (
                     DefTInner::NumGeneralT(Literal::AnyLiteral),
                     DefTInner::NumGeneralT(Literal::Truthy),
+                ) | (
+                    DefTInner::BigIntGeneralT(Literal::AnyLiteral),
+                    DefTInner::BigIntGeneralT(Literal::Truthy),
                 )
             ) =>
         {
@@ -8424,7 +8420,7 @@ pub fn annot_key_subtype(a: &Type, b: &Type) -> bool {
 /// Beyond ordinary subtyping, JS coerces numeric property keys to strings (`${number}`),
 /// so a numeric key (that is neither `empty` nor `any`) is covered by any key type
 /// accepting its string form (such as `string` or `${number}`).
-/// Also distributes over `UnionT` on `k1` so mixed unions like `number | 'a'` are
+/// Also distributes over `UnionT` on `k1` so mixed unions like ``number | `a${string}` `` are
 /// recognized as sub-domains of `string`.
 pub fn indexer_key_subtype<E>(
     k1: &Type,
@@ -8578,10 +8574,19 @@ fn indexer_keys_overlap_impl<E>(
             }
             _ => {}
         }
-        let is_symbol_key = |t: &Type| {
+        let is_disjoint_from_string = |t: &Type| {
             matches!(
                 t.deref(),
-                TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SymbolT | DefTInner::UniqueSymbolT(_))
+                TypeInner::DefT(_, d)
+                    if matches!(
+                        d.deref(),
+                        DefTInner::SymbolT
+                            | DefTInner::UniqueSymbolT(_)
+                            | DefTInner::BoolGeneralT
+                            | DefTInner::SingletonBoolT { .. }
+                            | DefTInner::BigIntGeneralT(_)
+                            | DefTInner::SingletonBigIntT { .. }
+                    )
             )
         };
         let is_brand_or_non_key = |t: &Type| {
@@ -8605,6 +8610,10 @@ fn indexer_keys_overlap_impl<E>(
                         d.deref(),
                         DefTInner::SymbolT
                             | DefTInner::UniqueSymbolT(_)
+                            | DefTInner::BoolGeneralT
+                            | DefTInner::SingletonBoolT { .. }
+                            | DefTInner::BigIntGeneralT(_)
+                            | DefTInner::SingletonBigIntT { .. }
                             | DefTInner::NumGeneralT(_)
                             | DefTInner::SingletonNumT { .. }
                             | DefTInner::NumericStrKeyT(_)
@@ -8623,13 +8632,13 @@ fn indexer_keys_overlap_impl<E>(
             k1.deref(),
             TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }
         ) {
-            return Ok(!is_symbol_key(k2));
+            return Ok(!is_disjoint_from_string(k2));
         }
         if matches!(
             k2.deref(),
             TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }
         ) {
-            return Ok(!is_symbol_key(k1));
+            return Ok(!is_disjoint_from_string(k1));
         }
         let numeric_str_as_num = |k: &Type| -> Option<Type> {
             let TypeInner::DefT(r, d) = k.deref() else {

@@ -252,8 +252,12 @@ fn supported_dicts<'cx>(
         .iter()
         .filter_map(|slice| obj_type::get_dicts(&slice.flags.obj_kind).first());
     let has_named_props = slices.iter().any(|slice| !slice.props.is_empty());
+    let has_symbol_props = slices
+        .iter()
+        .any(|slice| slice.props.keys().any(|k| matches!(k, Name::Symbol(_))));
     if dicts.clone().any(|dict| {
         dict.dict_polarity == Polarity::Negative
+            || has_symbol_props
             || (has_named_props
                 && !matches!(
                     dict.key.deref(),

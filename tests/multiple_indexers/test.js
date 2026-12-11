@@ -678,4 +678,35 @@ import type {V1, V2} from './exports_test';
   interface MergedTplDistinct {
     [k: `bar_${number}`]: number; // OK: distinct template keys
   }
+
+  // Single non-string indexer does not intersect unrelated named properties in ObjectKit
+  type SpreadSingleNumInter = {
+    ...({foo: string, 0: {a: number, ...}, ...} & {[index: number]: {b: boolean, ...}, ...}),
+  };
+  declare const ssni: SpreadSingleNumInter;
+  ssni.foo as string; // OK
+  ssni.foo as empty; // ERROR: string ~> empty
+  ssni[0].a as number; // OK
+  ssni[0].b as boolean; // OK
+
+  type SpreadSingleBoolInter = {...({foo: string, ...} & {[k: boolean]: number, ...})};
+  declare const ssbi: SpreadSingleBoolInter;
+  ssbi.foo as string; // OK (not corrupted to `empty`)
+  ssbi.foo as empty; // ERROR: string ~> empty
+
+  type SpreadSingleBigIntInter = {...({foo: string, ...} & {[k: bigint]: number, ...})};
+  declare const ssbii: SpreadSingleBigIntInter;
+  ssbii.foo as string; // OK (not corrupted to `empty`)
+  ssbii.foo as empty; // ERROR: string ~> empty
+
+  // Generic numeric-literal instantiation still dominates matching template indexer
+  type WithNumKey<K, V> = {[k: K]: V, [t: `0${string}`]: string};
+  declare const wnk: WithNumKey<0, number>;
+  wnk[0] as number; // OK
+  wnk[0] as empty; // ERROR: number ~> empty
+
+  // Symbol-named prop intersected with `[k: string]` stays unmerged (not bypassing indexer check)
+  type SymPropWithStrDict = {[Symbol.iterator]: () => void} & {[k: string]: number};
+  const badSymPropWithStrDict: SymPropWithStrDict = {[Symbol.iterator]() {}}; // ERROR: symbol prop fails `[k: string]`
+  void badSymPropWithStrDict;
 }

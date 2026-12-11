@@ -1976,34 +1976,22 @@ impl PropsToIndexerContext<'_> {
                     continue;
                 }
                 let key_type = flow_js_utils::type_of_key_name_with_env(env, name.dupe(), lreason);
-                if rest_dicts.is_empty() {
+                let mut matching = Vec::new();
+                for ud in upper_dicts {
                     if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                        cx,
-                        env,
-                        &key_type,
-                        &first_dict.key,
+                        cx, env, &key_type, &ud.key,
                     )? {
-                        flow_prop_to_indexer(cx, lp, name, first_dict)?;
-                        continue;
+                        matching.push(ud);
                     }
-                } else {
-                    let mut matching = Vec::new();
-                    for ud in upper_dicts {
-                        if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                            cx, env, &key_type, &ud.key,
-                        )? {
-                            matching.push(ud);
-                        }
+                }
+                if !matching.is_empty() {
+                    let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+                    })?;
+                    for ud in specific {
+                        flow_prop_to_indexer(cx, lp, name, ud)?;
                     }
-                    if !matching.is_empty() {
-                        let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })?;
-                        for ud in specific {
-                            flow_prop_to_indexer(cx, lp, name, ud)?;
-                        }
-                        continue;
-                    }
+                    continue;
                 }
                 if self.upper_strictness_kind.is_typescript_loose() {
                     // A TypeScript index signature only constrains the properties whose key it
@@ -2015,18 +2003,9 @@ impl PropsToIndexerContext<'_> {
                 let Some((lower_obj_t, upper_obj_t)) = &self.lower_upper_subtyping_obj_ts else {
                     continue;
                 };
-                let (indexer_loc, indexer_desc) = if rest_dicts.is_empty() {
-                    (
-                        type_util::ref_loc_of_t(&first_dict.key).dupe(),
-                        flow_js_utils::type_or_type_desc_for_error(&first_dict.key),
-                    )
-                } else {
-                    let expected = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
-                    (
-                        type_util::ref_loc_of_t(&first_dict.key).dupe(),
-                        flow_js_utils::type_or_type_desc_for_error(&expected),
-                    )
-                };
+                let expected = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
+                let indexer_loc = type_util::ref_loc_of_t(&first_dict.key).dupe();
+                let indexer_desc = flow_js_utils::type_or_type_desc_for_error(&expected);
                 flow_js_utils::add_output_with_env(
                     cx,
                     env,
@@ -2090,11 +2069,7 @@ impl PropsToIndexerContext<'_> {
                 }
             }
             let keys = type_util::union_of_ts(lreason.dupe(), keys_list, None);
-            let target_key = if rest_dicts.is_empty() {
-                first_dict.key.dupe()
-            } else {
-                flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts)
-            };
+            let target_key = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
             FlowJs::rec_flow_with_env(
                 cx,
                 env,
@@ -2444,7 +2419,8 @@ impl DictsSubtypingContext<'_> {
                     check_value(cx, ld, ud)?;
                 } else {
                     // Combine incomparable overlapping lower indexers into a single intersected
-                    // property so `{[k: 'a'|'b']: A, [k: 'b'|'c']: B}` satisfies `{readonly ['b']: A & B}`.
+                    // property so `{[k: boolean | symbol]: A, [k: symbol | bigint]: B}` satisfies
+                    // `{readonly [k: symbol]: A & B}`.
                     let combined_prop = flow_js_utils::get_prop_t_kit::property_of_dicts(
                         cx,
                         env,
@@ -2477,8 +2453,9 @@ impl DictsSubtypingContext<'_> {
                 && !ordinary_sub_dicts.is_empty()
             {
                 // Check all unshadowed sub-dicts (including numeric sub-indexers like `[number]`)
-                // and partially overlapping lower dicts so `{readonly ['a']: number, readonly [number]: string}`
-                // or `{readonly ['a']: string, readonly ['b'|'c']: number}` cannot slip through.
+                // and partially overlapping lower dicts so e.g.
+                // `{readonly [k: `a${string}`]: number, readonly [index: number]: string}`
+                // cannot slip past `{readonly [k: string]: number}`.
                 for ld in unshadowed_sub_dicts.into_iter().chain(unshadowed_partial) {
                     check_value(cx, ld, ud)?;
                 }
@@ -2493,8 +2470,8 @@ impl DictsSubtypingContext<'_> {
                 };
                 if !self.allow_flow_covariant_sub_dicts {
                     // In TypeScript strictness, `rec_flow_p_inner` checks keys covariantly, which
-                    // would vacuously accept `{['a']: T, ['b']: T} <: {[string]: U}` without
-                    // requiring `string` to be covered. Flow `ud.key ~> all_lkeys` directly.
+                    // would vacuously accept `{[k: `a${string}`]: T, [k: number]: T} <: {[string]: U}`
+                    // without requiring `string` to be covered. Flow `ud.key ~> all_lkeys` directly.
                     let use_op_k = VirtualUseOp::frame(
                         VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
                             IndexerKeyCompatibilityData {
