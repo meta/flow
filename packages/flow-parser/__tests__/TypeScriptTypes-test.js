@@ -204,6 +204,12 @@ describe.each([undefined, 'test.js', 'test.ts.js'])(
         parse(`// @flow\n${source}`, {sourceFilename, flow: 'require-pragma'})
           .body,
       ).toHaveLength(1); // OK
+      expect(
+        parse(`\uFEFF// @flow\n${source}`, {
+          sourceFilename,
+          flow: 'require-pragma',
+        }).body,
+      ).toHaveLength(1); // OK
     });
   },
 );

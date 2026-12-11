@@ -629,6 +629,7 @@ pub extern "C" fn flow_to_runnable_js_with_source_map(
 /// non-word boundary (end of comment, or any character outside
 /// `[A-Za-z0-9_]`).
 fn has_flow_pragma(code: &str) -> bool {
+    let code = code.strip_prefix('\u{FEFF}').unwrap_or(code);
     let bytes = code.as_bytes();
     let len = bytes.len();
     let mut i = 0;
