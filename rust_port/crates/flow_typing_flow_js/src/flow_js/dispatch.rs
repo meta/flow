@@ -6391,6 +6391,28 @@ fn __flow_impl<'cx>(
             // flow return type of function to the tvar holding the return type of the
             // call. clears the op stack because the result of the call is not the
             // call itself.
+            let mut eval_t1 = t1.dupe();
+            let mut eval_trace = trace;
+            while let TypeInner::EvalT {
+                type_: root,
+                defer_use_t,
+                id: eval_id,
+            } = eval_t1.deref()
+            {
+                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+                eval_trace = DepthTrace::rec_trace(eval_trace);
+                recursion_check::check(cx, eval_trace)?;
+                eval_t1 = eval_helpers::mk_type_destructor(
+                    cx,
+                    env,
+                    eval_trace,
+                    use_op_prime.dupe(),
+                    orig_reason,
+                    root,
+                    d,
+                    eval_id.dupe(),
+                )?;
+            }
             let repos_t1 = helpers::reposition(
                 cx,
                 env,
@@ -6398,7 +6420,7 @@ fn __flow_impl<'cx>(
                 reason_callsite.loc().dupe(),
                 None,
                 None,
-                t1.dupe(),
+                eval_t1,
             )?;
             t2.add(repos_t1);
         }
