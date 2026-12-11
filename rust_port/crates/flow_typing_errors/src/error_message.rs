@@ -4072,7 +4072,7 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     EUnionOptimizationOnNonUnion(Box<EUnionOptimizationOnNonUnionData<L>>),
 
     ECannotCallReactComponent {
-        component: ErrorTypeReferenceWithLocData<L>,
+        component: ErrorTypeReferenceData<L>,
     },
 
     EMatchError(MatchErrorKind<L>),
@@ -7009,7 +7009,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
 
             ECannotCallReactComponent { component } => ECannotCallReactComponent {
-                component: map_error_type_ref_with_reason(component),
+                component: map_error_type_ref(component),
             },
 
             EDevOnlyRefinedLocInfo(
@@ -7937,7 +7937,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
 
             ECannotCallReactComponent { component } => ECannotCallReactComponent {
-                component: map_error_type_ref_with_reason(f, component),
+                component: map_error_type_ref(f, component),
             },
 
             EReactRefInRender {

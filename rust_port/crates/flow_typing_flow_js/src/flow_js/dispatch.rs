@@ -151,7 +151,7 @@ fn upper_operation_reason_or<CX: ContextFamily>(u: &UseT<CX>, fallback: &Reason)
     }
 }
 
-fn constructor_callee_loc<'a>(mut use_op: &'a UseOp, fallback: &'a ALoc) -> &'a ALoc {
+fn call_callee_loc<'a>(mut use_op: &'a UseOp, fallback: &'a ALoc) -> &'a ALoc {
     loop {
         match root_of_use_op(use_op) {
             VirtualRootUseOp::Speculation(inner) => use_op = inner,
@@ -161,6 +161,7 @@ fn constructor_callee_loc<'a>(mut use_op: &'a UseOp, fallback: &'a ALoc) -> &'a 
                     ValueReference::Type(type_ref) => &type_ref.loc,
                 };
             }
+            VirtualRootUseOp::FunCallMethod(data) => return &data.prop.loc,
             VirtualRootUseOp::RecordCreate(data) => return &data.constructor.loc,
             _ => return fallback,
         }
@@ -6386,21 +6387,22 @@ fn __flow_impl<'cx>(
         }
         // Components can never be called
         (
-            DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
+            DefT(_, deref!(ReactAbstractComponentT(deref!(_)))),
             CallT(
                 deref!(CallTData {
-                    use_op: _,
+                    use_op,
                     reason,
                     call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
                     ..
                 }),
             ),
         ) => {
+            let loc = call_callee_loc(use_op, reason.loc()).dupe();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
                 ErrorMessage::ECannotCallReactComponent {
-                    component: flow_js_utils::type_reference_with_reason_for_error(l, r.dupe()),
+                    component: flow_js_utils::type_reference_at_loc_for_error(l, loc),
                 },
             )?;
             let any_err = any_t::error(reason.dupe());
@@ -7093,7 +7095,7 @@ fn __flow_impl<'cx>(
                     )?;
                 }
                 None => {
-                    let callee_loc = constructor_callee_loc(use_op, reason_op.loc()).dupe();
+                    let callee_loc = call_callee_loc(use_op, reason_op.loc()).dupe();
                     flow_js_utils::add_output_with_env(
                         cx,
                         env,
@@ -7105,8 +7107,7 @@ fn __flow_impl<'cx>(
         }
         // Only classes (and `any`) can be constructed.
         (_, ConstructorT(deref!(ctor_data))) => {
-            let callee_loc =
-                constructor_callee_loc(&ctor_data.use_op, ctor_data.reason.loc()).dupe();
+            let callee_loc = call_callee_loc(&ctor_data.use_op, ctor_data.reason.loc()).dupe();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
