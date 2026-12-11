@@ -93,6 +93,12 @@ struct SavedStateEnvFileTable {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
+struct SerializedAugmentationIndex {
+    augmentation_files: Vec<u32>,
+    global_augmentation_files: Vec<u32>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
 struct SavedStateEnvBaseData {
     flowconfig_hash: FlowSmolStr,
     parsed_files: Vec<u32>,
@@ -101,7 +107,7 @@ struct SavedStateEnvBaseData {
     non_flowlib_configured: BTreeSet<FlowSmolStr>,
     discovered: Vec<u32>,
     global_augmentations: Vec<u32>,
-    augmentation_index: AugmentationIndex,
+    augmentation_index: SerializedAugmentationIndex,
     local_errors: Vec<(u32, ErrorSet)>,
     node_modules_containers: BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     duplicate_providers: BTreeMap<FlowSmolStr, (u32, Vec<u32>)>,
@@ -782,6 +788,8 @@ fn serialize_saved_state_env_data(
         .chain(data.package_json_files.iter())
         .chain(data.global_lib_files.discovered.iter())
         .chain(data.global_lib_files.global_augmentations.iter())
+        .chain(data.augmentation_index.augmentation_files.iter())
+        .chain(data.augmentation_index.global_augmentation_files.iter())
         .chain(data.local_errors.keys())
         .chain(
             data.duplicate_providers
@@ -839,7 +847,18 @@ fn serialize_saved_state_env_data(
                 .iter()
                 .map(|file| file_index(&file_to_index, file))
                 .collect(),
-            augmentation_index,
+            augmentation_index: SerializedAugmentationIndex {
+                augmentation_files: augmentation_index
+                    .augmentation_files
+                    .iter()
+                    .map(|file| file_index(&file_to_index, file))
+                    .collect(),
+                global_augmentation_files: augmentation_index
+                    .global_augmentation_files
+                    .iter()
+                    .map(|file| file_index(&file_to_index, file))
+                    .collect(),
+            },
             local_errors: local_errors
                 .into_iter()
                 .map(|(file, errors)| (file_index(&file_to_index, &file), errors))
@@ -902,7 +921,18 @@ fn deserialize_saved_state_base_data(
                 .map(|file| file_from_index(files, file))
                 .collect::<Result<FlowOrdSet<_>, InvalidReason>>()?,
         },
-        augmentation_index,
+        augmentation_index: AugmentationIndex {
+            augmentation_files: augmentation_index
+                .augmentation_files
+                .into_iter()
+                .map(|file| file_from_index(files, file))
+                .collect::<Result<BTreeSet<_>, InvalidReason>>()?,
+            global_augmentation_files: augmentation_index
+                .global_augmentation_files
+                .into_iter()
+                .map(|file| file_from_index(files, file))
+                .collect::<Result<BTreeSet<_>, InvalidReason>>()?,
+        },
         local_errors: local_errors
             .into_iter()
             .map(|(file, errors)| Ok((file_from_index(files, file)?, errors)))
