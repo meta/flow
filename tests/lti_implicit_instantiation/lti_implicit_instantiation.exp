@@ -47,6 +47,57 @@ References:
             ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------- conditional_type_distributive_nested.js:23:1
+
+Cannot cast `ru` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   conditional_type_distributive_nested.js:23:1
+   23| ru as empty; // error: number ~> empty
+       ^^
+
+References:
+   conditional_type_distributive_nested.js:21:37
+   21| const ru = fUnion({tag: 'a', v: {v: 1}});
+                                           ^ [1]
+   conditional_type_distributive_nested.js:23:7
+   23| ru as empty; // error: number ~> empty
+             ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------- conditional_type_distributive_nested.js:30:1
+
+Cannot cast `su` to `empty` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   conditional_type_distributive_nested.js:30:1
+   30| su as empty; // error: unknown ~> empty
+       ^^
+
+References:
+   conditional_type_distributive_nested.js:28:29
+   28| declare function gUnion<T = unknown>(x: InExtendsUnion<{readonly v: T}>): T;
+                                   ^^^^^^^ [1]
+   conditional_type_distributive_nested.js:30:7
+   30| su as empty; // error: unknown ~> empty
+             ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------- conditional_type_distributive_nested.js:43:1
+
+Cannot cast `rc` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   conditional_type_distributive_nested.js:43:1
+   43| rc as empty; // error: number ~> empty
+       ^^
+
+References:
+   conditional_type_distributive_nested.js:41:24
+   41| const rc = fChain3({v: 1});
+                              ^ [1]
+   conditional_type_distributive_nested.js:43:7
+   43| rc as empty; // error: number ~> empty
+             ^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------ conditional_type_placeholder.js:9:1
 
 Cannot cast `render(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -1256,4 +1307,4 @@ References:
 
 
 
-Found 78 errors
+Found 81 errors

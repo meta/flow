@@ -87,6 +87,7 @@ use super::*;
 use crate::check_polarity;
 use crate::flow_js::multi_arg_helpers::is_generic_tuple_type;
 use crate::flow_js::multi_arg_helpers::pack_spread_tuple_from_items;
+use crate::flow_js::recursion_check;
 use crate::subtyping_kit::arr_tuple_elements;
 use crate::subtyping_kit::collapse_generic_tuple_rests;
 use crate::subtyping_kit::generic_tuple_elements;
@@ -3658,27 +3659,6 @@ impl<'e> Walker<'e> {
             d.deref(),
             DefTInner::ObjT(_) | DefTInner::InstanceT(_) | DefTInner::ArrT(_)
         ))
-    }
-
-    /// `t` resolved, with the members of a union, which may nest, resolved too.
-    fn resolve_members<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        let t = self.resolve(cx, t);
-        let TypeInner::UnionT(reason, rep) = t.deref() else {
-            return t;
-        };
-        let members: Vec<Type> = rep.members_iter().duped().collect();
-        let resolved: Vec<Type> = members
-            .iter()
-            .map(|m| self.resolve_members(cx, m))
-            .collect();
-        if members
-            .iter()
-            .zip(&resolved)
-            .all(|(m, r)| addr(m) == addr(r))
-        {
-            return t;
-        }
-        type_util::union_of_ts(reason.dupe(), resolved, None)
     }
 
     /// Whether `t` is an object, instance or array type, or a union of them, which may nest.
@@ -7937,19 +7917,25 @@ impl<'e> Walker<'e> {
             && (self.markers_in(cx, t_rest).iter()).any(|name| !self.has_evidence(name))
     }
 
-    /// `t` evaluated if it is a destructor without markers.
-    fn evaluated<'cx>(&mut self, cx: &mut Context<'cx>, t: &Type) -> Result<Type, FlowJsException> {
-        let t = self.resolve(cx, t);
-        if let TypeInner::EvalT {
+    /// `t` evaluated if it is a destructor without markers, following chained destructors.
+    fn evaluated<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Result<Type, FlowJsException> {
+        let mut t = self.resolve(cx, t);
+        let mut path = Vec::new();
+        while let TypeInner::EvalT {
             type_,
             defer_use_t,
             id,
         } = t.deref()
             && !self.mentions(cx, &t)
         {
+            if path.len() >= cx.recursion_limit() as usize || path.contains(id) {
+                break;
+            }
+            path.push(id.dupe());
             let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
-            if let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? {
-                return Ok(self.resolve(cx, &result));
+            match self.eval_sandboxed(cx, use_op, reason, type_, d, id)? {
+                Some(result) => t = self.resolve(cx, &result),
+                None => break,
             }
         }
         Ok(t)
@@ -8384,26 +8370,18 @@ impl<'e> Walker<'e> {
         Ok(Some(subst(cx, &solutions, &t)))
     }
 
-    /// Evaluates the destructor `d` on `check`, without errors or flows that outlive it. `None`
-    /// if the result is not known: a tvar or a destructor, a placeholder, or a conditional type
-    /// kept abstract. The evaluation runs in a speculation, so one that fails, such as `T['k']`
-    /// with the marker `T` rigid, has no result either.
-    fn evaluate<'cx>(
-        &mut self,
+    /// A single destructor step evaluated inside a singleton speculation, without errors or flows
+    /// that outlive it. `None` if evaluation fails or hits a limit.
+    fn eval_speculated<'cx>(
+        &self,
         cx: &mut Context<'cx>,
-        check: &Type,
-        d: &TypeDestructorT,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        reason: &Reason,
+        type_: &Type,
+        d: &Destructor,
+        id: &eval::Id,
     ) -> Result<Option<Type>, FlowJsException> {
-        let evalt = flow_cache::eval::id(cx, check.dupe(), d.dupe());
-        let TypeInner::EvalT {
-            type_,
-            defer_use_t,
-            id,
-        } = evalt.deref()
-        else {
-            return Ok(None);
-        };
-        let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
         let errors = cx.errors();
         let env = self.env;
         let mut evaluated = None;
@@ -8415,7 +8393,7 @@ impl<'e> Walker<'e> {
                     evaluated = Some(FlowJs::mk_type_destructor_with_env(
                         cx,
                         env,
-                        DepthTrace::dummy_trace(),
+                        trace,
                         use_op.dupe(),
                         reason,
                         type_,
@@ -8427,10 +8405,108 @@ impl<'e> Walker<'e> {
             )
         });
         cx.reset_errors(errors);
+        match (instantiation_solver::sandboxed(result)?, evaluated) {
+            (Some(()), Some(result)) => Ok(Some(result)),
+            _ => Ok(None),
+        }
+    }
+
+    /// `t` resolved, following chained `EvalT`s and descending into `UnionT` members (which may
+    /// nest). `None` if any destructor step fails under speculation, hits a cycle, or exceeds the
+    /// recursion limit.
+    fn resolve_and_eval_members<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        mut trace: DepthTrace,
+        union_depth: u32,
+        steps: &mut u32,
+        path: &mut Vec<eval::Id>,
+    ) -> Result<Option<Type>, FlowJsException> {
+        let mut t = self.resolve(cx, t);
+        while let TypeInner::EvalT {
+            type_,
+            defer_use_t,
+            id,
+        } = t.deref()
+        {
+            if !path.is_empty() {
+                trace = DepthTrace::rec_trace(trace);
+                match recursion_check::check(cx, trace) {
+                    Ok(()) => {}
+                    Err(FlowJsException::LimitExceeded) => return Ok(None),
+                    Err(e) => return Err(e),
+                }
+            }
+            if *steps >= cx.recursion_limit() as u32 || path.contains(id) {
+                return Ok(None);
+            }
+            *steps += 1;
+            path.push(id.dupe());
+            let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+            let Some(evaluated) = self.eval_speculated(cx, trace, use_op, reason, type_, d, id)?
+            else {
+                return Ok(None);
+            };
+            t = self.resolve(cx, &evaluated);
+        }
+        let TypeInner::UnionT(reason, rep) = t.deref() else {
+            return Ok(Some(t));
+        };
+        if union_depth >= MAX_DEPTH || *steps >= cx.recursion_limit() as u32 {
+            return Ok(Some(t));
+        }
+        *steps += 1;
+        let members: Vec<Type> = rep.members_iter().duped().collect();
+        let mut resolved = Vec::with_capacity(members.len());
+        let mark = path.len();
+        for m in &members {
+            let member =
+                self.resolve_and_eval_members(cx, m, trace, union_depth + 1, steps, path)?;
+            path.truncate(mark);
+            let Some(member) = member else {
+                return Ok(None);
+            };
+            resolved.push(member);
+        }
+        if members
+            .iter()
+            .zip(&resolved)
+            .all(|(m, r)| addr(m) == addr(r))
+        {
+            return Ok(Some(t));
+        }
+        Ok(Some(type_util::union_of_ts(reason.dupe(), resolved, None)))
+    }
+
+    /// Evaluates the destructor `d` on `check`, without errors or flows that outlive it, following
+    /// chained destructors returned by evaluation (including inside unions). `None` if the result
+    /// is not known: a tvar or a destructor, a placeholder, or a conditional type kept abstract.
+    /// The evaluation runs in a speculation, so one that fails, such as `T['k']` with the marker
+    /// `T` rigid, has no result either.
+    fn evaluate<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        check: &Type,
+        d: &TypeDestructorT,
+    ) -> Result<Option<Type>, FlowJsException> {
+        let evalt = flow_cache::eval::id(cx, check.dupe(), d.dupe());
+        if !matches!(evalt.deref(), TypeInner::EvalT { .. }) {
+            return Ok(None);
+        }
+        let mut steps = 0;
+        let mut path = Vec::new();
         // A spread of a union makes a union of type variables, which stand for its members.
-        let result = match (instantiation_solver::sandboxed(result)?, evaluated) {
-            (Some(()), Some(result)) => self.resolve_members(cx, &result),
-            _ => return Ok(None),
+        let Some(result) = self.resolve_and_eval_members(
+            cx,
+            &evalt,
+            DepthTrace::dummy_trace(),
+            0,
+            &mut steps,
+            &mut path,
+        )?
+        else {
+            return Ok(None);
         };
         let stuck = match result.deref() {
             TypeInner::OpenT(_) | TypeInner::EvalT { .. } => true,
