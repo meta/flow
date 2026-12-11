@@ -5581,8 +5581,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         }
                         _ => (None, None),
                     };
-                    let stmt_comments =
-                        stmt_comments.or_else(|| self.program_comments_for(stmt.loc()));
+                    let stmt_comments = if self.jsdoc_enabled {
+                        flow_parser_utils::jsdoc_type::select_comments(
+                            stmt_comments,
+                            self.program_comments_for(stmt.loc()),
+                        )
+                    } else {
+                        None
+                    };
                     let assign_expr = ast::expression::Assignment {
                         operator: None,
                         left: left.clone(),
@@ -5732,10 +5738,15 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                                 let deferred = DeferredVisit::FunctionDecl {
                                     loc: loc.dupe(),
                                     func: func.clone(),
-                                    export_comments: export_decl
-                                        .comments
-                                        .dupe()
-                                        .or_else(|| self.program_comments_for(stmt.loc()).duped()),
+                                    export_comments: if self.jsdoc_enabled {
+                                        flow_parser_utils::jsdoc_type::select_comments(
+                                            export_decl.comments.as_ref(),
+                                            self.program_comments_for(stmt.loc()),
+                                        )
+                                        .duped()
+                                    } else {
+                                        None
+                                    },
                                 };
                                 let function_state =
                                     state.entry(name.dupe()).or_insert_with(FunctionState::new);
@@ -5788,10 +5799,15 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                                 let deferred = DeferredVisit::FunctionDecl {
                                     loc: loc.dupe(),
                                     func: func.clone(),
-                                    export_comments: export_decl
-                                        .comments
-                                        .dupe()
-                                        .or_else(|| self.program_comments_for(stmt.loc()).duped()),
+                                    export_comments: if self.jsdoc_enabled {
+                                        flow_parser_utils::jsdoc_type::select_comments(
+                                            export_decl.comments.as_ref(),
+                                            self.program_comments_for(stmt.loc()),
+                                        )
+                                        .duped()
+                                    } else {
+                                        None
+                                    },
                                 };
                                 let function_state =
                                     state.entry(name.dupe()).or_insert_with(FunctionState::new);
@@ -6147,10 +6163,10 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                             && (!self.jsdoc_enabled
                                 || flow_parser_utils::jsdoc_type::var_declarator(
                                     var_decl,
-                                    export_inner
-                                        .comments
-                                        .as_ref()
-                                        .or_else(|| self.program_comments_for(stmt.loc())),
+                                    flow_parser_utils::jsdoc_type::select_comments(
+                                        export_inner.comments.as_ref(),
+                                        self.program_comments_for(stmt.loc()),
+                                    ),
                                     0,
                                 )
                                 .is_none())
@@ -8031,17 +8047,19 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         loc: &ALoc,
         decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        if let Some(inner_decl) = &decl.declaration
+        if self.jsdoc_enabled
+            && let Some(inner_decl) = &decl.declaration
             && matches!(
                 inner_decl.deref(),
                 ast::statement::StatementInner::VariableDeclaration { .. }
                     | ast::statement::StatementInner::FunctionDeclaration { .. }
             )
         {
-            self.export_comments = decl
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::export_named_declaration_default(self, loc, decl);
         self.export_comments = None;
@@ -8054,10 +8072,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         use ast::statement::export_default_declaration::Declaration as D;
-        let outer = decl
-            .comments
-            .as_ref()
-            .or_else(|| self.program_comments_for(loc));
+        let outer = if self.jsdoc_enabled {
+            flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+        } else {
+            None
+        };
         if self.jsdoc_enabled
             && let D::Expression(expr) = &decl.declaration
             && let Some(ja) = flow_parser_utils::jsdoc_type::export_default_expr(decl, outer)
@@ -8088,17 +8110,16 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         loc: &ALoc,
         stmt: &ast::statement::Expression<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        if let ast::expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref()
-            && matches!(
-                &inner.left,
-                ast::pattern::Pattern::Expression { inner: lhs, .. }
-                    if matches!(lhs.deref().deref(), ast::expression::ExpressionInner::Member { .. })
-            )
+        if self.jsdoc_enabled
+            && let ast::expression::ExpressionInner::Assignment { inner, .. } =
+                stmt.expression.deref()
+            && flow_parser_utils::jsdoc_type::is_member_pattern(&inner.left)
         {
-            self.stmt_comments = stmt
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.stmt_comments = flow_parser_utils::jsdoc_type::select_comments(
+                stmt.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::expression_statement_default(self, loc, stmt);
         self.stmt_comments = None;

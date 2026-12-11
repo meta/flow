@@ -289,7 +289,8 @@ fn collect_jsdoc_annotated_locs<L: LocSig + flow_parser_utils::jsdoc_type::Jsdoc
                         | ast::statement::StatementInner::FunctionDeclaration { .. }
                 )
             {
-                self.export_comments = decl.comments.as_ref().or(inherited);
+                self.export_comments =
+                    jsdoc_type::select_comments(decl.comments.as_ref(), inherited);
             }
             let Ok(()) = ast_visitor::export_named_declaration_default(self, loc, decl);
             self.export_comments = None;
@@ -309,7 +310,8 @@ fn collect_jsdoc_annotated_locs<L: LocSig + flow_parser_utils::jsdoc_type::Jsdoc
                     ast::statement::StatementInner::FunctionDeclaration { .. }
                 )
             {
-                self.export_comments = decl.comments.as_ref().or(inherited);
+                self.export_comments =
+                    jsdoc_type::select_comments(decl.comments.as_ref(), inherited);
             }
             let Ok(()) = ast_visitor::export_default_declaration_default(self, loc, decl);
             self.export_comments = None;

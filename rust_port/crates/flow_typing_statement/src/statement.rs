@@ -2729,8 +2729,15 @@ fn statement_<'a>(
             })
         }
         StatementInner::Expression { inner, .. } => {
-            let stmt_comments = inner.comments.as_ref().or(outer_comments);
-            let expr = if jsdoc_enabled(cx) && stmt_comments.is_some() {
+            let stmt_comments = if jsdoc_enabled(cx) {
+                flow_parser_utils::jsdoc_type::select_comments(
+                    inner.comments.as_ref(),
+                    outer_comments,
+                )
+            } else {
+                None
+            };
+            let expr = if stmt_comments.is_some() {
                 let expr_loc = inner.expression.loc().dupe();
                 expression_cached(cx, expr_loc.dupe(), |cx| {
                     let syntactic_flags = natural_inference::mk_syntactic_flags(
@@ -4186,7 +4193,14 @@ fn statement_<'a>(
                     ))),
                 );
             }
-            let export_outer = inner.comments.as_ref().or(outer_comments);
+            let export_outer = if jsdoc_enabled(cx) {
+                flow_parser_utils::jsdoc_type::select_comments(
+                    inner.comments.as_ref(),
+                    outer_comments,
+                )
+            } else {
+                None
+            };
             let declaration = inner
                 .declaration
                 .as_ref()
@@ -4275,7 +4289,14 @@ fn statement_<'a>(
                     polymorphic_ast_mapper::statement(&mut typed_ast_utils::ErrorMapper, stmt);
                 return Ok(stmt_ast);
             }
-            let export_outer = inner.comments.as_ref().or(outer_comments);
+            let export_outer = if jsdoc_enabled(cx) {
+                flow_parser_utils::jsdoc_type::select_comments(
+                    inner.comments.as_ref(),
+                    outer_comments,
+                )
+            } else {
+                None
+            };
             let (t, declaration) = match &inner.declaration {
                 statement::export_default_declaration::Declaration::Declaration(decl_stmt) => {
                     match &**decl_stmt {

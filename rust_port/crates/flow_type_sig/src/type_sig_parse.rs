@@ -15495,7 +15495,12 @@ fn variable_decls<'arena: 'ast, 'ast>(
     decl: &'ast ast::statement::VariableDeclaration<Loc, Loc>,
     k: &dyn Fn(&mut scope::Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
 ) {
-    let outer = export_comments.or_else(|| tbls.take_program_comments());
+    let program_comments = tbls.take_program_comments();
+    let outer = if tbls.jsdoc_enabled {
+        flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
+    } else {
+        export_comments.or(program_comments)
+    };
     for (idx, declarator) in decl.declarations.iter().enumerate() {
         let jsdoc_annot = tbls
             .jsdoc_enabled
@@ -15700,7 +15705,12 @@ fn function_decl<'arena: 'ast, 'ast>(
     let (pre_jsdoc_loc, jsdoc_annot) = match pre_jsdoc {
         Some((loc, annot)) => (Some(loc), Some(annot)),
         None => {
-            let outer = export_comments.or_else(|| tbls.take_program_comments());
+            let program_comments = tbls.take_program_comments();
+            let outer = if tbls.jsdoc_enabled {
+                flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
+            } else {
+                export_comments.or(program_comments)
+            };
             let ja = tbls
                 .jsdoc_enabled
                 .then(|| flow_parser_utils::jsdoc_type::function_decl(decl, outer))
@@ -16316,7 +16326,12 @@ fn export_named_decl<'arena: 'ast, 'ast>(
     kind: ast::statement::ExportKind,
     stmt: &'ast ast::statement::Statement<Loc, Loc>,
 ) {
-    let outer_comments = export_comments.or_else(|| tbls.take_program_comments());
+    let program_comments = tbls.take_program_comments();
+    let outer_comments = if tbls.jsdoc_enabled {
+        flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
+    } else {
+        export_comments.or(program_comments)
+    };
     let export_binding_fn = |scopes: &mut scope::Scopes<'arena, 'ast>,
                              name: &FlowSmolStr,
                              binding: LocalDefNode<'arena, 'ast>| {
@@ -16576,7 +16591,12 @@ fn export_default_decl<'arena: 'ast, 'ast>(
         declaration,
         comments,
     } = decl;
-    let outer_comments = comments.as_ref().or_else(|| tbls.take_program_comments());
+    let program_comments = tbls.take_program_comments();
+    let outer_comments = if tbls.jsdoc_enabled {
+        flow_parser_utils::jsdoc_type::select_comments(comments.as_ref(), program_comments)
+    } else {
+        comments.as_ref().or(program_comments)
+    };
 
     if let D::Expression(_) = declaration
         && tbls.jsdoc_enabled
@@ -16971,7 +16991,12 @@ fn assignment<'arena: 'ast, 'ast>(
         None
     }
 
-    let outer_comments = stmt_comments.or_else(|| tbls.take_program_comments());
+    let program_comments = tbls.take_program_comments();
+    let outer_comments = if tbls.jsdoc_enabled {
+        flow_parser_utils::jsdoc_type::select_comments(stmt_comments, program_comments)
+    } else {
+        stmt_comments.or(program_comments)
+    };
     let jsdoc_annot = tbls
         .jsdoc_enabled
         .then(|| flow_parser_utils::jsdoc_type::assignment(a, outer_comments))

@@ -12132,17 +12132,19 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        if let Some(inner_decl) = &decl.declaration
+        if self.jsdoc_enabled
+            && let Some(inner_decl) = &decl.declaration
             && matches!(
                 inner_decl.deref(),
                 ast::statement::StatementInner::VariableDeclaration { .. }
                     | ast::statement::StatementInner::FunctionDeclaration { .. }
             )
         {
-            self.export_comments = decl
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::export_named_declaration_default(self, loc, decl);
         self.export_comments = None;
@@ -12155,10 +12157,15 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use ast::statement::export_default_declaration::Declaration as D;
-        let outer = decl
-            .comments
-            .dupe()
-            .or_else(|| self.program_comments_for(loc).duped());
+        let outer = if self.jsdoc_enabled {
+            flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped()
+        } else {
+            None
+        };
         match &decl.declaration {
             D::Expression(_) => {
                 if self.jsdoc_enabled
@@ -12188,17 +12195,16 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         stmt: &ast::statement::Expression<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        if let ast::expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref()
-            && matches!(
-                &inner.left,
-                ast::pattern::Pattern::Expression { inner: lhs, .. }
-                    if matches!(lhs.deref().deref(), ast::expression::ExpressionInner::Member { .. })
-            )
+        if self.jsdoc_enabled
+            && let ast::expression::ExpressionInner::Assignment { inner, .. } =
+                stmt.expression.deref()
+            && flow_parser_utils::jsdoc_type::is_member_pattern(&inner.left)
         {
-            self.stmt_comments = stmt
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.stmt_comments = flow_parser_utils::jsdoc_type::select_comments(
+                stmt.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::expression_statement_default(self, loc, stmt);
         self.stmt_comments = None;
@@ -14375,10 +14381,11 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
                 ast::statement::StatementInner::FunctionDeclaration { .. }
             )
         {
-            self.export_comments = decl
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::export_named_declaration_default(self, loc, decl);
         self.export_comments = None;
@@ -14398,10 +14405,11 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
                 ast::statement::StatementInner::FunctionDeclaration { .. }
             )
         {
-            self.export_comments = decl
-                .comments
-                .dupe()
-                .or_else(|| self.program_comments_for(loc).duped());
+            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
+                decl.comments.as_ref(),
+                self.program_comments_for(loc),
+            )
+            .duped();
         }
         let res = ast_visitor::export_default_declaration_default(self, loc, decl);
         self.export_comments = None;

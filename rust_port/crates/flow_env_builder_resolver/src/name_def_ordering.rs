@@ -4209,11 +4209,7 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
             ) -> Result<(), !> {
                 if let ast::expression::ExpressionInner::Assignment { inner, .. } =
                     stmt.expression.deref()
-                    && matches!(
-                        &inner.left,
-                        ast::pattern::Pattern::Expression { inner: lhs, .. }
-                            if matches!(lhs.deref().deref(), ast::expression::ExpressionInner::Member { .. })
-                    )
+                    && flow_parser_utils::jsdoc_type::is_member_pattern(&inner.left)
                 {
                     self.stmt_comments = stmt.comments.as_ref();
                 }

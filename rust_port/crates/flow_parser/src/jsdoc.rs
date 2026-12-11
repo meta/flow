@@ -942,6 +942,7 @@ mod parser {
     }
 
     fn type_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+        let mut at_line_start = false;
         loop {
             match lexer.peek() {
                 Some(c) if is_whitespace(c) => {
@@ -962,23 +963,36 @@ mod parser {
                     if lexer.peek() == Some('*') {
                         lexer.next();
                     }
+                    at_line_start = true;
                 }
                 Some('{') => {
                     lexer.next();
                     let line_offset = lexer.line;
                     let column = lexer.column;
-                    if let Some(raw) = read_braced_type(lexer) {
-                        jsdoc.type_tag = Some(TypeTag {
-                            raw,
-                            line_offset,
-                            column,
-                        });
-                    }
+                    let raw = read_braced_type(lexer).unwrap_or_default();
+                    jsdoc.type_tag = Some(TypeTag {
+                        raw,
+                        line_offset,
+                        column,
+                    });
                     let mut desc_buf = String::new();
                     description(&mut desc_buf, lexer);
                     return tag(jsdoc, lexer);
                 }
+                Some('@') if at_line_start => {
+                    jsdoc.type_tag = Some(TypeTag {
+                        raw: String::new(),
+                        line_offset: lexer.line,
+                        column: lexer.column,
+                    });
+                    return tag(jsdoc, lexer);
+                }
                 _ => {
+                    jsdoc.type_tag = Some(TypeTag {
+                        raw: String::new(),
+                        line_offset: lexer.line,
+                        column: lexer.column,
+                    });
                     let mut desc_buf = String::new();
                     description(&mut desc_buf, lexer);
                     return tag(jsdoc, lexer);
@@ -1091,13 +1105,15 @@ pub fn of_comments<M: Dupe, T: Dupe>(comments: Option<&ast::Syntax<M, T>>) -> Op
 
 /// Parse the last JSDoc `@type` tag found in a comment list.
 pub fn type_of_comment_list(comments: &[ast::Comment<Loc>]) -> Option<ParsedType> {
-    comments.iter().rev().find_map(|c| {
+    let (loc, doc) = comments.iter().rev().find_map(|c| {
         if c.kind != ast::CommentKind::Block {
             return None;
         }
-        let jsdoc = parse(&c.text)?;
-        jsdoc.parse_type(&c.loc)
-    })
+        let doc = parse(&c.text)?;
+        doc.type_tag()?;
+        Some((&c.loc, doc))
+    })?;
+    doc.parse_type(loc)
 }
 
 /// Parse the last JSDoc `@type` tag found in a node's leading comments.

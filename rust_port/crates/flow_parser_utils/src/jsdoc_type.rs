@@ -94,11 +94,39 @@ pub fn enabled_for_loc<M: JsdocLoc>(loc: &M) -> bool {
     loc.source().is_some_and(enabled_for_file)
 }
 
-fn type_of_comments<M: JsdocLoc, T: Dupe>(
-    comments: Option<&Syntax<M, T>>,
+fn leading_has_type_tag<M: Dupe>(leading: Option<&[flow_parser::ast::Comment<M>]>) -> bool {
+    leading.is_some_and(|comments| {
+        comments.iter().any(|c| {
+            c.kind == CommentKind::Block
+                && jsdoc::parse(&c.text).is_some_and(|doc| doc.type_tag().is_some())
+        })
+    })
+}
+
+fn has_type_tag<M: Dupe, T: Dupe>(comments: Option<&Syntax<M, T>>) -> bool {
+    leading_has_type_tag(comments.map(|s| s.leading.as_ref()))
+}
+
+/// Returns `primary` if it carries a JSDoc `@type` tag, otherwise `fallback`.
+/// Ensures an intervening non-`@type` comment (such as `// note`) does not mask
+/// an outer `@type` comment (e.g. a line-1 docblock in `Program.comments`), while
+/// still stopping at `@type {const}` or empty/malformed `@type` tags.
+pub fn select_comments<'a, M: Dupe, T: Dupe>(
+    primary: Option<&'a Syntax<M, T>>,
+    fallback: Option<&'a Syntax<M, T>>,
+) -> Option<&'a Syntax<M, T>> {
+    if has_type_tag(primary) {
+        primary
+    } else {
+        fallback
+    }
+}
+
+fn type_of_leading<M: JsdocLoc>(
+    leading: Option<&[flow_parser::ast::Comment<M>]>,
 ) -> Option<Annotation<M, M>> {
-    let syntax = comments?;
-    let (loc, doc) = syntax.leading.iter().rev().find_map(|c| {
+    let comments = leading?;
+    let (loc, doc) = comments.iter().rev().find_map(|c| {
         if c.kind != CommentKind::Block {
             return None;
         }
@@ -111,6 +139,26 @@ fn type_of_comments<M: JsdocLoc, T: Dupe>(
         ParsedType::Type(annot) => Some(M::from_annot(annot)),
         ParsedType::Const => None,
     }
+}
+
+fn type_of_comments<M: JsdocLoc, T: Dupe>(
+    comments: Option<&Syntax<M, T>>,
+) -> Option<Annotation<M, M>> {
+    type_of_leading(comments.map(|s| s.leading.as_ref()))
+}
+
+fn type_of_leading_chain<M: JsdocLoc>(
+    chain: &[Option<&[flow_parser::ast::Comment<M>]>],
+) -> Option<Annotation<M, M>> {
+    let selected = chain.iter().copied().find(|&c| leading_has_type_tag(c))?;
+    type_of_leading(selected)
+}
+
+fn type_of_comment_chain<M: JsdocLoc, T: Dupe>(
+    chain: &[Option<&Syntax<M, T>>],
+) -> Option<Annotation<M, M>> {
+    let selected = chain.iter().copied().find(|&c| has_type_tag(c))?;
+    type_of_comments(selected)
 }
 
 fn pattern_has_annotation<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
@@ -128,17 +176,27 @@ fn pattern_has_annotation<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> boo
     }
 }
 
+fn pattern_leading_comments<M: Dupe, T: Dupe>(
+    pat: &pattern::Pattern<M, T>,
+) -> Option<&[flow_parser::ast::Comment<M>]> {
+    match pat {
+        pattern::Pattern::Identifier { inner, .. } => {
+            inner.name.comments.as_ref().map(|s| s.leading.as_ref())
+        }
+        pattern::Pattern::Object { inner, .. } => {
+            inner.comments.as_ref().map(|s| s.leading.as_ref())
+        }
+        pattern::Pattern::Array { inner, .. } => {
+            inner.comments.as_ref().map(|s| s.leading.as_ref())
+        }
+        pattern::Pattern::Expression { .. } => None,
+    }
+}
+
 fn type_of_pattern_comments<M: JsdocLoc, T: Dupe>(
     pat: &pattern::Pattern<M, T>,
 ) -> Option<Annotation<M, M>> {
-    match pat {
-        pattern::Pattern::Identifier { inner, .. } => {
-            type_of_comments(inner.name.comments.as_ref())
-        }
-        pattern::Pattern::Object { inner, .. } => type_of_comments(inner.comments.as_ref()),
-        pattern::Pattern::Array { inner, .. } => type_of_comments(inner.comments.as_ref()),
-        pattern::Pattern::Expression { .. } => None,
-    }
+    type_of_leading(pattern_leading_comments(pat))
 }
 
 fn comments_of_object_key<M: Dupe, T: Dupe>(
@@ -186,24 +244,27 @@ fn expr_has_explicit_flow_type<M: Dupe, T: Dupe>(expr: &Expression<M, T>) -> boo
     )
 }
 
-fn leftmost_comments_of_assignment_left<M: JsdocLoc>(
-    pat: &pattern::Pattern<M, M>,
-) -> Option<Annotation<M, M>> {
-    fn of_expr<M: JsdocLoc>(expr: &Expression<M, M>) -> Option<Annotation<M, M>> {
+fn leftmost_comments_of_assignment_left<'a, M: Dupe>(
+    pat: &'a pattern::Pattern<M, M>,
+) -> Option<&'a Syntax<M, ()>> {
+    fn of_expr<'a, M: Dupe>(expr: &'a Expression<M, M>) -> Option<&'a Syntax<M, ()>> {
         match expr.deref() {
-            ExpressionInner::Member { inner, .. } => {
-                type_of_comments(inner.comments.as_ref()).or_else(|| of_expr(&inner.object))
+            ExpressionInner::Unary { inner, .. }
+                if matches!(inner.operator, expression::UnaryOperator::Nonnull) =>
+            {
+                select_comments(inner.comments.as_ref(), of_expr(&inner.argument))
             }
-            ExpressionInner::Identifier { inner, .. } => type_of_comments(inner.comments.as_ref()),
-            ExpressionInner::This { inner, .. } => type_of_comments(inner.comments.as_ref()),
+            ExpressionInner::Member { inner, .. } => {
+                select_comments(inner.comments.as_ref(), of_expr(&inner.object))
+            }
+            ExpressionInner::Identifier { inner, .. } => inner.comments.as_ref(),
+            ExpressionInner::This { inner, .. } => inner.comments.as_ref(),
             _ => None,
         }
     }
 
     match pat {
-        pattern::Pattern::Identifier { inner, .. } => {
-            type_of_comments(inner.name.comments.as_ref())
-        }
+        pattern::Pattern::Identifier { inner, .. } => inner.name.comments.as_ref(),
         pattern::Pattern::Expression { inner, .. } => of_expr(inner),
         pattern::Pattern::Object { .. } | pattern::Pattern::Array { .. } => None,
     }
@@ -218,13 +279,16 @@ pub fn var_declarator<M: JsdocLoc>(
     if pattern_has_annotation(&declarator.id) {
         return None;
     }
-    type_of_pattern_comments(&declarator.id).or_else(|| {
-        if decl.declarations.len() == 1 {
-            type_of_comments(decl.comments.as_ref()).or_else(|| type_of_comments(export_comments))
-        } else {
-            None
-        }
-    })
+    let pat_leading = pattern_leading_comments(&declarator.id);
+    if decl.declarations.len() == 1 {
+        type_of_leading_chain(&[
+            pat_leading,
+            decl.comments.as_ref().map(|s| s.leading.as_ref()),
+            export_comments.map(|s| s.leading.as_ref()),
+        ])
+    } else {
+        type_of_leading(pat_leading)
+    }
 }
 
 pub fn function_decl<M: JsdocLoc>(
@@ -234,7 +298,7 @@ pub fn function_decl<M: JsdocLoc>(
     if func_has_any_annotation(func) {
         return None;
     }
-    type_of_comments(func.comments.as_ref()).or_else(|| type_of_comments(export_comments))
+    type_of_comment_chain(&[func.comments.as_ref(), export_comments])
 }
 
 pub fn pattern<M: JsdocLoc>(pat: &pattern::Pattern<M, M>) -> Option<Annotation<M, M>> {
@@ -258,25 +322,22 @@ pub fn rest_param<M: JsdocLoc>(
     if pattern_has_annotation(argument) {
         return None;
     }
-    type_of_pattern_comments(argument).or_else(|| type_of_comments(rest_comments))
+    type_of_leading_chain(&[
+        pattern_leading_comments(argument),
+        rest_comments.map(|s| s.leading.as_ref()),
+    ])
 }
 
 pub fn class_property<M: JsdocLoc>(prop: &class::Property<M, M>) -> Option<Annotation<M, M>> {
     if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
         return None;
     }
-    type_of_comments(comments_of_object_key(&prop.key))
-        .or_else(|| {
-            prop.variance
-                .as_ref()
-                .and_then(|v| type_of_comments(v.comments.as_ref()))
-        })
-        .or_else(|| type_of_comments(prop.comments.as_ref()))
-        .or_else(|| {
-            prop.decorators
-                .first()
-                .and_then(|d| type_of_comments(d.comments.as_ref()))
-        })
+    type_of_comment_chain(&[
+        comments_of_object_key(&prop.key),
+        prop.variance.as_ref().and_then(|v| v.comments.as_ref()),
+        prop.comments.as_ref(),
+        prop.decorators.first().and_then(|d| d.comments.as_ref()),
+    ])
 }
 
 pub fn class_private_field<M: JsdocLoc>(
@@ -285,18 +346,12 @@ pub fn class_private_field<M: JsdocLoc>(
     if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
         return None;
     }
-    type_of_comments(prop.key.comments.as_ref())
-        .or_else(|| {
-            prop.variance
-                .as_ref()
-                .and_then(|v| type_of_comments(v.comments.as_ref()))
-        })
-        .or_else(|| type_of_comments(prop.comments.as_ref()))
-        .or_else(|| {
-            prop.decorators
-                .first()
-                .and_then(|d| type_of_comments(d.comments.as_ref()))
-        })
+    type_of_comment_chain(&[
+        prop.key.comments.as_ref(),
+        prop.variance.as_ref().and_then(|v| v.comments.as_ref()),
+        prop.comments.as_ref(),
+        prop.decorators.first().and_then(|d| d.comments.as_ref()),
+    ])
 }
 
 pub fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotation<M, M>> {
@@ -307,14 +362,11 @@ pub fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotat
     if func_has_any_annotation(func) {
         return None;
     }
-    let annot = type_of_comments(comments_of_object_key(&method.key))
-        .or_else(|| type_of_comments(method.comments.as_ref()))
-        .or_else(|| {
-            method
-                .decorators
-                .first()
-                .and_then(|d| type_of_comments(d.comments.as_ref()))
-        })?;
+    let annot = type_of_comment_chain(&[
+        comments_of_object_key(&method.key),
+        method.comments.as_ref(),
+        method.decorators.first().and_then(|d| d.comments.as_ref()),
+    ])?;
     match method.kind {
         class::MethodKind::Method => {
             matches!(annot.annotation.deref(), TypeInner::Function { .. }).then_some(annot)
@@ -342,8 +394,7 @@ pub fn object_property<M: JsdocLoc>(
             if func_has_any_annotation(func) {
                 return None;
             }
-            type_of_comments(comments_of_object_key(key))
-                .or_else(|| type_of_comments(func.comments.as_ref()))
+            type_of_comment_chain(&[comments_of_object_key(key), func.comments.as_ref()])
         }
         expression::object::NormalProperty::Get {
             key,
@@ -360,13 +411,12 @@ pub fn object_property<M: JsdocLoc>(
             if func_has_any_annotation(func) {
                 return None;
             }
-            type_of_comments(comments_of_object_key(key))
-                .or_else(|| type_of_comments(comments.as_ref()))
+            type_of_comment_chain(&[comments_of_object_key(key), comments.as_ref()])
         }
     }
 }
 
-fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
+pub fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
     let pattern::Pattern::Expression { inner, .. } = pat else {
         return false;
     };
@@ -389,9 +439,11 @@ pub fn assignment<M: JsdocLoc>(
     {
         return None;
     }
-    type_of_comments(expr.comments.as_ref())
-        .or_else(|| leftmost_comments_of_assignment_left(&expr.left))
-        .or_else(|| type_of_comments(stmt_comments))
+    type_of_comment_chain(&[
+        expr.comments.as_ref(),
+        leftmost_comments_of_assignment_left(&expr.left),
+        stmt_comments,
+    ])
 }
 
 pub fn export_default_expr<M: JsdocLoc>(
@@ -405,7 +457,7 @@ pub fn export_default_expr<M: JsdocLoc>(
     if expr_has_explicit_flow_type(expr) {
         return None;
     }
-    type_of_comments(decl.comments.as_ref()).or_else(|| type_of_comments(outer_comments))
+    type_of_comment_chain(&[decl.comments.as_ref(), outer_comments])
 }
 
 /// Looks up the JSDoc fallback annotation and optionality for the `index`-th positional JS
@@ -455,7 +507,7 @@ pub fn func_param_at<M: JsdocLoc>(
             true,
         );
     }
-    if let TypeInner::Tuple { inner: tup, .. } = rest_ty.deref() {
+    if let Some((_, tup, _)) = tuple_of_type(rest_ty) {
         let mut offset = index - ft.params.params.len();
         for elem in tup.elements.iter() {
             match elem {
@@ -567,7 +619,7 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 annotation: rest_ty.clone(),
             });
         }
-        if let TypeInner::Tuple { loc, inner: tup } = rest_ty.deref() {
+        if let Some((loc, tup, is_readonly)) = tuple_of_type(rest_ty) {
             let mut skip = consumed_from_rest;
             let mut tail: Vec<tuple::Element<M, M>> = Vec::new();
             for elem in tup.elements.iter() {
@@ -590,16 +642,28 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 }
                 tail.push(elem.clone());
             }
-            return Some(Annotation {
+            let tuple_ty = Type::new(TypeInner::Tuple {
                 loc: loc.dupe(),
-                annotation: Type::new(TypeInner::Tuple {
+                inner: Arc::new(types::Tuple {
+                    elements: Arc::from(tail),
+                    inexact: tup.inexact,
+                    comments: None,
+                }),
+            });
+            let annotation = if is_readonly {
+                Type::new(TypeInner::ReadOnly {
                     loc: loc.dupe(),
-                    inner: Arc::new(types::Tuple {
-                        elements: Arc::from(tail),
-                        inexact: tup.inexact,
+                    inner: Arc::new(types::ReadOnly {
+                        argument: tuple_ty,
                         comments: None,
                     }),
-                }),
+                })
+            } else {
+                tuple_ty
+            };
+            return Some(Annotation {
+                loc: loc.dupe(),
+                annotation,
             });
         }
         return None;
@@ -672,10 +736,25 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
     })
 }
 
-/// Extracts element type `T` from `T[]`, `Array<T>`, or `ReadonlyArray<T>`.
+fn tuple_of_type<M: Dupe>(ty: &Type<M, M>) -> Option<(&M, &types::Tuple<M, M>, bool)> {
+    match ty.deref() {
+        TypeInner::Tuple { loc, inner } => Some((loc, inner.as_ref(), false)),
+        TypeInner::ReadOnly { loc, inner } => match inner.argument.deref() {
+            TypeInner::Tuple { inner: tup, .. } => Some((loc, tup.as_ref(), true)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Extracts element type `T` from `T[]`, `readonly T[]`, `Array<T>`, or `ReadonlyArray<T>`.
 pub fn array_elem_type<M: Dupe>(ty: &Type<M, M>) -> Option<Type<M, M>> {
     match ty.deref() {
         TypeInner::Array { inner, .. } => Some(inner.argument.clone()),
+        TypeInner::ReadOnly { inner, .. } => match inner.argument.deref() {
+            TypeInner::Array { inner: arr, .. } => Some(arr.argument.clone()),
+            _ => None,
+        },
         TypeInner::Generic { inner, .. } => {
             let types::generic::Identifier::Unqualified(id) = &inner.id else {
                 return None;
@@ -743,11 +822,7 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
         decl: &'ast statement::ExportNamedDeclaration<M, M>,
     ) -> Result<(), !> {
         let inherited = self.export_comments.take();
-        let outer = decl
-            .comments
-            .as_ref()
-            .filter(|c| type_of_comments(Some(*c)).is_some())
-            .or(inherited);
+        let outer = select_comments(decl.comments.as_ref(), inherited);
         if let Some(inner_decl) = &decl.declaration
             && matches!(
                 inner_decl.deref(),
@@ -769,11 +844,7 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
     ) -> Result<(), !> {
         use statement::export_default_declaration::Declaration as D;
         let inherited = self.export_comments.take();
-        let outer = decl
-            .comments
-            .as_ref()
-            .filter(|c| type_of_comments(Some(*c)).is_some())
-            .or(inherited);
+        let outer = select_comments(decl.comments.as_ref(), inherited);
         match &decl.declaration {
             D::Expression(_) => {
                 if let Some(annot) = export_default_expr(decl, outer) {
@@ -801,15 +872,10 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
         stmt: &'ast statement::Expression<M, M>,
     ) -> Result<(), !> {
         let inherited = self.export_comments.take();
-        if matches!(
-            stmt.expression.deref(),
-            expression::ExpressionInner::Assignment { .. }
-        ) {
-            self.stmt_comments = stmt
-                .comments
-                .as_ref()
-                .filter(|c| type_of_comments(Some(*c)).is_some())
-                .or(inherited);
+        if let expression::ExpressionInner::Assignment { inner, .. } = stmt.expression.deref()
+            && is_member_pattern(&inner.left)
+        {
+            self.stmt_comments = select_comments(stmt.comments.as_ref(), inherited);
         }
         let Ok(()) = ast_visitor::expression_statement_default(self, loc, stmt);
         self.stmt_comments = None;
