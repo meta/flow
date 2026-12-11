@@ -533,9 +533,9 @@ pub struct ComponentT {
     /// are absent from this table — their loc never gets a slot, so
     /// recording is a no-op for them.
     merging_interface_field_types: HashMap<ALoc, HashMap<Name, Type>>,
-    /// The key and value types of each merging declaration's instance indexer,
-    /// which must agree across declarations as shared fields do.
-    merging_interface_dicts: HashMap<ALoc, (Type, Type)>,
+    /// The key and value types of each merging declaration's instance indexers;
+    /// indexers with equivalent keys must agree on value types across declarations.
+    merging_interface_dicts: HashMap<ALoc, Vec<(Type, Type)>>,
     /// Declaration merging compares and copies member types across
     /// declaration boundaries. Type parameter names are local to each
     /// declaration, so an absorbed declaration's member types need a
@@ -2159,8 +2159,94 @@ impl<'a> Context<'a> {
     pub fn record_interface_dict(&mut self, id_loc: ALoc, key: Type, value: Type) {
         let ccx = self.ccx_mut();
         if ccx.merging_interface_field_types.contains_key(&id_loc) {
-            ccx.merging_interface_dicts.insert(id_loc, (key, value));
+            ccx.merging_interface_dicts
+                .entry(id_loc)
+                .or_default()
+                .push((key, value));
         }
+    }
+
+    fn merged_declaration_type(&self, loc: &ALoc) -> TypeOrTypeDescT {
+        self.environment()
+            .find_ordinary_write(loc.dupe())
+            .map(|entry| TypeOrTypeDescT::Type(entry.t.dupe()))
+            .unwrap_or(TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Unknown))
+    }
+
+    pub fn merged_declaration_use_op(
+        first_decl_loc: ALoc,
+        first_decl: TypeOrTypeDescT,
+        current_decl_loc: ALoc,
+    ) -> UseOp {
+        UseOp::op(RootUseOp::MergedDeclaration(Box::new(
+            MergedDeclarationData {
+                conflict: MergedDeclarationConflict::Property,
+                first_decl_loc,
+                first_decl,
+                current_decl: VirtualReason::new(None, current_decl_loc),
+            },
+        )))
+    }
+
+    /// Per-merge-group indexer obligations for interface declaration merging.
+    /// Each group lists declarations that have recorded indexers in source order,
+    /// paired with their declaration type and tparam substitution into the first
+    /// declaration's namespace.
+    pub fn interface_merge_dict_groups(
+        &self,
+    ) -> Vec<
+        Vec<(
+            ALoc,
+            TypeOrTypeDescT,
+            FlowOrdMap<SubstName, Type>,
+            Vec<(Type, Type)>,
+        )>,
+    > {
+        let interface_conflicts = self.environment().var_info.interface_merge_conflicts.dupe();
+        let dc_conflicts = self
+            .environment()
+            .var_info
+            .declare_class_interface_merge_conflicts
+            .dupe();
+        let dicts = &self.ccx().merging_interface_dicts;
+        let walk = |conflicts: &FlowOrdMap<ALoc, Vec<ALoc>>,
+                    acc: &mut Vec<
+            Vec<(
+                ALoc,
+                TypeOrTypeDescT,
+                FlowOrdMap<SubstName, Type>,
+                Vec<(Type, Type)>,
+            )>,
+        >| {
+            for (good_loc, bad_locs) in conflicts.iter() {
+                let mut group = Vec::new();
+                if let Some(good_dicts) = dicts.get(good_loc) {
+                    group.push((
+                        good_loc.dupe(),
+                        self.merged_declaration_type(good_loc),
+                        FlowOrdMap::new(),
+                        good_dicts.clone(),
+                    ));
+                }
+                for bad_loc in bad_locs {
+                    if let Some(bad_dicts) = dicts.get(bad_loc) {
+                        group.push((
+                            bad_loc.dupe(),
+                            self.merged_declaration_type(bad_loc),
+                            self.interface_tparam_subst_map(bad_loc, good_loc),
+                            bad_dicts.clone(),
+                        ));
+                    }
+                }
+                if group.len() >= 2 {
+                    acc.push(group);
+                }
+            }
+        };
+        let mut acc = Vec::new();
+        walk(&interface_conflicts, &mut acc);
+        walk(&dc_conflicts, &mut acc);
+        acc
     }
 
     /// The list of "these two types should be the same, and here's why"
@@ -2179,13 +2265,6 @@ impl<'a> Context<'a> {
             .dupe();
         let fields = &self.ccx().merging_interface_field_types;
         let typeparams = &self.ccx().merging_interface_typeparams;
-        let dicts = &self.ccx().merging_interface_dicts;
-        let declaration_type = |loc: &ALoc| {
-            self.environment()
-                .find_ordinary_write(loc.dupe())
-                .map(|entry| TypeOrTypeDescT::Type(entry.t.dupe()))
-                .unwrap_or(TypeOrTypeDescT::TypeDesc(ErrorTypeDesc::Unknown))
-        };
         let walk =
             |conflicts: &FlowOrdMap<ALoc, Vec<ALoc>>,
              acc: &mut Vec<(UseOp, FlowOrdMap<SubstName, Type>, Type, Type)>| {
@@ -2193,35 +2272,19 @@ impl<'a> Context<'a> {
                     let Some(good_fields) = fields.get(good_loc) else {
                         continue;
                     };
-                    let first_decl = declaration_type(good_loc);
+                    let first_decl = self.merged_declaration_type(good_loc);
                     for bad_loc in bad_locs {
                         let Some(bad_fields) = fields.get(bad_loc) else {
                             continue;
                         };
-                        let current_decl = VirtualReason::new(None, bad_loc.dupe());
-                        let use_op = UseOp::op(RootUseOp::MergedDeclaration(Box::new(
-                            MergedDeclarationData {
-                                conflict: MergedDeclarationConflict::Property,
-                                first_decl_loc: good_loc.dupe(),
-                                first_decl: first_decl.clone(),
-                                current_decl,
-                            },
-                        )));
+                        let use_op = Self::merged_declaration_use_op(
+                            good_loc.dupe(),
+                            first_decl.clone(),
+                            bad_loc.dupe(),
+                        );
                         let tparam_subst_map = self.interface_tparam_subst_map(bad_loc, good_loc);
                         for (name, bad_t) in bad_fields.iter() {
                             if let Some(good_t) = good_fields.get(name) {
-                                acc.push((
-                                    use_op.dupe(),
-                                    tparam_subst_map.dupe(),
-                                    bad_t.dupe(),
-                                    good_t.dupe(),
-                                ));
-                            }
-                        }
-                        if let (Some((bad_k, bad_v)), Some((good_k, good_v))) =
-                            (dicts.get(bad_loc), dicts.get(good_loc))
-                        {
-                            for (bad_t, good_t) in [(bad_k, good_k), (bad_v, good_v)] {
                                 acc.push((
                                     use_op.dupe(),
                                     tparam_subst_map.dupe(),
@@ -2269,7 +2332,7 @@ impl<'a> Context<'a> {
                                         MergedDeclarationData {
                                             conflict: MergedDeclarationConflict::TypeParamDefault,
                                             first_decl_loc: first_loc.dupe(),
-                                            first_decl: declaration_type(first_loc),
+                                            first_decl: self.merged_declaration_type(first_loc),
                                             current_decl: VirtualReason::new(
                                                 None,
                                                 (*decl_loc).dupe(),

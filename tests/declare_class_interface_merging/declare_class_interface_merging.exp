@@ -292,6 +292,183 @@ References:
                                      ^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:13:11
+
+Cannot merge this interface declaration with previous declaration class `G` [1] because of conflicting property types
+because `boolean` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:13:11
+   13| interface G { [k: string]: boolean; } // ERROR: boolean ~> string
+                 ^
+
+References:
+   indexer_conflict.js:12:15
+   12| declare class G { [k: string]: string; [index: number]: number; }
+                     ^ [1]
+   indexer_conflict.js:13:28
+   13| interface G { [k: string]: boolean; } // ERROR: boolean ~> string
+                                  ^^^^^^^ [2]
+   indexer_conflict.js:12:32
+   12| declare class G { [k: string]: string; [index: number]: number; }
+                                      ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:16:23
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   16| declare class H { [k: 'a']: boolean; [k: string]: string; } // ERROR: literal-dictionary-key
+                             ^^^
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:22:11
+
+Cannot merge this interface declaration with previous declaration interface `I` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:22:11
+   22| interface I { [k: string]: number; }
+                 ^
+
+References:
+   indexer_conflict.js:21:11
+   21| interface I { [k: StrKey]: string; } // ERROR: string ~> number
+                 ^ [1]
+   indexer_conflict.js:22:28
+   22| interface I { [k: string]: number; }
+                                  ^^^^^^ [2]
+   indexer_conflict.js:21:28
+   21| interface I { [k: StrKey]: string; } // ERROR: string ~> number
+                                  ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:26:11
+
+Cannot merge this interface declaration with previous declaration interface `M3` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:26:11
+   26| interface M3 { [k: Uppercase<string>]: number; } // ERROR: number ~> string
+                 ^^
+
+References:
+   indexer_conflict.js:25:11
+   25| interface M3 { [k: Uppercase<string>]: string; }
+                 ^^ [1]
+   indexer_conflict.js:26:40
+   26| interface M3 { [k: Uppercase<string>]: number; } // ERROR: number ~> string
+                                              ^^^^^^ [2]
+   indexer_conflict.js:25:40
+   25| interface M3 { [k: Uppercase<string>]: string; }
+                                              ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:33:11
+
+Cannot merge this interface declaration with previous declaration interface `M4` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:33:11
+   33| interface M4 { [k: ParamKey<string>]: number; } // ERROR: number ~> string
+                 ^^
+
+References:
+   indexer_conflict.js:32:11
+   32| interface M4 { [k: ParamKey<string>]: string; }
+                 ^^ [1]
+   indexer_conflict.js:33:39
+   33| interface M4 { [k: ParamKey<string>]: number; } // ERROR: number ~> string
+                                             ^^^^^^ [2]
+   indexer_conflict.js:32:39
+   32| interface M4 { [k: ParamKey<string>]: string; }
+                                             ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:36:11
+
+Cannot merge this interface declaration with previous declaration interface `M5` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:36:11
+   36| interface M5 { [k: string & {__brand: 1}]: number; } // ERROR: number ~> string
+                 ^^
+
+References:
+   indexer_conflict.js:35:11
+   35| interface M5 { [k: string & {__brand: 1}]: string; }
+                 ^^ [1]
+   indexer_conflict.js:36:44
+   36| interface M5 { [k: string & {__brand: 1}]: number; } // ERROR: number ~> string
+                                                  ^^^^^^ [2]
+   indexer_conflict.js:35:44
+   35| interface M5 { [k: string & {__brand: 1}]: string; }
+                                                  ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:39:11
+
+Cannot merge this interface declaration with previous declaration interface `M6` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:39:11
+   39| interface M6 { [k: empty]: number; } // ERROR: number ~> string
+                 ^^
+
+References:
+   indexer_conflict.js:38:11
+   38| interface M6 { [k: keyof {}]: string; }
+                 ^^ [1]
+   indexer_conflict.js:39:28
+   39| interface M6 { [k: empty]: number; } // ERROR: number ~> string
+                                  ^^^^^^ [2]
+   indexer_conflict.js:38:31
+   38| interface M6 { [k: keyof {}]: string; }
+                                     ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:44:11
+
+Cannot merge this interface declaration with previous declaration interface `M7` [1] because of conflicting property
+types because `string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   indexer_conflict.js:44:11
+   44| interface M7 { [k: string]: string; } // ERROR: string ~> number
+                 ^^
+
+References:
+   indexer_conflict.js:43:11
+   43| interface M7 { [k: string]: number; }
+                 ^^ [1]
+   indexer_conflict.js:44:29
+   44| interface M7 { [k: string]: string; } // ERROR: string ~> number
+                                   ^^^^^^ [2]
+   indexer_conflict.js:43:29
+   43| interface M7 { [k: string]: number; }
+                                   ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:48:11
+
+Cannot merge this interface declaration with previous declaration interface `M8` [1] because of conflicting property
+types because `string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   indexer_conflict.js:48:11
+   48| interface M8 { [k: string]: string; } // ERROR: string ~> number
+                 ^^
+
+References:
+   indexer_conflict.js:47:11
+   47| interface M8 { [k: string]: number; }
+                 ^^ [1]
+   indexer_conflict.js:48:29
+   48| interface M8 { [k: string]: string; } // ERROR: string ~> number
+                                   ^^^^^^ [2]
+   indexer_conflict.js:47:29
+   47| interface M8 { [k: string]: number; }
+                                   ^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------- interface_first.js:7:1
 
 Cannot cast `c.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -621,4 +798,4 @@ References:
 
 
 
-Found 37 errors
+Found 46 errors

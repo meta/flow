@@ -2560,6 +2560,48 @@ Cannot assign `1` to `mappedRoTmpl['xa']` because property `xa` is not writable.
                        ^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:666:13
+
+Cannot merge this interface declaration with previous declaration interface `MergedTplNum` [1] because of conflicting
+property types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   test.js:666:13
+   666|   interface MergedTplNum {
+                    ^^^^^^^^^^^^
+
+References:
+   test.js:663:13
+   663|   interface MergedTplNum {
+                    ^^^^^^^^^^^^ [1]
+   test.js:667:27
+   667|     [k: `foo_${number}`]: number; // ERROR: number ~> string
+                                  ^^^^^^ [2]
+   test.js:664:27
+   664|     [k: `foo_${number}`]: string;
+                                  ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:672:13
+
+Cannot merge this interface declaration with previous declaration interface `MergedTplMid` [1] because of conflicting
+property types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   test.js:672:13
+   672|   interface MergedTplMid {
+                    ^^^^^^^^^^^^
+
+References:
+   test.js:669:13
+   669|   interface MergedTplMid {
+                    ^^^^^^^^^^^^ [1]
+   test.js:673:31
+   673|     [k: `foo_${string}_bar`]: number; // ERROR: number ~> string
+                                      ^^^^^^ [2]
+   test.js:670:31
+   670|     [k: `foo_${string}_bar`]: string;
+                                      ^^^^^^ [3]
+
+
 Error ---------------------------------------------------------------------------------------------- unification.js:17:3
 
 Cannot cast `arr` to `Array<BoolStr>` because in array element: `NumStr` [1] is not exactly the same as `BoolStr` [2].
@@ -2851,4 +2893,4 @@ References:
 
 
 
-Found 154 errors
+Found 156 errors

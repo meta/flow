@@ -1431,6 +1431,92 @@ fn check_interface_merge_conflicts<'cx>(cx: &mut Context<'cx>) -> Result<(), Job
         );
         flow_js::unify_non_speculating(cx, Some(use_op.dupe()), &bad_t, good_t)?;
     }
+    fn keys_equiv<'cx>(cx: &mut Context<'cx>, k1: &Type, k2: &Type) -> Result<bool, JobError> {
+        use flow_typing_flow_js::flow_js::FlowJs;
+
+        if let (
+            TypeInner::StringMappingT {
+                kind: kind1,
+                arg: arg1,
+                ..
+            },
+            TypeInner::StringMappingT {
+                kind: kind2,
+                arg: arg2,
+                ..
+            },
+        ) = (k1.deref(), k2.deref())
+        {
+            return Ok(kind1 == kind2 && keys_equiv(cx, arg1, arg2)?);
+        }
+        let any1 = flow_js_utils::is_any_indexer_key(k1, |a, b| {
+            FlowJs::speculative_subtyping_succeeds(cx, a, b)
+        })?;
+        let any2 = flow_js_utils::is_any_indexer_key(k2, |a, b| {
+            FlowJs::speculative_subtyping_succeeds(cx, a, b)
+        })?;
+        if any1 || any2 {
+            return Ok(any1 && any2);
+        }
+        Ok(FlowJs::speculative_subtyping_succeeds(cx, k1, k2)?
+            && FlowJs::speculative_subtyping_succeeds(cx, k2, k1)?)
+    }
+    for group in cx.interface_merge_dict_groups() {
+        let mut seen: Vec<(
+            ALoc,
+            flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT,
+            Type,
+            Type,
+        )> = Vec::new();
+        for (decl_loc, decl_type, tparam_subst_map, dicts) in group {
+            let mut new_entries = Vec::new();
+            for (k, v) in dicts {
+                let k = if tparam_subst_map.is_empty() {
+                    k
+                } else {
+                    type_subst::subst(
+                        cx,
+                        None,
+                        true,
+                        false,
+                        type_subst::Purpose::Normal,
+                        &tparam_subst_map,
+                        k,
+                    )
+                };
+                let v = if tparam_subst_map.is_empty() {
+                    v
+                } else {
+                    type_subst::subst(
+                        cx,
+                        None,
+                        true,
+                        false,
+                        type_subst::Purpose::Normal,
+                        &tparam_subst_map,
+                        v,
+                    )
+                };
+                let mut matched = false;
+                for (prev_loc, prev_decl, prev_k, prev_v) in &seen {
+                    if keys_equiv(cx, &k, prev_k)? {
+                        let use_op = Context::merged_declaration_use_op(
+                            prev_loc.dupe(),
+                            prev_decl.clone(),
+                            decl_loc.dupe(),
+                        );
+                        flow_js::unify_non_speculating(cx, Some(use_op), &v, prev_v)?;
+                        matched = true;
+                        break;
+                    }
+                }
+                if !matched {
+                    new_entries.push((decl_loc.dupe(), decl_type.clone(), k, v));
+                }
+            }
+            seen.extend(new_entries);
+        }
+    }
     Ok(())
 }
 

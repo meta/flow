@@ -658,4 +658,24 @@ import type {V1, V2} from './exports_test';
   declare const mappedRoTmpl: MappedReadonlyTmpl;
   mappedRoTmpl['xa'] as number | string; // OK
   mappedRoTmpl['xa'] = 1; // ERROR: cannot write to read-only indexer
+
+  // Merged interface template-literal indexers: matching patterns conflict, distinct patterns coexist
+  interface MergedTplNum {
+    [k: `foo_${number}`]: string;
+  }
+  interface MergedTplNum {
+    [k: `foo_${number}`]: number; // ERROR: number ~> string
+  }
+  interface MergedTplMid {
+    [k: `foo_${string}_bar`]: string;
+  }
+  interface MergedTplMid {
+    [k: `foo_${string}_bar`]: number; // ERROR: number ~> string
+  }
+  interface MergedTplDistinct {
+    [k: `foo_${number}`]: string;
+  }
+  interface MergedTplDistinct {
+    [k: `bar_${number}`]: number; // OK: distinct template keys
+  }
 }
