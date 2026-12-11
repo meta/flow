@@ -819,6 +819,21 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
         self.program_comments.take()
     }
 
+    fn outer_comments<'a>(
+        &mut self,
+        primary: Option<&'a ast::Syntax<Loc, ()>>,
+    ) -> Option<&'a ast::Syntax<Loc, ()>>
+    where
+        'ast: 'a,
+    {
+        let program_comments = self.take_program_comments();
+        if self.jsdoc_enabled {
+            flow_parser_utils::jsdoc_type::select_comments(primary, program_comments)
+        } else {
+            primary.or(program_comments)
+        }
+    }
+
     pub(super) fn set_strictness_kind(&mut self, strictness_kind: TypeStrictnessKind) {
         self.strictness_kind = strictness_kind;
     }
@@ -921,6 +936,91 @@ fn push_loc_with_jsdoc<'arena, 'ast, R>(
     } else {
         let node = tbls.push_loc(loc);
         (node, parse_jsdoc(tbls))
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mirrors annot_or_hint with an optional JSDoc fallback annotation"
+)]
+fn annot_or_hint_with_jsdoc<'arena, 'ast>(
+    sort: ExpectedAnnotationSort,
+    loc: Loc,
+    opts: &TypeSigOptions,
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    xs: &mut tparam_stack::TParamStack,
+    annot_hint: &ast::types::AnnotationOrHint<Loc, Loc>,
+    jsdoc_annot: Option<&ast::types::Annotation<Loc, Loc>>,
+) -> (LocNode<'arena>, Parsed<'arena, 'ast>) {
+    match jsdoc_annot {
+        Some(ja) => push_loc_with_jsdoc(tbls, loc, &ja.loc, |tbls| {
+            annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+        }),
+        None => {
+            let loc_node = tbls.push_loc(loc);
+            let t = annot_or_hint(
+                sort,
+                Some(&loc_node),
+                opts,
+                scope,
+                scopes,
+                tbls,
+                xs,
+                annot_hint,
+            );
+            (loc_node, t)
+        }
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared getter/setter JSDoc fallback helper for class and object accessors"
+)]
+fn accessor_with_jsdoc<'arena, 'ast>(
+    is_getter: bool,
+    opts: &TypeSigOptions,
+    scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    xs: &mut tparam_stack::TParamStack,
+    outer_loc: Option<Loc>,
+    id_loc: Loc,
+    fn_val: &ast::function::Function<Loc, Loc>,
+    jsdoc_annot: Option<&ast::types::Annotation<Loc, Loc>>,
+) -> Accessor<LocNode<'arena>, Parsed<'arena, 'ast>> {
+    match jsdoc_annot {
+        Some(ja) => {
+            let (id_loc_node, t) = match outer_loc {
+                Some(fn_loc) => {
+                    let (_fn_loc_node, t) = push_loc_with_jsdoc(tbls, fn_loc, &ja.loc, |tbls| {
+                        annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+                    });
+                    (tbls.push_loc(id_loc), t)
+                }
+                None => push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                    annot(opts, scope, scopes, tbls, xs, &ja.annotation)
+                }),
+            };
+            if is_getter {
+                Accessor::Get(Box::new((id_loc_node, t)))
+            } else {
+                Accessor::Set(Box::new((id_loc_node, t)))
+            }
+        }
+        None => {
+            if let Some(fn_loc) = outer_loc {
+                let _fn_loc_node = tbls.push_loc(fn_loc);
+            }
+            let id_loc_node = tbls.push_loc(id_loc);
+            if is_getter {
+                getter_def(opts, scope, scopes, tbls, xs, id_loc_node, fn_val)
+            } else {
+                setter_def(opts, scope, scopes, tbls, xs, id_loc_node, fn_val)
+            }
+        }
     }
 }
 
@@ -13113,25 +13213,17 @@ fn param<'arena: 'ast, 'ast>(
             let id = &ident_pattern.name;
             let name = id.name.dupe();
             xs.begin_recording();
-            let (id_loc, t) = match jsdoc_annot {
-                Some(ja) => push_loc_with_jsdoc(tbls, id.loc.dupe(), &ja.loc, |tbls| {
-                    annot(opts, scope, scopes, tbls, xs, &ja.annotation)
-                }),
-                None => {
-                    let id_loc = tbls.push_loc(id.loc.dupe());
-                    let t = annot_or_hint(
-                        ExpectedAnnotationSort::Identifier,
-                        Some(&id_loc),
-                        opts,
-                        scope,
-                        scopes,
-                        tbls,
-                        xs,
-                        &ident_pattern.annot,
-                    );
-                    (id_loc, t)
-                }
-            };
+            let (id_loc, t) = annot_or_hint_with_jsdoc(
+                ExpectedAnnotationSort::Identifier,
+                id.loc.dupe(),
+                opts,
+                scope,
+                scopes,
+                tbls,
+                xs,
+                &ident_pattern.annot,
+                jsdoc_annot.as_ref(),
+            );
             let tparams = xs.finish_recording();
             let name_t = if ident_pattern.optional && default.is_none() {
                 Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(t.clone()))))
@@ -13421,47 +13513,31 @@ fn rest_param<'arena: 'ast, 'ast>(
             (Some(FunRestParam { name, loc, t }), scope)
         }
         Pattern::Object { inner, .. } => {
-            let (loc, t) = match jsdoc_annot {
-                Some(ja) => push_loc_with_jsdoc(tbls, param_loc.clone(), &ja.loc, |tbls| {
-                    annot(opts, scope, scopes, tbls, xs, &ja.annotation)
-                }),
-                None => {
-                    let loc = tbls.push_loc(param_loc.clone());
-                    let t = annot_or_hint(
-                        ExpectedAnnotationSort::ObjectPattern,
-                        Some(&loc),
-                        opts,
-                        scope,
-                        scopes,
-                        tbls,
-                        xs,
-                        &inner.annot,
-                    );
-                    (loc, t)
-                }
-            };
+            let (loc, t) = annot_or_hint_with_jsdoc(
+                ExpectedAnnotationSort::ObjectPattern,
+                param_loc.dupe(),
+                opts,
+                scope,
+                scopes,
+                tbls,
+                xs,
+                &inner.annot,
+                jsdoc_annot.as_ref(),
+            );
             (Some(FunRestParam { name: None, loc, t }), scope)
         }
         Pattern::Array { inner, .. } => {
-            let (loc, t) = match jsdoc_annot {
-                Some(ja) => push_loc_with_jsdoc(tbls, param_loc.clone(), &ja.loc, |tbls| {
-                    annot(opts, scope, scopes, tbls, xs, &ja.annotation)
-                }),
-                None => {
-                    let loc = tbls.push_loc(param_loc.clone());
-                    let t = annot_or_hint(
-                        ExpectedAnnotationSort::ArrayPattern,
-                        Some(&loc),
-                        opts,
-                        scope,
-                        scopes,
-                        tbls,
-                        xs,
-                        &inner.annot,
-                    );
-                    (loc, t)
-                }
-            };
+            let (loc, t) = annot_or_hint_with_jsdoc(
+                ExpectedAnnotationSort::ArrayPattern,
+                param_loc.dupe(),
+                opts,
+                scope,
+                scopes,
+                tbls,
+                xs,
+                &inner.annot,
+                jsdoc_annot.as_ref(),
+            );
             (Some(FunRestParam { name: None, loc, t }), scope)
         }
         Pattern::Expression { .. } => (None, scope),
@@ -13993,53 +14069,33 @@ fn class_def<'arena: 'ast, 'ast>(
                             );
                         }
                         class::MethodKind::Get => {
-                            let getter = match &jsdoc_annot {
-                                Some(ja) => {
-                                    let (_fn_loc_node, t) =
-                                        push_loc_with_jsdoc(tbls, fn_loc.dupe(), &ja.loc, |tbls| {
-                                            annot(
-                                                opts,
-                                                scope,
-                                                scopes,
-                                                tbls,
-                                                &mut xs,
-                                                &ja.annotation,
-                                            )
-                                        });
-                                    let id_loc = tbls.push_loc(key_loc);
-                                    Accessor::Get(Box::new((id_loc, t)))
-                                }
-                                None => {
-                                    let _fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                    let id_loc = tbls.push_loc(key_loc);
-                                    getter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val)
-                                }
-                            };
+                            let getter = accessor_with_jsdoc(
+                                true,
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut xs,
+                                Some(fn_loc.dupe()),
+                                key_loc,
+                                fn_val,
+                                jsdoc_annot.as_ref(),
+                            );
                             acc.add_accessor(*is_static, name, getter);
                         }
                         class::MethodKind::Set => {
-                            let setter = match &jsdoc_annot {
-                                Some(ja) => {
-                                    let (_fn_loc_node, t) =
-                                        push_loc_with_jsdoc(tbls, fn_loc.dupe(), &ja.loc, |tbls| {
-                                            annot(
-                                                opts,
-                                                scope,
-                                                scopes,
-                                                tbls,
-                                                &mut xs,
-                                                &ja.annotation,
-                                            )
-                                        });
-                                    let id_loc = tbls.push_loc(key_loc);
-                                    Accessor::Set(Box::new((id_loc, t)))
-                                }
-                                None => {
-                                    let _fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                                    let id_loc = tbls.push_loc(key_loc);
-                                    setter_def(opts, scope, scopes, tbls, &mut xs, id_loc, fn_val)
-                                }
-                            };
+                            let setter = accessor_with_jsdoc(
+                                false,
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut xs,
+                                Some(fn_loc.dupe()),
+                                key_loc,
+                                fn_val,
+                                jsdoc_annot.as_ref(),
+                            );
                             acc.add_accessor(*is_static, name, setter);
                         }
                     }
@@ -14809,33 +14865,18 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let getter = match jsdoc_annot {
-                    Some(ja) => {
-                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
-                            annot(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut tparam_stack::TParamStack::new(),
-                                &ja.annotation,
-                            )
-                        });
-                        Accessor::Get(Box::new((id_loc, t)))
-                    }
-                    None => {
-                        let id_loc = tbls.push_loc(id_loc);
-                        getter_def(
-                            opts,
-                            scope,
-                            scopes,
-                            tbls,
-                            &mut tparam_stack::TParamStack::new(),
-                            id_loc,
-                            fn_expr,
-                        )
-                    }
-                };
+                let getter = accessor_with_jsdoc(
+                    true,
+                    opts,
+                    scope,
+                    scopes,
+                    tbls,
+                    &mut tparam_stack::TParamStack::new(),
+                    None,
+                    id_loc,
+                    fn_expr,
+                    jsdoc_annot.as_ref(),
+                );
                 acc.add_accessor(name, getter);
             }
             NormalProperty::Set {
@@ -14869,33 +14910,18 @@ fn object_literal<'arena: 'ast, 'ast>(
                         panic!("unexpected private field in object literal")
                     }
                 };
-                let setter = match jsdoc_annot {
-                    Some(ja) => {
-                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
-                            annot(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                &mut tparam_stack::TParamStack::new(),
-                                &ja.annotation,
-                            )
-                        });
-                        Accessor::Set(Box::new((id_loc, t)))
-                    }
-                    None => {
-                        let id_loc = tbls.push_loc(id_loc);
-                        setter_def(
-                            opts,
-                            scope,
-                            scopes,
-                            tbls,
-                            &mut tparam_stack::TParamStack::new(),
-                            id_loc,
-                            fn_expr,
-                        )
-                    }
-                };
+                let setter = accessor_with_jsdoc(
+                    false,
+                    opts,
+                    scope,
+                    scopes,
+                    tbls,
+                    &mut tparam_stack::TParamStack::new(),
+                    None,
+                    id_loc,
+                    fn_expr,
+                    jsdoc_annot.as_ref(),
+                );
                 acc.add_accessor(name, setter);
             }
         }
@@ -15546,8 +15572,18 @@ fn variable_decl<'arena: 'ast, 'ast>(
                 }
             }
         }
-        P::Object { inner, .. } => {
-            let annot_hint = &inner.annot;
+        P::Object {
+            inner: ast::pattern::Object {
+                annot: annot_hint, ..
+            },
+            ..
+        }
+        | P::Array {
+            inner: ast::pattern::Array {
+                annot: annot_hint, ..
+            },
+            ..
+        } => {
             let pre_jsdoc_loc = jsdoc_annot.as_ref().map(|ja| tbls.push_loc(ja.loc.dupe()));
             let splice_loc_cell: std::rc::Rc<std::cell::OnceCell<LocNode<'arena>>> =
                 std::rc::Rc::new(std::cell::OnceCell::new());
@@ -15608,67 +15644,6 @@ fn variable_decl<'arena: 'ast, 'ast>(
                 .ok()
                 .unwrap();
         }
-        P::Array { inner, .. } => {
-            let annot_hint = &inner.annot;
-            let pre_jsdoc_loc = jsdoc_annot.as_ref().map(|ja| tbls.push_loc(ja.loc.dupe()));
-            let splice_loc_cell: std::rc::Rc<std::cell::OnceCell<LocNode<'arena>>> =
-                std::rc::Rc::new(std::cell::OnceCell::new());
-            let splice_loc_cell_dupe = splice_loc_cell.dupe();
-            let pattern_def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
-                if let (Some(jsdoc_loc), Some(ja)) = (pre_jsdoc_loc, jsdoc_annot) {
-                    let def = tbls.splice(jsdoc_loc, |tbls| {
-                        annot(
-                            opts,
-                            scope,
-                            scopes,
-                            tbls,
-                            &mut tparam_stack::TParamStack::new(),
-                            &ja.annotation,
-                        )
-                    });
-                    return tbls.push_pattern_def(def);
-                }
-                let splice_loc = splice_loc_cell_dupe
-                    .get()
-                    .expect("splice_loc should be set")
-                    .dupe();
-                let def = tbls.splice(splice_loc, |tbls| match (kind, annot_hint, init) {
-                    (
-                        ast::VariableKind::Const,
-                        ast::types::AnnotationOrHint::Missing(_),
-                        Some(expr),
-                    ) => expression(opts, scope, scopes, tbls, FrozenKind::NotFrozen, expr),
-                    _ => annot_or_hint(
-                        ExpectedAnnotationSort::ArrayPattern,
-                        None,
-                        opts,
-                        scope,
-                        scopes,
-                        tbls,
-                        &mut tparam_stack::TParamStack::new(),
-                        annot_hint,
-                    ),
-                });
-                tbls.push_pattern_def(def)
-            }));
-            let def = tbls.push_pattern(Pattern::PDef(pattern_def));
-            pattern(
-                opts,
-                scope,
-                scopes,
-                tbls,
-                &mut |tbls, scopes, id_loc, name, p| {
-                    let def = tbls.lazy(Box::new(move |_, _, _| Parsed::Pattern(p)));
-                    scope::bind_var(scope, scopes, tbls, kind, id_loc, name, def, k);
-                },
-                def,
-                &decl.id,
-            );
-            splice_loc_cell
-                .set(LocNode(tbls.locs.tail_exn()))
-                .ok()
-                .unwrap();
-        }
         P::Expression { .. } => panic!("unexpected expression pattern"),
     }
 }
@@ -15682,12 +15657,7 @@ fn variable_decls<'arena: 'ast, 'ast>(
     decl: &'ast ast::statement::VariableDeclaration<Loc, Loc>,
     k: &dyn Fn(&mut scope::Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
 ) {
-    let program_comments = tbls.take_program_comments();
-    let outer = if tbls.jsdoc_enabled {
-        flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
-    } else {
-        export_comments.or(program_comments)
-    };
+    let outer = tbls.outer_comments(export_comments);
     for (idx, declarator) in decl.declarations.iter().enumerate() {
         let jsdoc_annot = tbls
             .jsdoc_enabled
@@ -15892,12 +15862,7 @@ fn function_decl<'arena: 'ast, 'ast>(
     let (pre_jsdoc_loc, jsdoc_annot) = match pre_jsdoc {
         Some((loc, annot)) => (Some(loc), Some(annot)),
         None => {
-            let program_comments = tbls.take_program_comments();
-            let outer = if tbls.jsdoc_enabled {
-                flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
-            } else {
-                export_comments.or(program_comments)
-            };
+            let outer = tbls.outer_comments(export_comments);
             let ja = tbls
                 .jsdoc_enabled
                 .then(|| flow_parser_utils::jsdoc_type::function_decl(decl, outer))
@@ -16513,12 +16478,7 @@ fn export_named_decl<'arena: 'ast, 'ast>(
     kind: ast::statement::ExportKind,
     stmt: &'ast ast::statement::Statement<Loc, Loc>,
 ) {
-    let program_comments = tbls.take_program_comments();
-    let outer_comments = if tbls.jsdoc_enabled {
-        flow_parser_utils::jsdoc_type::select_comments(export_comments, program_comments)
-    } else {
-        export_comments.or(program_comments)
-    };
+    let outer_comments = tbls.outer_comments(export_comments);
     let export_binding_fn = |scopes: &mut scope::Scopes<'arena, 'ast>,
                              name: &FlowSmolStr,
                              binding: LocalDefNode<'arena, 'ast>| {
@@ -16778,12 +16738,7 @@ fn export_default_decl<'arena: 'ast, 'ast>(
         declaration,
         comments,
     } = decl;
-    let program_comments = tbls.take_program_comments();
-    let outer_comments = if tbls.jsdoc_enabled {
-        flow_parser_utils::jsdoc_type::select_comments(comments.as_ref(), program_comments)
-    } else {
-        comments.as_ref().or(program_comments)
-    };
+    let outer_comments = tbls.outer_comments(comments.as_ref());
 
     if let D::Expression(_) = declaration
         && tbls.jsdoc_enabled
@@ -17178,12 +17133,7 @@ fn assignment<'arena: 'ast, 'ast>(
         None
     }
 
-    let program_comments = tbls.take_program_comments();
-    let outer_comments = if tbls.jsdoc_enabled {
-        flow_parser_utils::jsdoc_type::select_comments(stmt_comments, program_comments)
-    } else {
-        stmt_comments.or(program_comments)
-    };
+    let outer_comments = tbls.outer_comments(stmt_comments);
     let jsdoc_annot = tbls
         .jsdoc_enabled
         .then(|| flow_parser_utils::jsdoc_type::assignment(a, outer_comments))
