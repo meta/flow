@@ -26,7 +26,6 @@ use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 use flow_parser::ast;
-use flow_parser::loc_sig::LocSig;
 use flow_parser_utils::signature_utils;
 use flow_typing_context::Context;
 use flow_typing_context::ContextId;
@@ -2824,24 +2823,6 @@ pub fn ordered_reasons(cx: &Context<'_>, reasons: (Reason, Reason)) -> (Reason, 
     flow_typing_errors::flow_error::ordered_reasons(reasons, |file| cx.is_global_libdef(file))
 }
 
-/// Orders types using the same blamability rule as [`ordered_reasons`].
-pub fn ordered_types<'a>(cx: &Context<'_>, types: (&'a Type, &'a Type)) -> (&'a Type, &'a Type) {
-    let is_blamable = |t: &Type| {
-        let reason = reason_of_t(t);
-        *reason.loc() != ALoc::none()
-            && !reason
-                .loc()
-                .source()
-                .is_some_and(|file| cx.is_global_libdef(file))
-    };
-    let (lower, upper) = types;
-    if is_blamable(upper) && !is_blamable(lower) {
-        (upper, lower)
-    } else {
-        (lower, upper)
-    }
-}
-
 pub fn add_output_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2881,14 +2862,13 @@ pub fn exact_obj_error<'cx>(
         ObjKind::Indexed { .. } => ExactnessErrorKind::UnexpectedIndexer,
         _ => ExactnessErrorKind::UnexpectedInexact,
     };
-    let (lower, upper) = ordered_types(cx, (l, exact));
     add_output_with_env(
         cx,
         env,
         ErrorMessage::EIncompatibleWithExact(
             (
-                type_reference_with_reason_for_error(lower, reason_of_t(lower).dupe()),
-                type_reference_with_reason_for_error(upper, reason_of_t(upper).dupe()),
+                type_reference_with_reason_for_error(l, reason_of_t(l).dupe()),
+                type_reference_with_reason_for_error(exact, reason_of_t(exact).dupe()),
             ),
             use_op,
             error_kind,

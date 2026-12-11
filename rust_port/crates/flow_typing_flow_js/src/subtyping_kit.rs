@@ -7433,15 +7433,12 @@ pub fn rec_sub_t<'cx>(
                     .join(obj.strictness_kind)
                     .is_typescript_loose() =>
         {
-            let (lower_t, upper_t) = flow_js_utils::ordered_types(cx, (l, u));
-            let (lower_reason, upper_reason) =
-                flow_js_utils::ordered_reasons(cx, (lreason.dupe(), ureason.dupe()));
             flow_js_utils::add_output_with_env(
                 cx,env,
                 ErrorMessage::EIncompatibleWithExact(
                     (
-                        flow_js_utils::type_reference_with_reason_for_error(lower_t, lower_reason),
-                        flow_js_utils::type_reference_with_reason_for_error(upper_t, upper_reason),
+                        flow_js_utils::type_reference_with_reason_for_error(l, lreason.dupe()),
+                        flow_js_utils::type_reference_with_reason_for_error(u, ureason.dupe()),
                     ),
                     use_op,
                     intermediate_error_types::ExactnessErrorKind::UnexpectedInexact,
@@ -8279,22 +8276,19 @@ pub fn rec_sub_t<'cx>(
                     .is_typescript_loose()
                     || obj.flags.obj_kind != ObjKind::Exact) =>
         {
-            let reasons = flow_js_utils::ordered_reasons(cx, (lreason.dupe(), ureason.dupe()));
             match &obj.flags.obj_kind {
                 ObjKind::Exact => {
-                    let (lower_t, upper_t) = flow_js_utils::ordered_types(cx, (l, u));
-                    let (lower_reason, upper_reason) = reasons;
                     flow_js_utils::add_output_with_env(
                         cx,env,
                         ErrorMessage::EIncompatibleWithExact(
                             (
                                 flow_js_utils::type_reference_with_reason_for_error(
-                                    lower_t,
-                                    lower_reason,
+                                    l,
+                                    lreason.dupe(),
                                 ),
                                 flow_js_utils::type_reference_with_reason_for_error(
-                                    upper_t,
-                                    upper_reason,
+                                    u,
+                                    ureason.dupe(),
                                 ),
                             ),
                             use_op,
@@ -8303,19 +8297,17 @@ pub fn rec_sub_t<'cx>(
                     )?;
                 }
                 ObjKind::Indexed(_) => {
-                    let (lower_t, upper_t) = flow_js_utils::ordered_types(cx, (l, u));
-                    let (lower_reason, upper_reason) = reasons;
                     flow_js_utils::add_output_with_env(
                         cx,env,
                         ErrorMessage::EFunctionIncompatibleWithIndexer(
                             (
                                 flow_js_utils::type_reference_with_reason_for_error(
-                                    lower_t,
-                                    lower_reason,
+                                    l,
+                                    lreason.dupe(),
                                 ),
                                 flow_js_utils::type_reference_with_reason_for_error(
-                                    upper_t,
-                                    upper_reason,
+                                    u,
+                                    ureason.dupe(),
                                 ),
                             ),
                             use_op,
