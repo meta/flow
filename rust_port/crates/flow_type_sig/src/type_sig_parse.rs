@@ -781,15 +781,14 @@ pub(super) struct Tables<'arena, 'ast> {
     pub(super) current_source: Option<FileKey>,
     /// The position of each library file in the order the libraries are merged in.
     pub(super) lib_merge_order: BTreeMap<FileKey, usize>,
-    pub(super) jsdoc_enabled: bool,
-    pub(super) program_comments: Option<&'ast ast::Syntax<Loc, ()>>,
+    pub(super) jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<Loc>,
 }
 
 impl<'arena, 'ast> Tables<'arena, 'ast> {
     pub(super) fn new(
         arena: &'arena bumpalo::Bump,
         strictness_kind: TypeStrictnessKind,
-        jsdoc_enabled: bool,
+        jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<Loc>,
     ) -> Self {
         Tables {
             locs: Builder::new(arena),
@@ -802,35 +801,7 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
             strictness_kind,
             current_source: None,
             lib_merge_order: BTreeMap::new(),
-            jsdoc_enabled,
-            program_comments: None,
-        }
-    }
-
-    pub(super) fn set_program_comments(&mut self, comments: Option<&'ast ast::Syntax<Loc, ()>>) {
-        self.program_comments = comments;
-    }
-
-    pub(super) fn clear_program_comments(&mut self) {
-        self.program_comments = None;
-    }
-
-    fn take_program_comments(&mut self) -> Option<&'ast ast::Syntax<Loc, ()>> {
-        self.program_comments.take()
-    }
-
-    fn outer_comments<'a>(
-        &mut self,
-        primary: Option<&'a ast::Syntax<Loc, ()>>,
-    ) -> Option<&'a ast::Syntax<Loc, ()>>
-    where
-        'ast: 'a,
-    {
-        let program_comments = self.take_program_comments();
-        if self.jsdoc_enabled {
-            flow_parser_utils::jsdoc_type::select_comments(primary, program_comments)
-        } else {
-            primary.or(program_comments)
+            jsdoc_types,
         }
     }
 
@@ -13201,10 +13172,7 @@ fn param<'arena: 'ast, 'ast>(
     bind_names: bool,
     default: &Option<ast::expression::Expression<Loc, Loc>>,
 ) -> (Option<FlowSmolStr>, ScopeId, Parsed<'arena, 'ast>) {
-    let jsdoc_annot = tbls
-        .jsdoc_enabled
-        .then(|| flow_parser_utils::jsdoc_type::pattern(patt))
-        .flatten();
+    let jsdoc_annot = tbls.jsdoc_types.param(patt.loc()).cloned();
     match patt {
         ast::pattern::Pattern::Identifier {
             inner: ident_pattern,
@@ -13446,16 +13414,12 @@ fn rest_param<'arena: 'ast, 'ast>(
     param_loc: &Loc,
     bind_names: bool,
     p: &ast::pattern::Pattern<Loc, Loc>,
-    rest_comments: Option<&ast::Syntax<Loc, ()>>,
 ) -> (
     Option<FunRestParam<LocNode<'arena>, Parsed<'arena, 'ast>>>,
     ScopeId,
 ) {
     use ast::pattern::Pattern;
-    let jsdoc_annot = tbls
-        .jsdoc_enabled
-        .then(|| flow_parser_utils::jsdoc_type::rest_param(p, rest_comments))
-        .flatten();
+    let jsdoc_annot = tbls.jsdoc_types.rest_param(p.loc()).cloned();
     match p {
         Pattern::Identifier {
             inner: ident_pattern,
@@ -13610,19 +13574,9 @@ fn function_def_helper<'arena: 'ast, 'ast>(
         Some(ast::function::RestParam {
             loc: param_loc,
             argument: p,
-            comments,
+            ..
         }) => {
-            let (rp, scope) = rest_param(
-                opts,
-                param_scope,
-                scopes,
-                tbls,
-                xs,
-                param_loc,
-                true,
-                p,
-                comments.as_ref(),
-            );
+            let (rp, scope) = rest_param(opts, param_scope, scopes, tbls, xs, param_loc, true, p);
             (rp, scope)
         }
         None => (None, param_scope),
@@ -13780,7 +13734,7 @@ fn component_sig_helper<'arena: 'ast, 'ast>(
         }) => {
             let (rp_opt, _scope) = rest_param(
                 opts, scope, scopes, tbls, &mut xs, param_loc, false, // bind_names
-                patt, None,
+                patt,
             );
             rp_opt.map(|rp| ComponentRestParam { t: rp.t })
         }
@@ -13976,10 +13930,7 @@ fn class_def<'arena: 'ast, 'ast>(
                     ..
                 },
             ) => {
-                let jsdoc_annot = tbls
-                    .jsdoc_enabled
-                    .then(|| flow_parser_utils::jsdoc_type::class_method(method))
-                    .flatten();
+                let jsdoc_annot = tbls.jsdoc_types.class_member(&method.loc).cloned();
                 let jsdoc_fn = jsdoc_annot.as_ref().and_then(|ja| {
                     if let TypeInner::Function { inner: f, .. } = ja.annotation.deref() {
                         Some((&ja.loc, f.as_ref()))
@@ -14239,10 +14190,7 @@ fn class_def<'arena: 'ast, 'ast>(
                     // TS-private members have no public interface.
                     continue;
                 }
-                let jsdoc_annot = tbls
-                    .jsdoc_enabled
-                    .then(|| flow_parser_utils::jsdoc_type::class_property(prop))
-                    .flatten();
+                let jsdoc_annot = tbls.jsdoc_types.class_member(&prop.loc).cloned();
                 let polarity_val = polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
                 if let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) {
                     let (id_loc_node, parsed_t) = match (t, &jsdoc_annot) {
@@ -14686,10 +14634,7 @@ fn object_literal<'arena: 'ast, 'ast>(
         } else {
             (FrozenKind::NotFrozen, Polarity::Neutral)
         };
-        let jsdoc_annot = tbls
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::object_property(p))
-            .flatten();
+        let jsdoc_annot = tbls.jsdoc_types.object_property(p.loc()).cloned();
         match p {
             NormalProperty::Init { key, value, .. } => {
                 let (id_loc, name) = match key {
@@ -15653,16 +15598,14 @@ fn variable_decls<'arena: 'ast, 'ast>(
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
-    export_comments: Option<&ast::Syntax<Loc, ()>>,
     decl: &'ast ast::statement::VariableDeclaration<Loc, Loc>,
     k: &dyn Fn(&mut scope::Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
 ) {
-    let outer = tbls.outer_comments(export_comments);
-    for (idx, declarator) in decl.declarations.iter().enumerate() {
+    for declarator in decl.declarations.iter() {
         let jsdoc_annot = tbls
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, outer, idx))
-            .flatten();
+            .jsdoc_types
+            .var_declarator(declarator.id.loc())
+            .cloned();
         variable_decl(
             opts,
             scope,
@@ -15844,7 +15787,6 @@ fn function_decl<'arena: 'ast, 'ast>(
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
-    export_comments: Option<&ast::Syntax<Loc, ()>>,
     pre_jsdoc: Option<(LocNode<'arena>, ast::types::Annotation<Loc, Loc>)>,
     decl: &'ast ast::function::Function<Loc, Loc>,
     k: &dyn Fn(&mut scope::Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
@@ -15862,11 +15804,7 @@ fn function_decl<'arena: 'ast, 'ast>(
     let (pre_jsdoc_loc, jsdoc_annot) = match pre_jsdoc {
         Some((loc, annot)) => (Some(loc), Some(annot)),
         None => {
-            let outer = tbls.outer_comments(export_comments);
-            let ja = tbls
-                .jsdoc_enabled
-                .then(|| flow_parser_utils::jsdoc_type::function_decl(decl, outer))
-                .flatten();
+            let ja = tbls.jsdoc_types.function_decl(sig_loc).cloned();
             let loc = ja.as_ref().map(|a| tbls.push_loc(a.loc.dupe()));
             (loc, ja)
         }
@@ -16478,22 +16416,15 @@ fn export_named_decl<'arena: 'ast, 'ast>(
     kind: ast::statement::ExportKind,
     stmt: &'ast ast::statement::Statement<Loc, Loc>,
 ) {
-    let outer_comments = tbls.outer_comments(export_comments);
     let export_binding_fn = |scopes: &mut scope::Scopes<'arena, 'ast>,
                              name: &FlowSmolStr,
                              binding: LocalDefNode<'arena, 'ast>| {
         scope::export_binding(scopes, scope, kind, name.clone(), binding);
     };
     match stmt.deref() {
-        StatementInner::FunctionDeclaration { inner, .. } => function_decl(
-            scope,
-            scopes,
-            tbls,
-            outer_comments,
-            None,
-            inner,
-            &export_binding_fn,
-        ),
+        StatementInner::FunctionDeclaration { inner, .. } => {
+            function_decl(scope, scopes, tbls, None, inner, &export_binding_fn)
+        }
         StatementInner::ClassDeclaration { inner, .. } => {
             class_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
@@ -16515,15 +16446,9 @@ fn export_named_decl<'arena: 'ast, 'ast>(
         StatementInner::InterfaceDeclaration { inner, .. } => {
             interface_decl(opts, scope, scopes, tbls, inner, &export_binding_fn)
         }
-        StatementInner::VariableDeclaration { inner, .. } => variable_decls(
-            opts,
-            scope,
-            scopes,
-            tbls,
-            outer_comments,
-            inner,
-            &export_binding_fn,
-        ),
+        StatementInner::VariableDeclaration { inner, .. } => {
+            variable_decls(opts, scope, scopes, tbls, inner, &export_binding_fn)
+        }
         StatementInner::EnumDeclaration { inner, .. } => {
             enum_decl(opts, scope, scopes, tbls, inner, false, &export_binding_fn)
         }
@@ -16736,13 +16661,11 @@ fn export_default_decl<'arena: 'ast, 'ast>(
     let ast::statement::ExportDefaultDeclaration {
         default: default_loc,
         declaration,
-        comments,
+        comments: _,
     } = decl;
-    let outer_comments = tbls.outer_comments(comments.as_ref());
 
     if let D::Expression(_) = declaration
-        && tbls.jsdoc_enabled
-        && let Some(ja) = flow_parser_utils::jsdoc_type::export_default_expr(decl, outer_comments)
+        && let Some(ja) = tbls.jsdoc_types.export_default_expr(default_loc).cloned()
     {
         let mut xs = tparam_stack::TParamStack::new();
         let (default_loc, def) = push_loc_with_jsdoc(tbls, default_loc.dupe(), &ja.loc, |tbls| {
@@ -16758,10 +16681,7 @@ fn export_default_decl<'arena: 'ast, 'ast>(
             inner: fun_decl,
         } = stmt.deref()
     {
-        let jsdoc_annot = tbls
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::function_decl(fun_decl, outer_comments))
-            .flatten();
+        let jsdoc_annot = tbls.jsdoc_types.function_decl(&fun_decl.sig_loc).cloned();
         match (&fun_decl.id, jsdoc_annot) {
             (Some(_), Some(ja)) => {
                 let (default_loc, jsdoc_loc) =
@@ -16772,7 +16692,6 @@ fn export_default_decl<'arena: 'ast, 'ast>(
                     scope,
                     scopes,
                     tbls,
-                    None,
                     Some((jsdoc_loc, ja)),
                     fun_decl,
                     &|scopes, name, binding| {
@@ -16872,7 +16791,6 @@ fn export_default_decl<'arena: 'ast, 'ast>(
                             scope,
                             scopes,
                             tbls,
-                            None,
                             None,
                             fun_decl,
                             &|scopes, name, binding| {
@@ -17033,7 +16951,7 @@ fn assignment<'arena: 'ast, 'ast>(
     scope: ScopeId,
     scopes: &mut scope::Scopes<'arena, 'ast>,
     tbls: &mut Tables<'arena, 'ast>,
-    stmt_comments: Option<&ast::Syntax<Loc, ()>>,
+    assign_loc: &Loc,
     a: &'ast ast::expression::Assignment<Loc, Loc>,
 ) {
     use ast::expression::ExpressionInner as E;
@@ -17133,11 +17051,7 @@ fn assignment<'arena: 'ast, 'ast>(
         None
     }
 
-    let outer_comments = tbls.outer_comments(stmt_comments);
-    let jsdoc_annot = tbls
-        .jsdoc_enabled
-        .then(|| flow_parser_utils::jsdoc_type::assignment(a, outer_comments))
-        .flatten();
+    let jsdoc_annot = tbls.jsdoc_types.assignment(assign_loc).cloned();
     let eval_prop_assign =
         |tbls: &mut Tables<'arena, 'ast>,
          scopes: &mut scope::Scopes<'arena, 'ast>,
@@ -17288,22 +17202,6 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
         }
     }
 
-    let program_comments = tbls.take_program_comments();
-    let keep_program_comments = match stmt.deref() {
-        S::VariableDeclaration { .. }
-        | S::FunctionDeclaration { .. }
-        | S::ExportNamedDeclaration { .. }
-        | S::ExportDefaultDeclaration { .. } => true,
-        S::Expression { inner, .. } => matches!(
-            inner.expression.deref(),
-            ast::expression::ExpressionInner::Assignment { .. }
-        ),
-        _ => false,
-    };
-    if keep_program_comments {
-        tbls.set_program_comments(program_comments);
-    }
-
     match stmt.deref() {
         S::TypeAlias {
             loc: _,
@@ -17366,7 +17264,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
             loc: _,
             inner: decl,
         } => {
-            function_decl(scope, scopes, tbls, None, None, decl, &|_, _, _| {});
+            function_decl(scope, scopes, tbls, None, decl, &|_, _, _| {});
         }
         S::ComponentDeclaration {
             loc: _,
@@ -17433,7 +17331,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 Some(ast::statement::for_::Init::InitExpression(_)) => scope,
                 Some(ast::statement::for_::Init::InitDeclaration((_, decl))) => {
                     let scope = scope::push_lex(scopes, scope);
-                    variable_decls(opts, scope, scopes, tbls, None, decl, &|_, _, _| {});
+                    variable_decls(opts, scope, scopes, tbls, decl, &|_, _, _| {});
                     scope
                 }
             };
@@ -17445,7 +17343,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 ast::statement::for_in::Left::LeftPattern(_) => scope,
                 ast::statement::for_in::Left::LeftDeclaration((_, decl)) => {
                     let scope = scope::push_lex(scopes, scope);
-                    variable_decls(opts, scope, scopes, tbls, None, decl, &|_, _, _| {});
+                    variable_decls(opts, scope, scopes, tbls, decl, &|_, _, _| {});
                     scope
                 }
             };
@@ -17457,7 +17355,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 ast::statement::for_of::Left::LeftPattern(_) => scope,
                 ast::statement::for_of::Left::LeftDeclaration((_, decl)) => {
                     let scope = scope::push_lex(scopes, scope);
-                    variable_decls(opts, scope, scopes, tbls, None, decl, &|_, _, _| {});
+                    variable_decls(opts, scope, scopes, tbls, decl, &|_, _, _| {});
                     scope
                 }
             };
@@ -17510,7 +17408,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
             loc: _,
             inner: decl,
         } => {
-            variable_decls(opts, scope, scopes, tbls, None, decl, &|_, _, _| {});
+            variable_decls(opts, scope, scopes, tbls, decl, &|_, _, _| {});
         }
         S::DeclareVariable {
             loc: _,
@@ -17557,13 +17455,9 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
             export_default_decl(opts, scope, scopes, tbls, decl);
         }
         S::Expression { loc: _, inner } => {
-            let ast::statement::Expression {
-                expression,
-                comments,
-                ..
-            } = inner.as_ref();
-            if let ExpressionInner::Assignment { loc: _, inner: a } = expression.deref() {
-                assignment(opts, scope, scopes, tbls, comments.as_ref(), a);
+            let ast::statement::Expression { expression, .. } = inner.as_ref();
+            if let ExpressionInner::Assignment { loc, inner: a } = expression.deref() {
+                assignment(opts, scope, scopes, tbls, loc, a);
             }
         }
         S::DeclareModuleExports { loc: _, inner } => {
@@ -18093,7 +17987,7 @@ pub(crate) fn bind_lexical_annotation_roots<'arena: 'ast, 'ast>(
                 declare_variable_decl(opts, lex, scopes, tbls, decl, &record);
             }
             LexicalDecl::Function(decl) => {
-                function_decl(lex, scopes, tbls, None, None, decl, &record);
+                function_decl(lex, scopes, tbls, None, decl, &record);
             }
             LexicalDecl::Class(decl) if decl.id.is_some() => {
                 class_decl(opts, lex, scopes, tbls, decl, &record);

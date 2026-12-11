@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -859,15 +861,143 @@ pub fn array_elem_type<M: Dupe>(ty: &Type<M, M>) -> Option<Type<M, M>> {
     }
 }
 
-struct ActiveJsdocTypeVisitor<'a, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> {
-    export_comments: Option<&'a Syntax<M, ()>>,
-    stmt_comments: Option<&'a Syntax<M, ()>>,
-    on_annot: F,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum JsdocNodeKind {
+    VarDeclarator,
+    FunctionDecl,
+    Param,
+    RestParam,
+    ClassMember,
+    ObjectProperty,
+    Assignment,
+    ExportDefaultExpr,
 }
 
-impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
-    for ActiveJsdocTypeVisitor<'ast, M, F>
-{
+#[derive(Debug)]
+struct JsdocTypeMapInner<M: Dupe + Ord> {
+    entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
+    annotated_pattern_locs: BTreeSet<M>,
+}
+
+/// Pre-resolved active JSDoc `@type` fallback annotations for a single file.
+/// Empty when JSDoc checking is disabled or the file has no active `@type` tags.
+#[derive(Debug, Clone, Default, Dupe)]
+pub struct JsdocTypeMap<M: Dupe + Ord> {
+    inner: Option<Arc<JsdocTypeMapInner<M>>>,
+}
+
+impl<M: Dupe + Ord> JsdocTypeMap<M> {
+    pub fn empty() -> Self {
+        Self { inner: None }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_none()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Annotation<M, M>> {
+        self.inner.iter().flat_map(|inner| inner.entries.values())
+    }
+
+    pub fn annotated_pattern_locs(&self) -> Option<&BTreeSet<M>> {
+        self.inner
+            .as_ref()
+            .map(|inner| &inner.annotated_pattern_locs)
+    }
+
+    fn get(&self, kind: JsdocNodeKind, loc: &M) -> Option<&Annotation<M, M>> {
+        self.inner.as_ref()?.entries.get(&(loc.dupe(), kind))
+    }
+
+    pub fn var_declarator(&self, id_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::VarDeclarator, id_loc)
+    }
+
+    pub fn function_decl(&self, sig_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::FunctionDecl, sig_loc)
+    }
+
+    pub fn param(&self, arg_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::Param, arg_loc)
+    }
+
+    pub fn rest_param(&self, arg_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::RestParam, arg_loc)
+    }
+
+    pub fn class_member(&self, loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::ClassMember, loc)
+    }
+
+    pub fn object_property(&self, loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::ObjectProperty, loc)
+    }
+
+    pub fn assignment(&self, assign_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::Assignment, assign_loc)
+    }
+
+    pub fn export_default_expr(&self, default_loc: &M) -> Option<&Annotation<M, M>> {
+        self.get(JsdocNodeKind::ExportDefaultExpr, default_loc)
+    }
+}
+
+impl<M: JsdocLoc + Ord> JsdocTypeMap<M> {
+    pub fn from_program(program: &Program<M, M>) -> Self {
+        if !program
+            .all_comments
+            .iter()
+            .any(|c| c.kind == CommentKind::Block)
+        {
+            return Self::empty();
+        }
+        let mut visitor = ActiveJsdocTypeCollector {
+            export_comments: None,
+            stmt_comments: None,
+            entries: BTreeMap::new(),
+            annotated_pattern_locs: BTreeSet::new(),
+        };
+        let Ok(()) = visitor.program(program);
+        if visitor.entries.is_empty() {
+            Self::empty()
+        } else {
+            Self {
+                inner: Some(Arc::new(JsdocTypeMapInner {
+                    entries: visitor.entries,
+                    annotated_pattern_locs: visitor.annotated_pattern_locs,
+                })),
+            }
+        }
+    }
+}
+
+fn record_func_param_locs<M: JsdocLoc + Ord>(
+    locs: &mut BTreeSet<M>,
+    func: &function::Function<M, M>,
+    func_annot: FuncAnnot<'_, M>,
+) {
+    for (i, param) in func.params.params.iter().enumerate() {
+        if func_annot.param_at(i).0.is_some()
+            && let function::Param::RegularParam { argument, .. } = param
+        {
+            locs.insert(argument.loc().dupe());
+        }
+    }
+    if let Some(rest) = &func.params.rest
+        && func_annot.rest_tail(func.params.params.len()).is_some()
+    {
+        locs.insert(rest.argument.loc().dupe());
+    }
+}
+
+struct ActiveJsdocTypeCollector<'a, M: JsdocLoc + Ord> {
+    export_comments: Option<&'a Syntax<M, ()>>,
+    stmt_comments: Option<&'a Syntax<M, ()>>,
+    entries: BTreeMap<(M, JsdocNodeKind), Annotation<M, M>>,
+    annotated_pattern_locs: BTreeSet<M>,
+}
+
+impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'ast, M> {
     fn normalize_loc(loc: &'ast M) -> &'ast M {
         loc
     }
@@ -935,7 +1065,10 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
         match &decl.declaration {
             D::Expression(_) => {
                 if let Some(annot) = export_default_expr(decl, outer) {
-                    (self.on_annot)(&annot);
+                    self.entries.insert(
+                        (decl.default.dupe(), JsdocNodeKind::ExportDefaultExpr),
+                        annot,
+                    );
                 }
             }
             D::Declaration(inner_decl)
@@ -975,9 +1108,12 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
         decl: &'ast statement::VariableDeclaration<M, M>,
     ) -> Result<(), !> {
         let export_comments = self.export_comments.take();
-        for idx in 0..decl.declarations.len() {
+        for (idx, declarator) in decl.declarations.iter().enumerate() {
             if let Some(annot) = var_declarator(decl, export_comments, idx) {
-                (self.on_annot)(&annot);
+                let id_loc = declarator.id.loc().dupe();
+                self.annotated_pattern_locs.insert(id_loc.dupe());
+                self.entries
+                    .insert((id_loc, JsdocNodeKind::VarDeclarator), annot);
             }
         }
         let Ok(()) = ast_visitor::variable_declaration_default(self, loc, decl);
@@ -991,15 +1127,23 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
     ) -> Result<(), !> {
         let export_comments = self.export_comments.take();
         if let Some(annot) = function_decl(func, export_comments) {
-            (self.on_annot)(&annot);
+            if let Some(jf) = FuncAnnot::from_annot(&annot) {
+                record_func_param_locs(&mut self.annotated_pattern_locs, func, jf);
+            }
+            self.entries
+                .insert((func.sig_loc.dupe(), JsdocNodeKind::FunctionDecl), annot);
         }
         let Ok(()) = ast_visitor::function_declaration_default(self, loc, func);
         Ok(())
     }
 
     fn function_param(&mut self, p: &'ast function::Param<M, M>) -> Result<(), !> {
-        if let Some(annot) = param(p) {
-            (self.on_annot)(&annot);
+        if let Some(annot) = param(p)
+            && let function::Param::RegularParam { argument, .. } = p
+        {
+            let arg_loc = argument.loc().dupe();
+            self.annotated_pattern_locs.insert(arg_loc.dupe());
+            self.entries.insert((arg_loc, JsdocNodeKind::Param), annot);
         }
         let Ok(()) = ast_visitor::function_param_default(self, p);
         Ok(())
@@ -1007,7 +1151,10 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
 
     fn function_rest_param(&mut self, rest: &'ast function::RestParam<M, M>) -> Result<(), !> {
         if let Some(annot) = rest_param(&rest.argument, rest.comments.as_ref()) {
-            (self.on_annot)(&annot);
+            let arg_loc = rest.argument.loc().dupe();
+            self.annotated_pattern_locs.insert(arg_loc.dupe());
+            self.entries
+                .insert((arg_loc, JsdocNodeKind::RestParam), annot);
         }
         let Ok(()) = ast_visitor::function_rest_param_default(self, rest);
         Ok(())
@@ -1015,7 +1162,8 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
 
     fn class_property(&mut self, prop: &'ast class::Property<M, M>) -> Result<(), !> {
         if let Some(annot) = class_property(prop) {
-            (self.on_annot)(&annot);
+            self.entries
+                .insert((prop.loc.dupe(), JsdocNodeKind::ClassMember), annot);
         }
         let Ok(()) = ast_visitor::class_property_default(self, prop);
         Ok(())
@@ -1023,7 +1171,8 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
 
     fn class_private_field(&mut self, prop: &'ast class::PrivateField<M, M>) -> Result<(), !> {
         if let Some(annot) = class_private_field(prop) {
-            (self.on_annot)(&annot);
+            self.entries
+                .insert((prop.loc.dupe(), JsdocNodeKind::ClassMember), annot);
         }
         let Ok(()) = ast_visitor::class_private_field_default(self, prop);
         Ok(())
@@ -1031,7 +1180,11 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
 
     fn class_method(&mut self, method: &'ast class::Method<M, M>) -> Result<(), !> {
         if let Some(annot) = class_method(method) {
-            (self.on_annot)(&annot);
+            if let Some(jf) = FuncAnnot::from_class_method(method.kind, &annot) {
+                record_func_param_locs(&mut self.annotated_pattern_locs, &method.value.1, jf);
+            }
+            self.entries
+                .insert((method.loc.dupe(), JsdocNodeKind::ClassMember), annot);
         }
         let Ok(()) = ast_visitor::class_method_default(self, method);
         Ok(())
@@ -1042,7 +1195,28 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
         prop: &'ast expression::object::NormalProperty<M, M>,
     ) -> Result<(), !> {
         if let Some(annot) = object_property(prop) {
-            (self.on_annot)(&annot);
+            match prop {
+                expression::object::NormalProperty::Method {
+                    value: (_, func), ..
+                } => {
+                    if let Some(jf) = FuncAnnot::from_annot(&annot) {
+                        record_func_param_locs(&mut self.annotated_pattern_locs, func, jf);
+                    }
+                }
+                expression::object::NormalProperty::Set {
+                    value: (_, func), ..
+                } => {
+                    record_func_param_locs(
+                        &mut self.annotated_pattern_locs,
+                        func,
+                        FuncAnnot::Setter(&annot),
+                    );
+                }
+                expression::object::NormalProperty::Init { .. }
+                | expression::object::NormalProperty::Get { .. } => {}
+            }
+            self.entries
+                .insert((prop.loc().dupe(), JsdocNodeKind::ObjectProperty), annot);
         }
         let Ok(()) = ast_visitor::object_property_default(self, prop);
         Ok(())
@@ -1055,7 +1229,8 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
     ) -> Result<(), !> {
         let stmt_comments = self.stmt_comments.take();
         if let Some(annot) = assignment(expr, stmt_comments) {
-            (self.on_annot)(&annot);
+            self.entries
+                .insert((loc.dupe(), JsdocNodeKind::Assignment), annot);
         }
         let Ok(()) = ast_visitor::assignment_default(self, loc, expr);
         Ok(())
@@ -1063,18 +1238,12 @@ impl<'ast, M: JsdocLoc, F: FnMut(&Annotation<M, M>)> AstVisitor<'ast, M>
 }
 
 /// Visits active JSDoc `@type` fallback annotations in `program`.
-pub fn visit_types<M: JsdocLoc>(program: &Program<M, M>, on_annot: impl FnMut(&Annotation<M, M>)) {
-    if !program
-        .all_comments
-        .iter()
-        .any(|c| c.kind == CommentKind::Block)
-    {
-        return;
+pub fn visit_types<M: JsdocLoc + Ord>(
+    program: &Program<M, M>,
+    mut on_annot: impl FnMut(&Annotation<M, M>),
+) {
+    let map = JsdocTypeMap::from_program(program);
+    for annot in map.iter() {
+        on_annot(annot);
     }
-    let mut visitor = ActiveJsdocTypeVisitor {
-        export_comments: None,
-        stmt_comments: None,
-        on_annot,
-    };
-    let Ok(()) = visitor.program(program);
 }

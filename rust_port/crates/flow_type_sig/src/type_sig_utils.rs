@@ -62,7 +62,11 @@ fn parse_libs<'arena: 'ast, 'ast>(
 ) {
     let mut scopes = parse::scope::Scopes::new();
     let global_scope = parse::scope::create_global(&mut scopes);
-    let mut tbls = parse::Tables::new(arenas, TypeStrictnessKind::Flow, false);
+    let mut tbls = parse::Tables::new(
+        arenas,
+        TypeStrictnessKind::Flow,
+        flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
+    );
     // The first binding of a name wins, so the libraries come from the one merged last to the
     // one merged first. Global augmentations are merged after them.
     let mut lib_merge_order = BTreeMap::new();
@@ -207,8 +211,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
         strictness_kind: _,
         current_source: _,
         lib_merge_order: _,
-        jsdoc_enabled: _,
-        program_comments: _,
+        jsdoc_types: _,
     } = tbls;
     let locs = locs.compact_without_merge();
     let module_refs = module_refs.compact_without_merge();
@@ -303,12 +306,13 @@ fn parse_module<'arena: 'ast, 'ast>(
         platform_availability_set,
         strictness_kind,
     );
-    let jsdoc_enabled =
-        opts.check_jsdoc && !opts.is_lib_file && !opts.is_ts_file && !opts.is_dts_file;
-    let mut tbls = parse::Tables::new(arenas, strictness_kind, jsdoc_enabled);
-    if jsdoc_enabled {
-        tbls.set_program_comments(ast.comments.as_ref());
-    }
+    let jsdoc_types =
+        if opts.check_jsdoc && !opts.is_lib_file && !opts.is_ts_file && !opts.is_dts_file {
+            flow_parser_utils::jsdoc_type::JsdocTypeMap::from_program(ast)
+        } else {
+            flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
+        };
+    let mut tbls = parse::Tables::new(arenas, strictness_kind, jsdoc_types);
     let allow_augmentations = opts.ts_augmentation_support.global_enabled()
         && (opts.is_ts_file || opts.is_dts_file)
         && !opts.is_lib_file
@@ -318,10 +322,7 @@ fn parse_module<'arena: 'ast, 'ast>(
         parse_opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::Off;
     }
     let file_loc = tbls.push_loc(Loc { source, ..LOC_NONE });
-    for (idx, stmt) in ast.statements.iter().enumerate() {
-        if idx > 0 {
-            tbls.clear_program_comments();
-        }
+    for stmt in ast.statements.iter() {
         parse::statement(&parse_opts, scope, &mut scopes, &mut tbls, stmt);
     }
     parse::scope::resolve_module_exports(&parse_opts, &mut scopes, &tbls, scope);
@@ -349,7 +350,11 @@ fn parse_libdef_file_as_empty_module<'arena: 'ast, 'ast>(
         platform_availability_set,
         strictness_kind,
     );
-    let mut tbls = parse::Tables::new(arenas, strictness_kind, false);
+    let mut tbls = parse::Tables::new(
+        arenas,
+        strictness_kind,
+        flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
+    );
     let file_loc = tbls.push_loc(Loc { source, ..LOC_NONE });
     let exports = parse::scope::exports_exn(&mut scopes, scope);
     (scope, scopes, tbls, file_loc, exports)
@@ -447,8 +452,7 @@ fn pack<'arena, 'ast>(
         strictness_kind: _,
         current_source: _,
         lib_merge_order: _,
-        jsdoc_enabled: _,
-        program_comments: _,
+        jsdoc_types: _,
     } = tbls;
 
     // compact
@@ -653,8 +657,7 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
         strictness_kind: _,
         current_source: _,
         lib_merge_order: _,
-        jsdoc_enabled: _,
-        program_comments: _,
+        jsdoc_types: _,
     } = tbls;
 
     let locs = locs.compact_with_merge(merge_locs_allow_unordered);
