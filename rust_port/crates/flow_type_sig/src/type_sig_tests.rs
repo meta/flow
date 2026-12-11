@@ -5,6 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+// Every test in this file MUST assert the full formatted output via
+// `assert_eq!(dedent_trim(expected_output), dedent_trim(&...))`.
+// Do NOT write partial assertions such as `assert!(output.contains(...))`,
+// `assert!(!output.contains(...))`, or `output.matches(...).count()` checks.
+
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
@@ -10500,16 +10505,160 @@ fn multiple_indexers() {
                 [name: string]: any,
             };
         "#;
-    let output = print_sig(input);
-    assert!(
-        output.contains("IndexedObj {"),
-        "expected IndexedObj in:\n{output}"
-    );
-    assert_eq!(
-        output.matches("ObjAnnotDict {").count(),
-        4,
-        "expected 4 ObjAnnotDict entries (2 for interface, 2 for object) in:\n{output}"
-    );
+    let expected_output = r#"
+Locs:
+0. [1:17-18]
+1. [2:12-18]
+2. [2:21-27]
+3. [3:11-17]
+4. [3:20-23]
+5. [5:12-13]
+6. [5:16-8:1]
+7. [6:12-18]
+8. [6:21-27]
+9. [7:11-17]
+10. [7:20-23]
+Type Sig:
+Module {
+    module_kind: CJSModule {
+        type_exports: [
+            ExportTypeBinding(
+                0,
+            ),
+            ExportTypeBinding(
+                1,
+            ),
+        ],
+        exports: None,
+        info: CJSModuleInfo {
+            type_export_keys: [
+                "I",
+                "O",
+            ],
+            type_stars: [],
+            strict: true,
+            platform_availability_set: None,
+            strictness_kind: Flow,
+        },
+    },
+    module_refs: [],
+    local_defs: [
+        Interface(
+            DefInterface {
+                id_loc: 0,
+                name: "I",
+                tparams: Mono,
+                def: InterfaceSig {
+                    extends: [],
+                    props: {},
+                    computed_props: [],
+                    calls: [],
+                    constructs: [],
+                    dicts: [
+                        ObjAnnotDict {
+                            name: Some(
+                                "index",
+                            ),
+                            polarity: Neutral,
+                            key: Annot(
+                                Number(
+                                    1,
+                                ),
+                            ),
+                            value: Annot(
+                                String(
+                                    2,
+                                ),
+                            ),
+                        },
+                        ObjAnnotDict {
+                            name: Some(
+                                "name",
+                            ),
+                            polarity: Neutral,
+                            key: Annot(
+                                String(
+                                    3,
+                                ),
+                            ),
+                            value: Annot(
+                                Any(
+                                    4,
+                                ),
+                            ),
+                        },
+                    ],
+                    abstract_: false,
+                    strictness_kind: Flow,
+                },
+            },
+        ),
+        TypeAlias(
+            DefTypeAlias {
+                id_loc: 5,
+                custom_error_loc_opt: None,
+                name: "O",
+                tparams: Mono,
+                body: Annot(
+                    ObjAnnot(
+                        AnnotObjAnnot {
+                            loc: 6,
+                            obj_kind: IndexedObj {
+                                dicts: [
+                                    ObjAnnotDict {
+                                        name: Some(
+                                            "index",
+                                        ),
+                                        polarity: Neutral,
+                                        key: Annot(
+                                            Number(
+                                                7,
+                                            ),
+                                        ),
+                                        value: Annot(
+                                            String(
+                                                8,
+                                            ),
+                                        ),
+                                    },
+                                    ObjAnnotDict {
+                                        name: Some(
+                                            "name",
+                                        ),
+                                        polarity: Neutral,
+                                        key: Annot(
+                                            String(
+                                                9,
+                                            ),
+                                        ),
+                                        value: Annot(
+                                            Any(
+                                                10,
+                                            ),
+                                        ),
+                                    },
+                                ],
+                                exact: true,
+                            },
+                            props: {},
+                            computed_props: [],
+                            proto: ObjAnnotImplicitProto,
+                            strictness_kind: Flow,
+                        },
+                    ),
+                ),
+                strictness_kind: Flow,
+            },
+        ),
+    ],
+    dirty_local_defs: [],
+    remote_refs: [],
+    pattern_defs: [],
+    dirty_pattern_defs: [],
+    patterns: [],
+}
+"#;
+    assert_eq!(dedent_trim(expected_output), dedent_trim(&print_sig(input)))
 }
 
 #[test]
@@ -24993,12 +25142,306 @@ fn declare_namespace_nested_declaration_merging_no_errors() {
           }
         }
     "#;
-    let output = print_builtins(vec![first, second]);
-    assert!(
-        !output.contains("\nErrors:\n"),
-        "nested namespace declaration merging should not report errors:\n{}",
-        output
-    );
+    let expected_output = r#"
+Locs:
+0. [1:18-20]
+1. [2:12-24]
+2. [3:4-5]
+3. [3:7-13]
+4. [5:16-28]
+5. [5:30-57]
+6. [5:32-41]
+7. [5:43-55]
+8. [6:20-26]
+9. [7:14-19]
+10. [8:6-7]
+11. [8:9-15]
+12. [10:18-23]
+13. [10:25-45]
+14. [10:27-36]
+15. [10:38-43]
+16. [3:4-5]
+17. [3:7-13]
+18. [7:6-7]
+19. [7:9-15]
+20. [0:0]
+Local defs:
+0. Interface(
+    DefInterface {
+        id_loc: 1,
+        name: "ValueAndType",
+        tparams: Mono,
+        def: InterfaceSig {
+            extends: [],
+            props: {
+                "a": InterfaceField(
+                    (
+                        Some(
+                            2,
+                        ),
+                        Annot(
+                            String(
+                                3,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+                "b": InterfaceField(
+                    (
+                        Some(
+                            16,
+                        ),
+                        Annot(
+                            Number(
+                                17,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+            },
+            computed_props: [],
+            calls: [],
+            constructs: [],
+            dicts: [],
+            abstract_: false,
+            strictness_kind: Flow,
+        },
+    },
+)
+1. Variable(
+    DefVariable {
+        id_loc: 4,
+        name: "ValueAndType",
+        def: Annot(
+            ObjAnnot(
+                AnnotObjAnnot {
+                    loc: 5,
+                    obj_kind: ExactObj,
+                    props: {
+                        "prototype": ObjAnnotField(
+                            (
+                                6,
+                                TyRef(
+                                    Unqualified(
+                                        LocalRef(
+                                            PackedRefLocal {
+                                                ref_loc: 7,
+                                                index: 0,
+                                            },
+                                        ),
+                                        Flow,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    proto: ObjAnnotImplicitProto,
+                    strictness_kind: Flow,
+                },
+            ),
+        ),
+    },
+)
+2. Interface(
+    DefInterface {
+        id_loc: 9,
+        name: "Inner",
+        tparams: Mono,
+        def: InterfaceSig {
+            extends: [],
+            props: {
+                "a": InterfaceField(
+                    (
+                        Some(
+                            10,
+                        ),
+                        Annot(
+                            String(
+                                11,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+                "b": InterfaceField(
+                    (
+                        Some(
+                            18,
+                        ),
+                        Annot(
+                            Number(
+                                19,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+            },
+            computed_props: [],
+            calls: [],
+            constructs: [],
+            dicts: [],
+            abstract_: false,
+            strictness_kind: Flow,
+        },
+    },
+)
+3. Variable(
+    DefVariable {
+        id_loc: 12,
+        name: "Inner",
+        def: Annot(
+            ObjAnnot(
+                AnnotObjAnnot {
+                    loc: 13,
+                    obj_kind: ExactObj,
+                    props: {
+                        "prototype": ObjAnnotField(
+                            (
+                                14,
+                                TyRef(
+                                    Unqualified(
+                                        LocalRef(
+                                            PackedRefLocal {
+                                                ref_loc: 15,
+                                                index: 2,
+                                            },
+                                        ),
+                                        Flow,
+                                    ),
+                                ),
+                                Neutral,
+                            ),
+                        ),
+                    },
+                    computed_props: [],
+                    proto: ObjAnnotImplicitProto,
+                    strictness_kind: Flow,
+                },
+            ),
+        ),
+    },
+)
+4. NamespaceBinding(
+    DefNamespaceBinding {
+        id_loc: 8,
+        name: "nested",
+        values: {
+            "Inner": (
+                12,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 12,
+                            index: 3,
+                        },
+                    ),
+                ),
+            ),
+        },
+        types: {
+            "Inner": (
+                9,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 9,
+                            index: 2,
+                        },
+                    ),
+                ),
+            ),
+        },
+        strictness_kind: Flow,
+    },
+)
+5. NamespaceBinding(
+    DefNamespaceBinding {
+        id_loc: 0,
+        name: "ns",
+        values: {
+            "ValueAndType": (
+                4,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 4,
+                            index: 1,
+                        },
+                    ),
+                ),
+            ),
+            "nested": (
+                8,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 8,
+                            index: 4,
+                        },
+                    ),
+                ),
+            ),
+        },
+        types: {
+            "ValueAndType": (
+                1,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 1,
+                            index: 0,
+                        },
+                    ),
+                ),
+            ),
+        },
+        strictness_kind: Flow,
+    },
+)
+6. NamespaceBinding(
+    DefNamespaceBinding {
+        id_loc: 20,
+        name: "globalThis",
+        values: {
+            "globalThis": (
+                20,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 20,
+                            index: 6,
+                        },
+                    ),
+                ),
+            ),
+            "ns": (
+                0,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 0,
+                            index: 5,
+                        },
+                    ),
+                ),
+            ),
+        },
+        types: {},
+        strictness_kind: Flow,
+    },
+)
+Builtin global value globalThis
+Builtin global value ns
+"#;
+    assert_eq!(
+        dedent_trim(expected_output),
+        dedent_trim(&print_builtins(vec![first, second]))
+    )
 }
 
 #[test]
