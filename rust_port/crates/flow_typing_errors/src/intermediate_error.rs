@@ -552,6 +552,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
                 upper,
                 lower_t,
                 upper_t,
+                lower_prop_loc: _,
             }),
         ) => PropertyCompatibility(Box::new(PropertyCompatibilityData {
             prop,
@@ -559,6 +560,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             upper: lower,
             lower_t: upper_t,
             upper_t: lower_t,
+            lower_prop_loc: None,
         })),
         ReactConfigCheck => ReactConfigCheck,
         RecordConstructor => RecordConstructor,
@@ -1339,6 +1341,7 @@ where
     fn unwrap_use_ops<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
         loc_of_aloc: impl Fn(&L) -> Loc + Clone,
         speculation: bool,
+        initial_allow_lower_prop_loc: bool,
     ) -> impl Fn(
         Loc,
         VirtualUseOp<L>,
@@ -1486,6 +1489,22 @@ where
                                 (final_loc, props, final_use_op)
                             }
 
+                            VirtualFrameUseOp::ReactConfigCheck => {
+                                let (final_loc, props, final_use_op) =
+                                    loop_to_form_access_chain_impl(
+                                        lower_loc.dupe(),
+                                        inner.dupe(),
+                                        loc_of_aloc,
+                                        loc_of_prop_compatibility_reason,
+                                        opt_incompatibility_pair,
+                                    );
+                                if props.is_empty() {
+                                    (lower_loc, vec![], use_op)
+                                } else {
+                                    (final_loc, props, final_use_op)
+                                }
+                            }
+
                             _ => (lower_loc, vec![], use_op),
                         }
                     }
@@ -1602,6 +1621,7 @@ where
                 )
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
                 speculation: bool,
+                allow_lower_prop_loc: bool,
             ) -> (
                 Option<(Loc, RootMessage<L>)>,
                 Option<Message<L>>,
@@ -1734,6 +1754,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             ),
 
                             // Object operations
@@ -2515,6 +2536,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
+                            false,
                         )
                     }
 
@@ -2700,6 +2722,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
+                            false,
                         ),
 
                         VirtualFrameUseOp::UnifyFlip => match inner.deref() {
@@ -2719,6 +2742,7 @@ where
                                     loop_to_form_access_chain,
                                     opt_incompatibility_pair,
                                     speculation,
+                                    allow_lower_prop_loc,
                                 )
                             }
                             VirtualUseOpInner::Frame(
@@ -2737,6 +2761,7 @@ where
                                     loop_to_form_access_chain,
                                     opt_incompatibility_pair,
                                     speculation,
+                                    allow_lower_prop_loc,
                                 )
                             }
                             _ => loop_impl(
@@ -2749,12 +2774,25 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             ),
                         },
 
                         VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
-                        | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
-                        | VirtualFrameUseOp::FunMissingArg(..)
+                        | VirtualFrameUseOp::OpaqueTypeUpperBound { .. } => loop_impl(
+                            loc,
+                            frames,
+                            inner.dupe(),
+                            custom_error_message,
+                            loc_of_aloc,
+                            loc_of_prop_compatibility_reason,
+                            loop_to_form_access_chain,
+                            opt_incompatibility_pair,
+                            speculation,
+                            allow_lower_prop_loc,
+                        ),
+
+                        VirtualFrameUseOp::FunMissingArg(..)
                         | VirtualFrameUseOp::ImplicitTypeParam
                         | VirtualFrameUseOp::ReactConfigCheck
                         | VirtualFrameUseOp::ReactGetConfig { .. }
@@ -2770,6 +2808,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
+                            false,
                         ),
 
                         VirtualFrameUseOp::RendersCompatibility(anchor) => {
@@ -2794,6 +2833,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -2808,6 +2848,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -2842,6 +2883,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -2873,6 +2915,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -2889,6 +2932,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -2922,6 +2966,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -2944,6 +2989,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -2964,6 +3010,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -2984,6 +3031,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -3012,6 +3060,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -3032,6 +3081,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3052,6 +3102,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3098,6 +3149,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3135,6 +3187,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3160,6 +3213,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3185,6 +3239,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3242,6 +3297,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3295,6 +3351,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3334,6 +3391,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3373,6 +3431,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3397,6 +3456,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3459,6 +3519,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                allow_lower_prop_loc,
                             )
                         }
 
@@ -3468,6 +3529,7 @@ where
                                 lower,
                                 upper,
                                 lower_t,
+                                lower_prop_loc,
                                 ..
                             }),
                         ) => {
@@ -3480,6 +3542,12 @@ where
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
+                            } else if allow_lower_prop_loc
+                                && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
+                                && frame_loc.contains(&ploc)
+                                && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                            {
+                                ploc
                             } else {
                                 frame_loc.dupe()
                             };
@@ -3511,6 +3579,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
 
@@ -3567,6 +3636,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
+                                false,
                             )
                         }
                     },
@@ -3583,6 +3653,7 @@ where
                 &loop_to_form_access_chain,
                 &opt_incompatibility_pair,
                 speculation,
+                initial_allow_lower_prop_loc,
             );
             frames.reverse();
             explanations.reverse();
@@ -3600,7 +3671,7 @@ where
                            explanation: Option<Explanation<L>>,
                            message: Message<L>|
      -> IntermediateError<L> {
-        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation);
+        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, true);
         let (root, custom_error_msg, loc, frames, explanations) = unwrapper(loc, use_op);
 
         let code = error.code_of_error();
@@ -3809,7 +3880,45 @@ where
             );
         }
 
-        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation);
+        fn branch_has_no_inner_frames<L: Dupe>(err: &IntermediateError<L>) -> bool {
+            match &err.message {
+                ErrorMessage::SingletonMessage {
+                    message, frames, ..
+                }
+                | ErrorMessage::SingletonMessageWithExample {
+                    message, frames, ..
+                } => {
+                    frames.as_ref().is_none_or(Vec::is_empty)
+                        && !matches!(message, Message::MessageDoesNotRenderWithPrintedTypes(_))
+                }
+                ErrorMessage::SpeculationMessage {
+                    frames, branches, ..
+                } => {
+                    frames.is_empty() && branches.iter().all(|(_, b)| branch_has_no_inner_frames(b))
+                }
+            }
+        }
+
+        let speculation_errors: Vec<(i32, IntermediateError<L>)> = branches
+            .into_iter()
+            .map(|msg| {
+                let score = score_of_msg(&msg);
+                let branch_error = error_of_msg(source_file.dupe(), msg);
+                let intermediate = make_intermediate_error(
+                    loc_of_aloc.clone(),
+                    true,
+                    &branch_error,
+                    is_lib.clone(),
+                );
+                (score, intermediate)
+            })
+            .collect();
+        let branches_allow_lower_prop_loc = !speculation_errors.is_empty()
+            && speculation_errors
+                .iter()
+                .all(|(_, branch)| branch_has_no_inner_frames(branch));
+
+        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, branches_allow_lower_prop_loc);
         let (root, custom_error_msg, unwrapped_loc, frames, explanations) =
             unwrapper(loc_of_aloc(&loc), use_op);
 
@@ -3825,32 +3934,15 @@ where
                 Some(frames),
                 Some(explanations),
             ),
-            None => {
-                let speculation_errors: Vec<(i32, IntermediateError<L>)> = branches
-                    .into_iter()
-                    .map(|msg| {
-                        let score = score_of_msg(&msg);
-                        let branch_error = error_of_msg(source_file.dupe(), msg);
-                        let intermediate = make_intermediate_error(
-                            loc_of_aloc.clone(),
-                            true,
-                            &branch_error,
-                            is_lib.clone(),
-                        );
-                        (score, intermediate)
-                    })
-                    .collect();
-
-                mk_speculation_error(
-                    kind,
-                    unwrapped_loc,
-                    root,
-                    frames,
-                    explanations,
-                    error_code,
-                    speculation_errors,
-                )
-            }
+            None => mk_speculation_error(
+                kind,
+                unwrapped_loc,
+                root,
+                frames,
+                explanations,
+                error_code,
+                speculation_errors,
+            ),
         }
     };
 

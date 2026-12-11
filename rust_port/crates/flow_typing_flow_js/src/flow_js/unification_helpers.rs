@@ -685,6 +685,8 @@ pub(super) fn unify_props<'cx>(
     p2: &Property,
     strictness_kind: TypeStrictnessKind,
 ) -> Result<(), FlowJsException> {
+    let p1_type = property::property_type(p1);
+    let p2_type = property::property_type(p2);
     let use_op = UseOp::frame(
         VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
             prop: Some(x.dupe()),
@@ -692,6 +694,7 @@ pub(super) fn unify_props<'cx>(
             upper: reason_of_t(t2).dupe(),
             lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
             upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
+            lower_prop_loc: subtyping_kit::lower_prop_loc_for_compat(false, p1, &p1_type, &p2_type),
         })),
         use_op,
     );
@@ -833,6 +836,7 @@ fn unify_dicts<'cx>(
                     upper: ureason.dupe(),
                     lower_t,
                     upper_t,
+                    lower_prop_loc: None,
                 })),
                 use_op.dupe(),
             ),

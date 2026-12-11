@@ -168,6 +168,35 @@ use crate::speculation_kit;
 use crate::template_literal_type;
 use crate::type_inference_hooks_js;
 
+/// Return the lower property's key location for `PropertyCompatibility` when the property's read
+/// location identifies the offending lower property (covariant-only checks and neutral-to-neutral
+/// field checks). Write-only and `GetSet` write checks return `None` so getter/write-only
+/// locations are not misattributed.
+pub(crate) fn lower_prop_loc_for_compat(
+    lit: bool,
+    lp: &Property,
+    lp_type: &PropertyType,
+    up_type: &PropertyType,
+) -> Option<ALoc> {
+    let uses_read_loc = lit
+        || property::write_slot_of_property_type(lp_type, None).is_none()
+        || property::write_slot_of_property_type(up_type, None).is_none()
+        || matches!(
+            (lp_type, up_type),
+            (
+                PropertyType::OrdinaryField {
+                    polarity: Polarity::Neutral,
+                    ..
+                },
+                PropertyType::OrdinaryField {
+                    polarity: Polarity::Neutral,
+                    ..
+                },
+            )
+        );
+    uses_read_loc.then(|| property::read_loc(lp)).flatten()
+}
+
 /// Whether `keyof o1` and `keyof o2` are the same keys, which needs no enumerating them: `o1`
 /// and `o2` are the same type parameter, or the same object or instance type.
 pub(crate) fn has_keys_of<'cx>(
@@ -1895,16 +1924,6 @@ impl PropsToIndexerContext<'_> {
                 dict_polarity,
                 ..
             } = upper_dict;
-            let use_op = VirtualUseOp::frame(
-                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
-                    prop: Some(name.dupe()),
-                    lower: lreason.dupe(),
-                    upper: ureason.dupe(),
-                    lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
-                    upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
-                })),
-                use_op.dupe(),
-            );
             let lp_type = match lp.deref() {
                 PropertyInner::Field(FieldData {
                     type_: lt,
@@ -1922,6 +1941,17 @@ impl PropsToIndexerContext<'_> {
                 polarity: *dict_polarity,
                 optional: false,
             };
+            let use_op = VirtualUseOp::frame(
+                VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
+                    prop: Some(name.dupe()),
+                    lower: lreason.dupe(),
+                    upper: ureason.dupe(),
+                    lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
+                    upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
+                    lower_prop_loc: lower_prop_loc_for_compat(lit, lp, &lp_type, &up_type),
+                })),
+                use_op.dupe(),
+            );
             if lit {
                 match (
                     property::read_t_of_property_type(&lp_type),
@@ -2199,6 +2229,7 @@ impl DictsSubtypingContext<'_> {
                     upper: ureason.dupe(),
                     lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                     upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                    lower_prop_loc: None,
                 })),
                 use_op.dupe(),
             );
@@ -2804,7 +2835,7 @@ fn flow_obj_to_obj<'cx>(
             };
             // Lazily construct the Frame use_op - two Arc allocations per property.
             // In the literal case where read_t returns None, this avoids wasted work.
-            let mk_use_op = || {
+            let mk_use_op_with_loc = |lower_prop_loc: Option<ALoc>| {
                 VirtualUseOp::frame(
                     VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
                         prop: Some(name.dupe()),
@@ -2812,16 +2843,19 @@ fn flow_obj_to_obj<'cx>(
                         upper: ureason.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                        lower_prop_loc,
                     })),
                     use_op.dupe(),
                 )
             };
+            let mk_use_op = || mk_use_op_with_loc(None);
             match (l_props.get(name), ldicts) {
                 (Some(lp), _) => {
+                    let mk_prop_use_op = || mk_use_op_with_loc(property::read_loc(lp));
                     if lit {
                         // prop from unaliased LB: check <:
                         let bivariant_handled = if strictness_kind.is_typescript_loose() {
-                            try_property_method_bivariant(cx, env, trace, mk_use_op(), lp, up)?
+                            try_property_method_bivariant(cx, env, trace, mk_prop_use_op(), lp, up)?
                         } else {
                             false
                         };
@@ -2837,7 +2871,7 @@ fn flow_obj_to_obj<'cx>(
                                     check_covariant_slot(
                                         cx,
                                         name,
-                                        mk_use_op(),
+                                        mk_prop_use_op(),
                                         (&lt, lower_optional),
                                         (&ut, upper_optional),
                                         is_grouped_covariant_prop(name, lp),
@@ -2849,7 +2883,7 @@ fn flow_obj_to_obj<'cx>(
                     } else {
                         // prop from aliased LB
                         let bivariant_handled = if strictness_kind.is_typescript_loose() {
-                            try_property_method_bivariant(cx, env, trace, mk_use_op(), lp, up)?
+                            try_property_method_bivariant(cx, env, trace, mk_prop_use_op(), lp, up)?
                         } else {
                             false
                         };
@@ -2880,7 +2914,7 @@ fn flow_obj_to_obj<'cx>(
                                     check_covariant_slot(
                                         cx,
                                         name,
-                                        mk_use_op(),
+                                        mk_prop_use_op(),
                                         (lt, lower_optional),
                                         (ut, upper_optional),
                                         is_grouped_covariant_prop(name, lp),
@@ -2902,7 +2936,7 @@ fn flow_obj_to_obj<'cx>(
                                     check_covariant_slot(
                                         cx,
                                         name,
-                                        mk_use_op(),
+                                        mk_prop_use_op(),
                                         (lt, lower_optional),
                                         (ut, upper_optional),
                                         true,
@@ -2951,11 +2985,14 @@ fn flow_obj_to_obj<'cx>(
                                         ureason.dupe(),
                                         DefT::new(ObjT(u_obj.dupe())),
                                     ));
+                                    let prop_use_op = mk_use_op_with_loc(
+                                        lower_prop_loc_for_compat(false, lp, &lp_type, &up_type),
+                                    );
                                     rec_flow_p_inner(
                                         cx,
                                         env,
                                         Some(trace),
-                                        mk_use_op(),
+                                        prop_use_op,
                                         None,
                                         Some((&l_t, &u_t)),
                                         strictness_kind,
@@ -3403,6 +3440,14 @@ fn flow_obj_to_obj<'cx>(
                     upper: ureason.dupe(),
                     lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                     upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                    lower_prop_loc: cx
+                        .get_prop(lflds.dupe(), name)
+                        .zip(cx.get_prop(uflds.dupe(), name))
+                        .and_then(|(lp, up)| {
+                            let lp_type = property_type_for_subtyping(&lp, strictness_kind);
+                            let up_type = property::property_type(&up);
+                            lower_prop_loc_for_compat(false, &lp, &lp_type, &up_type)
+                        }),
                 })),
                 use_op.dupe(),
             );
@@ -3604,6 +3649,7 @@ fn flow_obj_to_obj<'cx>(
                         upper: ureason.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                        lower_prop_loc: None,
                     })),
                     use_op.dupe(),
                 );
@@ -7226,7 +7272,8 @@ pub fn rec_sub_t<'cx>(
                 component_kind: ComponentKind::Structural,
             })))),
         ) => {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), configu, configl)?;
+            let config_use_op = UseOp::frame(VirtualFrameUseOp::ReactConfigCheck, use_op.dupe());
+            FlowJs::rec_flow_t_with_env(cx, env, trace, config_use_op, configu, configl)?;
             let rendersl = match component_kind {
                 ComponentKind::Nominal(renders_id, renders_name, _) => {
                     let reason = reasonl.dupe().replace_desc(None);
@@ -7269,7 +7316,8 @@ pub fn rec_sub_t<'cx>(
             (idl, Some(name_l.as_str())),
             (idu, Some(name_u.as_str())),
         ) => {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), configu, configl)?;
+            let config_use_op = UseOp::frame(VirtualFrameUseOp::ReactConfigCheck, use_op.dupe());
+            FlowJs::rec_flow_t_with_env(cx, env, trace, config_use_op, configu, configl)?;
             let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility(None), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, rendersl, rendersu)
         }
@@ -7518,21 +7566,27 @@ pub fn rec_sub_t<'cx>(
                     );
                     match lflds_map.get(name) {
                         Some(lp) => {
-                            let prop_use_op = VirtualUseOp::frame(VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                                    PropertyCompatibilityData {
-                                        prop: Some(name.dupe()),
-                                        lower: lreason.dupe(),
-                                        upper: ureason.dupe(),
-                                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                                    },
-                                )), use_op.dupe());
+                            let mk_prop_use_op = |lower_prop_loc: Option<ALoc>| {
+                                VirtualUseOp::frame(
+                                    VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                                        PropertyCompatibilityData {
+                                            prop: Some(name.dupe()),
+                                            lower: lreason.dupe(),
+                                            upper: ureason.dupe(),
+                                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                                            lower_prop_loc,
+                                        },
+                                    )),
+                                    use_op.dupe(),
+                                )
+                            };
                             let bivariant_handled = if strictness_kind.is_typescript_loose() {
                                 try_property_method_bivariant(
                                     cx,
                                     env,
                                     trace,
-                                    prop_use_op.dupe(),
+                                    mk_prop_use_op(property::read_loc(lp)),
                                     lp,
                                     up,
                                 )?
@@ -7544,6 +7598,13 @@ pub fn rec_sub_t<'cx>(
                                     lp,
                                     strictness_kind,
                                 );
+                                let upper_prop_type = property::property_type(up);
+                                let prop_use_op = mk_prop_use_op(lower_prop_loc_for_compat(
+                                    false,
+                                    lp,
+                                    &lower_prop_type,
+                                    &upper_prop_type,
+                                ));
                                 let new_errs = rec_flow_p_inner(
                                     cx, env,
                                     Some(trace),
@@ -7554,7 +7615,7 @@ pub fn rec_sub_t<'cx>(
                                     true,
                                     &propref,
                                     &lower_prop_type,
-                                    &property::property_type(up),
+                                    &upper_prop_type,
                                 )?;
                                 acc.extend(new_errs);
                             }
@@ -7732,6 +7793,7 @@ pub fn rec_sub_t<'cx>(
                         upper: reason_op.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                        lower_prop_loc: None,
                     },
                 )), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &fun_t, u)

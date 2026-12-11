@@ -1803,8 +1803,8 @@ pub struct UnionRepresentativeData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> 
     pub union: type_or_type_desc::TypeOrTypeDescT,
 }
 
-/// Compared without `lower_t` and `upper_t`: the types are what the error prints, and must not
-/// tell apart errors or constraints that are otherwise the same.
+/// Compared without `lower_t`, `upper_t`, and `lower_prop_loc`: they carry error-reporting details
+/// and must not tell apart errors or constraints that are otherwise the same (e.g. `dedupe_by_flip`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PropertyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub prop: Option<Name>,
@@ -1812,6 +1812,7 @@ pub struct PropertyCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord
     pub upper: VirtualReason<L>,
     pub lower_t: type_or_type_desc::TypeOrTypeDescT,
     pub upper_t: type_or_type_desc::TypeOrTypeDescT,
+    pub lower_prop_loc: Option<L>,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for PropertyCompatibilityData<L> {
@@ -14506,5 +14507,7 @@ mod tests {
         assert_eq!(size_of::<super::react::Tool>(), 16);
         assert_eq!(size_of::<super::ObjAssignKind>(), 1);
         assert_eq!(size_of::<super::LookupAction>(), 16);
+        assert_eq!(size_of::<super::FieldData>(), 56);
+        assert_eq!(size_of::<super::PropertyInner>(), 56);
     }
 }

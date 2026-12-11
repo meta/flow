@@ -231,6 +231,7 @@ pub(super) fn perform_lookup_action<'cx>(
             }),
         ) => {
             if let Some(up) = up {
+                let up_type = property::property_type(up);
                 let use_op = UseOp::frame(
                     VirtualFrameUseOp::PropertyCompatibility(Box::new(PropertyCompatibilityData {
                         prop: name_of_propref(propref),
@@ -238,10 +239,12 @@ pub(super) fn perform_lookup_action<'cx>(
                         upper: reason_of_t(upper).dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(lower),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(upper),
+                        lower_prop_loc: prop.and_then(|(lp, _)| {
+                            subtyping_kit::lower_prop_loc_for_compat(false, lp, p, &up_type)
+                        }),
                     })),
                     use_op.dupe(),
                 );
-                let up_type = property::property_type(up);
                 subtyping_kit::rec_flow_p_with_lower_upper_property(
                     cx,
                     env,

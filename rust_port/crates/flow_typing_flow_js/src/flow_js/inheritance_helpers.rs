@@ -326,6 +326,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                                             upper_t: flow_js_utils::type_or_type_desc_for_error(
                                                 &indexer_subtyping.upper,
                                             ),
+                                            lower_prop_loc: None,
                                         },
                                     )),
                                     use_op.dupe(),
@@ -1156,6 +1157,7 @@ pub(super) fn check_super<'cx>(
             upper: ureason.dupe(),
             lower_t: flow_js_utils::type_or_type_desc_for_error(instance),
             upper_t: flow_js_utils::type_or_type_desc_for_error(t),
+            lower_prop_loc: None,
         })),
         use_op,
     );

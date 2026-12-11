@@ -920,9 +920,7 @@ pub(super) fn run_with_env<'cx>(
         // NOTE: We don't eagerly run this check so that create_element can constrain the
         // ref and key pseudoprops before we run the config check.
 
-        let reason = type_util::reason_of_t(jsx_props)
-            .dupe()
-            .replace_desc_new(None);
+        let reason = type_util::reason_of_t(jsx_props).dupe().replace_desc(None);
         let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ReactConfigCheck, use_op);
         // Create the final config object using the ReactConfig object kit tool
         // and flow it to our type for props.

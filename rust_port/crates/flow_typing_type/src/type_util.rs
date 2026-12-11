@@ -1633,6 +1633,7 @@ where
                     upper,
                     lower_t,
                     upper_t,
+                    lower_prop_loc,
                 }),
             ) => PropertyCompatibility(Box::new(PropertyCompatibilityData {
                 prop,
@@ -1640,6 +1641,7 @@ where
                 upper: mod_reason(upper),
                 lower_t,
                 upper_t,
+                lower_prop_loc: lower_prop_loc.map(f),
             })),
             ReactConfigCheck => ReactConfigCheck,
             ReactGetConfig { polarity } => ReactGetConfig { polarity },

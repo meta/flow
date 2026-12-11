@@ -7776,6 +7776,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper,
                                 lower_t,
                                 upper_t,
+                                lower_prop_loc,
                             }),
                         ) => VirtualFrameUseOp::PropertyCompatibility(Box::new(
                             PropertyCompatibilityData {
@@ -7784,6 +7785,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
+                                lower_prop_loc: lower_prop_loc.dupe(),
                             },
                         )),
                         VirtualFrameUseOp::TupleElementCompatibility(
