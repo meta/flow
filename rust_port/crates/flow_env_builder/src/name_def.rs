@@ -11,7 +11,6 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use dupe::Dupe;
-use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocMap;
 use flow_analysis::infer_type_hoister;
@@ -900,7 +899,7 @@ fn obj_this_write_locs(obj: &ast::expression::Object<ALoc, ALoc>) -> EnvSet<ALoc
 
 fn obj_properties_synthesizable(
     assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
-    jsdoc_enabled: bool,
+    jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     this_write_locs: EnvSet<ALoc>,
     obj: &ast::expression::Object<ALoc, ALoc>,
 ) -> ObjectSynthKind {
@@ -919,7 +918,7 @@ fn obj_properties_synthesizable(
 
     fn synthesizable_expression(
         assertion_calls: &BTreeMap<ALoc, AssertionInfo>,
-        jsdoc_enabled: bool,
+        jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         acc: &mut Vec<ObjectMissingAnnot>,
         this_write_locs: &mut EnvSet<ALoc>,
         expr: &ast::expression::Expression<ALoc, ALoc>,
@@ -961,7 +960,7 @@ fn obj_properties_synthesizable(
             ExpressionInner::Object { inner, .. } => {
                 match obj_properties_synthesizable(
                     assertion_calls,
-                    jsdoc_enabled,
+                    jsdoc_types,
                     obj_this_write_locs(inner),
                     inner,
                 ) {
@@ -994,14 +993,14 @@ fn obj_properties_synthesizable(
                     let recursion_result = match elem {
                         ArrayElement::Expression(exp) => synthesizable_expression(
                             assertion_calls,
-                            jsdoc_enabled,
+                            jsdoc_types,
                             acc,
                             this_write_locs,
                             exp,
                         ),
                         ArrayElement::Spread(spread) => synthesizable_expression(
                             assertion_calls,
-                            jsdoc_enabled,
+                            jsdoc_types,
                             acc,
                             this_write_locs,
                             &spread.argument,
@@ -1043,9 +1042,7 @@ fn obj_properties_synthesizable(
                 }
             }
             Property::NormalProperty(normal_prop) => {
-                if jsdoc_enabled
-                    && flow_parser_utils::jsdoc_type::object_property(normal_prop).is_some()
-                {
+                if jsdoc_types.object_property(normal_prop.loc()).is_some() {
                     return ObjectSynthKind::Unsynthesizable;
                 }
                 match normal_prop {
@@ -1058,7 +1055,7 @@ fn obj_properties_synthesizable(
                         if let object::Key::Identifier(_) = key {
                             if synthesizable_expression(
                                 assertion_calls,
-                                jsdoc_enabled,
+                                jsdoc_types,
                                 &mut acc,
                                 &mut current_this_write_locs,
                                 value,
@@ -1800,33 +1797,18 @@ struct DefFinder<'a> {
         )>,
     >,
     predicate_kind: Option<PredicateKind>,
-    jsdoc_enabled: bool,
-    first_stmt_loc: Option<ALoc>,
-    program_comments: Option<ast::Syntax<ALoc, ()>>,
-    export_comments: Option<ast::Syntax<ALoc, ()>>,
-    stmt_comments: Option<ast::Syntax<ALoc, ()>>,
-    pending_var_decl_jsdoc: Option<ast::types::Annotation<ALoc, ALoc>>,
+    jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
 }
 
 impl<'a> DefFinder<'a> {
     fn new(
         autocomplete_hooks: &'a AutocompleteHooks<'a, ALoc>,
         react_jsx: bool,
-        check_jsdoc: bool,
+        jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
         env_info: &'a EnvInfo<ALoc>,
         toplevel_scope: ScopeKind,
-        ast: &ast::Program<ALoc, ALoc>,
     ) -> Self {
-        let jsdoc_enabled = check_jsdoc;
-        let (first_stmt_loc, program_comments) = if jsdoc_enabled {
-            (
-                ast.statements.first().map(|s| s.loc().dupe()),
-                ast.comments.dupe(),
-            )
-        } else {
-            (None, None)
-        };
         Self {
             autocomplete_hooks,
             react_jsx,
@@ -1841,20 +1823,7 @@ impl<'a> DefFinder<'a> {
             yield_hint_stack: Vec::new(),
             generator_next_stack: Vec::new(),
             predicate_kind: None,
-            jsdoc_enabled,
-            first_stmt_loc,
-            program_comments,
-            export_comments: None,
-            stmt_comments: None,
-            pending_var_decl_jsdoc: None,
-        }
-    }
-
-    fn program_comments_for(&self, stmt_loc: &ALoc) -> Option<&ast::Syntax<ALoc, ()>> {
-        if self.first_stmt_loc.as_ref() == Some(stmt_loc) {
-            self.program_comments.as_ref()
-        } else {
-            None
+            jsdoc_types: jsdoc_types.dupe(),
         }
     }
 
@@ -2132,11 +2101,7 @@ impl<'a> DefFinder<'a> {
         let param_loc = argument.loc();
         let explicit_annot = destructure::type_of_pattern(argument).cloned();
         let jsdoc_annot = if explicit_annot.is_none() {
-            jsdoc_param_override.or_else(|| {
-                self.jsdoc_enabled
-                    .then(|| flow_parser_utils::jsdoc_type::param(param))
-                    .flatten()
-            })
+            jsdoc_param_override.or_else(|| self.jsdoc_types.param(param_loc).cloned())
         } else {
             None
         };
@@ -2275,16 +2240,7 @@ impl<'a> DefFinder<'a> {
 
         let explicit_annot = destructure::type_of_pattern(argument).cloned();
         let jsdoc_rest = if explicit_annot.is_none() {
-            jsdoc_rest_override.or_else(|| {
-                self.jsdoc_enabled
-                    .then(|| {
-                        flow_parser_utils::jsdoc_type::rest_param(
-                            argument,
-                            rest_param.comments.as_ref(),
-                        )
-                    })
-                    .flatten()
-            })
+            jsdoc_rest_override.or_else(|| self.jsdoc_types.rest_param(param_loc).cloned())
         } else {
             None
         };
@@ -2750,7 +2706,6 @@ impl<'a> DefFinder<'a> {
         statics: &StaticsMap,
         namespace_types: &NamespaceTypesMap,
         loc: ALoc,
-        export_comments: Option<&ast::Syntax<ALoc, ()>>,
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         let id = &expr.id;
@@ -2758,11 +2713,7 @@ impl<'a> DefFinder<'a> {
         let params = &expr.params;
         let body = &expr.body;
 
-        let outer = export_comments.or_else(|| self.program_comments_for(&loc));
-        let jsdoc_annot = self
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::function_decl(expr, outer))
-            .flatten();
+        let jsdoc_annot = self.jsdoc_types.function_decl(sig_loc).cloned();
         let jsdoc_this_param = jsdoc_annot
             .as_ref()
             .and_then(|a| match a.annotation.deref() {
@@ -3660,7 +3611,6 @@ impl<'a> DefFinder<'a> {
             }
         };
 
-        let stmt_comments = self.stmt_comments.take();
         match (operator, lhs_node) {
             (None, Pattern::Expression { loc: _, inner })
                 if matches!(
@@ -3677,12 +3627,7 @@ impl<'a> DefFinder<'a> {
                     // Use super member to visit sub-expressions to avoid record a read of the member
                     ast_visitor::member_default(self, member_loc, member)?;
 
-                    let jsdoc_annot = self
-                        .jsdoc_enabled
-                        .then(|| {
-                            flow_parser_utils::jsdoc_type::assignment(expr, stmt_comments.as_ref())
-                        })
-                        .flatten();
+                    let jsdoc_annot = self.jsdoc_types.assignment(&loc).cloned();
                     if let Some(ref ja) = jsdoc_annot {
                         self.type_annotation(ja)?;
                     }
@@ -4845,10 +4790,7 @@ impl<'a> DefFinder<'a> {
         for prop in properties.iter() {
             match prop {
                 Property::NormalProperty(normal_prop) => {
-                    let prop_jsdoc = self
-                        .jsdoc_enabled
-                        .then(|| flow_parser_utils::jsdoc_type::object_property(normal_prop))
-                        .flatten();
+                    let prop_jsdoc = self.jsdoc_types.object_property(normal_prop.loc()).cloned();
                     match normal_prop {
                         NormalProperty::Init { key, value, .. } => {
                             let hints = if let Some(ref ja) = prop_jsdoc {
@@ -5561,7 +5503,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             FunctionDecl {
                 loc: ALoc,
                 func: ast::function::Function<ALoc, ALoc>,
-                export_comments: Option<ast::Syntax<ALoc, ()>>,
             },
             FunctionExpr {
                 loc: ALoc,
@@ -5683,39 +5624,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                     let obj_name = &obj_id.name;
                     let prop_name = &prop_id.name;
 
-                    let (stmt_comments, orig_assign_comments) = match stmt.deref() {
-                        StatementInner::Expression { inner, .. } => {
-                            let assign_comments = match inner.expression.deref() {
-                                ExpressionInner::Assignment { inner: a, .. } => a.comments.dupe(),
-                                _ => None,
-                            };
-                            (inner.comments.as_ref(), assign_comments)
-                        }
-                        _ => (None, None),
-                    };
-                    let stmt_comments = if self.jsdoc_enabled {
-                        flow_parser_utils::jsdoc_type::select_comments(
-                            stmt_comments,
-                            self.program_comments_for(stmt.loc()),
-                        )
-                    } else {
-                        None
-                    };
                     let assign_expr = ast::expression::Assignment {
                         operator: None,
                         left: left.clone(),
                         right: init.clone(),
-                        comments: orig_assign_comments,
+                        comments: None,
                     };
-                    let jsdoc_static_annot = self
-                        .jsdoc_enabled
-                        .then(|| {
-                            flow_parser_utils::jsdoc_type::assignment(&assign_expr, stmt_comments)
-                        })
-                        .flatten();
-                    self.stmt_comments = stmt_comments.duped();
+                    let jsdoc_static_annot = self.jsdoc_types.assignment(assign_loc).cloned();
                     self.visit_assignment_expression(true, assign_loc.dupe(), &assign_expr)?;
-                    self.stmt_comments = None;
 
                     if let Some(function_state) = state.get(obj_name) {
                         if !function_state.statics.contains_key(prop_name) {
@@ -5801,7 +5717,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         let deferred = DeferredVisit::FunctionDecl {
                             loc: loc.dupe(),
                             func: func.clone(),
-                            export_comments: self.program_comments_for(loc).duped(),
                         };
                         let function_state =
                             state.entry(name.dupe()).or_insert_with(FunctionState::new);
@@ -5850,15 +5765,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                                 let deferred = DeferredVisit::FunctionDecl {
                                     loc: loc.dupe(),
                                     func: func.clone(),
-                                    export_comments: if self.jsdoc_enabled {
-                                        flow_parser_utils::jsdoc_type::select_comments(
-                                            export_decl.comments.as_ref(),
-                                            self.program_comments_for(stmt.loc()),
-                                        )
-                                        .duped()
-                                    } else {
-                                        None
-                                    },
                                 };
                                 let function_state =
                                     state.entry(name.dupe()).or_insert_with(FunctionState::new);
@@ -5911,15 +5817,6 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                                 let deferred = DeferredVisit::FunctionDecl {
                                     loc: loc.dupe(),
                                     func: func.clone(),
-                                    export_comments: if self.jsdoc_enabled {
-                                        flow_parser_utils::jsdoc_type::select_comments(
-                                            export_decl.comments.as_ref(),
-                                            self.program_comments_for(stmt.loc()),
-                                        )
-                                        .duped()
-                                    } else {
-                                        None
-                                    },
                                 };
                                 let function_state =
                                     state.entry(name.dupe()).or_insert_with(FunctionState::new);
@@ -6199,13 +6096,10 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 // const f = () => {}; const f = function () {};
                 StatementInner::VariableDeclaration { inner, .. }
                     if inner.declarations.len() == 1
-                        && (!self.jsdoc_enabled
-                            || flow_parser_utils::jsdoc_type::var_declarator(
-                                inner,
-                                self.program_comments_for(stmt.loc()),
-                                0,
-                            )
-                            .is_none())
+                        && self
+                            .jsdoc_types
+                            .var_declarator(inner.declarations[0].id.loc())
+                            .is_none()
                         && matches!(
                             &inner.declarations[0].id,
                             Pattern::Identifier { inner: pat_id, .. }
@@ -6288,16 +6182,10 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         ..
                     } if matches!(decl.deref() , StatementInner::VariableDeclaration { inner: var_decl, .. }
                         if var_decl.declarations.len() == 1
-                            && (!self.jsdoc_enabled
-                                || flow_parser_utils::jsdoc_type::var_declarator(
-                                    var_decl,
-                                    flow_parser_utils::jsdoc_type::select_comments(
-                                        export_inner.comments.as_ref(),
-                                        self.program_comments_for(stmt.loc()),
-                                    ),
-                                    0,
-                                )
-                                .is_none())
+                            && self
+                                .jsdoc_types
+                                .var_declarator(var_decl.declarations[0].id.loc())
+                                .is_none()
                             && matches!(
                                 &var_decl.declarations[0].id,
                                 Pattern::Identifier { inner: pat_id, .. }
@@ -6393,18 +6281,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             let declarations = function_state.declared_functions;
             for deferred in function_state.deferred_visits {
                 match deferred {
-                    DeferredVisit::FunctionDecl {
-                        loc,
-                        func,
-                        export_comments,
-                    } => {
-                        self.visit_function_declaration(
-                            &statics,
-                            &namespace_types,
-                            loc,
-                            export_comments.as_ref(),
-                            &func,
-                        )?;
+                    DeferredVisit::FunctionDecl { loc, func } => {
+                        self.visit_function_declaration(&statics, &namespace_types, loc, &func)?;
                     }
                     DeferredVisit::FunctionExpr {
                         loc,
@@ -6537,7 +6415,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             let this_write_locs = obj_this_write_locs(obj_inner.as_ref());
             match obj_properties_synthesizable(
                 &self.assertion_calls,
-                self.jsdoc_enabled,
+                &self.jsdoc_types,
                 this_write_locs,
                 obj_inner.as_ref(),
             ) {
@@ -6561,10 +6439,12 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 .map(|init_expr| mk_value(None, Some(kind), false, init_expr.dupe()))
         };
         let explicit_annot = destructure::type_of_pattern(id).cloned();
-        let jsdoc_annot = self.pending_var_decl_jsdoc.take();
-        if explicit_annot.is_none()
-            && let Some(ref ja) = jsdoc_annot
-        {
+        let jsdoc_annot = if explicit_annot.is_none() {
+            self.jsdoc_types.var_declarator(id.loc()).cloned()
+        } else {
+            None
+        };
+        if let Some(ref ja) = jsdoc_annot {
             self.type_annotation(ja)?;
         }
         let effective_annot = explicit_annot.or(jsdoc_annot);
@@ -6814,14 +6694,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         loc: &ALoc,
         func: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        let export_comments = self.export_comments.take();
-        self.visit_function_declaration(
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            loc.dupe(),
-            export_comments.as_ref(),
-            func,
-        )?;
+        self.visit_function_declaration(&BTreeMap::new(), &BTreeMap::new(), loc.dupe(), func)?;
         Ok(())
     }
 
@@ -6919,9 +6792,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 )]
             }
             ast::types::AnnotationOrHint::Missing(_) => {
-                if self.jsdoc_enabled
-                    && let Some(ja) = flow_parser_utils::jsdoc_type::class_property(prop)
-                {
+                if let Some(ja) = self.jsdoc_types.class_member(&prop.loc).cloned() {
                     self.type_annotation(&ja)?;
                     vec![Hint::HintT(
                         HintNode::AnnotationHint(self.tparams.clone(), ja),
@@ -6960,9 +6831,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 )]
             }
             ast::types::AnnotationOrHint::Missing(_) => {
-                if self.jsdoc_enabled
-                    && let Some(ja) = flow_parser_utils::jsdoc_type::class_private_field(pf)
-                {
+                if let Some(ja) = self.jsdoc_types.class_member(&pf.loc).cloned() {
                     self.type_annotation(&ja)?;
                     vec![Hint::HintT(
                         HintNode::AnnotationHint(self.tparams.clone(), ja),
@@ -6986,10 +6855,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         let (_, value) = &meth.value;
         let decorators = &meth.decorators;
 
-        let jsdoc_annot = self
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::class_method(meth))
-            .flatten();
+        let jsdoc_annot = self.jsdoc_types.class_member(&meth.loc).cloned();
         let jsdoc_func = jsdoc_annot.as_ref().and_then(|a| {
             flow_parser_utils::jsdoc_type::FuncAnnot::from_class_method(meth.kind, a)
         });
@@ -7167,8 +7033,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 let id_tuple = (id.loc().dupe(), id.clone());
                 let forof = Root::For(Box::new((ForKind::Of { await_ }, right_tuple.clone())));
                 let explicit_annot = destructure::type_of_pattern(id).cloned();
-                let jsdoc_annot = if explicit_annot.is_none() && self.jsdoc_enabled {
-                    flow_parser_utils::jsdoc_type::var_declarator(var_decl, None, 0)
+                let jsdoc_annot = if explicit_annot.is_none() {
+                    self.jsdoc_types.var_declarator(id.loc()).cloned()
                 } else {
                     None
                 };
@@ -7225,8 +7091,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                 let id_tuple = (id.loc().dupe(), id.clone());
                 let forin = Root::For(Box::new((ForKind::In, right_tuple.clone())));
                 let explicit_annot = destructure::type_of_pattern(id).cloned();
-                let jsdoc_annot = if explicit_annot.is_none() && self.jsdoc_enabled {
-                    flow_parser_utils::jsdoc_type::var_declarator(var_decl, None, 0)
+                let jsdoc_annot = if explicit_annot.is_none() {
+                    self.jsdoc_types.var_declarator(id.loc()).cloned()
                 } else {
                     None
                 };
@@ -8189,47 +8055,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         Ok(())
     }
 
-    fn export_named_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
-    ) -> Result<(), EnvInvariant<ALoc>> {
-        if self.jsdoc_enabled
-            && let Some(inner_decl) = &decl.declaration
-            && matches!(
-                inner_decl.deref(),
-                ast::statement::StatementInner::VariableDeclaration { .. }
-                    | ast::statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::export_named_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
-    }
-
     fn export_default_declaration(
         &mut self,
         loc: &ALoc,
         decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
         use ast::statement::export_default_declaration::Declaration as D;
-        let outer = if self.jsdoc_enabled {
-            flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-        } else {
-            None
-        };
-        if self.jsdoc_enabled
-            && let D::Expression(expr) = &decl.declaration
-            && let Some(ja) = flow_parser_utils::jsdoc_type::export_default_expr(decl, outer)
+        if let D::Expression(expr) = &decl.declaration
+            && let Some(ja) = self.jsdoc_types.export_default_expr(&decl.default).cloned()
         {
             self.type_annotation(&ja)?;
             let hints = vec![Hint::HintT(
@@ -8239,58 +8072,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             self.visit_expression(EnclosingContext::NoContext, &hints, expr)?;
             return Ok(());
         }
-        if let D::Declaration(inner_decl) = &decl.declaration
-            && matches!(
-                inner_decl.deref(),
-                ast::statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = outer.duped();
-        }
-        let res = ast_visitor::export_default_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
-    }
-
-    fn expression_statement(
-        &mut self,
-        loc: &ALoc,
-        stmt: &ast::statement::Expression<ALoc, ALoc>,
-    ) -> Result<(), EnvInvariant<ALoc>> {
-        if self.jsdoc_enabled
-            && let ast::expression::ExpressionInner::Assignment { inner, .. } =
-                stmt.expression.deref()
-            && flow_parser_utils::jsdoc_type::is_member_pattern(&inner.left)
-        {
-            self.stmt_comments = flow_parser_utils::jsdoc_type::select_comments(
-                stmt.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::expression_statement_default(self, loc, stmt);
-        self.stmt_comments = None;
-        res
-    }
-
-    fn variable_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::VariableDeclaration<ALoc, ALoc>,
-    ) -> Result<(), EnvInvariant<ALoc>> {
-        let outer = self
-            .export_comments
-            .take()
-            .or_else(|| self.program_comments_for(loc).duped());
-        for (idx, declarator) in decl.declarations.iter().enumerate() {
-            self.pending_var_decl_jsdoc = self
-                .jsdoc_enabled
-                .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, outer.as_ref(), idx))
-                .flatten();
-            self.variable_declarator(decl.kind, declarator)?;
-            self.pending_var_decl_jsdoc = None;
-        }
-        Ok(())
+        ast_visitor::export_default_declaration_default(self, loc, decl)
     }
 
     fn for_of_left_declaration(
@@ -8319,7 +8101,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 pub fn find_defs(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     react_jsx: bool,
-    check_jsdoc: bool,
+    jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &EnvInfo<ALoc>,
     toplevel_scope_kind: ScopeKind,
@@ -8328,11 +8110,10 @@ pub fn find_defs(
     let mut finder = DefFinder::new(
         autocomplete_hooks,
         react_jsx,
-        check_jsdoc,
+        jsdoc_types,
         assertion_calls,
         env_info,
         toplevel_scope_kind,
-        ast,
     );
     finder.program(ast)?;
     Ok(finder.into_acc())

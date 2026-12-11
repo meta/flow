@@ -15,6 +15,7 @@ flow_env_builder = { path = "../flow_env_builder" }
 flow_lazy = { path = "../flow_lazy" }
 flow_lint_settings = { path = "../flow_lint_settings" }
 flow_parser = { path = "../flow_parser" }
+flow_parser_utils = { path = "../flow_parser_utils" }
 flow_type_sig = { path = "../flow_type_sig" }
 flow_typing_builtins = { path = "../flow_typing_builtins" }
 flow_typing_errors = { path = "../flow_typing_errors" }

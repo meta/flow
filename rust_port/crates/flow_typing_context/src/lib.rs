@@ -645,6 +645,7 @@ struct ContextInner {
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     aloc_table: LazyALocTable,
     metadata: Metadata,
+    jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     budget: CheckBudget,
     resolve_require: ResolveRequire,
     builtins: Rc<flow_lazy::Lazy<Cx, Rc<Builtins<Cx>>>>,
@@ -834,6 +835,7 @@ impl ContextArena {
             all_unordered_libs,
             aloc_table,
             metadata,
+            jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
             budget,
             resolve_require,
             builtins: Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
@@ -1932,6 +1934,17 @@ impl<'a> Context<'a> {
         self.inner().metadata.overridable.check_jsdoc
             && !self.is_global_lib_context()
             && !self.file().is_lib_file()
+    }
+
+    pub fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
+        self.inner().jsdoc_types.dupe()
+    }
+
+    pub fn set_jsdoc_types(
+        &mut self,
+        jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
+    ) {
+        self.inner_mut().jsdoc_types = jsdoc_types;
     }
 
     pub fn should_strip_root(&self) -> bool {

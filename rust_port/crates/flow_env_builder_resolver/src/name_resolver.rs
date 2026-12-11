@@ -2136,11 +2136,7 @@ struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     prepass_values: &'a flow_analysis::ssa_api::Values<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     invalidation_caches: RefCell<invalidation_api::InvalidationCaches<ALoc>>,
-    jsdoc_enabled: bool,
-    first_stmt_loc: Option<ALoc>,
-    program_comments: Option<ast::Syntax<ALoc, ()>>,
-    export_comments: Option<ast::Syntax<ALoc, ()>>,
-    stmt_comments: Option<ast::Syntax<ALoc, ()>>,
+    jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     pending_var_decl_jsdoc_has_annot: bool,
     pending_jsdoc_func: Option<PendingJsdocFunc>,
     active_jsdoc_type_guard: Option<(ALoc, ALoc, FlowSmolStr, bool)>,
@@ -2217,7 +2213,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         let enable_enums = cx.enable_enums();
         let file = cx.file();
         let is_ts = flow_common::files::has_ts_ext(&file);
-        let jsdoc_enabled = !is_lib && cx.check_jsdoc();
+        let jsdoc_types = if is_lib {
+            flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
+        } else {
+            cx.jsdoc_types()
+        };
         let enable_const_params = cx.enable_const_params();
         let strict_property_initialization = cx.strict_property_initialization();
         let cache = Rc::new(RefCell::new(ValCache::new()));
@@ -2247,24 +2247,12 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             assertion_calls,
             invalidation_caches: RefCell::new(invalidation_api::InvalidationCaches::new()),
             class_stack: FlowVector::new(),
-            jsdoc_enabled,
-            first_stmt_loc: None,
-            program_comments: None,
-            export_comments: None,
-            stmt_comments: None,
+            jsdoc_types,
             pending_var_decl_jsdoc_has_annot: false,
             pending_jsdoc_func: None,
             active_jsdoc_type_guard: None,
             match_arg_loc: None,
             _phantom: std::marker::PhantomData,
-        }
-    }
-
-    fn program_comments_for(&self, stmt_loc: &ALoc) -> Option<&ast::Syntax<ALoc, ()>> {
-        if self.first_stmt_loc.as_ref() == Some(stmt_loc) {
-            self.program_comments.as_ref()
-        } else {
-            None
         }
     }
 
@@ -6374,10 +6362,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         ),
     ) -> Result<(), AbruptCompletion> {
         let (loc, decl) = left;
-        if self.jsdoc_enabled
-            && let Some(annot) = flow_parser_utils::jsdoc_type::var_declarator(decl, None, 0)
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(first) = decl.declarations.first()
+            && let Some(annot) = jsdoc_types.var_declarator(first.id.loc())
         {
-            self.visit_jsdoc_type_annot(&annot)?;
+            self.visit_jsdoc_type_annot(annot)?;
         }
         let flow_parser::ast::statement::VariableDeclaration {
             declarations,
@@ -9818,13 +9807,9 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             loc,
             statements,
             interpreter: _,
-            comments,
+            comments: _,
             all_comments: _,
         } = program;
-        if self.jsdoc_enabled {
-            self.first_stmt_loc = statements.first().map(|s| s.loc().dupe());
-            self.program_comments = comments.dupe();
-        }
         let loc = loc.dupe();
         use flow_analysis::hoister::Hoister;
         use flow_parser::ast_visitor::AstVisitor;
@@ -10632,11 +10617,6 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         param: &flow_parser::ast::function::Param<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        if self.jsdoc_enabled
-            && let Some(annot) = flow_parser_utils::jsdoc_type::param(param)
-        {
-            self.visit_jsdoc_type_annot(&annot)?;
-        }
         let (argument, default) = match param {
             flow_parser::ast::function::Param::RegularParam {
                 loc: _,
@@ -10651,6 +10631,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 return Ok(());
             }
         };
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.param(argument.loc()) {
+            self.visit_jsdoc_type_annot(annot)?;
+        }
         self.visit_function_or_component_param_pattern(false, argument.loc().dupe(), argument);
         ast_visitor::function_param_pattern_default(self, argument)?;
         if let Some(default_expr) = default {
@@ -10673,12 +10657,9 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_parser::ast::expression::member::Property as MemberProperty;
         use flow_parser::ast::pattern::Pattern;
 
-        let stmt_comments = self.stmt_comments.take();
-        if self.jsdoc_enabled
-            && let Some(annot) =
-                flow_parser_utils::jsdoc_type::assignment(expr, stmt_comments.as_ref())
-        {
-            self.visit_jsdoc_type_annot(&annot)?;
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.assignment(loc) {
+            self.visit_jsdoc_type_annot(annot)?;
         }
         let assign_loc = loc.dupe();
         let ast::expression::Assignment {
@@ -10862,15 +10843,9 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
 
     fn variable_declaration(
         &mut self,
-        loc: &ALoc,
+        _loc: &ALoc,
         decl: &flow_parser::ast::statement::VariableDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let export_comments = self.export_comments.take();
-        let outer = if self.jsdoc_enabled {
-            export_comments.or_else(|| self.program_comments_for(loc).duped())
-        } else {
-            None
-        };
         let ast::statement::VariableDeclaration {
             declarations,
             kind,
@@ -10889,12 +10864,10 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 );
             }
         }
-        for (idx, declarator) in declarations.iter().enumerate() {
-            let jsdoc_annot = self
-                .jsdoc_enabled
-                .then(|| flow_parser_utils::jsdoc_type::var_declarator(decl, outer.as_ref(), idx))
-                .flatten();
-            if let Some(ref annot) = jsdoc_annot {
+        let jsdoc_types = self.jsdoc_types.dupe();
+        for declarator in declarations.iter() {
+            let jsdoc_annot = jsdoc_types.var_declarator(declarator.id.loc());
+            if let Some(annot) = jsdoc_annot {
                 self.visit_jsdoc_type_annot(annot)?;
             }
             self.pending_var_decl_jsdoc_has_annot = jsdoc_annot.is_some();
@@ -11882,13 +11855,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         let ast::function::RestParam {
             loc: _,
             argument,
-            comments,
+            comments: _,
         } = rest_param;
-        if self.jsdoc_enabled
-            && let Some(annot) =
-                flow_parser_utils::jsdoc_type::rest_param(argument, comments.as_ref())
-        {
-            self.visit_jsdoc_type_annot(&annot)?;
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.rest_param(argument.loc()) {
+            self.visit_jsdoc_type_annot(annot)?;
         }
         let ploc = argument.loc().dupe();
         self.visit_function_or_component_param_pattern(true, ploc, argument);
@@ -11924,19 +11895,11 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        let export_comments = self.export_comments.take();
-        let jsdoc_annot = self
-            .jsdoc_enabled
-            .then(|| {
-                let outer = export_comments
-                    .as_ref()
-                    .or_else(|| self.program_comments_for(loc));
-                flow_parser_utils::jsdoc_type::function_decl(func, outer)
-            })
-            .flatten();
+        let jsdoc_types = self.jsdoc_types.dupe();
+        let jsdoc_annot = jsdoc_types.function_decl(&func.sig_loc);
         self.with_jsdoc_func(
             func,
-            jsdoc_annot.as_ref(),
+            jsdoc_annot,
             true,
             true,
             |this, has_this_param, ft| {
@@ -12233,91 +12196,19 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         }
     }
 
-    // don't rename the `bar` in `export {foo as bar}`
-    fn export_named_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
-    ) -> Result<(), AbruptCompletion> {
-        if self.jsdoc_enabled
-            && let Some(inner_decl) = &decl.declaration
-            && matches!(
-                inner_decl.deref(),
-                ast::statement::StatementInner::VariableDeclaration { .. }
-                    | ast::statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::export_named_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
-    }
-
     fn export_default_declaration(
         &mut self,
         loc: &ALoc,
         decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        use ast::statement::export_default_declaration::Declaration as D;
-        let outer = if self.jsdoc_enabled {
-            flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped()
-        } else {
-            None
-        };
-        match &decl.declaration {
-            D::Expression(_) => {
-                if self.jsdoc_enabled
-                    && let Some(annot) =
-                        flow_parser_utils::jsdoc_type::export_default_expr(decl, outer.as_ref())
-                {
-                    self.visit_jsdoc_type_annot(&annot)?;
-                }
-            }
-            D::Declaration(inner_decl)
-                if matches!(
-                    inner_decl.deref(),
-                    ast::statement::StatementInner::FunctionDeclaration { .. }
-                ) =>
-            {
-                self.export_comments = outer;
-            }
-            D::Declaration(_) => {}
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.export_default_expr(&decl.default) {
+            self.visit_jsdoc_type_annot(annot)?;
         }
-        let res = ast_visitor::export_default_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
+        ast_visitor::export_default_declaration_default(self, loc, decl)
     }
 
-    fn expression_statement(
-        &mut self,
-        loc: &ALoc,
-        stmt: &ast::statement::Expression<ALoc, ALoc>,
-    ) -> Result<(), AbruptCompletion> {
-        if self.jsdoc_enabled
-            && let ast::expression::ExpressionInner::Assignment { inner, .. } =
-                stmt.expression.deref()
-            && flow_parser_utils::jsdoc_type::is_member_pattern(&inner.left)
-        {
-            self.stmt_comments = flow_parser_utils::jsdoc_type::select_comments(
-                stmt.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::expression_statement_default(self, loc, stmt);
-        self.stmt_comments = None;
-        res
-    }
-
+    // don't rename the `bar` in `export {foo as bar}`
     fn export_named_declaration_specifier(
         &mut self,
         spec: &flow_parser::ast::statement::export_named_declaration::ExportSpecifier<ALoc, ALoc>,
@@ -12633,16 +12524,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             decorators,
             comments: _,
         } = meth;
-        let jsdoc_annot = self
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::class_method(meth))
-            .flatten();
+        let jsdoc_types = self.jsdoc_types.dupe();
+        let jsdoc_annot = jsdoc_types.class_member(&meth.loc);
         self.object_key(key)?;
         // When there is no `this` annotation, we treat the method like an arrow function:
         // it will now inherit `this` from parent scope.
         self.with_jsdoc_method(
             f,
-            jsdoc_annot.as_ref(),
+            jsdoc_annot,
             *kind == ast::class::MethodKind::Method,
             true,
             |this, has_this_param| {
@@ -12663,10 +12552,9 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         prop: &flow_parser::ast::class::Property<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        if self.jsdoc_enabled
-            && let Some(annot) = flow_parser_utils::jsdoc_type::class_property(prop)
-        {
-            self.visit_jsdoc_type_annot(&annot)?;
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.class_member(&prop.loc) {
+            self.visit_jsdoc_type_annot(annot)?;
         }
         let static_ = prop.static_;
         if static_ {
@@ -12703,10 +12591,9 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         field: &flow_parser::ast::class::PrivateField<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
-        if self.jsdoc_enabled
-            && let Some(annot) = flow_parser_utils::jsdoc_type::class_private_field(field)
-        {
-            self.visit_jsdoc_type_annot(&annot)?;
+        let jsdoc_types = self.jsdoc_types.dupe();
+        if let Some(annot) = jsdoc_types.class_member(&field.loc) {
+            self.visit_jsdoc_type_annot(annot)?;
         }
         let static_ = field.static_;
         if static_ {
@@ -12871,10 +12758,8 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::expression::object::NormalProperty;
 
-        let jsdoc_annot = self
-            .jsdoc_enabled
-            .then(|| flow_parser_utils::jsdoc_type::object_property(prop))
-            .flatten();
+        let jsdoc_types = self.jsdoc_types.dupe();
+        let jsdoc_annot = jsdoc_types.object_property(prop.loc());
         match prop {
             NormalProperty::Init {
                 loc: _,
@@ -12882,7 +12767,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 value: _,
                 shorthand: _,
             } => {
-                if let Some(ref annot) = jsdoc_annot {
+                if let Some(annot) = jsdoc_annot {
                     self.visit_jsdoc_type_annot(annot)?;
                 }
                 ast_visitor::object_property_default(self, prop)
@@ -12922,7 +12807,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     |this| {
                         this.with_jsdoc_method(
                             func,
-                            jsdoc_annot.as_ref(),
+                            jsdoc_annot,
                             matches!(prop, NormalProperty::Method { .. }),
                             false,
                             |this_inner, _| this_inner.non_this_binding_function(loc, func),
@@ -13736,10 +13621,7 @@ struct DeadCodeMarker<'a, Cx: Context> {
     jsx_base_name: Option<FlowSmolStr>,
     /// As in `NameResolverState`.
     yields_read_generator_next: bool,
-    jsdoc_enabled: bool,
-    first_stmt_loc: Option<ALoc>,
-    program_comments: Option<ast::Syntax<ALoc, ()>>,
-    export_comments: Option<ast::Syntax<ALoc, ()>>,
+    jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     pending_jsdoc_has_available_return: bool,
 }
 
@@ -13756,19 +13638,8 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
             write_entries,
             jsx_base_name,
             yields_read_generator_next: false,
-            jsdoc_enabled: false,
-            first_stmt_loc: None,
-            program_comments: None,
-            export_comments: None,
+            jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
             pending_jsdoc_has_available_return: false,
-        }
-    }
-
-    fn program_comments_for(&self, stmt_loc: &ALoc) -> Option<&ast::Syntax<ALoc, ()>> {
-        if self.first_stmt_loc.as_ref() == Some(stmt_loc) {
-            self.program_comments.as_ref()
-        } else {
-            None
         }
     }
 
@@ -13942,17 +13813,15 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
         result
     }
 
-    fn run(&mut self, program: &Program<ALoc, ALoc>, jsdoc_enabled: bool) {
-        self.jsdoc_enabled = jsdoc_enabled;
-        if jsdoc_enabled {
-            self.first_stmt_loc = program.statements.first().map(|s| s.loc().dupe());
-            self.program_comments = program.comments.dupe();
-        }
+    fn run(
+        &mut self,
+        program: &Program<ALoc, ALoc>,
+        jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
+    ) {
+        self.jsdoc_types = jsdoc_types.dupe();
         let Ok(()) = AstVisitor::program(self, program);
-        if jsdoc_enabled {
-            flow_parser_utils::jsdoc_type::visit_types(program, |annot| {
-                let Ok(()) = AstVisitor::type_annotation(self, annot);
-            });
+        for annot in jsdoc_types.iter() {
+            let Ok(()) = AstVisitor::type_annotation(self, annot);
         }
     }
 
@@ -14397,53 +14266,6 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         self.function_expression_without_name(true, loc, func)
     }
 
-    fn export_named_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::ExportNamedDeclaration<ALoc, ALoc>,
-    ) -> Result<(), !> {
-        if self.jsdoc_enabled
-            && let Some(inner_decl) = &decl.declaration
-            && matches!(
-                inner_decl.deref(),
-                ast::statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::export_named_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
-    }
-
-    fn export_default_declaration(
-        &mut self,
-        loc: &ALoc,
-        decl: &ast::statement::ExportDefaultDeclaration<ALoc, ALoc>,
-    ) -> Result<(), !> {
-        if self.jsdoc_enabled
-            && let ast::statement::export_default_declaration::Declaration::Declaration(inner_decl) =
-                &decl.declaration
-            && matches!(
-                inner_decl.deref(),
-                ast::statement::StatementInner::FunctionDeclaration { .. }
-            )
-        {
-            self.export_comments = flow_parser_utils::jsdoc_type::select_comments(
-                decl.comments.as_ref(),
-                self.program_comments_for(loc),
-            )
-            .duped();
-        }
-        let res = ast_visitor::export_default_declaration_default(self, loc, decl);
-        self.export_comments = None;
-        res
-    }
-
     fn class_method(
         &mut self,
         meth: &flow_parser::ast::class::Method<ALoc, ALoc>,
@@ -14460,11 +14282,12 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
             comments: _,
         } = meth;
         let Ok(()) = self.object_key(key);
-        let has_ret = self.jsdoc_enabled
-            && *kind == ast::class::MethodKind::Method
+        let has_ret = *kind == ast::class::MethodKind::Method
             && f.generator
-            && flow_parser_utils::jsdoc_type::class_method(meth)
-                .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, f));
+            && self
+                .jsdoc_types
+                .class_member(&meth.loc)
+                .is_some_and(|a| Self::jsdoc_annot_has_available_return(a, f));
         let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
         let Ok(()) = self.function_(f_loc, f);
         self.pending_jsdoc_has_available_return = prev;
@@ -14485,10 +14308,11 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         } = prop
         {
             let Ok(()) = self.object_key(key);
-            let has_ret = self.jsdoc_enabled
-                && func.generator
-                && flow_parser_utils::jsdoc_type::object_property(prop)
-                    .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, func));
+            let has_ret = func.generator
+                && self
+                    .jsdoc_types
+                    .object_property(prop.loc())
+                    .is_some_and(|a| Self::jsdoc_annot_has_available_return(a, func));
             let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
             let Ok(()) = self.function_(f_loc, func);
             self.pending_jsdoc_has_available_return = prev;
@@ -14503,14 +14327,11 @@ impl<'ast, 'a, Cx: Context> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, !> for Dead
         loc: &ALoc,
         func: &flow_parser::ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), !> {
-        let export_comments = self.export_comments.take();
-        let has_ret = self.jsdoc_enabled && func.generator && {
-            let outer = export_comments
-                .as_ref()
-                .or_else(|| self.program_comments_for(loc));
-            flow_parser_utils::jsdoc_type::function_decl(func, outer)
-                .is_some_and(|a| Self::jsdoc_annot_has_available_return(&a, func))
-        };
+        let has_ret = func.generator
+            && self
+                .jsdoc_types
+                .function_decl(&func.sig_loc)
+                .is_some_and(|a| Self::jsdoc_annot_has_available_return(a, func));
         let prev = std::mem::replace(&mut self.pending_jsdoc_has_available_return, has_ret);
         self.mark_dead_write(env_api::EnvKey::new(
             env_api::DefLocType::FunctionThisLoc,
@@ -14818,8 +14639,8 @@ pub fn prepass<Cx: Context>(
             allow_declare_global_captures,
             program,
         );
-    let jsdoc_enabled = cx.check_jsdoc();
-    if jsdoc_enabled {
+    let jsdoc_types = cx.jsdoc_types();
+    if !jsdoc_types.is_empty() {
         struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);
         impl<'ast> AstVisitor<'ast, ALoc> for JsdocIdentCollector<'_> {
             fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
@@ -14841,11 +14662,11 @@ pub fn prepass<Cx: Context>(
             }
         }
         let mut collector = JsdocIdentCollector(&mut unbound_names);
-        flow_parser_utils::jsdoc_type::visit_types(program, |annot| {
+        for annot in jsdoc_types.iter() {
             let Ok(()) = collector.type_annotation(annot);
-        });
+        }
     }
-    let providers = Rc::new(provider_api::find_providers(program, jsdoc_enabled));
+    let providers = Rc::new(provider_api::find_providers(program, &jsdoc_types));
     (loc, scopes, ssa_values, unbound_names, providers)
 }
 
@@ -14909,13 +14730,13 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
     let completion_state = env_walk.visit_program(program);
     env_walk.cache.borrow_mut().clear();
     // Fill in dead code reads
-    let jsdoc_enabled = env_walk.jsdoc_enabled;
+    let jsdoc_types = env_walk.jsdoc_types.dupe();
     let jsx_base_name = env_walk.jsx_base_name();
     let values = env_walk.values();
     let write_entries = env_walk.take_write_entries();
     let mut dead_code_marker =
         DeadCodeMarker::new(env_walk.cx, jsx_base_name, values, write_entries);
-    dead_code_marker.run(typed_program, jsdoc_enabled);
+    dead_code_marker.run(typed_program, jsdoc_types);
     let (env_values, env_entries) = dead_code_marker.into_values_and_entries();
     let mut field_init_uses: BTreeMap<ALoc, Vec<ALoc>> = BTreeMap::new();
     for (loc, read) in env_values.iter_kind(ReadKind::FieldInitUse) {

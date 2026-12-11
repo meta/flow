@@ -691,8 +691,8 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.ts_augmentation_support()
     }
 
-    fn check_jsdoc(&self) -> bool {
-        self.0.check_jsdoc()
+    fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
+        self.0.jsdoc_types()
     }
 
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool)) {
@@ -749,6 +749,12 @@ fn initialize_env_with_mode<'cx>(
             DeclaredTypesMode::Skip => &empty_file_sig,
             DeclaredTypesMode::Compute { file_sig, .. } => *file_sig,
         };
+        let jsdoc_types = if !lib && cx.check_jsdoc() {
+            flow_parser_utils::jsdoc_type::JsdocTypeMap::from_program(aloc_ast)
+        } else {
+            flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
+        };
+        cx.set_jsdoc_types(jsdoc_types.dupe());
         let (program_loc, scopes, ssa_values, unbound_names, providers) =
             name_resolver::prepass(&DepSigsContext(cx), file_sig, aloc_ast);
         // The targeted callee analysis runs between the prepass and the
@@ -807,7 +813,7 @@ fn initialize_env_with_mode<'cx>(
         let (name_def_graph, ast_hint_map) = match name_def::find_defs(
             &autocomplete_hooks,
             react_jsx,
-            cx.check_jsdoc(),
+            &jsdoc_types,
             assertion_calls,
             &info,
             toplevel_scope_kind,

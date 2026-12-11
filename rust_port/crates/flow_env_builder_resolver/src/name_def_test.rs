@@ -226,7 +226,7 @@ fn print_init_test(contents: &str) -> String {
     let (inits, _) = name_def::find_defs(
         &hooks,
         true,
-        false,
+        &flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
         Default::default(),
         &env,
         ScopeKind::Module,
@@ -267,7 +267,7 @@ fn print_order_test(
     let (inits, _) = name_def::find_defs(
         &hooks,
         true,
-        false,
+        &flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
         Default::default(),
         &env,
         ScopeKind::Module,

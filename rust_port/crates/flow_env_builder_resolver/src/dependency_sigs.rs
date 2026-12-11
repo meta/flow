@@ -23,8 +23,8 @@ pub trait Context {
     fn ts_augmentation_support(&self) -> TsAugmentationSupport {
         TsAugmentationSupport::Off
     }
-    fn check_jsdoc(&self) -> bool {
-        false
+    fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
+        flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
     }
     fn add_exhaustive_check(&mut self, loc: ALoc, cases: (Vec<ALoc>, bool));
     fn exhaustive_check(&self, loc: &ALoc) -> Option<(Vec<ALoc>, bool)>;
