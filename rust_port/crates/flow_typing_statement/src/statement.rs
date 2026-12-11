@@ -2706,32 +2706,24 @@ fn statement_<'a>(
         }
         StatementInner::Expression { inner, .. } => {
             let stmt_comments = inner.comments.as_ref().or(outer_comments);
-            let expr = if jsdoc_enabled(cx)
-                && let expression::ExpressionInner::Assignment {
-                    loc: assign_loc,
-                    inner: assign_inner,
-                } = inner.expression.deref()
-                && assign_inner.operator.is_none()
-                && let Some(jsdoc_annot) =
-                    flow_parser_utils::jsdoc_type::assignment(assign_inner, stmt_comments)
-            {
-                let (t, left, right) = simple_assignment(
-                    cx,
-                    assign_loc.dupe(),
-                    &assign_inner.left,
-                    &assign_inner.right,
-                    Some(&jsdoc_annot),
-                )?;
-                expression::Expression::new(expression::ExpressionInner::Assignment {
-                    loc: (assign_loc.dupe(), t),
-                    inner: (expression::Assignment {
-                        operator: assign_inner.operator,
-                        left,
-                        right,
-                        comments: assign_inner.comments.dupe(),
-                    })
-                    .into(),
-                })
+            let expr = if jsdoc_enabled(cx) && stmt_comments.is_some() {
+                let expr_loc = inner.expression.loc().dupe();
+                expression_cached(cx, expr_loc.dupe(), |cx| {
+                    let syntactic_flags = natural_inference::mk_syntactic_flags(
+                        None,
+                        None,
+                        None,
+                        Some(FrozenKind::NotFrozen),
+                        None,
+                    );
+                    expression_(
+                        cx,
+                        syntactic_flags,
+                        expr_loc,
+                        &inner.expression,
+                        stmt_comments,
+                    )
+                })?
             } else {
                 expression(None, None, None, cx, &inner.expression)?
             };
@@ -6786,19 +6778,13 @@ pub fn empty_array<'a>(cx: &mut Context<'a>, loc: ALoc) -> Result<(Reason, Type)
     Ok((reason, elemt))
 }
 
-/// can raise `Abnormal.Exn`
-/// annot should become an `Option<Type>` when we have the ability to
-/// inspect annotations and recurse into them
-fn expression_inner<'a>(
-    encl_ctx: Option<EnclosingContext>,
-    decl: Option<ast::VariableKind>,
-    as_const: Option<bool>,
-    frozen: FrozenKind,
-    has_hint: Option<LazyBool>,
+fn expression_cached<'a>(
     cx: &mut Context<'a>,
-    expr: &expression::Expression<ALoc, ALoc>,
+    loc: ALoc,
+    compute: impl FnOnce(
+        &mut Context<'a>,
+    ) -> Result<expression::Expression<ALoc, (ALoc, Type)>, CheckExprError>,
 ) -> Result<expression::Expression<ALoc, (ALoc, Type)>, CheckExprError> {
-    let loc = expr.loc().dupe();
     let threshold = cx
         .slow_to_check_logging()
         .slow_expressions_logging_threshold;
@@ -6814,14 +6800,7 @@ fn expression_inner<'a>(
             node
         }
         None => {
-            let syntactic_flags = natural_inference::mk_syntactic_flags(
-                encl_ctx,
-                decl,
-                as_const,
-                Some(frozen),
-                has_hint,
-            );
-            let res = expression_(cx, syntactic_flags, loc.dupe(), expr)?;
+            let res = compute(cx)?;
             if matches!(
                 cx.typing_mode(),
                 flow_typing_context::TypingMode::CheckingMode
@@ -6844,6 +6823,26 @@ fn expression_inner<'a>(
         }
     }
     Ok(res)
+}
+
+/// can raise `Abnormal.Exn`
+/// annot should become an `Option<Type>` when we have the ability to
+/// inspect annotations and recurse into them
+fn expression_inner<'a>(
+    encl_ctx: Option<EnclosingContext>,
+    decl: Option<ast::VariableKind>,
+    as_const: Option<bool>,
+    frozen: FrozenKind,
+    has_hint: Option<LazyBool>,
+    cx: &mut Context<'a>,
+    expr: &expression::Expression<ALoc, ALoc>,
+) -> Result<expression::Expression<ALoc, (ALoc, Type)>, CheckExprError> {
+    let loc = expr.loc().dupe();
+    expression_cached(cx, loc.dupe(), |cx| {
+        let syntactic_flags =
+            natural_inference::mk_syntactic_flags(encl_ctx, decl, as_const, Some(frozen), has_hint);
+        expression_(cx, syntactic_flags, loc, expr, None)
+    })
 }
 
 fn this_<'a>(
@@ -7002,6 +7001,7 @@ fn expression_<'a>(
     syntactic_flags: SyntacticFlags,
     loc: ALoc,
     e: &expression::Expression<ALoc, ALoc>,
+    outer_comments: Option<&ast::Syntax<ALoc, ()>>,
 ) -> Result<expression::Expression<ALoc, (ALoc, Type)>, CheckExprError> {
     let SyntacticFlags {
         encl_ctx,
@@ -8048,7 +8048,7 @@ fn expression_<'a>(
             ast
         }
         ExpressionInner::Assignment { inner, .. } => {
-            let (t, left, right) = assignment(cx, loc.dupe(), inner, None)?;
+            let (t, left, right) = assignment(cx, loc.dupe(), inner, outer_comments)?;
             expression::Expression::new(ExpressionInner::Assignment {
                 loc: (loc, t),
                 inner: (expression::Assignment {
