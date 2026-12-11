@@ -1635,6 +1635,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     | VirtualRootUseOp::GeneratorReturn(..)
                     | VirtualRootUseOp::OpaqueTypeBound(..)
                     | VirtualRootUseOp::TypeParamDefault(..)
+                    | VirtualRootUseOp::ForOf(..)
                     | VirtualRootUseOp::UnknownUse => false,
                 },
                 VirtualFrameUseOp::UnifyFlip if !should_replace => match root_of_op2 {
@@ -2881,9 +2882,9 @@ fn recursion_limit_use_op_placement(
             VirtualRootUseOp::OpaqueTypeBound(deref!((lower_loc, _))) => {
                 loc_only_if_current(lower_loc)
             }
-            VirtualRootUseOp::ArraySpread(loc) | VirtualRootUseOp::GeneratorReturn(loc) => {
-                loc_only_if_current(loc)
-            }
+            VirtualRootUseOp::ArraySpread(loc)
+            | VirtualRootUseOp::GeneratorReturn(loc)
+            | VirtualRootUseOp::ForOf(loc) => loc_only_if_current(loc),
             VirtualRootUseOp::TypeParamDefault(deref!((default_loc, _))) => {
                 loc_only_if_current(default_loc)
             }

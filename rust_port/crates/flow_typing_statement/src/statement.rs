@@ -4961,12 +4961,13 @@ pub fn for_of_elemt<'a>(
     } else {
         [mixed_t::why(reason.dupe()), empty_t::why(reason.dupe())]
     };
+    let use_op = type_::UseOp::op(type_::RootUseOp::ForOf(Box::new(rhs_loc.dupe())));
     let [elem_t, _, _] = type_operation_utils::type_assertions::assert_iterable(
         cx,
         reason.loc().dupe(),
         rhs_loc,
         await_,
-        &type_::unknown_use(),
+        &use_op,
         &right_t,
         [None, Some(return_t), Some(next_t)],
     )?;

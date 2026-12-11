@@ -1372,6 +1372,7 @@ where
                 TypeParamDefault(Box::new((f(default_loc), f(bound_loc))))
             }
             GeneratorReturn(deref!(loc)) => GeneratorReturn(Box::new(f(loc))),
+            ForOf(deref!(loc)) => ForOf(Box::new(f(loc))),
             SetProperty(
                 deref!(SetPropertyData {
                     lhs,

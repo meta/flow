@@ -1680,7 +1680,8 @@ where
                             }
 
                             VirtualRootUseOp::ArraySpread(deref!(anchor_loc))
-                            | VirtualRootUseOp::GeneratorReturn(deref!(anchor_loc)) => {
+                            | VirtualRootUseOp::GeneratorReturn(deref!(anchor_loc))
+                            | VirtualRootUseOp::ForOf(deref!(anchor_loc)) => {
                                 let root_loc = loc_of_aloc(anchor_loc);
                                 let final_loc = if root_loc.contains(&loc) {
                                     loc
