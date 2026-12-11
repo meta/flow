@@ -6873,6 +6873,7 @@ pub mod assert_export_is_type_t_kit {
     use std::ops::Deref;
 
     use dupe::Dupe;
+    use flow_aloc::ALoc;
     use flow_common::reason::Name;
     use flow_typing_context::Context;
     use flow_typing_errors::error_message::ErrorMessage;
@@ -6904,6 +6905,7 @@ pub mod assert_export_is_type_t_kit {
 
     pub fn on_concrete_type<'cx>(
         cx: &mut Context<'cx>,
+        loc: ALoc,
         name: Name,
         l: Type,
     ) -> Result<Type, FlowJsException> {
@@ -6915,7 +6917,7 @@ pub mod assert_export_is_type_t_kit {
             add_output_with_env(
                 cx,
                 env,
-                ErrorMessage::EExportValueAsType(Box::new((reason.loc().dupe(), name))),
+                ErrorMessage::EExportValueAsType(Box::new((loc, name))),
             )?;
             Ok(Type::new(TypeInner::AnyT(
                 reason,

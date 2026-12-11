@@ -1441,7 +1441,6 @@ fn merge_tyref<'cx, R>(
 pub fn merge_type_export<'cx>(
     cx: &mut Context<'cx>,
     file: &SigFile,
-    reason: Reason,
     type_export: &Pack::TypeExport<ALoc>,
 ) -> NamedSymbol {
     match type_export {
@@ -1452,8 +1451,12 @@ pub fn merge_type_export<'cx>(
                 let (def_loc, name, _t, t_for_extends, t_for_type) = entry;
                 let t = t_for_type.get_forced(cx).dupe();
                 let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
-                let type_ =
-                    annotation_inference::assert_export_is_type(cx, reason, name.as_str(), t);
+                let type_ = annotation_inference::assert_export_is_type(
+                    cx,
+                    reason::mk_reason(None, ref_loc.dupe()),
+                    name.as_str(),
+                    t,
+                );
                 NamedSymbol::new(
                     Some(def_loc.dupe()),
                     None,
@@ -1461,31 +1464,33 @@ pub fn merge_type_export<'cx>(
                     Some(t_for_extends.get_forced(cx).dupe()),
                 )
             }
-            _ => {
-                let reason = reason.dupe();
-                merge_ref(
-                    cx,
-                    file,
-                    |cx, t, _ref_loc, def_loc, name| {
-                        let type_ = annotation_inference::assert_export_is_type(
-                            cx,
-                            reason,
-                            name.as_str(),
-                            t,
-                        );
-                        NamedSymbol::new(Some(def_loc), None, type_, None)
-                    },
-                    ref_,
-                    false,
-                )
-            }
+            _ => merge_ref(
+                cx,
+                file,
+                |cx, t, ref_loc, def_loc, name| {
+                    let type_ = annotation_inference::assert_export_is_type(
+                        cx,
+                        reason::mk_reason(None, ref_loc),
+                        name.as_str(),
+                        t,
+                    );
+                    NamedSymbol::new(Some(def_loc), None, type_, None)
+                },
+                ref_,
+                false,
+            ),
         },
         Pack::TypeExport::ExportTypeBinding(index) => {
             let __rc = file.local_defs.get(*index).dupe();
             let entry = __rc.get_forced(cx);
             let (loc, name, t_general, _t_const) = entry;
             let t = t_general.get_forced(cx).dupe();
-            let type_ = annotation_inference::assert_export_is_type(cx, reason, name.as_str(), t);
+            let type_ = annotation_inference::assert_export_is_type(
+                cx,
+                reason::mk_reason(None, loc.dupe()),
+                name.as_str(),
+                t,
+            );
             NamedSymbol::new(Some(loc.dupe()), None, type_, None)
         }
         Pack::TypeExport::ExportTypeFrom(index) => {
@@ -6873,11 +6878,10 @@ pub fn merge_builtins(
                     let type_export = |export: &Pack::TypeExport<Index<Loc>>| -> LazyExport {
                         let export = export.clone();
                         let aloc_fn = aloc_fn.dupe();
-                        let reason = reason2.dupe();
                         Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                             let export = export.map(&*aloc_fn);
                             let file = cx.sig_file(file_id);
-                            merge_type_export(cx, &file, reason, &export)
+                            merge_type_export(cx, &file, &export)
                         }))
                     };
                     let cjs_exports_fn = |export: Pack::Packed<Index<Loc>>| -> LazyCjsExport {

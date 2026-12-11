@@ -1982,12 +1982,13 @@ fn export_specifiers<'a>(
                     cx,
                     None,
                     local_name,
-                    loc,
+                    loc.dupe(),
                 )?;
                 (
                     None,
                     type_operation_utils::type_assertions::assert_export_is_type(
                         cx,
+                        loc,
                         &Name::new(local_name.dupe()),
                         &t,
                     )?,
@@ -2007,12 +2008,13 @@ fn export_specifiers<'a>(
                             cx,
                             None,
                             local_name,
-                            loc,
+                            loc.dupe(),
                         )?;
                         (
                             None,
                             type_operation_utils::type_assertions::assert_export_is_type(
                                 cx,
+                                loc,
                                 &Name::new(local_name.dupe()),
                                 &t,
                             )?,
@@ -2031,12 +2033,13 @@ fn export_specifiers<'a>(
                             cx,
                             None,
                             local_name,
-                            loc,
+                            loc.dupe(),
                         )?;
                         (
                             None,
                             type_operation_utils::type_assertions::assert_export_is_type(
                                 cx,
+                                loc,
                                 &Name::new(local_name.dupe()),
                                 &t,
                             )?,
@@ -2052,12 +2055,13 @@ fn export_specifiers<'a>(
                             cx,
                             None,
                             local_name,
-                            loc,
+                            loc.dupe(),
                         )?;
                         (
                             None,
                             type_operation_utils::type_assertions::assert_export_is_type(
                                 cx,
+                                loc,
                                 &Name::new(local_name.dupe()),
                                 &t,
                             )?,

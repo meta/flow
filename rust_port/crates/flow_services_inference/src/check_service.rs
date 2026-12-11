@@ -451,16 +451,10 @@ pub fn mk_check_file(
                     let type_export =
                         |te: &Pack::TypeExport<Index<Loc>>| -> type_sig_merge::LazyExport {
                             let te = te.clone();
-                            let reason = reason.dupe();
                             let aloc = aloc_for_exports.dupe();
                             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                                 let te = te.map(&|i| (*aloc)(i));
-                                type_sig_merge::merge_type_export(
-                                    cx,
-                                    &cx.sig_file(file_id),
-                                    reason,
-                                    &te,
-                                )
+                                type_sig_merge::merge_type_export(cx, &cx.sig_file(file_id), &te)
                             }))
                         };
                     let cjs_exports_fn =

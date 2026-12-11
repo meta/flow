@@ -2260,6 +2260,7 @@ pub mod type_assertions {
 
     pub fn assert_export_is_type<'cx>(
         cx: &mut Context<'cx>,
+        loc: ALoc,
         name: &Name,
         t: &Type,
     ) -> Result<Type, JobError> {
@@ -2273,7 +2274,7 @@ pub mod type_assertions {
             ),
         )?;
         flow_js_utils::flow_js_result_to_job_error(
-            flow_js_utils::assert_export_is_type_t_kit::on_concrete_type(cx, name.dupe(), t),
+            flow_js_utils::assert_export_is_type_t_kit::on_concrete_type(cx, loc, name.dupe(), t),
         )
     }
 

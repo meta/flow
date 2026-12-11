@@ -1524,10 +1524,15 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
         // ****************
         //  Module exports
         // ****************
-        (_, OpInner::AnnotAssertExportIsTypeT { name, .. }) => {
+        (_, OpInner::AnnotAssertExportIsTypeT { reason, name }) => {
             // Annotation inference is never speculative
-            flow_js_utils::assert_export_is_type_t_kit::on_concrete_type(cx, name.dupe(), t)
-                .unwrap()
+            flow_js_utils::assert_export_is_type_t_kit::on_concrete_type(
+                cx,
+                reason.loc().dupe(),
+                name.dupe(),
+                t,
+            )
+            .unwrap()
         }
         (_, OpInner::AnnotConcretizeForCJSExtractNamedExportsAndTypeExports(_)) => t,
         // *******************
