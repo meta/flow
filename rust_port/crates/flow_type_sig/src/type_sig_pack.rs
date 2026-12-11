@@ -972,22 +972,41 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             let def = def.as_already_forced();
             pack_def(cx, def)
         }
-        parse::LocalBinding::VarBinding { id_loc, name, def } => {
+        parse::LocalBinding::VarBinding {
+            id_loc,
+            name,
+            def,
+            namespace_types,
+            namespace_merged: _,
+        }
+        | parse::LocalBinding::LetConstBinding {
+            id_loc,
+            name,
+            def,
+            namespace_types,
+            ..
+        } => {
             let id_loc = pack_loc(id_loc);
             let def = {
                 let parsed = def.as_already_forced();
                 pack_parsed(cx, parsed)
             };
+            let namespace_types = namespace_types
+                .iter()
+                .map(|(k, (id_loc, t))| {
+                    let id_loc = pack_loc(id_loc);
+                    let t = pack_parsed(cx, t);
+                    (k.dupe(), (id_loc, t))
+                })
+                .collect();
             Def::Variable(Box::new(DefVariable {
                 id_loc,
                 name: name.dupe(),
                 def,
+                namespace_types,
             }))
         }
-        parse::LocalBinding::LetConstBinding {
-            id_loc, name, def, ..
-        }
-        | parse::LocalBinding::ImportAliasBinding { id_loc, name, def } => {
+        parse::LocalBinding::ImportAliasBinding { id_loc, name, def } => {
             let id_loc = pack_loc(id_loc);
             let def = {
                 let parsed = def.as_already_forced();
@@ -997,6 +1016,7 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
                 id_loc,
                 name: name.dupe(),
                 def,
+                namespace_types: BTreeMap::new(),
             }))
         }
         parse::LocalBinding::ParamBinding {
@@ -1022,13 +1042,28 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
                 strictness_kind: *strictness_kind,
             }))
         }
-        parse::LocalBinding::ConstRefBinding { id_loc, name, ref_ } => {
+        parse::LocalBinding::ConstRefBinding {
+            id_loc,
+            name,
+            ref_,
+            namespace_types,
+            namespace_merged: _,
+        } => {
             let id_loc = pack_loc(id_loc);
             let def = Packed::Ref(pack_ref(false, ref_));
+            let namespace_types = namespace_types
+                .iter()
+                .map(|(k, (id_loc, t))| {
+                    let id_loc = pack_loc(id_loc);
+                    let t = pack_parsed(cx, t);
+                    (k.dupe(), (id_loc, t))
+                })
+                .collect();
             Def::Variable(Box::new(DefVariable {
                 id_loc,
                 name: name.dupe(),
                 def,
+                namespace_types,
             }))
         }
         parse::LocalBinding::ConstFunBinding {
@@ -1039,6 +1074,8 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             generator,
             def,
             statics,
+            namespace_types,
+            namespace_merged: _,
         } => {
             let id_loc = pack_loc(id_loc);
             let loc = pack_loc(loc);
@@ -1047,6 +1084,14 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
                 pack_fun(cx, parsed)
             };
             let statics = statics
+                .iter()
+                .map(|(k, (id_loc, t))| {
+                    let id_loc = pack_loc(id_loc);
+                    let t = pack_parsed(cx, t);
+                    (k.dupe(), (id_loc, t))
+                })
+                .collect();
+            let namespace_types = namespace_types
                 .iter()
                 .map(|(k, (id_loc, t))| {
                     let id_loc = pack_loc(id_loc);
@@ -1065,6 +1110,7 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
                 id_loc,
                 name: name.dupe(),
                 def,
+                namespace_types,
             }))
         }
         parse::LocalBinding::ClassBinding {

@@ -5346,17 +5346,24 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         // a `declare namespace X { ... }` that appears BEFORE its sibling
         // `declare class X { ... }` would be visited normally and its members
         // would never reach the class's namespace_types
-        fn name_of_decl(stmt: &StatementInner<ALoc, ALoc>) -> Option<FlowSmolStr> {
+        fn name_of_decl(
+            stmt: &StatementInner<ALoc, ALoc>,
+            env_entries: &EnvMap<ALoc, crate::env_api::EnvEntry<ALoc>>,
+        ) -> Option<FlowSmolStr> {
+            let assignable = |id: &ast::Identifier<ALoc, ALoc>| {
+                has_assigning_write(EnvKey::ordinary(id.loc.dupe()), env_entries)
+                    .then(|| id.name.dupe())
+            };
             match stmt {
                 StatementInner::ClassDeclaration { inner, .. } => {
-                    inner.id.as_ref().map(|id| id.name.dupe())
+                    inner.id.as_ref().and_then(assignable)
                 }
                 StatementInner::FunctionDeclaration { inner, .. } => {
-                    inner.id.as_ref().map(|id| id.name.dupe())
+                    inner.id.as_ref().and_then(assignable)
                 }
-                StatementInner::DeclareClass { inner, .. } => Some(inner.id.name.dupe()),
+                StatementInner::DeclareClass { inner, .. } => assignable(&inner.id),
                 StatementInner::DeclareFunction { inner, .. } => {
-                    inner.id.as_ref().map(|id| id.name.dupe())
+                    inner.id.as_ref().and_then(assignable)
                 }
                 StatementInner::ExportNamedDeclaration { inner, .. }
                     if matches!(inner.export_kind, ast::statement::ExportKind::ExportValue) =>
@@ -5364,14 +5371,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                     inner
                         .declaration
                         .as_ref()
-                        .and_then(|d| name_of_decl(d.deref()))
+                        .and_then(|d| name_of_decl(d.deref(), env_entries))
                 }
                 StatementInner::ExportDefaultDeclaration { inner, .. } => {
                     if let ast::statement::export_default_declaration::Declaration::Declaration(
                         decl,
                     ) = &inner.declaration
                     {
-                        name_of_decl(decl.deref())
+                        name_of_decl(decl.deref(), env_entries)
                     } else {
                         None
                     }
@@ -5383,13 +5390,13 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         Some(ast::statement::declare_export_declaration::Declaration::Class {
                             declaration,
                             ..
-                        }) => Some(declaration.id.name.dupe()),
+                        }) => assignable(&declaration.id),
                         Some(
                             ast::statement::declare_export_declaration::Declaration::Function {
                                 declaration,
                                 ..
                             },
-                        ) => declaration.id.as_ref().map(|id| id.name.dupe()),
+                        ) => declaration.id.as_ref().and_then(assignable),
                         _ => None,
                     }
                 }
@@ -5398,8 +5405,151 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         }
         let function_or_class_names: BTreeSet<FlowSmolStr> = stmts
             .iter()
-            .filter_map(|stmt| name_of_decl(stmt.deref()))
+            .filter_map(|stmt| name_of_decl(stmt.deref(), &self.env_info.env_entries))
             .collect();
+
+        let mut var_binding_locs: BTreeMap<FlowSmolStr, ALoc> = BTreeMap::new();
+        fn push_assignable_pattern_bindings(
+            pat: &Pattern<ALoc, ALoc>,
+            env_entries: &EnvMap<ALoc, crate::env_api::EnvEntry<ALoc>>,
+            out: &mut BTreeMap<FlowSmolStr, ALoc>,
+        ) {
+            flow_parser::ast_utils::fold_bindings_of_pattern((), pat, &mut |(), id| {
+                if has_assigning_write(EnvKey::ordinary(id.loc.dupe()), env_entries) {
+                    out.entry(id.name.dupe()).or_insert_with(|| id.loc.dupe());
+                }
+            });
+        }
+        fn collect_var_bindings(
+            stmt: &StatementInner<ALoc, ALoc>,
+            env_entries: &EnvMap<ALoc, crate::env_api::EnvEntry<ALoc>>,
+            hoisted_only: bool,
+            out: &mut BTreeMap<FlowSmolStr, ALoc>,
+        ) {
+            match stmt {
+                StatementInner::DeclareVariable { inner, .. } if !hoisted_only => {
+                    for declarator in inner.declarations.iter() {
+                        push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                    }
+                }
+                StatementInner::VariableDeclaration { inner, .. }
+                    if !hoisted_only || inner.kind == ast::VariableKind::Var =>
+                {
+                    for declarator in inner.declarations.iter() {
+                        push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                    }
+                }
+                StatementInner::ExportNamedDeclaration { inner, .. }
+                    if !hoisted_only
+                        && matches!(inner.export_kind, ast::statement::ExportKind::ExportValue) =>
+                {
+                    if let Some(decl) = &inner.declaration {
+                        collect_var_bindings(decl.deref(), env_entries, false, out);
+                    }
+                }
+                StatementInner::DeclareExportDeclaration { inner, .. }
+                    if !hoisted_only && inner.default.is_none() =>
+                {
+                    if let Some(
+                        ast::statement::declare_export_declaration::Declaration::Variable {
+                            declaration,
+                            ..
+                        },
+                    ) = &inner.declaration
+                    {
+                        for declarator in declaration.declarations.iter() {
+                            push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                        }
+                    }
+                }
+                // `var` hoists across block and control-flow statements to this scope.
+                StatementInner::Block { inner, .. } => {
+                    for s in inner.body.iter() {
+                        collect_var_bindings(s.deref(), env_entries, true, out);
+                    }
+                }
+                StatementInner::If { inner, .. } => {
+                    collect_var_bindings(inner.consequent.deref(), env_entries, true, out);
+                    if let Some(alt) = &inner.alternate {
+                        collect_var_bindings(alt.body.deref(), env_entries, true, out);
+                    }
+                }
+                StatementInner::Labeled { inner, .. } => {
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::With { inner, .. } => {
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::Switch { inner, .. } => {
+                    for case in inner.cases.iter() {
+                        for s in case.consequent.iter() {
+                            collect_var_bindings(s.deref(), env_entries, true, out);
+                        }
+                    }
+                }
+                StatementInner::Try { inner, .. } => {
+                    for s in inner.block.1.body.iter() {
+                        collect_var_bindings(s.deref(), env_entries, true, out);
+                    }
+                    if let Some(handler) = &inner.handler {
+                        for s in handler.body.1.body.iter() {
+                            collect_var_bindings(s.deref(), env_entries, true, out);
+                        }
+                    }
+                    if let Some(finalizer) = &inner.finalizer {
+                        for s in finalizer.1.body.iter() {
+                            collect_var_bindings(s.deref(), env_entries, true, out);
+                        }
+                    }
+                }
+                StatementInner::While { inner, .. } => {
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::DoWhile { inner, .. } => {
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::For { inner, .. } => {
+                    if let Some(ast::statement::for_::Init::InitDeclaration((_, decl))) =
+                        &inner.init
+                        && decl.kind == ast::VariableKind::Var
+                    {
+                        for declarator in decl.declarations.iter() {
+                            push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                        }
+                    }
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::ForIn { inner, .. } => {
+                    if let ast::statement::for_in::Left::LeftDeclaration((_, decl)) = &inner.left
+                        && decl.kind == ast::VariableKind::Var
+                    {
+                        for declarator in decl.declarations.iter() {
+                            push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                        }
+                    }
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                StatementInner::ForOf { inner, .. } => {
+                    if let ast::statement::for_of::Left::LeftDeclaration((_, decl)) = &inner.left
+                        && decl.kind == ast::VariableKind::Var
+                    {
+                        for declarator in decl.declarations.iter() {
+                            push_assignable_pattern_bindings(&declarator.id, env_entries, out);
+                        }
+                    }
+                    collect_var_bindings(inner.body.deref(), env_entries, true, out);
+                }
+                _ => {}
+            }
+        }
+        for stmt in stmts.iter() {
+            collect_var_bindings(
+                stmt.deref(),
+                &self.env_info.env_entries,
+                false,
+                &mut var_binding_locs,
+            );
+        }
 
         // In a declaration, `export function f(): T;`, `export class C {}` and
         // `export namespace N {}` merge like `declare function`, `declare class` and
@@ -5408,6 +5558,8 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
             stmt: &StatementInner<ALoc, ALoc>,
             namespace_names: &BTreeSet<FlowSmolStr>,
             function_or_class_names: &BTreeSet<FlowSmolStr>,
+            var_binding_locs: &BTreeMap<FlowSmolStr, ALoc>,
+            env_entries: &EnvMap<ALoc, crate::env_api::EnvEntry<ALoc>>,
         ) -> Option<Statement<ALoc, ALoc>> {
             use ast::statement::declare_export_declaration::Declaration;
             let StatementInner::DeclareExportDeclaration { inner, .. } = stmt else {
@@ -5440,7 +5592,14 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                     if matches!(
                         &declaration.id,
                         ast::statement::declare_namespace::Id::Local(id)
-                            if function_or_class_names.contains(&id.name)
+                            if !has_assigning_write(
+                                EnvKey::ordinary(id.loc.dupe()),
+                                env_entries,
+                            ) && (function_or_class_names.contains(&id.name)
+                                || (var_binding_locs.contains_key(&id.name)
+                                    && declaration.body.1.body.iter().all(
+                                        flow_parser::ast_utils::is_type_only_declaration_statement,
+                                    )))
                     ) =>
                 {
                     Some(Statement::new(StatementInner::DeclareNamespace {
@@ -5504,6 +5663,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         }
 
         let mut state: BTreeMap<FlowSmolStr, FunctionState> = BTreeMap::new();
+        let mut var_namespace_types: BTreeMap<FlowSmolStr, NamespaceTypesMap> = BTreeMap::new();
 
         // Helper to check if a statement matches the f.a = <e> pattern
         fn extract_func_static_assign<'a>(
@@ -5559,7 +5719,13 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         }
 
         for stmt in stmts.iter() {
-            let merged = merged_declare_export(stmt, &namespace_names, &function_or_class_names);
+            let merged = merged_declare_export(
+                stmt,
+                &namespace_names,
+                &function_or_class_names,
+                &var_binding_locs,
+                &self.env_info.env_entries,
+            );
             let stmt = merged.as_ref().unwrap_or(stmt);
             // f.a = <e>;
             if let Some((assign_loc, member_loc, left, obj_id, prop_id, init)) =
@@ -6026,40 +6192,56 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         //   unresolved, crashing with `MissingEnvWrite`.
                         let is_type_only_ns =
                             flow_parser::ast_utils::is_type_only_declaration_statement(stmt);
-                        let has_sibling = function_or_class_names.contains(&id.name);
+                        let has_fn_or_class_sibling = function_or_class_names.contains(&id.name);
+                        let has_var_sibling = var_binding_locs.contains_key(&id.name);
                         let function_first = state
                             .get(&id.name)
                             .and_then(|function_state| function_state.merge_candidate_loc.as_ref())
                             .is_some_and(|function_loc| function_loc < &id.loc);
-                        let has_namespace_value_write = has_assigning_write(
+                        let has_namespace_write = has_assigning_write(
                             EnvKey::ordinary(id.loc.dupe()),
                             &self.env_info.env_entries,
                         );
-                        let should_merge = has_sibling
-                            && (is_type_only_ns || (function_first && !has_namespace_value_write));
+                        // Only fold a namespace into a sibling declaration when the resolver
+                        // skipped emitting an `AssigningWrite` at `id.loc`; otherwise we must
+                        // still emit a `Def::DeclaredNamespace` at `id.loc` to avoid
+                        // `MissingEnvWrite`.
+                        let should_merge = !has_namespace_write
+                            && if has_fn_or_class_sibling {
+                                is_type_only_ns || function_first
+                            } else {
+                                has_var_sibling && is_type_only_ns
+                            };
                         if should_merge {
                             let (namespace_values, namespace_types) =
                                 collect_declared_namespace_members(
                                     &inner.body.1.body,
                                     self.env_info,
                                 );
-                            // Initialize a fresh function_state if the namespace appears
-                            // before its sibling function/class — the sibling's arm will
-                            // add its deferred_visit (and set merge_candidate_loc) later.
-                            let function_state = state
-                                .entry(id.name.dupe())
-                                .or_insert_with(FunctionState::new);
-                            for (member_name, env_key) in namespace_values {
-                                function_state
-                                    .statics
-                                    .entry(member_name)
-                                    .or_insert(Some(env_key));
-                            }
-                            for (member_name, env_key) in namespace_types {
-                                function_state
-                                    .namespace_types
-                                    .entry(member_name)
-                                    .or_insert(env_key);
+                            if has_fn_or_class_sibling {
+                                // Initialize a fresh function_state if the namespace appears
+                                // before its sibling function/class — the sibling's arm will
+                                // add its deferred_visit (and set merge_candidate_loc) later.
+                                let function_state = state
+                                    .entry(id.name.dupe())
+                                    .or_insert_with(FunctionState::new);
+                                for (member_name, env_key) in namespace_values {
+                                    function_state
+                                        .statics
+                                        .entry(member_name)
+                                        .or_insert(Some(env_key));
+                                }
+                                for (member_name, env_key) in namespace_types {
+                                    function_state
+                                        .namespace_types
+                                        .entry(member_name)
+                                        .or_insert(env_key);
+                                }
+                            } else {
+                                let entry = var_namespace_types.entry(id.name.dupe()).or_default();
+                                for (member_name, env_key) in namespace_types {
+                                    entry.entry(member_name).or_insert(env_key);
+                                }
                             }
                             self.visit_merged_declare_namespace_body(inner)?;
                             continue;
@@ -6335,6 +6517,28 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
                         &statics,
                         &namespace_types,
                     )?;
+                }
+            }
+        }
+
+        for (name, namespace_types) in var_namespace_types {
+            if namespace_types.is_empty() {
+                continue;
+            }
+            if let Some(var_loc) = var_binding_locs.get(&name) {
+                let key = EnvKey::ordinary(var_loc.dupe());
+                if let Some(entry) = self.env_map.get_mut(&key)
+                    && let Def::Binding(binding) = &mut entry.0
+                {
+                    let inner = std::mem::replace(
+                        binding.as_mut(),
+                        Binding::Root(Root::DeclareVariableMissingAnnotationAndInit),
+                    );
+                    **binding = Binding::WithNamespaceTypes {
+                        name,
+                        binding: Box::new(inner),
+                        namespace_types,
+                    };
                 }
             }
         }

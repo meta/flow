@@ -412,12 +412,18 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a type-only `declare namespace` of the same name merges into the variable.
+        namespace_merged: bool,
     },
     LetConstBinding {
         is_const: bool,
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a type-only `declare namespace` of the same name merges into the variable.
+        namespace_merged: bool,
     },
     ParamBinding {
         id_loc: LocNode<'arena>,
@@ -436,6 +442,9 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         ref_: Ref<'arena, 'ast>,
+        namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a type-only `declare namespace` of the same name merges into the variable.
+        namespace_merged: bool,
     },
     /// `import X = A.B.C`, which aliases every meaning of the entity `A.B.C`: like an import, it
     /// names a type as well as a value.
@@ -452,6 +461,9 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         generator: bool,
         def: Lazy<'arena, 'ast, FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>>,
         statics: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
+        /// Whether a type-only `declare namespace` of the same name merges into the variable.
+        namespace_merged: bool,
     },
     ClassBinding {
         id_loc: LocNode<'arena>,
@@ -2329,12 +2341,20 @@ pub(crate) mod scope {
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
     ) -> LocalBinding<'arena, 'ast> {
         match kind {
-            ast::VariableKind::Var => LocalBinding::VarBinding { id_loc, name, def },
+            ast::VariableKind::Var => LocalBinding::VarBinding {
+                id_loc,
+                name,
+                def,
+                namespace_types: BTreeMap::new(),
+                namespace_merged: false,
+            },
             ast::VariableKind::Let | ast::VariableKind::Const => LocalBinding::LetConstBinding {
                 is_const: kind == ast::VariableKind::Const,
                 id_loc,
                 name,
                 def,
+                namespace_types: BTreeMap::new(),
+                namespace_merged: false,
             },
         }
     }
@@ -2720,8 +2740,8 @@ pub(crate) mod scope {
     }
 
     /// Whether a binding of the value namespace names a type as well under TypeScript's rules:
-    /// an import or an import alias, a class, an enum, a record, a namespace, or a function
-    /// merged with one.
+    /// an import or an import alias, a class, an enum, a record, a namespace, or a function or
+    /// variable merged with one.
     fn binds_type_in_ts(binding: &BindingNode) -> bool {
         let BindingNode::LocalBinding(node) = binding else {
             return true;
@@ -2732,6 +2752,18 @@ pub(crate) mod scope {
             }
             | LocalBinding::DeclareFunBinding {
                 namespace_merged, ..
+            }
+            | LocalBinding::VarBinding {
+                namespace_merged, ..
+            }
+            | LocalBinding::LetConstBinding {
+                namespace_merged, ..
+            }
+            | LocalBinding::ConstRefBinding {
+                namespace_merged, ..
+            }
+            | LocalBinding::ConstFunBinding {
+                namespace_merged, ..
             } => *namespace_merged,
             LocalBinding::TypeBinding { .. }
             | LocalBinding::ImportAliasBinding { .. }
@@ -2740,12 +2772,7 @@ pub(crate) mod scope {
             | LocalBinding::RecordBinding { .. }
             | LocalBinding::EnumBinding { .. }
             | LocalBinding::NamespaceBinding { .. } => true,
-            LocalBinding::VarBinding { .. }
-            | LocalBinding::LetConstBinding { .. }
-            | LocalBinding::ParamBinding { .. }
-            | LocalBinding::ConstRefBinding { .. }
-            | LocalBinding::ConstFunBinding { .. }
-            | LocalBinding::ComponentBinding { .. } => false,
+            LocalBinding::ParamBinding { .. } | LocalBinding::ComponentBinding { .. } => false,
         }
     }
 
@@ -2792,6 +2819,25 @@ pub(crate) mod scope {
                         .map(BindingNode::LocalBinding)
                         .filter(|binding| !is_ts || binds_type_in_ts(binding))
                 }),
+            LocalBinding::VarBinding {
+                namespace_types: types,
+                ..
+            }
+            | LocalBinding::LetConstBinding {
+                namespace_types: types,
+                ..
+            }
+            | LocalBinding::ConstRefBinding {
+                namespace_types: types,
+                ..
+            }
+            | LocalBinding::ConstFunBinding {
+                namespace_types: types,
+                ..
+            } => types
+                .get(name)
+                .and_then(|entry| local_binding_node_of_namespace_entry(scopes, true, name, entry))
+                .map(BindingNode::LocalBinding),
             _ => None,
         }
     }
@@ -3203,7 +3249,7 @@ pub(crate) mod scope {
         id: ScopeId,
         mut def: LocalBinding<'arena, 'ast>,
     ) -> LocalDefNode<'arena, 'ast> {
-        let (name, namespace_types) = match &mut def {
+        let (name, namespace_types, namespace_merged, remove_from_types) = match &mut def {
             LocalBinding::ClassBinding {
                 name,
                 namespace_types,
@@ -3213,20 +3259,48 @@ pub(crate) mod scope {
                 name,
                 namespace_types,
                 ..
-            }
-            | LocalBinding::FunBinding {
+            } => (name.dupe(), namespace_types, None, false),
+            LocalBinding::FunBinding {
                 name,
                 namespace_types,
+                namespace_merged,
                 ..
             }
             | LocalBinding::DeclareFunBinding {
                 name,
                 namespace_types,
+                namespace_merged,
                 ..
-            } => (name, namespace_types),
+            } => (name.dupe(), namespace_types, Some(namespace_merged), false),
+            LocalBinding::VarBinding {
+                name,
+                namespace_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::LetConstBinding {
+                name,
+                namespace_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::ConstRefBinding {
+                name,
+                namespace_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::ConstFunBinding {
+                name,
+                namespace_types,
+                namespace_merged,
+                ..
+            } => (name.dupe(), namespace_types, Some(namespace_merged), true),
             _ => return tbls.push_local_def(def),
         };
-        if let Some(BindingNode::LocalBinding(node)) = lookup_type_in_scope(scopes, id, name, false)
+        let target_scope = binding_scope(scopes, id);
+        if let Some(BindingNode::LocalBinding(node)) =
+            lookup_local_type(scopes, target_scope, &name)
         {
             let types = match node.0.data_mut().deref_mut() {
                 LocalBinding::NamespaceBinding { values, types, .. } if values.is_empty() => {
@@ -3236,7 +3310,24 @@ pub(crate) mod scope {
             };
             if let Some(types) = types {
                 namespace_types.extend(types);
+                if let Some(merged) = namespace_merged {
+                    *merged = true;
+                }
                 *node.0.data_mut() = def;
+                if remove_from_types {
+                    match scopes.get_mut(target_scope) {
+                        Scope::Global { types, .. }
+                        | Scope::GlobalAugmentation { types, .. }
+                        | Scope::ModuleAugmentation { types, .. }
+                        | Scope::DeclareModule { types, .. }
+                        | Scope::DeclareNamespace { types, .. }
+                        | Scope::Module { types, .. }
+                        | Scope::Lexical { types, .. } => {
+                            types.remove(&name);
+                        }
+                        Scope::DeclareGlobal { .. } | Scope::ConditionalTypeExtends(_) => {}
+                    }
+                }
                 return node;
             }
         }
@@ -3264,7 +3355,7 @@ pub(crate) mod scope {
             |scopes, tbls, existing_binding| match existing_binding {
                 Some(b) => (b, false),
                 None => {
-                    let node = push_value_def_with_namespace(scopes, tbls, id, def);
+                    let node = push_value_def_with_namespace(scopes, tbls, host, def);
                     k(scopes, &name, node.dupe());
                     (BindingNode::LocalBinding(node), true)
                 }
@@ -5434,6 +5525,8 @@ pub(crate) mod scope {
                 id_loc,
                 name: name.clone(),
                 def,
+                namespace_types: BTreeMap::new(),
+                namespace_merged: false,
             },
             k,
         );
@@ -5488,6 +5581,8 @@ pub(crate) mod scope {
                 id_loc,
                 name: name.clone(),
                 ref_,
+                namespace_types: BTreeMap::new(),
+                namespace_merged: false,
             },
             k,
         );
@@ -5521,6 +5616,8 @@ pub(crate) mod scope {
                 generator,
                 def,
                 statics,
+                namespace_types: BTreeMap::new(),
+                namespace_merged: false,
             },
             k,
         );
@@ -5642,6 +5739,8 @@ pub(crate) mod scope {
                                 scope,
                                 resolved: _,
                             },
+                        namespace_types: _,
+                        namespace_merged: _,
                     } => {
                         let new_node = get_local_binding_node(scopes, *scope, ref_name)?;
                         drop(binding);
@@ -6902,16 +7001,39 @@ pub(crate) mod scope {
                         strictness_kind,
                     };
                     Some(entry.clone())
-                } else if merge_interface_into_declare_class_binding(
-                    name,
-                    &new_node,
-                    &existing_node,
-                    existing_entry,
-                    entry,
-                ) {
-                    Some(entry.clone())
                 } else {
-                    None
+                    let existing_type_only_ns = {
+                        let existing_data = existing_node.0.data();
+                        match &*existing_data {
+                            LocalBinding::NamespaceBinding { values, types, .. }
+                                if values.is_empty() =>
+                            {
+                                Some(types.clone())
+                            }
+                            _ => None,
+                        }
+                    };
+                    if let Some(existing_types) = existing_type_only_ns
+                        && merge_namespace_into_local_binding_node(
+                            scopes,
+                            tbls,
+                            &new_node,
+                            BTreeMap::new(),
+                            existing_types,
+                        )
+                    {
+                        Some(entry.clone())
+                    } else if merge_interface_into_declare_class_binding(
+                        name,
+                        &new_node,
+                        &existing_node,
+                        existing_entry,
+                        entry,
+                    ) {
+                        Some(entry.clone())
+                    } else {
+                        None
+                    }
                 }
             }
             _ => None,
@@ -7067,6 +7189,38 @@ pub(crate) mod scope {
                     existing_values,
                     existing_types,
                     ns_values,
+                    ns_types,
+                );
+                true
+            }
+            LocalBinding::VarBinding {
+                namespace_types: existing_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::LetConstBinding {
+                namespace_types: existing_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::ConstRefBinding {
+                namespace_types: existing_types,
+                namespace_merged,
+                ..
+            }
+            | LocalBinding::ConstFunBinding {
+                namespace_types: existing_types,
+                namespace_merged,
+                ..
+            } if ns_values.is_empty() => {
+                *namespace_merged = true;
+                let mut empty_values = BTreeMap::new();
+                merge_namespace_entries(
+                    scopes,
+                    tbls,
+                    &mut empty_values,
+                    existing_types,
+                    BTreeMap::new(),
                     ns_types,
                 );
                 true

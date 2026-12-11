@@ -1349,7 +1349,9 @@ fn resolve_annotated_component<'cx>(
 fn binding_has_annot(binding: &Binding) -> bool {
     match binding {
         Binding::Root(Root::Annotation(_)) => true,
-        Binding::Hooklike(b) | Binding::Select { parent: (_, b), .. } => binding_has_annot(b),
+        Binding::Hooklike(b)
+        | Binding::WithNamespaceTypes { binding: b, .. }
+        | Binding::Select { parent: (_, b), .. } => binding_has_annot(b),
         _ => false,
     }
 }
@@ -2108,6 +2110,20 @@ fn resolve_binding<'cx>(
         Binding::Hooklike(binding) => {
             let t = resolve_binding(cx, def_scope_kind, reason, loc, binding)?;
             Ok(make_hooklike(cx, t))
+        }
+        Binding::WithNamespaceTypes {
+            name,
+            binding,
+            namespace_types,
+        } => {
+            let values_type = resolve_binding(cx, def_scope_kind, reason, loc.dupe(), binding)?;
+            Ok(wrap_with_namespace_types(
+                cx,
+                name,
+                loc,
+                values_type,
+                namespace_types,
+            ))
         }
         Binding::Select {
             selector,
@@ -3394,7 +3410,7 @@ fn entries_of_def(
                     acc.insert(entry.dupe());
                 }
             }
-            Binding::Hooklike(bind) => {
+            Binding::Hooklike(bind) | Binding::WithNamespaceTypes { binding: bind, .. } => {
                 add_from_bindings(acc, bind);
             }
             Binding::Root(_) => {}

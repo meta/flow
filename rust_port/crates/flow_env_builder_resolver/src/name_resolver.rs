@@ -3607,33 +3607,66 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 None => (loc.dupe(), *kind),
             };
             // When the only type-side declaration is a type-only `declare
-            // namespace` that gets merged into a sibling function declaration
-            // (TS-style `declare function F(...); declare namespace F { type T = ... }`,
-            // or the same in reverse order), no separate def is emitted at the
-            // namespace id. Resolution instead happens at the function id via
-            // `wrap_function_with_namespace_types`. Redirect the type-side
-            // canonical loc to the function id so reads of `F` in type position
-            // find the resolved merged type. The lookup walks the full entries
-            // list rather than only checking `full`'s canonical kind so that
-            // namespace-before-function order is handled too. A value-bodied
-            // `declare namespace` binds as `DeclaredNamespace` (see hoister.rs), which
-            // populates only the value namespace, and never enters this type-side map.
-            let (canonical_loc, canonical_kind) = match (canonical_kind, full.get(key)) {
+            // namespace` that gets merged into a sibling function or variable
+            // declaration (TS-style `declare function F(...); declare namespace F { type T = ... }`
+            // or `declare var X: X.T; declare namespace X { interface T {} }`,
+            // in either order), no separate def is emitted at the namespace id.
+            // Resolution instead happens at the sibling id via
+            // `wrap_with_namespace_types`. Redirect the type-side canonical loc
+            // to the sibling id so reads of `F`/`X` in type position find the
+            // resolved merged type. A variable only participates when its
+            // declaration itself provides a write entry (declared variables,
+            // annotated variables, or initialized variables); an unannotated,
+            // uninitialized `var`/`let` has no write entry at its declaration
+            // loc. A value-bodied `declare namespace` binds as
+            // `DeclaredNamespace` (see hoister.rs), which populates only the
+            // value namespace, and never enters this type-side map.
+            let var_has_own_write = |var_loc: &ALoc, var_kind: BindingsKind| -> bool {
+                match var_kind {
+                    BindingsKind::DeclaredVar
+                    | BindingsKind::DeclaredLet
+                    | BindingsKind::DeclaredConst => true,
+                    BindingsKind::Var | BindingsKind::Let | BindingsKind::Const => self
+                        .provider_info
+                        .providers_of_def(var_loc)
+                        .is_some_and(|info| {
+                            info.providers.iter().any(|p| p.reason.loc() == var_loc)
+                        }),
+                    _ => false,
+                }
+            };
+            let winning_value_entry = full.get(key).and_then(|(_, full_entries)| {
+                full_entries
+                    .iter()
+                    .find(|(_, k)| k.namespaces().contains(&Namespace::Value))
+            });
+            let winning_mergeable_entry = winning_value_entry.filter(|(entry_loc, k)| {
+                matches!(
+                    k,
+                    BindingsKind::Function
+                        | BindingsKind::DeclaredFunction
+                        | BindingsKind::Class
+                        | BindingsKind::DeclaredClass
+                ) || var_has_own_write(entry_loc, *k)
+            });
+            let has_non_ns_type_decl = type_entries.iter().any(|(_, k)| {
+                matches!(
+                    k,
+                    BindingsKind::Interface { .. }
+                        | BindingsKind::Type {
+                            type_only_namespace: false,
+                            ..
+                        }
+                )
+            });
+            let (canonical_loc, canonical_kind) = match (canonical_kind, winning_mergeable_entry) {
                 (
                     BindingsKind::Type {
+                        imported: false,
                         type_only_namespace: true,
-                        ..
                     },
-                    Some((_, full_entries)),
-                ) => {
-                    let fn_entry = full_entries.iter().find(|(_, k)| {
-                        matches!(k, BindingsKind::Function | BindingsKind::DeclaredFunction)
-                    });
-                    match fn_entry {
-                        Some((fn_loc, fn_kind)) => (fn_loc.dupe(), *fn_kind),
-                        None => (canonical_loc, canonical_kind),
-                    }
-                }
+                    Some((sibling_loc, sibling_kind)),
+                ) if !has_non_ns_type_decl => (sibling_loc.dupe(), *sibling_kind),
                 _ => (canonical_loc, canonical_kind),
             };
             let type_kind_at_loc: BTreeMap<ALoc, BindingsKind> =
@@ -3643,27 +3676,17 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             // Add an AssigningWrite at every type-side decl loc so name_def's
             // resolution finds a tvar to populate. Skip the id loc of a
             // `type_only_namespace` that is being merged into a sibling
-            // function/class — the namespace itself has no separate def in
-            // name_def (the type members are folded into the sibling via
-            // `wrap_with_namespace_types`), so a write at that id would
-            // create an unresolvable lazy tvar.
-            let merges_into_sibling_declaration = full.get(key).is_some_and(|(_, full_entries)| {
-                full_entries.iter().any(|(_, kind)| {
-                    matches!(
-                        kind,
-                        BindingsKind::Function
-                            | BindingsKind::DeclaredFunction
-                            | BindingsKind::Class
-                            | BindingsKind::DeclaredClass
-                    )
-                })
-            });
+            // function/class/variable — the namespace itself has no separate
+            // def in name_def (the type members are folded into the sibling via
+            // `wrap_with_namespace_types`), so a write at that id would create
+            // an unresolvable lazy tvar.
+            let merges_into_sibling_declaration = winning_mergeable_entry.is_some();
             for (decl_loc, decl_kind) in type_kind_at_loc.iter() {
                 let is_merged_type_only_namespace = matches!(
                     decl_kind,
                     BindingsKind::Type {
+                        imported: false,
                         type_only_namespace: true,
-                        ..
                     }
                 ) && decl_loc != &canonical_loc;
                 if is_merged_type_only_namespace && merges_into_sibling_declaration {
@@ -10282,13 +10305,33 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
     ) -> Result<(), AbruptCompletion> {
         use flow_parser::ast::types::generic::Identifier;
 
+        let mut qualified = false;
         loop {
             match git {
                 Identifier::Unqualified(i) => {
-                    self.type_identifier_reference(i)?;
+                    // A qualified type name `X.T` inside `var X: X.T` reads a member of a
+                    // type-only namespace merged into `X`, not `X`'s own value annotation.
+                    if qualified
+                        && self.type_env_read_opt(&i.name).is_some_and(|env_val| {
+                            env_val.kind_at_loc.values().any(|k| {
+                                matches!(
+                                    k,
+                                    BindingsKind::Type {
+                                        imported: false,
+                                        type_only_namespace: true,
+                                    }
+                                )
+                            })
+                        })
+                    {
+                        self.type_identifier(i)?;
+                    } else {
+                        self.type_identifier_reference(i)?;
+                    }
                     return Ok(());
                 }
                 Identifier::Qualified(qual) => {
+                    qualified = true;
                     let ast::types::generic::Qualified {
                         loc: _,
                         qualification,
@@ -13532,7 +13575,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
 
     fn declare_namespace(
         &mut self,
-        loc: &ALoc,
+        _loc: &ALoc,
         m: &flow_parser::ast::statement::DeclareNamespace<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
         use env_api::DefLocType;
@@ -13540,7 +13583,6 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         use flow_analysis::hoister::Hoister;
         use flow_common::reason::VirtualReason;
         use flow_common::reason::VirtualReasonDesc;
-        use flow_parser::ast::statement::Statement;
         use flow_parser::ast::statement::declare_namespace::Id;
 
         let ast::statement::DeclareNamespace {
@@ -13553,26 +13595,40 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         match id {
             Id::Global(_) => {}
             Id::Local(id) => {
+                let type_only = m
+                    .body
+                    .1
+                    .body
+                    .iter()
+                    .all(flow_parser::ast_utils::is_type_only_declaration_statement);
                 let merged_with_declaration = self.env_read_opt(&id.name).is_some_and(|env_val| {
-                    env_val
-                        .def_loc
-                        .as_ref()
-                        .is_some_and(|def_loc| def_loc < &id.loc)
-                        && matches!(
-                            env_val.kind,
-                            BindingsKind::Function
-                                | BindingsKind::DeclaredFunction
-                                | BindingsKind::Class
-                                | BindingsKind::DeclaredClass
-                        )
+                    env_val.def_loc.as_ref().is_some_and(|def_loc| {
+                        def_loc < &id.loc
+                            && (matches!(
+                                env_val.kind,
+                                BindingsKind::Function
+                                    | BindingsKind::DeclaredFunction
+                                    | BindingsKind::Class
+                                    | BindingsKind::DeclaredClass
+                            ) || (type_only
+                                && match env_val.kind {
+                                    BindingsKind::DeclaredVar
+                                    | BindingsKind::DeclaredLet
+                                    | BindingsKind::DeclaredConst => true,
+                                    BindingsKind::Var | BindingsKind::Let | BindingsKind::Const => {
+                                        self.provider_info.providers_of_def(def_loc).is_some_and(
+                                            |info| {
+                                                info.providers
+                                                    .iter()
+                                                    .any(|p| p.reason.loc() == def_loc)
+                                            },
+                                        )
+                                    }
+                                    _ => false,
+                                }))
+                    })
                 });
                 if !merged_with_declaration {
-                    let stmt = Statement::new(StatementInner::DeclareNamespace {
-                        loc: loc.dupe(),
-                        inner: Arc::new(m.clone()),
-                    });
-                    let type_only =
-                        flow_parser::ast_utils::is_type_only_declaration_statement(&stmt);
                     // Like TypeScript, a namespace with values merges into an earlier namespace of
                     // the same name. Its declaration still resolves, for the earlier one to read.
                     let merged_namespace_loc = if self.is_ts && !type_only {

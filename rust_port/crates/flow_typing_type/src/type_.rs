@@ -11270,6 +11270,13 @@ pub mod constraint {
                 }
             }
 
+            pub fn get_non_lazy(&self) -> Option<&A> {
+                match &self.inner {
+                    StateInner::Forced(t) => Some(t),
+                    StateInner::Cell(_) => None,
+                }
+            }
+
             pub fn force<'c, F>(&self, cx: &mut CX::Context<'c>, on_error: F) -> A
             where
                 F: FnOnce(&mut CX::Context<'c>, &Reason) -> A,

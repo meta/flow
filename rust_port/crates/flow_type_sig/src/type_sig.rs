@@ -1407,6 +1407,7 @@ pub struct DefVariable<Loc, T> {
     pub id_loc: Loc,
     pub name: FlowSmolStr,
     pub def: T,
+    pub namespace_types: BTreeMap<FlowSmolStr, (Loc, T)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
@@ -1610,6 +1611,10 @@ impl<Loc: Clone, T> Def<Loc, T> {
             Def::Variable(inner) => {
                 f_loc(cx, &inner.id_loc);
                 f_t(cx, &inner.def);
+                for (loc, t) in inner.namespace_types.values() {
+                    f_loc(cx, loc);
+                    f_t(cx, t);
+                }
             }
             Def::Parameter(inner) => {
                 f_loc(cx, &inner.id_loc);
@@ -1767,6 +1772,11 @@ impl<Loc: Clone, T> Def<Loc, T> {
                 id_loc: f_loc(cx, &inner.id_loc),
                 name: inner.name.dupe(),
                 def: f_t(cx, &inner.def),
+                namespace_types: inner
+                    .namespace_types
+                    .iter()
+                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .collect(),
             })),
             Def::Parameter(inner) => Def::Parameter(Box::new(DefParameter {
                 id_loc: f_loc(cx, &inner.id_loc),

@@ -1934,6 +1934,7 @@ Module {
                         1,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Parameter(
@@ -2060,6 +2061,7 @@ Module {
                         1,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         ComponentBinding(
@@ -2333,6 +2335,7 @@ Module {
                         1,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -2419,6 +2422,7 @@ Module {
                 def: Err(
                     0,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -4495,6 +4499,7 @@ Module {
                         1,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         ClassBinding(
@@ -4619,6 +4624,7 @@ Module {
                 def: Err(
                     0,
                 ),
+                namespace_types: {},
             },
         ),
         ClassBinding(
@@ -4761,6 +4767,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -4907,6 +4914,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -4916,6 +4924,7 @@ Module {
                 def: Err(
                     2,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -5725,6 +5734,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -5734,6 +5744,7 @@ Module {
                 def: Pattern(
                     1,
                 ),
+                namespace_types: {},
             },
         ),
         ClassBinding(
@@ -5888,6 +5899,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -5897,6 +5909,7 @@ Module {
                 def: Err(
                     2,
                 ),
+                namespace_types: {},
             },
         ),
         ClassBinding(
@@ -6249,6 +6262,7 @@ Module {
                         Flow,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -6379,6 +6393,7 @@ Module {
                         Flow,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -7708,6 +7723,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -7729,6 +7745,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -7750,6 +7767,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -7771,6 +7789,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -8867,6 +8886,7 @@ Module {
                 def: Err(
                     0,
                 ),
+                namespace_types: {},
             },
         ),
         FunBinding(
@@ -9002,6 +9022,7 @@ Module {
                 def: Err(
                     0,
                 ),
+                namespace_types: {},
             },
         ),
         FunBinding(
@@ -9184,6 +9205,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -10867,6 +10889,7 @@ Module {
                 def: Pattern(
                     1,
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -10876,6 +10899,7 @@ Module {
                 def: Pattern(
                     3,
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -10885,6 +10909,7 @@ Module {
                 def: Pattern(
                     4,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -10993,6 +11018,7 @@ Module {
                 def: Pattern(
                     1,
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -11002,6 +11028,7 @@ Module {
                 def: Pattern(
                     2,
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -11011,6 +11038,7 @@ Module {
                 def: Pattern(
                     4,
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -11020,6 +11048,7 @@ Module {
                 def: Pattern(
                     5,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -11643,6 +11672,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -11746,6 +11776,7 @@ Module {
                         strictness_kind: Flow,
                     },
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -11809,6 +11840,7 @@ Module {
                         1,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -11887,6 +11919,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -12021,6 +12054,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         ClassBinding(
@@ -13392,6 +13426,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -13496,6 +13531,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -13569,6 +13605,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -13714,6 +13751,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13744,6 +13782,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13780,6 +13819,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13810,6 +13850,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13840,6 +13881,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13876,6 +13918,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -13912,6 +13955,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -16149,6 +16193,7 @@ Module {
                 def: Pattern(
                     1,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -17522,6 +17567,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -17531,6 +17577,7 @@ Module {
                 def: Pattern(
                     1,
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -18681,6 +18728,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -18706,6 +18754,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         TypeAlias(
@@ -18919,6 +18968,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Variable(
@@ -18944,6 +18994,7 @@ Module {
                         ),
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -19127,6 +19178,7 @@ Module {
                         },
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],
@@ -19603,6 +19655,7 @@ Local defs:
                 Flow,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. TypeAlias(
@@ -20500,6 +20553,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -20511,6 +20565,7 @@ Local defs:
                 4,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. Variable(
@@ -20522,6 +20577,7 @@ Local defs:
                 6,
             ),
         ),
+        namespace_types: {},
     },
 )
 3. DeclareFun(
@@ -20910,6 +20966,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -20927,6 +20984,7 @@ Local defs:
                 Flow,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -23039,6 +23097,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -23057,6 +23116,7 @@ Local defs:
                 Flow,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -23164,6 +23224,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -23182,6 +23243,7 @@ Local defs:
                 Flow,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -23288,6 +23350,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -23299,6 +23362,7 @@ Local defs:
                 4,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -23425,6 +23489,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -23436,6 +23501,7 @@ Local defs:
                 4,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. Variable(
@@ -23447,6 +23513,7 @@ Local defs:
                 6,
             ),
         ),
+        namespace_types: {},
     },
 )
 3. DeclareFun(
@@ -23741,6 +23808,7 @@ Local defs:
                 3,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. TypeAlias(
@@ -23766,6 +23834,7 @@ Local defs:
                 7,
             ),
         ),
+        namespace_types: {},
     },
 )
 4. TypeAlias(
@@ -23811,6 +23880,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 6. TypeAlias(
@@ -23856,6 +23926,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 8. TypeAlias(
@@ -23901,6 +23972,7 @@ Local defs:
                 23,
             ),
         ),
+        namespace_types: {},
     },
 )
 11. Variable(
@@ -23926,6 +23998,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 12. NamespaceBinding(
@@ -24151,10 +24224,9 @@ Locs:
 21. [25:28-34]
 22. [26:5-16]
 23. [26:19-25]
-24. [31:18-30]
-25. [32:7-9]
-26. [32:12-18]
-27. [0:0]
+24. [32:7-9]
+25. [32:12-18]
+26. [0:0]
 Local defs:
 0. Variable(
     DefVariable {
@@ -24165,6 +24237,7 @@ Local defs:
                 2,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. NamespaceBinding(
@@ -24208,6 +24281,7 @@ Local defs:
                 4,
             ),
         ),
+        namespace_types: {},
     },
 )
 3. TypeAlias(
@@ -24279,6 +24353,7 @@ Local defs:
                 12,
             ),
         ),
+        namespace_types: {},
     },
 )
 7. NamespaceBinding(
@@ -24384,6 +24459,7 @@ Local defs:
                 19,
             ),
         ),
+        namespace_types: {},
     },
 )
 12. Variable(
@@ -24395,6 +24471,19 @@ Local defs:
                 21,
             ),
         ),
+        namespace_types: {
+            "T1": (
+                24,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 24,
+                            index: 14,
+                        },
+                    ),
+                ),
+            ),
+        },
     },
 )
 13. TypeAlias(
@@ -24413,13 +24502,13 @@ Local defs:
 )
 14. TypeAlias(
     DefTypeAlias {
-        id_loc: 25,
+        id_loc: 24,
         custom_error_loc_opt: None,
         name: "T1",
         tparams: Mono,
         body: Annot(
             String(
-                26,
+                25,
             ),
         ),
         strictness_kind: Flow,
@@ -24427,37 +24516,16 @@ Local defs:
 )
 15. NamespaceBinding(
     DefNamespaceBinding {
-        id_loc: 24,
-        name: "non_ns_value",
-        values: {},
-        types: {
-            "T1": (
-                25,
-                Ref(
-                    LocalRef(
-                        PackedRefLocal {
-                            ref_loc: 25,
-                            index: 14,
-                        },
-                    ),
-                ),
-            ),
-        },
-        strictness_kind: Flow,
-    },
-)
-16. NamespaceBinding(
-    DefNamespaceBinding {
-        id_loc: 27,
+        id_loc: 26,
         name: "globalThis",
         values: {
             "globalThis": (
-                27,
+                26,
                 Ref(
                     LocalRef(
                         PackedRefLocal {
-                            ref_loc: 27,
-                            index: 16,
+                            ref_loc: 26,
+                            index: 15,
                         },
                     ),
                 ),
@@ -24519,17 +24587,6 @@ Local defs:
                     ),
                 ),
             ),
-            "non_ns_value": (
-                24,
-                Ref(
-                    LocalRef(
-                        PackedRefLocal {
-                            ref_loc: 24,
-                            index: 15,
-                        },
-                    ),
-                ),
-            ),
             "ns_t": (
                 5,
                 Ref(
@@ -24551,7 +24608,6 @@ Builtin global value ns_t_and_then_v
 Builtin global value ns_v
 Builtin global value ns_v_and_then_t
 Builtin global type non_ns_type
-Builtin global type non_ns_value
 Builtin global type ns_t
 "#;
     assert_eq!(
@@ -24712,6 +24768,7 @@ Local defs:
                 9,
             ),
         ),
+        namespace_types: {},
     },
 )
 5. NamespaceBinding(
@@ -24992,6 +25049,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -25001,6 +25059,7 @@ Local defs:
         def: Pattern(
             1,
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -25085,6 +25144,7 @@ Local defs:
                 1,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Interface(
@@ -25387,6 +25447,7 @@ Local defs:
                 1,
             ),
         ),
+        namespace_types: {},
     },
 )
 1. Variable(
@@ -25398,6 +25459,7 @@ Local defs:
                 3,
             ),
         ),
+        namespace_types: {},
     },
 )
 2. NamespaceBinding(
@@ -25603,6 +25665,7 @@ Module {
                         4,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Interface(
@@ -25723,6 +25786,7 @@ Module {
                         TypeScriptLoose,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         Interface(
@@ -25942,6 +26006,7 @@ Module {
                         34,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
         NamespaceBinding(
@@ -25980,6 +26045,7 @@ Module {
                         TypeScriptLoose,
                     ),
                 ),
+                namespace_types: {},
             },
         ),
     ],

@@ -867,7 +867,8 @@ fn downstream_effects<'cx>(
                                 Binding::Select {
                                     parent: (_, bind), ..
                                 }
-                                | Binding::Hooklike(bind) => {
+                                | Binding::Hooklike(bind)
+                                | Binding::WithNamespaceTypes { binding: bind, .. } => {
                                     handle_binding(bind, ev_cx, cx, seen, loc)
                                 }
                                 Binding::Root(Root::Annotation(

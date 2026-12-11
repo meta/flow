@@ -2922,6 +2922,7 @@ pub enum ElabOpenMemoTag {
     },
     GetTypeFromNamespace {
         name: Name,
+        meaning: flow_typing_type::type_::QualifiedMeaning,
         strictness_kind: TypeStrictnessKind,
     },
     GetElem {
@@ -3021,6 +3022,7 @@ pub fn elab_open_memo_key(op: &Op<Cx>, id: i32) -> Option<ElabOpenMemoKey> {
         },
         OpInner::AnnotGetTypeFromNamespaceT(data) => ElabOpenMemoTag::GetTypeFromNamespace {
             name: data.prop_ref.1.clone(),
+            meaning: data.meaning,
             strictness_kind: data.strictness_kind,
         },
         OpInner::AnnotGetElemT {

@@ -3313,6 +3313,41 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 id_loc,
                 inner_bind,
             ),
+            Binding::WithNamespaceTypes {
+                binding: inner_bind,
+                namespace_types,
+                ..
+            } => {
+                let state = depends_of_binding::<Cx, Fl>(
+                    cx,
+                    autocomplete_hooks,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    kind,
+                    id_loc.dupe(),
+                    inner_bind,
+                );
+                depends_of_node::<Cx, Fl>(
+                    cx,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    false,
+                    state,
+                    |visitor| {
+                        for env_key in namespace_types.values() {
+                            visitor.add(id_loc.dupe(), env_key.dupe());
+                        }
+                    },
+                )
+            }
             Binding::Select { selector, parent } => {
                 let (parent_loc, _) = parent;
                 let state = depends_of_selector::<Cx, Fl>(
@@ -3924,7 +3959,9 @@ fn recursively_resolvable(def: &Def) -> bool {
                 ..
             } => false,
             Binding::Select { parent, .. } => bind_loop(&parent.1),
-            Binding::Hooklike(binding) => bind_loop(binding),
+            Binding::Hooklike(binding) | Binding::WithNamespaceTypes { binding, .. } => {
+                bind_loop(binding)
+            }
         }
     }
 
@@ -4121,7 +4158,9 @@ fn annotation_locs(
                 }
             }
 
-            Binding::Hooklike(binding) => bind_loop(scopes, providers, loc, binding),
+            Binding::Hooklike(binding) | Binding::WithNamespaceTypes { binding, .. } => {
+                bind_loop(scopes, providers, loc, binding)
+            }
             Binding::Select { .. } => vec![],
         }
     }
@@ -4355,8 +4394,13 @@ fn dependencies<Cx: Context, F: Flow<Cx = Cx>>(
             }
             Def::Binding(b) => {
                 let mut cur = b.as_ref();
-                while let Binding::Select { parent, .. } = cur {
-                    cur = &parent.1;
+                loop {
+                    match cur {
+                        Binding::Select { parent, .. } => cur = &parent.1,
+                        Binding::Hooklike(inner)
+                        | Binding::WithNamespaceTypes { binding: inner, .. } => cur = inner,
+                        Binding::Root(_) => break,
+                    }
                 }
                 if let Binding::Root(root) = cur {
                     visit_root(&mut visitor, root);
@@ -4441,18 +4485,27 @@ pub fn build_graph<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
                         .insert(this_super_kind_and_loc.dupe(), kind_and_loc.dupe());
                 }
             }
-            Def::Binding(
-                deref!(Binding::Root(Root::ObjectValue(deref!(ObjectValueData {
-                    synthesizable: ObjectSynthKind::ObjectSynthesizable {
-                        this_write_locs,
+            Def::Binding(b) => {
+                let mut cur = b.as_ref();
+                while let Binding::Hooklike(inner)
+                | Binding::WithNamespaceTypes { binding: inner, .. } = cur
+                {
+                    cur = inner;
+                }
+                if let Binding::Root(Root::ObjectValue(
+                    deref!(ObjectValueData {
+                        synthesizable: ObjectSynthKind::ObjectSynthesizable {
+                            this_write_locs,
+                            ..
+                        },
                         ..
-                    },
-                    ..
-                })))),
-            ) => {
-                for this_super_kind_and_loc in this_write_locs.iter() {
-                    this_super_dep_loc_map
-                        .insert(this_super_kind_and_loc.dupe(), kind_and_loc.dupe());
+                    }),
+                )) = cur
+                {
+                    for this_super_kind_and_loc in this_write_locs.iter() {
+                        this_super_dep_loc_map
+                            .insert(this_super_kind_and_loc.dupe(), kind_and_loc.dupe());
+                    }
                 }
             }
             _ => {}

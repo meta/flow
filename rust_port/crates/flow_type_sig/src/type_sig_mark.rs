@@ -281,14 +281,26 @@ fn mark_local_binding<'arena, 'ast>(
             id_loc,
             name: _,
             def,
+            namespace_types,
+            namespace_merged: _,
         }
         | parse::LocalBinding::LetConstBinding {
             is_const: _,
             id_loc,
             name: _,
             def,
+            namespace_types,
+            namespace_merged: _,
+        } => {
+            mark_loc(marker, id_loc);
+            let parsed = def.get_forced(opts, scopes, tbls);
+            mark_parsed(opts, scopes, tbls, marker, parsed);
+            for (id_loc, def) in namespace_types.values() {
+                mark_loc(marker, id_loc);
+                mark_parsed(opts, scopes, tbls, marker, def);
+            }
         }
-        | parse::LocalBinding::ImportAliasBinding {
+        parse::LocalBinding::ImportAliasBinding {
             id_loc,
             name: _,
             def,
@@ -322,9 +334,15 @@ fn mark_local_binding<'arena, 'ast>(
             id_loc,
             name: _,
             ref_,
+            namespace_types,
+            namespace_merged: _,
         } => {
             mark_loc(marker, id_loc);
             resolve_value_ref(opts, scopes, tbls, marker, ref_);
+            for (id_loc, def) in namespace_types.values() {
+                mark_loc(marker, id_loc);
+                mark_parsed(opts, scopes, tbls, marker, def);
+            }
         }
         parse::LocalBinding::ConstFunBinding {
             id_loc,
@@ -334,12 +352,18 @@ fn mark_local_binding<'arena, 'ast>(
             generator: _,
             def,
             statics,
+            namespace_types,
+            namespace_merged: _,
         } => {
             mark_loc(marker, id_loc);
             mark_loc(marker, loc);
             let parsed = def.get_forced(opts, scopes, tbls);
             mark_fun(opts, scopes, tbls, marker, parsed);
             for (id_loc, def) in statics.values() {
+                mark_loc(marker, id_loc);
+                mark_parsed(opts, scopes, tbls, marker, def);
+            }
+            for (id_loc, def) in namespace_types.values() {
                 mark_loc(marker, id_loc);
                 mark_parsed(opts, scopes, tbls, marker, def);
             }

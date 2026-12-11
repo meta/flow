@@ -1,3 +1,537 @@
+Error ------------------------------------------------------------------------------------------------ consumer.ts:28:28
+
+Cannot assign `cluster.isPrimary` to `badPrimary` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:28:28
+   28| const badPrimary: string = cluster.isPrimary; // ERROR: boolean ~> string
+                                  ^^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:32:24
+   32|             isPrimary: boolean;
+                              ^^^^^^^ [1]
+   consumer.ts:28:19
+   28| const badPrimary: string = cluster.isPrimary; // ERROR: boolean ~> string
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:29:23
+
+Cannot use `cluster` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   29| const badClusterBare: cluster = cluster; // ERROR: value-as-type
+                             ^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:37:27
+
+Cannot assign `rev.a` to `badRevVal` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:37:27
+   37| const badRevVal: string = rev.a; // ERROR: number ~> string
+                                 ^^^^^
+
+References:
+   lib/modules.d.ts:51:16
+   51|             a: number;
+                      ^^^^^^ [1]
+   consumer.ts:37:18
+   37| const badRevVal: string = rev.a; // ERROR: number ~> string
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:38:19
+
+Cannot use `rev` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   38| const badRevBare: rev = rev; // ERROR: value-as-type
+                         ^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:43:29
+
+Cannot assign `outer.inner.flag` to `badDeepFlag` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:43:29
+   43| const badDeepFlag: string = outer.inner.flag; // ERROR: boolean ~> string
+                                   ^^^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:66:23
+   66|                 flag: boolean;
+                             ^^^^^^^ [1]
+   consumer.ts:43:20
+   43| const badDeepFlag: string = outer.inner.flag; // ERROR: boolean ~> string
+                          ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:47:38
+
+Cannot assign object literal to `badKey2` because object literal [1] is incompatible with `webcrypto.CryptoKey` [2]. For
+example, `1` [3] is incompatible with `string` [4]. [incompatible-type]
+
+   consumer.ts:47:38
+   47| const badKey2: webcrypto.CryptoKey = { algorithm: 1 }; // ERROR: number ~> string
+                                            ^^^^^^^^^^^^^^^^ [1]
+
+References:
+   consumer.ts:47:16
+   47| const badKey2: webcrypto.CryptoKey = { algorithm: 1 }; // ERROR: number ~> string
+                      ^^^^^^^^^^^^^^^^^^^ [2]
+   consumer.ts:47:51
+   47| const badKey2: webcrypto.CryptoKey = { algorithm: 1 }; // ERROR: number ~> string
+                                                         ^ [3]
+   lib/modules.d.ts:16:24
+   16|             algorithm: string;
+                              ^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:52:30
+
+Cannot assign `A.t` to `badMutualVal` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:52:30
+   52| const badMutualVal: number = A.t; // ERROR: string ~> number
+                                    ^^^
+
+References:
+   lib/modules.d.ts:82:16
+   82|             t: string;
+                      ^^^^^^ [1]
+   consumer.ts:52:21
+   52| const badMutualVal: number = A.t; // ERROR: string ~> number
+                           ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:53:22
+
+Cannot use `A` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   53| const badMutualBare: A = A; // ERROR: value-as-type
+                            ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:58:27
+
+Cannot assign `pkg.n` to `badPkgVal` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:58:27
+   58| const badPkgVal: string = pkg.n; // ERROR: number ~> string
+                                 ^^^^^
+
+References:
+   cjs_var.d.ts:10:12
+   10|         n: number;
+                  ^^^^^^ [1]
+   consumer.ts:58:18
+   58| const badPkgVal: string = pkg.n; // ERROR: number ~> string
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:59:19
+
+Cannot use `pkg` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   59| const badPkgBare: pkg = pkg; // ERROR: value-as-type
+                         ^^^
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:17:31
+
+Cannot assign `nsFirst.x` to `badNsFirstVal` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   local.ts:17:31
+   17| const badNsFirstVal: string = nsFirst.x; // ERROR: number ~> string
+                                     ^^^^^^^^^
+
+References:
+   local.ts:11:12
+   11|         x: number;
+                  ^^^^^^ [1]
+   local.ts:17:22
+   17| const badNsFirstVal: string = nsFirst.x; // ERROR: number ~> string
+                            ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:18:23
+
+Cannot use `nsFirst` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   18| const badNsFirstBare: nsFirst = nsFirst; // ERROR: value-as-type
+                             ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:27:32
+
+Cannot assign `varFirst.y` to `badVarFirstVal` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   local.ts:27:32
+   27| const badVarFirstVal: number = varFirst.y; // ERROR: string ~> number
+                                      ^^^^^^^^^^
+
+References:
+   local.ts:23:12
+   23|         y: string;
+                  ^^^^^^ [1]
+   local.ts:27:23
+   27| const badVarFirstVal: number = varFirst.y; // ERROR: string ~> number
+                             ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:28:24
+
+Cannot use `varFirst` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   28| const badVarFirstBare: varFirst = varFirst; // ERROR: value-as-type
+                              ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:38:26
+
+Cannot assign `arrowFn(...)` to `badArrow` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   local.ts:38:26
+   38| const badArrow: string = arrowFn(1); // ERROR: number ~> string
+                                ^^^^^^^^^^
+
+References:
+   local.ts:31:30
+   31| const arrowFn = (n: number): number => n;
+                                    ^^^^^^ [1]
+   local.ts:38:17
+   38| const badArrow: string = arrowFn(1); // ERROR: number ~> string
+                       ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:47:30
+
+Cannot assign `arrowFnSelf(...).v` to `badArrowSelf` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   local.ts:47:30
+   47| const badArrowSelf: string = arrowFnSelf(1).v; // ERROR: number ~> string
+                                    ^^^^^^^^^^^^^^^^
+
+References:
+   local.ts:43:12
+   43|         v: number;
+                  ^^^^^^ [1]
+   local.ts:47:21
+   47| const badArrowSelf: string = arrowFnSelf(1).v; // ERROR: number ~> string
+                           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:63:28
+
+Cannot assign object literal to `badMultiB` because object literal [1] is incompatible with `B` [2]. For example,
+`1` [3] is incompatible with `string` [4]. [incompatible-type]
+
+   local.ts:63:28
+   63| const badMultiB: multi.B = { b: 1 }; // ERROR: number ~> string
+                                  ^^^^^^^^ [1]
+
+References:
+   local.ts:63:18
+   63| const badMultiB: multi.B = { b: 1 }; // ERROR: number ~> string
+                        ^^^^^^^ [2]
+   local.ts:63:33
+   63| const badMultiB: multi.B = { b: 1 }; // ERROR: number ~> string
+                                       ^ [3]
+   local.ts:58:12
+   58|         b: string;
+                  ^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:69:13
+
+Cannot declare `valNsBefore` [1] because the name is already bound. [name-already-bound]
+
+   local.ts:69:13
+   69| declare var valNsBefore: { x: number }; // ERROR: name-already-bound
+                   ^^^^^^^^^^^
+
+References:
+   local.ts:66:19
+   66| declare namespace valNsBefore {
+                         ^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:72:19
+
+Cannot declare `valNsAfter` [1] because the name is already bound. [name-already-bound]
+
+   local.ts:72:19
+   72| declare namespace valNsAfter { // ERROR: name-already-bound
+                         ^^^^^^^^^^
+
+References:
+   local.ts:71:13
+   71| declare var valNsAfter: { x: number };
+                   ^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:82:13
+
+Invalid type annotation for `badCycle`. It contains a reference [1] to the binding being declared.
+[recursive-definition]
+
+   local.ts:82:13
+   82| declare var badCycle: typeof badCycle; // ERROR: recursive-definition
+                   ^^^^^^^^
+
+References:
+   local.ts:82:30
+   82| declare var badCycle: typeof badCycle; // ERROR: recursive-definition
+                                    ^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:95:34
+
+Cannot assign object literal to `badHoisted` because object literal [1] is incompatible with `T` [2]. For example,
+`"no"` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   local.ts:95:34
+   95| const badHoisted: hoistedVar.T = { a: 'no' }; // ERROR: string ~> number
+                                        ^^^^^^^^^^^ [1]
+
+References:
+   local.ts:95:19
+   95| const badHoisted: hoistedVar.T = { a: 'no' }; // ERROR: string ~> number
+                         ^^^^^^^^^^^^ [2]
+   local.ts:95:39
+   95| const badHoisted: hoistedVar.T = { a: 'no' }; // ERROR: string ~> number
+                                             ^^^^ [3]
+   local.ts:87:12
+   87|         a: number;
+                  ^^^^^^ [4]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:108:28
+
+Cannot assign `objWithThis.m()` to `badObjThis` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   local.ts:108:28
+   108| const badObjThis: string = objWithThis.m(); // ERROR: number ~> string
+                                   ^^^^^^^^^^^^^^^
+
+References:
+   local.ts:100:40
+   100|     m: function (this: { a: number }): number {
+                                               ^^^^^^ [1]
+   local.ts:108:19
+   108| const badObjThis: string = objWithThis.m(); // ERROR: number ~> string
+                          ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:114:31
+
+Cannot assign `okImportedNs.n` to `badImportedNs` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   local.ts:114:31
+   114| const badImportedNs: string = okImportedNs.n; // ERROR: number ~> string
+                                      ^^^^^^^^^^^^^^
+
+References:
+   cjs_var.d.ts:10:12
+    10|         n: number;
+                   ^^^^^^ [1]
+   local.ts:114:22
+   114| const badImportedNs: string = okImportedNs.n; // ERROR: number ~> string
+                             ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:117:5
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at declaration of variable `redeclUninitThenInit`: [signature-verification-failure]
+
+   117| var redeclUninitThenInit;
+            ^^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:118:5
+
+Cannot declare `redeclUninitThenInit` [1] because var redeclaration is not supported. [name-already-bound]
+
+   local.ts:118:5
+   118| var redeclUninitThenInit: number = 1; // ERROR: var redeclaration
+            ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   local.ts:117:5
+   117| var redeclUninitThenInit;
+            ^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:125:44
+
+Cannot assign object literal to `badRedecl1` because object literal [1] is incompatible with `T` [2]. For example,
+`"no"` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   local.ts:125:44
+   125| const badRedecl1: redeclUninitThenInit.T = { a: 'no' }; // ERROR: string ~> number
+                                                   ^^^^^^^^^^^ [1]
+
+References:
+   local.ts:125:19
+   125| const badRedecl1: redeclUninitThenInit.T = { a: 'no' }; // ERROR: string ~> number
+                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   local.ts:125:49
+   125| const badRedecl1: redeclUninitThenInit.T = { a: 'no' }; // ERROR: string ~> number
+                                                        ^^^^ [3]
+   local.ts:121:12
+   121|         a: number;
+                   ^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:127:5
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at declaration of variable `redeclUninitOnly`: [signature-verification-failure]
+
+   127| var redeclUninitOnly; // ERROR: invalid-declaration
+            ^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:127:5
+
+Variable `redeclUninitOnly` [1] is never initialized, annotated, or assigned to. [invalid-declaration]
+
+   127| var redeclUninitOnly; // ERROR: invalid-declaration
+            ^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:128:5
+
+Cannot declare `redeclUninitOnly` [1] because var redeclaration is not supported. [name-already-bound]
+
+   local.ts:128:5
+   128| var redeclUninitOnly; // ERROR: var redeclaration + invalid-declaration
+            ^^^^^^^^^^^^^^^^
+
+References:
+   local.ts:127:5
+   127| var redeclUninitOnly; // ERROR: invalid-declaration
+            ^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:128:5
+
+Variable `redeclUninitOnly` [1] is never initialized, annotated, or assigned to. [invalid-declaration]
+
+   128| var redeclUninitOnly; // ERROR: var redeclaration + invalid-declaration
+            ^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:133:40
+
+Cannot assign `1` to `badRedecl2` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   local.ts:133:40
+   133| const badRedecl2: redeclUninitOnly.T = 1; // ERROR: number ~> string
+                                               ^ [1]
+
+References:
+   local.ts:133:19
+   133| const badRedecl2: redeclUninitOnly.T = 1; // ERROR: number ~> string
+                          ^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:136:5
+
+Cannot declare `redeclTwoInits` [1] because var redeclaration is not supported. [name-already-bound]
+
+   local.ts:136:5
+   136| var redeclTwoInits = 2; // ERROR: var redeclaration
+            ^^^^^^^^^^^^^^
+
+References:
+   local.ts:135:5
+   135| var redeclTwoInits: number = 1;
+            ^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:141:38
+
+Cannot assign `1` to `badRedecl3` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   local.ts:141:38
+   141| const badRedecl3: redeclTwoInits.T = 1; // ERROR: number ~> string
+                                             ^ [1]
+
+References:
+   local.ts:141:19
+   141| const badRedecl3: redeclTwoInits.T = 1; // ERROR: number ~> string
+                          ^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- local.ts:144:5
+
+Cannot declare `declThenVar` [1] because var redeclaration is not supported. [name-already-bound]
+
+   local.ts:144:5
+   144| var declThenVar = 1; // ERROR: var redeclaration
+            ^^^^^^^^^^^
+
+References:
+   local.ts:143:13
+   143| declare var declThenVar: number;
+                    ^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:149:35
+
+Cannot assign `1` to `badRedecl4` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   local.ts:149:35
+   149| const badRedecl4: declThenVar.T = 1; // ERROR: number ~> string
+                                          ^ [1]
+
+References:
+   local.ts:149:19
+   149| const badRedecl4: declThenVar.T = 1; // ERROR: number ~> string
+                          ^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:155:11
+
+Cannot declare `nsIfaceConst` [1] because the name is already bound. [name-already-bound]
+
+   local.ts:155:11
+   155| interface nsIfaceConst { // ERROR: name-already-bound
+                  ^^^^^^^^^^^^
+
+References:
+   local.ts:152:19
+   152| declare namespace nsIfaceConst {
+                          ^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.ts:159:41
+
+Cannot assign `1` to `badNsIfaceConst` because `1` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   local.ts:159:41
+   159| const badNsIfaceConst: nsIfaceConst.T = 1; // ERROR: number ~> string
+                                                ^ [1]
+
+References:
+   local.ts:159:24
+   159| const badNsIfaceConst: nsIfaceConst.T = 1; // ERROR: number ~> string
+                               ^^^^^^^^^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:14:1
 
 Cannot cast `webcrypto.subtle` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -7,8 +541,8 @@ Cannot cast `webcrypto.subtle` to `string` because `number` [1] is incompatible 
        ^^^^^^^^^^^^^^^^
 
 References:
-   lib/modules.d.ts:6:21
-    6|             subtle: number;
+   lib/modules.d.ts:13:21
+   13|             subtle: number;
                            ^^^^^^ [1]
    test.js:14:21
    14| webcrypto.subtle as string; // ERROR
@@ -31,8 +565,8 @@ References:
    test.js:15:49
    15| const badKey: WebCrypto.CryptoKey = {algorithm: 1}; // ERROR
                                                        ^ [3]
-   lib/modules.d.ts:9:24
-    9|             algorithm: string;
+   lib/modules.d.ts:16:24
+   16|             algorithm: string;
                               ^^^^^^ [4]
 
 
@@ -45,8 +579,8 @@ Cannot cast `globalValue.size` to `string` because `number` [1] is incompatible 
        ^^^^^^^^^^^^^^^^
 
 References:
-   lib/modules.d.ts:18:15
-   18|         size: number;
+   lib/modules.d.ts:25:15
+   25|         size: number;
                      ^^^^^^ [1]
    test.js:16:21
    16| globalValue.size as string; // ERROR
@@ -54,4 +588,4 @@ References:
 
 
 
-Found 3 errors
+Found 40 errors

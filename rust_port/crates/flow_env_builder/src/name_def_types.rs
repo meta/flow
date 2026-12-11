@@ -246,6 +246,11 @@ pub fn mk_value(
 pub enum Binding {
     Root(Root),
     Hooklike(Box<Binding>),
+    WithNamespaceTypes {
+        name: FlowSmolStr,
+        binding: Box<Binding>,
+        namespace_types: BTreeMap<FlowSmolStr, EnvKey<ALoc>>,
+    },
     Select {
         selector: Selector<ALoc, ALoc>,
         parent: (ALoc, Box<Binding>),
@@ -490,6 +495,7 @@ pub mod print {
         match binding {
             Binding::Root(r) => string_of_root(r),
             Binding::Hooklike(b) => format!("({})<as hooklike>", string_of_binding(b)),
+            Binding::WithNamespaceTypes { binding: b, .. } => string_of_binding(b),
             Binding::Select {
                 selector,
                 parent: (_, binding),

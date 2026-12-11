@@ -1358,6 +1358,20 @@ fn merge_tyref<'cx, R>(
                 let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
                 break (t, ref_loc.dupe(), vec![name.dupe()]);
             }
+            Pack::TyRef::Unqualified(
+                Pack::PackedRef::LocalRef(deref!(Pack::PackedRefLocal { ref_loc, index })),
+                _,
+            ) if !qualifications.is_empty() => {
+                // For a qualified type name `X.T`, pass the local def's sig tvar directly
+                // rather than wrapping it in `reposition_sig_tvar`, so `AnnotGetTypeFromNamespaceT`
+                // can inspect `X`'s `types_tmap` without forcing `values_type` validation on
+                // self-referential `var X: X.T` declarations.
+                let __rc = file.local_defs.get(*index).dupe();
+                let entry = __rc.get_forced(cx);
+                let (_def_loc, name, t_general, _t_const) = entry;
+                let t = t_general.get_forced(cx).dupe();
+                break (t, ref_loc.dupe(), vec![name.dupe()]);
+            }
             Pack::TyRef::Unqualified(packed_ref, _) => {
                 break merge_ref(
                     cx,
@@ -6346,7 +6360,16 @@ pub fn merge_def<'cx>(
         }
         Def::Variable(inner) => {
             let env = mk_merge_env(FlowOrdMap::new());
-            merge_impl(&env, cx, file, &inner.def, false, const_decl)
+            let values_type = merge_impl(&env, cx, file, &inner.def, false, const_decl);
+            wrap_with_namespace_types(
+                cx,
+                &inner.name,
+                inner.id_loc.dupe(),
+                values_type,
+                &inner.namespace_types,
+                &env,
+                file,
+            )
         }
         Def::Parameter(inner) => {
             let def = &inner.def;
@@ -6716,17 +6739,28 @@ pub fn builtin_namespace_members(
     locs: &Table<Loc>,
     builtins: &packed_type_sig::Builtins<Loc>,
 ) -> ALocFuzzyMap<FlowSmolStr> {
-    let namespaces = builtins.local_defs.iter().filter_map(|def| match def {
-        Def::NamespaceBinding(ns) if ns.name != "globalThis" => Some(ns),
-        _ => None,
-    });
-    namespaces
-        .flat_map(|ns| {
-            let members = ns.values.iter().chain(&ns.types);
-            members.map(move |(name, (loc, _))| {
-                let name = FlowSmolStr::from(format!("{}.{name}", ns.name));
-                (ALocFuzzy(ALoc::of_loc(locs.get(*loc).dupe())), name)
-            })
+    builtins
+        .local_defs
+        .iter()
+        .flat_map(|def| {
+            let (ns_name, values, types) = match def {
+                Def::NamespaceBinding(ns) if ns.name != "globalThis" => {
+                    (&ns.name, Some(&ns.values), &ns.types)
+                }
+                Def::Variable(v) if v.name != "globalThis" && !v.namespace_types.is_empty() => {
+                    (&v.name, None, &v.namespace_types)
+                }
+                _ => return Vec::new(),
+            };
+            values
+                .into_iter()
+                .flatten()
+                .chain(types.iter())
+                .map(|(name, (loc, _))| {
+                    let name = FlowSmolStr::from(format!("{ns_name}.{name}"));
+                    (ALocFuzzy(ALoc::of_loc(locs.get(*loc).dupe())), name)
+                })
+                .collect()
         })
         .collect()
 }
@@ -7161,9 +7195,11 @@ pub fn merge_builtins(
         .global_values
         .iter()
         .map(|(name, i)| {
-            let inner_lazy = local_def_impl(&aloc, file_id, builtins.local_defs.get(*i));
+            let idx = *i;
             let lazy_val: flow_typing_builtins::LazyVal<Cx> =
                 Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                    let file = cx.sig_file(file_id);
+                    let inner_lazy = file.local_defs.get(idx).dupe();
                     let (loc, _, general, _) = inner_lazy.get_forced(cx);
                     (loc.dupe(), general.get_forced(cx).dupe())
                 }));
@@ -7175,9 +7211,11 @@ pub fn merge_builtins(
         .global_types
         .iter()
         .map(|(name, i)| {
-            let inner_lazy = local_def_impl(&aloc, file_id, builtins.local_defs.get(*i));
+            let idx = *i;
             let lazy_val: flow_typing_builtins::LazyVal<Cx> =
                 Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                    let file = cx.sig_file(file_id);
+                    let inner_lazy = file.local_defs.get(idx).dupe();
                     let (loc, _, general, _) = inner_lazy.get_forced(cx);
                     (loc.dupe(), general.get_forced(cx).dupe())
                 }));

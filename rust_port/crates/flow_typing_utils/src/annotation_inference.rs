@@ -153,9 +153,13 @@ fn get_fully_resolved_type_state<'cx>(cx: &Context<'cx>, id: i32) -> ForcingStat
         }
     }
 }
-fn get_fully_resolved_type<'cx>(cx: &mut Context<'cx>, id: i32) -> Type {
+fn get_fully_resolved_type_unvalidated<'cx>(cx: &mut Context<'cx>, id: i32) -> Type {
     let s = get_fully_resolved_type_state(cx, id);
-    let t = cx.force_fully_resolved_tvar(&s);
+    cx.force_fully_resolved_tvar(&s)
+}
+
+fn get_fully_resolved_type<'cx>(cx: &mut Context<'cx>, id: i32) -> Type {
+    let t = get_fully_resolved_type_unvalidated(cx, id);
     flow_js_utils::invalid_cyclic_type_validation::validate_type_sig_type(cx, &t);
     t
 }
@@ -773,6 +777,21 @@ fn elab_open<'cx>(
             //
             // Share one indirection per demand: re-demands (e.g. while
             // forcing) reuse it instead of expanding forever.
+            // Reading a type member from an already-resolved `NamespaceT` (`X.T` in
+            // `var X: X.T` or `var A: B.T; var B: B.T`) only inspects `types_tmap`, not
+            // `values_type`. Short-circuiting here avoids re-entering a memoized
+            // indirection or re-running `validate_type_sig_type` on `values_type`.
+            if matches!(
+                op.deref(),
+                OpInner::AnnotGetTypeFromNamespaceT(data)
+                    if data.meaning != QualifiedMeaning::Typeof
+            ) && let Some(t) = get_fully_resolved_type_state(cx, id).get_non_lazy()
+                && matches!(t.deref(), TypeInner::NamespaceT(_))
+            {
+                let mut seen2 = seen.dupe();
+                seen2.insert(id);
+                return elab_t(cx, Some(seen2), t.dupe(), op);
+            }
             let memo_key = elab_open_memo_key(&op, id);
             if let Some(key) = &memo_key
                 && let Some(t) = cx.elab_open_memo_get(key)
@@ -782,7 +801,16 @@ fn elab_open<'cx>(
             let seen2 = FlowOrdSet::singleton(id);
             let op2 = op.dupe();
             let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                let t = get_fully_resolved_type(cx, id);
+                let t = get_fully_resolved_type_unvalidated(cx, id);
+                if !matches!(
+                    (t.deref(), op2.deref()),
+                    (
+                        TypeInner::NamespaceT(_),
+                        OpInner::AnnotGetTypeFromNamespaceT(data)
+                    ) if data.meaning != QualifiedMeaning::Typeof
+                ) {
+                    flow_js_utils::invalid_cyclic_type_validation::validate_type_sig_type(cx, &t);
+                }
                 elab_t(cx, Some(seen2.dupe()), t, op2.dupe())
             }));
             let t = mk_sig_tvar(cx, op.reason(), resolved);
