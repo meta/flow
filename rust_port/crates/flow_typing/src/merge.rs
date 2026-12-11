@@ -8,6 +8,7 @@
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -103,12 +104,14 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::TvarSeenSet;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::drop_generic;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
@@ -1706,34 +1709,49 @@ fn check_multiplatform_conformance<'cx>(
     Ok(())
 }
 
-fn check_spread_prop_keys<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<ALoc, (ALoc, Type)>) {
+fn check_spread_prop_keys<'cx>(
+    cx: &mut Context<'cx>,
+    tast: &ast::Program<ALoc, (ALoc, Type)>,
+) -> Result<(), JobError> {
     if !cx.ban_spread_key_props() {
-        return;
+        return Ok(());
     }
     fn find_key_prop<'cx>(
         cx: &mut Context<'cx>,
         seen: &mut TvarSeenSet<i32>,
+        seen_eval: &mut HashSet<eval::Id>,
         spread: &ALoc,
         t: &Type,
-    ) {
+    ) -> Result<(), JobError> {
         match t.deref() {
             TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => {}
             TypeInner::OpenT(tvar) => {
                 let id = tvar.id() as i32;
                 let t = cx.resolve_tvar(id);
-                seen.with_added(id, |seen| {
-                    find_key_prop(cx, seen, spread, &t);
-                });
+                seen.with_added(id, |seen| find_key_prop(cx, seen, seen_eval, spread, &t))?;
             }
-            TypeInner::AnnotT(_, t, _) => find_key_prop(cx, seen, spread, t),
+            TypeInner::AnnotT(_, t, _) => find_key_prop(cx, seen, seen_eval, spread, t)?,
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                if seen_eval.insert(id.dupe()) {
+                    let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+                    let evaluated = flow_js_utils::flow_js_result_to_job_error(
+                        flow_js::mk_type_destructor(cx, use_op.dupe(), reason, type_, d, id.dupe()),
+                    )?;
+                    find_key_prop(cx, seen, seen_eval, spread, &evaluated)?;
+                }
+            }
             TypeInner::UnionT(_, rep) => {
                 for t in rep.members_iter() {
-                    find_key_prop(cx, seen, spread, t);
+                    find_key_prop(cx, seen, seen_eval, spread, t)?;
                 }
             }
             TypeInner::IntersectionT(_, rep) => {
                 for t in rep.members_iter() {
-                    find_key_prop(cx, seen, spread, t);
+                    find_key_prop(cx, seen, seen_eval, spread, t)?;
                 }
             }
             TypeInner::DefT(r, def_t) => {
@@ -1756,11 +1774,12 @@ fn check_spread_prop_keys<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<ALoc, 
             }
             _ => {}
         }
+        Ok(())
     }
     struct SpreadPropKeyChecker<'a, 'cx> {
         cx: &'a mut Context<'cx>,
     }
-    impl<'ast> ast_visitor::AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, !>
+    impl<'ast> ast_visitor::AstVisitor<'ast, ALoc, (ALoc, Type), &'ast ALoc, JobError>
         for SpreadPropKeyChecker<'_, '_>
     {
         fn normalize_loc(loc: &'ast ALoc) -> &'ast ALoc {
@@ -1772,14 +1791,20 @@ fn check_spread_prop_keys<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<ALoc, 
         fn jsx_spread_attribute(
             &mut self,
             attr: &'ast ast::jsx::SpreadAttribute<ALoc, (ALoc, Type)>,
-        ) -> Result<(), !> {
+        ) -> Result<(), JobError> {
             let (spread, ty) = attr.argument.loc();
-            find_key_prop(self.cx, &mut TvarSeenSet::new(), spread, ty);
+            find_key_prop(
+                self.cx,
+                &mut TvarSeenSet::new(),
+                &mut HashSet::new(),
+                spread,
+                ty,
+            )?;
             ast_visitor::jsx_spread_attribute_default(self, attr)
         }
     }
     let mut checker = SpreadPropKeyChecker { cx };
-    let Ok(()) = checker.program(tast);
+    checker.program(tast)
 }
 
 fn check_match_exhaustiveness<'cx>(
@@ -2137,7 +2162,7 @@ pub fn post_merge_checks<'cx>(
     detect_invalid_strict_comparison(cx)?;
     detect_unused_promises(cx)?;
     check_union_opt(cx)?;
-    check_spread_prop_keys(cx, tast);
+    check_spread_prop_keys(cx, tast)?;
     check_match_exhaustiveness(cx, tast)?;
     check_assert_operator(cx, tast)?;
     emit_refinement_information_as_errors(cx);
