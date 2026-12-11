@@ -948,7 +948,7 @@ pub(super) fn run_with_env<'cx>(
 
     // Object Make Exact
     let object_make_exact = |cx: &mut Context<'cx>,
-                             _use_op: UseOp,
+                             use_op: UseOp,
                              reason: &Reason,
                              x: Vec1<object::Slice>,
                              tout: &TypeCollector|
@@ -956,7 +956,7 @@ pub(super) fn run_with_env<'cx>(
         // We always use an unknown_use intentionally when flowing to the tout. The use_op associated
         // with the tvar is more relevant with the use of the $Exact type than the use_op associated
         // with the $Exact instantiation
-        let t = slice_utils::object_make_exact(cx, env, reason, x)?;
+        let t = slice_utils::object_make_exact(cx, env, &use_op, reason, x)?;
         tout.add(t);
         Ok(())
     };

@@ -5047,10 +5047,16 @@ References:
                          ^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------- utility-types.js:25:13
+Error -------------------------------------------------------------------------------------------- utility-types.js:25:6
 
 Cannot create exact type from enum `E` [1]. [invalid-exact]
 
+   utility-types.js:25:6
+   25| E as $Exact<typeof E>; // Error: TODO: improve error
+            ^^^^^^^^^^^^^^^^
+
+References:
+   utility-types.js:25:13
    25| E as $Exact<typeof E>; // Error: TODO: improve error
                    ^^^^^^^^ [1]
 

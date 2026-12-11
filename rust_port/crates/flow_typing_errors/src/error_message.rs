@@ -1925,6 +1925,7 @@ pub enum CallTypeArityCallee<T> {
     serde::Deserialize
 )]
 pub struct EUnsupportedExactData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub loc: L,
     pub value_loc: L,
     pub value_desc: TypeOrTypeDesc,
 }
@@ -5505,10 +5506,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             EUnsupportedExact(
                 deref!(EUnsupportedExactData {
+                    loc,
                     value_loc,
                     value_desc,
                 }),
             ) => EUnsupportedExact(Box::new(EUnsupportedExactData {
+                loc: f(loc),
                 value_loc: f(value_loc),
                 value_desc,
             })),
@@ -8852,10 +8855,12 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             EUnsupportedExact(
                 deref!(EUnsupportedExactData {
+                    loc,
                     value_loc,
                     value_desc,
                 }),
             ) => EUnsupportedExact(Box::new(EUnsupportedExactData {
+                loc,
                 value_loc,
                 value_desc: f(value_desc),
             })),
@@ -9593,9 +9598,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
                 deref!(EObjectComputedPropertyAccessData { property, .. }),
             ) => Some(property.loc.dupe()),
 
-            Self::EUnsupportedExact(deref!(EUnsupportedExactData { value_loc, .. })) => {
-                Some(value_loc.dupe())
-            }
+            Self::EUnsupportedExact(deref!(EUnsupportedExactData { loc, .. })) => Some(loc.dupe()),
 
             Self::EArithmeticOperand(deref!(EArithmeticOperandData { loc, .. })) => {
                 Some(loc.dupe())

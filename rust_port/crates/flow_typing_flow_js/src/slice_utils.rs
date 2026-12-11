@@ -50,6 +50,8 @@ use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::Flags;
+use flow_typing_type::type_::FunCallData;
+use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstTypeInner;
@@ -75,11 +77,14 @@ use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
+use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::eval;
@@ -91,6 +96,7 @@ use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::object::ObjectToolReactConfigData;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
+use flow_typing_type::type_::root_of_use_op;
 use flow_typing_type::type_::str_module_t;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_::union_rep;
@@ -1793,10 +1799,38 @@ pub fn object_rest_with_env<'cx, A>(
     }
 }
 
+fn root_use_op_unwrapping_speculation(mut use_op: &UseOp) -> &VirtualRootUseOp<ALoc> {
+    loop {
+        match root_of_use_op(use_op) {
+            VirtualRootUseOp::Speculation(inner) => use_op = inner,
+            root => return root,
+        }
+    }
+}
+
+fn exact_op_loc(use_op: &UseOp, reason: &Reason) -> ALoc {
+    match root_use_op_unwrapping_speculation(use_op) {
+        VirtualRootUseOp::TypeApplication {
+            type_:
+                TypeApplicationTarget::Reason(op_reason)
+                | TypeApplicationTarget::Typeof(
+                    deref!(TypeofApplicationData {
+                        reason: op_reason,
+                        ..
+                    }),
+                ),
+        } => op_reason.loc().dupe(),
+        VirtualRootUseOp::FunCall(deref!(FunCallData { op, .. }))
+        | VirtualRootUseOp::FunCallMethod(deref!(FunCallMethodData { op, .. })) => op.loc().dupe(),
+        _ => reason.loc().dupe(),
+    }
+}
+
 // Object Make Exact
 pub fn object_make_exact<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    use_op: &UseOp,
     reason: &Reason,
     x: Vec1<object::Slice>,
 ) -> Result<Type, FlowJsException> {
@@ -1818,6 +1852,7 @@ pub fn object_make_exact<'cx>(
                     cx,
                     env,
                     ErrorMessage::EUnsupportedExact(Box::new(EUnsupportedExactData {
+                        loc: exact_op_loc(use_op, reason),
                         value_loc: r.loc().dupe(),
                         value_desc: TypeOrTypeDescT::Type(interface_t.dupe()),
                     })),
@@ -3641,6 +3676,7 @@ fn resolve_with_env<'cx, A>(
                 cx,
                 env,
                 ErrorMessage::EUnsupportedExact(Box::new(EUnsupportedExactData {
+                    loc: exact_op_loc(&use_op, reason),
                     value_loc: type_util::ref_loc_of_t(&t).dupe(),
                     value_desc: flow_js_utils::type_or_type_desc_for_error(&t),
                 })),

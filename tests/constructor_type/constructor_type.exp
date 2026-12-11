@@ -1,7 +1,13 @@
-Error ----------------------------------------------------------------------------- flow-typed/lib_construct_sig.js:8:36
+Error ----------------------------------------------------------------------------- flow-typed/lib_construct_sig.js:8:29
 
 Cannot create exact type from `{...}` [1]. [invalid-exact]
 
+   flow-typed/lib_construct_sig.js:8:29
+   8| declare type LibExactCtor = $Exact<{new (): {x: number}}>; // ERROR
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   flow-typed/lib_construct_sig.js:8:36
    8| declare type LibExactCtor = $Exact<{new (): {x: number}}>; // ERROR
                                          ^^^^^^^^^^^^^^^^^^^^^ [1]
 

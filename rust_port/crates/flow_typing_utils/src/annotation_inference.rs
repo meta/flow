@@ -4319,7 +4319,7 @@ fn object_kit_concrete<'cx>(
      -> Result<Type, FlowJsException> {
         match tool {
             object::Tool::MakeExact => {
-                slice_utils::object_make_exact(cx, &FlowJsEnv::entry(), reason, x)
+                slice_utils::object_make_exact(cx, &FlowJsEnv::entry(), &use_op, reason, x)
             }
             object::Tool::Spread(deref!((options, state))) => slice_utils::object_spread(
                 &|_cx, _use_op, _d1, _d2| Ok(()),

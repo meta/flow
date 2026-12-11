@@ -129,10 +129,16 @@ References:
                                                        ^^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- exact_basics.js:91:53
+Error -------------------------------------------------------------------------------------------- exact_basics.js:91:46
 
 Cannot create exact type from `PersonPred` [1]. [invalid-exact]
 
+   exact_basics.js:91:46
+   91| declare function returnsExactlyPersonPred(): $Exact<PersonPred>; // error
+                                                    ^^^^^^^^^^^^^^^^^^
+
+References:
+   exact_basics.js:91:53
    91| declare function returnsExactlyPersonPred(): $Exact<PersonPred>; // error
                                                            ^^^^^^^^^^ [1]
 
@@ -459,58 +465,100 @@ References:
             ^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:18:13
+Error ----------------------------------------------------------------------------------------------- not_object.js:18:6
 
 Cannot create exact type from `number` [1]. [invalid-exact]
 
+   not_object.js:18:6
+   18| 0 as $Exact<number>;
+            ^^^^^^^^^^^^^^
+
+References:
+   not_object.js:18:13
    18| 0 as $Exact<number>;
                    ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:19:14
+Error ----------------------------------------------------------------------------------------------- not_object.js:19:7
 
 Cannot create exact type from `string` [1]. [invalid-exact]
 
+   not_object.js:19:7
+   19| '' as $Exact<string>;
+             ^^^^^^^^^^^^^^
+
+References:
+   not_object.js:19:14
    19| '' as $Exact<string>;
                     ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:20:16
+Error ----------------------------------------------------------------------------------------------- not_object.js:20:9
 
 Cannot create exact type from `boolean` [1]. [invalid-exact]
 
+   not_object.js:20:9
+   20| true as $Exact<boolean>;
+               ^^^^^^^^^^^^^^^
+
+References:
+   not_object.js:20:16
    20| true as $Exact<boolean>;
                       ^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:21:19
+Error ---------------------------------------------------------------------------------------------- not_object.js:21:12
 
 Cannot create exact type from `{name: string, ...}` [1]. [invalid-exact]
 
+   not_object.js:21:12
+   21| new A() as $Exact<A>;
+                  ^^^^^^^^^
+
+References:
+   not_object.js:21:19
    21| new A() as $Exact<A>;
                          ^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:22:33
+Error ---------------------------------------------------------------------------------------------- not_object.js:22:26
 
 Cannot create exact type from `() => {}` [1]. [invalid-exact]
 
+   not_object.js:22:26
+   22| ((): undefined => {}) as $Exact<() => {}>;
+                                ^^^^^^^^^^^^^^^^
+
+References:
+   not_object.js:22:33
    22| ((): undefined => {}) as $Exact<() => {}>;
                                        ^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:25:33
+Error ---------------------------------------------------------------------------------------------- not_object.js:25:26
 
 Cannot create exact type from `() => undefined` [1]. [invalid-exact]
 
+   not_object.js:25:26
+   25| ((): undefined => {}) as $Exact<typeof foo>;
+                                ^^^^^^^^^^^^^^^^^^
+
+References:
+   not_object.js:25:33
    25| ((): undefined => {}) as $Exact<typeof foo>;
                                        ^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- not_object.js:27:19
+Error ---------------------------------------------------------------------------------------------- not_object.js:27:12
 
 Cannot create exact type from `{name: string, ...}` [1]. [invalid-exact]
 
+   not_object.js:27:12
+   27| new A() as $Exact<typeof bar>;
+                  ^^^^^^^^^^^^^^^^^^
+
+References:
+   not_object.js:27:19
    27| new A() as $Exact<typeof bar>;
                          ^^^^^^^^^^ [1]
 
