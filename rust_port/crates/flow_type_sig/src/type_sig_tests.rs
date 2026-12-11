@@ -10480,7 +10480,7 @@ fn multiple_indexers() {
         "#;
     let output = print_sig(input);
     assert!(
-        output.contains("IndexedObj("),
+        output.contains("IndexedObj {"),
         "expected IndexedObj in:\n{output}"
     );
     assert_eq!(

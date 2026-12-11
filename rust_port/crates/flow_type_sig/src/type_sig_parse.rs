@@ -4022,9 +4022,12 @@ pub(crate) mod scope {
             match obj_kind {
                 ObjKind::ExactObj => ObjKind::ExactObj,
                 ObjKind::InexactObj => ObjKind::InexactObj,
-                ObjKind::IndexedObj(dicts) => ObjKind::IndexedObj(Box::new(
-                    dicts.mapped_ref(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict)),
-                )),
+                ObjKind::IndexedObj { dicts, exact } => ObjKind::IndexedObj {
+                    dicts: Box::new(
+                        dicts.mapped_ref(|dict| rename_tparams_in_obj_annot_dict(rename_map, dict)),
+                    ),
+                    exact: *exact,
+                },
             }
         }
 
@@ -7630,7 +7633,10 @@ mod obj_annot_acc {
                     ObjAnnotProto::ObjAnnotImplicitProto
                 };
                 let obj_kind = match Vec1::try_from_vec(dicts) {
-                    Ok(ds) => ObjKind::IndexedObj(Box::new(ds)),
+                    Ok(ds) => ObjKind::IndexedObj {
+                        dicts: Box::new(ds),
+                        exact,
+                    },
                     Err(_) => {
                         if exact {
                             ObjKind::ExactObj

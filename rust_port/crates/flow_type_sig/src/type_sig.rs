@@ -2152,7 +2152,10 @@ impl<Loc, T> Value<Loc, T> {
 pub enum ObjKind<T> {
     ExactObj,
     InexactObj,
-    IndexedObj(Box<Vec1<ObjAnnotDict<T>>>),
+    IndexedObj {
+        dicts: Box<Vec1<ObjAnnotDict<T>>>,
+        exact: bool,
+    },
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -2772,7 +2775,7 @@ impl<Loc, T> Annot<Loc, T> {
                 f_loc(cx, &inner.loc);
                 match &inner.obj_kind {
                     ObjKind::ExactObj | ObjKind::InexactObj => {}
-                    ObjKind::IndexedObj(deref!(dicts)) => {
+                    ObjKind::IndexedObj { dicts, .. } => {
                         for dict in dicts.iter() {
                             f_t(cx, &dict.key);
                             f_t(cx, &dict.value);
@@ -3130,9 +3133,10 @@ impl<Loc, T> Annot<Loc, T> {
                 obj_kind: match &inner.obj_kind {
                     ObjKind::ExactObj => ObjKind::ExactObj,
                     ObjKind::InexactObj => ObjKind::InexactObj,
-                    ObjKind::IndexedObj(deref!(dicts)) => {
-                        ObjKind::IndexedObj(Box::new(dicts.mapped_ref(|dict| dict.map(cx, &f_t))))
-                    }
+                    ObjKind::IndexedObj { dicts, exact } => ObjKind::IndexedObj {
+                        dicts: Box::new(dicts.mapped_ref(|dict| dict.map(cx, &f_t))),
+                        exact: *exact,
+                    },
                 },
                 props: inner
                     .props

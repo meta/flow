@@ -3138,9 +3138,20 @@ fn merge_annot<'cx>(
             let obj_kind = match obj_kind {
                 type_sig::ObjKind::ExactObj => type_::ObjKind::Exact,
                 type_sig::ObjKind::InexactObj => type_::ObjKind::Inexact,
-                type_sig::ObjKind::IndexedObj(dicts) => type_::ObjKind::Indexed(Rc::new(
-                    dicts.mapped_ref(|dict| merge_dict(env, cx, file, dict, false)),
-                )),
+                type_sig::ObjKind::IndexedObj { dicts, exact } => {
+                    let dicts: Vec<_> = dicts
+                        .iter()
+                        .filter_map(|dict| merge_dict_opt(env, cx, file, dict, false))
+                        .collect();
+                    type_::ObjKind::from_dicts(
+                        dicts,
+                        if *exact {
+                            type_::ObjKind::Exact
+                        } else {
+                            type_::ObjKind::Inexact
+                        },
+                    )
+                }
             };
             let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
             let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
@@ -3249,7 +3260,7 @@ fn merge_annot<'cx>(
             )]| {
                 let dicts: Rc<[_]> = dicts
                     .iter()
-                    .map(|d| merge_dict(env, cx, file, d, false))
+                    .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
                     .collect();
                 let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
                 let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
@@ -3275,25 +3286,35 @@ fn merge_annot<'cx>(
                     dicts,
                 })
             };
-            let merge_elem = |elem: &ObjSpreadAnnotElem<ALoc, Pack::Packed<ALoc>>| match elem {
-                ObjSpreadAnnotElem::ObjSpreadAnnotElem(t) => {
-                    type_::object::spread::Operand::Type(merge_impl(env, cx, file, t, false, false))
-                }
-                ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
-                    deref!(ObjSpreadAnnotSliceData {
-                        dicts,
-                        props,
-                        computed_props,
-                    }),
-                ) => type_::object::spread::Operand::Slice(merge_slice(
-                    cx,
-                    dicts,
-                    props,
-                    computed_props,
-                )),
-            };
-            let mut merged_elems_rev: Vec<type_::object::spread::Operand> =
-                elems.iter().rev().map(merge_elem).collect();
+            let merge_elem =
+                |cx: &mut Context<'cx>, elem: &ObjSpreadAnnotElem<ALoc, Pack::Packed<ALoc>>| {
+                    match elem {
+                        ObjSpreadAnnotElem::ObjSpreadAnnotElem(t) => {
+                            Some(type_::object::spread::Operand::Type(merge_impl(
+                                env, cx, file, t, false, false,
+                            )))
+                        }
+                        ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
+                            deref!(ObjSpreadAnnotSliceData {
+                                dicts,
+                                props,
+                                computed_props,
+                            }),
+                        ) => {
+                            let slice = merge_slice(cx, dicts, props, computed_props);
+                            if slice.dicts.is_empty() && slice.prop_map.is_empty() {
+                                None
+                            } else {
+                                Some(type_::object::spread::Operand::Slice(slice))
+                            }
+                        }
+                    }
+                };
+            let mut merged_elems_rev: Vec<type_::object::spread::Operand> = elems
+                .iter()
+                .rev()
+                .filter_map(|elem| merge_elem(cx, elem))
+                .collect();
             let first = merged_elems_rev.remove(0);
             let (t, todo_rev, head_slice) = match first {
                 type_::object::spread::Operand::Type(t) => (t, merged_elems_rev, None),
@@ -4312,22 +4333,25 @@ fn merge_interface_prop<'cx>(
     }
 }
 
-fn merge_dict<'cx>(
+fn merge_dict_opt<'cx>(
     env: &MergeEnv,
     cx: &mut Context<'cx>,
     file: &SigFile,
     dict: &ObjAnnotDict<Pack::Packed<ALoc>>,
     as_const: bool,
-) -> type_::DictType {
+) -> Option<type_::DictType> {
     let key = merge_impl(env, cx, file, &dict.key, false, false);
+    if flow_typing_flow_common::dict_key::is_syntactic_literal_dict_key(&key) {
+        return None;
+    }
     let value = merge_impl(env, cx, file, &dict.value, false, false);
     let polarity = Polarity::apply_const(as_const, dict.polarity);
-    type_::DictType {
+    Some(type_::DictType {
         dict_name: dict.name.dupe(),
         dict_polarity: polarity,
         key,
         value,
-    }
+    })
 }
 
 fn merge_tparams_targs<'cx>(
@@ -4775,7 +4799,7 @@ fn merge_interface<'cx>(
         };
         let inst_dicts: Rc<[_]> = dicts
             .iter()
-            .map(|d| merge_dict(env, cx, file, d, false))
+            .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
             .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id,
@@ -5200,7 +5224,7 @@ fn merge_this_class_t<'cx>(
             inst_kind,
             inst_dicts: dicts
                 .iter()
-                .map(|d| merge_dict(&env, cx, file, d, false))
+                .filter_map(|d| merge_dict_opt(&env, cx, file, d, false))
                 .collect(),
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
@@ -5998,7 +6022,7 @@ fn merge_declare_class<'cx>(
         };
         let inst_dicts: Rc<[_]> = dicts
             .iter()
-            .map(|d| merge_dict(&env, cx, file, d, false))
+            .filter_map(|d| merge_dict_opt(&env, cx, file, d, false))
             .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id_owned.dupe(),

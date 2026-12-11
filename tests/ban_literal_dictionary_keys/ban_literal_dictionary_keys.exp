@@ -111,292 +111,282 @@ References:
                                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:13:22
+Error ----------------------------------------------------------------------------------------------------- defs.js:8:39
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   13| type StrLit = {[key: 'a']: number}; // error
+   8| export type ExportedBadExact = {[key: 'a']: number}; // error
+                                            ^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- defs.js:9:41
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   9| export type ExportedBadInexact = {[key: 'a']: number, ...}; // error
+                                              ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:10:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   10| export type ExportedBadMulti = {[key: 'a']: number, [key: string]: string}; // error
+                                             ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:11:59
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   11| export type ExportedBadSpread = {...{foo: boolean}, [key: 'a']: number}; // error
+                                                                 ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:12:37
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   12| export type ExportedBadTpl = {[key: `foo_${'a' | 'b'}`]: number}; // error
+                                           ^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:13:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   13| export type ExportedBadUpper = {[key: Uppercase<'a'>]: number}; // error
+                                             ^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:14:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   14| export type ExportedBadInter = {[key: 'a' & string]: number}; // error
+                                             ^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- defs.js:17:9
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   17|   [key: 'a' | 'b']: number; // error
+               ^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- defs.js:21:9
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   21|   [key: 'a']: number; // error
+               ^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- defs.js:26:9
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   26|   [key: 'a']: number; // error
+               ^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- defs.js:30:9
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   30|   [key: 'a']: number; // error
+               ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- defs.js:42:13
+
+Unexpected use of `this` type. [illegal-this]
+
+   42|   f: {[key: this['k']]: number}; // ok: this['k'] is string
+                   ^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:28:22
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   28| type StrLit = {[key: 'a']: number}; // error
                             ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:14:22
+Error ---------------------------------------------------------------------------------------------------- test.js:29:22
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   14| type NumLit = {[key: 1]: number}; // error
+   29| type NumLit = {[key: 1]: number}; // error
                             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:15:23
+Error ---------------------------------------------------------------------------------------------------- test.js:30:23
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   15| type TrueLit = {[key: true]: number}; // error
+   30| type TrueLit = {[key: true]: number}; // error
                              ^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:16:24
+Error ---------------------------------------------------------------------------------------------------- test.js:31:24
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   16| type FalseLit = {[key: false]: number}; // error
+   31| type FalseLit = {[key: false]: number}; // error
                               ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:17:25
+Error ---------------------------------------------------------------------------------------------------- test.js:32:25
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   17| type BigIntLit = {[key: 1n]: number}; // error
+   32| type BigIntLit = {[key: 1n]: number}; // error
                                ^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:18:28
+Error ---------------------------------------------------------------------------------------------------- test.js:33:28
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   18| type UniqueSymLit = {[key: typeof sym]: number}; // error
+   33| type UniqueSymLit = {[key: typeof sym]: number}; // error
                                   ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:21:24
+Error ---------------------------------------------------------------------------------------------------- test.js:36:24
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   21| type StrUnion = {[key: 'a' | 'b']: number}; // error
+   36| type StrUnion = {[key: 'a' | 'b']: number}; // error
                               ^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:22:24
+Error ---------------------------------------------------------------------------------------------------- test.js:37:24
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   22| type NumUnion = {[key: 1 | 2]: number}; // error
+   37| type NumUnion = {[key: 1 | 2]: number}; // error
                               ^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:23:29
+Error ---------------------------------------------------------------------------------------------------- test.js:38:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   23| type MixedLitUnion = {[key: 'a' | 1]: number}; // error
+   38| type MixedLitUnion = {[key: 'a' | 1]: number}; // error
                                    ^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:24:27
+Error ---------------------------------------------------------------------------------------------------- test.js:39:27
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   24| type BigIntUnion = {[key: 1n | 2n]: number}; // error
+   39| type BigIntUnion = {[key: 1n | 2n]: number}; // error
                                  ^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:25:30
+Error ---------------------------------------------------------------------------------------------------- test.js:40:30
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   25| type UniqueSymUnion = {[key: typeof sym | typeof sym2]: number}; // error
+   40| type UniqueSymUnion = {[key: typeof sym | typeof sym2]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:28:27
+Error ---------------------------------------------------------------------------------------------------- test.js:43:27
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   28| type StrLitOrNum = {[key: 'a' | number]: number}; // error
+   43| type StrLitOrNum = {[key: 'a' | number]: number}; // error
                                  ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:29:27
+Error ---------------------------------------------------------------------------------------------------- test.js:44:27
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   29| type NumLitOrStr = {[key: 1 | string]: number}; // error
+   44| type NumLitOrStr = {[key: 1 | string]: number}; // error
                                  ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:30:35
+Error ---------------------------------------------------------------------------------------------------- test.js:45:35
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   30| type StrLitOrNumLitOrStr = {[key: 'a' | 1 | string]: number}; // error
+   45| type StrLitOrNumLitOrStr = {[key: 'a' | 1 | string]: number}; // error
                                          ^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:31:30
+Error ---------------------------------------------------------------------------------------------------- test.js:46:30
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   31| type NullableStrLit = {[key: ?'a']: number}; // error
+   46| type NullableStrLit = {[key: ?'a']: number}; // error
                                     ^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:32:32
+Error ---------------------------------------------------------------------------------------------------- test.js:47:32
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   32| type StrLitOrTemplate = {[key: 'a' | `foo_${string}`]: number}; // error
+   47| type StrLitOrTemplate = {[key: 'a' | `foo_${string}`]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:33:34
+Error ---------------------------------------------------------------------------------------------------- test.js:48:34
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   33| type StrLitOrBrandedStr = {[key: 'a' | (string & {__brand: 1})]: number}; // error
+   48| type StrLitOrBrandedStr = {[key: 'a' | (string & {__brand: 1})]: number}; // error
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:34:32
+Error ---------------------------------------------------------------------------------------------------- test.js:49:32
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   34| type InterTrueOrFalse = {[key: (true & {__brand: 1}) | false]: number}; // error
+   49| type InterTrueOrFalse = {[key: (true & {__brand: 1}) | false]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:37:35
+Error ---------------------------------------------------------------------------------------------------- test.js:52:35
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   37|     type StrLitOrMixedFn = {[key: 'a' | typeof u]: number}; // error
+   52|     type StrLitOrMixedFn = {[key: 'a' | typeof u]: number}; // error
                                          ^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:49:28
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   49| type FromAliasLit = {[key: AliasLit]: number}; // error
-                                  ^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:50:30
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   50| type FromAliasUnion = {[key: AliasUnion]: number}; // error
-                                    ^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:51:31
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   51| type FromImportedLit = {[key: ImportedLit]: number}; // error
-                                     ^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:52:33
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   52| type FromImportedUnion = {[key: ImportedUnion]: number}; // error
-                                       ^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:53:27
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   53| type FromTypeApp = {[key: Id<'a'>]: number}; // error
-                                 ^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:54:25
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   54| type FromKeyof = {[key: keyof LocalObj]: number}; // error
-                               ^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:55:26
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   55| type FromValues = {[key: Values<LocalObj>]: number}; // error
-                                ^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:56:33
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   56| type FromIndexedAccess = {[key: LocalObj['a']]: number}; // error
-                                       ^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:57:35
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   57| type FromImportedIndexed = {[key: ImportedObj['a']]: number}; // error
-                                         ^^^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:58:24
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   58| type FromCond = {[key: Cond<1>]: number}; // error
-                              ^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:59:31
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   59| type FromLocalOpaque = {[key: LocalOpaque]: number}; // error
-                                     ^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:62:25
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   62| type TplNoHole = {[key: `foo`]: number}; // error
-                               ^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:63:26
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   63| type TplLitHole = {[key: `foo_${'a' | 'b'}`]: number}; // error
-                                ^^^^^^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:64:28
@@ -404,44 +394,53 @@ Error --------------------------------------------------------------------------
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   64| type TplAliasHole = {[key: `foo_${AliasUnion}`]: number}; // error
-                                  ^^^^^^^^^^^^^^^^^^^
+   64| type FromAliasLit = {[key: AliasLit]: number}; // error
+                                  ^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:65:24
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   65| type UpperLit = {[key: Uppercase<'a'>]: number}; // error
-                              ^^^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:66:26
+Error ---------------------------------------------------------------------------------------------------- test.js:65:30
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   66| type UpperAlias = {[key: Uppercase<AliasLit>]: number}; // error
-                                ^^^^^^^^^^^^^^^^^^^
+   65| type FromAliasUnion = {[key: AliasUnion]: number}; // error
+                                    ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:67:32
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   67| type InterLitAndSuper = {[key: 'a' & string]: number}; // error
-                                      ^^^^^^^^^^^^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:68:30
+Error ---------------------------------------------------------------------------------------------------- test.js:66:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   68| type InterLitUnions = {[key: ('a' | 'b') & ('b' | 'c')]: number}; // error
-                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+   66| type FromImportedLit = {[key: ImportedLit]: number}; // error
+                                     ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:67:33
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   67| type FromImportedUnion = {[key: ImportedUnion]: number}; // error
+                                       ^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:68:27
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   68| type FromTypeApp = {[key: Id<'a'>]: number}; // error
+                                 ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:69:25
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   69| type FromKeyof = {[key: keyof LocalObj]: number}; // error
+                               ^^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:70:26
@@ -449,509 +448,854 @@ Error --------------------------------------------------------------------------
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   70| type InterAlias = {[key: K & string]: number}; // error
+   70| type FromValues = {[key: Values<LocalObj>]: number}; // error
+                                ^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:71:33
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   71| type FromIndexedAccess = {[key: LocalObj['a']]: number}; // error
+                                       ^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:72:35
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   72| type FromImportedIndexed = {[key: ImportedObj['a']]: number}; // error
+                                         ^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:73:24
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   73| type FromCond = {[key: Cond<1>]: number}; // error
+                              ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:74:31
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   74| type FromLocalOpaque = {[key: LocalOpaque]: number}; // error
+                                     ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:77:25
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   77| type TplNoHole = {[key: `foo`]: number}; // error
+                               ^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:78:26
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   78| type TplLitHole = {[key: `foo_${'a' | 'b'}`]: number}; // error
+                                ^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:79:28
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   79| type TplAliasHole = {[key: `foo_${AliasUnion}`]: number}; // error
+                                  ^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:80:24
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   80| type UpperLit = {[key: Uppercase<'a'>]: number}; // error
+                              ^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:81:26
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   81| type UpperAlias = {[key: Uppercase<AliasLit>]: number}; // error
+                                ^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:82:32
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   82| type InterLitAndSuper = {[key: 'a' & string]: number}; // error
+                                      ^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:83:30
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   83| type InterLitUnions = {[key: ('a' | 'b') & ('b' | 'c')]: number}; // error
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:85:26
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   85| type InterAlias = {[key: K & string]: number}; // error
                                 ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:71:26
+Error ---------------------------------------------------------------------------------------------------- test.js:86:26
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   71| type InterKeyof = {[key: keyof LocalObj & string]: number}; // error
+   86| type InterKeyof = {[key: keyof LocalObj & string]: number}; // error
                                 ^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:74:26
+Error ---------------------------------------------------------------------------------------------------- test.js:89:26
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   74| type InexactObj = {[key: 'a']: number, ...}; // error
+   89| type InexactObj = {[key: 'a']: number, ...}; // error
                                 ^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:77:9
+Error ----------------------------------------------------------------------------------------------------- test.js:92:9
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   77|   [key: 'a' | 'b']: number; // error
+   92|   [key: 'a' | 'b']: number; // error
                ^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:81:9
+Error ----------------------------------------------------------------------------------------------------- test.js:96:9
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   81|   [key: 1 | 2]: string; // error
+   96|   [key: 1 | 2]: string; // error
                ^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:85:9
+Error ---------------------------------------------------------------------------------------------------- test.js:100:9
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   85|   [key: 'a']: number; // error
-               ^^^
+   100|   [key: 'a']: number; // error
+                ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:86:16
-
-An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
-instead. [literal-dictionary-key]
-
-   86|   static [key: 1]: string; // error
-                      ^
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:92:17
+Error --------------------------------------------------------------------------------------------------- test.js:101:16
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   92| id({} as {[key: 'a']: number}); // error
-                       ^^^
+   101|   static [key: 1]: string; // error
+                       ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:96:42
+Error --------------------------------------------------------------------------------------------------- test.js:107:17
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   96| const el = <Comp cb={y => {}}>{mk<{[key: 'a']: number}>().x}</Comp>; // error
-                                                ^^^
+   107| id({} as {[key: 'a']: number}); // error
+                        ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:118:13
+Error --------------------------------------------------------------------------------------------------- test.js:111:42
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   111| const el = <Comp cb={y => {}}>{mk<{[key: 'a']: number}>().x}</Comp>; // error
+                                                 ^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:133:13
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   118| type Loop = string & Loop;
+   133| type Loop = string & Loop;
                     ^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:169:39
+Error --------------------------------------------------------------------------------------------------- test.js:184:39
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   169| declare var arr: Array<{data: ?{[key: 'a']: string}}>; // error on key
+   184| declare var arr: Array<{data: ?{[key: 'a']: string}}>; // error on key
                                               ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:170:36
+Error --------------------------------------------------------------------------------------------------- test.js:185:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   170| function ctxReturn(): Array<{[key: 'a']: string}> { // error on key
+   185| function ctxReturn(): Array<{[key: 'a']: string}> { // error on key
                                            ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:174:22
+Error --------------------------------------------------------------------------------------------------- test.js:189:22
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   174| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
                              ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:174:51
+Error --------------------------------------------------------------------------------------------------- test.js:189:51
 
 Cannot assign object literal to `ctxObj` because property `a` is extra in object literal [1] but missing in `{}` [2].
 Exact objects do not accept extra props. [incompatible-type]
 
-   test.js:174:51
+   test.js:189:51
                                                           v-------------------------------------
-   174| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
-   175|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
-   176|     x as number;
-   177|   },
-   178| };
+   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   190|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
+   191|     x as number;
+   192|   },
+   193| };
         ^ [1]
 
 References:
-   test.js:174:15
-   174| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   test.js:189:15
+   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:175:6
+Error ---------------------------------------------------------------------------------------------------- test.js:190:6
 
 An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
 
-   175|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
+   190|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
              ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:183:10
+Error --------------------------------------------------------------------------------------------------- test.js:198:10
 
 Cannot get `strLit['a']` because property `a` is missing in `StrLit` [1]. [prop-missing]
 
-   test.js:183:10
-   183|   strLit['a']; // error: prop-missing (ignored indexer)
+   test.js:198:10
+   198|   strLit['a']; // error: prop-missing (ignored indexer)
                  ^^^
 
 References:
-   test.js:182:25
-   182|   declare const strLit: StrLit;
+   test.js:197:25
+   197|   declare const strLit: StrLit;
                                 ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:185:4
+Error ---------------------------------------------------------------------------------------------------- test.js:200:4
 
 Cannot cast object literal to `StrLit` because property `a` is extra in object literal [1] but missing in `StrLit` [2].
 Exact objects do not accept extra props. [incompatible-type]
 
-   test.js:185:4
-   185|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
+   test.js:200:4
+   200|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
            ^^^^^^ [1]
 
 References:
-   test.js:185:15
-   185|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
+   test.js:200:15
+   200|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
                       ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:186:32
+Error --------------------------------------------------------------------------------------------------- test.js:201:32
 
 Cannot assign `'a'` to `badKey` because property `a` is missing in `StrLit` [1]. [prop-missing]
 
-   test.js:186:32
-   186|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
+   test.js:201:32
+   201|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
                                        ^^^
 
 References:
-   test.js:186:23
-   186|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
+   test.js:201:23
+   201|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
                               ^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:187:34
+Error --------------------------------------------------------------------------------------------------- test.js:202:34
 
 Cannot assign `1` to `badVal` because `1` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   test.js:187:34
-   187|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
+   test.js:202:34
+   202|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
                                          ^ [1]
 
 References:
-   test.js:187:17
-   187|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
+   test.js:202:17
+   202|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
                         ^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:192:11
+Error --------------------------------------------------------------------------------------------------- test.js:207:11
 
 Cannot get `inexact['a']` because property `a` is missing in `InexactObj` [1]. [prop-missing]
 
-   test.js:192:11
-   192|   inexact['a']; // error: prop-missing (ignored indexer)
+   test.js:207:11
+   207|   inexact['a']; // error: prop-missing (ignored indexer)
                   ^^^
 
 References:
-   test.js:191:26
-   191|   declare const inexact: InexactObj;
+   test.js:206:26
+   206|   declare const inexact: InexactObj;
                                  ^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:195:40
+Error --------------------------------------------------------------------------------------------------- test.js:210:40
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   195|   type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
+   210|   type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
                                                ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:198:12
+Error --------------------------------------------------------------------------------------------------- test.js:213:12
 
 Cannot get `withProp['a']` because property `a` is missing in `WithProp` [1]. [prop-missing]
 
-   test.js:198:12
-   198|   withProp['a']; // error: prop-missing
+   test.js:213:12
+   213|   withProp['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:196:27
-   196|   declare const withProp: WithProp;
+   test.js:211:27
+   211|   declare const withProp: WithProp;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:200:26
+Error --------------------------------------------------------------------------------------------------- test.js:215:26
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   200|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
+   215|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
                                  ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:203:3
+Error ---------------------------------------------------------------------------------------------------- test.js:218:3
 
 Cannot cast `multiObj['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:203:3
-   203|   multiObj['a'] as number; // error: string ~> number
+   test.js:218:3
+   218|   multiObj['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^
 
 References:
-   test.js:200:55
-   200|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
+   test.js:215:55
+   215|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
                                                               ^^^^^^ [1]
-   test.js:203:20
-   203|   multiObj['a'] as number; // error: string ~> number
+   test.js:218:20
+   218|   multiObj['a'] as number; // error: string ~> number
                            ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:205:50
+Error --------------------------------------------------------------------------------------------------- test.js:220:50
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   205|   type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
+   220|   type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
                                                          ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:208:13
+Error --------------------------------------------------------------------------------------------------- test.js:223:13
 
 Cannot get `spreadObj['a']` because property `a` is missing in `{foo: boolean}` [1]. [prop-missing]
 
-   test.js:208:13
-   208|   spreadObj['a']; // error: prop-missing
+   test.js:223:13
+   223|   spreadObj['a']; // error: prop-missing
                     ^^^
 
 References:
-   test.js:206:28
-   206|   declare const spreadObj: SpreadWithBad;
+   test.js:221:28
+   221|   declare const spreadObj: SpreadWithBad;
                                    ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:210:41
+Error --------------------------------------------------------------------------------------------------- test.js:225:41
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   210|   type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
+   225|   type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
                                                 ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:213:10
+Error --------------------------------------------------------------------------------------------------- test.js:228:10
 
 Cannot get `genBad['a']` because property `a` is missing in `{x: boolean}` [1]. [prop-missing]
 
-   test.js:213:10
-   213|   genBad['a']; // error: prop-missing
+   test.js:228:10
+   228|   genBad['a']; // error: prop-missing
                  ^^^
 
 References:
-   test.js:211:25
-   211|   declare const genBad: GenericWithBad<boolean>;
+   test.js:226:25
+   226|   declare const genBad: GenericWithBad<boolean>;
                                 ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:216:12
+Error --------------------------------------------------------------------------------------------------- test.js:231:12
 
 Cannot get `badIface['a']` because property `a` is missing in `BadIface` [1]. [prop-missing]
 
-   test.js:216:12
-   216|   badIface['a']; // error: prop-missing
+   test.js:231:12
+   231|   badIface['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:215:27
-   215|   declare const badIface: BadIface;
+   test.js:230:27
+   230|   declare const badIface: BadIface;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:219:11
+Error --------------------------------------------------------------------------------------------------- test.js:234:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   219|     [key: 'a']: number; // error on 'a'
+   234|     [key: 'a']: number; // error on 'a'
                   ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:224:3
+Error ---------------------------------------------------------------------------------------------------- test.js:239:3
 
 Cannot cast `multiIface['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:224:3
-   224|   multiIface['a'] as number; // error: string ~> number
+   test.js:239:3
+   239|   multiIface['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^^^
 
 References:
-   test.js:220:20
-   220|     [key: string]: string;
+   test.js:235:20
+   235|     [key: string]: string;
                            ^^^^^^ [1]
-   test.js:224:22
-   224|   multiIface['a'] as number; // error: string ~> number
+   test.js:239:22
+   239|   multiIface['a'] as number; // error: string ~> number
                              ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:227:16
+Error --------------------------------------------------------------------------------------------------- test.js:242:16
 
 Cannot get `badDeclClass['a']` because property `a` is missing in `BadDeclClass` [1]. [prop-missing]
 
-   test.js:227:16
-   227|   badDeclClass['a']; // error: prop-missing
+   test.js:242:16
+   242|   badDeclClass['a']; // error: prop-missing
                        ^^^
 
 References:
-   test.js:226:31
-   226|   declare const badDeclClass: BadDeclClass;
+   test.js:241:31
+   241|   declare const badDeclClass: BadDeclClass;
                                       ^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:235:11
+Error --------------------------------------------------------------------------------------------------- test.js:250:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   235|     [key: keyof this]: number; // error: keyof this is 'k'
+   250|     [key: keyof this]: number; // error: keyof this is 'k'
                   ^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:246:31
+Error --------------------------------------------------------------------------------------------------- test.js:261:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   246|   type UpperTplAlias = {[key: Uppercase<`foo_${AliasLit}`>]: number}; // error
+   261|   type UpperTplAlias = {[key: Uppercase<`foo_${AliasLit}`>]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:247:31
+Error --------------------------------------------------------------------------------------------------- test.js:262:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   247|   type TplUpperAlias = {[key: `foo_${Uppercase<AliasLit>}`]: number}; // error
+   262|   type TplUpperAlias = {[key: `foo_${Uppercase<AliasLit>}`]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:248:32
+Error --------------------------------------------------------------------------------------------------- test.js:263:32
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   248|   type NestedTplAlias = {[key: `foo_${InnerTpl}`]: number}; // error
+   263|   type NestedTplAlias = {[key: `foo_${InnerTpl}`]: number}; // error
                                        ^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:249:31
+Error --------------------------------------------------------------------------------------------------- test.js:264:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   249|   type TplInterAlias = {[key: `foo_${'a' & string}`]: number}; // error
+   264|   type TplInterAlias = {[key: `foo_${'a' & string}`]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:250:29
+Error --------------------------------------------------------------------------------------------------- test.js:265:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   250|   type UpperNumKey = {[key: Uppercase<keyof NumKeyObj>]: number}; // error
+   265|   type UpperNumKey = {[key: Uppercase<keyof NumKeyObj>]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:251:27
+Error --------------------------------------------------------------------------------------------------- test.js:266:27
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   251|   type TplNumKey = {[key: `foo_${keyof NumKeyObj}`]: number}; // error
+   266|   type TplNumKey = {[key: `foo_${keyof NumKeyObj}`]: number}; // error
                                   ^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:252:29
+Error --------------------------------------------------------------------------------------------------- test.js:267:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   252|   type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
+   267|   type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:253:29
+Error --------------------------------------------------------------------------------------------------- test.js:268:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   253|   type CapEmptyTpl = {[key: Capitalize<`${EmptyStr}abc`>]: number}; // error
+   268|   type CapEmptyTpl = {[key: Capitalize<`${EmptyStr}abc`>]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:255:15
+Error --------------------------------------------------------------------------------------------------- test.js:270:15
 
 Cannot get `tplLitOrNum['foo_a']` because property `foo_a` is missing in `TplLitOrNum` [1]. [prop-missing]
 
-   test.js:255:15
-   255|   tplLitOrNum['foo_a']; // error: prop-missing
+   test.js:270:15
+   270|   tplLitOrNum['foo_a']; // error: prop-missing
                       ^^^^^^^
 
 References:
-   test.js:254:30
-   254|   declare const tplLitOrNum: TplLitOrNum;
+   test.js:269:30
+   269|   declare const tplLitOrNum: TplLitOrNum;
                                      ^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:279:34
+Error --------------------------------------------------------------------------------------------------- test.js:294:34
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   279|   type BadEmptyTplOrLit = {[key: `foo_${keyof {}}` | 'a']: number}; // error
+   294|   type BadEmptyTplOrLit = {[key: `foo_${keyof {}}` | 'a']: number}; // error
                                          ^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:280:36
+Error --------------------------------------------------------------------------------------------------- test.js:295:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   280|   type BadEmptyInterOrLit = {[key: 'a' | (empty & 'b')]: number}; // error
+   295|   type BadEmptyInterOrLit = {[key: 'a' | (empty & 'b')]: number}; // error
                                            ^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:281:36
+Error --------------------------------------------------------------------------------------------------- test.js:296:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   281|   type BadEmptyUpperOrLit = {[key: 'a' | Uppercase<EmptyAlias>]: number}; // error
+   296|   type BadEmptyUpperOrLit = {[key: 'a' | Uppercase<EmptyAlias>]: number}; // error
                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:282:37
+Error --------------------------------------------------------------------------------------------------- test.js:297:37
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   282|   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
+   297|   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
                                             ^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:284:18
+Error --------------------------------------------------------------------------------------------------- test.js:299:18
 
 Cannot get `badDirectEmpty['a']` because property `a` is missing in `BadDirectEmptyOrLit` [1]. [prop-missing]
 
-   test.js:284:18
-   284|   badDirectEmpty['a']; // error: prop-missing
+   test.js:299:18
+   299|   badDirectEmpty['a']; // error: prop-missing
                          ^^^
 
 References:
-   test.js:283:33
-   283|   declare const badDirectEmpty: BadDirectEmptyOrLit;
+   test.js:298:33
+   298|   declare const badDirectEmpty: BadDirectEmptyOrLit;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:305:12
 
-Found 95 errors
+Cannot get `expExact['a']` because property `a` is missing in `ExportedBadExact` [1]. [prop-missing]
+
+   test.js:305:12
+   305|   expExact['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:304:27
+   304|   declare const expExact: ExportedBadExact;
+                                  ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:307:4
+
+Cannot cast object literal to `ExportedBadExact` because property `a` is extra in object literal [1] but missing in
+`ExportedBadExact` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   test.js:307:4
+   307|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
+           ^^^^^^ [1]
+
+References:
+   test.js:307:15
+   307|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
+                      ^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:310:14
+
+Cannot get `expInexact['a']` because property `a` is missing in `ExportedBadInexact` [1]. [prop-missing]
+
+   test.js:310:14
+   310|   expInexact['a']; // error: prop-missing
+                     ^^^
+
+References:
+   test.js:309:29
+   309|   declare const expInexact: ExportedBadInexact;
+                                    ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:315:3
+
+Cannot cast `expMulti['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:315:3
+   315|   expMulti['a'] as number; // error: string ~> number
+          ^^^^^^^^^^^^^
+
+References:
+   defs.js:10:68
+    10| export type ExportedBadMulti = {[key: 'a']: number, [key: string]: string}; // error
+                                                                           ^^^^^^ [1]
+   test.js:315:20
+   315|   expMulti['a'] as number; // error: string ~> number
+                           ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:319:13
+
+Cannot get `expSpread['a']` because property `a` is missing in `{foo: boolean}` [1]. [prop-missing]
+
+   test.js:319:13
+   319|   expSpread['a']; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:317:28
+   317|   declare const expSpread: ExportedBadSpread;
+                                   ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:322:10
+
+Cannot get `expTpl['foo_a']` because property `foo_a` is missing in `ExportedBadTpl` [1]. [prop-missing]
+
+   test.js:322:10
+   322|   expTpl['foo_a']; // error: prop-missing
+                 ^^^^^^^
+
+References:
+   test.js:321:25
+   321|   declare const expTpl: ExportedBadTpl;
+                                ^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:325:12
+
+Cannot get `expUpper['A']` because property `A` is missing in `ExportedBadUpper` [1]. [prop-missing]
+
+   test.js:325:12
+   325|   expUpper['A']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:324:27
+   324|   declare const expUpper: ExportedBadUpper;
+                                  ^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:331:12
+
+Cannot get `expIface['a']` because property `a` is missing in `ExportedBadIface` [1]. [prop-missing]
+
+   test.js:331:12
+   331|   expIface['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:330:27
+   330|   declare const expIface: ExportedBadIface;
+                                  ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:335:3
+
+Cannot cast `expMultiIface['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:335:3
+   335|   expMultiIface['a'] as number; // error: string ~> number
+          ^^^^^^^^^^^^^^^^^^
+
+References:
+   defs.js:22:18
+    22|   [key: string]: string;
+                         ^^^^^^ [1]
+   test.js:335:25
+   335|   expMultiIface['a'] as number; // error: string ~> number
+                                ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:338:12
+
+Cannot get `expClass['a']` because property `a` is missing in `ExportedBadClass` [1]. [prop-missing]
+
+   test.js:338:12
+   338|   expClass['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:337:27
+   337|   declare const expClass: ExportedBadClass;
+                                  ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:342:3
+
+Cannot cast `expMultiClass['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:342:3
+   342|   expMultiClass['a'] as number; // error: string ~> number
+          ^^^^^^^^^^^^^^^^^^
+
+References:
+   defs.js:31:18
+    31|   [key: string]: string;
+                         ^^^^^^ [1]
+   test.js:342:25
+   342|   expMultiClass['a'] as number; // error: string ~> number
+                                ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:345:13
+
+Cannot get `libBanned['a']` because property `a` is missing in `LibBanned` [1]. [prop-missing]
+
+   test.js:345:13
+   345|   libBanned['a']; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:344:28
+   344|   declare const libBanned: LibBanned;
+                                   ^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:347:12
+
+Cannot get `libIface['a']` because property `a` is missing in `LibIface` [1]. [prop-missing]
+
+   test.js:347:12
+   347|   libIface['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:346:27
+   346|   declare const libIface: LibIface;
+                                  ^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:349:12
+
+Cannot get `libClass[1]` because property `1` is missing in `LibClass` [1]. [prop-missing]
+
+   test.js:349:12
+   349|   libClass[1]; // error: prop-missing
+                   ^
+
+References:
+   test.js:348:27
+   348|   declare const libClass: LibClass;
+                                  ^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:351:13
+
+Cannot get `modBanned['x']` because property `x` is missing in `ModBanned` [1]. [prop-missing]
+
+   test.js:351:13
+   351|   modBanned['x']; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:350:28
+   350|   declare const modBanned: ModBanned;
+                                   ^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:362:3
+
+Cannot cast `cycleCfg.foo` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:362:3
+   362|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
+          ^^^^^^^^^^^^
+
+References:
+   cycle_a.js:4:8
+     4|   foo: string,
+               ^^^^^^ [1]
+   test.js:362:19
+   362|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
+                          ^^^^^^ [2]
+
+
+
+Found 123 errors

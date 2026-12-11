@@ -1,10 +1,25 @@
 import type {
+  ExportedBadClass,
+  ExportedBadExact,
+  ExportedBadIface,
+  ExportedBadInexact,
+  ExportedBadInter,
+  ExportedBadMulti,
+  ExportedBadSpread,
+  ExportedBadTpl,
+  ExportedBadUpper,
+  ExportedMultiClass,
+  ExportedMultiIface,
+  ExportedSelfField,
+  ExportedSelfKeyof,
   ImportedLit,
   ImportedObj,
   ImportedOpaque,
   ImportedOpaqueStr,
   ImportedUnion,
 } from './defs';
+import type {CycleCfg} from './cycle_a';
+import type {ModBanned} from 'lib_mod';
 
 declare const sym: unique symbol;
 declare const sym2: unique symbol;
@@ -282,4 +297,67 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
   declare const badDirectEmpty: BadDirectEmptyOrLit;
   badDirectEmpty['a']; // error: prop-missing
+}
+
+// --- Cross-module (`type_sig_merge`) and libdef ignored indexers ---
+{
+  declare const expExact: ExportedBadExact;
+  expExact['a']; // error: prop-missing
+  expExact as {}; // ok: exactness preserved across export
+  ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
+
+  declare const expInexact: ExportedBadInexact;
+  expInexact['a']; // error: prop-missing
+  ({a: 1}) as ExportedBadInexact; // ok: inexactness preserved across export
+
+  declare const expMulti: ExportedBadMulti;
+  expMulti['a'] as string; // ok: [key: 'a'] ignored, falls through to [key: string]
+  expMulti['a'] as number; // error: string ~> number
+
+  declare const expSpread: ExportedBadSpread;
+  expSpread.foo as boolean; // ok
+  expSpread['a']; // error: prop-missing
+
+  declare const expTpl: ExportedBadTpl;
+  expTpl['foo_a']; // error: prop-missing
+
+  declare const expUpper: ExportedBadUpper;
+  expUpper['A']; // error: prop-missing
+
+  declare const expInter: ExportedBadInter;
+  expInter['a']; // error: prop-missing
+
+  declare const expIface: ExportedBadIface;
+  expIface['a']; // error: prop-missing
+
+  declare const expMultiIface: ExportedMultiIface;
+  expMultiIface['a'] as string; // ok
+  expMultiIface['a'] as number; // error: string ~> number
+
+  declare const expClass: ExportedBadClass;
+  expClass['a']; // error: prop-missing
+
+  declare const expMultiClass: ExportedMultiClass;
+  expMultiClass['a'] as string; // ok
+  expMultiClass['a'] as number; // error: string ~> number
+
+  declare const libBanned: LibBanned;
+  libBanned['a']; // error: prop-missing
+  declare const libIface: LibIface;
+  libIface['a']; // error: prop-missing
+  declare const libClass: LibClass;
+  libClass[1]; // error: prop-missing
+  declare const modBanned: ModBanned;
+  modBanned['x']; // error: prop-missing
+
+  // Exported `this`-referencing keys must not panic in `type_sig_merge`
+  declare const expSelfKeyof: ExportedSelfKeyof;
+  expSelfKeyof.k as string; // ok
+  declare const expSelfField: ExportedSelfField;
+  expSelfField.f['any'] as number; // ok
+
+  // Cross-file cyclic indexer key must NOT poison `CycleCfg` to `any`
+  declare const cycleCfg: CycleCfg;
+  cycleCfg.foo as string; // ok
+  cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
 }

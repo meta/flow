@@ -8,6 +8,7 @@
 #![feature(deref_patterns)]
 
 pub mod concrete_type_eq;
+pub mod dict_key;
 pub mod flow_cache;
 pub mod flow_js_utils;
 pub mod instantiation_utils;
