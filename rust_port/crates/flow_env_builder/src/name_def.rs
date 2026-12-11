@@ -2155,7 +2155,8 @@ impl<'a> DefFinder<'a> {
         if let Some(ref ja) = jsdoc_annot {
             self.type_annotation(ja)?;
         }
-        let optional = explicit_optional || (explicit_annot.is_none() && jsdoc_param_optional);
+        let has_explicit_annot = explicit_annot.is_some();
+        let optional = explicit_optional || (!has_explicit_annot && jsdoc_param_optional);
         let annot = explicit_annot.or(jsdoc_annot);
         let source = match &annot {
             Some(annot_val) => {
@@ -2254,7 +2255,7 @@ impl<'a> DefFinder<'a> {
             self.visit_expression(EnclosingContext::NoContext, &hints, &expr.1)?;
         }
 
-        if !found && annot.is_none() {
+        if !found && !has_explicit_annot {
             self.add_binding_with_kind(
                 EnvKey::new(DefLocType::FunctionParamLoc, loc.dupe()),
                 mk_reason(None, loc.dupe()),

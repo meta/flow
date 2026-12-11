@@ -805,6 +805,12 @@ where
         };
         // Skip default
         self.function_param_pattern_annotated(argument);
+        if self.cx.check_jsdoc()
+            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+            && let Some(ja) = flow_parser_utils::jsdoc_type::param(param)
+        {
+            let Ok(()) = self.type_annotation(&ja);
+        }
         if !flow_parser::ast_utils::pattern_has_binding(argument) && !pattern_has_annot(argument) {
             self.add(
                 loc.dupe(),
@@ -816,6 +822,13 @@ where
     fn function_rest_param_annotated(&mut self, expr: &ast::function::RestParam<ALoc, ALoc>) {
         let argument = &expr.argument;
         self.function_param_pattern_annotated(argument);
+        if self.cx.check_jsdoc()
+            && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file())
+            && let Some(ja) =
+                flow_parser_utils::jsdoc_type::rest_param(argument, expr.comments.as_ref())
+        {
+            let Ok(()) = self.type_annotation(&ja);
+        }
     }
 
     fn class_extends_sig(&mut self, extends: &ast::class::Extends<ALoc, ALoc>) {
@@ -1390,15 +1403,26 @@ where
             let params_list = &params.params;
             let rest = &params.rest;
             let this_ = &params.this_;
+            let jsdoc_enabled = self.cx.check_jsdoc()
+                && flow_parser_utils::jsdoc_type::enabled_for_file(&self.cx.file());
             for param in params_list.iter() {
                 // Only process RegularParam - ParamProperty doesn't have pattern bindings
                 if let ast::function::Param::RegularParam { argument, .. } = param {
                     self.visit_annotation_in_pattern(argument);
+                    if jsdoc_enabled && let Some(ja) = flow_parser_utils::jsdoc_type::param(param) {
+                        let Ok(()) = self.type_annotation(&ja);
+                    }
                 }
             }
             if let Some(rest) = rest {
                 let argument = &rest.argument;
                 self.visit_annotation_in_pattern(argument);
+                if jsdoc_enabled
+                    && let Some(ja) =
+                        flow_parser_utils::jsdoc_type::rest_param(argument, rest.comments.as_ref())
+                {
+                    let Ok(()) = self.type_annotation(&ja);
+                }
             }
             if let Some(this_) = this_ {
                 let annot = &this_.annot;
