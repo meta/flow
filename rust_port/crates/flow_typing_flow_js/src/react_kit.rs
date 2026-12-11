@@ -9,6 +9,8 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use dupe::OptionDupedExt;
+use flow_aloc::ALoc;
 use flow_common::error_ref::ExpressionReferenceData;
 use flow_common::error_ref::ExpressionReferenceKind;
 use flow_common::polarity::Polarity;
@@ -39,9 +41,12 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::FieldData;
+use flow_typing_type::type_::FunCallData;
+use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::HasOwnPropTData;
+use flow_typing_type::type_::JSXCreateElementData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupKind;
@@ -57,15 +62,18 @@ use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ReactAbstractComponentTData;
+use flow_typing_type::type_::ReactCreateElementCallData;
 use flow_typing_type::type_::ReactEffectType;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
+use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
@@ -83,6 +91,7 @@ use flow_typing_type::type_::object;
 use flow_typing_type::type_::object::ObjectToolReactConfigData;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::react;
+use flow_typing_type::type_::root_of_use_op;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_::unsoundness;
@@ -163,16 +172,51 @@ fn eval_annot_op<'cx>(
     )
 }
 
+fn intrinsic_loc(mut use_op: &UseOp, reason_op: &Reason) -> ALoc {
+    loop {
+        match root_of_use_op(use_op) {
+            VirtualRootUseOp::Speculation(inner) => use_op = inner,
+            VirtualRootUseOp::ReactCreateElementCall(
+                deref!(ReactCreateElementCallData { component, .. }),
+            ) => return component.loc().dupe(),
+            VirtualRootUseOp::JSXCreateElement(deref!(JSXCreateElementData { component, .. })) => {
+                return component.loc().dupe();
+            }
+            VirtualRootUseOp::TypeApplication {
+                type_:
+                    TypeApplicationTarget::Reason(op_reason)
+                    | TypeApplicationTarget::Typeof(
+                        deref!(TypeofApplicationData {
+                            reason: op_reason,
+                            ..
+                        }),
+                    ),
+            } => return op_reason.loc().dupe(),
+            VirtualRootUseOp::FunCall(deref!(FunCallData { op, .. }))
+            | VirtualRootUseOp::FunCallMethod(deref!(FunCallMethodData { op, .. })) => {
+                return op.loc().dupe();
+            }
+            _ => return reason_op.loc().dupe(),
+        }
+    }
+}
+
 fn get_intrinsic_props<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    use_op: &UseOp,
+    reason_op: &Reason,
     component: &Type,
 ) -> Result<Type, FlowJsException> {
-    let reason = type_util::reason_of_t(component);
+    let loc = intrinsic_loc(use_op, reason_op);
+    let reason = mk_reason(
+        type_util::reason_of_t(component).desc(false).duped(),
+        loc.dupe(),
+    );
     let intrinsics_reason = mk_reason(
         VirtualReasonDesc::RType("React.JSX.IntrinsicElements".into()),
-        reason.loc().dupe(),
+        loc.dupe(),
     );
     let intrinsics = FlowJs::get_builtin_type_with_env(
         cx,
@@ -187,13 +231,13 @@ fn get_intrinsic_props<'cx>(
             && let DefTInner::SingletonStrT { value: name, .. } = def_t.deref()
         {
             flow_typing_type::type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
-                loc: reason.loc().dupe(),
+                loc: loc.dupe(),
                 kind: ExpressionReferenceKind::Code(name.dupe()),
             }))
         } else {
             flow_typing_type::type_::ValueReference::Type(Box::new(
                 flow_typing_type::type_::ValueTypeReferenceData {
-                    loc: reason.loc().dupe(),
+                    loc: loc.dupe(),
                     type_desc: flow_js_utils::type_or_type_desc_for_error(component),
                 },
             ))
@@ -219,7 +263,7 @@ fn get_intrinsic_props<'cx>(
         env,
         trace,
         use_op,
-        reason,
+        &reason,
         &intrinsics,
         &Destructor::ElementType {
             index_type: component.dupe(),
@@ -517,7 +561,7 @@ fn props_to_tout<'cx>(
             }
             // Special case for intrinsic components.
             DefTInner::SingletonStrT { .. } | DefTInner::StrGeneralT(_) => {
-                let props = get_intrinsic_props(cx, env, trace, component)?;
+                let props = get_intrinsic_props(cx, env, trace, use_op, reason_op, component)?;
                 FlowJs::rec_flow_with_env(cx, env, trace, &props, tout)
             }
             DefTInner::ReactAbstractComponentT(
@@ -553,7 +597,7 @@ fn props_to_tout<'cx>(
             }
         },
         TypeInner::TemplateLiteralT { .. } => {
-            let props = get_intrinsic_props(cx, env, trace, component)?;
+            let props = get_intrinsic_props(cx, env, trace, use_op, reason_op, component)?;
             FlowJs::rec_flow_with_env(cx, env, trace, &props, tout)
         }
         // Any and any specializations
@@ -701,7 +745,7 @@ pub fn get_config<'cx>(
                 trace,
                 component,
                 &use_op,
-                &reason,
+                reason_op,
                 &type_util::collect_lower_bounds_use_t(reason.dupe(), props.dupe()),
             )
         })?
@@ -744,8 +788,8 @@ pub(super) fn run_with_env<'cx>(
         let intrinsic_to_props = |cx: &mut Context<'cx>, component: &Type| {
             // type Config = Readonly<React$JSXIntrinsicElements[T]>, where T is the intrinsic tag
             // type, e.g. 'div'. Anchor errors for the synthesized annotation to T's source location.
-            let reason_props = type_util::reason_of_t(component).dupe().replace_desc(None);
-            let props = get_intrinsic_props(cx, env, trace, component)?;
+            let reason_props = mk_reason(None, intrinsic_loc(use_op, reason_op));
+            let props = get_intrinsic_props(cx, env, trace, use_op, reason_op, component)?;
             let props = FlowJs::mk_type_destructor_with_env(
                 cx,
                 env,

@@ -18,15 +18,12 @@ Cannot create `Str` element because `{}` [1] is incompatible with `empty` [2]. [
 
    strings.js:13:2
    13| <Str />; // ERROR
-        ^^^
+        ^^^ [2]
 
 References:
    strings.js:13:1
    13| <Str />; // ERROR
        ^^^^^^^ [1]
-   strings.js:7:20
-    7| declare const Str: string;
-                          ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- strings.js:13:2
