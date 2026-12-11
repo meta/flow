@@ -8397,7 +8397,7 @@ fn has_value_literal<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
 
 /// Whether `t` contains a literal type or a template literal type that comes from a value: a
 /// literal that implicit instantiation may need to keep precise.
-fn has_inferred_literal<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+pub(super) fn has_inferred_literal<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     find_value_literal(cx, t, true)
 }
 

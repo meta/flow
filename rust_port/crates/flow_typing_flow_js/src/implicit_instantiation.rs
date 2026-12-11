@@ -1904,15 +1904,16 @@ pub mod kit {
         // the bound would reach the caller silently, so it is underconstrained instead. A partial
         // hint, which has placeholders, says nothing about their positions, so it only guides the
         // solve as a best-effort hint.
-        let (allow_underconstrained, rh) =
+        let (hint_available, allow_underconstrained, rh) =
             match (return_hint.1)(cx, false, true, None, reason_op.dupe())? {
-                HintEvalResult::HintAvailable(t, kind) => (true, Some((t, kind))),
-                HintEvalResult::DecompositionError => (true, None),
+                HintEvalResult::HintAvailable(t, kind) => (true, true, Some((t, kind))),
+                HintEvalResult::DecompositionError => (false, true, None),
                 HintEvalResult::EncounteredPlaceholder(t) => (
+                    false,
                     false,
                     Some((t, flow_common::hint::HintKind::BestEffortHint)),
                 ),
-                HintEvalResult::NoHint => (false, None),
+                HintEvalResult::NoHint => (false, false, None),
             };
 
         // The `has_syntactic_hint` flag will inform the decision on whether to keep
@@ -1938,6 +1939,15 @@ pub mod kit {
             rh,
             check,
         )?;
+        if has_syntactic_hint
+            && !hint_available
+            && !matches!(check.operation.2, Operation::SubtypeLowerPoly(_))
+            && soln
+                .values()
+                .any(|gt| walk::has_inferred_literal(cx, &gt.generalized))
+        {
+            cx.set_synthesis_produced_uncacheable_result();
+        }
         let has_generic_arg = has_generic_arg(cx, check);
         let result_t = instantiate_poly_with_subst_map(
             cx,
