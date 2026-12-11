@@ -1363,6 +1363,22 @@ fn code_desc_of_property<M: Dupe, T: Dupe>(
 }
 
 /// Describes an expression for error messages without a reason.
+pub fn mk_function_reference<T: Dupe>(
+    loc: T,
+    async_: bool,
+    generator: bool,
+) -> ExpressionReferenceData<T> {
+    ExpressionReferenceData {
+        loc,
+        kind: ExpressionReferenceKind::Function(match (async_, generator) {
+            (false, false) => ExpressionFunctionKind::Normal,
+            (true, false) => ExpressionFunctionKind::Async,
+            (false, true) => ExpressionFunctionKind::Generator,
+            (true, true) => ExpressionFunctionKind::AsyncGenerator,
+        }),
+    }
+}
+
 pub fn mk_expression_reference<M: Dupe, T: Dupe>(
     expr: &ast::expression::Expression<M, T>,
 ) -> ExpressionReferenceData<T> {

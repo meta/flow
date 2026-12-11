@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use flow_aloc::ALoc;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::Comment;
 use flow_parser::ast::Syntax;
 use flow_parser::ast::class::Property as ClassProperty;
@@ -44,6 +45,19 @@ pub enum Pattern {
         comments: Option<Syntax<ALoc, Arc<[Comment<ALoc>]>>>,
     },
     ParamPropertyPattern(ClassProperty<ALoc, (ALoc, Type)>),
+    Synthetic {
+        name: Option<FlowSmolStr>,
+        optional: bool,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum RestPattern {
+    Id {
+        id: PatternIdentifier<ALoc, (ALoc, Type)>,
+        comments: Option<Syntax<ALoc, ()>>,
+    },
+    Synthetic(Option<FlowSmolStr>),
 }
 
 #[derive(Debug, Clone)]
@@ -55,7 +69,6 @@ pub struct Param {
     pub default: Option<Expression<ALoc, ALoc>>,
     pub has_anno: bool,
     pub jsdoc_optional: bool,
-    pub jsdoc_synthetic: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -63,10 +76,8 @@ pub struct Rest {
     pub t: Type,
     pub loc: ALoc,
     pub ploc: ALoc,
-    pub id: PatternIdentifier<ALoc, (ALoc, Type)>,
+    pub pattern: RestPattern,
     pub has_anno: bool,
-    pub jsdoc_synthetic: bool,
-    pub comments: Option<Syntax<ALoc, ()>>,
 }
 
 #[derive(Debug, Clone)]

@@ -6,11 +6,13 @@
  */
 
 use dupe::Dupe;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_env_builder::env_api;
 use flow_parser::ast;
 use flow_parser::ast::function;
@@ -21,6 +23,7 @@ use flow_typing_flow_js::flow_js;
 use flow_typing_loc_env::func_stmt_config_types::Param;
 use flow_typing_loc_env::func_stmt_config_types::Pattern;
 use flow_typing_loc_env::func_stmt_config_types::Rest;
+use flow_typing_loc_env::func_stmt_config_types::RestPattern;
 use flow_typing_loc_env::func_stmt_config_types::ThisParam;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AssignVarTarget;
@@ -37,16 +40,10 @@ use crate::statement;
 
 pub fn param_type(param: &Param) -> FunParam {
     let (name, optional) = match &param.pattern {
-        Pattern::Id(id) => (
-            if param.jsdoc_synthetic && id.name.name.is_empty() {
-                None
-            } else {
-                Some(id.name.name.dupe())
-            },
-            id.optional,
-        ),
+        Pattern::Id(id) => (Some(id.name.name.dupe()), id.optional),
         Pattern::Object { optional, .. } | Pattern::Array { optional, .. } => (None, *optional),
         Pattern::ParamPropertyPattern(_) => (None, false),
+        Pattern::Synthetic { name, optional } => (name.dupe(), *optional),
     };
     FunParam {
         name,
@@ -56,11 +53,9 @@ pub fn param_type(param: &Param) -> FunParam {
 }
 
 pub fn rest_type(rest: &Rest) -> FunRestParam {
-    let name = &rest.id.name.name;
-    let name_opt = if rest.jsdoc_synthetic && name.is_empty() {
-        None
-    } else {
-        Some(name.dupe())
+    let name_opt = match &rest.pattern {
+        RestPattern::Id { id, .. } => Some(id.name.name.dupe()),
+        RestPattern::Synthetic(name) => name.dupe(),
     };
     FunRestParam(name_opt, rest.loc.dupe(), rest.t.dupe())
 }
@@ -91,7 +86,6 @@ pub fn subst_param<'a>(
         default: param.default.dupe(),
         has_anno: param.has_anno,
         jsdoc_optional: param.jsdoc_optional,
-        jsdoc_synthetic: param.jsdoc_synthetic,
     }
 }
 
@@ -105,10 +99,8 @@ pub fn subst_rest<'a>(
         t,
         loc: rest.loc.dupe(),
         ploc: rest.ploc.dupe(),
-        id: rest.id.clone(),
+        pattern: rest.pattern.clone(),
         has_anno: rest.has_anno,
-        jsdoc_synthetic: rest.jsdoc_synthetic,
-        comments: rest.comments.dupe(),
     }
 }
 
@@ -198,6 +190,27 @@ fn eval_default<'a>(
         .transpose()
 }
 
+fn synthetic_ident_pattern(
+    loc: &ALoc,
+    name: Option<&FlowSmolStr>,
+    t: &Type,
+    optional: bool,
+) -> pattern::Pattern<ALoc, (ALoc, Type)> {
+    pattern::Pattern::Identifier {
+        loc: (loc.dupe(), t.dupe()),
+        inner: pattern::Identifier {
+            name: ast::Identifier::new(ast::IdentifierInner {
+                loc: (loc.dupe(), t.dupe()),
+                name: name.duped().unwrap_or_else(|| FlowSmolStr::new_inline("")),
+                comments: None,
+            }),
+            annot: ast::types::AnnotationOrHint::Missing((loc.dupe(), t.dupe())),
+            optional,
+        }
+        .into(),
+    }
+}
+
 pub fn eval_param<'a>(
     cx: &mut Context<'a>,
     param: &Param,
@@ -210,19 +223,13 @@ pub fn eval_param<'a>(
         default,
         has_anno,
         jsdoc_optional: _,
-        jsdoc_synthetic,
     } = param;
-    if *jsdoc_synthetic && let Pattern::Id(id) = pattern {
-        return Ok(function::Param::RegularParam {
-            loc: loc.dupe(),
-            argument: pattern::Pattern::Identifier {
-                loc: (ploc.dupe(), t.dupe()),
-                inner: id.clone().into(),
-            },
-            default: None,
-        });
-    }
     match pattern {
+        Pattern::Synthetic { name, optional } => Ok(function::Param::RegularParam {
+            loc: loc.dupe(),
+            argument: synthetic_ident_pattern(ploc, name.as_ref(), t, *optional),
+            default: None,
+        }),
         Pattern::Id(id) => {
             let name_loc = id.name.loc.0.dupe();
             let name = &id.name.name;
@@ -319,32 +326,29 @@ pub fn eval_rest<'a>(
         t,
         loc,
         ploc,
-        id,
+        pattern,
         has_anno: _,
-        jsdoc_synthetic,
-        comments,
     } = rest;
-    if *jsdoc_synthetic {
-        return function::RestParam {
+    match pattern {
+        RestPattern::Synthetic(name) => function::RestParam {
             loc: loc.dupe(),
-            argument: pattern::Pattern::Identifier {
-                loc: (ploc.dupe(), t.dupe()),
-                inner: id.clone().into(),
-            },
+            argument: synthetic_ident_pattern(ploc, name.as_ref(), t, false),
             comments: None,
-        };
-    }
-    let name_loc = id.name.loc.0.dupe();
-    let name = &id.name.name;
-    let reason = reason::mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), name_loc);
-    let t = type_env::find_write(cx, env_api::DefLocType::OrdinaryNameLoc, reason);
-    function::RestParam {
-        loc: loc.dupe(),
-        argument: pattern::Pattern::Identifier {
-            loc: (ploc.dupe(), t),
-            inner: id.clone().into(),
         },
-        comments: comments.dupe(),
+        RestPattern::Id { id, comments } => {
+            let name_loc = id.name.loc.0.dupe();
+            let name = &id.name.name;
+            let reason = reason::mk_reason(VirtualReasonDesc::RIdentifier(name.dupe()), name_loc);
+            let t = type_env::find_write(cx, env_api::DefLocType::OrdinaryNameLoc, reason);
+            function::RestParam {
+                loc: loc.dupe(),
+                argument: pattern::Pattern::Identifier {
+                    loc: (ploc.dupe(), t),
+                    inner: id.clone().into(),
+                },
+                comments: comments.dupe(),
+            }
+        }
     }
 }
 

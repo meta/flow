@@ -511,43 +511,76 @@ impl<'a, M: JsdocLoc> FuncAnnot<'a, M> {
     }
 }
 
+/// Extracts `(name, annot, optional)` from a function type parameter without panicking
+/// on an unannotated destructuring parameter.
+pub fn func_type_param_parts<M: Dupe>(
+    param: &types::function::ParamKind<M, M>,
+) -> (
+    Option<&flow_parser::ast::Identifier<M, M>>,
+    Option<&Type<M, M>>,
+    bool,
+) {
+    match param {
+        types::function::ParamKind::Anonymous(t) => (None, Some(t), false),
+        types::function::ParamKind::Labeled {
+            name,
+            annot,
+            optional,
+        } => (Some(name), Some(annot), *optional),
+        types::function::ParamKind::Destructuring(pat) => match pat {
+            pattern::Pattern::Identifier { inner, .. } => (
+                Some(&inner.name),
+                match &inner.annot {
+                    AnnotationOrHint::Available(a) => Some(&a.annotation),
+                    AnnotationOrHint::Missing(_) => None,
+                },
+                inner.optional,
+            ),
+            pattern::Pattern::Object { inner, .. } => (
+                None,
+                match &inner.annot {
+                    AnnotationOrHint::Available(a) => Some(&a.annotation),
+                    AnnotationOrHint::Missing(_) => None,
+                },
+                inner.optional,
+            ),
+            pattern::Pattern::Array { inner, .. } => (
+                None,
+                match &inner.annot {
+                    AnnotationOrHint::Available(a) => Some(&a.annotation),
+                    AnnotationOrHint::Missing(_) => None,
+                },
+                inner.optional,
+            ),
+            pattern::Pattern::Expression { .. } => (None, None, false),
+        },
+    }
+}
+
 /// Looks up the JSDoc fallback annotation and optionality for the `index`-th positional JS
 /// parameter against a JSDoc function type `ft`.
 pub fn func_param_at<M: JsdocLoc>(
     ft: &types::Function<M, M>,
     index: usize,
 ) -> (Option<Annotation<M, M>>, bool) {
-    use types::function::ParamKind;
     use types::tuple;
 
     if let Some(tp) = ft.params.params.get(index) {
-        return match &tp.param {
-            ParamKind::Anonymous(t) => (
-                Some(Annotation {
-                    loc: t.loc().dupe(),
-                    annotation: t.clone(),
-                }),
-                false,
-            ),
-            ParamKind::Labeled {
-                annot: t, optional, ..
-            } => (
-                Some(Annotation {
-                    loc: t.loc().dupe(),
-                    annotation: t.clone(),
-                }),
-                *optional,
-            ),
-            ParamKind::Destructuring(_) => (None, false),
-        };
+        let (_, t_opt, optional) = func_type_param_parts(&tp.param);
+        return (
+            t_opt.map(|t| Annotation {
+                loc: t.loc().dupe(),
+                annotation: t.dupe(),
+            }),
+            optional,
+        );
     }
 
     let Some(tr) = &ft.params.rest else {
         return (None, false);
     };
-    let rest_ty = match &tr.argument.param {
-        ParamKind::Anonymous(t) | ParamKind::Labeled { annot: t, .. } => t,
-        ParamKind::Destructuring(_) => return (None, false),
+    let (_, Some(rest_ty), _) = func_type_param_parts(&tr.argument.param) else {
+        return (None, false);
     };
     if let Some(elem) = array_elem_type(rest_ty) {
         return (

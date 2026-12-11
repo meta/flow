@@ -3246,21 +3246,13 @@ fn resolve<'cx>(
         ) => {
             let rhs_t = expression(cx, None, None, None, &rhs.1)?;
             if let Some(annot) = jsdoc_annot {
-                let (annot_t, _) =
-                    flow_typing_statement::type_annotation::mk_type_available_annotation(
-                        cx,
-                        FlowOrdMap::default(),
-                        annot,
-                        BindsSingleValue::No,
-                    )?;
-                let use_op = type_::UseOp::op(type_::RootUseOp::Cast {
-                    lower: Box::new(reason::mk_expression_reference(&rhs.1)),
-                    upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&annot_t)),
-                });
-                flow_js_utils::flow_js_result_to_job_error(
-                    type_operation_utils::perform_type_cast(cx, use_op, &rhs_t, &annot_t),
-                )?;
-                annot_t
+                statement::cast_with_jsdoc_annot(
+                    cx,
+                    FlowOrdMap::default(),
+                    annot,
+                    reason::mk_expression_reference(&rhs.1),
+                    &rhs_t,
+                )?
             } else {
                 rhs_t
             }
