@@ -3005,14 +3005,6 @@ pub struct ResolveSpreadTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CondTData {
-    pub loc: ALoc,
-    pub opt_type: Option<Type>,
-    pub true_t: Type,
-    pub collector: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExtendsUseTData {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3803,7 +3795,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
     ResolveSpreadT(Box<ResolveSpreadTData>),
-    CondT(Box<CondTData>),
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
     FilterOptionalT(Reason, type_collector::TypeCollector, bool),
@@ -3914,7 +3905,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ReactKitT(a) => UseTInner::ReactKitT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
             UseTInner::ResolveSpreadT(a) => UseTInner::ResolveSpreadT(a.clone()),
-            UseTInner::CondT(a) => UseTInner::CondT(a.clone()),
             UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
             UseTInner::FilterOptionalT(a, b, c) => {
@@ -4045,7 +4035,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1 == a2,
-            (UseTInner::CondT(a1), UseTInner::CondT(a2)) => a1 == a2,
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
             (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
@@ -4210,7 +4199,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ReactKitT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
             UseTInner::ResolveSpreadT(a) => a.hash(state),
-            UseTInner::CondT(a) => a.hash(state),
             UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
             UseTInner::FilterOptionalT(a, b, c) => {
@@ -4292,7 +4280,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
                 UseTInner::ResolveSpreadT(..) => 43,
-                UseTInner::CondT(..) => 44,
                 UseTInner::ExtendsUseT(..) => 45,
                 UseTInner::ResolveUnionT(..) => 47,
                 UseTInner::FilterOptionalT(..) => 52,
@@ -4447,7 +4434,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1.cmp(a2),
-            (UseTInner::CondT(a1), UseTInner::CondT(a2)) => a1.cmp(a2),
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
             (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
@@ -4611,7 +4597,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ReactKitT(a) => f.debug_tuple("ReactKitT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
             UseTInner::ResolveSpreadT(a) => f.debug_tuple("ResolveSpreadT").field(a).finish(),
-            UseTInner::CondT(a) => f.debug_tuple("CondT").field(a).finish(),
             UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
             UseTInner::FilterOptionalT(a, b, c) => f
@@ -7708,6 +7693,11 @@ pub enum ConcretizationKind {
     },
     ConcretizeForUnusedPromiseCheck,
     ConcretizeForConstructorReturn,
+    /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
+    /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
+    ConcretizeForDefaultProps {
+        keep_opaque: bool,
+    },
     ConcretizeAll,
 }
 
@@ -13567,6 +13557,12 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForConstructorReturn => {
                 "ConcretizeT ConcretizeForConstructorReturn".to_string()
             }
+            ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
+                format!(
+                    "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
+                    keep_opaque
+                )
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13641,7 +13637,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ToStringT { .. } => "ToStringT".to_string(),
         UseTInner::ValueToTypeReferenceT(..) => "ValueToTypeReferenceT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
-        UseTInner::CondT(..) => "CondT".to_string(),
         UseTInner::ResolveUnionT(..) => "ResolveUnionT".to_string(),
         UseTInner::FilterOptionalT(..) => "FilterOptionalT".to_string(),
         UseTInner::FilterMaybeT(..) => "FilterMaybeT".to_string(),

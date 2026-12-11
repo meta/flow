@@ -725,6 +725,16 @@ impl FlowJs {
         helpers::possible_concrete_types_for_destructuring(cx, env, reason, t)
     }
 
+    pub(super) fn possible_concrete_types_for_default_props_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason: &Reason,
+        t: &Type,
+        keep_opaque: bool,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        helpers::possible_concrete_types_for_default_props(cx, env, reason, t, keep_opaque)
+    }
+
     fn possible_concrete_types_for_computed_object_keys_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

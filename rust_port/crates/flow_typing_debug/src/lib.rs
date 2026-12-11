@@ -199,7 +199,6 @@ use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CanonicalRendersForm;
-use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -1635,20 +1634,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 }
                 type_::Cont::Collect(_) => format!("{} ~> TypeCollector", name),
             };
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::CondT(
-            deref!(CondTData {
-                opt_type: then_t,
-                true_t: else_t,
-                ..
-            }),
-        ) => {
-            let then_str = match then_t {
-                Some(t) => format!("Some ({})", kid(tvars, t)),
-                None => "None".to_string(),
-            };
-            let extra = format!("{}, {}", then_str, kid(tvars, else_t));
             p(cx, use_t, true, &extra)
         }
         UseTInner::ExtendsUseT(

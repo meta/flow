@@ -22,7 +22,6 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js_env::FlowJsEnv;
-use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::DictType;
@@ -798,6 +797,43 @@ pub fn run<'cx>(
     )
 }
 
+/// Collects the value of a config prop that has a default: `default` where the prop's type `t` is
+/// empty, otherwise `t`. An opaque type stands for the members of its upper bound that are not
+/// empty, and `default` for those that are.
+fn collect_or_default_if_empty<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+    default: &Type,
+    collector: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let is_empty = |t: &Type| match t.deref() {
+        TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::EmptyT),
+        _ => false,
+    };
+    for t in FlowJs::possible_concrete_types_for_default_props_with_env(cx, env, reason, t, true)? {
+        if is_empty(&t) {
+            collector.add(default.dupe());
+        } else if let TypeInner::NominalT { nominal_type, .. } = t.deref()
+            && nominal_type.upper_t.is_some()
+        {
+            for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
+                cx, env, reason, &t, false,
+            )? {
+                collector.add(if is_empty(&bound) {
+                    default.dupe()
+                } else {
+                    t.dupe()
+                });
+            }
+        } else {
+            collector.add(t);
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn run_with_env<'cx>(
     trace: DepthTrace,
     cx: &mut Context<'cx>,
@@ -1205,17 +1241,8 @@ pub(super) fn run_with_env<'cx>(
                                     reason,
                                     &t1,
                                 )?;
-                                FlowJs::rec_flow_with_env(
-                                    cx,
-                                    env,
-                                    trace,
-                                    &open_t,
-                                    &UseT::new(UseTInner::CondT(Box::new(CondTData {
-                                        loc: reason.loc().dupe(),
-                                        opt_type: None,
-                                        true_t: t2.dupe(),
-                                        collector: collector.dupe(),
-                                    }))),
+                                collect_or_default_if_empty(
+                                    cx, env, reason, &open_t, &t2, &collector,
                                 )?;
                                 let t = collector
                                     .union_opt(reason.dupe())

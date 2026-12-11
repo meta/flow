@@ -38,7 +38,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         UseTInner::ArrRestT(..)
         | UseTInner::CallT(..)
         | UseTInner::CallElemT(..)
-        | UseTInner::CondT(..)
         | UseTInner::ConstructorT(..)
         | UseTInner::ElemT(..)
         | UseTInner::ExtendsUseT(..)

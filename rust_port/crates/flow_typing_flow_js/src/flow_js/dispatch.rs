@@ -45,7 +45,6 @@ use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ConcretizeTData;
-use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
@@ -4497,7 +4496,7 @@ fn __flow_impl<'cx>(
                             data.seen.extend_seen(&branch_data.seen);
                         }
                         for t in branch_collector.collect_to_vec() {
-                            data.collector.add(t);
+                            data.collector.add_including_empty(t);
                         }
                         if let Some((sub_unions, outer_unions)) = branch_unions {
                             for u_t in sub_unions.collect_to_vec() {
@@ -5817,27 +5816,14 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDestructuring
-                        | ConcretizationKind::ConcretizeForUnusedPromiseCheck,
+                        | ConcretizationKind::ConcretizeForUnusedPromiseCheck
+                        | ConcretizationKind::ConcretizeForDefaultProps { .. },
                     collector,
                     ..
                 }),
             ),
         ) => {
             collector.add(l.dupe());
-        }
-        // A polymorphic value is not empty, so the conditional type switch below passes it on
-        // without instantiating it.
-        (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            CondT(
-                deref!(CondTData {
-                    opt_type: then_t_opt,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(then_t_opt.as_ref().unwrap_or(l).dupe());
         }
 
         // The rules below are hit when a polymorphic type appears outside a
@@ -9788,13 +9774,14 @@ fn __flow_impl<'cx>(
         // * opaque types part 2 *
         // ***********************
 
-        // Predicate_kit should not see unwrapped opaque type
+        // Predicate_kit and default props should not see unwrapped opaque type
         (
             NominalT { .. },
             ConcretizeT(
                 deref!(ConcretizeTData {
                     reason: _,
-                    kind: ConcretizationKind::ConcretizeForPredicate(_),
+                    kind: ConcretizationKind::ConcretizeForPredicate(_)
+                        | ConcretizationKind::ConcretizeForDefaultProps { keep_opaque: true },
                     seen: _,
                     collector,
                 }),
@@ -9814,49 +9801,6 @@ fn __flow_impl<'cx>(
         ) => {
             let sealed = bounded_id.with_bound(reason_of_t(l).dupe(), l.dupe());
             continue_(cx, env, trace, &sealed, cont)?;
-        }
-        // Preserve NominalT as consequent, but branch based on the bound
-        (
-            NominalT {
-                nominal_type: opaque,
-                ..
-            },
-            CondT(
-                deref!(CondTData {
-                    loc,
-                    opt_type: then_t_opt,
-                    true_t: else_t,
-                    collector,
-                }),
-            ),
-        ) if opaque.upper_t.is_some() => {
-            let t = opaque.upper_t.as_ref().unwrap();
-            let new_then_t_opt = match then_t_opt {
-                Some(_) => then_t_opt.dupe(),
-                None => Some(l.dupe()),
-            };
-            FlowJs::flow_upper_bound_unless_cycle(
-                cx,
-                env,
-                l,
-                || u.dupe(),
-                |cx| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(CondT(Box::new(CondTData {
-                                loc: loc.dupe(),
-                                opt_type: new_then_t_opt,
-                                true_t: else_t.dupe(),
-                                collector: collector.dupe(),
-                            }))),
-                        ),
-                    )
-                },
-            )?;
         }
         // Opaque types may be treated as their supertype when they are a lower bound for a use
         (
@@ -10634,27 +10578,19 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-
-        // ***************************
-        // * conditional type switch *
-        // ***************************
         (
             _,
-            CondT(
-                deref!(CondTData {
-                    loc: _,
-                    opt_type: then_t_opt,
-                    true_t: else_t,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForDefaultProps { .. },
                     collector,
+                    ..
                 }),
             ),
         ) => {
-            let t = match l.deref() {
-                DefT(_, deref!(EmptyT)) => else_t,
-                _ => then_t_opt.as_ref().unwrap_or(l),
-            };
-            collector.add(t.dupe());
+            collector.add_including_empty(l.dupe());
         }
+
         // *****************
         // * repositioning *
         // *****************

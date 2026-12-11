@@ -474,7 +474,8 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         // Work has to happen when Empty flows to these types
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLowerBounds,
+                kind: ConcretizationKind::ConcretizeForLowerBounds
+                    | ConcretizationKind::ConcretizeForDefaultProps { .. },
                 ..
             }),
         ) => false,
@@ -488,7 +489,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         {
             false
         }
-        UseTInner::CondT(..) => false,
         UseTInner::ConditionalT(..) => false,
         UseTInner::FilterMaybeT(..) => false,
         UseTInner::ObjKitT(..) => false,
@@ -3666,6 +3666,22 @@ pub(super) fn possible_concrete_types_for_destructuring<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForDestructuring,
+        cx,
+        env,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_default_props<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+    keep_opaque: bool,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForDefaultProps { keep_opaque },
         cx,
         env,
         reason,

@@ -457,6 +457,31 @@ References:
                                                             ^^^^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------- default_props_undefined.js:16:4
+
+Cannot create `Bar` element because in property `baz`: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `string` [1] is incompatible with `undefined` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   default_props_undefined.js:16:4
+    16|   <Bar baz={x} />; // Error: where `x` is empty, React uses the default, a string
+           ^^^
+
+References:
+   default_props_undefined.js:12:30
+    12|   static defaultProps: {baz: string, ...} = {baz: '42'};
+                                     ^^^^^^ [1]
+   default_props_undefined.js:11:41
+    11| class Bar extends React.Component<{baz: number, ...}, void> {
+                                                ^^^^^^ [2]
+   <BUILTINS>/react.js:146:53
+   146|   type InexactPartial<T> = {[K in keyof T]?: T[K] | undefined};
+                                                            ^^^^^^^^^ [3]
+
+
 Error ---------------------------------------------------------------------------------- default_props_write_only.js:7:2
 
 Cannot create `K` element because property `defaultProps` is not readable. [cannot-read]
@@ -2753,4 +2778,4 @@ References:
 
 
 
-Found 151 errors
+Found 152 errors

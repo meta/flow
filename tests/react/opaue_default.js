@@ -1,8 +1,9 @@
 /* This is a regression test. When the config passed to createElement and the
- * component's defaultProps both define a given property, we do a CondT test to
- * ensure that void-typed config values are replaced with the default value.
- * This CondT check used to unwrap opaque types with a declared supertype, which
- * would cause an error. Instead, we need to preserve the unwrapped opaque type.
+ * component's defaultProps both define a given property, we check whether the
+ * config value is empty to replace void-typed config values with the default
+ * value. This check used to unwrap opaque types with a declared supertype,
+ * which would cause an error. Instead, we need to preserve the unwrapped
+ * opaque type.
  */
 
 const React = require("react");
@@ -17,3 +18,8 @@ class C extends React.Component<Props, void> {
 }
 
 (<C foo={x} />); // OK
+
+declare opaque type U: void;
+declare const u: U;
+
+(<C foo={u} />); // OK: `u` is undefined, so `foo` is the default

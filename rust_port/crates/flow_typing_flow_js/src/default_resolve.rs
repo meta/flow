@@ -23,7 +23,6 @@ use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
-use flow_typing_type::type_::CondTData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
@@ -329,10 +328,6 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => resolve_spread_resolve(cx, &resolve_spread_type.rrt_resolve_to),
-        UseTInner::CondT(deref!(CondTData { collector, .. })) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ExtendsUseT(..) => Ok(()),
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)

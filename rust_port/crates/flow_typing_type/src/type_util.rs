@@ -965,7 +965,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         | UseTInner::ObjTestProtoT(_, _)
         | UseTInner::GetValuesT(_, _)
         | UseTInner::ConcretizeT(..)
-        | UseTInner::CondT(..)
         | UseTInner::ResolveUnionT(..)
         | UseTInner::ExitRendersT { .. }
         | UseTInner::SealGenericT(..)
