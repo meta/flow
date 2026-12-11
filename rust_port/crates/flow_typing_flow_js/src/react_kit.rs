@@ -501,7 +501,7 @@ fn props_to_tout<'cx>(
                     },
                 )?;
                 let class = component_class(cx, env, r, &props)?;
-                FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), component, &class)?;
                 add_optional_ref_prop_to_props(cx, env, trace, &props, reason_op, i, tout)?;
                 Ok(())
             }
@@ -681,7 +681,7 @@ pub fn get_config<'cx>(
         )?;
         // The class must be a React class component.
         let class = component_class(cx, env, reason_class, &props)?;
-        FlowJs::rec_flow_t_with_env(cx, env, trace, unknown_use(), component, &class)?;
+        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), component, &class)?;
         // Same fields as {...Props, ref?: Ref}, with exactness inherited from Props.
         let props = {
             // The inline object annotation {ref?: Ref}.
@@ -810,7 +810,7 @@ pub(super) fn run_with_env<'cx>(
                     let props = Type::new(TypeInner::EvalT {
                         type_: c.dupe(),
                         defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
-                            unknown_use(),
+                            use_op.dupe(),
                             reason_op.dupe(),
                             Rc::new(Destructor::ReactElementConfigType),
                         )),
