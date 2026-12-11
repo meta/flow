@@ -271,23 +271,6 @@ pub mod server_instance {
                         flow_hh_logger::error!("Failed to look up request '{}'", request_id);
                     }
                     Some((_req, client)) => {
-                        let mut response = response;
-                        if let flow_server_env::server_prot::response::Response::STATUS {
-                            watcher_error,
-                            ..
-                        } = &mut response
-                            && let (
-                                _,
-                                (
-                                    _,
-                                    flow_server_env::file_watcher_status::StatusKind::Unhealthy {
-                                        reason,
-                                    },
-                                ),
-                            ) = crate::status_stream::get_status()
-                        {
-                            *watcher_error = Some(reason);
-                        }
                         let msg = monitor_prot::MonitorToClientMessage::Data(response);
                         if !client.write_and_close(msg) {
                             flow_hh_logger::debug!(
@@ -939,7 +922,7 @@ pub mod server_instance {
             }
         }
 
-        flow_hh_logger::debug!("File watcher ({}) initialized", watcher_name);
+        flow_hh_logger::debug!("File watcher ({}) ready!", watcher_name);
 
         let any_watcher_arc = std::sync::Arc::new(any_watcher);
 

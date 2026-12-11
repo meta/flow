@@ -1656,11 +1656,6 @@ fn show_connected_status(cenv: &mut ConnectedEnv) {
     } else {
         let (_, ref watcher_status) = cenv.c_server_status;
         match watcher_status {
-            Some((_, file_watcher_status::StatusKind::Unhealthy { reason })) => {
-                let message = format!("Flow results may be stale: {reason}");
-                let short_message = Some(message_with_prefix("watcher unhealthy"));
-                (MessageType::WARNING, message, short_message, None, None)
-            }
             Some((_, file_watcher_status::StatusKind::Deferred { reason })) => {
                 let message = format!("Waiting for {} to finish", reason);
                 let short_message = Some(message_with_prefix("blocked"));

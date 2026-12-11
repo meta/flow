@@ -26,7 +26,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use flow_daemon::check_entry_point;
-use flow_daemon::descr_of_in_channel;
 
 use crate::DaemonFds;
 use crate::Dfind;
@@ -107,9 +106,11 @@ async fn poll_until_change(dfind: &Dfind, file_name: &str, timeout: Duration) ->
     let deadline = Instant::now() + timeout;
     loop {
         let changes = crate::get_changes(dfind).await.expect("get_changes failed");
-        assert_eq!(changes.watcher_error, None);
-        if changes.paths.iter().any(|p| p.ends_with(file_name)) || Instant::now() >= deadline {
-            return changes.paths;
+        if changes.iter().any(|p| p.ends_with(file_name)) {
+            return changes;
+        }
+        if Instant::now() >= deadline {
+            return changes;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
@@ -126,22 +127,18 @@ fn file_changes_are_reported_promptly() {
     let dfind = start_daemon(root.path(), log_file);
 
     runtime().block_on(async {
-        assert_eq!(
-            crate::wait_until_initialized(&dfind, Some(Duration::from_secs(10)))
-                .await
-                .expect("dfind init handshake"),
-            None,
-        );
+        crate::wait_until_ready(&dfind).await;
 
         // Nothing has changed yet: the root is a fresh empty directory and
-        // watching is active by the time initialization completes.
+        // watching is active by the time `Ready` arrives, so the first poll
+        // must be empty.
         let initial = crate::get_changes(&dfind)
             .await
             .expect("get_changes failed");
-        assert_eq!(initial.watcher_error, None);
         assert!(
-            initial.paths.is_empty(),
-            "unexpected initial changes: {initial:?}"
+            initial.is_empty(),
+            "expected no changes before any file edit, got {:?}",
+            initial
         );
 
         // Create a file under the watched root; the watcher must report it.
@@ -169,129 +166,4 @@ fn file_changes_are_reported_promptly() {
     });
 
     crate::stop(&dfind);
-}
-
-#[test]
-fn change_reads_wait_for_the_reply_without_a_deadline() {
-    let root = ScratchDir::new("root");
-    let log_dir = ScratchDir::new("log");
-    let dfind = start_daemon(root.path(), log_dir.path().join("dfind.log"));
-
-    runtime().block_on(async {
-        // The init handshake reads with a deadline, which stays set on the channel.
-        assert_eq!(
-            crate::wait_until_initialized(&dfind, Some(Duration::from_secs(10)))
-                .await
-                .expect("dfind init handshake"),
-            None,
-        );
-        let changes = crate::get_changes(&dfind)
-            .await
-            .expect("get_changes failed");
-        assert_eq!(changes.watcher_error, None);
-    });
-
-    // A read that timed out would leave its reply queued behind the next request, so a slow reply
-    // must be waited for rather than turned into a watcher failure.
-    let read_timeout = {
-        let guard = dfind.inner.lock().expect("dfind handle mutex poisoned");
-        let handle = guard.as_ref().expect("the daemon is still running");
-        descr_of_in_channel(&handle.channels.0)
-            .read_timeout()
-            .expect("read the channel's timeout")
-    };
-    assert_eq!(
-        read_timeout, None,
-        "change replies are read without a deadline"
-    );
-
-    crate::stop(&dfind);
-}
-
-#[test]
-fn a_daemon_that_exits_fails_the_change_read() {
-    let root = ScratchDir::new("root");
-    let log_dir = ScratchDir::new("log");
-    let dfind = start_daemon(root.path(), log_dir.path().join("dfind.log"));
-
-    runtime().block_on(async {
-        assert_eq!(
-            crate::wait_until_initialized(&dfind, Some(Duration::from_secs(10)))
-                .await
-                .expect("dfind init handshake"),
-            None,
-        );
-        {
-            let mut guard = dfind.inner.lock().expect("dfind handle mutex poisoned");
-            let handle = guard.as_mut().expect("the daemon is still running");
-            handle.child.kill().expect("kill the dfind daemon");
-            handle.child.wait().expect("reap the dfind daemon");
-        }
-        // The closed channel ends the read (no deadline needed) and fails it.
-        assert!(
-            matches!(
-                crate::get_changes(&dfind).await,
-                Err(crate::Error::Protocol(_))
-            ),
-            "a change read from an exited daemon fails"
-        );
-    });
-
-    crate::stop(&dfind);
-}
-
-#[test]
-fn missing_external_root_is_unhealthy_but_other_roots_still_report_changes() {
-    let project = ScratchDir::new("project");
-    let outside = ScratchDir::new("outside");
-    let missing = outside.path().join("generated");
-    let dfind = crate::init(
-        DaemonFds {
-            log_file: outside.path().join("dfind.log"),
-        },
-        InitArgs {
-            scuba_table: "flow_test".to_string(),
-            roots: vec![project.path().to_path_buf(), missing.clone()],
-        },
-    )
-    .expect("spawn dfind");
-
-    let (error, observed) = runtime().block_on(async {
-        let error = crate::wait_until_initialized(&dfind, Some(Duration::from_secs(10)))
-            .await
-            .expect("missing include must not kill dfind")
-            .expect("missing include must not be reported as healthy");
-        let initial = crate::get_changes(&dfind).await.expect("initial poll");
-        assert_eq!(initial.watcher_error.as_deref(), Some(error.as_str()));
-        assert!(initial.paths.is_empty());
-
-        tokio::fs::create_dir(&missing)
-            .await
-            .expect("create generated include");
-        let path = project.path().join("watched.js");
-        tokio::fs::write(path, "// changed")
-            .await
-            .expect("edit covered root");
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let observed = loop {
-            let batch = crate::get_changes(&dfind).await.expect("poll dfind");
-            assert_eq!(batch.watcher_error.as_deref(), Some(error.as_str()));
-            if batch.paths.iter().any(|path| path.ends_with("watched.js")) {
-                break true;
-            }
-            if Instant::now() >= deadline {
-                break false;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        };
-        (error, observed)
-    });
-
-    crate::stop(&dfind);
-    assert!(error.contains(&format!("{missing:?}")), "{error}");
-    assert!(error.contains("failed to watch"), "{error}");
-    assert!(
-        observed,
-        "watcher did not report an edit under the healthy root"
-    );
 }

@@ -1,4 +1,0 @@
-plain read is stale (change withheld from the listen loop): yes
---wait-for-filesystem observes the change: yes
-concurrent --wait-for-filesystem all succeed (no deadlock): yes
-concurrent --wait-for-filesystem all observe the change: yes

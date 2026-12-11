@@ -18,7 +18,6 @@ pub enum StatusKind {
     Initializing,
     Ready,
     Deferred { reason: String },
-    Unhealthy { reason: String },
 }
 
 pub type Status = (FileWatcher, StatusKind);
@@ -37,7 +36,6 @@ pub fn string_of_status_prime(status: &StatusKind) -> String {
         StatusKind::Initializing => "still initializing".to_string(),
         StatusKind::Ready => "ready".to_string(),
         StatusKind::Deferred { reason } => format!("deferred ({})", reason),
-        StatusKind::Unhealthy { reason } => format!("unhealthy ({reason})"),
     }
 }
 

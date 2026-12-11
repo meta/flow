@@ -9,17 +9,14 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::time::Duration;
 
 use flow_daemon::Handle;
 use flow_daemon::StdioFd;
+use flow_daemon::from_channel;
 use flow_daemon::kill;
 use flow_daemon::null_fd;
 use flow_daemon::spawn;
-use flow_daemon::try_from_channel;
-use flow_daemon::try_to_channel;
-use serde::Deserialize;
-use serde::Serialize;
+use flow_daemon::to_channel;
 
 pub mod dfind_server;
 
@@ -30,17 +27,14 @@ use crate::dfind_server::Msg;
 use crate::dfind_server::Param;
 use crate::dfind_server::PollRequest;
 
-/// A snapshot of pending changes and whether the watcher is still trustworthy.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Changes {
-    pub paths: BTreeSet<String>,
-    pub watcher_error: Option<String>,
-}
+// ---------------------------------------------------------------------------
+// Public surface (must remain backwards-compatible with the existing callers
+// in `flow_server_monitor/src/file_watcher.rs`).
+// ---------------------------------------------------------------------------
 
 #[derive(Debug)]
 pub enum Error {
-    InitFailed(String),
-    Protocol(String),
+    Notify(notify::Error),
     Stopped,
     Io(std::io::Error),
 }
@@ -48,8 +42,7 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::InitFailed(reason) => f.write_str(reason),
-            Error::Protocol(reason) => write!(f, "dfind protocol error: {reason}"),
+            Error::Notify(e) => write!(f, "dfind notify error: {}", e),
             Error::Stopped => write!(f, "dfind watcher has been stopped"),
             Error::Io(e) => write!(f, "dfind io error: {}", e),
         }
@@ -59,9 +52,16 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Error::Notify(e) => Some(e),
+            Error::Stopped => None,
             Error::Io(e) => Some(e),
-            _ => None,
         }
+    }
+}
+
+impl From<notify::Error> for Error {
+    fn from(e: notify::Error) -> Self {
+        Error::Notify(e)
     }
 }
 
@@ -126,61 +126,55 @@ pub fn pid(d: &Dfind) -> Option<u32> {
     g.as_ref().map(|h| h.child.id())
 }
 
-/// Wait for initialization, returning any coverage error separately from a fatal IPC/init error.
-pub async fn wait_until_initialized(
-    d: &Dfind,
-    timeout: Option<Duration>,
-) -> Result<Option<String>, Error> {
+pub async fn wait_until_ready(d: &Dfind) {
     let inner = Arc::clone(&d.inner);
-    tokio::task::spawn_blocking(move || {
+    let result: Result<(), String> = tokio::task::spawn_blocking(move || {
         let mut g = inner.lock().expect("dfind handle mutex poisoned");
-        let h = g.as_mut().ok_or(Error::Stopped)?;
-        match try_from_channel(&mut h.channels.0, timeout) {
-            Ok(Msg::Initialized { watcher_error }) => Ok(watcher_error),
-            Ok(Msg::InitFailed(reason)) => Err(Error::InitFailed(reason)),
-            Ok(Msg::Updates(_)) => Err(Error::Protocol(
-                "expected init response, got updates".into(),
-            )),
-            Err(e) => Err(Error::Protocol(format!(
-                "failed to read init response: {e}"
-            ))),
+        let h = g.as_mut().ok_or_else(|| "dfind: stopped".to_string())?;
+        let msg: Msg = from_channel(&mut h.channels.0, None);
+        if msg != Msg::Ready {
+            return Err(format!("dfind: expected Ready, got {:?}", msg));
         }
+        Ok(())
     })
     .await
-    .map_err(|e| Error::Protocol(format!("init task failed: {e}")))?
+    .unwrap_or_else(|e| Err(format!("dfind wait_until_ready task panicked: {}", e)));
+    if let Err(e) = result {
+        tracing::warn!(target: "flow_dfind", "wait_until_ready failed: {}", e);
+    }
 }
 
-/// Drain changes without discarding a watcher health error, even if no paths changed.
-pub async fn get_changes(d: &Dfind) -> Result<Changes, Error> {
+pub async fn get_changes(d: &Dfind) -> Result<BTreeSet<String>, Error> {
     let inner = Arc::clone(&d.inner);
-    tokio::task::spawn_blocking(move || {
-        let mut g = inner.lock().expect("dfind handle mutex poisoned");
-        let h = g.as_mut().ok_or(Error::Stopped)?;
-        let mut paths = BTreeSet::new();
+    tokio::task::spawn_blocking(move || -> Result<BTreeSet<String>, Error> {
+        let mut acc: BTreeSet<String> = BTreeSet::new();
         loop {
-            try_to_channel(&mut h.channels.1, &PollRequest::GetChanges, true)
-                .map_err(|e| Error::Protocol(format!("failed to request updates: {e}")))?;
-            // No read timeout: a timed-out read would leave the reply in the channel, out of step
-            // with the next request. A daemon that exits closes the channel instead.
-            let msg = try_from_channel(&mut h.channels.0, None)
-                .map_err(|e| Error::Protocol(format!("failed to read updates: {e}")))?;
-            let Msg::Updates(changes) = msg else {
-                return Err(Error::Protocol(
-                    "expected updates, got init response".into(),
-                ));
+            let mut g = inner.lock().expect("dfind handle mutex poisoned");
+            let h = g.as_mut().ok_or(Error::Stopped)?;
+            to_channel(&mut h.channels.1, &PollRequest::GetChanges, true);
+            let msg: Msg = from_channel(&mut h.channels.0, None);
+            drop(g);
+            let diff = match msg {
+                Msg::Updates(s) => s,
+                Msg::Ready => {
+                    return Err(Error::Notify(notify::Error::generic(
+                        "dfind: unexpected Ready msg in get_changes loop",
+                    )));
+                }
             };
-            let done = changes.paths.is_empty() || changes.watcher_error.is_some();
-            paths.extend(changes.paths);
-            if done {
-                return Ok(Changes {
-                    paths,
-                    watcher_error: changes.watcher_error,
-                });
+            if diff.is_empty() {
+                return Ok(acc);
             }
+            acc.extend(diff);
         }
     })
     .await
-    .map_err(|e| Error::Protocol(format!("poll task failed: {e}")))?
+    .unwrap_or_else(|e| {
+        Err(Error::Notify(notify::Error::generic(&format!(
+            "dfind get_changes task panicked: {}",
+            e
+        ))))
+    })
 }
 
 pub fn stop(d: &Dfind) {

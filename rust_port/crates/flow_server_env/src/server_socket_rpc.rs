@@ -1509,8 +1509,6 @@ pub enum CliResponse {
     STATUS {
         status_response: server_prot::response::StatusResponse,
         lazy_stats: LazyStats,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        watcher_error: Option<String>,
     },
 }
 
@@ -1601,11 +1599,9 @@ impl CliResponse {
             server_prot::response::Response::STATUS {
                 status_response,
                 lazy_stats,
-                watcher_error,
             } => Ok(Self::STATUS {
                 status_response,
                 lazy_stats,
-                watcher_error,
             }),
             response => Err(format!(
                 "Unsupported CLI socket response: {}",
@@ -1712,11 +1708,9 @@ impl CliResponse {
             CliResponse::STATUS {
                 status_response,
                 lazy_stats,
-                watcher_error,
             } => server_prot::response::Response::STATUS {
                 status_response,
                 lazy_stats,
-                watcher_error,
             },
         }
     }

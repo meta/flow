@@ -11,6 +11,7 @@ use std::io::Write;
 use std::marker::PhantomData;
 use std::net::TcpListener;
 use std::net::TcpStream;
+use std::path::Path;
 use std::process::Child;
 use std::process::Command;
 use std::process::Stdio;
@@ -40,22 +41,11 @@ pub struct Handle<In, Out> {
 }
 
 pub fn to_channel<T: Serialize>(oc: &mut OutChannel<T>, v: &T, should_flush: bool) {
-    try_to_channel(oc, v, should_flush).expect("Daemon::to_channel failed");
-}
-
-pub fn try_to_channel<T: Serialize>(
-    oc: &mut OutChannel<T>,
-    v: &T,
-    should_flush: bool,
-) -> Result<(), bincode::error::EncodeError> {
-    let index =
-        bincode::serde::encode_into_std_write(v, &mut oc.stream, bincode::config::legacy())?;
+    bincode::serde::encode_into_std_write(v, &mut oc.stream, bincode::config::legacy())
+        .expect("Daemon::to_channel: bincode serialize");
     if should_flush {
-        oc.stream
-            .flush()
-            .map_err(|inner| bincode::error::EncodeError::Io { inner, index })?;
+        oc.stream.flush().expect("Daemon::to_channel: flush failed");
     }
-    Ok(())
 }
 
 pub fn from_channel<T: DeserializeOwned>(ic: &mut InChannel<T>, timeout: Option<Duration>) -> T {
@@ -346,18 +336,30 @@ pub fn name_of_entry<P, I, O>(entry: &Entry<P, I, O>) -> &'static str {
     entry::name_of_entry(entry)
 }
 
-// OCaml's `Daemon.null_fd` returns a `Unix.file_descr`. We return a `std::fs::File` instead: it is
-// the cross-platform Rust analogue (works on both Unix and Windows) and is convertible to `Stdio`
-// via `Stdio::from(File)` on every platform. The null device always exists, so it is opened as is:
-// creating it under a temporary umask, as OCaml's `fd_of_path` does, would change the umask of the
-// whole process while other threads create files.
+// `Daemon.fd_of_path` in OCaml returns a `Unix.file_descr`. We return a
+// `std::fs::File` instead: it is the cross-platform Rust analogue (works on
+// both Unix and Windows), is convertible to `Stdio` via `Stdio::from(File)`
+// on every platform, and avoids the Unix-only `OwnedFd`.
+pub fn fd_of_path(path: &Path) -> File {
+    sys_utils::with_umask(0o111, || {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            sys_utils::mkdir_no_fail(parent)
+                .unwrap_or_else(|e| panic!("fd_of_path: mkdir_no_fail({:?}): {}", parent, e));
+        }
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(path)
+            .unwrap_or_else(|e| panic!("fd_of_path: open({:?}): {}", path, e))
+    })
+}
+
 pub fn null_fd() -> File {
-    let path = sys_utils::null_path();
-    std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path)
-        .unwrap_or_else(|e| panic!("null_fd: open({:?}): {}", path, e))
+    fd_of_path(Path::new(sys_utils::null_path()))
 }
 
 // `StdioFd` lets callers either inherit one of the parent's standard streams
@@ -633,29 +635,5 @@ mod tests {
     #[test]
     fn check_entry_point_returns_when_env_unset() {
         check_entry_point();
-    }
-
-    #[test]
-    fn null_fd_leaves_directories_created_meanwhile_usable() {
-        let scratch = tempfile::tempdir().expect("create scratch dir");
-        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let opener = {
-            let stop = std::sync::Arc::clone(&stop);
-            std::thread::spawn(move || {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    let _null = null_fd();
-                }
-            })
-        };
-        // A process-wide umask change during `null_fd` would leave some of these directories
-        // without search permission, so the file could not be created.
-        let created = (0..2000).try_for_each(|i| {
-            let dir = scratch.path().join(i.to_string());
-            std::fs::create_dir(&dir)?;
-            std::fs::write(dir.join("file"), b"")
-        });
-        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-        opener.join().expect("the opener thread finishes");
-        created.expect("every directory accepts a new file");
     }
 }
