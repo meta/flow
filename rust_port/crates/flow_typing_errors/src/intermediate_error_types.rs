@@ -502,7 +502,6 @@ pub enum AbstractErrorKind<L: Dupe> {
     AbstractSuperCall {
         member_name: FlowSmolStr,
     },
-    AbstractConstructorAssignedToNonAbstract,
 }
 
 #[derive(
@@ -2708,6 +2707,7 @@ pub enum Message<L: Dupe> {
     MessageAbstractClass,
     MessageAbstractMethod,
     MessageAbstract(AbstractErrorKind<L>),
+    MessageAbstractConstructorAssignedToNonAbstract,
     MessageOverride(OverrideErrorKind<L>),
 
     MessageTupleElementNotReadable(Box<MessageTupleElementNotReadableData<L>>),

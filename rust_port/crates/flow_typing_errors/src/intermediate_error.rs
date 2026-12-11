@@ -9637,15 +9637,15 @@ where
                         code("super"),
                         text("."),
                     ]),
-                    AbstractConstructorAssignedToNonAbstract => friendly::Message(vec![
-                        text("Cannot assign an "),
-                        code("abstract"),
-                        text(" constructor type to a non-"),
-                        code("abstract"),
-                        text(" constructor type."),
-                    ]),
                 }
             }
+            MessageAbstractConstructorAssignedToNonAbstract => friendly::Message(vec![
+                text("an "),
+                code("abstract"),
+                text(" constructor type cannot be assigned to a non-"),
+                code("abstract"),
+                text(" constructor type"),
+            ]),
             MessageOverride(kind) => {
                 use crate::intermediate_error_types::OverrideErrorKind::*;
                 match kind {

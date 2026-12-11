@@ -4427,6 +4427,13 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::EAbstractClass(deref!(EAbstractClassData { loc, .. })) => {
             format!("EAbstractClass ({})", string_of_aloc(None, loc))
         }
+        ErrorMessage::EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
+            format!(
+                "EAbstractConstructorAssignedToNonAbstract ({}, {})",
+                string_of_aloc(None, loc),
+                string_of_use_op(use_op)
+            )
+        }
         ErrorMessage::EOverride(deref!(EOverrideData { loc, .. })) => {
             format!("EOverride ({})", string_of_aloc(None, loc))
         }

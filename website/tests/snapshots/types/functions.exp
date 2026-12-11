@@ -302,12 +302,13 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
    14| new pet(); // Error! Still an abstract constructor type
        ^^^^^^^^^
 
-Error --------------------------------------------------------------------------- -:16:11
+Error ---------------------------------------------------------------------------- -:16:1
 
-Cannot assign an `abstract` constructor type to a non-`abstract` constructor type. [invalid-abstract]
+Cannot cast `Animal` to `interface {new(): Animal}` because an `abstract` constructor type cannot be assigned to a
+non-`abstract` constructor type. [invalid-abstract]
 
    16| Animal as new () => Animal; // Error! Abstract class in a concrete constructor slot
-                 ^^^^^^^^^^^^^^^^
+       ^^^^^^
 
 
 Found 3 errors

@@ -4031,6 +4031,11 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EAbstractClass(Box<EAbstractClassData<L>>),
 
+    EAbstractConstructorAssignedToNonAbstract {
+        loc: L,
+        use_op: VirtualUseOp<L>,
+    },
+
     EOverride(Box<EOverrideData<L>>),
 
     EVarianceKeyword(Box<EVarianceKeywordData<L>>),
@@ -6837,11 +6842,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     AbstractErrorKind::AbstractSuperCall { member_name } => {
                         AbstractErrorKind::AbstractSuperCall { member_name }
                     }
-                    AbstractErrorKind::AbstractConstructorAssignedToNonAbstract => {
-                        AbstractErrorKind::AbstractConstructorAssignedToNonAbstract
-                    }
                 };
                 EAbstractClass(Box::new(EAbstractClassData { kind, loc: f(loc) }))
+            }
+
+            EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
+                EAbstractConstructorAssignedToNonAbstract {
+                    loc: f(loc),
+                    use_op: map_use_op(use_op),
+                }
             }
 
             EOverride(deref!(EOverrideData { kind, loc })) => {
@@ -9381,6 +9390,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }))
             }
 
+            EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
+                EAbstractConstructorAssignedToNonAbstract {
+                    loc,
+                    use_op: map_use_op(f, use_op),
+                }
+            }
+
             ERecursiveDefinition(
                 deref!(ERecursiveDefinitionData {
                     definition,
@@ -9521,6 +9537,7 @@ where
         ErrorMessage::ERecursionLimitWithUseOp(
             deref!(ERecursionLimitWithUseOpData { use_op, .. }),
         ) => util(use_op),
+        ErrorMessage::EAbstractConstructorAssignedToNonAbstract { use_op, .. } => util(use_op),
         _ => nope,
     }
 }
@@ -10077,7 +10094,8 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::ETypeParamConstIncompatibility(
                 deref!(ETypeParamConstIncompatibilityData { .. }),
             )
-            | Self::ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { .. })) => None,
+            | Self::ERecursionLimitWithUseOp(deref!(ERecursionLimitWithUseOpData { .. }))
+            | Self::EAbstractConstructorAssignedToNonAbstract { .. } => None,
         }
     }
 
@@ -13617,6 +13635,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 Normal(Message::MessageAbstract(kind))
             }
 
+            ErrorMessage::EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
+                UseOp(Box::new(UseOpData {
+                    loc,
+                    message: Message::MessageAbstractConstructorAssignedToNonAbstract,
+                    use_op,
+                    explanation: None,
+                }))
+            }
+
             ErrorMessage::EOverride(deref!(EOverrideData { kind, .. })) => {
                 use crate::intermediate_error_types::Message;
                 Normal(Message::MessageOverride(kind))
@@ -14392,7 +14419,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             },
             ErrorMessage::ETSSyntax(deref!(ETSSyntaxData { .. })) => Some(UnsupportedSyntax),
             ErrorMessage::EUninitializedProperty(_) => Some(UninitializedProperty),
-            ErrorMessage::EAbstractClass(deref!(EAbstractClassData { .. })) => {
+            ErrorMessage::EAbstractClass(deref!(EAbstractClassData { .. }))
+            | ErrorMessage::EAbstractConstructorAssignedToNonAbstract { .. } => {
                 Some(InvalidAbstract)
             }
             ErrorMessage::EOverride(deref!(EOverrideData { .. })) => Some(InvalidOverride),

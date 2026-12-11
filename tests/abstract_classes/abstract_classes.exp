@@ -1,9 +1,10 @@
-Error -------------------------------------------------------------------------- abstract_ctor_type_cross_module.js:13:7
+Error -------------------------------------------------------------------------- abstract_ctor_type_cross_module.js:13:1
 
-Cannot assign an `abstract` constructor type to a non-`abstract` constructor type. [invalid-abstract]
+Cannot cast `ac` to `ConcreteCtor` because an `abstract` constructor type cannot be assigned to a non-`abstract`
+constructor type. [invalid-abstract]
 
    13| ac as ConcreteCtor; // ERROR: abstract ctor into non-abstract slot
-             ^^^^^^^^^^^^
+       ^^
 
 
 Error -------------------------------------------------------------------------- abstract_ctor_type_cross_module.js:15:1
@@ -38,12 +39,13 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
        ^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------ constructor_type.js:9:6
+Error ------------------------------------------------------------------------------------------ constructor_type.js:9:1
 
-Cannot assign an `abstract` constructor type to a non-`abstract` constructor type. [invalid-abstract]
+Cannot cast `A` to `interface {new(): A}` because an `abstract` constructor type cannot be assigned to a non-`abstract`
+constructor type. [invalid-abstract]
 
    9| A as new () => A; // ERROR: abstract into non-abstract ctor slot
-           ^^^^^^^^^^^
+      ^
 
 
 Error ----------------------------------------------------------------------------------------- constructor_type.js:18:1
@@ -438,12 +440,13 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
        ^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- typeof_ctor.js:27:11
+Error ---------------------------------------------------------------------------------------------- typeof_ctor.js:27:1
 
-Cannot assign an `abstract` constructor type to a non-`abstract` constructor type. [invalid-abstract]
+Cannot cast `Animal` to `interface {new(): Animal}` because an `abstract` constructor type cannot be assigned to a
+non-`abstract` constructor type. [invalid-abstract]
 
    27| Animal as new () => Animal; // ERROR
-                 ^^^^^^^^^^^^^^^^
+       ^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- typeof_ctor.js:31:1

@@ -732,13 +732,12 @@ pub(super) fn inst_structural_subtype<'cx>(
         };
         if !upper_inst_abstract && flow_js_utils::is_class_abstract(cx, &concretize, lower)? {
             add_output_with_env(
-                cx, env,
-                ErrorMessage::EAbstractClass(Box::new(
-                    flow_typing_errors::error_message::EAbstractClassData {
-                        kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractConstructorAssignedToNonAbstract,
-                        loc: reason_struct.loc().dupe(),
-                    },
-                )),
+                cx,
+                env,
+                ErrorMessage::EAbstractConstructorAssignedToNonAbstract {
+                    loc: lreason.loc().dupe(),
+                    use_op: use_op.dupe(),
+                },
             )?;
         }
         for lower in concretize(cx, lower)? {
