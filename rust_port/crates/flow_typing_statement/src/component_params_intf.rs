@@ -32,4 +32,6 @@ pub trait Config {
     /// The location and name of a param, its declared type, and whether it is optional.
     fn param_type_with_name(param: &Self::Param) -> (ALoc, FlowSmolStr, Type, bool);
     fn rest_type(rest: &Self::Rest) -> Type;
+    /// The AST location of a rest param's type annotation (or pattern if unannotated).
+    fn rest_loc(rest: &Self::Rest) -> ALoc;
 }

@@ -57,6 +57,10 @@ impl Config for DeclarationConfig {
     fn rest_type(rest: &Self::Rest) -> Type {
         component_declaration_config::rest_type(rest)
     }
+
+    fn rest_loc(rest: &Self::Rest) -> ALoc {
+        component_declaration_config::rest_loc(rest)
+    }
 }
 
 pub struct Found(pub FlowSmolStr);
@@ -144,29 +148,33 @@ pub fn config<'a, C: Config>(
             )
         })
         .collect();
-    let rest_t = match rest {
-        None => flow_typing_flow_common::obj_type::mk_with_proto(
-            cx,
+    let (rest_t, check_config_reason) = match rest {
+        None => (
+            flow_typing_flow_common::obj_type::mk_with_proto(
+                cx,
+                config_reason.dupe(),
+                ObjKind::Exact,
+                None,
+                None,
+                None,
+                Type::new(TypeInner::ObjProtoT(config_reason.dupe())),
+                ObjLiteral::NonLiteral,
+            ),
             config_reason.dupe(),
-            ObjKind::Exact,
-            None,
-            None,
-            None,
-            Type::new(TypeInner::ObjProtoT(config_reason.dupe())),
-            ObjLiteral::NonLiteral,
         ),
         Some(rest) => {
             let t = C::rest_type(rest);
+            let rest_loc = C::rest_loc(rest);
             let flags = Flags {
                 obj_kind: ObjKind::Inexact,
                 react_dro: Some(ReactDro(config_reason.loc().dupe(), DroType::Props)),
             };
             let call: Option<i32> = None;
             let empty_pmap = cx.generate_property_map(properties::PropertiesMap::new());
-            let rest_param_reason = flow_typing_type::type_util::reason_of_t(&t);
+            let rest_param_reason = flow_common::reason::mk_reason(None, rest_loc.dupe());
             let use_op = UseOp::op(RootUseOp::ComponentRestParamCompatibility(Box::new(
                 ComponentRestParamCompatibilityData {
-                    rest_param_loc: rest_param_reason.loc().dupe(),
+                    rest_param_loc: rest_loc,
                     rest_param: type_or_type_desc::TypeOrTypeDescT::Type(t.dupe()),
                 },
             )));
@@ -181,7 +189,7 @@ pub fn config<'a, C: Config>(
             ));
             // The rest param must be an object type.
             cx.add_post_inference_subtyping_check(t.dupe(), use_op, inexact_empty_obj);
-            t
+            (t, rest_param_reason)
         }
     };
     if let Some((key_loc, ref_prop_t)) = &ref_prop {
@@ -214,7 +222,7 @@ pub fn config<'a, C: Config>(
     match flow_typing_flow_js::flow_js::FlowJs::mk_possibly_evaluated_destructor_for_annotations(
         cx,
         unknown_use(),
-        config_reason,
+        &check_config_reason,
         &rest_t,
         &destructor,
         eval::Id::generate_id(),

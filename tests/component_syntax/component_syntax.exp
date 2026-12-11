@@ -1250,9 +1250,9 @@ exact `{}` [2]. [incompatible-indexer]
        ^^^
 
 References:
-   errors.js:51:8
+   errors.js:51:21
    51| Baz as component(...unknown);
-              ^^^^^^^^^^^^^^^^^^^^^ [1]
+                           ^^^^^^^ [1]
    errors.js:6:1
     6| component Baz() {
        ^^^^^^^^^^^^^^^ [2]

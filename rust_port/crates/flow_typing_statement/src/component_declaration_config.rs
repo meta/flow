@@ -51,6 +51,17 @@ pub fn rest_type(rest: &Rest) -> Type {
     type_util::slot_value_t(&rest.t, optional)
 }
 
+pub fn rest_loc(rest: &Rest) -> ALoc {
+    let annot = match &rest.pattern {
+        Pattern::Id(id) => &id.annot,
+        Pattern::Object { annot, .. } | Pattern::Array { annot, .. } => annot,
+    };
+    match annot {
+        ast::types::AnnotationOrHint::Available(annot) => annot.annotation.loc().0.dupe(),
+        ast::types::AnnotationOrHint::Missing(_) => rest.ploc.dupe(),
+    }
+}
+
 fn destruct<'a>(
     cx: &mut Context<'a>,
     use_op: &UseOp,

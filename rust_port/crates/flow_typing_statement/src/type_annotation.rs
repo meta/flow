@@ -266,6 +266,10 @@ impl crate::component_params_intf::Config for TypeAnnotationConfig {
         rest.0.dupe()
     }
 
+    fn rest_loc(rest: &Self::Rest) -> ALoc {
+        rest.1.annot.loc().0.dupe()
+    }
+
     fn eval_param<'a>(
         _cx: &mut Context<'a>,
         param: &Self::Param,

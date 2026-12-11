@@ -1540,7 +1540,7 @@ pub fn check_component_config<'cx, A>(
                     cx,
                     env,
                     ErrorMessage::EDuplicateComponentProp(Box::new(EDuplicateComponentPropData {
-                        spread: xelt.reason.loc().dupe(),
+                        spread: reason.loc().dupe(),
                         duplicates,
                     })),
                 )?;

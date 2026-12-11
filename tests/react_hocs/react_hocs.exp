@@ -25,13 +25,13 @@ but exists in `Props` [2]. [incompatible-type]
          ^^^
 
 References:
-   hocs.js:16:17
-                       v----
+   hocs.js:16:21
+                           v
    16| ): (c: component(...{
    17|   ...$Exact<Props>,
    18|   ...$Exact<ExtraProps>,
    19| })) => component(...$Exact<Props>) {
-       -^ [1]
+       ^ [1]
    Bad.js:9:21
     9| const Bad = (props: Props) => null;
                            ^^^^^ [2]

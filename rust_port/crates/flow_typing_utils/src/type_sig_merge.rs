@@ -5560,25 +5560,33 @@ fn merge_component<'cx>(
             })
             .collect();
         let config_reason = reason::mk_reason(None, def.params_loc.dupe());
-        let rest_t = match &def.rest_param {
-            None => obj_type::mk_with_proto_and_strictness(
-                cx,
-                config_reason.dupe(),
-                type_::ObjKind::Exact,
-                None,
-                None,
-                None,
-                Type::new(type_::TypeInner::ObjProtoT(config_reason.dupe())),
-                def.strictness_kind,
-                type_::ObjLiteral::NonLiteral,
+        let (rest_t, check_config_reason) = match &def.rest_param {
+            None => (
+                obj_type::mk_with_proto_and_strictness(
+                    cx,
+                    config_reason.dupe(),
+                    type_::ObjKind::Exact,
+                    None,
+                    None,
+                    None,
+                    Type::new(type_::TypeInner::ObjProtoT(config_reason.dupe())),
+                    def.strictness_kind,
+                    type_::ObjLiteral::NonLiteral,
+                ),
+                config_reason,
             ),
-            Some(ComponentRestParam { t }) => merge_impl(env, cx, file, t, false, false),
+            Some(ComponentRestParam { t }) => {
+                let rest_t = merge_impl(env, cx, file, t, false, false);
+                let check_config_reason =
+                    reason::mk_reason(None, type_util::loc_of_t(&rest_t).dupe());
+                (rest_t, check_config_reason)
+            }
         };
         let param = Type::new(type_::TypeInner::EvalT {
             type_: rest_t,
             defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
                 type_::unknown_use(),
-                config_reason,
+                check_config_reason,
                 Rc::new(type_::Destructor::ReactCheckComponentConfig { props: pmap }),
             )),
             id: type_::eval::Id::generate_id(),

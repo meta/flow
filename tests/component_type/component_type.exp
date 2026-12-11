@@ -539,9 +539,9 @@ Cannot cast `Component` to `component()` because property `foo` is missing in `{
       ^^^^^^^^^
 
 References:
-   function_lower.js:9:14
+   function_lower.js:9:27
    9| Component as component(...{...}); // Error, missing foo
-                   ^^^^^^^^^^^^^^^^^^^ [1]
+                                ^^^^^ [1]
    function_lower.js:4:23
    4| function Component(x: Props): React.Node {
                             ^^^^^ [2]
