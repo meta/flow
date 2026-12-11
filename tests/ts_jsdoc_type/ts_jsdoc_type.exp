@@ -851,6 +851,1258 @@ References:
                             ^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------ generators_this_and_closure.js:7:27
+
+Cannot assign `yield 'bad-yield'` to `nextVal` because `boolean` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:7:27
+   7|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                                ^^^^^^^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:5:44
+   5| /** @type {() => Generator<number, string, boolean>} */
+                                                 ^^^^^^^ [1]
+   generators_this_and_closure.js:7:18
+   7|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ generators_this_and_closure.js:7:33
+
+Cannot yield `'bad-yield'` because `"bad-yield"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:7:33
+   7|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                                      ^^^^^^^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:5:28
+   5| /** @type {() => Generator<number, string, boolean>} */
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ generators_this_and_closure.js:8:10
+
+Cannot return `123` because in type argument `TReturn` [1]: `123` [2] is incompatible with `string` [3].
+[incompatible-type]
+
+   generators_this_and_closure.js:8:10
+     8|   return 123; // ERROR: TReturn
+                 ^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:242:32
+   242| interface Generator<out T, out TReturn, in TNext> {}
+                                       ^^^^^^^ [1]
+   generators_this_and_closure.js:5:36
+     5| /** @type {() => Generator<number, string, boolean>} */
+                                           ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:13:27
+
+Cannot assign `yield 'bad-yield'` to `nextVal` because `boolean` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:13:27
+   13|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                                 ^^^^^^^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:11:49
+   11| /** @type {() => AsyncGenerator<number, string, boolean>} */
+                                                       ^^^^^^^ [1]
+   generators_this_and_closure.js:13:18
+   13|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:13:33
+
+Cannot yield `'bad-yield'` because `"bad-yield"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:13:33
+   13|   const nextVal: number = yield 'bad-yield'; // 2 ERRORs: TNext & TYield
+                                       ^^^^^^^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:11:33
+   11| /** @type {() => AsyncGenerator<number, string, boolean>} */
+                                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:14:10
+
+Cannot return `123` because in type argument `TReturn` [1]: `123` [2] is incompatible with `string` [3].
+[incompatible-type]
+
+   generators_this_and_closure.js:14:10
+    14|   return 123; // ERROR: TReturn
+                 ^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:448:37
+   448| interface AsyncGenerator<out T, out TReturn, in TNext> {}
+                                            ^^^^^^^ [1]
+   generators_this_and_closure.js:11:41
+    11| /** @type {() => AsyncGenerator<number, string, boolean>} */
+                                                ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:19:24
+
+Cannot return `x` because in type argument `T` [1]: `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   generators_this_and_closure.js:19:24
+    19|   async am(x) { return x; }, // ERROR
+                               ^
+
+References:
+   <BUILTINS>/misc.js:195:23
+   195| interface Promise<out T = unknown> {}
+                              ^ [1]
+   generators_this_and_closure.js:18:18
+    18|   /** @type {(x: number) => Promise<string>} */
+                         ^^^^^^ [2]
+   generators_this_and_closure.js:18:37
+    18|   /** @type {(x: number) => Promise<string>} */
+                                            ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:22:29
+
+Cannot assign `yield 'bad'` to `badNext` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:22:29
+   22|     const badNext: number = yield 'bad'; // 2 ERRORs: TNext & TYield
+                                   ^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:20:44
+   20|   /** @type {() => Generator<number, void, boolean>} */
+                                                  ^^^^^^^ [1]
+   generators_this_and_closure.js:22:20
+   22|     const badNext: number = yield 'bad'; // 2 ERRORs: TNext & TYield
+                          ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:22:35
+
+Cannot yield `'bad'` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:22:35
+   22|     const badNext: number = yield 'bad'; // 2 ERRORs: TNext & TYield
+                                         ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:20:30
+   20|   /** @type {() => Generator<number, void, boolean>} */
+                                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ generators_this_and_closure.js:30:3
+
+Unreachable code. [unreachable-code]
+
+   30|   (yield 1).length; // ERROR: unreachable-code only (no prop-missing on mixed)
+         ^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:34:28
+
+Cannot expect `boolean` as the return type of generator function because `boolean` [1] is incompatible with `void` [1].
+[incompatible-type]
+
+   34| /** @type {(x: unknown) => x is string} */
+                                  ^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:34:28
+
+Cannot declare a type guard on a(n) generator function. [function-predicate]
+
+   34| /** @type {(x: unknown) => x is string} */
+                                  ^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:34:28
+
+`Generator<unknown, empty, empty>` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:34:28
+    34| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:242:11
+   242| interface Generator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:34:28
+
+`boolean` [1], a primitive, cannot be used as a subtype of `Iterable<unknown, empty, empty>` [2]. You can wrap it in
+`new Boolean(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
+
+   generators_this_and_closure.js:34:28
+    34| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:44:23
+
+Cannot assign `inner()` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:44:23
+   44|   const bad: string = inner(); // ERROR
+                             ^^^^^^^
+
+References:
+   generators_this_and_closure.js:41:28
+   41| /** @type {(this: { count: number }) => () => number} */
+                                  ^^^^^^ [1]
+   generators_this_and_closure.js:44:14
+   44|   const bad: string = inner(); // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:51:23
+
+Cannot assign `inner()` to `bad` because `unknown` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:51:23
+   51|   const bad: number = inner(); // ERROR
+                             ^^^^^^^
+
+References:
+   generators_this_and_closure.js:48:29
+   48| /** @type {<T>(this: { tag: T }) => () => T} */
+                                   ^ [1]
+   generators_this_and_closure.js:51:14
+   51|   const bad: number = inner(); // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:57:23
+
+Cannot assign `y` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:57:23
+   57|   const bad: string = y; // ERROR
+                             ^
+
+References:
+   generators_this_and_closure.js:55:38
+   55| /** @type {(this: { x: number }, y?: number) => number} */
+                                            ^^^^^^ [1]
+   generators_this_and_closure.js:57:14
+   57|   const bad: string = y; // ERROR
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:64:30
+
+Cannot assign `'bad'` to `twoJsdocsLast` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:64:30
+   64| export const twoJsdocsLast = 'bad'; // ERROR
+                                    ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:63:12
+   63| /** @type {number} */
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:68:31
+
+Cannot assign `'bad'` to `twoJsdocsFirst` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:68:31
+   68| export const twoJsdocsFirst = 'bad'; // ERROR
+                                     ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:66:12
+   66| /** @type {number} */
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:84:38
+
+Cannot assign `'bad'` to `lineCommentAfterJsdoc` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:84:38
+   84| export const lineCommentAfterJsdoc = 'bad'; // ERROR
+                                            ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:82:12
+   82| /** @type {number} */
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:88:37
+
+Cannot assign `'bad'` to `plainBlockAfterJsdoc` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:88:37
+   88| export const plainBlockAfterJsdoc = 'bad'; // ERROR
+                                           ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:86:12
+   86| /** @type {number} */
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:93:11
+
+Cannot assign `'bad'` to `dict1.b` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:93:11
+   93| dict1.b = 'bad'; // ERROR
+                 ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:91:19
+   91| /** @type {Object<number>} */
+                         ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:97:11
+
+Cannot assign `'bad'` to `dict2.b` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:97:11
+   97| dict2.b = 'bad'; // ERROR
+                 ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:95:27
+   95| /** @type {Object<string, number>} */
+                                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:100:27
+
+Cannot assign `123` to `badObjPrim` because `123` [1], a primitive, cannot be used as a subtype of `interface {}` [2].
+You can wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an interface.
+[incompatible-type]
+
+   generators_this_and_closure.js:100:27
+   100| export const badObjPrim = 123; // ERROR
+                                  ^^^ [1]
+
+References:
+   generators_this_and_closure.js:99:12
+    99| /** @type {object} */
+                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:109:45
+
+Cannot call `closureCtor` with `'bad'` bound to `arg0` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:109:45
+   109| const badCtor: CtorTarget = new closureCtor('bad'); // ERROR
+                                                    ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:106:38
+   106| /** @type {function(new: CtorTarget, number)} */
+                                             ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:113:23
+
+Cannot assign `b` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:113:23
+   113|   const bad: number = b; // 2 ERRORs: string & undefined -> number
+                              ^
+
+References:
+   generators_this_and_closure.js:111:29
+   111| /** @type {function(number, string=): boolean} */
+                                    ^^^^^^ [1]
+   generators_this_and_closure.js:113:14
+   113|   const bad: number = b; // 2 ERRORs: string & undefined -> number
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:113:23
+
+Cannot assign `b` to `bad` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:113:23
+   113|   const bad: number = b; // 2 ERRORs: string & undefined -> number
+                              ^
+
+References:
+   generators_this_and_closure.js:111:29
+   111| /** @type {function(number, string=): boolean} */
+                                    ^^^^^^ [1]
+   generators_this_and_closure.js:113:14
+   113|   const bad: number = b; // 2 ERRORs: string & undefined -> number
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:121:12
+
+Cannot call `closureVar` because in array element: `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:121:12
+   121| closureVar('bad'); // ERROR
+                   ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:117:24
+   117| /** @type {function(...number): number} */
+                               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:124:26
+
+Cannot assign `null` to `megaClosure` because `null` [1] is incompatible with
+`interface {new(arg0: null | string, ...arg1: Array<null | boolean>): {a: null | number}}` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:124:26
+   124| export let megaClosure = null; // ERROR
+                                 ^^^^ [1]
+
+References:
+   generators_this_and_closure.js:123:12
+   123| /** @type {function(new: { a: ?number }, ?string, ...?boolean)} */
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:129:24
+
+Cannot assign `a` to `badA` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:129:24
+   129|   const badA: string = a; // ERROR
+                               ^
+
+References:
+   generators_this_and_closure.js:127:23
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                              ^^^^^^ [1]
+   generators_this_and_closure.js:129:15
+   129|   const badA: string = a; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:130:24
+
+Cannot assign `b` to `badB` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:130:24
+   130|   const badB: number = b; // ERROR
+                               ^
+
+References:
+   generators_this_and_closure.js:127:31
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                                      ^^^^^^ [1]
+   generators_this_and_closure.js:130:15
+   130|   const badB: number = b; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:131:24
+
+Cannot assign `rest[0]` to `badR` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:131:24
+   131|   const badR: number = rest[0]; // ERROR
+                               ^^^^^^^
+
+References:
+   generators_this_and_closure.js:127:48
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                                                       ^^^^^^^ [1]
+   generators_this_and_closure.js:131:15
+   131|   const badR: number = rest[0]; // ERROR
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:133:21
+
+Cannot call `tupleRest` because in array element: `"bad"` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:133:21
+   133| tupleRest('bad', 1, 'bad'); // 3 ERRORs
+                            ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:127:48
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                                                       ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:133:11
+
+Cannot call `tupleRest` with `'bad'` bound to `a` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:133:11
+   133| tupleRest('bad', 1, 'bad'); // 3 ERRORs
+                  ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:127:23
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:133:18
+
+Cannot call `tupleRest` with `1` bound to `b` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:133:18
+   133| tupleRest('bad', 1, 'bad'); // 3 ERRORs
+                         ^ [1]
+
+References:
+   generators_this_and_closure.js:127:31
+   127| /** @type {(...args: [number, string, ...Array<boolean>]) => void} */
+                                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:137:26
+
+Cannot assign `extra.length` to `badLen` because `0` is incompatible with `string` [1]. [incompatible-type]
+
+   generators_this_and_closure.js:137:26
+   137|   const badLen: string = extra.length; // ERROR
+                                 ^^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:137:17
+   137|   const badLen: string = extra.length; // ERROR
+                        ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:138:19
+
+Cannot get `extra[0]` because `Readonly<[]>` only has 0 elements, so index 0 is out of bounds. [invalid-tuple-index]
+
+   138|   const badElem = extra[0]; // ERROR: out of bounds on []
+                          ^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:148:3
+
+Cannot extend `Base` [1] with `Derived` [2] because in property `compute` > the first parameter: `string` [3] is
+incompatible with `number` [4]. [incompatible-type]
+
+   generators_this_and_closure.js:148:3
+   148|   compute(x) { return x.length; } // ERROR: override param incompatible
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:146:30
+   146| export class Derived extends Base {
+                                     ^^^^ [1]
+   generators_this_and_closure.js:146:8
+               v---------------------------
+   146| export class Derived extends Base {
+   147|   /** @type {(x: string) => number} */
+   148|   compute(x) { return x.length; } // ERROR: override param incompatible
+   149| }
+        ^ [2]
+   generators_this_and_closure.js:147:18
+   147|   /** @type {(x: string) => number} */
+                         ^^^^^^ [3]
+   generators_this_and_closure.js:143:18
+   143|   /** @type {(x: number) => number} */
+                         ^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:157:17
+
+Cannot initialize property `ro` with `'bad'` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:157:17
+   157|   readonly ro = 'bad'; // ERROR
+                        ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:156:14
+   156|   /** @type {number} */
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:159:25
+
+Cannot return `x` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:159:25
+   159|   static sm(x) { return x; } // ERROR
+                                ^
+
+References:
+   generators_this_and_closure.js:158:18
+   158|   /** @type {(x: number) => string} */
+                         ^^^^^^ [1]
+   generators_this_and_closure.js:158:29
+   158|   /** @type {(x: number) => string} */
+                                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:161:19
+
+Cannot return `x` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:161:19
+   161|   #pm(x) { return x; } // ERROR
+                          ^
+
+References:
+   generators_this_and_closure.js:160:18
+   160|   /** @type {(x: number) => string} */
+                         ^^^^^^ [1]
+   generators_this_and_closure.js:160:29
+   160|   /** @type {(x: number) => string} */
+                                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:164:29
+
+Cannot assign `yield 'bad'` to `badNext` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:164:29
+   164|     const badNext: number = yield 'bad'; // 2 ERRORs
+                                    ^^^^^^^^^^^
+
+References:
+   generators_this_and_closure.js:162:44
+   162|   /** @type {() => Generator<number, void, boolean>} */
+                                                   ^^^^^^^ [1]
+   generators_this_and_closure.js:164:20
+   164|     const badNext: number = yield 'bad'; // 2 ERRORs
+                           ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:164:35
+
+Cannot yield `'bad'` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:164:35
+   164|     const badNext: number = yield 'bad'; // 2 ERRORs
+                                          ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:162:30
+   162|   /** @type {() => Generator<number, void, boolean>} */
+                                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:169:28
+
+Cannot assign `false` to `StaticAndPrivate.#sp` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   generators_this_and_closure.js:169:28
+   169|     StaticAndPrivate.#sp = false; // ERROR
+                                   ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:154:14
+   154|   /** @type {number | string} */
+                     ^^^^^^ [2]
+   generators_this_and_closure.js:154:23
+   154|   /** @type {number | string} */
+                              ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:170:14
+
+Cannot call `this.#pm` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:170:14
+   170|     this.#pm('bad'); // ERROR
+                     ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:160:18
+   160|   /** @type {(x: number) => string} */
+                         ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:173:22
+
+Cannot call `StaticAndPrivate` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:173:22
+   173| new StaticAndPrivate('bad'); // ERROR
+                             ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:166:26
+   166|   constructor(/** @type {number} */ x) {}
+                                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:182:23
+
+Cannot assign `gb.map(...)` to `gbBad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:182:23
+   182| const gbBad: number = gb.map((n) => String(n)); // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:525:20
+   525|     (value?: any): string;
+                           ^^^^^^ [1]
+   generators_this_and_closure.js:182:14
+   182| const gbBad: number = gb.map((n) => String(n)); // ERROR
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:188:25
+
+Cannot assign `'ok'` to `outerCheck` because `"ok"` [1] is incompatible with `T` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:188:25
+   188|   const outerCheck: T = 'ok'; // ERROR: T is function's generic T, not outer string
+                                ^^^^ [1]
+
+References:
+   generators_this_and_closure.js:188:21
+   188|   const outerCheck: T = 'ok'; // ERROR: T is function's generic T, not outer string
+                            ^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:193:30
+
+Cannot assign `'bad'` to `forwardTypeof` because `"bad"` [1] is incompatible with `42` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:193:30
+   193| export const forwardTypeof = 'bad'; // ERROR
+                                     ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:192:12
+   192| /** @type {typeof laterVal} */
+                   ^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:198:26
+
+Cannot assign `'bad'` to `idxAccess` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:198:26
+   198| export const idxAccess = 'bad'; // ERROR
+                                 ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:196:19
+   196| type Info = { id: number, name: string };
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:200:25
+
+Cannot assign `'nope'` to `keyofVal` because property `nope` is missing in `Info` [1]. [prop-missing]
+
+   generators_this_and_closure.js:200:25
+   200| export const keyofVal = 'nope'; // ERROR
+                                ^^^^^^
+
+References:
+   generators_this_and_closure.js:199:18
+   199| /** @type {keyof Info} */
+                         ^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:202:44
+
+Cannot assign object literal to `mappedVal` because in property `name`: `123` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   generators_this_and_closure.js:202:44
+   202| export const mappedVal = { id: true, name: 123 }; // ERROR
+                                                   ^^^ [1]
+
+References:
+   generators_this_and_closure.js:201:33
+   201| /** @type {{ [K in keyof Info]: boolean }} */
+                                        ^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- generators_this_and_closure.js:206:7
+
+Cannot assign `false` to `i` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   generators_this_and_closure.js:206:7
+   206|   i = false; // ERROR
+              ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:204:17
+   204| for (/** @type {number | string} */ let i = 0; i !== 'done'; ) {
+                        ^^^^^^ [2]
+   generators_this_and_closure.js:204:26
+   204| for (/** @type {number | string} */ let i = 0; i !== 'done'; ) {
+                                 ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:210:57
+
+Cannot assign `'bad'` to `exportBetweenConst` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:210:57
+   210| export /** @type {number} */ const exportBetweenConst = 'bad'; // ERROR
+                                                                ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:210:19
+   210| export /** @type {number} */ const exportBetweenConst = 'bad'; // ERROR
+                          ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:212:10
+
+Cannot return `x` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:212:10
+   212|   return x; // ERROR
+                 ^
+
+References:
+   generators_this_and_closure.js:211:23
+   211| export /** @type {(x: number) => string} */ function exportBetweenFn(x) {
+                              ^^^^^^ [1]
+   generators_this_and_closure.js:211:34
+   211| export /** @type {(x: number) => string} */ function exportBetweenFn(x) {
+                                         ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:217:12
+
+Cannot cast `'bad'` to `number` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:217:12
+   217| deep.b.c = 'bad'; // ERROR
+                   ^^^^^ [1]
+
+References:
+   generators_this_and_closure.js:216:12
+   216| /** @type {number} */
+                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------- generators_this_and_closure.js:221:10
+
+Cannot return `x` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   generators_this_and_closure.js:221:10
+   221|   return x; // ERROR
+                 ^
+
+References:
+   generators_this_and_closure.js:219:16
+   219| /** @type {(x: number) => string} */
+                       ^^^^^^ [1]
+   generators_this_and_closure.js:219:27
+   219| /** @type {(x: number) => string} */
+                                  ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- jsdoc_errors.js:7:12
+
+Cannot resolve name `DoesNotExist`. [cannot-resolve-name]
+
+   7| /** @type {DoesNotExist} */
+                 ^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- jsdoc_errors.js:14:8
+
+Cannot resolve name `MissingInner`. [cannot-resolve-name]
+
+   14|  *     MissingInner
+              ^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- jsdoc_errors.js:23:9
+
+Cannot resolve name `MissingAfterLineComment`. [cannot-resolve-name]
+
+   23|  *   b: MissingAfterLineComment,
+               ^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:29:12
+
+Cannot use `Foo` as a type because it is an `any`-typed value. Type `Foo` properly, so it is no longer `any`-typed, to
+use it as an annotation. [value-as-type]
+
+   29| /** @type {import('./no_such_module').Foo} */
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:29:19
+
+Cannot resolve module `./no_such_module`. [cannot-resolve-module]
+
+   29| /** @type {import('./no_such_module').Foo} */
+                         ^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:32:30
+
+Cannot get `import("./types").NoSuchExport` because property `NoSuchExport` is missing in `{readonly version: 42}` [1].
+[prop-missing]
+
+   jsdoc_errors.js:32:30
+   32| /** @type {import('./types').NoSuchExport} */
+                                    ^^^^^^^^^^^^
+
+References:
+   types.js
+   ^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:36:12
+
+Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
+
+   36| /** @type {Array} */
+                  ^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:39:12
+
+Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
+
+   39| /** @type {Array<string, number>} */
+                  ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:42:19
+
+Cannot instantiate `NumBox` because in type argument `T`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   jsdoc_errors.js:42:19
+   42| /** @type {NumBox<string>} */
+                         ^^^^^^ [1]
+
+References:
+   jsdoc_errors.js:4:23
+    4| type NumBox<T extends number> = { v: T };
+                             ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:47:14
+
+Cannot resolve name `MissingClassField`. [cannot-resolve-name]
+
+   47|   /** @type {MissingClassField} */
+                    ^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:49:14
+
+Cannot resolve name `MissingPrivateField`. [cannot-resolve-name]
+
+   49|   /** @type {MissingPrivateField} */
+                    ^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:51:18
+
+Cannot resolve name `MissingMethodParam`. [cannot-resolve-name]
+
+   51|   /** @type {(a: MissingMethodParam) => MissingMethodRet} */
+                        ^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:51:41
+
+Cannot resolve name `MissingMethodRet`. [cannot-resolve-name]
+
+   51|   /** @type {(a: MissingMethodParam) => MissingMethodRet} */
+                                               ^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:53:14
+
+Cannot resolve name `MissingGetter`. [cannot-resolve-name]
+
+   53|   /** @type {MissingGetter} */
+                    ^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:55:14
+
+Cannot resolve name `MissingSetter`. [cannot-resolve-name]
+
+   55|   /** @type {MissingSetter} */
+                    ^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:60:14
+
+Cannot resolve name `MissingObjProp`. [cannot-resolve-name]
+
+   60|   /** @type {MissingObjProp} */
+                    ^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:62:18
+
+Cannot resolve name `MissingObjMethodParam`. [cannot-resolve-name]
+
+   62|   /** @type {(a: MissingObjMethodParam) => MissingObjMethodRet} */
+                        ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:62:44
+
+Cannot resolve name `MissingObjMethodRet`. [cannot-resolve-name]
+
+   62|   /** @type {(a: MissingObjMethodParam) => MissingObjMethodRet} */
+                                                  ^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:67:14
+
+Cannot resolve name `MissingInlineParam`. [cannot-resolve-name]
+
+   67|   /** @type {MissingInlineParam} */ x,
+                    ^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:68:20
+
+Cannot resolve name `MissingInlineRest`. [cannot-resolve-name]
+
+   68|   /** @type {Array<MissingInlineRest>} */ ...xs
+                          ^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:71:32
+
+Cannot resolve name `MissingInThis`. [cannot-resolve-name]
+
+   71| /** @type {function(this: { a: MissingInThis }, number): MissingInRet} */
+                                      ^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:71:58
+
+Cannot resolve name `MissingInRet`. [cannot-resolve-name]
+
+   71| /** @type {function(this: { a: MissingInThis }, number): MissingInRet} */
+                                                                ^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:77:28
+
+Cannot find type guard parameter `nope` [1] in the parameters of this function (type). [function-predicate]
+
+   77| /** @type {(x: unknown) => nope is string} */
+                                  ^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:82:28
+
+Cannot declare a type guard on a(n) async function. [function-predicate]
+
+   82| /** @type {(x: unknown) => x is string} */
+                                  ^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:84:10
+
+Cannot return `(typeof x) === 'string'` because `Promise<boolean>` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   jsdoc_errors.js:84:10
+    84|   return typeof x === 'string';
+                 ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:195:11
+   195| interface Promise<out T = unknown> {}
+                  ^^^^^^^ [1]
+   jsdoc_errors.js:82:28
+    82| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:87:28
+
+Cannot declare a type guard on a(n) generator function. [function-predicate]
+
+   87| /** @type {(x: unknown) => x is string} */
+                                  ^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:87:28
+
+`Generator<unknown, empty, empty>` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   jsdoc_errors.js:87:28
+    87| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [2]
+
+References:
+   <BUILTINS>/misc.js:242:11
+   242| interface Generator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:87:28
+
+`boolean` [1], a primitive, cannot be used as a subtype of `Iterable<unknown, empty, empty>` [2]. You can wrap it in
+`new Boolean(...))` to turn it into an object and attempt to use it as a subtype of an interface. [incompatible-type]
+
+   jsdoc_errors.js:87:28
+    87| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [1]
+
+References:
+   <BUILTINS>/misc.js:270:11
+   270| interface Iterable<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:89:10
+
+Cannot return `(typeof x) === 'string'` because `Generator<unknown, boolean, empty>` [1] is incompatible with
+`boolean` [2]. [incompatible-type]
+
+   jsdoc_errors.js:89:10
+    89|   return typeof x === 'string';
+                 ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:242:11
+   242| interface Generator<out T, out TReturn, in TNext> {}
+                  ^^^^^^^^^ [1]
+   jsdoc_errors.js:87:28
+    87| /** @type {(x: unknown) => x is string} */
+                                   ^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:92:32
+
+The type predicate `number` [1] needs to be compatible with parameter `x`'s type: `number` [1] is incompatible with
+`string` [2]. [incompatible-type-guard]
+
+   jsdoc_errors.js:92:32
+   92| /** @type {(x: string) => x is number} */
+                                      ^^^^^^ [1]
+
+References:
+   jsdoc_errors.js:92:16
+   92| /** @type {(x: string) => x is number} */
+                      ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:94:10
+
+Cannot return `false` because the negation of the predicate encoded in this expression needs to completely refine away
+the guard type `number` [1]. Consider using a one-sided type-guard (`implies x is T`). See 2. in
+https://flow.org/en/docs/types/type-guards/#toc-consistency-checks-of-type-guard-functions. [incompatible-type-guard]
+
+   jsdoc_errors.js:94:10
+   94|   return false;
+                ^^^^^
+
+References:
+   jsdoc_errors.js:92:32
+   92| /** @type {(x: string) => x is number} */
+                                      ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:97:28
+
+Cannot find type guard parameter `x` [1] in the parameters of this function (type). [function-predicate]
+
+   97| /** @type {(x: unknown) => x is string} */
+                                  ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- jsdoc_errors.js:98:37
+
+Property `a` is missing in `unknown` [1]. [incompatible-use]
+
+   jsdoc_errors.js:98:37
+   98| export function destructuredGuard({ a }) {
+                                           ^
+
+References:
+   jsdoc_errors.js:97:16
+   97| /** @type {(x: unknown) => x is string} */
+                      ^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- jsdoc_errors.js:102:28
+
+A type guard parameter `x` [1] cannot reference rest parameter `x` [2]. [function-predicate]
+
+   jsdoc_errors.js:102:28
+   102| /** @type {(x: unknown) => x is string} */
+                                   ^ [1]
+
+References:
+   jsdoc_errors.js:103:30
+   103| export function restGuard(...x) {
+                                     ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- jsdoc_errors.js:108:12
+
+A variable whose type is `unique symbol` must be `const`. A binding that can be reassigned would let a different symbol
+take the place of the one this annotation names. [unsupported-syntax]
+
+   108| /** @type {unique symbol} */
+                   ^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------- jsdoc_errors.js:112:14
+
+A class property whose type is `unique symbol` must be both `static` and `readonly`. An instance property declares one
+member per instance, and a property that can be written would let a different symbol take the place of the one this
+annotation names. [unsupported-syntax]
+
+   112|   /** @type {unique symbol} */
+                     ^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------- jsdoc_errors.js:115:14
+
+A class property whose type is `unique symbol` must be both `static` and `readonly`. An instance property declares one
+member per instance, and a property that can be written would let a different symbol take the place of the one this
+annotation names. [unsupported-syntax]
+
+   115|   /** @type {unique symbol} */
+                     ^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------- no_pragma_first_line.js:7:13
 
 Cannot assign `false` to `firstLine` because: [incompatible-type]
@@ -1201,4 +2453,4 @@ References:
 
 
 
-Found 72 errors
+Found 166 errors
