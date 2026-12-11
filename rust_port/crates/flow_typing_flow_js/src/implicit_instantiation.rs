@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use flow_aloc::ALoc;
 use flow_common::alpha_rename;
 use flow_common::enclosing_context::EnclosingContext;
 use flow_common::polarity::Polarity;
@@ -89,6 +90,7 @@ use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
+use flow_typing_type::type_::TypeParamBoundData;
 use flow_typing_type::type_::TypeParamInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
@@ -181,6 +183,7 @@ pub struct GeneralizedTarg {
     pub tparam: TypeParam,
     pub inferred: Type,
     pub generalized: Type,
+    pub targ_loc: Option<ALoc>,
 }
 
 impl GeneralizedTarg {
@@ -779,7 +782,7 @@ fn force_type_arguments(cx: &mut Context<'_>, targs: &[Targ]) {
         incomplete: false,
     };
     for targ in targs {
-        if let Targ::ExplicitArg(t) = targ {
+        if let Targ::ExplicitArg(t, _) = targ {
             forcer.type_(cx, Polarity::Positive, (), t);
         }
     }
@@ -841,7 +844,7 @@ fn check_instantiation<'cx>(
                     }
                     inferred[i].dupe()
                 }
-                Some(Some(Targ::ExplicitArg(t))) => t.dupe(),
+                Some(Some(Targ::ExplicitArg(t, _))) => t.dupe(),
                 // The solve adds its solution to the collector of `_`.
                 None | Some(Some(Targ::ImplicitArg(_))) => inferred[i].dupe(),
             };
@@ -849,8 +852,13 @@ fn check_instantiation<'cx>(
         }
         Ok(targs)
     };
-    let explicit_targs =
-        |targs: &[Type]| -> Rc<[Targ]> { targs.iter().duped().map(Targ::ExplicitArg).collect() };
+    let explicit_targs = |targs: &[Type]| -> Rc<[Targ]> {
+        targs
+            .iter()
+            .duped()
+            .map(|t| Targ::ExplicitArg(t, None))
+            .collect()
+    };
     let instance = |cx: &mut Context<'cx>, targs: &[Type]| {
         // The call being checked instantiates the definition.
         let strictness_kind = cx.type_strictness_kind();
@@ -1787,6 +1795,7 @@ pub mod kit {
                         tparam: gt.tparam.dupe(),
                         inferred: gt.inferred.dupe(),
                         generalized: generalized_prime,
+                        targ_loc: gt.targ_loc.dupe(),
                     },
                 )
             })
@@ -1799,9 +1808,10 @@ pub mod kit {
 
         for gt in generalized_targ_map.values() {
             let frame = UseOp::frame(
-                VirtualFrameUseOp::TypeParamBound {
+                VirtualFrameUseOp::TypeParamBound(Box::new(TypeParamBoundData {
                     name: gt.tparam.name.dupe(),
-                },
+                    targ_loc: gt.targ_loc.dupe(),
+                })),
                 use_op.dupe(),
             );
             let bound_subst = type_subst::subst(
@@ -2128,6 +2138,7 @@ pub mod kit {
                 tparam: tparam.dupe(),
                 inferred: inferred.dupe(),
                 generalized: inferred,
+                targ_loc: None,
             };
             subst_map.insert(tparam.name.dupe(), gt);
         }

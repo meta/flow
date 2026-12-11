@@ -18,6 +18,7 @@ use flow_common::files;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
+use flow_common::reason::mk_annot_reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
@@ -1211,17 +1212,21 @@ pub fn mk_this<'a>(self_: Type, cx: &mut Context<'a>, reason: Reason) -> (TypePa
     (this_tp, generic)
 }
 
+fn targs_types(targs: Option<&[(Type, ALoc)]>) -> Option<Vec<Type>> {
+    targs.map(|ts| ts.iter().map(|(t, _)| t.dupe()).collect())
+}
+
 /// The type of a clause in the `extends` of an interface, whose `this` is `this_t`.
 fn interface_extends_type<'a>(
     cx: &mut Context<'a>,
     this_t: Option<&Type>,
     (annot_loc, c, targs_opt): &class_types::TypeApp,
 ) -> Type {
-    match (this_t, targs_opt) {
-        (Some(this_t), _) => type_util::this_typeapp(
+    match (this_t, targs_types(targs_opt.as_deref())) {
+        (Some(this_t), targs) => type_util::this_typeapp(
             c.dupe(),
             this_t.dupe(),
-            targs_opt.clone(),
+            targs,
             Some(annot_loc.dupe()),
             ThisTypeAppKind::Type(cx.type_strictness_kind()),
         ),
@@ -1237,7 +1242,7 @@ fn interface_extends_type<'a>(
             false,
             annot_loc.dupe(),
             c.dupe(),
-            targs.clone(),
+            targs,
             cx.type_strictness_kind(),
         ),
     }
@@ -1316,14 +1321,14 @@ fn supertype_with<'a, C: ConfigTypes>(
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
                         )));
-                        specialize(cx, use_op, targs.clone(), c.dupe())
+                        specialize(cx, use_op, None, c.dupe())
                     } else {
                         c.dupe()
                     };
                     let t = type_util::this_typeapp(
                         c.dupe(),
                         class_super.this_t.dupe(),
-                        targs.clone(),
+                        targs_types(targs.as_deref()),
                         Some(annot_loc.dupe()),
                         ThisTypeAppKind::Value,
                     );
@@ -1354,14 +1359,14 @@ fn supertype_with<'a, C: ConfigTypes>(
                 .map(|(annot_loc, c, targs)| {
                     // Eagerly specialize when there are no targs
                     let c = if targs.is_none() {
-                        specialize(cx, unknown_use(), targs.clone(), c.dupe())
+                        specialize(cx, unknown_use(), None, c.dupe())
                     } else {
                         c.dupe()
                     };
                     type_util::this_typeapp(
                         c,
                         class_super.this_t.dupe(),
-                        targs.clone(),
+                        targs_types(targs.as_deref()),
                         Some(annot_loc.dupe()),
                         ThisTypeAppKind::Value,
                     )
@@ -1404,23 +1409,25 @@ fn this_instance_type<'a, C: crate::func_params_intf::Config>(
         class_types::Super::Class(class_super) => class_super
             .implements
             .iter()
-            .map(|(annot_loc, c, targs_opt)| match targs_opt {
-                None => {
-                    let reason = type_util::reason_of_t(c)
-                        .dupe()
-                        .reposition(annot_loc.dupe())
-                        .annotate(annot_loc.dupe());
-                    type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
-                }
-                Some(targs) => type_util::typeapp_annot(
-                    false,
-                    false,
-                    annot_loc.dupe(),
-                    c.dupe(),
-                    targs.clone(),
-                    cx.type_strictness_kind(),
-                ),
-            })
+            .map(
+                |(annot_loc, c, targs_opt)| match targs_types(targs_opt.as_deref()) {
+                    None => {
+                        let reason = type_util::reason_of_t(c)
+                            .dupe()
+                            .reposition(annot_loc.dupe())
+                            .annotate(annot_loc.dupe());
+                        type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
+                    }
+                    Some(targs) => type_util::typeapp_annot(
+                        false,
+                        false,
+                        annot_loc.dupe(),
+                        c.dupe(),
+                        targs,
+                        cx.type_strictness_kind(),
+                    ),
+                },
+            )
             .collect(),
     };
     let (initialized_static_fields, static_objtype) = statictype(cx, static_proto, x);
@@ -1531,59 +1538,40 @@ fn check_methods<'a, C: crate::func_params_intf::Config>(
 }
 
 /// Checks the type arguments written in an `extends`, `mixins` or `implements` clause.
-fn validate_heritage_type_args<'a>(cx: &mut Context<'a>, t: &Type) {
-    match t.deref() {
-        TypeInner::TypeAppT(
-            deref!(TypeAppTData {
-                reason,
-                use_op,
-                type_,
-                targs,
-                from_value,
-                ..
-            }),
-        ) => type_annotation_cons_gen::validate_type_args(
+fn validate_heritage_typeapp<'a>(
+    cx: &mut Context<'a>,
+    (annot_loc, c, targs_opt): &class_types::TypeApp,
+    from_value: bool,
+    has_this: bool,
+) {
+    if !has_this && !from_value {
+        let Some(targs) = targs_opt else {
+            return;
+        };
+        let reason = mk_annot_reason(type_util::desc_of_t(c).cloned(), annot_loc.dupe());
+        let use_op = UseOp::op(RootUseOp::TypeApplication {
+            type_: TypeApplicationTarget::Reason(reason.dupe()),
+        });
+        type_annotation_cons_gen::validate_type_args(
             cx,
-            use_op.dupe(),
-            reason.dupe(),
-            type_.dupe(),
-            Some(targs.dupe()),
-            *from_value,
-        ),
-        TypeInner::ThisTypeAppT(
-            deref!(ThisTypeAppTData {
-                reason,
-                type_,
-                targs,
-                kind: ThisTypeAppKind::Type(_),
-                ..
-            }),
-        ) => type_annotation_cons_gen::validate_type_args(
-            cx,
-            unknown_use(),
-            reason.dupe(),
-            type_.dupe(),
-            targs.dupe(),
+            use_op,
+            reason,
+            c.dupe(),
+            Some(Rc::from(targs.as_slice())),
             false,
-        ),
-        TypeInner::ThisTypeAppT(
-            deref!(ThisTypeAppTData {
-                reason,
-                type_,
-                targs: Some(targs),
-                kind: ThisTypeAppKind::Value,
-                ..
-            }),
-        ) => type_annotation_cons_gen::validate_type_args(
-            cx,
-            unknown_use(),
-            reason.dupe(),
-            type_.dupe(),
-            Some(targs.dupe()),
-            true,
-        ),
-        _ => {}
+        );
+        return;
     }
+    type_annotation_cons_gen::validate_type_args(
+        cx,
+        unknown_use(),
+        type_util::reason_of_t(c)
+            .dupe()
+            .reposition_and_annotate(annot_loc.dupe()),
+        c.dupe(),
+        targs_opt.as_ref().map(|ts| Rc::from(ts.as_slice())),
+        from_value,
+    );
 }
 
 fn check_implements<'a, C: crate::func_params_intf::Config>(
@@ -1595,11 +1583,11 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
         class_types::Super::Interface(_) => {}
         class_types::Super::Class(class_super) => {
             let this = thistype(cx, x);
-            for (annot_loc, c, targs_opt) in &class_super.implements {
+            for typeapp @ (annot_loc, c, targs_opt) in &class_super.implements {
                 let i = type_util::this_typeapp(
                     c.dupe(),
                     class_super.this_t.dupe(),
-                    targs_opt.clone(),
+                    targs_types(targs_opt.as_deref()),
                     Some(annot_loc.dupe()),
                     ThisTypeAppKind::Type(cx.type_strictness_kind()),
                 );
@@ -1616,7 +1604,7 @@ fn check_implements<'a, C: crate::func_params_intf::Config>(
                         implements: TypeOrTypeDescT::Type(i.dupe()),
                     },
                 )));
-                validate_heritage_type_args(cx, &i);
+                validate_heritage_typeapp(cx, typeapp, false, true);
                 cx.add_post_inference_validation_flow(
                     i,
                     UseT::new(UseTInner::ImplementsT(use_op, this.dupe())),
@@ -1701,47 +1689,24 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
         class_types::Super::Class(class_super) => merged_interface_supertypes(cx, class_super),
         class_types::Super::Interface(_) => Vec::new(),
     };
-    // `supertype` intersects the types of several `extends` and `mixins` clauses.
-    match super_.deref() {
-        TypeInner::IntersectionT(_, rep) => {
-            for t in rep.members_iter() {
-                validate_heritage_type_args(cx, t);
+    match &x.super_ {
+        class_types::Super::Interface(iface) => {
+            let has_this = iface.this_t.is_some();
+            for typeapp in &iface.extends {
+                validate_heritage_typeapp(cx, typeapp, false, has_this);
             }
         }
-        _ => validate_heritage_type_args(cx, &super_),
-    }
-    // A clause without type arguments is specialized when the class signature is built, so the
-    // type above no longer has the class that the clause names.
-    let unspecialized: Vec<(&ALoc, &Type)> = match &x.super_ {
         class_types::Super::Class(class_super) => {
-            let extends = match &class_super.extends {
-                class_types::Extends::Explicit(extends) => Some(extends),
-                class_types::Extends::Implicit { .. } => None,
-            };
-            class_super
-                .mixins
-                .iter()
-                .chain(extends)
-                .filter(|(_, _, targs)| targs.is_none())
-                .map(|(annot_loc, c, _)| (annot_loc, c))
-                .collect()
+            for typeapp in &class_super.mixins {
+                validate_heritage_typeapp(cx, typeapp, true, true);
+            }
+            if let class_types::Extends::Explicit(extends) = &class_super.extends {
+                validate_heritage_typeapp(cx, extends, true, true);
+            }
+            for typeapp in &class_super.interface_extends {
+                validate_heritage_typeapp(cx, typeapp, false, true);
+            }
         }
-        class_types::Super::Interface(_) => Vec::new(),
-    };
-    for merged_super in &merged_interface_supers {
-        validate_heritage_type_args(cx, merged_super);
-    }
-    for (annot_loc, c) in unspecialized {
-        type_annotation_cons_gen::validate_type_args(
-            cx,
-            unknown_use(),
-            type_util::reason_of_t(c)
-                .dupe()
-                .reposition_and_annotate(annot_loc.dupe()),
-            c.dupe(),
-            None,
-            true,
-        );
     }
     let use_op = UseOp::op(RootUseOp::ClassExtendsCheck(Box::new(
         ClassExtendsCheckData {
@@ -2718,14 +2683,14 @@ pub fn make_thises<'a, C: ConfigTypes>(
                                 extends: TypeOrTypeDescT::Type(c.dupe()),
                             },
                         )));
-                        specialize(cx, use_op, targs.clone(), c.dupe())
+                        specialize(cx, use_op, None, c.dupe())
                     } else {
                         c.dupe()
                     };
                     let t = type_util::this_typeapp(
                         c,
                         class_super.this_t.dupe(),
-                        targs.clone(),
+                        targs_types(targs.as_deref()),
                         Some(annot_loc.dupe()),
                         ThisTypeAppKind::Value,
                     );

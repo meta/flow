@@ -1432,7 +1432,7 @@ fn try_method_bivariant<'cx>(
             .expect("a polymorphic type should have type parameters");
         let targs = tparams
             .iter()
-            .map(|tparam| any_t::untyped(tparam.reason.dupe()))
+            .map(|tparam| (any_t::untyped(tparam.reason.dupe()), None))
             .collect();
         let (t, _) = FlowJs::instantiate_poly_with_targs_with_env(
             cx,
@@ -7060,7 +7060,10 @@ pub fn rec_sub_t<'cx>(
             };
             let (t_, _) = if env.in_implicit_instantiation() {
                 let targs =
-                    implicit_instantiation::kit::polymorphic_lower_targs(cx, env, l, &ids, u)?;
+                    implicit_instantiation::kit::polymorphic_lower_targs(cx, env, l, &ids, u)?
+                        .into_iter()
+                        .map(|t| (t, None))
+                        .collect();
                 FlowJs::instantiate_poly_with_targs_with_env(
                     cx,
                     env,
@@ -8743,7 +8746,7 @@ pub fn rec_sub_t<'cx>(
                         VirtualUseOpInner::Op(_) => false,
                         VirtualUseOpInner::Frame(
                             VirtualFrameUseOp::TypeArgCompatibility(_)
-                            | VirtualFrameUseOp::TypeParamBound { .. },
+                            | VirtualFrameUseOp::TypeParamBound(..),
                             _,
                         ) => true,
                         VirtualUseOpInner::Frame(_, parent) => loop_(parent),

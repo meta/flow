@@ -11,6 +11,7 @@ use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
+use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
@@ -73,10 +74,10 @@ pub(super) fn instantiate_with_targs_with_soln<'cx>(
     targs: Vec<Targ>,
 ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
     let (tparams_loc, xs, t) = poly_t;
-    let ts: Vec<Type> = targs
+    let ts: Vec<(Type, Option<ALoc>)> = targs
         .into_iter()
         .map(|targ| match targ {
-            Targ::ExplicitArg(t) => t,
+            Targ::ExplicitArg(t, loc) => (t, loc),
             Targ::ImplicitArg(_) => {
                 panic!(
                     "targs containing ImplicitArg should be handled by ImplicitInstantiationKit instead."
@@ -210,11 +211,15 @@ pub(super) fn instantiate_poly_default_args<'cx>(
     t: Type,
 ) -> Result<Type, FlowJsException> {
     // Remember: other_bound might refer to other type params
-    let mut ts: Vec<Type> = Vec::new();
-    for _ in xs.iter() {
-        let t = unsoundness::why(UnsoundnessKind::InstanceOfRefinement, reason_op.dupe());
-        ts.push(t);
-    }
+    let ts: Vec<(Type, Option<ALoc>)> = xs
+        .iter()
+        .map(|_| {
+            (
+                unsoundness::why(UnsoundnessKind::InstanceOfRefinement, reason_op.dupe()),
+                None,
+            )
+        })
+        .collect();
     let (t, _) = FlowJs::instantiate_poly_with_targs_with_env(
         cx,
         env,
@@ -264,8 +269,10 @@ pub(super) fn instantiate_this_class<'cx>(
                     use_op: unknown_use(),
                     reason: reason_op.dupe(),
                     reason2: reason_tapp.dupe(),
-                    targs: Some(ts),
-                    upper: Some(Box::new(Cont::Upper(Box::new(this_use)))),
+                    mode: SpecializeMode::Expand {
+                        targs: Some(ts),
+                        upper: Box::new(Cont::Upper(Box::new(this_use))),
+                    },
                     from_value: true,
                     // The code being checked instantiates the class.
                     strictness_kind: cx.type_strictness_kind(),
@@ -282,8 +289,10 @@ pub(super) fn instantiate_this_class<'cx>(
                         use_op: unknown_use(),
                         reason: reason_op.dupe(),
                         reason2: reason_tapp.dupe(),
-                        targs: Some(ts),
-                        upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                        mode: SpecializeMode::Expand {
+                            targs: Some(ts),
+                            upper: Box::new(Cont::Collect(collector.dupe())),
+                        },
                         from_value: false,
                         strictness_kind,
                     })));

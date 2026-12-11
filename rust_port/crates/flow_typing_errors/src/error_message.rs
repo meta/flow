@@ -13785,7 +13785,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             match (&acc, frame) {
                 (Some(_), _) => acc,
                 (_, VirtualFrameUseOp::TypeArgCompatibility(..))
-                | (_, VirtualFrameUseOp::TypeParamBound { .. }) => Some(IncompatibleType),
+                | (_, VirtualFrameUseOp::TypeParamBound(..)) => Some(IncompatibleType),
                 (None, _) => None,
             }
         }

@@ -426,7 +426,7 @@ fn inferred_targs(
         .filter(|(i, _)| {
             !matches!(
                 targs.and_then(|targs| targs.get(*i)),
-                Some(Targ::ExplicitArg(_))
+                Some(Targ::ExplicitArg(..))
             )
         })
         .filter_map(|(_, tparam)| Some((tparam.name.dupe(), inferred.get(&tparam.name)?.dupe())))
@@ -470,7 +470,7 @@ fn subst_explicit_targs<'cx>(
         .iter()
         .zip(targs.into_iter().flatten())
         .filter_map(|(tparam, targ)| match targ {
-            Targ::ExplicitArg(t) => Some((tparam.name.dupe(), t.dupe())),
+            Targ::ExplicitArg(t, _) => Some((tparam.name.dupe(), t.dupe())),
             Targ::ImplicitArg(_) => None,
         })
         .collect();

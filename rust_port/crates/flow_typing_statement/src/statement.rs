@@ -994,9 +994,8 @@ fn convert_call_targs<'a>(
             Explicit(type_ast) => {
                 let tast: ast::types::Type<ALoc, (ALoc, Type)> =
                     type_annotation::convert(cx, tparams_map.dupe(), type_ast)?;
-                let (_, t) = tast.loc();
-                let t = t.dupe();
-                ts.push(Targ::ExplicitArg(t));
+                let (loc, t) = tast.loc();
+                ts.push(Targ::ExplicitArg(t.dupe(), Some(loc.dupe())));
                 tasts.push(Explicit(tast));
             }
             Implicit(implicit) => {
@@ -8012,9 +8011,7 @@ fn expression_<'a>(
                         ),
                     )?;
                     let (targ_ts, targs_ast) = match targ_t {
-                        Some((ast, Targ::ExplicitArg(t))) => {
-                            (Some(vec![Targ::ExplicitArg(t)]), Some(ast))
-                        }
+                        Some((ast, targ @ Targ::ExplicitArg(..))) => (Some(vec![targ]), Some(ast)),
                         Some((_, Targ::ImplicitArg(_))) | None => (None, None),
                     };
                     let id_t = identifier_inner(
@@ -16628,12 +16625,14 @@ pub fn mk_class_sig<'a>(
                                         None => ((loc.dupe(), c, None), None),
                                         Some(type_args) => {
                                             let targs_loc = &type_args.loc;
-                                            let (ts, targs_ast_inner) =
+                                            let (_, targs_ast_inner) =
                                                 type_annotation::convert_list(
                                                     cx,
                                                     tparams_map.clone(),
                                                     &type_args.arguments,
                                                 )?;
+                                            let ts =
+                                                type_annotation::targs_with_locs(&targs_ast_inner);
                                             (
                                                 (loc.dupe(), c, Some(ts)),
                                                 Some(ast::types::TypeArgs::<ALoc, (ALoc, Type)> {
@@ -19552,7 +19551,7 @@ pub fn mk_record_sig<'a>(
                                                     let targs_loc = targs_node.loc.dupe();
                                                     let targs_arguments = &targs_node.arguments;
                                                     let targs_comments = &targs_node.comments;
-                                                    let (ts, targs_ast) =
+                                                    let (_, targs_ast) =
                                                         type_annotation::convert_list(
                                                             cx,
                                                             tparams_map
@@ -19561,6 +19560,9 @@ pub fn mk_record_sig<'a>(
                                                                 .collect(),
                                                             targs_arguments,
                                                         )?;
+                                                    let ts = type_annotation::targs_with_locs(
+                                                        &targs_ast,
+                                                    );
                                                     (
                                                         (loc.dupe(), c, Some(ts)),
                                                         Some(ast::types::TypeArgs::<

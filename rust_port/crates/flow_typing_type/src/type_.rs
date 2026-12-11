@@ -1910,6 +1910,22 @@ pub struct TypeArgCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord>
 #[derive(
     Debug,
     Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize
+)]
+pub struct TypeParamBoundData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
+    pub name: SubstName,
+    pub targ_loc: Option<L>,
+}
+
+#[derive(
+    Debug,
+    Clone,
     Copy,
     Dupe,
     PartialEq,
@@ -2131,9 +2147,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     TupleElementCompatibility(Box<TupleElementCompatibilityData<L>>),
     TupleAssignment,
     TypeArgCompatibility(Box<TypeArgCompatibilityData<L>>),
-    TypeParamBound {
-        name: SubstName,
-    },
+    TypeParamBound(Box<TypeParamBoundData<L>>),
     OpaqueTypeLowerBound {
         opaque_t_reason: VirtualReason<L>,
     },
@@ -2613,12 +2627,126 @@ pub struct SuperTData {
     pub derived_type: DerivedType,
 }
 
+pub enum SpecializeMode<CX: ContextFamily> {
+    Expand {
+        targs: Option<Rc<[Type]>>,
+        upper: Box<Cont<CX>>,
+    },
+    Validate {
+        targs: Option<Rc<[(Type, ALoc)]>>,
+    },
+}
+
+impl<CX: ContextFamily> SpecializeMode<CX> {
+    pub fn targs_len(&self) -> Option<usize> {
+        match self {
+            Self::Expand { targs, .. } => targs.as_ref().map(|ts| ts.len()),
+            Self::Validate { targs } => targs.as_ref().map(|ts| ts.len()),
+        }
+    }
+
+    pub fn upper(&self) -> Option<&Cont<CX>> {
+        match self {
+            Self::Expand { upper, .. } => Some(upper.as_ref()),
+            Self::Validate { .. } => None,
+        }
+    }
+}
+
+impl<CX: ContextFamily> Clone for SpecializeMode<CX> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Expand { targs, upper } => Self::Expand {
+                targs: targs.dupe(),
+                upper: upper.clone(),
+            },
+            Self::Validate { targs } => Self::Validate {
+                targs: targs.dupe(),
+            },
+        }
+    }
+}
+
+impl<CX: ContextFamily> PartialEq for SpecializeMode<CX> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::Expand {
+                    targs: t1,
+                    upper: u1,
+                },
+                Self::Expand {
+                    targs: t2,
+                    upper: u2,
+                },
+            ) => t1 == t2 && u1 == u2,
+            (Self::Validate { targs: t1 }, Self::Validate { targs: t2 }) => t1 == t2,
+            _ => false,
+        }
+    }
+}
+
+impl<CX: ContextFamily> Eq for SpecializeMode<CX> {}
+
+impl<CX: ContextFamily> Hash for SpecializeMode<CX> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Expand { targs, upper } => {
+                targs.hash(state);
+                upper.hash(state);
+            }
+            Self::Validate { targs } => {
+                targs.hash(state);
+            }
+        }
+    }
+}
+
+impl<CX: ContextFamily> PartialOrd for SpecializeMode<CX> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<CX: ContextFamily> Ord for SpecializeMode<CX> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (
+                Self::Expand {
+                    targs: t1,
+                    upper: u1,
+                },
+                Self::Expand {
+                    targs: t2,
+                    upper: u2,
+                },
+            ) => t1.cmp(t2).then_with(|| u1.cmp(u2)),
+            (Self::Expand { .. }, Self::Validate { .. }) => Ordering::Less,
+            (Self::Validate { .. }, Self::Expand { .. }) => Ordering::Greater,
+            (Self::Validate { targs: t1 }, Self::Validate { targs: t2 }) => t1.cmp(t2),
+        }
+    }
+}
+
+impl<CX: ContextFamily> std::fmt::Debug for SpecializeMode<CX> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Expand { targs, upper } => f
+                .debug_struct("Expand")
+                .field("targs", targs)
+                .field("upper", upper)
+                .finish(),
+            Self::Validate { targs } => f.debug_struct("Validate").field("targs", targs).finish(),
+        }
+    }
+}
+
 pub struct SpecializeTData<CX: ContextFamily> {
     pub use_op: UseOp,
     pub reason: Reason,
     pub reason2: Reason,
-    pub targs: Option<Rc<[Type]>>,
-    pub upper: Option<Box<Cont<CX>>>,
+    pub mode: SpecializeMode<CX>,
     /// As in `TypeAppT`: the application stays a value instead of being turned into a type.
     pub from_value: bool,
     /// As in `TypeAppT`: the strictness of the code that writes the application.
@@ -2631,8 +2759,7 @@ impl<CX: ContextFamily> Clone for SpecializeTData<CX> {
             use_op: self.use_op.dupe(),
             reason: self.reason.dupe(),
             reason2: self.reason2.dupe(),
-            targs: self.targs.dupe(),
-            upper: self.upper.clone(),
+            mode: self.mode.clone(),
             from_value: self.from_value,
             strictness_kind: self.strictness_kind,
         }
@@ -2644,8 +2771,7 @@ impl<CX: ContextFamily> PartialEq for SpecializeTData<CX> {
         self.use_op == other.use_op
             && self.reason == other.reason
             && self.reason2 == other.reason2
-            && self.targs == other.targs
-            && self.upper == other.upper
+            && self.mode == other.mode
             && self.from_value == other.from_value
             && self.strictness_kind == other.strictness_kind
     }
@@ -2658,8 +2784,7 @@ impl<CX: ContextFamily> Hash for SpecializeTData<CX> {
         self.use_op.hash(state);
         self.reason.hash(state);
         self.reason2.hash(state);
-        self.targs.hash(state);
-        self.upper.hash(state);
+        self.mode.hash(state);
         self.from_value.hash(state);
         self.strictness_kind.hash(state);
     }
@@ -2677,8 +2802,7 @@ impl<CX: ContextFamily> Ord for SpecializeTData<CX> {
             .cmp(&other.use_op)
             .then_with(|| self.reason.cmp(&other.reason))
             .then_with(|| self.reason2.cmp(&other.reason2))
-            .then_with(|| self.targs.cmp(&other.targs))
-            .then_with(|| self.upper.cmp(&other.upper))
+            .then_with(|| self.mode.cmp(&other.mode))
             .then_with(|| self.from_value.cmp(&other.from_value))
             .then_with(|| self.strictness_kind.cmp(&other.strictness_kind))
     }
@@ -2690,8 +2814,7 @@ impl<CX: ContextFamily> std::fmt::Debug for SpecializeTData<CX> {
             .field("use_op", &self.use_op)
             .field("reason", &self.reason)
             .field("reason2", &self.reason2)
-            .field("targs", &self.targs)
-            .field("upper", &self.upper)
+            .field("mode", &self.mode)
             .field("from_value", &self.from_value)
             .field("strictness_kind", &self.strictness_kind)
             .finish()
@@ -6103,7 +6226,7 @@ pub enum Targ {
     /// This collects the instantiations of _. Their union is used to power type-services like
     /// type-at-pos and should not be used for type checking
     ImplicitArg(type_collector::TypeCollector),
-    ExplicitArg(Type),
+    ExplicitArg(Type, Option<ALoc>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13365,7 +13488,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualFrameUseOp::TupleElementCompatibility(..) => "TupleElementCompatibility",
         VirtualFrameUseOp::TupleAssignment => "TupleAssignment",
         VirtualFrameUseOp::TypeArgCompatibility(..) => "TypeArgCompatibility",
-        VirtualFrameUseOp::TypeParamBound { .. } => "TypeParamBound",
+        VirtualFrameUseOp::TypeParamBound(..) => "TypeParamBound",
         VirtualFrameUseOp::OpaqueTypeLowerBound { .. } => "OpaqueTypeLowerBound",
         VirtualFrameUseOp::OpaqueTypeUpperBound { .. } => "OpaqueTypeUpperBound",
         VirtualFrameUseOp::UnifyFlip => "UnifyFlip",

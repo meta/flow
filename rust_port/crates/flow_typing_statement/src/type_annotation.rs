@@ -1520,22 +1520,22 @@ fn convert_inner<'a>(
             let reason_tapp =
                 reason::mk_annot_reason(type_util::desc_of_t(&valtype).cloned(), loc.dupe());
             let rt = type_util::typeof_annotation(reason, valtype, targs);
-            if let type_::TypeInner::TypeAppT(
-                deref!(TypeAppTData {
-                    use_op,
-                    type_: type_t,
-                    targs: app_targs,
-                    from_value,
-                    ..
-                }),
-            ) = rt.deref()
+            if let Some(targs_ast) = &targs_ast
+                && let type_::TypeInner::TypeAppT(
+                    deref!(TypeAppTData {
+                        use_op,
+                        type_: type_t,
+                        from_value,
+                        ..
+                    }),
+                ) = rt.deref()
             {
                 crate::type_annotation_cons_gen::validate_type_args(
                     cx,
                     use_op.dupe(),
                     reason_tapp,
                     type_t.dupe(),
-                    Some(app_targs.dupe()),
+                    Some(Rc::from(targs_with_locs(&targs_ast.arguments))),
                     *from_value,
                 );
             }
@@ -6810,7 +6810,6 @@ fn mk_nominal_type_inner<'a>(
                         reason: app_reason,
                         use_op,
                         type_: type_t,
-                        targs: app_targs,
                         from_value,
                         ..
                     }),
@@ -6819,7 +6818,7 @@ fn mk_nominal_type_inner<'a>(
                     use_op.dupe(),
                     app_reason.dupe(),
                     type_t.dupe(),
-                    Some(app_targs.dupe()),
+                    Some(Rc::from(targs_with_locs(&targs_ast))),
                     *from_value,
                 ),
                 _ => panic!("typeapp_annot should create a TypeAppT"),
@@ -7183,13 +7182,25 @@ pub fn resolve_import_type_for_extends(
     }
 }
 
+pub(crate) fn targs_with_locs(
+    targs_ast: &[ast::types::Type<ALoc, (ALoc, Type)>],
+) -> Vec<(Type, ALoc)> {
+    targs_ast
+        .iter()
+        .map(|tast| {
+            let (targ_loc, t) = tast.loc();
+            (t.dupe(), targ_loc.dupe())
+        })
+        .collect()
+}
+
 fn mk_interface_super<'a>(
     cx: &mut Context<'a>,
     env: &mut ConvertEnv,
     generic_with_loc: &(ALoc, ast::types::Generic<ALoc, ALoc>),
 ) -> Result<
     (
-        (ALoc, Type, Option<Vec<Type>>),
+        func_class_sig_types::class::TypeApp,
         (ALoc, ast::types::Generic<ALoc, (ALoc, Type)>),
     ),
     flow_utils_concurrency::job_error::JobError,
@@ -7203,7 +7214,8 @@ fn mk_interface_super<'a>(
     let (typeapp, targs_typed) = match targs {
         None => ((loc.dupe(), c, None), None),
         Some(targs_node) => {
-            let (ts, targs_ast) = convert_list_inner(cx, env, &targs_node.arguments)?;
+            let (_, targs_ast) = convert_list_inner(cx, env, &targs_node.arguments)?;
+            let ts = targs_with_locs(&targs_ast);
             (
                 (loc.dupe(), c, Some(ts)),
                 Some(ast::types::TypeArgs::<ALoc, (ALoc, Type)> {
@@ -7267,7 +7279,7 @@ fn mk_inline_interface_type<'a>(
     env: &mut ConvertEnv,
     loc: &ALoc,
     reason: Reason,
-    extends: Vec<(ALoc, Type, Option<Vec<Type>>)>,
+    extends: Vec<func_class_sig_types::class::TypeApp>,
     properties: &[ast::types::object::Property<ALoc, ALoc>],
 ) -> Result<
     (Type, Vec<ast::types::object::Property<ALoc, (ALoc, Type)>>),
@@ -9246,7 +9258,7 @@ fn mk_super_inner<'a>(
     targs: Option<&ast::types::TypeArgs<ALoc, ALoc>>,
 ) -> Result<
     (
-        (ALoc, Type, Option<Vec<Type>>),
+        func_class_sig_types::class::TypeApp,
         Option<ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
     ),
     flow_utils_concurrency::job_error::JobError,
@@ -9254,7 +9266,8 @@ fn mk_super_inner<'a>(
     Ok(match targs {
         None => ((loc, c, None), None),
         Some(targs_node) => {
-            let (ts, targs_ast) = convert_list_inner(cx, env, &targs_node.arguments)?;
+            let (_, targs_ast) = convert_list_inner(cx, env, &targs_node.arguments)?;
+            let ts = targs_with_locs(&targs_ast);
             (
                 (loc, c, Some(ts)),
                 Some(ast::types::TypeArgs {
@@ -9274,7 +9287,7 @@ fn merged_declaration_supers<'a>(
     cx: &mut Context<'a>,
     env: &mut ConvertEnv,
     merged_locs: Option<&Vec<ALoc>>,
-) -> Result<Vec<(ALoc, Type, Option<Vec<Type>>)>, JobError> {
+) -> Result<Vec<func_class_sig_types::class::TypeApp>, JobError> {
     let name_defs = cx.environment().name_defs.dupe();
     let mut supers = Vec::new();
     for loc in merged_locs.into_iter().flatten() {
@@ -9817,7 +9830,7 @@ pub fn mk_declare_class_sig<'a>(
         generic_with_loc: &(ALoc, ast::types::Generic<ALoc, ALoc>),
     ) -> Result<
         (
-            (ALoc, Type, Option<Vec<Type>>),
+            func_class_sig_types::class::TypeApp,
             (ALoc, ast::types::Generic<ALoc, (ALoc, Type)>),
         ),
         flow_utils_concurrency::job_error::JobError,
@@ -9973,8 +9986,9 @@ pub fn mk_declare_class_sig<'a>(
                         let (typeapp, targs_ast) = match &iface.targs {
                             None => ((iface.loc.dupe(), c, None), None),
                             Some(targs) => {
-                                let (ts, targs_ast) =
+                                let (_, targs_ast) =
                                     convert_list_inner(cx, &mut env, &targs.arguments)?;
+                                let ts = targs_with_locs(&targs_ast);
                                 (
                                     (iface.loc.dupe(), c, Some(ts)),
                                     Some(ast::types::TypeArgs::<ALoc, (ALoc, Type)> {
@@ -10255,7 +10269,7 @@ pub fn mk_super<'a>(
     targs: Option<&ast::types::TypeArgs<ALoc, ALoc>>,
 ) -> Result<
     (
-        (ALoc, Type, Option<Vec<Type>>),
+        func_class_sig_types::class::TypeApp,
         Option<ast::types::TypeArgs<ALoc, (ALoc, Type)>>,
     ),
     flow_utils_concurrency::job_error::JobError,

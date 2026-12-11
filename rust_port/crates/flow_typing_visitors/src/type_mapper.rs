@@ -698,12 +698,12 @@ pub fn targ_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
 ) -> Targ {
     match t {
         Targ::ImplicitArg(_) => t,
-        Targ::ExplicitArg(ref inner_t) => {
+        Targ::ExplicitArg(ref inner_t, ref loc) => {
             let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
             if inner_t.ptr_eq(&inner_t_prime) {
                 t
             } else {
-                Targ::ExplicitArg(inner_t_prime)
+                Targ::ExplicitArg(inner_t_prime, loc.dupe())
             }
         }
     }

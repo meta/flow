@@ -277,13 +277,13 @@ pub fn default_resolve_touts<C>(
         UseTInner::ToStringT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
-        UseTInner::SpecializeT(deref!(SpecializeTData { upper, .. })) => match upper {
-            Some(deref!(Cont::Upper(upper))) => flow(cx, &any, upper),
-            Some(deref!(Cont::Collect(collector))) => {
+        UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => match mode.upper() {
+            Some(Cont::Upper(upper)) => flow(cx, &any, upper),
+            Some(Cont::Collect(collector)) => {
                 collector.add(any.dupe());
                 Ok(())
             }
-            Some(deref!(Cont::Lower(..))) | None => Ok(()),
+            Some(Cont::Lower(..)) | None => Ok(()),
         },
         UseTInner::ThisSpecializeT(_, _, k) => resolve_cont(cx, k),
         UseTInner::ValueToTypeReferenceT(deref!(ValueToTypeReferenceTData { tout, .. })) => {

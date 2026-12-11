@@ -829,7 +829,7 @@ impl FlowJs {
         reason_tapp: &Reason,
         unify_bounds: Option<bool>,
         poly_t: (ALoc, Vec1<TypeParam>, Type),
-        targs: Vec<Type>,
+        targs: Vec<(Type, Option<ALoc>)>,
     ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
         let check = if unify_bounds.unwrap_or(false) {
             TypeArgCheck::Unify

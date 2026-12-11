@@ -9,6 +9,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use flow_aloc::ALoc;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
@@ -24,6 +25,7 @@ use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::QualifiedMeaning;
+use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -57,8 +59,10 @@ pub fn specialize<'a>(
             use_op,
             reason: reason_op,
             reason2: reason_tapp,
-            targs: targs.map(Rc::from),
-            upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+            mode: SpecializeMode::Expand {
+                targs: targs.map(Rc::from),
+                upper: Box::new(Cont::Collect(collector.dupe())),
+            },
             from_value: true,
             strictness_kind,
         })));
@@ -80,7 +84,7 @@ pub fn validate_type_args<'a>(
     use_op: UseOp,
     reason_tapp: Reason,
     c: Type,
-    targs: Option<Rc<[Type]>>,
+    targs: Option<Rc<[(Type, ALoc)]>>,
     from_value: bool,
 ) {
     let strictness_kind = cx.type_strictness_kind();
@@ -108,8 +112,7 @@ pub fn validate_type_args<'a>(
             use_op,
             reason: reason_op,
             reason2: reason_tapp,
-            targs,
-            upper: None,
+            mode: SpecializeMode::Validate { targs },
             from_value,
             strictness_kind,
         }))),

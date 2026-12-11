@@ -104,6 +104,7 @@ use crate::type_::TypeDestructorT;
 use crate::type_::TypeDestructorTInner;
 use crate::type_::TypeGuardIncompatibilityData;
 use crate::type_::TypeInner;
+use crate::type_::TypeParamBoundData;
 use crate::type_::TypeStrictnessKind;
 use crate::type_::TypeofApplicationData;
 use crate::type_::UnionRepresentativeData;
@@ -736,8 +737,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         UseTInner::SpecializeT(data) => {
             let r1 = data.reason.dupe();
             let r2 = data.reason2.dupe();
-            let ts = data.targs.clone();
-            let upper = data.upper.clone();
+            let mode = data.mode.clone();
             let from_value = data.from_value;
             let strictness_kind = data.strictness_kind;
             call_util(&data.use_op, &move |op| {
@@ -745,8 +745,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     use_op: op,
                     reason: r1.dupe(),
                     reason2: r2.dupe(),
-                    targs: ts.clone(),
-                    upper: upper.clone(),
+                    mode: mode.clone(),
                     from_value,
                     strictness_kind,
                 })))
@@ -1698,7 +1697,12 @@ where
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
             })),
-            TypeParamBound { name } => TypeParamBound { name },
+            TypeParamBound(deref!(TypeParamBoundData { name, targ_loc })) => {
+                TypeParamBound(Box::new(TypeParamBoundData {
+                    name,
+                    targ_loc: targ_loc.map(f),
+                }))
+            }
             OpaqueTypeLowerBound { opaque_t_reason } => OpaqueTypeLowerBound {
                 opaque_t_reason: mod_reason(opaque_t_reason),
             },
@@ -2983,7 +2987,7 @@ pub fn all_explicit_targs(targs: Option<&[crate::type_::Targ]>) -> Option<Vec<cr
     let mut result = Vec::new();
     for targ in targs {
         match targ {
-            Targ::ExplicitArg(_) => result.push(targ.clone()),
+            Targ::ExplicitArg(..) => result.push(targ.clone()),
             Targ::ImplicitArg(_) => return None,
         }
     }
@@ -2997,7 +3001,7 @@ pub fn all_explicit_targ_ts(targs: Option<&[crate::type_::Targ]>) -> Option<Vec<
     let mut result = Vec::new();
     for targ in targs {
         match targ {
-            Targ::ExplicitArg(t) => result.push(t.dupe()),
+            Targ::ExplicitArg(t, _) => result.push(t.dupe()),
             Targ::ImplicitArg(_) => return None,
         }
     }

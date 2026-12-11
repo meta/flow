@@ -71,6 +71,7 @@ use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeArgCompatibilityData;
 use flow_typing_type::type_::TypeGuardIncompatibilityData;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::TypeParamBoundData;
 use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionRepresentativeData;
@@ -601,7 +602,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         }
         TupleAssignment
         | StandaloneCallThis(..)
-        | TypeParamBound { .. }
+        | TypeParamBound(..)
         | OpaqueTypeLowerBound { .. }
         | OpaqueTypeUpperBound { .. }
         | FunMissingArg(..)
@@ -2822,13 +2823,26 @@ where
                             )
                         }
 
-                        VirtualFrameUseOp::TypeParamBound { name } => {
+                        VirtualFrameUseOp::TypeParamBound(
+                            deref!(TypeParamBoundData { name, targ_loc }),
+                        ) => {
+                            let final_loc = match targ_loc {
+                                Some(targ_loc) => {
+                                    let frame_loc = loc_of_aloc(targ_loc);
+                                    if frame_loc.contains(&loc) {
+                                        loc
+                                    } else {
+                                        frame_loc
+                                    }
+                                }
+                                None => loc,
+                            };
                             let (mut all_frames, explanations) = frames;
                             all_frames.push(ErrorFrame::FrameTypeParameterBound(
                                 name.string_of_subst_name().dupe(),
                             ));
                             loop_impl(
-                                loc,
+                                final_loc,
                                 (all_frames, explanations),
                                 inner.dupe(),
                                 custom_error_message,

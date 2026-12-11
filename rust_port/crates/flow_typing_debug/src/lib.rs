@@ -1558,25 +1558,26 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("({}), {}", data.name, kid(tvars, &data.tin));
             p(cx, use_t, true, &extra)
         }
-        UseTInner::SpecializeT(
-            deref!(SpecializeTData {
-                targs: args_opt,
-                upper,
-                ..
-            }),
-        ) => {
-            let ret = match upper {
-                Some(deref!(type_::Cont::Upper(ret))) => dump_use_t_(depth - 1, tvars, cx, ret),
-                Some(deref!(type_::Cont::Lower(_, ret))) => kid(tvars, ret),
-                Some(deref!(type_::Cont::Collect(_))) => "TypeCollector".to_owned(),
+        UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => {
+            let ret = match mode.upper() {
+                Some(type_::Cont::Upper(ret)) => dump_use_t_(depth - 1, tvars, cx, ret),
+                Some(type_::Cont::Lower(_, ret)) => kid(tvars, ret),
+                Some(type_::Cont::Collect(_)) => "TypeCollector".to_owned(),
                 None => "None".to_owned(),
             };
-            let extra = match args_opt {
-                Some(args) => {
+            let extra = match mode {
+                type_::SpecializeMode::Expand {
+                    targs: Some(args), ..
+                } => {
                     let args_str: Vec<String> = args.iter().map(|t| kid(tvars, t)).collect();
                     format!("[{}], {}", args_str.join("; "), ret)
                 }
-                None => ret,
+                type_::SpecializeMode::Validate { targs: Some(args) } => {
+                    let args_str: Vec<String> = args.iter().map(|(t, _)| kid(tvars, t)).collect();
+                    format!("[{}], {}", args_str.join("; "), ret)
+                }
+                type_::SpecializeMode::Expand { targs: None, .. }
+                | type_::SpecializeMode::Validate { targs: None } => ret,
             };
             p(cx, use_t, true, &extra)
         }

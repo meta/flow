@@ -101,9 +101,9 @@ impl ReplacementMap {
         Self(entries)
     }
 
-    fn from_entries(entries: &[(SubstName, Type)]) -> Self {
+    fn from_entries<'a>(entries: impl IntoIterator<Item = (&'a SubstName, &'a Type)>) -> Self {
         let mut pairs: Vec<(SubstName, Replacement)> = entries
-            .iter()
+            .into_iter()
             .map(|(k, v)| (k.dupe(), Self::mk_type_subst(v.dupe())))
             .collect();
         if pairs.len() > 1 {
@@ -1541,16 +1541,17 @@ pub fn subst<'cx>(
     )
 }
 
-pub fn subst_entries<'cx>(
+pub fn subst_entries<'cx, 'a>(
     cx: &mut Context<'cx>,
     use_op: Option<UseOp>,
     force: bool,
     placeholder_no_infer: bool,
     purpose: Purpose,
-    entries: &[(SubstName, Type)],
+    entries: impl IntoIterator<Item = (&'a SubstName, &'a Type)>,
     t: Type,
 ) -> Type {
-    if entries.is_empty() {
+    let mut entries = entries.into_iter().peekable();
+    if entries.peek().is_none() {
         return t;
     }
 
@@ -1602,11 +1603,11 @@ pub fn subst_single<'cx>(
 /// the types that the body of an applied type alias builds join `strictness_kind` before the type
 /// arguments, which keep their own, are substituted into it. Classes, interfaces, opaque types and
 /// values are nominal declarations, which keep the strictness they are declared with.
-pub fn subst_type_app<'cx>(
+pub fn subst_type_app<'cx, 'a>(
     cx: &mut Context<'cx>,
     use_op: Option<UseOp>,
     placeholder_no_infer: bool,
-    entries: &[(SubstName, Type)],
+    entries: impl IntoIterator<Item = (&'a SubstName, &'a Type)>,
     id: &poly::Id,
     t_out: Type,
     strictness_kind: TypeStrictnessKind,

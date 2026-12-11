@@ -73,6 +73,7 @@ use flow_typing_type::type_::RecordCreateData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetPropertyData;
+use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SwitchRefinementCheckData;
 use flow_typing_type::type_::TypeApplicationTarget;
@@ -1903,8 +1904,10 @@ pub(super) fn mk_typeapp_instance_annot<'cx>(
                 use_op,
                 reason: reason_op.dupe(),
                 reason2: reason_tapp.dupe(),
-                targs: Some(ts),
-                upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                mode: SpecializeMode::Expand {
+                    targs: Some(ts),
+                    upper: Box::new(Cont::Collect(collector.dupe())),
+                },
                 from_value,
                 strictness_kind,
             }))),
@@ -1955,8 +1958,10 @@ pub(super) fn mk_typeapp_instance<'cx>(
                 use_op,
                 reason: reason_op.dupe(),
                 reason2: reason_tapp.dupe(),
-                targs: Some(ts),
-                upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                mode: SpecializeMode::Expand {
+                    targs: Some(ts),
+                    upper: Box::new(Cont::Collect(collector.dupe())),
+                },
                 from_value,
                 strictness_kind,
             }))),

@@ -4458,8 +4458,10 @@ pub mod instantiation_kit {
     use flow_typing_type::type_::TypeArgsKey;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::TypeParam;
+    use flow_typing_type::type_::TypeParamBoundData;
     use flow_typing_type::type_::TypeStrictnessKind;
     use flow_typing_type::type_::UseOp;
+    use flow_typing_type::type_::VirtualFrameUseOp;
     use flow_typing_type::type_::poly;
     use vec1::Vec1;
 
@@ -4492,7 +4494,8 @@ pub mod instantiation_kit {
         Unify,
     }
 
-    // Instantiate a polymorphic definition given type arguments.
+    // Instantiate a polymorphic definition given type arguments (paired with their AST
+    // locations when explicitly written in source).
     pub fn instantiate_poly_with_targs<'cx, H: InstantiationHelper>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -4504,7 +4507,7 @@ pub mod instantiation_kit {
         tparams_loc: ALoc,
         xs: &Vec1<TypeParam>,
         t: Type,
-        ts: Vec<Type>,
+        ts: Vec<(Type, Option<ALoc>)>,
     ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
         if !matches!(check, TypeArgCheck::TypeApp(..)) {
             check_type_arg_count(
@@ -4521,12 +4524,13 @@ pub mod instantiation_kit {
         let (map, all_ts) = type_arg_map(cx, &use_op, reason_op, xs, ts);
         check_bounds::<H>(cx, env, trace, &use_op, &check, xs, &map)?;
 
+        let entries = map.iter().map(|(k, v, _)| (k, v));
         let substituted_t = match check {
             TypeArgCheck::TypeApp(id, strictness_kind) => subst_type_app(
                 cx,
                 Some(use_op),
                 env.in_implicit_instantiation(),
-                &map,
+                entries,
                 &id,
                 t,
                 strictness_kind,
@@ -4537,7 +4541,7 @@ pub mod instantiation_kit {
                 true,
                 env.in_implicit_instantiation(),
                 Purpose::Normal,
-                &map,
+                entries,
                 t,
             ),
         };
@@ -4605,7 +4609,7 @@ pub mod instantiation_kit {
         t_out: Option<&Type>,
         tparams_loc: ALoc,
         xs: &Vec1<TypeParam>,
-        ts: Vec<Type>,
+        ts: Vec<(Type, ALoc)>,
     ) -> Result<(), FlowJsException> {
         check_type_arg_count(
             cx,
@@ -4617,6 +4621,7 @@ pub mod instantiation_kit {
             ts.len(),
             false,
         )?;
+        let ts = ts.into_iter().map(|(t, loc)| (t, Some(loc))).collect();
         let (map, _) = type_arg_map(cx, &use_op, reason_op, xs, ts);
         check_bounds::<H>(cx, env, trace, &use_op, &TypeArgCheck::Subtype, xs, &map)
     }
@@ -4665,54 +4670,63 @@ pub mod instantiation_kit {
         }
     }
 
-    /// Maps each type parameter to its type argument, or to its default when the argument is
-    /// missing.
+    /// Maps each type parameter to its type argument (and optional AST location), or to its
+    /// default when the argument is missing.
     fn type_arg_map<'cx>(
         cx: &mut Context<'cx>,
         use_op: &UseOp,
         reason_op: &Reason,
         xs: &Vec1<TypeParam>,
-        ts: Vec<Type>,
-    ) -> (Vec<(SubstName, Type)>, Vec<(Type, SubstName)>) {
+        ts: Vec<(Type, Option<ALoc>)>,
+    ) -> (Vec<(SubstName, Type, Option<ALoc>)>, Vec<(Type, SubstName)>) {
         use flow_typing_type::type_::AnySource;
 
-        let mut map: Vec<(SubstName, Type)> = Vec::with_capacity(xs.len());
+        let mut map: Vec<(SubstName, Type, Option<ALoc>)> = Vec::with_capacity(xs.len());
         let mut remaining_ts = ts.into_iter();
         let mut all_ts: Vec<(Type, SubstName)> = Vec::with_capacity(xs.len());
 
         for typeparam in xs.iter() {
-            let (t_val, new_all_ts_entry) = match (typeparam.default.as_ref(), remaining_ts.next())
-            {
-                (Some(default), None) => {
-                    // fewer arguments than params and we have a default
-                    let substituted = subst_entries(
-                        cx,
-                        Some(use_op.dupe()),
-                        true,
-                        false,
-                        Purpose::Normal,
-                        &map,
-                        default.dupe(),
-                    );
-                    (substituted, Some((default.dupe(), typeparam.name.dupe())))
-                }
-                (None, None) => {
-                    // fewer arguments than params but no default
-                    let any_t =
-                        Type::new(TypeInner::AnyT(reason_op.dupe(), AnySource::AnyError(None)));
-                    (any_t, None)
-                }
-                (_, Some(t_arg)) => (t_arg.dupe(), Some((t_arg, typeparam.name.dupe()))),
-            };
+            let (t_val, targ_loc, new_all_ts_entry) =
+                match (typeparam.default.as_ref(), remaining_ts.next()) {
+                    (Some(default), None) => {
+                        // fewer arguments than params and we have a default
+                        let substituted = subst_entries(
+                            cx,
+                            Some(use_op.dupe()),
+                            true,
+                            false,
+                            Purpose::Normal,
+                            map.iter().map(|(k, v, _)| (k, v)),
+                            default.dupe(),
+                        );
+                        (
+                            substituted,
+                            None,
+                            Some((default.dupe(), typeparam.name.dupe())),
+                        )
+                    }
+                    (None, None) => {
+                        // fewer arguments than params but no default
+                        let any_t =
+                            Type::new(TypeInner::AnyT(reason_op.dupe(), AnySource::AnyError(None)));
+                        (any_t, None, None)
+                    }
+                    (_, Some((t_arg, loc))) => {
+                        (t_arg.dupe(), loc, Some((t_arg, typeparam.name.dupe())))
+                    }
+                };
 
             if let Some(entry) = new_all_ts_entry {
                 all_ts.push(entry);
             }
 
-            if let Some((_, slot)) = map.iter_mut().find(|(k, _)| k == &typeparam.name) {
-                *slot = t_val;
+            if let Some((_, slot_t, slot_loc)) =
+                map.iter_mut().find(|(k, _, _)| k == &typeparam.name)
+            {
+                *slot_t = t_val;
+                *slot_loc = targ_loc;
             } else {
-                map.push((typeparam.name.dupe(), t_val));
+                map.push((typeparam.name.dupe(), t_val, targ_loc));
             }
         }
 
@@ -4726,10 +4740,8 @@ pub mod instantiation_kit {
         use_op: &UseOp,
         check: &TypeArgCheck,
         xs: &Vec1<TypeParam>,
-        map: &[(SubstName, Type)],
+        map: &[(SubstName, Type, Option<ALoc>)],
     ) -> Result<(), FlowJsException> {
-        use flow_typing_type::type_::VirtualFrameUseOp;
-
         let unify = match check {
             TypeArgCheck::TypeApp(..) | TypeArgCheck::Bounds => return Ok(()),
             TypeArgCheck::Subtype => false,
@@ -4739,15 +4751,15 @@ pub mod instantiation_kit {
             return Ok(());
         }
         for typeparam in xs.iter() {
-            let t_val = map
+            let (_, t_val, targ_loc) = map
                 .iter()
-                .find(|(k, _)| k == &typeparam.name)
-                .map(|(_, v)| v.dupe())
+                .find(|(k, _, _)| k == &typeparam.name)
                 .expect("every type parameter should have a type argument");
             let frame = UseOp::frame(
-                VirtualFrameUseOp::TypeParamBound {
+                VirtualFrameUseOp::TypeParamBound(Box::new(TypeParamBoundData {
                     name: typeparam.name.dupe(),
-                },
+                    targ_loc: targ_loc.dupe(),
+                })),
                 use_op.dupe(),
             );
             let bound_subst = subst_entries(
@@ -4756,14 +4768,14 @@ pub mod instantiation_kit {
                 true,
                 false,
                 Purpose::Normal,
-                map,
+                map.iter().map(|(k, v, _)| (k, v)),
                 typeparam.bound.dupe(),
             );
 
             if unify {
-                H::unify(cx, env, trace, frame, t_val, bound_subst)?;
+                H::unify(cx, env, trace, frame, t_val.dupe(), bound_subst)?;
             } else {
-                H::is_subtype(cx, env, trace, frame, t_val, bound_subst)?;
+                H::is_subtype(cx, env, trace, frame, t_val.dupe(), bound_subst)?;
             }
         }
         Ok(())
@@ -4833,7 +4845,7 @@ pub mod instantiation_kit {
             tparams_loc.dupe(),
             xs,
             t,
-            ts.to_vec(),
+            ts.iter().map(|t| (t.dupe(), None)).collect(),
         )?;
 
         cx.subst_cache_mut().insert(key, result_t.dupe());
@@ -4880,7 +4892,10 @@ pub mod instantiation_kit {
         xs: &Vec1<TypeParam>,
         t: Type,
     ) -> Result<(Type, Vec<(Type, SubstName)>), FlowJsException> {
-        let ts: Vec<Type> = xs.iter().map(|typeparam| typeparam.bound.dupe()).collect();
+        let ts: Vec<(Type, Option<ALoc>)> = xs
+            .iter()
+            .map(|typeparam| (typeparam.bound.dupe(), None))
+            .collect();
 
         instantiate_poly_with_targs::<H>(
             cx,

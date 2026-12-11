@@ -6416,18 +6416,15 @@ impl<'e> Walker<'e> {
         // use of the application, as in subtyping, and its strictness, as in
         // `instantiation_kit::mk_typeapp_of_poly_with_env`. A class is nominal.
         let body = match strictness_kind {
-            Some(strictness_kind) => {
-                let entries: Vec<_> = map.iter().map(|(k, v)| (k.dupe(), v.dupe())).collect();
-                type_subst::subst_type_app(
-                    cx,
-                    use_op,
-                    true,
-                    &entries,
-                    &p.id,
-                    p.t_out.dupe(),
-                    strictness_kind,
-                )
-            }
+            Some(strictness_kind) => type_subst::subst_type_app(
+                cx,
+                use_op,
+                true,
+                map.iter(),
+                &p.id,
+                p.t_out.dupe(),
+                strictness_kind,
+            ),
             None => subst_markers_with_use_op(cx, use_op, &map, &p.t_out),
         };
         let body = self.resolve(cx, &body);
@@ -8933,7 +8930,7 @@ fn solve_targs_in_snapshot<'cx>(
     // ones are ignored.
     for (i, tparam) in tparams.iter().enumerate() {
         match explicit.and_then(|targs| targs.get(i)) {
-            Some(Targ::ExplicitArg(t)) => {
+            Some(Targ::ExplicitArg(t, _)) => {
                 subst_map.insert(tparam.name.dupe(), t.dupe());
                 markers.push(None);
             }
@@ -9750,10 +9747,15 @@ fn pin<'cx>(
         instantiation_solver::sandboxed(flowed)?;
     }
 
+    let explicit = match op {
+        Operation::Call(c) => c.call_targs.as_deref(),
+        Operation::Constructor(targs, _) | Operation::ReactJSX { targs, .. } => targs.as_deref(),
+        Operation::Method { .. } | Operation::SubtypeLowerPoly(_) => None,
+    };
     let call_loc = reason_op.loc().dupe();
     let mut result_map = BTreeMap::new();
     let mut result_list = Vec::with_capacity(tparams.len());
-    for (tparam, inferred) in tparams.iter().zip(solutions) {
+    for (i, (tparam, inferred)) in tparams.iter().zip(solutions).enumerate() {
         let inferred = if walker.mentions(cx, &inferred) {
             subst(cx, &unknown, &inferred)
         } else {
@@ -9779,6 +9781,10 @@ fn pin<'cx>(
             // Prevent leaking of precise singleton types
             _ => generalize_singletons(cx, &call_loc, pinning.has_syntactic_hint, inferred.dupe()),
         };
+        let targ_loc = match explicit.and_then(|ts| ts.get(i)) {
+            Some(Targ::ExplicitArg(_, loc)) => loc.dupe(),
+            _ => None,
+        };
         result_list.push((generalized.dupe(), tparam.name.dupe()));
         result_map.insert(
             tparam.name.dupe(),
@@ -9786,6 +9792,7 @@ fn pin<'cx>(
                 tparam: tparam.dupe(),
                 inferred,
                 generalized,
+                targ_loc,
             },
         );
     }

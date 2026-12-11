@@ -525,7 +525,7 @@ pub fn targ_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
 ) -> Acc {
     match targ {
         Targ::ImplicitArg(_) => acc,
-        Targ::ExplicitArg(t) => visitor.type_(cx, pole, acc, t),
+        Targ::ExplicitArg(t, _) => visitor.type_(cx, pole, acc, t),
     }
 }
 

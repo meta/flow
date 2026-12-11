@@ -230,7 +230,7 @@ pub mod class {
     /// The key location, the polarity, the field, and whether it is optional.
     pub type FieldPrime<C> = (Option<ALoc>, Polarity, Field<C>, bool);
 
-    pub type TypeApp = (ALoc, Type, Option<Vec<Type>>);
+    pub type TypeApp = (ALoc, Type, Option<Vec<(Type, ALoc)>>);
 
     #[derive(Debug, Clone)]
     pub enum Extends {

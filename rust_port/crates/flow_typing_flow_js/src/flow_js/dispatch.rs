@@ -80,6 +80,7 @@ use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetElemTData;
+use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::StandaloneCallThisData;
@@ -677,7 +678,7 @@ fn specialize_constructor<'cx>(
     l: &Type,
     use_op: &UseOp,
     u: &UseT<Cx>,
-    upper: Option<&Cont<Cx>>,
+    upper: &Cont<Cx>,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
         helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
@@ -696,10 +697,8 @@ fn specialize_constructor<'cx>(
             ),
         )?;
         let any = any_t::make(AnySource::AnyError(None), reason_of_t(l).dupe());
-        if let Some(upper) = upper {
-            continue_(cx, env, trace, &any, upper)?;
-        }
-    } else if let Some(upper) = upper {
+        continue_(cx, env, trace, &any, upper)?;
+    } else {
         continue_(cx, env, trace, l, upper)?;
     }
     Ok(())
@@ -4358,15 +4357,9 @@ fn __flow_impl<'cx>(
                 speculation_kit::try_intersection(cx, env, trace, fallback_u, l.dupe(), rep)?;
             }
         }
-        (
-            IntersectionT(_, rep),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    targs: Some(ts),
-                    ..
-                }),
-            ),
-        ) => {
+        (IntersectionT(_, rep), SpecializeT(deref!(SpecializeTData { mode, .. })))
+            if let Some(num_targs) = mode.targs_len() =>
+        {
             // As in TypeScript, type arguments apply to the overloads that take that many.
             let members = rep
                 .members_iter()
@@ -4375,7 +4368,7 @@ fn __flow_impl<'cx>(
                 })
                 .collect::<Result<Vec<_>, _>>()?
                 .concat();
-            let accepting = flow_js_utils::construct_ts_for_targs(&members, ts.len());
+            let accepting = flow_js_utils::construct_ts_for_targs(&members, num_targs);
             let all_accept = accepting.len() == members.len();
             match flow_js_utils::combine_construct_ts(accepting) {
                 Some(t) if !all_accept => rec_flow(cx, env, trace, (&t, u))?,
@@ -4402,8 +4395,7 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason: reason_op,
                     reason2: reason_tapp,
-                    targs: None,
-                    upper: Some(upper),
+                    mode: SpecializeMode::Expand { targs: None, upper },
                     from_value,
                     strictness_kind,
                 }),
@@ -4425,8 +4417,10 @@ fn __flow_impl<'cx>(
                             use_op: use_op.dupe(),
                             reason: reason_op.dupe(),
                             reason2: reason_tapp.dupe(),
-                            targs: None,
-                            upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                            mode: SpecializeMode::Expand {
+                                targs: None,
+                                upper: Box::new(Cont::Collect(collector.dupe())),
+                            },
                             from_value: *from_value,
                             strictness_kind: *strictness_kind,
                         }))),
@@ -5376,19 +5370,18 @@ fn __flow_impl<'cx>(
                 use_op,
                 reason: reason_op,
                 reason2: reason_tapp,
-                targs: ts,
-                upper,
+                mode,
                 from_value,
                 strictness_kind,
             })),
         ) => {
-            let ts_val = ts
-                .as_ref()
-                .map(|rc| rc.dupe())
-                .unwrap_or_else(|| Rc::from([]));
             let xs = Vec1::try_from_vec(xs.to_vec()).unwrap();
-            match upper {
-                Some(upper) => {
+            match mode {
+                SpecializeMode::Expand { targs, upper } => {
+                    let ts_val = targs
+                        .as_ref()
+                        .map(|rc| rc.dupe())
+                        .unwrap_or_else(|| Rc::from([]));
                     let t_ = FlowJs::mk_typeapp_of_poly_with_env(
                         cx,
                         env,
@@ -5405,7 +5398,11 @@ fn __flow_impl<'cx>(
                     )?;
                     continue_(cx, env, trace, &t_, upper)?;
                 }
-                None => {
+                SpecializeMode::Validate { targs } => {
+                    let ts_val = targs
+                        .as_ref()
+                        .map(|rc| rc.to_vec())
+                        .unwrap_or_default();
                     flow_js_utils::instantiation_kit::validate_type_args::<FlowJs>(
                         cx,
                         env,
@@ -5416,7 +5413,7 @@ fn __flow_impl<'cx>(
                         Some(t),
                         tparams_loc.dupe(),
                         &xs,
-                        ts_val.to_vec(),
+                        ts_val,
                     )?;
                     // Whether the definition can be used as a type does not depend on the type
                     // arguments, so it is checked without instantiating it.
@@ -5442,8 +5439,7 @@ fn __flow_impl<'cx>(
             DefT(..),
             SpecializeT(
                 deref!(SpecializeTData {
-                    targs: None,
-                    upper: None,
+                    mode: SpecializeMode::Validate { targs: None },
                     ..
                 }),
             ),
@@ -5453,20 +5449,15 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(ClassT(_))),
             SpecializeT(
                 deref!(SpecializeTData {
-                    use_op: _,
-                    reason: _,
-                    reason2: _,
-                    targs: None,
-                    upper,
-                    from_value: _,
-                    strictness_kind: _,
+                    mode: SpecializeMode::Expand { targs: None, upper },
+                    ..
                 }),
             ),
         ) => {
-            if let Some(upper) = upper {
-                continue_(cx, env, trace, l, upper)?;
-            }
+            continue_(cx, env, trace, l, upper)?;
         }
+        // A value with a construct signature (or failing that, a `prototype`)
+        // is class-like, so it can be extended; see [specialize_constructor].
         // Explicit type arguments on a construct-signature value specialize the
         // signature rather than the interface that contains it.
         (
@@ -5476,33 +5467,54 @@ fn __flow_impl<'cx>(
                     use_op,
                     reason: reason_op,
                     reason2: reason_tapp,
-                    targs: Some(ts),
-                    upper,
+                    mode,
                     from_value,
                     strictness_kind,
                 }),
             ),
         ) => {
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
-                };
-            let construct_ts = flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
-            // Each overload that accepts the type arguments is specialized on its own,
-            // and checking the arguments without a result only needs the first. Without
-            // one, the combined signature is, so that specializing it reports the
-            // mismatch.
-            let accepting_ts = flow_js_utils::construct_ts_for_targs(&construct_ts, ts.len());
-            let construct_ts: Vec<Type> = if accepting_ts.is_empty() {
-                flow_js_utils::combine_construct_ts(construct_ts)
-                    .into_iter()
-                    .collect()
-            } else {
-                accepting_ts
+            enum InstanceSpecialize<'a> {
+                Expand(&'a Rc<[Type]>, &'a Cont<Cx>),
+                Validate(&'a Rc<[(Type, ALoc)]>),
+            }
+            let target = match mode {
+                SpecializeMode::Expand { targs: None, upper } => {
+                    specialize_constructor(cx, env, trace, l, use_op, u, upper)?;
+                    None
+                }
+                SpecializeMode::Validate { targs: None } => None,
+                SpecializeMode::Expand {
+                    targs: Some(ts),
+                    upper,
+                } => Some(InstanceSpecialize::Expand(ts, upper)),
+                SpecializeMode::Validate { targs: Some(ts) } => {
+                    Some(InstanceSpecialize::Validate(ts))
+                }
             };
-            match construct_ts.as_slice() {
-                [construct_t, ..] => {
-                    if let Some(upper) = upper {
+            if let Some(target) = target {
+                let num_targs = match target {
+                    InstanceSpecialize::Expand(ts, _) => ts.len(),
+                    InstanceSpecialize::Validate(ts) => ts.len(),
+                };
+                let concretize =
+                    |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                        helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    };
+                let construct_ts = flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
+                // Each overload that accepts the type arguments is specialized on its own,
+                // and checking the arguments without a result only needs the first. Without
+                // one, the combined signature is, so that specializing it reports the
+                // mismatch.
+                let accepting_ts = flow_js_utils::construct_ts_for_targs(&construct_ts, num_targs);
+                let construct_ts: Vec<Type> = if accepting_ts.is_empty() {
+                    flow_js_utils::combine_construct_ts(construct_ts)
+                        .into_iter()
+                        .collect()
+                } else {
+                    accepting_ts
+                };
+                match (construct_ts.as_slice(), target) {
+                    ([_, ..], InstanceSpecialize::Expand(ts, upper)) => {
                         let specialized_ts = construct_ts
                             .iter()
                             .map(|construct_t| {
@@ -5517,8 +5529,10 @@ fn __flow_impl<'cx>(
                                             use_op: use_op.dupe(),
                                             reason: reason_op.dupe(),
                                             reason2: reason_tapp.dupe(),
-                                            targs: Some(ts.dupe()),
-                                            upper: Some(Box::new(Cont::Collect(collector.dupe()))),
+                                            mode: SpecializeMode::Expand {
+                                                targs: Some(ts.dupe()),
+                                                upper: Box::new(Cont::Collect(collector.dupe())),
+                                            },
                                             from_value: true,
                                             strictness_kind: *strictness_kind,
                                         }))),
@@ -5544,7 +5558,8 @@ fn __flow_impl<'cx>(
                             })))),
                         ));
                         continue_(cx, env, trace, &specialized_interface, upper)?;
-                    } else {
+                    }
+                    ([construct_t, ..], InstanceSpecialize::Validate(ts)) => {
                         rec_flow(
                             cx,
                             env,
@@ -5555,8 +5570,9 @@ fn __flow_impl<'cx>(
                                     use_op: use_op.dupe(),
                                     reason: reason_op.dupe(),
                                     reason2: reason_tapp.dupe(),
-                                    targs: Some(ts.dupe()),
-                                    upper: None,
+                                    mode: SpecializeMode::Validate {
+                                        targs: Some(ts.dupe()),
+                                    },
                                     from_value: true,
                                     strictness_kind: *strictness_kind,
                                 }))),
@@ -5576,13 +5592,11 @@ fn __flow_impl<'cx>(
                             )?;
                         }
                     }
-                }
-                [] => match upper {
-                    Some(upper) => {
+                    ([], InstanceSpecialize::Expand(_, upper)) => {
                         let any = any_t::make(AnySource::AnyError(None), reason_l.dupe());
                         continue_(cx, env, trace, &any, upper)?;
                     }
-                    None => {
+                    ([], InstanceSpecialize::Validate(_)) => {
                         flow_js_utils::add_output_with_env(
                             cx,
                             env,
@@ -5596,26 +5610,8 @@ fn __flow_impl<'cx>(
                             ),
                         )?;
                     }
-                },
+                }
             }
-        }
-        // A value with a construct signature (or failing that, a `prototype`)
-        // is class-like, so it can be extended; see [specialize_constructor].
-        (
-            DefT(_, deref!(InstanceT(_))),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    use_op,
-                    reason: _,
-                    reason2: _,
-                    targs: None,
-                    upper,
-                    from_value: _,
-                    strictness_kind: _,
-                }),
-            ),
-        ) => {
-            specialize_constructor(cx, env, trace, l, use_op, u, upper.as_deref())?;
         }
         (
             AnyT(_, _) | PlaceholderT(_),
@@ -5624,15 +5620,14 @@ fn __flow_impl<'cx>(
                     use_op: _,
                     reason: reason_op,
                     reason2: reason_tapp,
-                    targs: _,
-                    upper,
+                    mode,
                     from_value,
                     strictness_kind,
                 }),
             ),
-        ) => match upper {
-            Some(upper) => continue_(cx, env, trace, l, upper)?,
-            None if !from_value => {
+        ) => match mode {
+            SpecializeMode::Expand { upper, .. } => continue_(cx, env, trace, l, upper)?,
+            SpecializeMode::Validate { .. } if !from_value => {
                 mk_instance_source(
                     cx,
                     env,
@@ -5645,7 +5640,7 @@ fn __flow_impl<'cx>(
                     *strictness_kind,
                 )?;
             }
-            None => {}
+            SpecializeMode::Validate { .. } => {}
         },
         // this-specialize a this-abstracted class by substituting This
         #[rustfmt::skip]
@@ -5810,7 +5805,7 @@ fn __flow_impl<'cx>(
             })),
         ) => {
             let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
-            let targs = ids.iter().map(|tparam| tparam.bound.dupe()).collect();
+            let targs = ids.iter().map(|tparam| (tparam.bound.dupe(), None)).collect();
             let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
                 cx,
                 env,
@@ -5844,7 +5839,10 @@ fn __flow_impl<'cx>(
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
             let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
-            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids);
+            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids)
+                .into_iter()
+                .map(|t| (t, None))
+                .collect();
             let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
                 cx,
                 env,
@@ -6317,7 +6315,10 @@ fn __flow_impl<'cx>(
             } else {
                 // Nothing solves the type arguments for a use other than a call, so they are the
                 // bounds of the type parameters, as for the statics of a polymorphic class above.
-                let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1);
+                let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1)
+                    .into_iter()
+                    .map(|t| (t, None))
+                    .collect();
                 flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
                     cx,
                     env,
@@ -12277,8 +12278,7 @@ fn __flow_impl<'cx>(
             _,
             SpecializeT(
                 deref!(SpecializeTData {
-                    targs: Some(_),
-                    upper: Some(_),
+                    mode: SpecializeMode::Expand { targs: Some(_), .. },
                     ..
                 }),
             )
