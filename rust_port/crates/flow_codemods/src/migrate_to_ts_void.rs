@@ -23,11 +23,13 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
+use flow_common::subst_name::SubstName;
 use flow_common_ty::ty::Elt;
 use flow_common_ty::ty::Ty;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -60,6 +62,7 @@ use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunReturnData;
+use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
@@ -458,8 +461,8 @@ pub fn targets_of_file(cctx: &mut TypedCodemodContext<'_>) -> (Targets, Returns)
     let mut returns = Returns::default();
     for rejected in rejected {
         match rejected {
-            Rejected::Flow { lower, upper, .. }
-                if let Some(type_param) = rejecting_bound(cctx, &lower, &upper) =>
+            Rejected::Flow { void, lower, upper }
+                if let Some(type_param) = rejecting_bound(cctx, &void, &lower, &upper) =>
             {
                 targets.insert(type_param);
             }
@@ -540,13 +543,69 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for BodyFinder<'_> {
     }
 }
 
-/// The type parameter whose bound rejects its default, flowing from `lower` into the type at
-/// `upper`, if the bound can be made to admit `void`.
-fn rejecting_bound(cctx: &TypedCodemodContext<'_>, lower: &ALoc, upper: &ALoc) -> Option<Loc> {
+/// The type parameter whose bound rejects its default, flowing `void` from `lower` into the type
+/// at `upper`, if the bound can be made to admit `void`.
+fn rejecting_bound(
+    cctx: &mut TypedCodemodContext<'_>,
+    void: &ALoc,
+    lower: &ALoc,
+    upper: &ALoc,
+) -> Option<Loc> {
+    let void = cctx.reader.loc_of_aloc(void);
     let lower = cctx.reader.loc_of_aloc(lower);
     let upper = cctx.reader.loc_of_aloc(upper);
-    let program = cctx.reader.get_ast(lower.source.as_ref()?)?;
-    BoundFinder::find(&program, &lower, &upper)
+    let program = cctx.reader.get_ast(upper.source.as_ref()?)?;
+    let found = BoundFinder::find(&program, &lower, &upper)?;
+    if found.lower_in_default || default_has_ts_void(cctx, &found.default, &void) {
+        Some(found.tparam)
+    } else {
+        None
+    }
+}
+
+/// Whether the type of `default_loc` (in the checked file) can produce a `void` written at `void`,
+/// including through type parameter bounds (such as `U extends ?string = T`).
+fn default_has_ts_void(cctx: &mut TypedCodemodContext<'_>, default_loc: &Loc, void: &Loc) -> bool {
+    if default_loc.source.as_ref() != Some(&cctx.file) {
+        return false;
+    }
+    let Some(t) = typed_ast_finder::find_exact_match_annotation(
+        &cctx.typed_ast,
+        ALoc::of_loc(default_loc.dupe()),
+    ) else {
+        return false;
+    };
+    fn has_ts_void(
+        cctx: &mut TypedCodemodContext<'_>,
+        seen_generics: &mut HashSet<(SubstName, ALoc)>,
+        t: &Type,
+        void: &Loc,
+    ) -> bool {
+        let reason = type_util::reason_of_t(t).dupe();
+        let Ok(ts) = FlowJs::possible_concrete_types_for_inspection(&mut cctx.cx, &reason, t)
+        else {
+            return false;
+        };
+        for t in ts {
+            match t.deref() {
+                TypeInner::DefT(reason, def_t) if matches!(def_t.deref(), DefTInner::TsVoidT) => {
+                    if cctx.reader.loc_of_aloc(reason.def_loc()) == *void {
+                        return true;
+                    }
+                }
+                TypeInner::GenericT(generic)
+                    if seen_generics
+                        .insert((generic.name.dupe(), generic.reason.def_loc().dupe()))
+                        && has_ts_void(cctx, seen_generics, &generic.bound, void) =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+    has_ts_void(cctx, &mut HashSet::new(), &t, void)
 }
 
 /// Whether the type at `loc` is `t`, or one of the types `t` is a union of or a nullable type of.
@@ -563,16 +622,23 @@ fn is_member(t: &ast::types::Type<Loc, Loc>, loc: &Loc) -> bool {
         }
 }
 
-/// Finds the type parameter whose default has the type at `lower` as a member, and whose bound,
-/// which can be made to admit `void`, has the type at `upper` as a member.
+struct FoundBound {
+    tparam: Loc,
+    default: Loc,
+    lower_in_default: bool,
+}
+
+/// Finds the type parameter with a default whose bound, which can be made to admit `void`, has the
+/// type at `upper` as a member, and records whether `lower` is syntactically a member of the
+/// default.
 struct BoundFinder<'a> {
     lower: &'a Loc,
     upper: &'a Loc,
-    found: Option<Loc>,
+    found: Option<FoundBound>,
 }
 
 impl BoundFinder<'_> {
-    fn find(program: &ast::Program<Loc, Loc>, lower: &Loc, upper: &Loc) -> Option<Loc> {
+    fn find(program: &ast::Program<Loc, Loc>, lower: &Loc, upper: &Loc) -> Option<FoundBound> {
         let mut finder = BoundFinder {
             lower,
             upper,
@@ -598,12 +664,15 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for BoundFinder<'_> {
         tparam: &'ast ast::types::TypeParam<Loc, Loc>,
     ) -> Result<(), !> {
         if let Some(default) = &tparam.default
-            && is_member(default, self.lower)
             && let ast::types::AnnotationOrHint::Available(bound) = &tparam.bound
             && is_member(&bound.annotation, self.upper)
             && admitting_void(&bound.annotation).is_some()
         {
-            self.found = Some(tparam.loc.dupe());
+            self.found = Some(FoundBound {
+                tparam: tparam.loc.dupe(),
+                default: default.loc().dupe(),
+                lower_in_default: is_member(default, self.lower),
+            });
         }
         ast_visitor::type_param_default(self, kind, tparam)
     }
