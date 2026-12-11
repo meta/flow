@@ -322,7 +322,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- uses.ts:24:4
 
-Cannot get `NS.LexicalNode` because property `LexicalNode` is missing in `{readonly default: {}}` [1]. [missing-export]
+Cannot get `NS.LexicalNode` because property `LexicalNode` is missing in `{}` [1]. [missing-export]
 
    uses.ts:24:4
    24| NS.LexicalNode; // error: exported with `export type`
@@ -335,7 +335,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- uses.ts:25:40
 
-Cannot get `NS.LexicalNode` because property `LexicalNode` is missing in `{readonly default: {}}` [1]. [missing-export]
+Cannot get `NS.LexicalNode` because property `LexicalNode` is missing in `{}` [1]. [missing-export]
 
    uses.ts:25:40
    25| declare class SubOfReexport extends NS.LexicalNode {} // error: `extends` reads the namespace object
@@ -348,7 +348,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- uses.ts:26:46
 
-Cannot get `NS.I` because property `I` is missing in `{readonly default: {}}` [1]. [missing-export]
+Cannot get `NS.I` because property `I` is missing in `{}` [1]. [missing-export]
 
    uses.ts:26:46
    26| declare const reexportedInterface: typeof NS.I; // error: `I` is only a type
@@ -361,7 +361,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- uses.ts:27:36
 
-Cannot get `NS.Types` because property `Types` is missing in `{readonly default: {}}` [1]. [missing-export]
+Cannot get `NS.Types` because property `Types` is missing in `{}` [1]. [missing-export]
 
    uses.ts:27:36
    27| declare const typesOnly: typeof NS.Types; // error: `Types` has no value

@@ -1,0 +1,15 @@
+[libs]
+lib/
+
+[options]
+all=true
+builtin_lib=core-only
+experimental.ts_syntax=true
+experimental.typescript_library_definition_support=true
+experimental.typescript_library_definition_support.includes=**/*.d.ts
+experimental.typescript_library_definition_support.includes=**/*.d.cts
+experimental.typescript_library_definition_support.includes=**/*.d.mts
+module.file_ext=.js
+module.file_ext=.ts
+module.file_ext=.cts
+module.file_ext=.mts

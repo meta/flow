@@ -1129,7 +1129,11 @@ fn mk_module_type<'a>(
             value_exports_tmap: cx.make_export_map(exports::T::new()),
             type_exports_tmap: cx.make_export_map(exports::T::new()),
             type_only_value_exports_tmap: cx.make_export_map(exports::T::new()),
-            cjs_export: Some((def_loc, export_t.dupe())),
+            cjs_export: Some(flow_typing_type::type_::CjsExport {
+                def_loc,
+                type_: export_t.dupe(),
+                synthetic: false,
+            }),
             has_every_named_export: false,
         };
         let local_module = ModuleType::new(ModuleTypeInner {
@@ -1170,6 +1174,7 @@ fn mk_module_type<'a>(
         type_star: &[(ALoc, Option<ModuleType>)],
         module_t: ModuleType,
     ) -> ModuleType {
+        let exclude_default = flow_parser::file_key::has_dts_ext(cx.file().as_str());
         let copy_named_exports = |cx: &mut Context<'a>,
                                   target: ModuleType,
                                   (_, from_ns): &(ALoc, Option<ModuleType>)|
@@ -1180,6 +1185,7 @@ fn mk_module_type<'a>(
                         cx,
                         &target,
                         src_module_type,
+                        exclude_default,
                     );
                     target
                 }
@@ -1196,6 +1202,7 @@ fn mk_module_type<'a>(
                         cx,
                         &target,
                         src_module_type,
+                        exclude_default,
                     );
                     target
                 }

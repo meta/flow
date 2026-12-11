@@ -2295,8 +2295,7 @@ References:
 
 Error --------------------------------------------------------------------------- shorthand_ambient_module_usage.js:3:10
 
-Cannot import `value` because there is no `value` export in `shorthand-explicit`. Did you mean
-`import value from "..."`? [missing-export]
+Cannot import `value` because there is no `value` export in `shorthand-explicit`. [missing-export]
 
    3| import { value as explicitValue } from 'shorthand-explicit'; // ERROR
                ^^^^^
@@ -2304,8 +2303,7 @@ Cannot import `value` because there is no `value` export in `shorthand-explicit`
 
 Error --------------------------------------------------------------------------- shorthand_ambient_module_usage.js:4:10
 
-Cannot import `value` because there is no `value` export in `shorthand-implicit`. Did you mean
-`import value from "..."`? [missing-export]
+Cannot import `value` because there is no `value` export in `shorthand-implicit`. [missing-export]
 
    4| import { value as implicitValue } from 'shorthand-implicit'; // ERROR
                ^^^^^
@@ -2313,8 +2311,7 @@ Cannot import `value` because there is no `value` export in `shorthand-implicit`
 
 Error --------------------------------------------------------------------------- shorthand_ambient_module_usage.js:5:10
 
-Cannot import `value` because there is no `value` export in `shorthand-empty-body`. Did you mean
-`import value from "..."`? [missing-export]
+Cannot import `value` because there is no `value` export in `shorthand-empty-body`. [missing-export]
 
    5| import { value as emptyBodyValue } from 'shorthand-empty-body'; // ERROR
                ^^^^^
@@ -2339,8 +2336,7 @@ References:
 
 Error --------------------------------------------------------------------------- shorthand_ambient_module_usage.js:9:19
 
-Cannot get `explicitNamespace.value` because property `value` is missing in `{readonly default: {}}` [1].
-[missing-export]
+Cannot get `explicitNamespace.value` because property `value` is missing in `{}` [1]. [missing-export]
 
    shorthand_ambient_module_usage.js:9:19
    9| explicitNamespace.value; // ERROR

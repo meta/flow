@@ -4166,10 +4166,16 @@ pub fn copy_named_exports<'cx>(
     cx: &mut Context<'cx>,
     source_module: Result<type_::ModuleType, Type>,
     target_module_type: &type_::ModuleType,
+    exclude_default: bool,
 ) {
     match source_module {
         Ok(m) => {
-            flow_js_utils::copy_named_exports_t_kit::mod_module_t(cx, target_module_type, &m);
+            flow_js_utils::copy_named_exports_t_kit::mod_module_t(
+                cx,
+                target_module_type,
+                &m,
+                exclude_default,
+            );
         }
         Err(_) => (),
     }
@@ -4179,10 +4185,16 @@ pub fn copy_type_exports<'cx>(
     cx: &mut Context<'cx>,
     source_module: Result<type_::ModuleType, Type>,
     target_module_type: &type_::ModuleType,
+    exclude_default: bool,
 ) {
     match source_module {
         Ok(m) => {
-            flow_js_utils::copy_type_exports_t_kit::mod_module_t(cx, target_module_type, &m);
+            flow_js_utils::copy_type_exports_t_kit::mod_module_t(
+                cx,
+                target_module_type,
+                &m,
+                exclude_default,
+            );
         }
         Err(_) => (),
     }

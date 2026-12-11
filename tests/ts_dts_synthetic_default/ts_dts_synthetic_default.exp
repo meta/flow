@@ -1,0 +1,312 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:56:4
+
+Cannot get `fs.default` because property `default` is missing in
+`{readonly ReadStream: typeof fsStar.ReadStream, readonly promises: {readonly readFile: (p: string) =...` [1].
+[missing-export]
+
+   test.js:56:4
+   56| fs.default; // ERROR
+          ^^^^^^^
+
+References:
+   lib/modules.d.ts:15:16
+   15| declare module "node:fs" {
+                      ^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:57:8
+
+Cannot get `fsStar.default` because property `default` is missing in
+`{readonly ReadStream: typeof fsStar.ReadStream, readonly promises: {readonly readFile: (p: string) =...` [1].
+[missing-export]
+
+   test.js:57:8
+   57| fsStar.default; // ERROR
+              ^^^^^^^
+
+References:
+   lib/modules.d.ts:15:16
+   15| declare module "node:fs" {
+                      ^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:58:13
+
+Cannot get `fs.promises.default` because property `default` is missing in
+`{readonly readFile: (p: string) => Promise<string>}` [1]. [missing-export]
+
+   test.js:58:13
+   58| fs.promises.default; // ERROR
+                   ^^^^^^^
+
+References:
+   lib/modules.d.ts:8:16
+    8| declare module "node:fs/promises" {
+                      ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:59:5
+
+Cannot get `fs2.default` because property `default` is missing in
+`{readonly ReadStream: typeof fsStar.ReadStream, readonly promises: {readonly readFile: (p: string) =...` [1].
+[missing-export]
+
+   test.js:59:5
+   59| fs2.default; // ERROR
+           ^^^^^^^
+
+References:
+   lib/modules.d.ts:26:16
+   26| declare module "fs" {
+                      ^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:64:8
+
+Cannot import a default export because there is no default export in `implicit-esmodule`. [missing-export]
+
+   64| import implicitEsm from 'implicit-esmodule'; // ERROR
+              ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:69:23
+
+Cannot get `implicitWrap.promises.default` because property `default` is missing in
+`{readonly readFile: (p: string) => Promise<string>}` [1]. [missing-export]
+
+   test.js:69:23
+   69| implicitWrap.promises.default; // ERROR
+                             ^^^^^^^
+
+References:
+   lib/modules.d.ts:44:16
+   44| declare module "implicit-fs-promises" {
+                      ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:80:1
+
+Cannot cast `reexpDef` to `string` because `{readonly helper: () => number}` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:80:1
+   80| reexpDef as string; // ERROR
+       ^^^^^^^^
+
+References:
+   lib/modules.d.ts:66:16
+   66| declare module "reexport-of-explicit-default" {
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:80:13
+   80| reexpDef as string; // ERROR
+                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:81:10
+
+Cannot get `reexpDef.default` because property `default` is missing in `{readonly helper: () => number}` [1].
+[missing-export]
+
+   test.js:81:10
+   81| reexpDef.default; // ERROR
+                ^^^^^^^
+
+References:
+   lib/modules.d.ts:66:16
+   66| declare module "reexport-of-explicit-default" {
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:83:7
+
+Cannot get `nsDef.extra` because property `extra` is missing in
+`{readonly readFile: (p: string) => Promise<string>}` [1]. [missing-export]
+
+   test.js:83:7
+   83| nsDef.extra; // ERROR
+             ^^^^^
+
+References:
+   lib/modules.d.ts:8:16
+    8| declare module "node:fs/promises" {
+                      ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:85:10
+
+Cannot get `namedDef.y` because property `y` is missing in `Number` [1]. [prop-missing]
+
+   test.js:85:10
+   85| namedDef.y; // ERROR
+                ^
+
+References:
+   lib/modules.d.ts:76:12
+   76|   const x: number;
+                  ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:88:1
+
+Cannot get `ovDef.promises` because property `promises` is missing in `{...}` [1]. [incompatible-use]
+
+   test.js:88:1
+   88| ovDef.promises; // ERROR
+       ^^^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:83:27
+   83|   export default function f(x: number): number;
+                                 ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:91:8
+
+Cannot import a default export because there is no default export in `has-esmodule-val`. [missing-export]
+
+   91| import esmVal from 'has-esmodule-val'; // ERROR
+              ^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:92:8
+
+Cannot import a default export because there is no default export in `has-esmodule-type`. [missing-export]
+
+   92| import esmType from 'has-esmodule-type'; // ERROR
+              ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:111:12
+
+Cannot get `typeStarFn.readFileSync` because property `readFileSync` is missing in `{readonly own: () => boolean}` [1].
+[missing-export]
+
+   test.js:111:12
+   111| typeStarFn.readFileSync; // ERROR
+                   ^^^^^^^^^^^^
+
+References:
+   lib/modules.d.ts:105:16
+   105| declare module "type-star-and-fn" {
+                       ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:118:11
+
+Cannot get `mergedDef.f1` because property `f1` is missing in `Boolean` [1]. [prop-missing]
+
+   test.js:118:11
+   118| mergedDef.f1; // ERROR
+                  ^^
+
+References:
+   lib/modules.d.ts:127:14
+   127|   const def: boolean;
+                     ^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:124:9
+
+Cannot import `missing` because there is no `missing` export in `empty-decl-star`. [missing-export]
+
+   124| import {missing} from 'empty-decl-star'; // ERROR
+                ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:137:8
+
+Cannot import a default export because there is no default export in `./type_default_only`. [missing-export]
+
+   137| import typeDefOnly from './type_default_only'; // ERROR
+               ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:138:8
+
+Cannot import a default export because there is no default export in `./type_esmodule_only`. [missing-export]
+
+   138| import typeEsmOnly from './type_esmodule_only'; // ERROR
+               ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:140:8
+
+Cannot import a default export because there is no default export in `./dts_esm.mjs`. [missing-export]
+
+   140| import dtsEsm from './dts_esm.mjs'; // ERROR
+               ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:141:8
+
+Cannot import a default export because there is no default export in `./dmts_types_only.mjs`. [missing-export]
+
+   141| import dmtsTypesDef from './dmts_types_only.mjs'; // ERROR
+               ^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:142:8
+
+Cannot import a default export because there is no default export in `./ts_impl`. [missing-export]
+
+   142| import tsImpl from './ts_impl'; // ERROR
+               ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:151:24
+
+Cannot get `nsDefType.default` because property `default` is missing in `{readonly bar: number}` [1]. [prop-missing]
+
+   test.js:151:24
+   151| type Leak1 = nsDefType.default; // ERROR
+                               ^^^^^^^
+
+References:
+   def_type_wrap.d.ts
+   ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:152:26
+
+Cannot get `defTypeWrap.default` because property `default` is missing in `{readonly bar: number}` [1]. [prop-missing]
+
+   test.js:152:26
+   152| type Leak2 = defTypeWrap.default; // ERROR
+                                 ^^^^^^^
+
+References:
+   def_type_wrap.d.ts
+   ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:153:13
+
+Cannot get `typesOnlyNs.default` because property `default` is missing in `{}` [1]. [missing-export]
+
+   test.js:153:13
+   153| typesOnlyNs.default; // ERROR
+                    ^^^^^^^
+
+References:
+   types_only.d.ts
+   ^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:158:8
+
+Cannot import a default export because there is no default export in `flow-es`. [missing-export]
+
+   158| import flowEs from 'flow-es'; // ERROR
+               ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:159:8
+
+Cannot import a default export because there is no default export in `flow-star`. [missing-export]
+
+   159| import flowStar from 'flow-star'; // ERROR
+               ^^^^^^^^
+
+
+
+Found 26 errors

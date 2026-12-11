@@ -36,7 +36,10 @@ use flow_common::reason::Reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_parser::file_key::DCTS_EXT;
+use flow_parser::file_key::DTS_EXT;
 use flow_parser::file_key::FileKey;
+use flow_parser::file_key::has_dts_ext;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 use flow_parser::loc_sig::LocSig;
@@ -104,6 +107,8 @@ pub enum Exports {
         strict: bool,
         platform_availability_set: Option<flow_common::platform_set::PlatformSet>,
         strictness_kind: TypeStrictnessKind,
+        is_ambient_module: bool,
+        module_name: FlowSmolStr,
     },
     ESExports {
         type_exports: BTreeMap<FlowSmolStr, LazyExport>,
@@ -113,6 +118,9 @@ pub enum Exports {
         stars: Vec<(ALoc, Index<FlowImportSpecifier>)>,
         strict: bool,
         platform_availability_set: Option<flow_common::platform_set::PlatformSet>,
+        strictness_kind: TypeStrictnessKind,
+        is_ambient_module: bool,
+        module_name: FlowSmolStr,
     },
 }
 
@@ -1533,7 +1541,11 @@ fn mk_commonjs_module_t<'cx>(
         value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
         type_exports_tmap: cx.make_export_map(type_::exports::T::new()),
         type_only_value_exports_tmap: cx.make_export_map(type_::exports::T::new()),
-        cjs_export: Some((def_loc, t.dupe())),
+        cjs_export: Some(type_::CjsExport {
+            def_loc,
+            type_: t.dupe(),
+            synthetic: false,
+        }),
         has_every_named_export: false,
     };
     let local_module = ModuleType::new(ModuleTypeInner {
@@ -1589,16 +1601,94 @@ pub fn merge_exports<'cx>(
         })
     }
 
+    fn is_dts_declaration_module(
+        reason: &Reason,
+        strictness_kind: TypeStrictnessKind,
+        is_ambient_module: bool,
+    ) -> bool {
+        if !strictness_kind.is_typescript_loose() {
+            return false;
+        }
+        is_ambient_module
+            || reason
+                .loc()
+                .source()
+                .is_some_and(|file| has_dts_ext(file.as_str()))
+    }
+
+    fn can_have_synthetic_default(
+        reason: &Reason,
+        strictness_kind: TypeStrictnessKind,
+        is_ambient_module: bool,
+    ) -> bool {
+        if !strictness_kind.is_typescript_loose() {
+            return false;
+        }
+        // Ambient `declare module` blocks always qualify regardless of enclosing file extension,
+        // matching TypeScript's `canHaveSyntheticDefault` (`file == nil`).
+        if is_ambient_module {
+            return true;
+        }
+        // Standalone `.d.ts` / `.d.cts` declaration files qualify; `.d.mts` is always ESM,
+        // and `.ts` implementation files never have a synthetic default without `export =`.
+        reason.loc().source().is_some_and(|file| {
+            let path = file.as_str();
+            path.ends_with(DTS_EXT) || path.ends_with(DCTS_EXT)
+        })
+    }
+
+    fn with_synthetic_default<'cx>(
+        cx: &mut Context<'cx>,
+        reason: &Reason,
+        strictness_kind: TypeStrictnessKind,
+        module_name: FlowSmolStr,
+        module_type: ModuleType,
+    ) -> ModuleType {
+        let ns_parts = flow_js_utils::import_module_ns_t_kit::module_namespace_parts(
+            cx,
+            false,
+            reason.dupe(),
+            strictness_kind,
+            &module_type,
+        );
+        let synthetic_ns = Type::new(type_::TypeInner::NamespaceT(Rc::new(
+            type_::NamespaceType {
+                namespace_symbol: Symbol::mk_module_symbol(module_name, reason.def_loc().dupe()),
+                values_type: ns_parts.values_type,
+                types_tmap: ns_parts.types_tmap,
+                type_only_values_tmap: ns_parts.type_only_values_tmap,
+            },
+        )));
+        let mut module_export_types = module_type.module_export_types.clone();
+        module_export_types.cjs_export = Some(type_::CjsExport {
+            def_loc: None,
+            type_: synthetic_ns,
+            synthetic: true,
+        });
+        ModuleType::new(ModuleTypeInner {
+            module_reason: module_type.module_reason.dupe(),
+            module_export_types,
+            module_is_strict: module_type.module_is_strict,
+            module_available_platforms: module_type.module_available_platforms.clone(),
+        })
+    }
+
     fn copy_named_exports_star<'cx>(
         cx: &mut Context<'cx>,
         target_module_type: &ModuleType,
         (_, from_ns): &(ALoc, FromNs),
+        exclude_default: bool,
     ) {
         match from_ns {
             None => (),
             Some(f) => {
                 let source = f(cx);
-                annotation_inference::copy_named_exports(cx, source, target_module_type);
+                annotation_inference::copy_named_exports(
+                    cx,
+                    source,
+                    target_module_type,
+                    exclude_default,
+                );
             }
         }
     }
@@ -1607,12 +1697,18 @@ pub fn merge_exports<'cx>(
         cx: &mut Context<'cx>,
         target_module_type: &ModuleType,
         (_, from_ns): &(ALoc, FromNs),
+        exclude_default: bool,
     ) {
         match from_ns {
             None => (),
             Some(f) => {
                 let source = f(cx);
-                annotation_inference::copy_type_exports(cx, source, target_module_type);
+                annotation_inference::copy_type_exports(
+                    cx,
+                    source,
+                    target_module_type,
+                    exclude_default,
+                );
             }
         }
     }
@@ -1622,6 +1718,7 @@ pub fn merge_exports<'cx>(
         xs: &[(ALoc, FromNs)],
         ys: &[(ALoc, FromNs)],
         target_module_type: &ModuleType,
+        exclude_default: bool,
     ) {
         let mut xs = xs;
         let mut ys = ys;
@@ -1630,22 +1727,22 @@ pub fn merge_exports<'cx>(
                 ([], []) => break,
                 (xs, []) => {
                     for x in xs {
-                        copy_named_exports_star(cx, target_module_type, x);
+                        copy_named_exports_star(cx, target_module_type, x, exclude_default);
                     }
                     break;
                 }
                 ([], ys) => {
                     for y in ys {
-                        copy_type_exports_star(cx, target_module_type, y);
+                        copy_type_exports_star(cx, target_module_type, y, exclude_default);
                     }
                     break;
                 }
                 ([x, xs_ @ ..], [y, ys_ @ ..]) => {
                     if x.0.cmp(&y.0) == std::cmp::Ordering::Greater {
-                        copy_named_exports_star(cx, target_module_type, x);
+                        copy_named_exports_star(cx, target_module_type, x, exclude_default);
                         xs = xs_;
                     } else {
-                        copy_type_exports_star(cx, target_module_type, y);
+                        copy_type_exports_star(cx, target_module_type, y, exclude_default);
                         ys = ys_;
                     }
                 }
@@ -1661,7 +1758,54 @@ pub fn merge_exports<'cx>(
             strict,
             platform_availability_set,
             strictness_kind,
+            is_ambient_module,
+            module_name,
         } => {
+            let type_exports_map: type_::exports::T = type_exports
+                .iter()
+                .map(|(key, lazy_val)| (Name::new(key.dupe()), lazy_val.get_forced(cx).clone()))
+                .collect();
+            let type_stars: Vec<(ALoc, FromNs)> =
+                type_stars.iter().map(|s| merge_star(cx, file, s)).collect();
+            let is_dts = is_dts_declaration_module(&reason, strictness_kind, is_ambient_module);
+            if exports.is_none() && is_dts {
+                // Type-only or empty `.d.ts` / `.d.cts` / `.d.mts` modules pack as
+                // `CJSModule { exports: None }`, not `ESModule`. Apply the same
+                // `canHaveSyntheticDefault` rules as `ESExports` so `.d.mts`,
+                // `export type { T as default }`, and `export type __esModule` do not
+                // get a CJS default, and qualifying modules expose a synthetic
+                // `NamespaceT` (preserving exported types and avoiding phantom `ns.default`).
+                let default_key = Name::new("default");
+                let es_module_key = Name::new("__esModule");
+                let make_synthetic_default =
+                    can_have_synthetic_default(&reason, strictness_kind, is_ambient_module)
+                        && !type_exports_map.contains_key(&default_key)
+                        && !type_exports_map.contains_key(&es_module_key);
+                let reason2 = reason.dupe();
+                return Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                    let module_type =
+                        mk_es_module_t(cx, reason2.dupe(), strict, platform_availability_set);
+                    flow_js_utils::export_named_t_kit::mod_module_t(
+                        cx,
+                        type_::exports::T::new(),
+                        type_exports_map,
+                        type_::ExportKind::DirectExport,
+                        &module_type,
+                    );
+                    copy_star_exports(cx, &[], &type_stars, &module_type, true);
+                    if make_synthetic_default {
+                        with_synthetic_default(
+                            cx,
+                            &reason2,
+                            strictness_kind,
+                            module_name,
+                            module_type,
+                        )
+                    } else {
+                        module_type
+                    }
+                }));
+            }
             let (def_loc_opt, exports_t) = match exports {
                 Some(lazy_val) => {
                     let (def_loc_opt, t) = lazy_val.get_forced(cx).clone();
@@ -1682,12 +1826,6 @@ pub fn merge_exports<'cx>(
                     ),
                 ),
             };
-            let type_exports_map: type_::exports::T = type_exports
-                .iter()
-                .map(|(key, lazy_val)| (Name::new(key.dupe()), lazy_val.get_forced(cx).clone()))
-                .collect();
-            let type_stars: Vec<(ALoc, FromNs)> =
-                type_stars.iter().map(|s| merge_star(cx, file, s)).collect();
             let reason2 = reason.dupe();
             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                 let lazy_module = mk_commonjs_module_t(
@@ -1706,7 +1844,7 @@ pub fn merge_exports<'cx>(
                     type_::ExportKind::DirectExport,
                     &module_type,
                 );
-                copy_star_exports(cx, &[], &type_stars, &module_type);
+                copy_star_exports(cx, &[], &type_stars, &module_type, is_dts);
                 module_type
             }))
         }
@@ -1718,6 +1856,9 @@ pub fn merge_exports<'cx>(
             type_stars,
             strict,
             platform_availability_set,
+            strictness_kind,
+            is_ambient_module,
+            module_name,
         } => {
             let mut exports_map: type_::exports::T = exports
                 .iter()
@@ -1741,6 +1882,21 @@ pub fn merge_exports<'cx>(
                     }
                 }
             }
+            // Matching TypeScript's `canHaveSyntheticDefault`: check the module's own
+            // direct exports (before `export *`) for an explicit `default` or `__esModule`.
+            let default_key = Name::new("default");
+            let es_module_key = Name::new("__esModule");
+            let has_own_default = exports_map.contains_key(&default_key)
+                || type_exports_map.contains_key(&default_key)
+                || type_only_value_exports_map.contains_key(&default_key);
+            let has_own_es_module_flag = exports_map.contains_key(&es_module_key)
+                || type_exports_map.contains_key(&es_module_key)
+                || type_only_value_exports_map.contains_key(&es_module_key);
+            let is_dts = is_dts_declaration_module(&reason, strictness_kind, is_ambient_module);
+            let make_synthetic_default =
+                can_have_synthetic_default(&reason, strictness_kind, is_ambient_module)
+                    && !has_own_default
+                    && !has_own_es_module_flag;
             let stars: Vec<(ALoc, FromNs)> =
                 stars.iter().map(|s| merge_star(cx, file, s)).collect();
             let type_stars: Vec<(ALoc, FromNs)> =
@@ -1762,8 +1918,12 @@ pub fn merge_exports<'cx>(
                     module_type.module_export_types.type_only_value_exports_tmap,
                     type_only_value_exports_map,
                 );
-                copy_star_exports(cx, &stars, &type_stars, &module_type);
-                module_type
+                copy_star_exports(cx, &stars, &type_stars, &module_type, is_dts);
+                if make_synthetic_default {
+                    with_synthetic_default(cx, &reason2, strictness_kind, module_name, module_type)
+                } else {
+                    module_type
+                }
             }))
         }
     }
@@ -6957,12 +7117,15 @@ pub fn merge_builtins(
     let map_module = {
         let aloc = aloc.dupe();
         move |file_id: SigFileId,
+              module_name: &FlowSmolStr,
               module_loc: ALoc,
+              is_ambient_module: bool,
               module_kind: &Pack::ModuleKind<Index<Loc>>|
               -> flow_typing_builtins::LazyModule<Cx> {
             let reason = reason::mk_reason(None, module_loc);
 
             let aloc_fn = aloc.dupe();
+            let module_name = module_name.dupe();
             let module_kind = module_kind.clone();
             let reason2 = reason.dupe();
             let lazy_module_type: LazyModuleType =
@@ -7017,6 +7180,8 @@ pub fn merge_builtins(
                             strict,
                             platform_availability_set,
                             strictness_kind,
+                            is_ambient_module,
+                            module_name: module_name.dupe(),
                         }
                     };
                     let es_module = |type_exports: &[Pack::TypeExport<Index<Loc>>],
@@ -7072,6 +7237,9 @@ pub fn merge_builtins(
                             stars,
                             strict,
                             platform_availability_set,
+                            strictness_kind,
+                            is_ambient_module,
+                            module_name: module_name.dupe(),
                         }
                     };
                     let info = match module_kind {
@@ -7109,7 +7277,13 @@ pub fn merge_builtins(
             .iter()
             .map(|(module_name, module_def)| {
                 let module_loc = (*aloc)(&module_def.loc);
-                let lazy_module = map_module(file_id, module_loc, &module_def.module_kind);
+                let lazy_module = map_module(
+                    file_id,
+                    module_name,
+                    module_loc,
+                    true,
+                    &module_def.module_kind,
+                );
                 (module_name.dupe(), lazy_module)
             })
             .collect();
@@ -7123,7 +7297,8 @@ pub fn merge_builtins(
             .iter()
             .map(|(name, module_def)| {
                 let id_loc = (*aloc)(&module_def.loc);
-                let lazy_module = map_module(file_id, id_loc.dupe(), &module_def.module_kind);
+                let lazy_module =
+                    map_module(file_id, name, id_loc.dupe(), false, &module_def.module_kind);
                 let export_assignment = matches!(
                     module_def.module_kind,
                     Pack::ModuleKind::CJSModule {

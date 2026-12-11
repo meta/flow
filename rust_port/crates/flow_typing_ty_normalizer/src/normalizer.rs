@@ -5097,35 +5097,38 @@ pub mod element_converter {
         fn from_cjs_export<'cx, I: NormalizerInput>(
             env: &mut Env<'_, 'cx>,
             state: &mut State,
-            cjs_export: &Option<(Option<ALoc>, Type)>,
+            cjs_export: &Option<flow_typing_type::type_::CjsExport>,
         ) -> Result<Option<ALocTy>, Error> {
-            match cjs_export {
-                None => Ok(None),
-                Some((_def_loc, exports)) => match lookahead::peek(env.cx, exports) {
-                    lookahead::Lookahead::LowerBounds(ref bounds) if bounds.len() == 1 => {
-                        match bounds[0].deref() {
-                            TypeInner::DefT(_, def_t) => match &**def_t {
-                                DefTInner::ObjT(obj) => {
-                                    let (_, default) = module_of_object::<I>(env, state, obj)?;
-                                    Ok(default)
-                                }
-                                _ => {
-                                    let t =
-                                        type_converter::convert_t::<I>(env, state, false, exports)?;
-                                    Ok(Some(t))
-                                }
-                            },
+            let Some(cjs) = cjs_export else {
+                return Ok(None);
+            };
+            if cjs.synthetic {
+                return Ok(None);
+            }
+            let exports = &cjs.type_;
+            match lookahead::peek(env.cx, exports) {
+                lookahead::Lookahead::LowerBounds(ref bounds) if bounds.len() == 1 => {
+                    match bounds[0].deref() {
+                        TypeInner::DefT(_, def_t) => match &**def_t {
+                            DefTInner::ObjT(obj) => {
+                                let (_, default) = module_of_object::<I>(env, state, obj)?;
+                                Ok(default)
+                            }
                             _ => {
                                 let t = type_converter::convert_t::<I>(env, state, false, exports)?;
                                 Ok(Some(t))
                             }
+                        },
+                        _ => {
+                            let t = type_converter::convert_t::<I>(env, state, false, exports)?;
+                            Ok(Some(t))
                         }
                     }
-                    lookahead::Lookahead::Recursive | lookahead::Lookahead::LowerBounds(_) => {
-                        let t = type_converter::convert_t::<I>(env, state, false, exports)?;
-                        Ok(Some(t))
-                    }
-                },
+                }
+                lookahead::Lookahead::Recursive | lookahead::Lookahead::LowerBounds(_) => {
+                    let t = type_converter::convert_t::<I>(env, state, false, exports)?;
+                    Ok(Some(t))
+                }
             }
         }
 

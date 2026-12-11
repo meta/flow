@@ -153,7 +153,7 @@ it instead. [umd-global-value-access]
 
 Error ---------------------------------------------------------------------------------------------------- test.js:39:22
 
-Cannot get `Dup.B` because property `B` is missing in `{readonly default: {}}` [1]. [prop-missing]
+Cannot get `Dup.B` because property `B` is missing in `{}` [1]. [prop-missing]
 
    test.js:39:22
    39| declare const b: Dup.B; // ERROR

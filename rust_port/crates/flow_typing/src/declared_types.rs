@@ -312,9 +312,9 @@ fn imported_assertion_info(
     if matches!(
         import.remote,
         ImportedName::CommonJS | ImportedName::Default
-    ) && let Some((_, export)) = &module.module_export_types.cjs_export
+    ) && let Some(cjs) = &module.module_export_types.cjs_export
     {
-        let callee_type = callee_type_for_classification(cx, candidate, export, 0)?;
+        let callee_type = callee_type_for_classification(cx, candidate, &cjs.type_, 0)?;
         return assertion_info_of_type(cx, reason, &callee_type);
     }
     let exports = cx.find_exports(module.module_export_types.value_exports_tmap.dupe());
@@ -407,6 +407,7 @@ fn callee_type_for_classification(
 fn definitely_nonnullish(cx: &mut Context<'_>, reason: &Reason, type_: &Type) -> bool {
     let type_ = normalized_assertion_head(cx, reason, type_);
     match type_.deref() {
+        TypeInner::NamespaceT(_) => true,
         TypeInner::DefT(_, def_t) => match def_t.deref() {
             DefTInner::FunT(..)
             | DefTInner::ObjT(_)

@@ -6313,6 +6313,14 @@ pub(crate) mod scope {
                                 export_values,
                                 export_types,
                             },
+                            // In TypeScript `.d.ts`, an ambient `declare module` without `export =`
+                            // has the same module semantics whether declarations carry `export` or not.
+                            // Emitting ESModule avoids diverging from explicit-`export` bodies and lets
+                            // merging synthesize a uniform namespace default export.
+                            _ if strictness_kind.is_typescript_loose() => Action::ESModule {
+                                export_values,
+                                export_types,
+                            },
                             _ => Action::UnknownModule {
                                 export_values,
                                 export_types,

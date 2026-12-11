@@ -493,6 +493,7 @@ pub fn mk_check_file(
         let file_id = dependency_arena(cx, dependencies).add_sig_file(|file_id| {
             let reason_for_forcing = reason.dupe();
             let aloc_for_exports = aloc.dupe();
+            let module_name = FlowSmolStr::new(file_key.as_str());
             let module_kind = type_sig.module_kind.clone();
             let lazy_module: Rc<flow_lazy::Lazy<Cx, ModuleType>> =
                 Rc::new(flow_lazy::Lazy::new(move |src_cx: &mut Context<'_>| {
@@ -561,6 +562,8 @@ pub fn mk_check_file(
                             strict: *strict,
                             platform_availability_set: platform_availability_set.clone(),
                             strictness_kind: *strictness_kind,
+                            is_ambient_module: false,
+                            module_name: module_name.dupe(),
                         }
                     };
                     let es_module = |type_exports_arr: &[Pack::TypeExport<Index<Loc>>],
@@ -640,6 +643,9 @@ pub fn mk_check_file(
                             stars: stars.clone(),
                             strict: *strict,
                             platform_availability_set: platform_availability_set.clone(),
+                            strictness_kind: *strictness_kind,
+                            is_ambient_module: false,
+                            module_name: module_name.dupe(),
                         }
                     };
                     let exports_info = match &module_kind {

@@ -5834,16 +5834,19 @@ pub mod cjs_require_t_kit {
         } = &**module_;
         check_nonstrict_import(cx, env, is_strict, *imported_is_strict, &reason)?;
         Ok(match &exports.cjs_export {
-            Some((def_loc_opt, t)) => {
+            Some(cjs) if !cjs.synthetic => {
                 // reposition the export to point at the require(), like the object
                 // we create below for non-CommonJS exports
-                let def_loc = match def_loc_opt {
-                    None => type_util::def_loc_of_t(t).dupe(),
+                let def_loc = match &cjs.def_loc {
+                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 };
-                (reposition(cx, reason.loc().dupe(), t.dupe())?, def_loc)
+                (
+                    reposition(cx, reason.loc().dupe(), cjs.type_.dupe())?,
+                    def_loc,
+                )
             }
-            None => {
+            Some(_) | None => {
                 let value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
                 let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
                 let type_only_value_exports_tmap =
@@ -5995,25 +5998,19 @@ pub mod import_module_ns_t_kit {
         pub type_only_values_tmap: properties::Id,
     }
 
-    pub fn on_module_t<'cx>(
+    pub fn module_namespace_parts<'cx>(
         cx: &mut Context<'cx>,
         is_common_interface_module: bool,
         reason_op: Reason,
-        is_strict: bool,
         strictness_kind: TypeStrictnessKind,
         module_: &ModuleType,
-    ) -> Result<ModuleNamespaceParts, FlowJsException> {
-        let env = &FlowJsEnv::entry();
+    ) -> ModuleNamespaceParts {
         let ModuleTypeInner {
             module_reason,
             module_export_types: exports,
-            module_is_strict: imported_is_strict,
+            module_is_strict: _,
             module_available_platforms: _ignored_todo,
         } = &**module_;
-
-        if !is_common_interface_module {
-            check_nonstrict_import(cx, env, is_strict, *imported_is_strict, &reason_op)?;
-        }
 
         let reason = module_reason
             .dupe()
@@ -6048,20 +6045,24 @@ pub mod import_module_ns_t_kit {
             }))
         };
         let default_entry = if !cx.facebook_module_interop() {
-            exports.cjs_export.as_ref().map(|(def_loc_opt, type_)| {
-                let key_loc = Some(match def_loc_opt {
-                    None => type_util::def_loc_of_t(type_).dupe(),
-                    Some(l) => l.dupe(),
-                });
-                let p = Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
-                    key_loc,
-                    type_: type_.dupe(),
-                    polarity: Polarity::Positive,
-                    optional: false,
-                }));
-                (Name::new("default"), p)
-            })
+            exports
+                .cjs_export
+                .as_ref()
+                .filter(|cjs| !cjs.synthetic)
+                .map(|cjs| {
+                    let key_loc = Some(match &cjs.def_loc {
+                        None => type_util::def_loc_of_t(&cjs.type_).dupe(),
+                        Some(l) => l.dupe(),
+                    });
+                    let p = Property::new(PropertyInner::Field(FieldData {
+                        preferred_def_locs: None,
+                        key_loc,
+                        type_: cjs.type_.dupe(),
+                        polarity: Polarity::Positive,
+                        optional: false,
+                    }));
+                    (Name::new("default"), p)
+                })
         } else {
             None
         };
@@ -6105,11 +6106,32 @@ pub mod import_module_ns_t_kit {
         );
         let types_tmap = cx.generate_property_map(type_props);
         let type_only_values_tmap = cx.generate_property_map(type_only_value_props);
-        Ok(ModuleNamespaceParts {
+        ModuleNamespaceParts {
             values_type,
             types_tmap,
             type_only_values_tmap,
-        })
+        }
+    }
+
+    pub fn on_module_t<'cx>(
+        cx: &mut Context<'cx>,
+        is_common_interface_module: bool,
+        reason_op: Reason,
+        is_strict: bool,
+        strictness_kind: TypeStrictnessKind,
+        module_: &ModuleType,
+    ) -> Result<ModuleNamespaceParts, FlowJsException> {
+        let env = &FlowJsEnv::entry();
+        if !is_common_interface_module {
+            check_nonstrict_import(cx, env, is_strict, module_.module_is_strict, &reason_op)?;
+        }
+        Ok(module_namespace_parts(
+            cx,
+            is_common_interface_module,
+            reason_op,
+            strictness_kind,
+            module_,
+        ))
     }
 }
 
@@ -6195,12 +6217,12 @@ pub mod import_default_t_kit {
         check_nonstrict_import(cx, env, is_strict, *imported_is_strict, &reason)?;
 
         let (loc_opt, export_t) = match &exports.cjs_export {
-            Some((def_loc_opt, t)) => {
-                let def_loc = Some(match def_loc_opt {
-                    None => type_util::def_loc_of_t(t).dupe(),
+            Some(cjs) => {
+                let def_loc = Some(match &cjs.def_loc {
+                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
-                (def_loc, t.dupe())
+                (def_loc, cjs.type_.dupe())
             }
             None => {
                 let exports_tmap = cx.find_exports(exports.value_exports_tmap);
@@ -6287,12 +6309,12 @@ pub mod import_default_t_kit {
         check_nonstrict_import(cx, env, is_strict, *imported_is_strict, &reason)?;
 
         match &exports.cjs_export {
-            Some((def_loc_opt, t)) => {
-                let def_loc = Some(match def_loc_opt {
-                    None => type_util::def_loc_of_t(t).dupe(),
+            Some(cjs) => {
+                let def_loc = Some(match &cjs.def_loc {
+                    None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
-                Ok((def_loc, t.dupe()))
+                Ok((def_loc, cjs.type_.dupe()))
             }
             None => {
                 let exports_tmap = cx.find_exports(exports.value_exports_tmap);
@@ -6440,14 +6462,14 @@ pub mod import_named_t_kit {
         // exports called "default" with a pointer to the raw `module.exports`
         // object
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
-        if let Some((def_loc_opt, type_)) = &exports.cjs_export {
-            let name_loc = Some(match def_loc_opt {
-                None => type_util::def_loc_of_t(type_).dupe(),
+        if let Some(cjs) = &exports.cjs_export {
+            let name_loc = Some(match &cjs.def_loc {
+                None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                 Some(l) => l.dupe(),
             });
             value_exports_tmap.insert(
                 Name::new("default"),
-                NamedSymbol::new(name_loc, None, type_.dupe(), None),
+                NamedSymbol::new(name_loc, None, cjs.type_.dupe(), None),
             );
         }
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
@@ -6596,6 +6618,8 @@ pub mod import_named_t_kit {
                 }
             }
             (_, None) => {
+                let synthetic_default =
+                    exports.cjs_export.as_ref().is_some_and(|cjs| cjs.synthetic);
                 let combined_exports: exports::T = match import_kind {
                     ImportKind::ImportValue => value_exports_tmap,
                     ImportKind::ImportType | ImportKind::ImportTypeof => {
@@ -6608,6 +6632,11 @@ pub mod import_named_t_kit {
                         }
                         combined
                     }
+                };
+                let combined_exports = if synthetic_default {
+                    combined_exports.without_default()
+                } else {
+                    combined_exports
                 };
                 let num_exports = combined_exports.len();
                 let has_default_export = combined_exports.contains_key(&Name::new("default"));
@@ -6666,14 +6695,14 @@ pub mod import_named_t_kit {
         )?;
 
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
-        if let Some((def_loc_opt, type_)) = &exports.cjs_export {
-            let name_loc = Some(match def_loc_opt {
-                None => type_util::def_loc_of_t(type_).dupe(),
+        if let Some(cjs) = &exports.cjs_export {
+            let name_loc = Some(match &cjs.def_loc {
+                None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                 Some(l) => l.dupe(),
             });
             value_exports_tmap.insert(
                 Name::new("default"),
-                NamedSymbol::new(name_loc, None, type_.dupe(), None),
+                NamedSymbol::new(name_loc, None, cjs.type_.dupe(), None),
             );
         }
         let type_exports_tmap = cx.find_exports(exports.type_exports_tmap);
@@ -6956,25 +6985,34 @@ pub mod copy_named_exports_t_kit {
         cx: &mut Context<'cx>,
         target_module_type: &ModuleType,
         module_: &ModuleType,
+        exclude_default: bool,
     ) {
         let source_exports = &module_.module_export_types;
         let value_exports = cx.find_exports(source_exports.value_exports_tmap);
         let type_exports = cx.find_exports(source_exports.type_exports_tmap);
+        let type_only_value_exports = cx.find_exports(source_exports.type_only_value_exports_tmap);
         // Per the ECMAScript spec, `export * from 'x'` re-exports the named
         // exports of `x` but never its default export (GetExportedNames skips
         // "default"). Historically Flow forwarded the default too, matching a
-        // now-fixed Metro runtime bug. When the flag is set, drop "default" so
-        // Flow agrees with the spec and the fixed bundler runtime.
-        let value_exports = if cx.export_star_excludes_default() {
+        // now-fixed Metro runtime bug. When `export_star_excludes_default` is
+        // set, drop "default" from `value_exports`; in `.d.ts` (`exclude_default`),
+        // also drop "default" from `type_exports` and `type_only_value_exports`
+        // to match TypeScript's `extendExportSymbols`.
+        let value_exports = if cx.export_star_excludes_default() || exclude_default {
             value_exports.without_default()
         } else {
             value_exports
         };
-        let type_only_value_exports = type_only_values_not_hidden(
-            cx,
-            target_module_type,
-            cx.find_exports(source_exports.type_only_value_exports_tmap),
-        );
+        let (type_exports, type_only_value_exports) = if exclude_default {
+            (
+                type_exports.without_default(),
+                type_only_value_exports.without_default(),
+            )
+        } else {
+            (type_exports, type_only_value_exports)
+        };
+        let type_only_value_exports =
+            type_only_values_not_hidden(cx, target_module_type, type_only_value_exports);
         export_named_t_kit::mod_module_t(
             cx,
             value_exports,
@@ -7011,20 +7049,29 @@ pub mod copy_type_exports_t_kit {
         cx: &mut Context<'cx>,
         target_module_type: &ModuleType,
         module_: &ModuleType,
+        exclude_default: bool,
     ) {
         let source_exports = &module_.module_export_types;
         let type_exports = cx.find_exports(source_exports.type_exports_tmap);
         let value_exports = cx.find_exports(source_exports.value_exports_tmap);
-        // As `export *` does, leave out the default export under the flag.
-        let mut type_only_value_exports = if cx.export_star_excludes_default() {
+        let source_type_only_value_exports =
+            cx.find_exports(source_exports.type_only_value_exports_tmap);
+        // As `export *` does, leave out the default export from `value_exports`
+        // under `export_star_excludes_default`, and from all three maps in `.d.ts`.
+        let mut type_only_value_exports = if cx.export_star_excludes_default() || exclude_default {
             value_exports.without_default()
         } else {
             value_exports
         };
-        for (export_name, symbol) in cx
-            .find_exports(source_exports.type_only_value_exports_tmap)
-            .iter()
-        {
+        let (type_exports, source_type_only_value_exports) = if exclude_default {
+            (
+                type_exports.without_default(),
+                source_type_only_value_exports.without_default(),
+            )
+        } else {
+            (type_exports, source_type_only_value_exports)
+        };
+        for (export_name, symbol) in source_type_only_value_exports.iter() {
             type_only_value_exports.entry_or_insert(export_name.dupe(), symbol.clone());
         }
         let type_only_value_exports =
@@ -7934,14 +7981,14 @@ pub mod import_export_utils {
         let exports = &module_.module_export_types;
         let mut value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
         match &exports.cjs_export {
-            Some((def_loc_opt, type_)) => {
-                let name_loc = Some(match def_loc_opt {
-                    None => def_loc_of_t(type_).dupe(),
+            Some(cjs) => {
+                let name_loc = Some(match &cjs.def_loc {
+                    None => def_loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 });
                 value_exports_tmap.insert(
                     Name::new(FlowSmolStr::new("default")),
-                    NamedSymbol::new(name_loc, None, type_.dupe(), None),
+                    NamedSymbol::new(name_loc, None, cjs.type_.dupe(), None),
                 );
             }
             None => {}

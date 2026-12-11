@@ -1050,20 +1050,23 @@ pub fn export_types_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         mapper.exports(cx, map_cx, t.type_only_value_exports_tmap);
     let cjs_export_prime = option_utils::ident_map(
         |export| {
-            let (loc_opt, inner_t) = export;
-            let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
-            if inner_t.ptr_eq(&inner_t_prime) {
-                export.clone()
+            let inner_t_prime = mapper.type_(cx, map_cx, export.type_.dupe());
+            if export.type_.ptr_eq(&inner_t_prime) {
+                export.dupe()
             } else {
-                (loc_opt.clone(), inner_t_prime)
+                flow_typing_type::type_::CjsExport {
+                    def_loc: export.def_loc.dupe(),
+                    type_: inner_t_prime,
+                    synthetic: export.synthetic,
+                }
             }
         },
-        |a, b| a.1.ptr_eq(&b.1),
-        t.cjs_export.clone(),
+        |a, b| a.type_.ptr_eq(&b.type_),
+        t.cjs_export.dupe(),
     );
     let cjs_export_unchanged = match (&t.cjs_export, &cjs_export_prime) {
         (None, None) => true,
-        (Some((_, a)), Some((_, b))) => a.ptr_eq(b),
+        (Some(a), Some(b)) => a.type_.ptr_eq(&b.type_),
         _ => false,
     };
     if value_exports_tmap_prime == t.value_exports_tmap

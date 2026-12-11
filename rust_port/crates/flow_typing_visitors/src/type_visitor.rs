@@ -1148,8 +1148,8 @@ pub fn export_types_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     let acc = visitor.exports(cx, pole, acc, exports.value_exports_tmap);
     let acc = visitor.exports(cx, pole, acc, exports.type_exports_tmap);
     let acc = visitor.exports(cx, pole, acc, exports.type_only_value_exports_tmap);
-    if let Some((_, t)) = &exports.cjs_export {
-        visitor.type_(cx, pole, acc, t)
+    if let Some(cjs) = &exports.cjs_export {
+        visitor.type_(cx, pole, acc, &cjs.type_)
     } else {
         acc
     }

@@ -524,6 +524,7 @@ mod esm {
         type_exports: &[TypeExport<Index<Loc>>],
         exports: &[TypeSigExport<Index<Loc>>],
         info: &ESModuleInfo<Index<Loc>>,
+        is_ambient_module: bool,
     ) -> Exports {
         let ESModuleInfo {
             type_export_keys,
@@ -531,6 +532,7 @@ mod esm {
             type_stars,
             stars,
             ts_pending_keys,
+            strictness_kind,
             ..
         } = info;
 
@@ -561,6 +563,17 @@ mod esm {
 
         for (key, value) in type_export_keys.iter().zip(type_exports.iter()) {
             fold_type(&mut acc, key, value);
+        }
+
+        if is_ambient_module && strictness_kind.is_typescript_loose() {
+            let has_own = |name: &str| {
+                export_keys.iter().any(|k| k.as_str() == name)
+                    || type_export_keys.iter().any(|k| k.as_str() == name)
+                    || ts_pending_keys.iter().any(|k| k.as_str() == name)
+            };
+            if !has_own("default") && !has_own("__esModule") {
+                acc.0.push(Export::Default(None));
+            }
         }
 
         acc
@@ -690,14 +703,14 @@ mod cjs {
     }
 }
 
-fn of_sig<Loc>(export_sig: &ExportSig<Loc>) -> Exports {
+fn of_sig<Loc>(export_sig: &ExportSig<Loc>, is_ambient_module: bool) -> Exports {
     match &export_sig.module_kind {
         Some(ModuleKind::ESModule {
             type_exports,
             exports,
             ts_pending: _,
             info,
-        }) => esm::exports(export_sig, type_exports, exports, info),
+        }) => esm::exports(export_sig, type_exports, exports, info, is_ambient_module),
         Some(ModuleKind::CJSModule {
             type_exports,
             exports,
@@ -750,7 +763,7 @@ fn add_global<Loc>(
 
 pub fn of_module<Loc>(module: &Module<Loc>) -> Exports {
     let export_sig = ExportSig::of_module(module);
-    of_sig(&export_sig)
+    of_sig(&export_sig, false)
 }
 
 pub fn of_builtins<Loc>(builtins: &Builtins<Loc>) -> Exports {
@@ -777,7 +790,7 @@ pub fn of_builtins<Loc>(builtins: &Builtins<Loc>) -> Exports {
             pattern_defs: &builtins.pattern_defs,
             patterns: &builtins.patterns,
         };
-        let module_exports = of_sig(&export_sig);
+        let module_exports = of_sig(&export_sig, true);
         acc.0.push(Export::Module(
             FlowImportSpecifier::userland(name.dupe()),
             module_exports.0,
