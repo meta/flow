@@ -58,6 +58,7 @@ use flow_typing_flow_common::obj_type;
 use flow_typing_flow_common::string_case_transform;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion;
+use flow_typing_generics::GenericId;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::Operation;
 use flow_typing_type::type_::AnyErrorKind;
@@ -4291,10 +4292,10 @@ impl TupleElementCompat<'_> {
     }
 }
 
-/// The elements of `t`, a generic tuple type, and its strictness.
-fn generic_tuple_elements(
+/// The elements of `t`, a generalized tuple type, its strictness, and whether it is a literal.
+pub(crate) fn generic_tuple_elements(
     t: &Type,
-) -> Option<(Vec<(GenericTupleElement, Type)>, TypeStrictnessKind)> {
+) -> Option<(Vec<(GenericTupleElement, Type)>, TypeStrictnessKind, bool)> {
     let NominalT { nominal_type, .. } = t.deref() else {
         return None;
     };
@@ -4302,6 +4303,18 @@ fn generic_tuple_elements(
         &nominal_type.nominal_id
     else {
         return None;
+    };
+    let literal = match nominal_type.upper_t.as_deref() {
+        Some(DefT(_, deref!(ArrT(deref!(TupleAT(deref!(TupleATData { literal, .. })))))))
+        | Some(DefT(_, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData { literal, .. })))))))
+        | Some(DefT(
+            _,
+            deref!(ArrT(deref!(ROArrayAT(deref!(ROArrayATData {
+                literal,
+                ..
+            }))))),
+        )) => literal.is_literal(),
+        _ => false,
     };
     let elements = data
         .elements
@@ -4314,7 +4327,87 @@ fn generic_tuple_elements(
                 .map(|(_, _, t, _)| t.dupe()),
         )
         .collect();
-    Some((elements, data.strictness_kind))
+    Some((elements, data.strictness_kind, literal))
+}
+
+/// The elements of a concrete tuple or array literal with a tuple view, its strictness (if a tuple
+/// type; an array literal adopts the upper tuple's strictness, as in `ArrayAT ~> TupleAT`), and
+/// whether it is a literal.
+pub(crate) fn arr_tuple_elements(
+    t: &Type,
+) -> Option<(
+    Vec<(GenericTupleElement, Type)>,
+    Option<TypeStrictnessKind>,
+    bool,
+)> {
+    use GenericTupleElement as G;
+    let DefT(r, deref!(ArrT(arrtype))) = t.deref() else {
+        return None;
+    };
+    let (elements, rest, inexact, strictness, literal) = match arrtype.deref() {
+        TupleAT(
+            deref!(TupleATData {
+                elements,
+                rest,
+                inexact,
+                strictness_kind,
+                literal,
+                ..
+            }),
+        ) => (
+            elements,
+            rest.as_ref(),
+            *inexact,
+            Some(*strictness_kind),
+            literal.is_literal(),
+        ),
+        ArrayAT(
+            deref!(ArrayATData {
+                tuple_view: Some(tv),
+                literal,
+                ..
+            }),
+        ) => (
+            &tv.elements,
+            tv.rest.as_ref(),
+            tv.inexact,
+            None,
+            literal.is_literal(),
+        ),
+        ArrayAT(_) | ROArrayAT(_) => return None,
+    };
+    let mut out: Vec<(G, Type)> = elements
+        .iter()
+        .map(|elem| {
+            (
+                G::Element {
+                    name: elem.name.dupe(),
+                    optional: elem.optional,
+                    polarity: elem.polarity,
+                },
+                elem.t.dupe(),
+            )
+        })
+        .collect();
+    if let Some(rest) = rest {
+        out.push((
+            G::Rest {
+                polarity: rest.polarity,
+            },
+            rest.t.dupe(),
+        ));
+    } else if inexact {
+        out.push((
+            G::Rest {
+                polarity: Polarity::Positive,
+            },
+            mixed_t::make_with_source(
+                r.dupe().replace_desc(None),
+                flow_typing_type::type_::MixedSource::TupleUnknownElementFromInexact,
+            ),
+        ));
+    }
+    Some((out, strictness, literal))
 }
 
 /// What a generic tuple type is checked against in `u`.
@@ -4322,8 +4415,13 @@ enum GenericTupleTarget {
     /// The elements of a generic tuple type, with the strictness of both.
     Tuple(Vec<(GenericTupleElement, Type)>, TypeStrictnessKind),
     /// The element type of an array type that tuple types flow into element by element: a
-    /// read-only array, or a mutable one that TypeScript treats covariantly.
-    Array(Reason, Type),
+    /// read-only array (`readonly == true`), or a mutable one (`readonly == false`) that
+    /// TypeScript treats covariantly.
+    Array {
+        reason: Reason,
+        elem_t: Type,
+        readonly: bool,
+    },
 }
 
 /// `u` as what a generic tuple type of strictness `lower_strictness` is checked against.
@@ -4332,7 +4430,7 @@ fn generic_tuple_target(
     lower_strictness: TypeStrictnessKind,
 ) -> Option<GenericTupleTarget> {
     match u.deref() {
-        NominalT { .. } => generic_tuple_elements(u).map(|(upper, upper_strictness)| {
+        NominalT { .. } => generic_tuple_elements(u).map(|(upper, upper_strictness, _)| {
             GenericTupleTarget::Tuple(upper, lower_strictness.join(upper_strictness))
         }),
         DefT(
@@ -4341,7 +4439,11 @@ fn generic_tuple_target(
                 elem_t,
                 ..
             }))))),
-        ) => Some(GenericTupleTarget::Array(r.dupe(), elem_t.dupe())),
+        ) => Some(GenericTupleTarget::Array {
+            reason: r.dupe(),
+            elem_t: elem_t.dupe(),
+            readonly: true,
+        }),
         DefT(
             r,
             deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
@@ -4353,29 +4455,256 @@ fn generic_tuple_target(
             .join(*strictness_kind)
             .is_typescript_loose() =>
         {
-            Some(GenericTupleTarget::Array(r.dupe(), elem_t.dupe()))
+            Some(GenericTupleTarget::Array {
+                reason: r.dupe(),
+                elem_t: elem_t.dupe(),
+                readonly: false,
+            })
         }
         _ => None,
     }
 }
 
-/// `l`, a generic tuple type, flows into `u`, as in TypeScript. Into an array type, each element,
-/// and the elements of each rest or variadic element, flow into the array's element type. Into a
-/// generic tuple type, an element is checked against the one at the same position in `u`, counted
-/// from the end after the elements of `u` before its rest element; a variadic element only against a
-/// variadic element, or against the rest element as the array of its elements.
+/// Collapses `first_rest..=last_opt_or_rest` into a single `Rest` element of their union when no
+/// `Variadic` lies inside that range.
+pub(crate) fn collapse_generic_tuple_rests(items: &mut Vec<(GenericTupleElement, Type)>) {
+    use GenericTupleElement as G;
+    let first_rest = items
+        .iter()
+        .position(|(item, _)| matches!(item, G::Rest { .. }));
+    let last_opt_or_rest = items
+        .iter()
+        .rposition(|(item, _)| matches!(item, G::Rest { .. } | G::Element { optional: true, .. }));
+    if let (Some(first), Some(last)) = (first_rest, last_opt_or_rest)
+        && first < last
+        && !items[first..=last]
+            .iter()
+            .any(|(item, _)| matches!(item, G::Variadic { .. }))
+    {
+        let mut ts = Vec::new();
+        let mut all_readonly = true;
+        let reason = type_util::reason_of_t(&items[first].1).dupe();
+        for (item, t) in &items[first..=last] {
+            if item.polarity() != Polarity::Positive {
+                all_readonly = false;
+            }
+            match item {
+                G::Element { optional, .. } => ts.push(type_util::slot_value_t(t, *optional)),
+                G::Rest { .. } => ts.push(t.dupe()),
+                G::Variadic { .. } => {}
+            }
+        }
+        let merged = (
+            G::Rest {
+                polarity: if all_readonly {
+                    Polarity::Positive
+                } else {
+                    Polarity::Neutral
+                },
+            },
+            type_util::union_of_ts(reason, ts, None),
+        );
+        items.splice(first..=last, [merged]);
+    }
+}
+
+/// When a generalized tuple with variadic spreads flows into a concrete generalized tuple (one
+/// with no variadic spreads), recursively expand each variadic element through its concrete
+/// array/tuple bound (as TypeScript's `getBaseConstraintOfType`), preserving the outer variadic
+/// element's polarity and collapsing adjacent rest/optional elements.
+fn expand_variadics_for_concrete_target<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    lower: &[(GenericTupleElement, Type)],
+) -> Result<Vec<(GenericTupleElement, Type)>, FlowJsException> {
+    use GenericTupleElement as G;
+    fn expand_one<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+        polarity: Polarity,
+        seen: &mut Vec<GenericId>,
+        out: &mut Vec<(G, Type)>,
+    ) -> Result<(), FlowJsException> {
+        let mut cur = match t.deref() {
+            GenericT(deref!(GenericTData { id, bound, .. })) => {
+                if seen.contains(id) {
+                    out.push((G::Variadic { polarity }, t.dupe()));
+                    return Ok(());
+                }
+                seen.push(id.clone());
+                Some((bound.dupe(), true))
+            }
+            NominalT { nominal_type, .. } => {
+                nominal_type.upper_t.as_ref().map(|b| (b.dupe(), false))
+            }
+            _ => None,
+        };
+        let mut pushed = if matches!(&cur, Some((_, true))) {
+            1
+        } else {
+            0
+        };
+        while let Some((b, _)) = &cur {
+            if let GenericT(deref!(GenericTData { id, bound, .. })) = b.deref() {
+                if seen.contains(id) {
+                    cur = None;
+                    break;
+                }
+                seen.push(id.clone());
+                pushed += 1;
+                cur = Some((bound.dupe(), true));
+            } else {
+                break;
+            }
+        }
+        let did_expand = if let Some((bound, _)) = cur {
+            let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                env,
+                type_util::reason_of_t(&bound),
+                &bound,
+            )?;
+            match concrete.as_slice() {
+                [DefT(_, deref!(ArrT(arrtype)))] => match arrtype.as_ref() {
+                    TupleAT(
+                        deref!(TupleATData {
+                            elements,
+                            rest,
+                            inexact: false,
+                            ..
+                        }),
+                    ) => {
+                        for elem in elements.iter() {
+                            out.push((
+                                G::Element {
+                                    name: elem.name.dupe(),
+                                    optional: elem.optional,
+                                    polarity,
+                                },
+                                elem.t.dupe(),
+                            ));
+                        }
+                        if let Some(rest) = rest {
+                            out.push((G::Rest { polarity }, rest.t.dupe()));
+                        }
+                        true
+                    }
+                    ArrayAT(
+                        deref!(ArrayATData {
+                            tuple_view: Some(tv),
+                            ..
+                        }),
+                    ) if !tv.inexact => {
+                        for elem in tv.elements.iter() {
+                            out.push((
+                                G::Element {
+                                    name: elem.name.dupe(),
+                                    optional: elem.optional,
+                                    polarity,
+                                },
+                                elem.t.dupe(),
+                            ));
+                        }
+                        if let Some(rest) = &tv.rest {
+                            out.push((G::Rest { polarity }, rest.t.dupe()));
+                        }
+                        true
+                    }
+                    ArrayAT(
+                        deref!(ArrayATData {
+                            elem_t,
+                            tuple_view: None,
+                            ..
+                        }),
+                    )
+                    | ROArrayAT(deref!(ROArrayATData { elem_t, .. })) => {
+                        out.push((G::Rest { polarity }, elem_t.dupe()));
+                        true
+                    }
+                    _ => false,
+                },
+                [bound_t @ deref!(NominalT { .. })]
+                    if let Some((inner, _, _)) = generic_tuple_elements(bound_t) =>
+                {
+                    for (inner_item, inner_t) in inner {
+                        match inner_item {
+                            G::Element { name, optional, .. } => out.push((
+                                G::Element {
+                                    name,
+                                    optional,
+                                    polarity,
+                                },
+                                inner_t,
+                            )),
+                            G::Rest { .. } => out.push((G::Rest { polarity }, inner_t)),
+                            G::Variadic { .. } => {
+                                expand_one(cx, env, &inner_t, polarity, seen, out)?;
+                            }
+                        }
+                    }
+                    true
+                }
+                _ => false,
+            }
+        } else {
+            false
+        };
+        seen.truncate(seen.len() - pushed);
+        if !did_expand {
+            out.push((G::Variadic { polarity }, t.dupe()));
+        }
+        Ok(())
+    }
+
+    let mut expanded: Vec<(G, Type)> = Vec::with_capacity(lower.len());
+    let mut seen = Vec::new();
+    for (item, t) in lower {
+        match *item {
+            G::Variadic { polarity } => expand_one(cx, env, t, polarity, &mut seen, &mut expanded)?,
+            _ => expanded.push((item.clone(), t.dupe())),
+        }
+    }
+    collapse_generic_tuple_rests(&mut expanded);
+    Ok(expanded)
+}
+
+/// `l`, a tuple type, flows into `u`, as in TypeScript. Into an array type, each element, and the
+/// elements of each rest or variadic element, flow into the array's element type. Into a
+/// generalized tuple type, an element is checked against the one at the same position in `u`,
+/// counted from the end after the elements of `u` before its rest element; a variadic element only
+/// against a variadic element, or against the rest element as the array of its elements.
 fn generic_tuple_subtype<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: UseOp,
-    (l, lower): (&Type, &[(GenericTupleElement, Type)]),
+    (l, lower, lower_literal): (&Type, &[(GenericTupleElement, Type)], bool),
     (u, target): (&Type, GenericTupleTarget),
 ) -> Result<(), FlowJsException> {
     use GenericTupleElement as G;
+    let incompatible = |cx: &mut Context<'cx>| {
+        flow_js_utils::add_output_with_env(
+            cx,
+            env,
+            flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
+        )
+    };
     let (upper, strictness_kind) = match target {
         GenericTupleTarget::Tuple(upper, strictness_kind) => (upper, strictness_kind),
-        GenericTupleTarget::Array(r2, elem_t) => {
+        GenericTupleTarget::Array {
+            reason: r2,
+            elem_t,
+            readonly,
+        } => {
+            if !readonly
+                && !lower_literal
+                && lower
+                    .iter()
+                    .any(|(item, _)| !Polarity::compat(item.polarity(), Polarity::Neutral))
+            {
+                return incompatible(cx);
+            }
             let elem_use_op = VirtualUseOp::frame(
                 VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                     ArrayElementCompatibilityData {
@@ -4419,13 +4748,6 @@ fn generic_tuple_subtype<'cx>(
         }
     };
     let upper = upper.as_slice();
-    let incompatible = |cx: &mut Context<'cx>| {
-        flow_js_utils::add_output_with_env(
-            cx,
-            env,
-            flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
-        )
-    };
     let is_rest = |item: &G| matches!(item, G::Rest { .. });
     let is_required = |item: &G| {
         matches!(
@@ -4442,6 +4764,15 @@ fn generic_tuple_subtype<'cx>(
         } => Some((*polarity, *optional)),
         G::Rest { polarity } => Some((*polarity, false)),
         G::Variadic { .. } => None,
+    };
+    let expanded_lower;
+    let lower = if lower.iter().any(|(item, _)| slot(item).is_none())
+        && !upper.iter().any(|(item, _)| slot(item).is_none())
+    {
+        expanded_lower = expand_variadics_for_concrete_target(cx, env, lower)?;
+        expanded_lower.as_slice()
+    } else {
+        lower
     };
     let lower_rest = lower.iter().any(|(item, _)| is_rest(item));
     let upper_variable = upper
@@ -4469,22 +4800,37 @@ fn generic_tuple_subtype<'cx>(
         lower: (l, type_util::reason_of_t(l)),
         upper: (u, type_util::reason_of_t(u)),
         use_op: &use_op,
-        // A generic tuple type of arguments or of an array literal is a literal.
-        literal: matches!(
-            l.deref(),
-            NominalT { nominal_type, .. }
-                if matches!(
-                    nominal_type.upper_t.as_deref(),
-                    Some(DefT(
-                        _,
-                        deref!(ArrT(
-                            deref!(TupleAT(deref!(TupleATData { literal, .. })))
-                                | deref!(ArrayAT(deref!(ArrayATData { literal, .. })))
-                        ))
-                    )) if literal.is_literal()
-                )
-        ),
+        literal: lower_literal,
         strictness_kind,
+    };
+    let check_variadic_polarity = |cx: &mut Context<'cx>,
+                                   n: i32,
+                                   p1: Polarity,
+                                   p2: Polarity|
+     -> Result<(), FlowJsException> {
+        if !(lower_literal || Polarity::compat(p1, p2)) {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::ETupleElementPolarityMismatch(Box::new(
+                    ETupleElementPolarityMismatchData {
+                        index: n,
+                        lower: flow_js_utils::type_reference_with_reason_for_error(
+                            l,
+                            type_util::reason_of_t(l).dupe(),
+                        ),
+                        polarity_lower: p1,
+                        upper: flow_js_utils::type_reference_with_reason_for_error(
+                            u,
+                            type_util::reason_of_t(u).dupe(),
+                        ),
+                        polarity_upper: p2,
+                        use_op: use_op.dupe(),
+                    },
+                )),
+            )?;
+        }
+        Ok(())
     };
     for (n, (lower_item, t1)) in lower.iter().enumerate() {
         let position = if upper_variable && n >= num_start {
@@ -4507,8 +4853,17 @@ fn generic_tuple_subtype<'cx>(
                 (t2, p2, optional2),
                 false,
             )?,
-            (None, None) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t1, t2)?,
-            (None, Some(_)) if is_rest(upper_item) => {
+            (None, None) => {
+                check_variadic_polarity(
+                    cx,
+                    n as i32,
+                    lower_item.polarity(),
+                    upper_item.polarity(),
+                )?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t1, t2)?
+            }
+            (None, Some((p2, _))) if is_rest(upper_item) => {
+                check_variadic_polarity(cx, n as i32, lower_item.polarity(), p2)?;
                 let arr = Type::new(DefT(
                     type_util::reason_of_t(t2).dupe(),
                     DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
@@ -4995,13 +5350,37 @@ pub fn rec_sub_t<'cx>(
         //    opaque types
         // *********************
 
-        // A generic tuple type flows into a generic tuple type element by element, and into an
-        // array type as a tuple type does, its elements into the array's element type.
+        // A generalized tuple type flows into a generalized tuple type element by element, and
+        // into an array type as a tuple type does, its elements into the array's element type.
         (NominalT { .. }, _)
-            if let Some((lower, lower_strictness)) = generic_tuple_elements(l)
+            if let Some((lower, lower_strictness, lower_literal)) = generic_tuple_elements(l)
                 && let Some(target) = generic_tuple_target(u, lower_strictness) =>
         {
-            generic_tuple_subtype(cx, env, trace, use_op, (l, &lower), (u, target))
+            generic_tuple_subtype(
+                cx,
+                env,
+                trace,
+                use_op,
+                (l, &lower, lower_literal),
+                (u, target),
+            )
+        }
+        // A concrete tuple or array literal with a tuple view flows into a generalized tuple type
+        // element by element, counted from the end after its rest element.
+        (DefT(_, deref!(ArrT(_))), NominalT { .. })
+            if let Some((lower, lower_strictness, lower_literal)) = arr_tuple_elements(l)
+                && let Some((upper, upper_strictness, _)) = generic_tuple_elements(u) =>
+        {
+            let strictness_kind =
+                lower_strictness.map_or(upper_strictness, |s| s.join(upper_strictness));
+            generic_tuple_subtype(
+                cx,
+                env,
+                trace,
+                use_op,
+                (l, &lower, lower_literal),
+                (u, GenericTupleTarget::Tuple(upper, strictness_kind)),
+            )
         }
         // Two occurrences of the same nominal type are compared like two occurrences of the same
         // generic: their type arguments, and their upper bounds, which refinements narrow.

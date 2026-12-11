@@ -204,6 +204,270 @@ References:
                            ^^^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:70:25
+
+Cannot assign array literal to `badShort` because array literal [1] is incompatible with
+`[boolean, ...Array<string>, number]` [2]. [incompatible-type]
+
+   non_last_rest.ts:70:25
+   70|   const badShort: Mid = [true]; // ERROR: too few elements
+                               ^^^^^^ [1]
+
+References:
+   non_last_rest.ts:70:19
+   70|   const badShort: Mid = [true]; // ERROR: too few elements
+                         ^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:71:31
+
+Cannot assign array literal to `badTail` because in index `1`: `"a"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   non_last_rest.ts:71:31
+   71|   const badTail: Mid = [true, 'a']; // ERROR: string ~> number
+                                     ^^^ [1]
+
+References:
+   non_last_rest.ts:11:35
+   11| type Mid = [boolean, ...string[], number];
+                                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:72:25
+
+Cannot assign array literal to `badHead` because in index `0`: `1` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   non_last_rest.ts:72:25
+   72|   const badHead: Mid = [1, 2]; // ERROR: number ~> boolean
+                               ^ [1]
+
+References:
+   non_last_rest.ts:11:13
+   11| type Mid = [boolean, ...string[], number];
+                   ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:73:33
+
+Cannot assign array literal to `badMiddle` because in index `1`: `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   non_last_rest.ts:73:33
+   73|   const badMiddle: Mid = [true, 1, 2]; // ERROR: number ~> string
+                                       ^ [1]
+
+References:
+   non_last_rest.ts:11:25
+   11| type Mid = [boolean, ...string[], number];
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:74:25
+
+Cannot assign `tripleBad` to `badTuple` because in index `1`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   non_last_rest.ts:74:25
+   74|   const badTuple: Mid = tripleBad; // ERROR: number ~> string
+                               ^^^^^^^^^
+
+References:
+   non_last_rest.ts:61:36
+   61| declare const tripleBad: [boolean, number, number];
+                                          ^^^^^^ [1]
+   non_last_rest.ts:11:25
+   11| type Mid = [boolean, ...string[], number];
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:75:26
+
+Cannot assign `strArr` to `badArray` because `Array<string>` [1] is incompatible with `[...Array<string>, number]` [2].
+[incompatible-type]
+
+   non_last_rest.ts:75:26
+   75|   const badArray: Lead = strArr; // ERROR: non-literal array
+                                ^^^^^^
+
+References:
+   non_last_rest.ts:58:23
+   58| declare const strArr: string[];
+                             ^^^^^^^^ [1]
+   non_last_rest.ts:75:19
+   75|   const badArray: Lead = strArr; // ERROR: non-literal array
+                         ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:86:34
+
+Cannot assign `lead` to `badRev` because `[...Array<string>, number]` [1] is incompatible with `[...M, number]` [2].
+[incompatible-type]
+
+   non_last_rest.ts:86:34
+   86|   const badRev: [...M, number] = lead; // ERROR: concrete rest ~> variadic
+                                        ^^^^
+
+References:
+   non_last_rest.ts:17:21
+   17| declare const lead: Lead;
+                           ^^^^ [1]
+   non_last_rest.ts:86:17
+   86|   const badRev: [...M, number] = lead; // ERROR: concrete rest ~> variadic
+                       ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:91:47
+
+Cannot assign `x` to `bad` because in index `1`: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   non_last_rest.ts:91:47
+   91|   const bad: [boolean, ...number[], number] = x; // ERROR
+                                                     ^
+
+References:
+   non_last_rest.ts:89:44
+   89| function nestedVariadic<B extends readonly string[], A extends [boolean, ...B]>(x: [...A, number]) {
+                                                  ^^^^^^ [1]
+   non_last_rest.ts:91:27
+   91|   const bad: [boolean, ...number[], number] = x; // ERROR
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:99:36
+
+Cannot assign `fnRest` to `f3` because `[boolean, ...Array<string>, number]` [1] is incompatible with `[boolean]` [2].
+[incompatible-type]
+
+   non_last_rest.ts:99:36
+   99|   const f3: (a: boolean) => void = fnRest; // ERROR: too few params
+                                          ^^^^^^
+
+References:
+   non_last_rest.ts:95:33
+   95| declare const fnRest: (...args: Mid) => void;
+                                       ^^^ [1]
+   non_last_rest.ts:99:13
+   99|   const f3: (a: boolean) => void = fnRest; // ERROR: too few params
+                   ^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:142:1
+
+Cannot call `fsPull` because `Readonly<[]>` [1] is incompatible with `[...Array<Transform>, options: PullOptions]` [2].
+[incompatible-type]
+
+   non_last_rest.ts:142:1
+   142| fsPull(); // ERROR
+        ^^^^^^
+
+References:
+   non_last_rest.ts:142:1
+   142| fsPull(); // ERROR
+        ^^^^^^^^ [1]
+   non_last_rest.ts:116:34
+   116| declare function fsPull(...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:143:8
+
+Cannot call `fsPull` because in index `0`: `Transform` [1] is incompatible with `PullOptions` [2]. For example, property
+`signal` is missing in `Transform` [1] but exists in `PullOptions` [2]. [incompatible-type]
+
+   non_last_rest.ts:143:8
+   143| fsPull(tf); // ERROR
+               ^^
+
+References:
+   non_last_rest.ts:124:19
+   124| declare const tf: Transform;
+                          ^^^^^^^^^ [1]
+   non_last_rest.ts:116:72
+   116| declare function fsPull(...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
+                                                                               ^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:144:1
+
+Cannot call `compose` because `[ComposeSource<string>]` [1] is incompatible with
+`[ComposeSource<any>, ...Array<ComposeTransform<any, any>>, ComposeDestination<any>]` [2]. [incompatible-type]
+
+   non_last_rest.ts:144:1
+   144| compose(cSrc); // ERROR
+        ^^^^^^^
+
+References:
+   non_last_rest.ts:144:1
+   144| compose(cSrc); // ERROR
+        ^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:118:15
+   118|   ...streams: [ComposeSource<any>, ...ComposeTransform<any, any>[], ComposeDestination<any>]
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:145:15
+
+Cannot call `compose` because in index `1`: `ComposeTransform<string, string>` [1] is incompatible with
+`ComposeDestination<any>` [2]. For example, property `cdest` is missing in `ComposeTransform<string, string>` [1] but
+exists in `ComposeDestination<any>` [2]. [incompatible-type]
+
+   non_last_rest.ts:145:15
+   145| compose(cSrc, cTf); // ERROR
+                      ^^^
+
+References:
+   non_last_rest.ts:127:20
+   127| declare const cTf: ComposeTransform<string, string>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:118:69
+   118|   ...streams: [ComposeSource<any>, ...ComposeTransform<any, any>[], ComposeDestination<any>]
+                                                                            ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- non_last_rest.ts:146:1
+
+Cannot call `iterPull` because `Readonly<[]>` [1] is incompatible with
+`[...Array<Transform>, options: PullOptions]` [2]. [incompatible-type]
+
+   non_last_rest.ts:146:1
+   146| iterPull(src); // ERROR
+        ^^^^^^^^
+
+References:
+   non_last_rest.ts:146:1
+   146| iterPull(src); // ERROR
+        ^^^^^^^^^^^^^ [1]
+   non_last_rest.ts:121:52
+   121| declare function iterPull(source: Source, ...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ non_last_rest.ts:147:10
+
+Cannot call `iterPull` with `tf` bound to `source` because `Transform` [1] is incompatible with `Source` [2]. For
+example, `"transform"` [3] is incompatible with `"source"` [4]. [incompatible-type]
+
+   non_last_rest.ts:147:10
+   147| iterPull(tf, { signal: 'a' }); // ERROR
+                 ^^
+
+References:
+   non_last_rest.ts:124:19
+   124| declare const tf: Transform;
+                          ^^^^^^^^^ [1]
+   non_last_rest.ts:121:35
+   121| declare function iterPull(source: Source, ...args: [...transforms: Transform[], options: PullOptions]): ByteReadableStream;
+                                          ^^^^^^ [2]
+   non_last_rest.ts:105:38
+   105| interface Transform { readonly kind: 'transform'; }
+                                             ^^^^^^^^^^^ [3]
+   non_last_rest.ts:106:35
+   106| interface Source { readonly kind: 'source'; }
+                                          ^^^^^^^^ [4]
+
+
 Error -------------------------------------------------------------------------------------------- tuple_spread.ts:13:34
 
 Cannot assign `arrays` to `arraysBad` because in array element: `number` [1] is incompatible with `string` [2].
@@ -324,23 +588,53 @@ References:
                                         ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- tuple_spread.ts:52:52
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:49:49
+
+Cannot assign array literal to `leadingLitShort` because `Array<empty>` [1] is incompatible with
+`[...Array<string>, boolean]` [2]. [incompatible-type]
+
+   tuple_spread.ts:49:49
+   49| const leadingLitShort: Leading<Array<string>> = []; // ERROR
+                                                       ^^ [1]
+
+References:
+   tuple_spread.ts:49:24
+   49| const leadingLitShort: Leading<Array<string>> = []; // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:50:59
+
+Cannot assign array literal to `leadingLitWrongTail` because in index `1`: `"b"` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   tuple_spread.ts:50:59
+   50| const leadingLitWrongTail: Leading<Array<string>> = ['a', 'b']; // ERROR
+                                                                 ^^^ [1]
+
+References:
+   tuple_spread.ts:42:57
+   42| type Leading<A extends ReadonlyArray<unknown>> = [...A, boolean];
+                                                               ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- tuple_spread.ts:55:52
 
 Cannot assign `leadingFromTuple` to `leadingFromTupleBad` because in index `1`: `boolean` [1] is incompatible with
 `number` [2]. [incompatible-type]
 
-   tuple_spread.ts:52:52
-   52| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
+   tuple_spread.ts:55:52
+   55| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
                                                           ^^^^^^^^^^^^^^^^
 
 References:
-   tuple_spread.ts:49:70
-   49| type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]];
+   tuple_spread.ts:52:70
+   52| type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]];
                                                                             ^^^^^^^ [1]
-   tuple_spread.ts:52:42
-   52| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
+   tuple_spread.ts:55:42
+   55| const leadingFromTupleBad: [...string[], number] = leadingFromTuple; // ERROR: boolean ~> number
                                                 ^^^^^^ [2]
 
 
 
-Found 20 errors
+Found 37 errors

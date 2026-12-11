@@ -45,6 +45,9 @@ const leadingOk1: [...string[], boolean] = leading; // OK
 const leadingOk2: ReadonlyArray<string | boolean> = leading; // OK
 const leadingBad1: [...number[], boolean] = leading; // ERROR: string ~> number
 const leadingBad2: [...string[], number] = leading; // ERROR: boolean ~> number
+const leadingLitOk: Leading<Array<string>> = ['a', 'b', true]; // OK
+const leadingLitShort: Leading<Array<string>> = []; // ERROR
+const leadingLitWrongTail: Leading<Array<string>> = ['a', 'b']; // ERROR
 
 type LeadingFromTuple<A extends ReadonlyArray<unknown>> = [...A, ...[boolean]];
 declare const leadingFromTuple: LeadingFromTuple<Array<string>>;
