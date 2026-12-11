@@ -797,22 +797,23 @@ mod tests {
             Some(" old")
         );
 
-        // `type_of_comment_list` stops at the last comment carrying `@type` (no fallthrough).
+        // `find_last_type_tag` stops at the last comment carrying `@type` (no fallthrough).
         let mk_block = |text: &str| crate::ast::Comment {
             loc: loc.clone(),
             kind: crate::ast::CommentKind::Block,
             text: text.into(),
             on_newline: true,
         };
+        let parse_list = |comments: &[crate::ast::Comment<Loc>]| {
+            let (loc, doc) = jsdoc::find_last_type_tag(comments)?;
+            doc.parse_type(loc)
+        };
         assert!(matches!(
-            jsdoc::type_of_comment_list(&[
-                mk_block("* @type {number} "),
-                mk_block("* @type {const} "),
-            ]),
+            parse_list(&[mk_block("* @type {number} "), mk_block("* @type {const} "),]),
             Some(jsdoc::ParsedType::Const)
         ));
         assert!(
-            jsdoc::type_of_comment_list(&[
+            parse_list(&[
                 mk_block("* @type {number} "),
                 mk_block("* @type {unclosed "),
             ])

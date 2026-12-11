@@ -94,17 +94,8 @@ pub fn enabled_for_loc<M: JsdocLoc>(loc: &M) -> bool {
     loc.source().is_some_and(enabled_for_file)
 }
 
-fn leading_has_type_tag<M: Dupe>(leading: Option<&[flow_parser::ast::Comment<M>]>) -> bool {
-    leading.is_some_and(|comments| {
-        comments.iter().any(|c| {
-            c.kind == CommentKind::Block
-                && jsdoc::parse(&c.text).is_some_and(|doc| doc.type_tag().is_some())
-        })
-    })
-}
-
 fn has_type_tag<M: Dupe, T: Dupe>(comments: Option<&Syntax<M, T>>) -> bool {
-    leading_has_type_tag(comments.map(|s| s.leading.as_ref()))
+    comments.is_some_and(|s| jsdoc::find_last_type_tag(&s.leading).is_some())
 }
 
 /// Returns `primary` if it carries a JSDoc `@type` tag, otherwise `fallback`.
@@ -122,23 +113,19 @@ pub fn select_comments<'a, M: Dupe, T: Dupe>(
     }
 }
 
-fn type_of_leading<M: JsdocLoc>(
-    leading: Option<&[flow_parser::ast::Comment<M>]>,
-) -> Option<Annotation<M, M>> {
-    let comments = leading?;
-    let (loc, doc) = comments.iter().rev().find_map(|c| {
-        if c.kind != CommentKind::Block {
-            return None;
-        }
-        let doc = jsdoc::parse(&c.text)?;
-        doc.type_tag()?;
-        let loc = c.loc.as_concrete_loc()?;
-        Some((loc, doc))
-    })?;
-    match doc.parse_type(loc)? {
+fn parse_found_type_tag<M: JsdocLoc>(loc: &M, doc: jsdoc::Jsdoc) -> Option<Annotation<M, M>> {
+    let concrete_loc = loc.as_concrete_loc()?;
+    match doc.parse_type(concrete_loc)? {
         ParsedType::Type(annot) => Some(M::from_annot(annot)),
         ParsedType::Const => None,
     }
+}
+
+fn type_of_leading<M: JsdocLoc>(
+    leading: Option<&[flow_parser::ast::Comment<M>]>,
+) -> Option<Annotation<M, M>> {
+    let (loc, doc) = jsdoc::find_last_type_tag(leading?)?;
+    parse_found_type_tag(loc, doc)
 }
 
 fn type_of_comments<M: JsdocLoc, T: Dupe>(
@@ -150,15 +137,23 @@ fn type_of_comments<M: JsdocLoc, T: Dupe>(
 fn type_of_leading_chain<M: JsdocLoc>(
     chain: &[Option<&[flow_parser::ast::Comment<M>]>],
 ) -> Option<Annotation<M, M>> {
-    let selected = chain.iter().copied().find(|&c| leading_has_type_tag(c))?;
-    type_of_leading(selected)
+    let (loc, doc) = chain
+        .iter()
+        .copied()
+        .flatten()
+        .find_map(jsdoc::find_last_type_tag)?;
+    parse_found_type_tag(loc, doc)
 }
 
 fn type_of_comment_chain<M: JsdocLoc, T: Dupe>(
     chain: &[Option<&Syntax<M, T>>],
 ) -> Option<Annotation<M, M>> {
-    let selected = chain.iter().copied().find(|&c| has_type_tag(c))?;
-    type_of_comments(selected)
+    let (loc, doc) = chain
+        .iter()
+        .copied()
+        .flatten()
+        .find_map(|s| jsdoc::find_last_type_tag(&s.leading))?;
+    parse_found_type_tag(loc, doc)
 }
 
 fn pattern_has_annotation<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
@@ -507,7 +502,7 @@ pub fn func_param_at<M: JsdocLoc>(
             true,
         );
     }
-    if let Some((_, tup, _)) = tuple_of_type(rest_ty) {
+    if let Some((_, _, tup, _)) = tuple_of_type(rest_ty) {
         let mut offset = index - ft.params.params.len();
         for elem in tup.elements.iter() {
             match elem {
@@ -619,7 +614,7 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 annotation: rest_ty.clone(),
             });
         }
-        if let Some((loc, tup, is_readonly)) = tuple_of_type(rest_ty) {
+        if let Some((outer_loc, tup_loc, tup, is_readonly)) = tuple_of_type(rest_ty) {
             let mut skip = consumed_from_rest;
             let mut tail: Vec<tuple::Element<M, M>> = Vec::new();
             for elem in tup.elements.iter() {
@@ -643,7 +638,7 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 tail.push(elem.clone());
             }
             let tuple_ty = Type::new(TypeInner::Tuple {
-                loc: loc.dupe(),
+                loc: tup_loc.dupe(),
                 inner: Arc::new(types::Tuple {
                     elements: Arc::from(tail),
                     inexact: tup.inexact,
@@ -652,7 +647,7 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
             });
             let annotation = if is_readonly {
                 Type::new(TypeInner::ReadOnly {
-                    loc: loc.dupe(),
+                    loc: outer_loc.dupe(),
                     inner: Arc::new(types::ReadOnly {
                         argument: tuple_ty,
                         comments: None,
@@ -662,7 +657,7 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 tuple_ty
             };
             return Some(Annotation {
-                loc: loc.dupe(),
+                loc: outer_loc.dupe(),
                 annotation,
             });
         }
@@ -736,11 +731,14 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
     })
 }
 
-fn tuple_of_type<M: Dupe>(ty: &Type<M, M>) -> Option<(&M, &types::Tuple<M, M>, bool)> {
+fn tuple_of_type<M: Dupe>(ty: &Type<M, M>) -> Option<(&M, &M, &types::Tuple<M, M>, bool)> {
     match ty.deref() {
-        TypeInner::Tuple { loc, inner } => Some((loc, inner.as_ref(), false)),
+        TypeInner::Tuple { loc, inner } => Some((loc, loc, inner.as_ref(), false)),
         TypeInner::ReadOnly { loc, inner } => match inner.argument.deref() {
-            TypeInner::Tuple { inner: tup, .. } => Some((loc, tup.as_ref(), true)),
+            TypeInner::Tuple {
+                loc: tup_loc,
+                inner: tup,
+            } => Some((loc, tup_loc, tup.as_ref(), true)),
             _ => None,
         },
         _ => None,

@@ -557,6 +557,42 @@ mod parser {
         TemplateText,
     }
 
+    fn skip_crlf_or_eol(lexer: &mut Lexer, first: char, mut out: Option<&mut String>) {
+        lexer.next();
+        if let Some(buf) = out.as_deref_mut() {
+            buf.push(first);
+        }
+        if first == '\r' && lexer.peek() == Some('\n') {
+            lexer.next();
+            if let Some(buf) = out {
+                buf.push('\n');
+            }
+        }
+    }
+
+    fn skip_line_margin(
+        lexer: &mut Lexer,
+        mut out: Option<&mut String>,
+        strip_star: impl FnOnce(&Lexer) -> bool,
+    ) {
+        while let Some(ws) = lexer.peek() {
+            if is_whitespace(ws) {
+                lexer.next();
+                if let Some(buf) = out.as_deref_mut() {
+                    buf.push(ws);
+                }
+            } else {
+                break;
+            }
+        }
+        if lexer.peek() == Some('*') && strip_star(lexer) {
+            lexer.next();
+            if let Some(buf) = out {
+                buf.push(' ');
+            }
+        }
+    }
+
     /// Reads the body of a `{ ... }` JSDoc type expression with lexer positioned right after `{`.
     /// Replaces a single leading JSDoc `*` margin on continuation lines with a space so that
     /// tokens inside the returned string preserve their exact line and column positions.
@@ -567,28 +603,11 @@ mod parser {
         while let Some(c) = lexer.peek() {
             let in_template = matches!(stack.last(), Some(BracedMode::TemplateText));
             if is_line_terminator(c) {
-                lexer.next();
-                out.push(c);
-                if c == '\r' && lexer.peek() == Some('\n') {
-                    lexer.next();
-                    out.push('\n');
-                }
+                skip_crlf_or_eol(lexer, c, Some(&mut out));
                 if !in_template {
-                    while let Some(ws) = lexer.peek() {
-                        if is_whitespace(ws) {
-                            lexer.next();
-                            out.push(ws);
-                        } else {
-                            break;
-                        }
-                    }
-                    if lexer.peek() == Some('*')
-                        && (lexer.has_star_margin
-                            || !star_looks_like_wildcard(lexer.rest_after_peek()))
-                    {
-                        lexer.next();
-                        out.push(' ');
-                    }
+                    skip_line_margin(lexer, Some(&mut out), |lexer| {
+                        lexer.has_star_margin || !star_looks_like_wildcard(lexer.rest_after_peek())
+                    });
                 }
                 continue;
             }
@@ -949,20 +968,8 @@ mod parser {
                     lexer.next();
                 }
                 Some(c) if is_line_terminator(c) => {
-                    lexer.next();
-                    if c == '\r' && lexer.peek() == Some('\n') {
-                        lexer.next();
-                    }
-                    while let Some(ws) = lexer.peek() {
-                        if is_whitespace(ws) {
-                            lexer.next();
-                        } else {
-                            break;
-                        }
-                    }
-                    if lexer.peek() == Some('*') {
-                        lexer.next();
-                    }
+                    skip_crlf_or_eol(lexer, c, None);
+                    skip_line_margin(lexer, None, |_| true);
                     at_line_start = true;
                 }
                 Some('{') => {
@@ -979,22 +986,16 @@ mod parser {
                     description(&mut desc_buf, lexer);
                     return tag(jsdoc, lexer);
                 }
-                Some('@') if at_line_start => {
+                next => {
                     jsdoc.type_tag = Some(TypeTag {
                         raw: String::new(),
                         line_offset: lexer.line,
                         column: lexer.column,
                     });
-                    return tag(jsdoc, lexer);
-                }
-                _ => {
-                    jsdoc.type_tag = Some(TypeTag {
-                        raw: String::new(),
-                        line_offset: lexer.line,
-                        column: lexer.column,
-                    });
-                    let mut desc_buf = String::new();
-                    description(&mut desc_buf, lexer);
+                    if !(at_line_start && next == Some('@')) {
+                        let mut desc_buf = String::new();
+                        description(&mut desc_buf, lexer);
+                    }
                     return tag(jsdoc, lexer);
                 }
             }
@@ -1103,21 +1104,14 @@ pub fn of_comments<M: Dupe, T: Dupe>(comments: Option<&ast::Syntax<M, T>>) -> Op
     of_comment_list(&syntax.leading)
 }
 
-/// Parse the last JSDoc `@type` tag found in a comment list.
-pub fn type_of_comment_list(comments: &[ast::Comment<Loc>]) -> Option<ParsedType> {
-    let (loc, doc) = comments.iter().rev().find_map(|c| {
+/// Find and parse the last JSDoc block comment carrying a `@type` tag.
+pub fn find_last_type_tag<M: Dupe>(comments: &[ast::Comment<M>]) -> Option<(&M, Jsdoc)> {
+    comments.iter().rev().find_map(|c| {
         if c.kind != ast::CommentKind::Block {
             return None;
         }
         let doc = parse(&c.text)?;
         doc.type_tag()?;
         Some((&c.loc, doc))
-    })?;
-    doc.parse_type(loc)
-}
-
-/// Parse the last JSDoc `@type` tag found in a node's leading comments.
-pub fn type_of_comments<T: Dupe>(comments: Option<&ast::Syntax<Loc, T>>) -> Option<ParsedType> {
-    let syntax = comments?;
-    type_of_comment_list(&syntax.leading)
+    })
 }

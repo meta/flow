@@ -5028,6 +5028,12 @@ pub(super) fn parse_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, R
     wrap(env, type_inner)
 }
 
+/// Eats the trailing Closure optional `=` marker, including `!=` (`TNotEqual`)
+/// formed when a postfix non-null `!` immediately precedes `=`.
+fn eat_jsdoc_optional_eq(env: &mut ParserEnv) -> Result<bool, Rollback> {
+    Ok(eat::maybe(env, TokenKind::TAssign)? || eat::maybe(env, TokenKind::TNotEqual)?)
+}
+
 fn jsdoc_function_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
     let start_loc = peek::loc(env).dupe();
     let leading = peek::comments(env);
@@ -5167,8 +5173,7 @@ fn jsdoc_function_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rol
                             let name = main_parser::parse_identifier(env, None)?;
                             expect::token(env, TokenKind::TColon)?;
                             let annot = type_inner(env)?;
-                            let optional = eat::maybe(env, TokenKind::TAssign)?
-                                || eat::maybe(env, TokenKind::TNotEqual)?;
+                            let optional = eat_jsdoc_optional_eq(env)?;
                             Ok((name, annot, optional))
                         })?;
                         params.push(types::function::Param {
@@ -5182,8 +5187,7 @@ fn jsdoc_function_type(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rol
                     } else {
                         let (param_loc, (annot, optional)) = with_loc(None, env, |env| {
                             let annot = type_inner(env)?;
-                            let optional = eat::maybe(env, TokenKind::TAssign)?
-                                || eat::maybe(env, TokenKind::TNotEqual)?;
+                            let optional = eat_jsdoc_optional_eq(env)?;
                             Ok((annot, optional))
                         })?;
                         let name = Identifier::new(IdentifierInner {
@@ -5272,9 +5276,8 @@ pub(super) fn parse_jsdoc_type(env: &mut ParserEnv) -> Result<types::Type<Loc, L
     wrap(env, |env| {
         let start_loc = peek::loc(env).dupe();
         let mut t = type_inner(env)?;
-        if matches!(peek::token(env), TokenKind::TAssign | TokenKind::TNotEqual) {
-            let eq_loc = peek::loc(env).dupe();
-            eat::token(env)?;
+        let eq_loc = peek::loc(env).dupe();
+        if eat_jsdoc_optional_eq(env)? {
             let loc = Loc::between(&start_loc, &eq_loc);
             let undef = types::Type::new(TypeInner::Undefined {
                 loc: eq_loc,
