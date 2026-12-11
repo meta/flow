@@ -2114,6 +2114,12 @@ fn empty_refinements() -> RefinementMaps {
 
 use flow_parser::ast::Program;
 
+struct PendingJsdocFunc {
+    this_loc: Option<ALoc>,
+    type_guard: Option<(ALoc, FlowSmolStr, bool)>,
+    has_return: bool,
+}
+
 struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     has_imports: bool,
     cx: &'a mut Cx,
@@ -2136,10 +2142,8 @@ struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
     export_comments: Option<ast::Syntax<ALoc, ()>>,
     stmt_comments: Option<ast::Syntax<ALoc, ()>>,
     pending_var_decl_jsdoc_has_annot: bool,
-    pending_jsdoc_this_loc: Option<ALoc>,
-    pending_jsdoc_type_guard: Option<(ALoc, FlowSmolStr, bool)>,
+    pending_jsdoc_func: Option<PendingJsdocFunc>,
     active_jsdoc_type_guard: Option<(ALoc, ALoc, FlowSmolStr, bool)>,
-    pending_jsdoc_has_return: bool,
     match_arg_loc: Option<(ALoc, ALoc)>,
     _phantom: std::marker::PhantomData<Fl>,
 }
@@ -2249,10 +2253,8 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             export_comments: None,
             stmt_comments: None,
             pending_var_decl_jsdoc_has_annot: false,
-            pending_jsdoc_this_loc: None,
-            pending_jsdoc_type_guard: None,
+            pending_jsdoc_func: None,
             active_jsdoc_type_guard: None,
-            pending_jsdoc_has_return: false,
             match_arg_loc: None,
             _phantom: std::marker::PhantomData,
         }
@@ -2321,6 +2323,96 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             ast::types::function::ReturnAnnotation::Available(_) => (None, true),
             ast::types::function::ReturnAnnotation::Missing(_) => (None, false),
         }
+    }
+
+    fn with_jsdoc_func(
+        &mut self,
+        func: &ast::function::Function<ALoc, ALoc>,
+        jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+        allow_fn_sig: bool,
+        allow_this: bool,
+        on_tparams: impl FnOnce(
+            &mut Self,
+            bool,
+            &ast::types::Function<ALoc, ALoc>,
+        ) -> Result<(), AbruptCompletion>,
+        on_default: impl FnOnce(&mut Self, bool) -> Result<(), AbruptCompletion>,
+    ) -> Result<(), AbruptCompletion> {
+        let jsdoc_fn = if allow_fn_sig {
+            jsdoc_annot
+                .and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot)
+                .and_then(|jf| jf.as_function())
+        } else {
+            None
+        };
+        let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
+            if func.tparams.is_none() {
+                ft.tparams.as_ref()
+            } else {
+                None
+            }
+        });
+        let this_loc = if allow_this && func.params.this_.is_none() {
+            jsdoc_fn.and_then(|ft| ft.params.this.as_ref().map(|tp| tp.loc.dupe()))
+        } else {
+            None
+        };
+        let has_this_param = func.params.this_.is_some() || this_loc.is_some();
+        let (type_guard, has_return) = if allow_fn_sig && let Some(a) = jsdoc_annot {
+            Self::jsdoc_type_guard_info(a, func)
+        } else {
+            (None, false)
+        };
+        let pending = (this_loc.is_some() || type_guard.is_some() || has_return).then_some(
+            PendingJsdocFunc {
+                this_loc,
+                type_guard,
+                has_return,
+            },
+        );
+        let prev = std::mem::replace(&mut self.pending_jsdoc_func, pending);
+        let res = if jsdoc_tparams.is_some()
+            && let Some(ft) = jsdoc_fn
+        {
+            on_tparams(self, has_this_param, ft)
+        } else {
+            if let Some(annot) = jsdoc_annot {
+                self.visit_jsdoc_type_annot(annot)?;
+            }
+            on_default(self, has_this_param)
+        };
+        self.pending_jsdoc_func = prev;
+        res
+    }
+
+    fn with_jsdoc_method(
+        &mut self,
+        func: &ast::function::Function<ALoc, ALoc>,
+        jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+        allow_fn_sig: bool,
+        allow_this: bool,
+        visit: impl Fn(&mut Self, bool) -> Result<(), AbruptCompletion>,
+    ) -> Result<(), AbruptCompletion> {
+        self.with_jsdoc_func(
+            func,
+            jsdoc_annot,
+            allow_fn_sig,
+            allow_this,
+            |this, has_this_param, ft| {
+                scope_builder::scoped_type_params(
+                    this,
+                    true,
+                    ft.tparams.as_ref(),
+                    true,
+                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
+                    &|this_inner| {
+                        this_inner.visit_jsdoc_func_type_body(ft)?;
+                        visit(this_inner, has_this_param)
+                    },
+                )
+            },
+            |this, has_this_param| visit(this, has_this_param),
+        )
     }
 
     fn valid_declaration_check(&mut self, name: &FlowSmolStr, loc: &ALoc) {
@@ -6958,9 +7050,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                     let saved_in_constructor =
                         std::mem::replace(&mut r.env_state.in_constructor, field_inits.is_some());
                     let saved_field_initializer = std::mem::take(&mut r.env_state.field_initializer);
-                    let jsdoc_this_loc = r.pending_jsdoc_this_loc.take();
-                    let jsdoc_has_return = std::mem::take(&mut r.pending_jsdoc_has_return);
-                    let jsdoc_tg = r.pending_jsdoc_type_guard.take();
+                    let (jsdoc_this_loc, jsdoc_tg, jsdoc_has_return) =
+                        match r.pending_jsdoc_func.take() {
+                            Some(p) => (p.this_loc, p.type_guard, p.has_return),
+                            None => (None, None, false),
+                        };
                     let jsdoc_has_available_return = jsdoc_has_return && jsdoc_tg.is_none();
                     let saved_yields_read_generator_next = std::mem::replace(
                         &mut r.env_state.yields_read_generator_next,
@@ -11840,114 +11934,85 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                 flow_parser_utils::jsdoc_type::function_decl(func, outer)
             })
             .flatten();
-        let jsdoc_fn = jsdoc_annot.as_ref().and_then(|a| {
-            if let TypeInner::Function { inner, .. } = a.annotation.deref() {
-                Some(inner.as_ref())
-            } else {
-                None
-            }
-        });
-        let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
-            if func.tparams.is_none() {
-                ft.tparams.as_ref()
-            } else {
-                None
-            }
-        });
-        let jsdoc_this_loc = jsdoc_fn.and_then(|ft| {
-            if func.params.this_.is_none() {
-                ft.params.this.as_ref().map(|tp| tp.loc.dupe())
-            } else {
-                None
-            }
-        });
-        let has_this_param = func.params.this_.is_some() || jsdoc_this_loc.is_some();
-        let (jsdoc_tg, jsdoc_has_return) = jsdoc_annot
-            .as_ref()
-            .map(|a| Self::jsdoc_type_guard_info(a, func))
-            .unwrap_or((None, false));
-        let prev_this = std::mem::replace(&mut self.pending_jsdoc_this_loc, jsdoc_this_loc);
-        let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
-        let prev_has_ret = std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
-        let res = if jsdoc_tparams.is_some()
-            && let Some(ft) = jsdoc_fn
-        {
-            self.this_binding_function_id_opt(loc.dupe(), has_this_param, func.id.as_ref())?;
-            let generator_return_loc = match (func.generator, &func.return_) {
-                (false, _) => None,
-                (
+        self.with_jsdoc_func(
+            func,
+            jsdoc_annot.as_ref(),
+            true,
+            true,
+            |this, has_this_param, ft| {
+                this.this_binding_function_id_opt(loc.dupe(), has_this_param, func.id.as_ref())?;
+                let generator_return_loc = match (func.generator, &func.return_) {
+                    (false, _) => None,
+                    (
+                        true,
+                        ast::function::ReturnAnnot::Available(ast::types::Annotation {
+                            loc, ..
+                        })
+                        | ast::function::ReturnAnnot::Missing(loc)
+                        | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
+                            loc,
+                            ..
+                        }),
+                    ) => Some(loc),
+                };
+                scope_builder::scoped_type_params(
+                    this,
                     true,
-                    ast::function::ReturnAnnot::Available(ast::types::Annotation { loc, .. })
-                    | ast::function::ReturnAnnot::Missing(loc)
-                    | ast::function::ReturnAnnot::TypeGuard(ast::types::TypeGuardAnnotation {
-                        loc,
-                        ..
-                    }),
-                ) => Some(loc),
-            };
-            scope_builder::scoped_type_params(
-                self,
-                true,
-                jsdoc_tparams,
-                true,
-                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
-                &|this| {
-                    this.visit_jsdoc_func_type_body(ft)?;
-                    this.lambda(
-                        false,
-                        loc,
-                        generator_return_loc,
-                        &func.params,
-                        &func.return_,
-                        func.predicate.as_ref(),
-                        &func.body,
-                    )
-                },
-            )
-        } else {
-            if let Some(ref annot) = jsdoc_annot {
-                self.visit_jsdoc_type_annot(annot)?;
-            }
-            scope_builder::function_declaration(
-                self,
-                self.enable_enums,
-                true,
-                loc,
-                func,
-                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
-                |this, fun_loc, has_this_annot, id| {
-                    this.this_binding_function_id_opt(
-                        fun_loc.dupe(),
-                        has_this_annot || has_this_param,
-                        id,
-                    )
-                },
-                |this,
-                 _enable_enums,
-                 _with_types,
-                 is_arrow,
-                 fun_loc,
-                 generator_return_loc,
-                 params,
-                 return_,
-                 predicate,
-                 body| {
-                    this.lambda(
-                        is_arrow,
-                        fun_loc,
-                        generator_return_loc,
-                        params,
-                        return_,
-                        predicate,
-                        body,
-                    )
-                },
-            )
-        };
-        self.pending_jsdoc_this_loc = prev_this;
-        self.pending_jsdoc_type_guard = prev_tg;
-        self.pending_jsdoc_has_return = prev_has_ret;
-        res
+                    ft.tparams.as_ref(),
+                    true,
+                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
+                    &|this_inner| {
+                        this_inner.visit_jsdoc_func_type_body(ft)?;
+                        this_inner.lambda(
+                            false,
+                            loc,
+                            generator_return_loc,
+                            &func.params,
+                            &func.return_,
+                            func.predicate.as_ref(),
+                            &func.body,
+                        )
+                    },
+                )
+            },
+            |this, has_this_param| {
+                scope_builder::function_declaration(
+                    this,
+                    this.enable_enums,
+                    true,
+                    loc,
+                    func,
+                    &|this_inner, f| this_inner.hoist_annotations(|this_inner2| f(this_inner2)),
+                    |this_inner, fun_loc, has_this_annot, id| {
+                        this_inner.this_binding_function_id_opt(
+                            fun_loc.dupe(),
+                            has_this_annot || has_this_param,
+                            id,
+                        )
+                    },
+                    |this_inner,
+                     _enable_enums,
+                     _with_types,
+                     is_arrow,
+                     fun_loc,
+                     generator_return_loc,
+                     params,
+                     return_,
+                     predicate,
+                     body| {
+                        this_inner.lambda(
+                            is_arrow,
+                            fun_loc,
+                            generator_return_loc,
+                            params,
+                            return_,
+                            predicate,
+                            body,
+                        )
+                    },
+                )
+            },
+        )
     }
 
     fn function_(
@@ -12572,71 +12637,22 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             .jsdoc_enabled
             .then(|| flow_parser_utils::jsdoc_type::class_method(meth))
             .flatten();
-        let is_plain_method = *kind == ast::class::MethodKind::Method;
-        let jsdoc_fn = if is_plain_method
-            && let Some(ref a) = jsdoc_annot
-            && let TypeInner::Function { inner, .. } = a.annotation.deref()
-        {
-            Some(inner.as_ref())
-        } else {
-            None
-        };
-        let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
-            if f.tparams.is_none() {
-                ft.tparams.as_ref()
-            } else {
-                None
-            }
-        });
-        let jsdoc_this_loc = if f.params.this_.is_none() {
-            jsdoc_fn.and_then(|ft| ft.params.this.as_ref().map(|tp| tp.loc.dupe()))
-        } else {
-            None
-        };
-        let (jsdoc_tg, jsdoc_has_return) = if is_plain_method && let Some(ref a) = jsdoc_annot {
-            Self::jsdoc_type_guard_info(a, f)
-        } else {
-            (None, false)
-        };
         self.object_key(key)?;
         // When there is no `this` annotation, we treat the method like an arrow function:
         // it will now inherit `this` from parent scope.
-        let has_this_param = f.params.this_.is_some() || jsdoc_this_loc.is_some();
-        let prev_this = std::mem::replace(&mut self.pending_jsdoc_this_loc, jsdoc_this_loc);
-        let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
-        let prev_has_ret = std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
-        let res = if jsdoc_tparams.is_some()
-            && let Some(ft) = jsdoc_fn
-        {
-            scope_builder::scoped_type_params(
-                self,
-                true,
-                jsdoc_tparams,
-                true,
-                &|this, f| this.hoist_annotations(|this_inner| f(this_inner)),
-                &|this| {
-                    this.visit_jsdoc_func_type_body(ft)?;
-                    if has_this_param {
-                        this.this_binding_method(f_loc, f)
-                    } else {
-                        this.non_this_binding_function(f_loc, f)
-                    }
-                },
-            )
-        } else {
-            if let Some(ref annot) = jsdoc_annot {
-                self.visit_jsdoc_type_annot(annot)?;
-            }
-            if has_this_param {
-                self.this_binding_method(f_loc, f)
-            } else {
-                self.non_this_binding_function(f_loc, f)
-            }
-        };
-        self.pending_jsdoc_this_loc = prev_this;
-        self.pending_jsdoc_type_guard = prev_tg;
-        self.pending_jsdoc_has_return = prev_has_ret;
-        res?;
+        self.with_jsdoc_method(
+            f,
+            jsdoc_annot.as_ref(),
+            *kind == ast::class::MethodKind::Method,
+            true,
+            |this, has_this_param| {
+                if has_this_param {
+                    this.this_binding_method(f_loc, f)
+                } else {
+                    this.non_this_binding_function(f_loc, f)
+                }
+            },
+        )?;
         for d in decorators.iter() {
             self.class_decorator(d)?;
         }
@@ -12886,28 +12902,6 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             } => {
                 self.object_key(key)?;
                 let (loc, func) = value;
-                let jsdoc_fn = if matches!(prop, NormalProperty::Method { .. })
-                    && let Some(ref a) = jsdoc_annot
-                    && let TypeInner::Function { inner, .. } = a.annotation.deref()
-                {
-                    Some(inner.as_ref())
-                } else {
-                    None
-                };
-                let jsdoc_tparams = jsdoc_fn.and_then(|ft| {
-                    if func.tparams.is_none() {
-                        ft.tparams.as_ref()
-                    } else {
-                        None
-                    }
-                });
-                let (jsdoc_tg, jsdoc_has_return) = if matches!(prop, NormalProperty::Method { .. })
-                    && let Some(ref a) = jsdoc_annot
-                {
-                    Self::jsdoc_type_guard_info(a, func)
-                } else {
-                    (None, false)
-                };
                 let mut illegal_this_super_binding =
                     flow_analysis::bindings::Bindings::singleton(flow_analysis::bindings::Entry {
                         loc: loc.dupe(),
@@ -12919,43 +12913,22 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
                     key: VarKey::Name(FlowSmolStr::new_inline("super")),
                     kind: flow_analysis::bindings::Kind::Const,
                 });
-                let prev_tg = std::mem::replace(&mut self.pending_jsdoc_type_guard, jsdoc_tg);
-                let prev_has_ret =
-                    std::mem::replace(&mut self.pending_jsdoc_has_return, jsdoc_has_return);
                 // Do not bind this to a function-level this as usual. We use arrow function visitor
                 // so that we purposely skip this binding, and instead we bind this under a special
                 // IllegalThisEnv.
-                let res = self.with_scoped_bindings(
+                self.with_scoped_bindings(
                     ThisSuperBindingEnv::IllegalThisEnv,
                     &illegal_this_super_binding,
                     |this| {
-                        if jsdoc_tparams.is_some()
-                            && let Some(ft) = jsdoc_fn
-                        {
-                            scope_builder::scoped_type_params(
-                                this,
-                                true,
-                                jsdoc_tparams,
-                                true,
-                                &|this_inner, f| {
-                                    this_inner.hoist_annotations(|this_inner2| f(this_inner2))
-                                },
-                                &|this_inner| {
-                                    this_inner.visit_jsdoc_func_type_body(ft)?;
-                                    this_inner.non_this_binding_function(loc, func)
-                                },
-                            )
-                        } else {
-                            if let Some(ref annot) = jsdoc_annot {
-                                this.visit_jsdoc_type_annot(annot)?;
-                            }
-                            this.non_this_binding_function(loc, func)
-                        }
+                        this.with_jsdoc_method(
+                            func,
+                            jsdoc_annot.as_ref(),
+                            matches!(prop, NormalProperty::Method { .. }),
+                            false,
+                            |this_inner, _| this_inner.non_this_binding_function(loc, func),
+                        )
                     },
-                );
-                self.pending_jsdoc_type_guard = prev_tg;
-                self.pending_jsdoc_has_return = prev_has_ret;
-                res
+                )
             }
         }
     }
