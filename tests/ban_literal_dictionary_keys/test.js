@@ -61,7 +61,9 @@ type FromLocalOpaque = {[key: LocalOpaque]: number}; // error
 // --- Template literals, string mappings, intersections containing literals (all error) ---
 type TplNoHole = {[key: `foo`]: number}; // error
 type TplLitHole = {[key: `foo_${'a' | 'b'}`]: number}; // error
+type TplAliasHole = {[key: `foo_${AliasUnion}`]: number}; // error
 type UpperLit = {[key: Uppercase<'a'>]: number}; // error
+type UpperAlias = {[key: Uppercase<AliasLit>]: number}; // error
 type InterLitAndSuper = {[key: 'a' & string]: number}; // error
 type InterLitUnions = {[key: ('a' | 'b') & ('b' | 'c')]: number}; // error
 type K = 'a';
@@ -163,14 +165,121 @@ declare class OkComputedDeclClass {
   ['a']: number; // ok
 }
 
-// --- Contextual typing / hints must not be dropped ---
+// --- Contextual typing / hints on surrounding containers are preserved, while ignored indexers do not contextually type ---
 declare var arr: Array<{data: ?{[key: 'a']: string}}>; // error on key
 function ctxReturn(): Array<{[key: 'a']: string}> { // error on key
   return arr.map(item => item.data ?? {}); // ok, no missing-local-annot
 }
 
-const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key
-  a: x => {
-    x as number; // ok, x is contextually typed as number
+const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+  a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
+    x as number;
   },
 };
+
+// --- Ignored dictionary indexers behave as omitted (matching TS) ---
+{
+  declare const strLit: StrLit;
+  strLit['a']; // error: prop-missing (ignored indexer)
+  strLit as {}; // ok: exact empty object
+  ({a: 1}) as StrLit; // error: extra property on exact `{}`
+  const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
+  const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
+  void badKey;
+  void badVal;
+
+  declare const inexact: InexactObj;
+  inexact['a']; // error: prop-missing (ignored indexer)
+  ({a: 1}) as InexactObj; // ok: inexactness preserved (`{...}`)
+
+  type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
+  declare const withProp: WithProp;
+  withProp.foo as boolean; // ok
+  withProp['a']; // error: prop-missing
+
+  type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
+  declare const multiObj: MultiObj;
+  multiObj['a'] as string; // ok: [key: 'a'] ignored, falls through to [key: string]
+  multiObj['a'] as number; // error: string ~> number
+
+  type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
+  declare const spreadObj: SpreadWithBad;
+  spreadObj.foo as boolean; // ok
+  spreadObj['a']; // error: prop-missing
+
+  type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
+  declare const genBad: GenericWithBad<boolean>;
+  genBad.x as boolean; // ok: type parameter substitution preserved
+  genBad['a']; // error: prop-missing
+
+  declare const badIface: BadIface;
+  badIface['a']; // error: prop-missing
+
+  interface MultiIface {
+    [key: 'a']: number; // error on 'a'
+    [key: string]: string;
+  }
+  declare const multiIface: MultiIface;
+  multiIface['a'] as string; // ok: [key: 'a'] ignored, falls through to [key: string]
+  multiIface['a'] as number; // error: string ~> number
+
+  declare const badDeclClass: BadDeclClass;
+  badDeclClass['a']; // error: prop-missing
+}
+
+// --- Edge cases: `this`-referencing keys, complex templates/mappings, intersections, `empty` ---
+{
+  // `this`-referencing keys in declare class must not panic
+  declare class SelfKeyofDecl {
+    k: string;
+    [key: keyof this]: number; // error: keyof this is 'k'
+  }
+  declare class SelfIndexedDecl {
+    k: string;
+    [key: this['k']]: number; // ok: this['k'] is string
+  }
+
+  // Complex template literals & string mappings with literal aliases (all error & ignored)
+  type InnerTpl = `bar_${AliasLit}`;
+  type NumKeyObj = {1: number};
+  type EmptyStr = '';
+  type UpperTplAlias = {[key: Uppercase<`foo_${AliasLit}`>]: number}; // error
+  type TplUpperAlias = {[key: `foo_${Uppercase<AliasLit>}`]: number}; // error
+  type NestedTplAlias = {[key: `foo_${InnerTpl}`]: number}; // error
+  type TplInterAlias = {[key: `foo_${'a' & string}`]: number}; // error
+  type UpperNumKey = {[key: Uppercase<keyof NumKeyObj>]: number}; // error
+  type TplNumKey = {[key: `foo_${keyof NumKeyObj}`]: number}; // error
+  type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
+  type CapEmptyTpl = {[key: Capitalize<`${EmptyStr}abc`>]: number}; // error
+  declare const tplLitOrNum: TplLitOrNum;
+  tplLitOrNum['foo_a']; // error: prop-missing
+
+  // Subsumed or pattern template literals remain allowed
+  type OkTplSubsumed = {[key: `foo_${'a' | string}`]: number}; // ok
+  type OkTplMixedPattern = {[key: `foo_${'a'}_${string}`]: number}; // ok
+  declare const okTplSub: OkTplSubsumed;
+  okTplSub['foo_a'] as number; // ok
+
+  // Intersections that eliminate literals or reduce to non-literal primitives stay valid
+  type OkInterNum = {[key: ('a' | number) & number]: number}; // ok
+  type OkInterStr = {[key: (1 | string) & string]: number}; // ok
+  type OkInterDisjointStr = {[key: 'a' & 'b']: number}; // ok
+  type OkInterDisjointPrim = {[key: 'a' & number]: number}; // ok
+  type OkInterUnknown = {[key: 'a' | (string & unknown)]: number}; // ok
+  type OkInterSelf = {[key: 'a' | (string & string)]: number}; // ok
+  declare const okInterNum: OkInterNum;
+  okInterNum[0] as number; // ok (indexer NOT dropped)
+  declare const okInterStr: OkInterStr;
+  okInterStr['x'] as number; // ok (indexer NOT dropped)
+  declare const okInterUnknown: OkInterUnknown;
+  okInterUnknown['a'] as number; // ok (indexer NOT dropped)
+
+  // `empty` / `keyof {}` alongside literal still reports error (and direct `empty` is ignored)
+  type EmptyAlias = empty;
+  type BadEmptyTplOrLit = {[key: `foo_${keyof {}}` | 'a']: number}; // error
+  type BadEmptyInterOrLit = {[key: 'a' | (empty & 'b')]: number}; // error
+  type BadEmptyUpperOrLit = {[key: 'a' | Uppercase<EmptyAlias>]: number}; // error
+  type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
+  declare const badDirectEmpty: BadDirectEmptyOrLit;
+  badDirectEmpty['a']; // error: prop-missing
+}

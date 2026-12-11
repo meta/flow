@@ -18972,7 +18972,9 @@ pub fn mk_class_sig<'a>(
                                     &tparams_map_with_this,
                                     indexer,
                                 )?;
-                                class_sig::add_indexer(static_, dict, &mut class_sig);
+                                if let Some(dict) = dict {
+                                    class_sig::add_indexer(static_, dict, &mut class_sig);
+                                }
                                 rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
                                     Ok(BodyElement::IndexSignature(indexer_ast))
                                 }));

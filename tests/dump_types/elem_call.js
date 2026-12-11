@@ -12,6 +12,6 @@ dict2?.[key]?.();
 declare const dict3: { [key: string]: <T>(T) => T, ... };
 dict3[key]("");
 
-declare const dict4: { [key: 'a' ]: () => {...} } | void;
+declare const dict4: { [key: number]: () => {...} } | void;
 declare const b: 'b';
 dict4[b]();
