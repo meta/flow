@@ -16,6 +16,7 @@
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::Deref;
@@ -63,6 +64,7 @@ use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::ModuleType;
+use flow_typing_type::type_::NamespaceType;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::OptionalIndexedAccessIndex;
 use flow_typing_type::type_::PolyTData;
@@ -1256,6 +1258,36 @@ mod type_converter {
         result
     }
 
+    fn namespace_typeof<'cx>(env: &mut Env<'_, 'cx>, ns: &NamespaceType) -> Result<ALocTy, Error> {
+        let sym_def_loc = ns.namespace_symbol.def_loc_of_symbol().dupe();
+        let sym_name = FlowSmolStr::new(ns.namespace_symbol.name());
+        let symbol = symbol_from_loc(env, sym_def_loc, sym_name)?;
+        Ok(Arc::new(ty::Ty::TypeOf(Box::new((
+            ty::BuiltinOrSymbol::TSymbol(symbol),
+            None,
+        )))))
+    }
+
+    fn resolve_namespace_typeof<'cx>(
+        env: &mut Env<'_, 'cx>,
+        start_id: i32,
+    ) -> Result<Option<ALocTy>, Error> {
+        let mut cur_id = start_id;
+        let mut visited = HashSet::new();
+        while visited.insert(cur_id) {
+            let mut t = env.cx.resolve_tvar(cur_id);
+            while let TypeInner::AnnotT(_, inner, _) = t.deref() {
+                t = inner.dupe();
+            }
+            match t.deref() {
+                TypeInner::NamespaceT(ns) => return Ok(Some(namespace_typeof(env, ns)?)),
+                TypeInner::OpenT(tvar) => cur_id = tvar.id() as i32,
+                _ => break,
+            }
+        }
+        Ok(None)
+    }
+
     fn type_with_alias_reason<'cx, I: NormalizerInput>(
         env: &mut Env<'_, 'cx>,
         state: &mut State,
@@ -1269,15 +1301,7 @@ mod type_converter {
             TypeInner::EvalT { .. } if should_eval_skip_aliases(env) => {
                 type_ctor::<I>(env, state, id, type_with_alias_reason::<I>, t)
             }
-            TypeInner::NamespaceT(ns) if env.keep_only_namespace_name => {
-                let sym_def_loc = ns.namespace_symbol.def_loc_of_symbol().clone();
-                let sym_name = FlowSmolStr::new(ns.namespace_symbol.name());
-                let symbol = symbol_from_loc(env, sym_def_loc, sym_name)?;
-                Ok(Arc::new(ty::Ty::TypeOf(Box::new((
-                    ty::BuiltinOrSymbol::TSymbol(symbol),
-                    None,
-                )))))
-            }
+            TypeInner::NamespaceT(ns) if env.keep_only_namespace_name => namespace_typeof(env, ns),
             _ => {
                 let reason = flow_typing_type::type_util::reason_of_t(t);
                 match reason.desc(false) {
@@ -1319,6 +1343,12 @@ mod type_converter {
             return Ok(Arc::new(ty::Ty::Bot(BotKind::NoLowerWithUpper(
                 UpperBoundKind::NoUpper,
             ))));
+        }
+        if env.keep_only_namespace_name
+            && (is_rec_id(state, IdKey::TVarKey(root_id)) || env.seen_tvar_ids.contains(&root_id))
+            && let Some(ty) = resolve_namespace_typeof(env, root_id)?
+        {
+            return Ok(ty);
         }
         if is_rec_id(state, IdKey::TVarKey(root_id)) {
             return Ok(Arc::new(ty::Ty::Any(ty::AnyKind::Recursive)));
@@ -5821,7 +5851,9 @@ mod expand_members {
                         &union,
                     )
                 } else {
-                    expand_type_heritage_no_targs::<I>(
+                    let old = env.keep_only_namespace_name;
+                    env.keep_only_namespace_name = true;
+                    let result = expand_type_heritage_no_targs::<I>(
                         env,
                         state,
                         inherited,
@@ -5832,7 +5864,9 @@ mod expand_members {
                         reason,
                         strictness_kind,
                         &ns.values_type,
-                    )
+                    );
+                    env.keep_only_namespace_name = old;
+                    result
                 }
             }
             TypeInner::DefT(_, def_t)
