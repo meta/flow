@@ -1659,8 +1659,9 @@ where
                                 (None, custom_error_message, loc, all_frames, explanations)
                             }
 
-                            VirtualRootUseOp::ArraySpread(deref!(spread_loc)) => {
-                                let root_loc = loc_of_aloc(spread_loc);
+                            VirtualRootUseOp::ArraySpread(deref!(anchor_loc))
+                            | VirtualRootUseOp::GeneratorReturn(deref!(anchor_loc)) => {
+                                let root_loc = loc_of_aloc(anchor_loc);
                                 let final_loc = if root_loc.contains(&loc) {
                                     loc
                                 } else {

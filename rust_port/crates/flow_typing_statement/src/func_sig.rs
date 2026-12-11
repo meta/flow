@@ -602,6 +602,13 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                 Kind::AsyncGenerator { .. } => ("AsyncIterable", "AsyncGenerator"),
                 _ => unreachable!("Bad kind"),
             };
+            let return_use_op = if generator_targs.is_none() {
+                UseOp::op(type_::RootUseOp::GeneratorReturn(Box::new(
+                    ret_annot_loc.dupe(),
+                )))
+            } else {
+                type_::unknown_use()
+            };
             // The type arguments of an inferred return type are what the body yields and returns.
             if generator_targs.is_none() {
                 let t = flow_js::FlowJs::get_builtin_typeapp(
@@ -618,9 +625,13 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         .dupe(),
                     t,
                 )?;
-                flow_js::flow_t_non_speculating(
+                let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
+                flow_js::flow_non_speculating(
                     cx,
-                    (type_util::type_t_of_annotated_or_inferred(return_t), &t),
+                    (
+                        return_t,
+                        &type_::UseT::new(type_::UseTInner::UseT(return_use_op.dupe(), t)),
+                    ),
                 )?;
             }
             {
@@ -639,7 +650,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     t,
                 )?;
                 let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
-                add_or_flow(cx, returns.as_ref(), t, type_::unknown_use(), return_t)?;
+                add_or_flow(cx, returns.as_ref(), t, return_use_op, return_t)?;
             }
             (yield_t, next_t, return_targ, generator_targs)
         }

@@ -2078,6 +2078,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     PositiveTypeGuardConsistency(Box<PositiveTypeGuardConsistencyData<L>>),
     AssertionFunctionConsistency(Box<AssertionFunctionConsistencyData<L>>),
     ArraySpread(Box<L>),
+    GeneratorReturn(Box<L>),
     UnknownUse,
 }
 
@@ -13312,6 +13313,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::PositiveTypeGuardConsistency(..) => "PositiveTypeGuardConsistency",
         VirtualRootUseOp::AssertionFunctionConsistency(..) => "AssertionFunctionConsistency",
         VirtualRootUseOp::ArraySpread(..) => "ArraySpread",
+        VirtualRootUseOp::GeneratorReturn(..) => "GeneratorReturn",
         VirtualRootUseOp::UnknownUse => "UnknownUse",
     }
 }

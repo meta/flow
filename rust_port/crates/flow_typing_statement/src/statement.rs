@@ -21435,6 +21435,19 @@ pub fn mk_func_sig<'a>(
                 false
             }
         };
+    let ret_annot_loc = match return_ {
+        ast::function::ReturnAnnot::Available(annot) => annot.annotation.loc().dupe(),
+        ast::function::ReturnAnnot::TypeGuard(guard) => guard.guard.loc.dupe(),
+        ast::function::ReturnAnnot::Missing(loc) => match (jsdoc_getter_annot, jsdoc_fn_type) {
+            (Some(ja), _) => ja.annotation.loc().dupe(),
+            (None, Some(ft)) => match &ft.return_ {
+                ast::types::function::ReturnAnnotation::Available(ja) => ja.annotation.loc().dupe(),
+                ast::types::function::ReturnAnnotation::TypeGuard(tg) => tg.loc.dupe(),
+                ast::types::function::ReturnAnnotation::Missing(_) => loc.dupe(),
+            },
+            (None, None) => loc.dupe(),
+        },
+    };
     let func_stmt_sig = func::Func {
         reason: reason.dupe(),
         function_reference_kind: if constructor {
@@ -21448,7 +21461,7 @@ pub fn mk_func_sig<'a>(
         body: Some(body.clone()),
         return_t,
         returns,
-        ret_annot_loc: ret_loc.dupe(),
+        ret_annot_loc,
         statics: Some(statics_t),
         effect_: effect,
         literal,

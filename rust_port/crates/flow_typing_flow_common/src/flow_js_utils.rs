@@ -2361,6 +2361,7 @@ pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {
         RootUseOp::PositiveTypeGuardConsistency(data) => Some(&data.reason),
         RootUseOp::AssertionFunctionConsistency(data) => Some(&data.exit_reason),
         RootUseOp::ArraySpread(loc) => return Some(mk_reason(None, loc.as_ref().dupe())),
+        RootUseOp::GeneratorReturn(loc) => return Some(mk_reason(None, loc.as_ref().dupe())),
         RootUseOp::UnknownUse => None,
     };
     reason.duped()

@@ -1356,6 +1356,7 @@ where
                 loc: Box::new(f(loc)),
             },
             ArraySpread(deref!(loc)) => ArraySpread(Box::new(f(loc))),
+            GeneratorReturn(deref!(loc)) => GeneratorReturn(Box::new(f(loc))),
             SetProperty(
                 deref!(SetPropertyData {
                     lhs,

@@ -3047,7 +3047,16 @@ fn resolve_generator_next<'cx>(
             let return_t_reason = type_util::reason_of_t(&return_t);
             let return_t_loc = return_t_reason.loc().dupe();
             let t = flow_js::reposition_non_speculating(cx, return_t_loc, t)?;
-            flow_js::flow_t_non_speculating(cx, (&t, &return_t))?;
+            let return_use_op = type_::UseOp::op(type_::RootUseOp::GeneratorReturn(Box::new(
+                gen_info.return_annot.1.loc().dupe(),
+            )));
+            flow_js::flow_non_speculating(
+                cx,
+                (
+                    &t,
+                    &type_::UseT::new(type_::UseTInner::UseT(return_use_op, return_t)),
+                ),
+            )?;
             Ok(next)
         }
     }
