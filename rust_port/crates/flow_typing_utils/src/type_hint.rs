@@ -89,7 +89,6 @@ use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisStatus;
 use flow_typing_type::type_::TupleView;
 use flow_typing_type::type_::Type;
-use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeGuardInner;
 use flow_typing_type::type_::TypeInner;
@@ -1004,11 +1003,11 @@ fn instantiate_components<'cx>(
 ) -> Result<Type, SandboxError> {
     let component_resolved = get_t(cx, component.dupe());
     let (component, component_resolved) = match component_resolved.deref() {
-        TypeInner::TypeAppT(deref!(TypeAppTData { reason, .. })) => {
+        TypeInner::TypeAppT(_) | TypeInner::EvalT { .. } => {
             let concrete = FlowJs::singleton_concrete_type_for_inspection_with_env(
                 cx,
                 env,
-                reason,
+                type_util::reason_of_t(&component_resolved),
                 &component_resolved,
             )?;
             (concrete.dupe(), concrete)
@@ -1156,11 +1155,11 @@ fn instantiate_component<'cx>(
             }
             _ => Ok(component_resolved.dupe()),
         },
-        TypeInner::TypeAppT(deref!(TypeAppTData { reason, .. })) => {
+        TypeInner::TypeAppT(_) | TypeInner::EvalT { .. } => {
             let concrete = FlowJs::singleton_concrete_type_for_inspection_with_env(
                 cx,
                 env,
-                reason,
+                type_util::reason_of_t(&component_resolved),
                 &component_resolved,
             )?;
             instantiate_component(cx, env, opts, &concrete, instantiation_hint)

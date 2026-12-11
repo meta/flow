@@ -30,3 +30,11 @@ declare const IdU: Id<typeof Poly | typeof Mono>;
 type Compound<X> = typeof Poly & {Item: Compound<X>};
 declare const CC: Compound<number>;
 <CC value="a" onChange={v => v as string} />; // ok
+
+type Picked = {C: typeof Poly}['C'];
+declare const EvalOnly: Picked;
+<EvalOnly value="a" onChange={v => v as string} />; // ok
+declare const EvalU: Picked | typeof Mono;
+<EvalU value="a" onChange={v => v as string} />; // ok
+declare const EvalI: Picked & typeof Mono;
+<EvalI value="a" onChange={v => v as string} />; // ok
