@@ -25244,6 +25244,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 2. Interface(
@@ -25324,6 +25325,7 @@ Local defs:
                 },
             ),
         ),
+        namespace_types: {},
     },
 )
 4. NamespaceBinding(
