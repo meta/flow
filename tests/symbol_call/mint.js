@@ -71,13 +71,13 @@ const fromFunction = {[fromCall]: 1}; // ERROR: `symbol` is not a key
 // A conditional mints once per branch, the same way Flow already reads a
 // conditional of literals as one type per branch, so the binding holds one
 // symbol or the other. TypeScript widens the whole conditional to `symbol`
-// instead. Keying an object by a union of symbols then reads it as having every
-// one of them, which is how a union key has always been read, whatever it was
-// built from, and is more than the object holds at runtime.
+// instead. Keying an object by a union of symbols gives optional properties
+// for each member of the union, since only one of those keys is actually
+// present at runtime.
 declare const test: boolean;
 const branched = test ? Symbol() : Symbol();
 const fromBranch = {[branched]: 1};
-fromBranch[branched] as number; // OK
+fromBranch[branched] as number | void; // OK
 
 // A `match` expression is the other place a binding takes one value per branch,
 // and it mints the same way.
@@ -86,19 +86,19 @@ const matched = match (test) {
   _ => Symbol(),
 };
 const fromMatch = {[matched]: 1};
-fromMatch[matched] as number; // OK
+fromMatch[matched] as number | void; // OK
 
 // `??`, `||` and `&&` are the other way a binding takes one operand or the
 // other, and a call in one of their operands mints for the same reason.
 declare const maybeKey: typeof minted | null;
 const coalesced = maybeKey ?? Symbol();
 const fromCoalesce = {[coalesced]: 1};
-fromCoalesce[coalesced] as number; // OK
-fromCoalesce[minted] as number; // OK: the left operand is one of the two keys
+fromCoalesce[coalesced] as number | void; // OK
+fromCoalesce[minted] as number | void; // OK: the left operand is one of the two keys
 
 const ored = maybeKey || Symbol();
 const fromOr = {[ored]: 1};
-fromOr[ored] as number; // OK
+fromOr[ored] as number | void; // OK
 
 // `&&` mints the same way, though what it holds when the left operand decides
 // is that operand, which names no property. Only the left operand is reported

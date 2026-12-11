@@ -115,6 +115,7 @@ use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
 use flow_typing_flow_js::natural_inference;
 use flow_typing_flow_js::natural_inference::SyntacticFlags;
+use flow_typing_flow_js::slice_utils;
 use flow_typing_flow_js::template_literal_type;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js::type_inference_hooks_js;
@@ -270,20 +271,48 @@ pub mod object_expression_acc {
             name: Name,
             prop: type_::Property,
         },
+        OptionalNamed {
+            key_loc: ALoc,
+            names: BTreeSet<Name>,
+            value: Type,
+            polarity: Polarity,
+        },
         IgnoredInvalidNonLiteralKey,
         NonLiteralKey {
             key_loc: ALoc,
             key: Type,
             value: (ALoc, Type),
-            named_set_opt: Option<BTreeSet<Name>>,
         },
         SpreadEmpty(Reason),
+    }
+
+    fn add_potential_overwrite<'p>(
+        cx: &mut Context<'_>,
+        key_loc: ALoc,
+        props: impl IntoIterator<Item = &'p Property>,
+    ) {
+        let mut seen_locs = BTreeSet::new();
+        let overwritten_locs = props
+            .into_iter()
+            .flat_map(|prop| property::def_locs(prop).map_or_else(Vec::new, |nel| nel.to_vec()))
+            .filter(|loc| seen_locs.insert(loc.dupe()))
+            .collect();
+        flow_js_utils::add_output_non_speculating(
+            cx,
+            ErrorMessage::EObjectComputedPropertyPotentialOverwrite(Box::new(
+                EObjectComputedPropertyPotentialOverwriteData {
+                    key_loc,
+                    overwritten_locs,
+                },
+            )),
+        );
     }
 
     #[derive(Debug, Clone)]
     pub struct ObjectExpressionAcc {
         pub(super) obj_pmap: BTreeMap<Name, Property>,
         pub(super) computed_props: Option<DictType>,
+        pub(super) prev_computed_props: Option<DictType>,
         pub(super) tail: Vec<Element>,
         pub(super) proto: Option<Type>,
         pub(super) obj_key_autocomplete: bool,
@@ -294,6 +323,7 @@ pub mod object_expression_acc {
             Self {
                 obj_pmap: BTreeMap::new(),
                 computed_props: None,
+                prev_computed_props: None,
                 tail: vec![],
                 proto: None,
                 obj_key_autocomplete: false,
@@ -315,7 +345,7 @@ pub mod object_expression_acc {
                     slice_pmap: properties::PropertiesMap::from_btree_map(std::mem::take(
                         &mut self.obj_pmap,
                     )),
-                    computed_props: self.computed_props.clone(),
+                    computed_props: self.computed_props.take(),
                 })
             }
         }
@@ -333,6 +363,10 @@ pub mod object_expression_acc {
         }
 
         pub fn add_spread(mut self, t: Type) -> Self {
+            let prev_computed_props = self
+                .computed_props
+                .clone()
+                .or_else(|| self.prev_computed_props.take());
             let mut tail = match self.head_slice() {
                 None => self.tail,
                 Some(slice) => {
@@ -345,7 +379,8 @@ pub mod object_expression_acc {
             Self {
                 obj_pmap: BTreeMap::new(),
                 tail,
-                computed_props: self.computed_props,
+                computed_props: None,
+                prev_computed_props,
                 proto: self.proto,
                 obj_key_autocomplete: self.obj_key_autocomplete,
             }
@@ -360,51 +395,124 @@ pub mod object_expression_acc {
                 ComputedProp::Named { name, prop } => Ok(self.add_prop(|pmap| {
                     pmap.insert(name, prop);
                 })),
+                ComputedProp::OptionalNamed {
+                    key_loc,
+                    names,
+                    value,
+                    polarity,
+                } => {
+                    let accessors: Vec<&Property> = names
+                        .iter()
+                        .filter_map(|name| self.obj_pmap.get(name))
+                        .filter(|&p| {
+                            !matches!(
+                                p.deref(),
+                                PropertyInner::Field(_) | PropertyInner::Method { .. }
+                            )
+                        })
+                        .collect();
+                    if !accessors.is_empty() {
+                        add_potential_overwrite(cx, key_loc, accessors);
+                        return Ok(self);
+                    }
+                    let reason = mk_reason(None, key_loc.dupe());
+                    let mut obj_pmap = self.obj_pmap;
+                    for name in names {
+                        let prop = match obj_pmap.get(&name) {
+                            Some(p) => {
+                                let (t, optional) = slice_utils::type_optionality(p);
+                                slice_utils::mk_slice_prop(
+                                    property::first_loc(p).or_else(|| Some(key_loc.dupe())),
+                                    union_of_ts(reason.dupe(), vec![t, value.dupe()], None),
+                                    polarity,
+                                    property::is_method(p),
+                                    optional,
+                                )
+                            }
+                            None => {
+                                let dict_t = slice_utils::spread_dict_prop_for_name(
+                                    &reason,
+                                    &name,
+                                    self.computed_props.as_slice(),
+                                )
+                                .map(|p| slice_utils::type_optionality(&p).0);
+                                slice_utils::mk_slice_prop(
+                                    Some(key_loc.dupe()),
+                                    union_of_ts(
+                                        reason.dupe(),
+                                        dict_t.into_iter().chain([value.dupe()]).collect(),
+                                        None,
+                                    ),
+                                    polarity,
+                                    false,
+                                    true,
+                                )
+                            }
+                        };
+                        obj_pmap.insert(name, prop);
+                    }
+                    Ok(Self { obj_pmap, ..self })
+                }
                 ComputedProp::IgnoredInvalidNonLiteralKey => Ok(self),
                 ComputedProp::NonLiteralKey {
                     key_loc,
                     key,
                     value: (value_loc, value),
-                    named_set_opt,
                 } => {
-                    let overlapping_name_map: properties::PropertiesMap = match named_set_opt {
-                        None => self
-                            .obj_pmap
-                            .iter()
-                            .filter(|&(prop_name, _)| {
-                                // Compare each existing prop's key type against the
-                                // non-literal computed key. A symbol key contributes its
-                                // `unique symbol` type rather than a placeholder string.
-                                let prop_t = match prop_name {
-                                    Name::Symbol(_) => {
-                                        let r = mk_reason(None, key_loc.dupe());
-                                        flow_js_utils::type_of_key_name(prop_name.dupe(), &r)
-                                    }
-                                    Name::Str(prop_str) => {
-                                        let prop_str = prop_str.dupe();
-                                        Type::new(TypeInner::DefT(
-                                            mk_reason(None, key_loc.dupe()),
-                                            DefT::new(DefTInner::SingletonStrT {
-                                                from_annot: false,
-                                                value: prop_str,
-                                            }),
-                                        ))
-                                    }
-                                };
-                                speculation_flow::is_subtyping_successful(cx, prop_t, key.dupe())
-                                    .unwrap_or(false)
-                            })
-                            .map(|(n, v)| (n.dupe(), v.dupe()))
-                            .collect(),
-                        Some(named_set) => self
-                            .obj_pmap
-                            .iter()
-                            .filter(|&(n, _)| !named_set.contains(n))
-                            .map(|(n, v)| (n.dupe(), v.dupe()))
-                            .collect(),
-                    };
+                    let mut overlapping_name_map = properties::PropertiesMap::new();
+                    if !self.obj_pmap.is_empty() {
+                        let key_r = mk_reason(None, key_loc.dupe());
+                        let key_bounds: Vec<Type> = flow_js_utils::flow_js_result_to_job_error(
+                            FlowJs::possible_concrete_types_for_computed_object_keys(
+                                cx, &key_r, &key,
+                            ),
+                        )?
+                        .into_iter()
+                        .map(|mut t| {
+                            while let Some((_, bound, _)) = flow_js_utils::as_bounded(cx, &t) {
+                                t = bound;
+                            }
+                            t
+                        })
+                        .collect();
+                        for (prop_name, prop_val) in &self.obj_pmap {
+                            let prop_t = match prop_name {
+                                Name::Symbol(_) => {
+                                    flow_js_utils::type_of_key_name(prop_name.dupe(), &key_r)
+                                }
+                                Name::Str(prop_str) => Type::new(TypeInner::DefT(
+                                    key_r.dupe(),
+                                    DefT::new(DefTInner::SingletonStrT {
+                                        from_annot: false,
+                                        value: prop_str.dupe(),
+                                    }),
+                                )),
+                            };
+                            let mut overlaps = false;
+                            for bound in &key_bounds {
+                                if flow_js_utils::flow_js_result_to_job_error(
+                                    speculation_flow::is_subtyping_successful(
+                                        cx,
+                                        prop_t.dupe(),
+                                        bound.dupe(),
+                                    ),
+                                )? {
+                                    overlaps = true;
+                                    break;
+                                }
+                            }
+                            if overlaps {
+                                overlapping_name_map.insert(prop_name.dupe(), prop_val.dupe());
+                            }
+                        }
+                    }
                     if overlapping_name_map.is_empty() {
-                        match self.computed_props {
+                        let existing_dict = self
+                            .computed_props
+                            .as_ref()
+                            .or(self.prev_computed_props.as_ref())
+                            .cloned();
+                        match existing_dict {
                             None => {
                                 let value = {
                                     let LazyHintT(has_hint, lazy_hint) =
@@ -523,26 +631,19 @@ pub mod object_expression_acc {
                                         ),
                                     )?;
                                 }
-                                Ok(self)
+                                Ok(Self {
+                                    computed_props: Some(DictType {
+                                        dict_name: dict_name.clone(),
+                                        key: existing_key.dupe(),
+                                        value: existing_value.dupe(),
+                                        dict_polarity,
+                                    }),
+                                    ..self
+                                })
                             }
                         }
                     } else {
-                        let overwritten_locs: Vec<ALoc> = overlapping_name_map
-                            .values()
-                            .flat_map(|prop| match property::def_locs(prop) {
-                                None => vec![],
-                                Some(nel) => nel.to_vec(),
-                            })
-                            .collect();
-                        flow_js_utils::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::EObjectComputedPropertyPotentialOverwrite(Box::new(
-                                EObjectComputedPropertyPotentialOverwriteData {
-                                    key_loc,
-                                    overwritten_locs,
-                                },
-                            )),
-                        );
+                        add_potential_overwrite(cx, key_loc, overlapping_name_map.values());
                         Ok(self)
                     }
                 }
@@ -624,7 +725,62 @@ pub mod object_expression_acc {
                 }
                 os => {
                     let (t, ts, head_slice) = {
-                        let (t, ts) = os;
+                        let (first, rest) = os;
+                        let mut lowered = Vec::with_capacity(rest.len() + 1);
+                        for elem in std::iter::once(first).chain(rest) {
+                            let (slice_pmap, computed_props) = match elem {
+                                Element::Slice {
+                                    slice_pmap,
+                                    computed_props,
+                                } if slice_pmap.values().any(property::is_optional) => {
+                                    (slice_pmap, computed_props)
+                                }
+                                other => {
+                                    lowered.push(other);
+                                    continue;
+                                }
+                            };
+                            let (spread_pmap, inline_slice) = match computed_props {
+                                None => (slice_pmap, None),
+                                Some(dict_t) => {
+                                    let (opt_pmap, non_opt_pmap): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                                        slice_pmap
+                                            .iter()
+                                            .map(|(name, prop)| (name.dupe(), prop.dupe()))
+                                            .partition(|(_, prop)| property::is_optional(prop));
+                                    (
+                                        properties::PropertiesMap::from_btree_map(opt_pmap),
+                                        Some(Element::Slice {
+                                            slice_pmap: properties::PropertiesMap::from_btree_map(
+                                                non_opt_pmap,
+                                            ),
+                                            computed_props: Some(dict_t),
+                                        }),
+                                    )
+                                }
+                            };
+                            // `lowered` is in reverse source order: push optional props first so
+                            // the inline dict/required slice applies before them (preserving empty
+                            // `props1` when spreading over an indexed object).
+                            lowered.push(Element::Spread(obj_type::mk_with_proto(
+                                cx,
+                                reason.dupe(),
+                                ObjKind::Exact,
+                                None,
+                                Some(spread_pmap),
+                                None,
+                                default_proto.dupe(),
+                                type_::ObjLiteral::NonLiteral,
+                            )));
+                            if let Some(slice) = inline_slice {
+                                lowered.push(slice);
+                            }
+                        }
+                        let mut iter = lowered.into_iter();
+                        let t = iter
+                            .next()
+                            .expect("should be non-empty: `os` has a first element");
+                        let ts: Vec<Element> = iter.collect();
                         // We don't need to do this recursively because every pair of slices must be separated
                         // by a spread
                         match (t, ts) {
@@ -6052,19 +6208,19 @@ fn create_computed_prop<'a>(
             intermediate_error_types::InvalidObjKey::Other
         }
     };
-    let mut single_key = |key: Type| -> object_expression_acc::ComputedProp {
+    enum SingleKey {
+        Named(Name),
+        NonLiteral(Type),
+        Invalid,
+    }
+    let single_key = |cx: &mut Context<'a>, key: Type| -> SingleKey {
         match flow_js_utils::propref_for_elem_t(cx, Some(key_loc.dupe()), &key) {
             PropRef::Computed {
                 reason: key_reason,
                 type_: key,
             } => {
                 if valid_computed_key(cx, &key) {
-                    object_expression_acc::ComputedProp::NonLiteralKey {
-                        key_loc: key_loc.dupe(),
-                        key,
-                        value: value.clone(),
-                        named_set_opt: None,
-                    }
+                    SingleKey::NonLiteral(key)
                 } else {
                     match key.deref() {
                         TypeInner::DefT(_, def)
@@ -6081,7 +6237,7 @@ fn create_computed_prop<'a>(
                                     kind,
                                 ))),
                             );
-                            object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey
+                            SingleKey::Invalid
                         }
                         _ => {
                             flow_js::add_output_non_speculating(
@@ -6094,68 +6250,90 @@ fn create_computed_prop<'a>(
                                     invalid_obj_key_kind(&key),
                                 ))),
                             );
-                            object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey
+                            SingleKey::Invalid
                         }
                     }
                 }
             }
-            PropRef::Named { name, .. } => {
-                let prop = Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
-                    key_loc: Some(key_loc.dupe()),
-                    type_: value.1.clone(),
-                    polarity: Polarity::object_literal_polarity(as_const || frozen),
-                    optional: false,
-                }));
-                object_expression_acc::ComputedProp::Named { name, prop }
-            }
+            PropRef::Named { name, .. } => SingleKey::Named(name),
             // A key names a property, never a class's constructor.
-            PropRef::Constructor(_) => {
-                object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey
-            }
+            PropRef::Constructor(_) => SingleKey::Invalid,
         }
+    };
+    let polarity = Polarity::object_literal_polarity(as_const || frozen);
+    let mk_named = |name: Name, value_t: Type| {
+        let prop = Property::new(PropertyInner::Field(FieldData {
+            preferred_def_locs: None,
+            key_loc: Some(key_loc.dupe()),
+            type_: value_t,
+            polarity,
+            optional: false,
+        }));
+        object_expression_acc::ComputedProp::Named { name, prop }
     };
     match concretized_keys.len() {
         0 => object_expression_acc::ComputedProp::SpreadEmpty(reason_obj),
         1 => {
-            let key = concretized_keys.into_iter().next().unwrap();
-            single_key(key)
+            let key = concretized_keys.into_iter().next().expect("length is 1");
+            match single_key(cx, key) {
+                SingleKey::Named(name) => mk_named(name, value.1),
+                SingleKey::NonLiteral(key) => object_expression_acc::ComputedProp::NonLiteralKey {
+                    key_loc,
+                    key,
+                    value,
+                },
+                SingleKey::Invalid => {
+                    object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey
+                }
+            }
         }
         _ => {
             let mut computed_key_status: Result<Option<BTreeSet<Name>>, ()> =
                 Ok(Some(BTreeSet::new()));
             for k in concretized_keys {
+                let is_bounded = flow_js_utils::as_bounded(cx, &k).is_some();
                 match &mut computed_key_status {
                     Err(()) => break,
-                    Ok(acc) => {
-                        let result = single_key(k);
-                        match result {
-                            object_expression_acc::ComputedProp::Named { name, .. } => match acc {
-                                None => {
-                                    computed_key_status = Ok(None);
-                                }
-                                Some(named) => {
-                                    named.insert(name);
-                                }
-                            },
-                            object_expression_acc::ComputedProp::NonLiteralKey { .. }
-                            | object_expression_acc::ComputedProp::SpreadEmpty(_) => {
+                    Ok(acc) => match single_key(cx, k) {
+                        SingleKey::Named(_) if is_bounded => {
+                            computed_key_status = Ok(None);
+                        }
+                        SingleKey::Named(name) => match acc {
+                            None => {
                                 computed_key_status = Ok(None);
                             }
-                            object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey => {
-                                computed_key_status = Err(());
+                            Some(named) => {
+                                named.insert(name);
                             }
+                        },
+                        SingleKey::NonLiteral(_) => {
+                            computed_key_status = Ok(None);
                         }
-                    }
+                        SingleKey::Invalid => {
+                            computed_key_status = Err(());
+                        }
+                    },
                 }
             }
             match computed_key_status {
                 Err(()) => object_expression_acc::ComputedProp::IgnoredInvalidNonLiteralKey,
-                Ok(named_set_opt) => object_expression_acc::ComputedProp::NonLiteralKey {
+                Ok(Some(names)) => {
+                    if names.len() == 1 {
+                        let name = names.into_iter().next().expect("non-empty set");
+                        mk_named(name, value.1)
+                    } else {
+                        object_expression_acc::ComputedProp::OptionalNamed {
+                            key_loc,
+                            names,
+                            value: value.1,
+                            polarity,
+                        }
+                    }
+                }
+                Ok(None) => object_expression_acc::ComputedProp::NonLiteralKey {
                     key_loc,
                     key: unconcretized_key,
                     value,
-                    named_set_opt,
                 },
             }
         }

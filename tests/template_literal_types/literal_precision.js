@@ -91,6 +91,21 @@ function union_keys_value_conflict(
   };
 }
 
+// Multi-indexer template-literal spreads union overlapping indexers instead of intersecting or dropping them
+function multi_tpl_indexer_spread(
+  o_tpl: {[k: `foo_${number}`]: number, [k: `bar_${number}`]: boolean},
+  k_tpl: 'foo_1' | 'other',
+  m: {[k: `data-${number}`]: number, [k: string]: string},
+  k_multi: 'data-1' | 'other',
+): void {
+  const x_tpl = {...o_tpl, [k_tpl]: 'str'};
+  if (x_tpl.foo_1 !== undefined && typeof x_tpl.foo_1 !== 'string') {
+    const b: boolean = x_tpl.foo_1; // error: number | boolean ~> boolean
+  }
+  const x_multi = {...m, [k_multi]: true};
+  const bad_multi: string | boolean | void = x_multi['data-1']; // error: number ~> string | boolean | void
+}
+
 // Relational comparison accepts templates wherever strings are accepted,
 // including unions that do not normalize
 function ordered_comparison(

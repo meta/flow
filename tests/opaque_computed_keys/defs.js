@@ -11,3 +11,6 @@ obj as {[key: string]: string};
 obj as {['special']: string};
 
 obj as {['other']: string}; // error: 'other' missing, 'special' extra
+
+export opaque type KeyA: 'a' = 'a';
+export opaque type KeyB: 'b' = 'b';

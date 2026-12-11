@@ -680,6 +680,63 @@ pub(crate) fn slice_keys_equiv(
         || (flow_js_utils::annot_key_subtype(k1, k2) && flow_js_utils::annot_key_subtype(k2, k1))
 }
 
+/// Reading several matching indexers gives the intersection of their values.
+fn read_dicts(r: &Reason, dicts: &[&DictType]) -> Option<Type> {
+    match dicts {
+        [] => None,
+        [d] => Some(read_dict(r, d)),
+        [d0, d1, rest @ ..] => Some(Type::new(TypeInner::IntersectionT(
+            r.dupe(),
+            inter_rep::make(
+                read_dict(r, d0),
+                read_dict(r, d1),
+                rest.iter().map(|d| read_dict(r, d)).collect(),
+            ),
+        ))),
+    }
+}
+
+pub fn spread_dict_prop_for_name(r: &Reason, key: &Name, dicts: &[DictType]) -> Option<Property> {
+    let key_t = flow_js_utils::type_of_key_name(key.dupe(), r);
+    let mut definite = Vec::new();
+    let mut possible = Vec::new();
+    for d in dicts {
+        if flow_js_utils::annot_key_subtype(&key_t, &d.key) {
+            definite.push(d);
+        } else if slice_keys_overlap(&key_t, &d.key) {
+            possible.push(d);
+        }
+    }
+    let Ok(definite) =
+        flow_js_utils::most_specific_dicts::<std::convert::Infallible>(definite, |a, b| {
+            Ok(slice_key_sub(a, b))
+        });
+    let possible: Vec<&DictType> = possible
+        .into_iter()
+        .filter(|p| {
+            !definite
+                .iter()
+                .any(|d| slice_key_sub(&d.key, &p.key) && !slice_key_sub(&p.key, &d.key))
+        })
+        .collect();
+    let first_key = definite
+        .first()
+        .or_else(|| possible.first())
+        .map(|d| type_util::loc_of_t(&d.key).dupe())?;
+    let candidates = read_dicts(r, &definite)
+        .into_iter()
+        .chain(possible.iter().map(|d| read_dict(r, d)))
+        .collect();
+    let value = type_util::union_of_ts(r.dupe(), candidates, None);
+    Some(mk_slice_prop(
+        Some(first_key),
+        value,
+        Polarity::Neutral,
+        false,
+        true,
+    ))
+}
+
 // Treat dictionaries as optional, own properties. Dictionary reads should
 // be exact. TODO: Forbid writes to indexers through the photo chain.
 // Property accesses which read from dictionaries normally result in a
@@ -704,18 +761,7 @@ pub fn get_prop<'a>(
         (None, dicts) => {
             let specific = matching_dicts_for_name(r, key, dicts);
             let first = *specific.first()?;
-            let value = match specific.as_slice() {
-                [d] => read_dict(r, d),
-                [d0, d1, rest @ ..] => Type::new(TypeInner::IntersectionT(
-                    r.dupe(),
-                    inter_rep::make(
-                        read_dict(r, d0),
-                        read_dict(r, d1),
-                        rest.iter().map(|d| read_dict(r, d)).collect(),
-                    ),
-                )),
-                [] => return None,
-            };
+            let value = read_dicts(r, &specific)?;
             Some(Cow::Owned(mk_slice_prop(
                 Some(type_util::loc_of_t(&first.key).dupe()),
                 value,
@@ -827,6 +873,9 @@ fn spread2<'cx>(
     let exact2 = obj_type::is_exact(&flags2.obj_kind);
     let allow_inexact1 = allow_inexact || strictness_kind1.is_typescript_loose();
     let allow_inexact2 = allow_inexact || strictness_kind2.is_typescript_loose();
+    let flow_inexact1 = inexact_slice1.as_ref().or_else(|| {
+        (matches!(flags1.obj_kind, ObjKind::Inexact) && !allow_inexact1).then_some(slice1)
+    });
     let dicts1 = obj_type::get_dicts(&flags1.obj_kind);
     let dicts2 = obj_type::get_dicts(&flags2.obj_kind);
     let dicts = match (dicts1, dicts2) {
@@ -961,24 +1010,13 @@ fn spread2<'cx>(
                 //
                 // For value spreads where p2 is optional, there are three cases:
                 //   1. o1 is Flow-inexact: error, we cannot infer a precise type since o1 might contain p2
-                //   2. o1 has an indexer: error, we would have to infer a union with the indexer type.
-                //      This would be sound, but it's not likely that anyone would intend it. If that
-                //      assumption turns out to be false, we can easily add support for it later.
+                //   2. o1 has an indexer: union p2 with any matching indexer(s) on o1
                 //   3. o1 is exact: no problem, we don't need to worry about o1 having the
                 //      same property.
                 (None, Some(p2)) => {
                     let (_, opt2) = type_optionality(p2);
-                    match (&flags1.obj_kind, opt2) {
-                        (kind @ (ObjKind::Indexed(_) | ObjKind::Inexact), true)
-                            if !allow_inexact1
-                                || (matches!(kind, ObjKind::Indexed(_)) && !allow_inexact) =>
-                        {
-                            let error_kind = if obj_type::is_indexed(&flags1.obj_kind) {
-                                intermediate_error_types::ExactnessErrorKind::UnexpectedIndexer
-                            } else {
-                                intermediate_error_types::ExactnessErrorKind::UnexpectedInexact
-                            };
-                            let inexact_slice = inexact_slice1.as_ref().unwrap_or(slice1);
+                    if opt2 {
+                        if let Some(inexact_slice) = flow_inexact1 {
                             return Err(FlowJsException::Speculative(SpeculativeError(Box::new(
                                 ErrorMessage::EUnableToSpread(Box::new(EUnableToSpreadData {
                                     spread_loc: reason.loc().dupe(),
@@ -991,12 +1029,22 @@ fn spread2<'cx>(
                                         inexact_slice.reason.dupe(),
                                     ),
                                     propname: x.dupe(),
-                                    error_kind,
+                                    error_kind:
+                                        intermediate_error_types::ExactnessErrorKind::UnexpectedInexact,
                                     use_op: use_op.dupe(),
                                 })),
                             ))));
                         }
-                        _ => Some(p2.dupe()),
+                        if matches!(flags1.obj_kind, ObjKind::Indexed(_)) && !allow_inexact {
+                            match spread_dict_prop_for_name(r1, x, dicts1) {
+                                Some(p1) => Some(merge_props(&p1, p2)),
+                                None => Some(p2.dupe()),
+                            }
+                        } else {
+                            Some(p2.dupe())
+                        }
+                    } else {
+                        Some(p2.dupe())
                     }
                 }
             };
@@ -1023,19 +1071,12 @@ fn spread2<'cx>(
     };
     let frozen = *frozen1 && *frozen2;
     let generics = flow_typing_generics::spread_append(generics1, generics2);
-    let inexact_slice = match (exact1, exact2) {
-        // If the inexact slice is None, that means we still haven't hit an inexact object yet, so we can
-        // take that slice to propagate as the source of the accumulator's inexactness.
-        //
-        // If it's already `Some`, then the reason the object on the left is inexact
-        // is because of an earlier inexact object. We would have already encountered that inexact
-        // object on the right in a previous iteration of spread2, so the next case in the
-        // match would have already updated the inexact slice to the most recent inexact object.
-        // The only exception to this rule is if the first object is inexact, in which case
-        // inexact_slice1 is already None anyway.
-        (false, true) if inexact_slice1.is_none() => Some(slice1.clone()),
-        (_, false) => Some(slice2.clone()),
-        _ => inexact_slice1.clone(),
+    // Track the most recent Flow-inexact contributor across intermediate indexed/exact
+    // slices, because `obj_kind_from_dicts` turns `Inexact + dict` into `Indexed`.
+    let inexact_slice = if matches!(flags2.obj_kind, ObjKind::Inexact) && !allow_inexact2 {
+        Some(slice2.clone())
+    } else {
+        flow_inexact1.cloned()
     };
     match props {
         Ok(props) => Ok((

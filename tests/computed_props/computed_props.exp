@@ -288,19 +288,38 @@ References:
                   ^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------ overwrite.js:7:29
+Error ------------------------------------------------------------------------------------------------- overwrite.js:8:1
 
-Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
-cannot track. [invalid-computed-prop]
+Cannot cast `f3.foo` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   overwrite.js:7:29
-   7| const f4 = {baz: 'string', [s2]: 3}; // error: Flow conservatively rejects all such cases (does not check that 'baz' is disjoint from 'foo' | 'bar')
-                                  ^^ [1]
+   overwrite.js:8:1
+   8| f3.foo as string; // error: number ~> string
+      ^^^^^^
 
 References:
-   overwrite.js:7:13
-   7| const f4 = {baz: 'string', [s2]: 3}; // error: Flow conservatively rejects all such cases (does not check that 'baz' is disjoint from 'foo' | 'bar')
-                  ^^^ [2]
+   overwrite.js:6:34
+   6| const f3 = {foo: 'string', [s2]: 3}; // ok: {foo: string | number, bar?: number}
+                                       ^ [1]
+   overwrite.js:8:11
+   8| f3.foo as string; // error: number ~> string
+                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ overwrite.js:10:1
+
+Cannot cast `f3.bar` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   overwrite.js:10:1
+   10| f3.bar as number; // error: undefined ~> number
+       ^^^^^^
+
+References:
+   overwrite.js:6:34
+    6| const f3 = {foo: 'string', [s2]: 3}; // ok: {foo: string | number, bar?: number}
+                                        ^ [1]
+   overwrite.js:10:11
+   10| f3.bar as number; // error: undefined ~> number
+                 ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- poly.js:3:36
@@ -484,7 +503,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- union.js:6:1
 
-Cannot cast `a` to `{}` because indexed object literal [1] is incompatible with exact `{}` [2]. [incompatible-indexer]
+Cannot cast `a` to `{}` because property `a`, property `b`, and property `c` are extra in object literal [1] but missing
+in `{}` [2]. Exact objects do not accept extra props. [incompatible-type]
 
    union.js:6:1
    6| a as {}; // error
@@ -592,5 +612,519 @@ References:
           ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- union_key.js:40:22
 
-Found 36 errors
+Cannot assign object literal to `bad_val` because properties `bar` and `foo` of object literal [1] are incompatible with
+`O` [2]. [incompatible-type]
+
+   union_key.js:40:22
+   40|   const bad_val: O = {...obj, [key]: 123}; // error: 123 ~> string
+                            ^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:40:18
+   40|   const bad_val: O = {...obj, [key]: 123}; // error: 123 ~> string
+                        ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:42:22
+
+Cannot assign object literal to `bad_key` because property `baz` is extra in object literal [1] but missing in `O` [2].
+Exact objects do not accept extra props. [incompatible-type]
+
+   union_key.js:42:22
+   42|   const bad_key: O = {...obj, [key_extra]: ''}; // error: extra prop baz
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:42:18
+   42|   const bad_key: O = {...obj, [key_extra]: ''}; // error: extra prop baz
+                        ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:43:25
+
+Cannot assign object literal to `incomplete` because properties `bar` and `foo` of object literal [1] are incompatible
+with `O` [2]. [incompatible-type]
+
+   union_key.js:43:25
+   43|   const incomplete: O = {[key]: ''}; // error: undefined ~> string
+                               ^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:43:21
+   43|   const incomplete: O = {[key]: ''}; // error: undefined ~> string
+                           ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:52:36
+
+Cannot assign object literal to `bad` because in property `bar`: `""` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   union_key.js:52:36
+   52|   const bad: Het = {...het, [key]: ''}; // error: '' ~> number on bar
+                                          ^^ [1]
+
+References:
+   union_key.js:49:33
+   49|   type Het = {foo: string, bar: number};
+                                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:61:59
+
+Cannot assign object literal to `d_bad` because in property `bar`: `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   union_key.js:61:59
+   61|   const d_bad: {[key: string]: number} = {...dict, [key]: 'bad'}; // error
+                                                                 ^^^^^ [1]
+
+References:
+   union_key.js:61:32
+   61|   const d_bad: {[key: string]: number} = {...dict, [key]: 'bad'}; // error
+                                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ union_key.js:64:3
+
+Cannot cast `d_mixed.foo` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   union_key.js:64:3
+   64|   d_mixed.foo as number; // error: string | undefined ~> number
+         ^^^^^^^^^^^
+
+References:
+   union_key.js:62:19
+   62|   const d_mixed = {...dict, [key]: 'str'};
+                         ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   union_key.js:64:18
+   64|   d_mixed.foo as number; // error: string | undefined ~> number
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ union_key.js:64:3
+
+Cannot cast `d_mixed.foo` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   union_key.js:64:3
+   64|   d_mixed.foo as number; // error: string | undefined ~> number
+         ^^^^^^^^^^^
+
+References:
+   union_key.js:62:36
+   62|   const d_mixed = {...dict, [key]: 'str'};
+                                          ^^^^^ [1]
+   union_key.js:64:18
+   64|   d_mixed.foo as number; // error: string | undefined ~> number
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:73:14
+
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `{foo: string, ...}` [2] is
+inexact, so it may contain `bar` with a type that conflicts with `bar`'s definition in
+`{bar?: string, foo?: string}` [1]. Try making `{foo: string, ...}` [2] exact. [cannot-spread-inexact]
+
+   union_key.js:73:14
+   73|   const is = {...inexactSome, [key]: ''}; // error: cannot-spread-inexact
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:72:30
+   72|   declare const inexactSome: {foo: string, ...};
+                                    ^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ union_key.js:93:3
+
+Cannot cast `after_dict.foo` to `number | void` because: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `string` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_key.js:93:3
+   93|   after_dict.foo as number | void; // error: string ~> number | void
+         ^^^^^^^^^^^^^^
+
+References:
+   union_key.js:91:28
+   91|   const after_dict = {[s]: 'str', [key]: 3};
+                                  ^^^^^ [1]
+   union_key.js:93:21
+   93|   after_dict.foo as number | void; // error: string ~> number | void
+                           ^^^^^^ [2]
+   union_key.js:93:30
+   93|   after_dict.foo as number | void; // error: string ~> number | void
+                                    ^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:95:35
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   union_key.js:95:35
+   95|   const before_dict = {[key]: 3, [s]: 'str'}; // error: potential overwrite
+                                         ^ [1]
+
+References:
+   union_key.js:95:25
+   95|   const before_dict = {[key]: 3, [s]: 'str'}; // error: potential overwrite
+                               ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:104:16
+
+Cannot assign `'b'` to `frozen_const.foo` because property `foo` is not writable. [cannot-write]
+
+   104|   frozen_const.foo = 'b'; // error: readonly
+                       ^^^
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:106:58
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] [3] in a way that
+Flow cannot track. [invalid-computed-prop]
+
+   union_key.js:106:58
+   106|   const spread_then_overwrite = {...{}, a: 1, [key]: 2, [s]: 'oops'}; // error: potential overwrite
+                                                                 ^ [1]
+
+References:
+   union_key.js:106:41
+   106|   const spread_then_overwrite = {...{}, a: 1, [key]: 2, [s]: 'oops'}; // error: potential overwrite
+                                                ^ [2]
+   union_key.js:106:48
+   106|   const spread_then_overwrite = {...{}, a: 1, [key]: 2, [s]: 'oops'}; // error: potential overwrite
+                                                       ^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:107:56
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   union_key.js:107:56
+   107|   const spread_key_then_overwrite = {...{}, [key]: 1, [s]: 'oops'}; // error: potential overwrite
+                                                               ^ [1]
+
+References:
+   union_key.js:107:46
+   107|   const spread_key_then_overwrite = {...{}, [key]: 1, [s]: 'oops'}; // error: potential overwrite
+                                                     ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:118:26
+
+Cannot assign `x.a` to `b` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   union_key.js:118:26
+   118|       const b: boolean = x.a; // error: number | boolean ~> boolean
+                                 ^^^
+
+References:
+   union_key.js:113:17
+   113|     o: {[k: K]: number, [k: J]: boolean},
+                        ^^^^^^ [1]
+   union_key.js:118:16
+   118|       const b: boolean = x.a; // error: number | boolean ~> boolean
+                       ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:127:42
+
+Cannot assign `x.a` to `bad` because: [incompatible-type]
+ - Either `number` [1] is incompatible with `string` [2].
+ - Or `number` [1] is incompatible with `boolean` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_key.js:127:42
+   127|     const bad: string | boolean | void = x.a; // error: number ~> string | boolean | void
+                                                 ^^^
+
+References:
+   union_key.js:123:17
+   123|     o: {[k: K]: number, [k: string]: string},
+                        ^^^^^^ [1]
+   union_key.js:127:16
+   127|     const bad: string | boolean | void = x.a; // error: number ~> string | boolean | void
+                       ^^^^^^ [2]
+   union_key.js:127:25
+   127|     const bad: string | boolean | void = x.a; // error: number ~> string | boolean | void
+                                ^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:135:6
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] [3] in a way that
+Flow cannot track. [invalid-computed-prop]
+
+   union_key.js:135:6
+   135|     [k_ab]: 'boom', // error: potential overwrite
+             ^^^^ [1]
+
+References:
+   union_key.js:133:9
+   133|     get a(): number { return n_val; },
+                ^ [2]
+   union_key.js:134:9
+   134|     set a(x: number) { n_val = x; },
+                ^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:140:6
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   union_key.js:140:6
+   140|     [k_ab]: 'boom', // error: potential overwrite
+             ^^^^ [1]
+
+References:
+   union_key.js:139:9
+   139|     get a(): number { return n_val; },
+                ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:145:6
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   union_key.js:145:6
+   145|     [k_ab]: 'boom', // error: potential overwrite
+             ^^^^ [1]
+
+References:
+   union_key.js:144:9
+   144|     set a(x: number) { n_val = x; },
+                ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:153:12
+
+Cannot assign `'y'` to `o_method.a` because property `a` is not writable. [cannot-write]
+
+   153|   o_method.a = 'y'; // error: cannot-write (remains a method)
+                   ^
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:157:34
+
+Cannot assign `o.a` to `bad_g` because: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `string` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_key.js:157:34
+   157|     const bad_g: number | void = o.a; // error: string ~> number | void
+                                         ^^^
+
+References:
+   union_key.js:156:21
+   156|     const o = {[d]: 'from_d', [k]: 42};
+                            ^^^^^^^^ [1]
+   union_key.js:157:18
+   157|     const bad_g: number | void = o.a; // error: string ~> number | void
+                         ^^^^^^ [2]
+   union_key.js:157:27
+   157|     const bad_g: number | void = o.a; // error: string ~> number | void
+                                  ^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:163:34
+
+Cannot assign `o_nan.NaN` to `bad_nan` because: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `string` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union_key.js:163:34
+   163|   const bad_nan: number | void = o_nan.NaN; // error: string ~> number | void
+                                         ^^^^^^^^^
+
+References:
+   union_key.js:162:27
+   162|   const o_nan = {[num_k]: 'from_num', [nan_k]: 42};
+                                  ^^^^^^^^^^ [1]
+   union_key.js:163:18
+   163|   const bad_nan: number | void = o_nan.NaN; // error: string ~> number | void
+                         ^^^^^^ [2]
+   union_key.js:163:27
+   163|   const bad_nan: number | void = o_nan.NaN; // error: string ~> number | void
+                                  ^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- union_key.js:190:8
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   union_key.js:190:8
+   190|       [k]: 42, // error: potential overwrite
+               ^ [1]
+
+References:
+   union_key.js:189:7
+   189|       a: 'hello',
+              ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:201:24
+
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `{a: number, ...}` [2] is inexact,
+so it may contain `c` with a type that conflicts with `c`'s definition in `{b?: string, c?: string}` [1]. Try making
+`{a: number, ...}` [2] exact. [cannot-spread-inexact]
+
+   union_key.js:201:24
+   201|     const badInexact = {...inexactObj, [n]: 42, [k]: 'hi'}; // error: cannot-spread-inexact
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:196:31
+   196|     declare const inexactObj: {a: number, ...};
+                                      ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:202:27
+
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `{a: number, ...}` [2] is inexact,
+so it may contain `b` with a type that conflicts with `b`'s definition in `{b?: string}` [3]. Try making
+`{a: number, ...}` [2] exact. [cannot-spread-inexact]
+
+   union_key.js:202:27
+   202|     const badInexactOpt = {...inexactObj, [n]: 42, ...opt}; // error: cannot-spread-inexact
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:196:31
+   196|     declare const inexactObj: {a: number, ...};
+                                      ^^^^^^^^^^^^^^^^ [2]
+   union_key.js:199:24
+   199|     declare const opt: {b?: string};
+                               ^^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:203:32
+
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `{a: number, ...}` [2] is inexact,
+so it may contain `c` with a type that conflicts with `c`'s definition in `{b?: string, c?: string}` [1]. Try making
+`{a: number, ...}` [2] exact. [cannot-spread-inexact]
+
+   union_key.js:203:32
+   203|     const badInexactViaEmpty = {...inexactObj, [n]: 42, ...empty, [k]: 'hi'}; // error: cannot-spread-inexact
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:196:31
+   196|     declare const inexactObj: {a: number, ...};
+                                      ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:249:25
+
+Cannot assign object literal to `badBig` because properties `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`,
+`p09`, and `p10`, ... (2 more) of object literal [1] are incompatible with `Big` [2]. [incompatible-type]
+
+   union_key.js:249:25
+   249|     const badBig: Big = {...big, [bk]: big[bk]}; // single grouped error
+                                ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:249:19
+   249|     const badBig: Big = {...big, [bk]: big[bk]}; // single grouped error
+                          ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:250:33
+
+Cannot assign object literal to `badBigNoSpread` because properties `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`,
+`p08`, `p09`, and `p10`, ... (2 more) of object literal [1] are incompatible with `Big` [2]. [incompatible-type]
+
+   union_key.js:250:33
+   250|     const badBigNoSpread: Big = {[bk]: 'x'}; // single grouped error (shared key_loc)
+                                        ^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:250:27
+   250|     const badBigNoSpread: Big = {[bk]: 'x'}; // single grouped error (shared key_loc)
+                                  ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:259:31
+
+Cannot assign object literal to `badBigHet` because properties `p01`, `p02`, `p03`, `p04`, `p05`, `p06`, `p07`, `p08`,
+`p09`, and `p10`, ... (2 more) of object literal [1] are incompatible with `BigHet` [2]. [incompatible-type]
+
+   union_key.js:259:31
+   259|     const badBigHet: BigHet = {...bigHet, [hk]: bigHet[hk]}; // single grouped error
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   union_key.js:259:22
+   259|     const badBigHet: BigHet = {...bigHet, [hk]: bigHet[hk]}; // single grouped error
+                             ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:267:55
+
+Cannot assign object literal to `oneBadBig` because in property `p12`: `"v01"` [1] is incompatible with `"v12"` [2].
+[incompatible-type]
+
+   union_key.js:267:55
+   267|     const oneBadBig: AlmostBig = {...almostBig, [bk]: 'v01'}; // single detailed error on p12
+                                                              ^^^^^ [1]
+
+References:
+   union_key.js:264:48
+   264|       p09: 'v01', p10: 'v01', p11: 'v01', p12: 'v12',
+                                                       ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:271:73
+
+Cannot assign object literal to `mixedInlineAndComputed` because properties `a` and `b` of object literal [1] are
+incompatible with `{a?: number, b?: number, x: number}` [2]. [incompatible-type]
+
+   union_key.js:271:73
+                                                                                v
+   271|     const mixedInlineAndComputed: {x: number, a?: number, b?: number} = {
+   272|       x: 'bad',
+   273|       [k1]: 'bad1',
+   274|     };
+            ^ [1]
+
+References:
+   union_key.js:271:35
+   271|     const mixedInlineAndComputed: {x: number, a?: number, b?: number} = {
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- union_key.js:272:10
+
+Cannot assign object literal to `mixedInlineAndComputed` because in property `x`: `"bad"` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   union_key.js:272:10
+   272|       x: 'bad',
+                 ^^^^^ [1]
+
+References:
+   union_key.js:271:39
+   271|     const mixedInlineAndComputed: {x: number, a?: number, b?: number} = {
+                                              ^^^^^^ [2]
+
+
+
+Found 68 errors

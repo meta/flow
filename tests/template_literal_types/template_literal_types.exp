@@ -2558,57 +2558,97 @@ References:
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- literal_precision.js:90:6
+Error --------------------------------------------------------------------------------------- literal_precision.js:90:24
 
-Cannot add computed property because `42` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot return object literal because in property `original_url`: `42` [1] is incompatible with `string` [2].
+[incompatible-type]
 
-   literal_precision.js:90:6
-   90|     [`${prefix}_url`]: 42, // error number ~> string
-            ^^^^^^^^^^^^^^^
-
-References:
    literal_precision.js:90:24
    90|     [`${prefix}_url`]: 42, // error number ~> string
                               ^^ [1]
+
+References:
    literal_precision.js:87:20
    87| ): {[key: string]: string} {
                           ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------- literal_precision.js:109:7
+Error -------------------------------------------------------------------------------------- literal_precision.js:103:24
+
+Cannot assign `x_tpl.foo_1` to `b` because `number` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   literal_precision.js:103:24
+   103|     const b: boolean = x_tpl.foo_1; // error: number | boolean ~> boolean
+                               ^^^^^^^^^^^
+
+References:
+   literal_precision.js:96:33
+    96|   o_tpl: {[k: `foo_${number}`]: number, [k: `bar_${number}`]: boolean},
+                                        ^^^^^^ [1]
+   literal_precision.js:103:14
+   103|     const b: boolean = x_tpl.foo_1; // error: number | boolean ~> boolean
+                     ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- literal_precision.js:106:46
+
+Cannot assign `x_multi['data-1']` to `bad_multi` because: [incompatible-type]
+ - Either `number` [1] is incompatible with `string` [2].
+ - Or `number` [1] is incompatible with `boolean` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   literal_precision.js:106:46
+   106|   const bad_multi: string | boolean | void = x_multi['data-1']; // error: number ~> string | boolean | void
+                                                     ^^^^^^^^^^^^^^^^^
+
+References:
+   literal_precision.js:98:30
+    98|   m: {[k: `data-${number}`]: number, [k: string]: string},
+                                     ^^^^^^ [1]
+   literal_precision.js:106:20
+   106|   const bad_multi: string | boolean | void = x_multi['data-1']; // error: number ~> string | boolean | void
+                           ^^^^^^ [2]
+   literal_precision.js:106:29
+   106|   const bad_multi: string | boolean | void = x_multi['data-1']; // error: number ~> string | boolean | void
+                                    ^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------- literal_precision.js:124:7
 
 Cannot compare `string` [1] to `number` [2]. [invalid-compare]
 
-   literal_precision.js:109:7
-   109|   if (s < 5) {} // error string ~> number
+   literal_precision.js:124:7
+   124|   if (s < 5) {} // error string ~> number
               ^
 
 References:
    literal_precision.js:5:18
      5| declare const s: string;
                          ^^^^^^ [1]
-   literal_precision.js:109:11
-   109|   if (s < 5) {} // error string ~> number
+   literal_precision.js:124:11
+   124|   if (s < 5) {} // error string ~> number
                   ^ [2]
 
 
-Error --------------------------------------------------------------------------------------- literal_precision.js:116:7
+Error --------------------------------------------------------------------------------------- literal_precision.js:131:7
 
 Cannot compare `` `H${number | 1}` `` [1] to `"Hx"` [2], because `` `H${number | 1}` `` [1] is not a subtype of
 `"Hx"` [2] and `"Hx"` [2] is not a subtype of `` `H${number | 1}` `` [1]. In **rare** cases, these types may have
 overlapping values but lack a subtyping relationship. If that happens, you can cast one side to the union of both types
 to pass the flow check.  [invalid-compare]
 
-   literal_precision.js:116:7
-   116|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
+   literal_precision.js:131:7
+   131|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
               ^^^^^^^^^^^^^^^^
 
 References:
-   literal_precision.js:116:7
-   116|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
+   literal_precision.js:131:7
+   131|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
               ^^^^^^^ [1]
-   literal_precision.js:116:19
-   116|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
+   literal_precision.js:131:19
+   131|   if (`H${x}` !== 'Hx') {} // error: neither number text nor '1' is 'x'
                           ^^^^ [2]
 
 
@@ -2837,4 +2877,4 @@ References:
 
 
 
-Found 182 errors
+Found 184 errors
