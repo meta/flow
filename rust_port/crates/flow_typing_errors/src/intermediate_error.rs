@@ -1701,7 +1701,8 @@ where
 
                             VirtualRootUseOp::ArraySpread(deref!(anchor_loc))
                             | VirtualRootUseOp::GeneratorReturn(deref!(anchor_loc))
-                            | VirtualRootUseOp::ForOf(deref!(anchor_loc)) => {
+                            | VirtualRootUseOp::ForOf(deref!(anchor_loc))
+                            | VirtualRootUseOp::ConditionalType(deref!(anchor_loc)) => {
                                 let root_loc = loc_of_aloc(anchor_loc);
                                 let final_loc = if root_loc.contains(&loc) {
                                     loc
@@ -8239,7 +8240,7 @@ where
                 union_refs.push(text(" and "));
                 union_refs.extend(format_operand_group(operand2));
                 let mut features = vec![
-                    text("Computing the "),
+                    text("computing the "),
                     hardcoded_string_desc_ref("spread", spread_loc),
                     text(
                         " may lead to an exponentially large number of cases to reason about because ",
@@ -8248,7 +8249,7 @@ where
                 features.extend(union_refs);
                 features.push(text(" are both unions, and spreading multiple unions produces one result for every combination of their members."));
                 features.push(text(" Please use at most one union type per spread to simplify reasoning about the spread result."));
-                features.push(text(" You may be able to get rid of a union by specifying a more general type that captures all of the branches of the union."));
+                features.push(text(" You may be able to get rid of a union by specifying a more general type that captures all of the branches of the union"));
                 friendly::Message(features)
             }
             MessageExportValueAsType(name) => friendly::Message(vec![

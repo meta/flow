@@ -1349,6 +1349,7 @@ where
             }
             GeneratorReturn(deref!(loc)) => GeneratorReturn(Box::new(f(loc))),
             ForOf(deref!(loc)) => ForOf(Box::new(f(loc))),
+            ConditionalType(deref!(loc)) => ConditionalType(Box::new(f(loc))),
             SetProperty(
                 deref!(SetPropertyData {
                     lhs,

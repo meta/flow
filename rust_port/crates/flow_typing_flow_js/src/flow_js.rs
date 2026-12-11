@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
@@ -1323,7 +1324,7 @@ impl FlowJs {
                 return Ok(mixed_t::why(reason));
             };
             flow_js_utils::flow_js_result_to_job_error(Self::infer_type_implied_bound(
-                cx, &reason, &name, &extends_t,
+                cx, None, &reason, &name, &extends_t,
             ))
         })
     }
@@ -1403,6 +1404,7 @@ impl FlowJs {
     /// it has none.
     pub fn infer_type_implied_bound<'cx>(
         cx: &mut Context<'cx>,
+        use_op: Option<&UseOp>,
         reason: &Reason,
         name: &SubstName,
         extends_t: &Type,
@@ -1454,7 +1456,7 @@ impl FlowJs {
                     (Some(targ), _) => targ.dupe(),
                     (None, Some(default)) => type_subst::subst(
                         cx,
-                        None,
+                        use_op.duped(),
                         true,
                         false,
                         type_subst::Purpose::Normal,
@@ -1467,7 +1469,7 @@ impl FlowJs {
             }
             let bound = type_subst::subst(
                 cx,
-                None,
+                use_op.duped(),
                 true,
                 false,
                 type_subst::Purpose::Normal,

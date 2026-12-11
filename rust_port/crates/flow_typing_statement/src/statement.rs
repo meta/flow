@@ -258,7 +258,7 @@ pub mod object_expression_acc {
 
     #[derive(Debug, Clone)]
     pub(super) enum Element {
-        Spread(Type),
+        Spread(Type, Option<ALoc>),
         Slice {
             slice_pmap: properties::PropertiesMap,
             computed_props: Option<DictType>,
@@ -362,7 +362,7 @@ pub mod object_expression_acc {
             }
         }
 
-        pub fn add_spread(mut self, t: Type) -> Self {
+        pub fn add_spread(mut self, t: Type, loc: Option<ALoc>) -> Self {
             let prev_computed_props = self
                 .computed_props
                 .clone()
@@ -375,7 +375,7 @@ pub mod object_expression_acc {
                     new_tail
                 }
             };
-            tail.push(Element::Spread(t));
+            tail.push(Element::Spread(t, loc));
             Self {
                 obj_pmap: BTreeMap::new(),
                 tail,
@@ -647,9 +647,13 @@ pub mod object_expression_acc {
                         Ok(self)
                     }
                 }
-                ComputedProp::SpreadEmpty(r) => Ok(
-                    self.add_spread(Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT))))
-                ),
+                ComputedProp::SpreadEmpty(r) => {
+                    let loc = r.loc().dupe();
+                    Ok(self.add_spread(
+                        Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT))),
+                        Some(loc),
+                    ))
+                }
             }
         }
 
@@ -724,7 +728,7 @@ pub mod object_expression_acc {
                     }
                 }
                 os => {
-                    let (t, ts, head_slice) = {
+                    let (t, curr_operand_loc, ts, head_slice) = {
                         let (first, rest) = os;
                         let mut lowered = Vec::with_capacity(rest.len() + 1);
                         for elem in std::iter::once(first).chain(rest) {
@@ -762,16 +766,19 @@ pub mod object_expression_acc {
                             // `lowered` is in reverse source order: push optional props first so
                             // the inline dict/required slice applies before them (preserving empty
                             // `props1` when spreading over an indexed object).
-                            lowered.push(Element::Spread(obj_type::mk_with_proto(
-                                cx,
-                                reason.dupe(),
-                                ObjKind::Exact,
+                            lowered.push(Element::Spread(
+                                obj_type::mk_with_proto(
+                                    cx,
+                                    reason.dupe(),
+                                    ObjKind::Exact,
+                                    None,
+                                    Some(spread_pmap),
+                                    None,
+                                    default_proto.dupe(),
+                                    type_::ObjLiteral::NonLiteral,
+                                ),
                                 None,
-                                Some(spread_pmap),
-                                None,
-                                default_proto.dupe(),
-                                type_::ObjLiteral::NonLiteral,
-                            )));
+                            ));
                             if let Some(slice) = inline_slice {
                                 lowered.push(slice);
                             }
@@ -784,13 +791,13 @@ pub mod object_expression_acc {
                         // We don't need to do this recursively because every pair of slices must be separated
                         // by a spread
                         match (t, ts) {
-                            (Element::Spread(t), ts) => {
+                            (Element::Spread(t, loc), ts) => {
                                 let ts: flow_data_structure_wrapper::list::FlowOcamlList<
                                     spread::Operand,
                                 > = ts
                                     .into_iter()
                                     .map(|elem| match elem {
-                                        Element::Spread(t) => spread::Operand::Type(t),
+                                        Element::Spread(t, loc) => spread::Operand::Type(t, loc),
                                         Element::Slice {
                                             slice_pmap,
                                             computed_props,
@@ -807,7 +814,7 @@ pub mod object_expression_acc {
                                         )),
                                     })
                                     .collect();
-                                (t, ts, None)
+                                (t, loc, ts, None)
                             }
                             (
                                 Element::Slice {
@@ -818,7 +825,7 @@ pub mod object_expression_acc {
                             ) => {
                                 let mut iter = ts.into_iter();
                                 match iter.next() {
-                                    Some(Element::Spread(t)) => {
+                                    Some(Element::Spread(t, loc)) => {
                                         let head_slice =
                                             spread::OperandSlice::new(spread::OperandSliceInner {
                                                 reason: reason.dupe(),
@@ -833,7 +840,9 @@ pub mod object_expression_acc {
                                             spread::Operand,
                                         > = iter
                                             .map(|elem| match elem {
-                                                Element::Spread(t) => spread::Operand::Type(t),
+                                                Element::Spread(t, loc) => {
+                                                    spread::Operand::Type(t, loc)
+                                                }
                                                 Element::Slice {
                                                     slice_pmap,
                                                     computed_props,
@@ -854,7 +863,7 @@ pub mod object_expression_acc {
                                                 ),
                                             })
                                             .collect();
-                                        (t, ts, Some(head_slice))
+                                        (t, loc, ts, Some(head_slice))
                                     }
                                     _ => panic!(
                                         "Invariant Violation: spread list has two slices in a row"
@@ -880,6 +889,7 @@ pub mod object_expression_acc {
                         spread_id: mk_id() as i32,
                         union_t: None,
                         curr_resolve_idx: 0,
+                        curr_operand_loc,
                     };
                     let tout = flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where::<
                         JobError,
@@ -6416,8 +6426,8 @@ fn object_<'a>(
                     };
                     let typed_argument =
                         expression_inner(None, None, Some(as_const), frozen, None, cx, argument)?;
-                    let (_, spread) = typed_argument.loc();
-                    let acc = acc.add_spread(spread.clone());
+                    let (arg_loc, spread) = typed_argument.loc();
+                    let acc = acc.add_spread(spread.clone(), Some(arg_loc.dupe()));
                     prop_asts.push(Property::SpreadProperty(SpreadProperty {
                         loc: prop_loc.dupe(),
                         argument: typed_argument,
@@ -14200,9 +14210,15 @@ pub fn jsx_mk_props<'a>(
                         (id.loc.dupe(), id.name.dupe(), id.comments.dupe());
                     let attr_loc = attr.loc.dupe();
                     let value = &attr.value;
-                    let (spread_t, att) =
-                        desugar_shorthand_prop(cx, &aname, attr_loc, id_loc, acomments, value)?;
-                    let acc = acc.add_spread(spread_t);
+                    let (spread_t, att) = desugar_shorthand_prop(
+                        cx,
+                        &aname,
+                        attr_loc.dupe(),
+                        id_loc,
+                        acomments,
+                        value,
+                    )?;
+                    let acc = acc.add_spread(spread_t, Some(attr_loc));
                     atts.push(att);
                     Ok((acc, atts))
                 }
@@ -14261,9 +14277,10 @@ pub fn jsx_mk_props<'a>(
                         cx,
                         &spread.argument,
                     )?;
-                    let (_, spread_t) = typed_argument.loc();
+                    let (arg_loc, spread_t) = typed_argument.loc();
+                    let arg_loc = arg_loc.dupe();
                     let spread_t = spread_t.dupe();
-                    let acc = acc.add_spread(spread_t);
+                    let acc = acc.add_spread(spread_t, Some(arg_loc));
                     let typed_att =
                         ast::jsx::OpeningAttribute::SpreadAttribute(ast::jsx::SpreadAttribute {
                             loc: spread_loc,

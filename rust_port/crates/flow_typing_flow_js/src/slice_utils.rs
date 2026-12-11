@@ -1342,6 +1342,7 @@ pub fn object_spread_with_env<'cx, A>(
     let spread_id = state.spread_id;
     let union_t = state.union_t;
     let curr_resolve_idx = state.curr_resolve_idx;
+    let curr_operand_loc = state.curr_operand_loc;
     let resolved = object::spread::AccElement::ResolvedSlice(object::Resolved(x.clone()));
 
     let mut acc: flow_data_structure_wrapper::list::FlowOcamlList<object::spread::AccElement> = acc;
@@ -1369,6 +1370,7 @@ pub fn object_spread_with_env<'cx, A>(
                     cache,
                     spread_id,
                     curr_resolve_idx,
+                    curr_operand_loc.dupe(),
                     LowerBound::Slice(slice.clone()),
                     &Vec1::new(slice.clone()),
                 );
@@ -1379,6 +1381,7 @@ pub fn object_spread_with_env<'cx, A>(
                 cache,
                 spread_id,
                 curr_resolve_idx,
+                curr_operand_loc.dupe(),
                 LowerBound::Union(union_t),
                 &x,
             );
@@ -1386,7 +1389,7 @@ pub fn object_spread_with_env<'cx, A>(
     }
     let can_spread = flow_typing_spread_cache::can_spread(cx.spread_cache(), spread_id);
     if prev_can_spread && !can_spread {
-        let (group1, group2) =
+        let ((loc1, group1), (loc2, group2)) =
             flow_typing_spread_cache::get_error_groups(cx.spread_cache(), spread_id);
         let operand_ref = |cx: &mut Context<'cx>, bound: LowerBound| match bound {
             LowerBound::Union(t) => flow_js_utils::type_reference_with_reason_for_error(
@@ -1405,13 +1408,20 @@ pub fn object_spread_with_env<'cx, A>(
             };
         let operand1 = operand_group(cx, group1);
         let operand2 = operand_group(cx, group2);
+        let loc = match (&operand1.second, &operand2.second) {
+            (Some(_), None) => loc2.or(loc1),
+            _ => loc1.or(loc2),
+        }
+        .unwrap_or_else(|| reason.loc().dupe());
         add_output(
             cx,
             env,
             ErrorMessage::EExponentialSpread(Box::new(EExponentialSpreadData {
+                loc,
                 spread_loc: reason.loc().dupe(),
                 operand1,
                 operand2,
+                use_op: use_op.dupe(),
             })),
         )?;
         return return_(cx, use_op, any_t::error(reason.dupe()));
@@ -1424,7 +1434,7 @@ pub fn object_spread_with_env<'cx, A>(
         };
         todo_rev.drop_first();
         match operand {
-            object::spread::Operand::Type(t) => {
+            object::spread::Operand::Type(t, operand_loc) => {
                 let resolve_tool = object::ResolveTool::Resolve(object::Resolve::Next);
                 let mut new_acc = acc;
                 new_acc.push_front(resolved);
@@ -1434,6 +1444,7 @@ pub fn object_spread_with_env<'cx, A>(
                     spread_id,
                     union_t: None,
                     curr_resolve_idx,
+                    curr_operand_loc: operand_loc,
                 };
                 let tool = object::Tool::Spread(Box::new((options.clone(), state)));
                 return recurse(cx, env, use_op.dupe(), &reason, resolve_tool, tool, t);

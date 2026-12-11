@@ -610,10 +610,10 @@ fn acts_on_marker(t: &Type, d: &Destructor, markers: &BTreeSet<SubstName>) -> bo
     reaches_marker(t, markers)
         || matches!(
             d,
-            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _)))
+            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _)))
                 if todo_rev.iter().any(|operand| matches!(
                     operand,
-                    object::spread::Operand::Type(t) if reaches_marker(t, markers)
+                    object::spread::Operand::Type(t, _) if reaches_marker(t, markers)
                 ))
         )
 }
@@ -6872,6 +6872,7 @@ fn __flow_impl<'cx>(
                                 },
                                 flow_data_structure_wrapper::list::FlowOcamlList::new(),
                                 None,
+                                None,
                             ))));
                         Type::new(EvalT {
                             type_: t.dupe(),
@@ -8014,12 +8015,13 @@ fn __flow_impl<'cx>(
             let spread_id = flow_common::reason::mk_id() as i32;
             let spread_state = object::spread::State {
                 todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                    object::spread::Operand::Type(o?),
+                    object::spread::Operand::Type(o?, None),
                 ),
                 acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
                 spread_id,
                 union_t: None,
                 curr_resolve_idx: 0,
+                curr_operand_loc: None,
             };
             rec_flow(
                 cx,

@@ -1037,7 +1037,12 @@ pub(super) fn eval_destructor<'cx>(
                     rec_flow(cx, &env.push_parts_marker(id), trace, (t, &u))
                 }
                 Destructor::SpreadType(
-                    deref!(DestructorSpreadTypeData(options, todo_rev, head_slice,)),
+                    deref!(DestructorSpreadTypeData(
+                        options,
+                        todo_rev,
+                        head_slice,
+                        first_operand_loc,
+                    )),
                 ) => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);
@@ -1056,6 +1061,7 @@ pub(super) fn eval_destructor<'cx>(
                         spread_id,
                         union_t: None,
                         curr_resolve_idx: 0,
+                        curr_operand_loc: first_operand_loc.dupe(),
                     };
                     let u = UseT::new(UseTInner::ObjKitT(
                         use_op.dupe(),

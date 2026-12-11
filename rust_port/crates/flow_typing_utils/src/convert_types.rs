@@ -1445,6 +1445,7 @@ fn json_of_destructor<'cx>(
                 target,
                 operands,
                 operand_slice_opt,
+                _,
             )),
         ) => {
             let target_json = match target {
@@ -1465,7 +1466,7 @@ fn json_of_destructor<'cx>(
                     .iter()
                     .map(|operand| match operand {
                         object::spread::Operand::Slice(slice) => json_of_slice(cx, depth, slice),
-                        object::spread::Operand::Type(t) => {
+                        object::spread::Operand::Type(t, _) => {
                             json!({"kind": "Type", "type": type_to_json(cx, depth - 1, t)})
                         }
                     })

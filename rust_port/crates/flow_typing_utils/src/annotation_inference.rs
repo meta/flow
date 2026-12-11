@@ -940,7 +940,12 @@ pub fn elab_t<'cx>(
                     elab_t(cx, None, t, op)
                 }
                 Destructor::SpreadType(
-                    deref!(DestructorSpreadTypeData(target, todo_rev, head_slice,)),
+                    deref!(DestructorSpreadTypeData(
+                        target,
+                        todo_rev,
+                        head_slice,
+                        first_operand_loc,
+                    )),
                 ) => {
                     let acc: flow_data_structure_wrapper::list::FlowOcamlList<
                         flow_typing_type::type_::object::spread::AccElement,
@@ -958,6 +963,7 @@ pub fn elab_t<'cx>(
                         spread_id: flow_common::reason::mk_id() as i32,
                         union_t: None,
                         curr_resolve_idx: 0,
+                        curr_operand_loc: first_operand_loc.dupe(),
                     };
                     let t =
                         object_spread(cx, use_op, reason, target.clone(), state, inner_t.dupe());

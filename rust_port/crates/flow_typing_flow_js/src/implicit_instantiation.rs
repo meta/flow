@@ -440,7 +440,7 @@ fn spread_reversal_rests<'cx>(
     for o in todo_rev.iter() {
         rests.push(match o {
             object::spread::Operand::Slice(s) => inline_slice_to_t(cx, s),
-            object::spread::Operand::Type(t) => t.dupe(),
+            object::spread::Operand::Type(t, _) => t.dupe(),
         });
     }
     rests
@@ -509,12 +509,13 @@ fn flow_rest_reversal<'cx>(
     let spread_id = flow_common::reason::mk_id() as i32;
     let state = object::spread::State {
         todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
-            object::spread::Operand::Type(t_rest.dupe()),
+            object::spread::Operand::Type(t_rest.dupe(), None),
         ),
         acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
         spread_id,
         union_t: None,
         curr_resolve_idx: 0,
+        curr_operand_loc: None,
     };
     let u_inner = UseTInner::ObjKitT(
         unknown_use(),
@@ -1356,13 +1357,13 @@ pub mod instantiation_solver {
             // as it is now, with the type arguments of the conditional type in place. A bound is
             // checked with the solution in place of the `infer` types it mentions.
             let bound = if FlowJs::is_infer_type_implied_bound(tp) {
-                FlowJs::infer_type_implied_bound(cx, &tp.reason, &tp.name, extends_t)?
+                FlowJs::infer_type_implied_bound(cx, Some(use_op), &tp.reason, &tp.name, extends_t)?
             } else {
                 tp.bound.dupe()
             };
             let bound = type_subst::subst(
                 cx,
-                Some(unknown_use()),
+                Some(use_op.dupe()),
                 true,
                 false,
                 type_subst::Purpose::Normal,
@@ -2111,7 +2112,7 @@ pub mod kit {
             let subst_pinned = |cx: &mut Context<'cx>, t: &Type| {
                 type_subst::subst(
                     cx,
-                    Some(unknown_use()),
+                    Some(use_op.dupe()),
                     true,
                     false,
                     type_subst::Purpose::Normal,

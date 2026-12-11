@@ -703,6 +703,7 @@ pub fn get_config<'cx>(
                     },
                     Default::default(),
                     Some(ref_slice),
+                    None,
                 ))),
             )?
         };

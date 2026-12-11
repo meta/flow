@@ -1432,16 +1432,19 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         | Destructor::RequiredType
         | Destructor::PartialType
         | Destructor::EnumType => t.dupe(),
-        Destructor::SpreadType(deref!(DestructorSpreadTypeData(options, tlist, acc))) => {
+        Destructor::SpreadType(
+            deref!(DestructorSpreadTypeData(options, tlist, acc, first_loc,)),
+        ) => {
             let (tlist_prime, tlist_changed) = list_utils::ident_map_ocaml_list(
                 |op| mapper.object_kit_spread_operand(cx, map_cx, op.clone()),
                 |a, b| match (a, b) {
                     (object::spread::Operand::Slice(sa), object::spread::Operand::Slice(sb)) => {
                         sa.ptr_eq(sb)
                     }
-                    (object::spread::Operand::Type(ta), object::spread::Operand::Type(tb)) => {
-                        ta.ptr_eq(tb)
-                    }
+                    (
+                        object::spread::Operand::Type(ta, la),
+                        object::spread::Operand::Type(tb, lb),
+                    ) => ta.ptr_eq(tb) && la == lb,
                     _ => false,
                 },
                 tlist.dupe(),
@@ -1463,6 +1466,7 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                     options.clone(),
                     tlist_prime,
                     acc_prime,
+                    first_loc.dupe(),
                 ))))
             }
         }
@@ -1705,12 +1709,12 @@ pub fn object_kit_spread_operand_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>
                 object::spread::Operand::Slice(slice_prime)
             }
         }
-        object::spread::Operand::Type(ref inner_t) => {
+        object::spread::Operand::Type(ref inner_t, ref loc) => {
             let inner_t_prime = mapper.type_(cx, map_cx, inner_t.dupe());
             if inner_t.ptr_eq(&inner_t_prime) {
                 operand
             } else {
-                object::spread::Operand::Type(inner_t_prime)
+                object::spread::Operand::Type(inner_t_prime, loc.dupe())
             }
         }
     }

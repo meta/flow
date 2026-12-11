@@ -665,7 +665,8 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
             deref!(flow_typing_type::type_::DestructorSpreadTypeData(
                 _,
                 ts,
-                head_slice
+                head_slice,
+                _
             )),
         ) => {
             let acc = ts.iter().fold(acc, |acc, operand| {
@@ -1196,6 +1197,6 @@ pub fn object_kit_spread_operand_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>
     use flow_typing_type::type_::object::spread::Operand;
     match operand {
         Operand::Slice(slice) => visitor.object_kit_spread_operand_slice(cx, acc, slice),
-        Operand::Type(t) => visitor.type_(cx, pole_todo(), acc, t),
+        Operand::Type(t, _) => visitor.type_(cx, pole_todo(), acc, t),
     }
 }

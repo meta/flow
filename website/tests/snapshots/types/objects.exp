@@ -487,11 +487,11 @@ No errors!
 === block 43 ===
 Error ------------------------------------------------------------------------------- -:9:6
 
-Computing the spread [1] may lead to an exponentially large number of cases to reason about because
-`{b: number} | {}` [2] and `{c: number} | {}` [3] are both unions, and spreading multiple unions produces one result for
-every combination of their members. Please use at most one union type per spread to simplify reasoning about the spread
-result. You may be able to get rid of a union by specifying a more general type that captures all of the branches of the
-union. [exponential-spread]
+Cannot spread object literal because computing the spread [1] may lead to an exponentially large number of cases to
+reason about because `{b: number} | {}` [2] and `{c: number} | {}` [3] are both unions, and spreading multiple unions
+produces one result for every combination of their members. Please use at most one union type per spread to simplify
+reasoning about the spread result. You may be able to get rid of a union by specifying a more general type that captures
+all of the branches of the union. [exponential-spread]
 
    -:9:6
     9|   ...cond2 ? {b: 2} : {}, // Error: too many combinations to reason about

@@ -1635,6 +1635,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                     | VirtualRootUseOp::AssertionFunctionConsistency(..)
                     | VirtualRootUseOp::ArraySpread(..)
                     | VirtualRootUseOp::GeneratorReturn(..)
+                    | VirtualRootUseOp::ConditionalType(..)
                     | VirtualRootUseOp::OpaqueTypeBound(..)
                     | VirtualRootUseOp::TypeParamDefault(..)
                     | VirtualRootUseOp::ForOf(..)
@@ -2886,7 +2887,8 @@ fn recursion_limit_use_op_placement(
             }
             VirtualRootUseOp::ArraySpread(loc)
             | VirtualRootUseOp::GeneratorReturn(loc)
-            | VirtualRootUseOp::ForOf(loc) => loc_only_if_current(loc),
+            | VirtualRootUseOp::ForOf(loc)
+            | VirtualRootUseOp::ConditionalType(loc) => loc_only_if_current(loc),
             VirtualRootUseOp::TypeParamDefault(deref!((default_loc, _))) => {
                 loc_only_if_current(default_loc)
             }

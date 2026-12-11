@@ -1905,7 +1905,7 @@ fn convert_inner<'a>(
                 }));
             let t = match FlowJs::mk_possibly_evaluated_destructor_for_annotations(
                 cx,
-                type_::unknown_use(),
+                type_::UseOp::op(type_::RootUseOp::ConditionalType(Box::new(loc.dupe()))),
                 &reason,
                 &check_t,
                 &destructor,
@@ -4789,7 +4789,7 @@ fn convert_object<'a>(
 
     #[derive(Clone)]
     enum AccElement {
-        Spread(Type),
+        Spread(Type, ALoc),
         Slice {
             dicts: Vec<DictType>,
             pmap: type_::properties::PropertiesMap,
@@ -4857,12 +4857,12 @@ fn convert_object<'a>(
             Ok(())
         }
 
-        fn add_spread(&mut self, t: Type) {
+        fn add_spread(&mut self, t: Type, loc: ALoc) {
             let mut tail = std::mem::take(&mut self.tail);
             if let Some(slice) = self.head_slice() {
                 tail.push(slice);
             }
-            tail.push(AccElement::Spread(t));
+            tail.push(AccElement::Spread(t, loc));
             self.dicts.clear();
             self.pmap = type_::properties::PropertiesMap::new();
             self.tail = tail;
@@ -5752,8 +5752,8 @@ fn convert_object<'a>(
             }
             Property::SpreadProperty(sp) => {
                 let argument_ast = convert_inner(cx, env, &sp.argument)?;
-                let t = argument_ast.loc().1.dupe();
-                acc.add_spread(t);
+                let (arg_loc, t) = argument_ast.loc();
+                acc.add_spread(t.dupe(), arg_loc.dupe());
                 prop_asts.push(Property::SpreadProperty(
                     ast::types::object::SpreadProperty {
                         loc: sp.loc.dupe(),
@@ -5807,7 +5807,9 @@ fn convert_object<'a>(
 
             fn acc_element_to_operand(el: &AccElement, reason: &Reason) -> object::spread::Operand {
                 match el {
-                    AccElement::Spread(t) => object::spread::Operand::Type(t.dupe()),
+                    AccElement::Spread(t, loc) => {
+                        object::spread::Operand::Type(t.dupe(), Some(loc.dupe()))
+                    }
                     AccElement::Slice { dicts, pmap } => object::spread::Operand::Slice(
                         object::spread::OperandSlice::new(object::spread::OperandSliceInner {
                             reason: reason.dupe(),
@@ -5820,7 +5822,7 @@ fn convert_object<'a>(
             }
 
             match (&head, &tail[..]) {
-                (AccElement::Spread(t), ts) => {
+                (AccElement::Spread(t, spread_loc), ts) => {
                     let operands: flow_data_structure_wrapper::list::FlowOcamlList<
                         object::spread::Operand,
                     > = ts
@@ -5833,7 +5835,10 @@ fn convert_object<'a>(
                         &reason,
                         &t.dupe(),
                         &Destructor::SpreadType(Box::new(DestructorSpreadTypeData(
-                            target, operands, None,
+                            target,
+                            operands,
+                            None,
+                            Some(spread_loc.dupe()),
                         ))),
                         eval::Id::generate_id(),
                     )
@@ -5846,7 +5851,7 @@ fn convert_object<'a>(
                     },
                     rest,
                 ) if !rest.is_empty()
-                    && let AccElement::Spread(spread_t_ref) = &rest[0] =>
+                    && let AccElement::Spread(spread_t_ref, spread_loc) = &rest[0] =>
                 {
                     let spread_t = spread_t_ref.dupe();
                     let head_slice_val =
@@ -5871,6 +5876,7 @@ fn convert_object<'a>(
                             target,
                             operands,
                             Some(head_slice_val),
+                            Some(spread_loc.dupe()),
                         ))),
                         eval::Id::generate_id(),
                     )

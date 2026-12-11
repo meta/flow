@@ -3640,14 +3640,14 @@ impl<'e> Walker<'e> {
         else {
             return false;
         };
-        let Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _))) =
+        let Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _))) =
             defer_use_t.2.deref()
         else {
             return false;
         };
         self.marker_of(type_).is_none()
             && todo_rev.iter().all(|operand| match operand {
-                object::spread::Operand::Type(t) => self.marker_of(t).is_none(),
+                object::spread::Operand::Type(t, _) => self.marker_of(t).is_none(),
                 object::spread::Operand::Slice(_) => true,
             })
     }
@@ -7188,7 +7188,7 @@ impl<'e> Walker<'e> {
                 if !self.mentions(cx, l)
                     && let Some((bounded, d)) = self.reversal_target(cx, type_, d)
                     && let Destructor::SpreadType(
-                        deref!(DestructorSpreadTypeData(_, todo_rev, head_slice,)),
+                        deref!(DestructorSpreadTypeData(_, todo_rev, head_slice, _)),
                     ) = &d =>
             {
                 // Subtyping checks the props of `l` against those of the other operands in the
@@ -7223,10 +7223,10 @@ impl<'e> Walker<'e> {
             // made in full, with the markers inside its props, as the flow-based solve flows `l`
             // into the evaluated spread. (A spread of a union makes a union, which the flow-based
             // solve matches by speculation.)
-            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _)))
+            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _)))
                 if self.marker_of(type_).is_none()
                     && todo_rev.iter().all(|operand| match operand {
-                        object::spread::Operand::Type(t) => self.marker_of(t).is_none(),
+                        object::spread::Operand::Type(t, _) => self.marker_of(t).is_none(),
                         object::spread::Operand::Slice(_) => true,
                     })
                     && !self.mentions(cx, l)
@@ -7697,8 +7697,14 @@ impl<'e> Walker<'e> {
         type_: &Type,
         d: &Destructor,
     ) -> Option<(ReversalTarget, Destructor)> {
-        let Destructor::SpreadType(deref!(DestructorSpreadTypeData(target, todo_rev, head_slice))) =
-            d
+        let Destructor::SpreadType(
+            deref!(DestructorSpreadTypeData(
+                target,
+                todo_rev,
+                head_slice,
+                first_operand_loc
+            )),
+        ) = d
         else {
             return self
                 .marker_through_identity(cx, type_)
@@ -7710,34 +7716,41 @@ impl<'e> Walker<'e> {
         let mut found = None;
         let mut nested = Vec::new();
         let mut others = Vec::new();
-        let operands = std::iter::once(object::spread::Operand::Type(type_.dupe()))
-            .chain(todo_rev.iter().cloned())
-            .collect::<Vec<_>>();
+        let operands = std::iter::once(object::spread::Operand::Type(
+            type_.dupe(),
+            first_operand_loc.dupe(),
+        ))
+        .chain(todo_rev.iter().cloned())
+        .collect::<Vec<_>>();
         for operand in operands {
             match &operand {
-                object::spread::Operand::Type(t) => match self.marker_through_identity(cx, t) {
-                    Some(name) if !self.has_evidence(&name) => {
-                        if found.is_some() {
-                            return None;
+                object::spread::Operand::Type(t, loc) => {
+                    match self.marker_through_identity(cx, t) {
+                        Some(name) if !self.has_evidence(&name) => {
+                            if found.is_some() {
+                                return None;
+                            }
+                            found = Some((name, loc.dupe()));
                         }
-                        found = Some(name);
+                        Some(_) => {
+                            let t = self.with_evidence(cx, t, &reason);
+                            others.push(object::spread::Operand::Type(t, loc.dupe()));
+                        }
+                        None if self.is_spread_with_markers(cx, t) => nested.push(operand.clone()),
+                        None => others.push(operand.clone()),
                     }
-                    Some(_) => {
-                        let t = self.with_evidence(cx, t, &reason);
-                        others.push(object::spread::Operand::Type(t));
-                    }
-                    None if self.is_spread_with_markers(cx, t) => nested.push(operand.clone()),
-                    None => others.push(operand.clone()),
-                },
+                }
                 object::spread::Operand::Slice(_) => others.push(operand.clone()),
             }
         }
-        let name = match (found, nested.as_slice()) {
-            (Some(name), _) => {
+        let (name, target_loc) = match (found, nested.as_slice()) {
+            (Some((name, loc)), _) => {
                 others.extend(nested);
-                ReversalTarget::Marker(name)
+                (ReversalTarget::Marker(name), loc)
             }
-            (None, [object::spread::Operand::Type(t)]) => ReversalTarget::Spread(t.dupe()),
+            (None, [object::spread::Operand::Type(t, loc)]) => {
+                (ReversalTarget::Spread(t.dupe()), loc.dupe())
+            }
             (None, _) => return None,
         };
         let mut list = flow_data_structure_wrapper::list::FlowOcamlList::new();
@@ -7750,6 +7763,7 @@ impl<'e> Walker<'e> {
                 target.clone(),
                 list,
                 head_slice.clone(),
+                target_loc,
             ))),
         ))
     }
@@ -7788,7 +7802,7 @@ impl<'e> Walker<'e> {
             .into_iter()
             .chain(todo_rev.iter().map_while(|operand| match operand {
                 object::spread::Operand::Slice(slice) => Some(slice),
-                object::spread::Operand::Type(_) => None,
+                object::spread::Operand::Type(..) => None,
             }))
             .flat_map(|slice| slice.prop_map.iter())
             .filter(|(name, _)| seen.insert(*name))
@@ -7886,12 +7900,12 @@ impl<'e> Walker<'e> {
     /// Whether a spread has several operands that are markers without evidence yet: its reversal
     /// waits for the other arguments, which may give all but one of them a solution.
     fn spread_waits<'cx>(&self, cx: &mut Context<'cx>, type_: &Type, d: &Destructor) -> bool {
-        let Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _))) = d else {
+        let Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _))) = d else {
             return false;
         };
         let operands: Vec<Type> = std::iter::once(type_.dupe())
             .chain(todo_rev.iter().filter_map(|o| match o {
-                object::spread::Operand::Type(t) => Some(t.dupe()),
+                object::spread::Operand::Type(t, _) => Some(t.dupe()),
                 object::spread::Operand::Slice(_) => None,
             }))
             .collect();
@@ -7965,7 +7979,9 @@ impl<'e> Walker<'e> {
                 })?
                 .flatten()
             }
-            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, head_slice))) => {
+            Destructor::SpreadType(
+                deref!(DestructorSpreadTypeData(_, todo_rev, head_slice, _)),
+            ) => {
                 let acc = match head_slice {
                     Some(slice) => flow_data_structure_wrapper::list::FlowOcamlList::unit(
                         object::spread::AccElement::InlineSlice(slice.clone()),
@@ -8095,11 +8111,11 @@ impl<'e> Walker<'e> {
                     // those of `u`. That waits for the end of the walk.
                     if matches!(target, ReversalTarget::Marker(_))
                         && let Destructor::SpreadType(
-                            deref!(DestructorSpreadTypeData(_, others, head_slice,)),
+                            deref!(DestructorSpreadTypeData(_, others, head_slice, _)),
                         ) = &d
                         && (head_slice.iter().any(|s| self.slice_mentions(cx, s))
                             || others.iter().any(|operand| match operand {
-                                object::spread::Operand::Type(t) => self.mentions(cx, t),
+                                object::spread::Operand::Type(t, _) => self.mentions(cx, t),
                                 object::spread::Operand::Slice(s) => self.slice_mentions(cx, s),
                             }))
                     {

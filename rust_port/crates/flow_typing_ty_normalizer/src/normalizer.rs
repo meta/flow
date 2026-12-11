@@ -3780,7 +3780,7 @@ mod type_converter {
             operand: &spread::Operand,
         ) -> Result<ALocTy, Error> {
             match operand {
-                spread::Operand::Type(t) => type__::<I>(env, state, None, t),
+                spread::Operand::Type(t, _) => type__::<I>(env, state, None, t),
                 spread::Operand::Slice(slice) => spread_operand_slice::<I>(env, state, slice),
             }
         }
@@ -4117,7 +4117,7 @@ mod type_converter {
                 let ty_prime = type__::<I>(env, state, None, t_prime)?;
                 Ok(Arc::new(ty::Ty::Utility(ty::Utility::Omit(ty, ty_prime))))
             }
-            D::SpreadType(deref!(DestructorSpreadTypeData(target, operands, head_slice))) => {
+            D::SpreadType(deref!(DestructorSpreadTypeData(target, operands, head_slice, _))) => {
                 spread::<I>(env, state, ty, target, operands, head_slice.as_ref())
             }
             D::SpreadTupleType(

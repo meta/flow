@@ -2096,6 +2096,7 @@ pub enum VirtualRootUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     AssertionFunctionConsistency(Box<AssertionFunctionConsistencyData<L>>),
     ArraySpread(Box<L>),
     GeneratorReturn(Box<L>),
+    ConditionalType(Box<L>),
     OpaqueTypeBound(Box<(L, L)>),
     TypeParamDefault(Box<(L, L)>),
     ForOf(Box<L>),
@@ -7545,6 +7546,7 @@ pub struct DestructorSpreadTypeData(
     pub object::spread::Target,
     pub flow_data_structure_wrapper::list::FlowOcamlList<object::spread::Operand>,
     pub Option<object::spread::OperandSlice>,
+    pub Option<ALoc>,
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10531,7 +10533,7 @@ pub mod object {
         #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum Operand {
             Slice(OperandSlice),
-            Type(Type),
+            Type(Type, Option<ALoc>),
         }
 
         #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10547,6 +10549,7 @@ pub mod object {
             pub spread_id: i32,
             pub union_t: Option<Type>,
             pub curr_resolve_idx: i32,
+            pub curr_operand_loc: Option<ALoc>,
         }
 
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13408,6 +13411,7 @@ pub fn string_of_root_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualRootUseOp::AssertionFunctionConsistency(..) => "AssertionFunctionConsistency",
         VirtualRootUseOp::ArraySpread(..) => "ArraySpread",
         VirtualRootUseOp::GeneratorReturn(..) => "GeneratorReturn",
+        VirtualRootUseOp::ConditionalType(..) => "ConditionalType",
         VirtualRootUseOp::OpaqueTypeBound(..) => "OpaqueTypeBound",
         VirtualRootUseOp::TypeParamDefault(..) => "TypeParamDefault",
         VirtualRootUseOp::ForOf(..) => "ForOf",

@@ -2756,9 +2756,11 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for EInexactMayOverwriteIn
     serde::Deserialize
 )]
 pub struct EExponentialSpreadData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub loc: L,
     pub spread_loc: L,
     pub operand1: ExponentialSpreadOperandGroup<ErrorTypeReferenceWithLocData<L>>,
     pub operand2: ExponentialSpreadOperandGroup<ErrorTypeReferenceWithLocData<L>>,
+    pub use_op: VirtualUseOp<L>,
 }
 
 #[derive(
@@ -6499,11 +6501,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             EExponentialSpread(
                 deref!(EExponentialSpreadData {
+                    loc,
                     spread_loc,
                     operand1,
                     operand2,
+                    use_op,
                 }),
             ) => EExponentialSpread(Box::new(EExponentialSpreadData {
+                loc: f(loc),
                 spread_loc: f(spread_loc),
                 operand1: map_exponential_spread_operand_group(
                     map_error_type_ref_with_reason,
@@ -6513,6 +6518,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     map_error_type_ref_with_reason,
                     operand2,
                 ),
+                use_op: map_use_op(use_op),
             })),
 
             EAssignConstLikeBinding(
@@ -8798,11 +8804,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             EExponentialSpread(
                 deref!(EExponentialSpreadData {
+                    loc,
                     spread_loc,
                     operand1,
                     operand2,
+                    use_op,
                 }),
             ) => EExponentialSpread(Box::new(EExponentialSpreadData {
+                loc,
                 spread_loc,
                 operand1: map_exponential_spread_operand_group(
                     |r| map_error_type_ref_with_reason(f, r),
@@ -8812,6 +8821,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     |r| map_error_type_ref_with_reason(f, r),
                     operand2,
                 ),
+                use_op: map_use_op(f, use_op),
             })),
 
             EInexactMayOverwriteIndexer(
@@ -9533,6 +9543,9 @@ where
         ErrorMessage::EInexactMayOverwriteIndexer(
             deref!(EInexactMayOverwriteIndexerData { use_op, .. }),
         ) => util(use_op),
+        ErrorMessage::EExponentialSpread(deref!(EExponentialSpreadData { use_op, .. })) => {
+            util(use_op)
+        }
         ErrorMessage::EImplicitInstantiationUnderconstrainedError(
             deref!(EImplicitInstantiationUnderconstrainedErrorData { use_op, .. }),
         ) => util(use_op),
@@ -9757,21 +9770,6 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             ) => Some(type_guard.loc.dupe()),
 
             Self::EDefinitionCycle(dependencies) => Some(dependencies.first().0.loc.dupe()),
-
-            Self::EExponentialSpread(
-                deref!(EExponentialSpreadData {
-                    operand1,
-                    operand2,
-                    ..
-                }),
-            ) => {
-                let union = match (&operand1.second, &operand2.second) {
-                    (None, _) => &operand1.first,
-                    (_, None) => &operand2.first,
-                    (Some(t), _) => t,
-                };
-                Some(union.loc.dupe())
-            }
 
             Self::EBindingError(deref!((_, loc, _, _))) => Some(loc.dupe()),
 
@@ -10036,6 +10034,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::ECannotSpreadInterface(deref!(ECannotSpreadInterfaceData { .. }))
             | Self::ECannotSpreadIndexerOnRight(deref!(ECannotSpreadIndexerOnRightData { .. }))
             | Self::EInexactMayOverwriteIndexer(deref!(EInexactMayOverwriteIndexerData { .. }))
+            | Self::EExponentialSpread(deref!(EExponentialSpreadData { .. }))
             | Self::EFunctionCallExtraArg { .. }
             | Self::ENotAReactComponent(..)
             | Self::EIncompatibleTypesWithUseOp(..)
@@ -11320,9 +11319,11 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
             ErrorMessage::EExponentialSpread(
                 deref!(EExponentialSpreadData {
+                    loc,
                     spread_loc,
                     operand1,
                     operand2,
+                    use_op,
                 }),
             ) => {
                 let message_type_ref =
@@ -11330,13 +11331,24 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         loc: t.reference_loc,
                         desc: expect_type_desc(t.type_desc),
                     };
-                Normal(Message::MessageExponentialSpread(Box::new(
-                    MessageExponentialSpreadData {
-                        spread_loc,
-                        operand1: map_exponential_spread_operand_group(message_type_ref, operand1),
-                        operand2: map_exponential_spread_operand_group(message_type_ref, operand2),
-                    },
-                )))
+                UseOp(Box::new(UseOpData {
+                    loc,
+                    message: Message::MessageExponentialSpread(Box::new(
+                        MessageExponentialSpreadData {
+                            spread_loc,
+                            operand1: map_exponential_spread_operand_group(
+                                message_type_ref,
+                                operand1,
+                            ),
+                            operand2: map_exponential_spread_operand_group(
+                                message_type_ref,
+                                operand2,
+                            ),
+                        },
+                    )),
+                    explanation: None,
+                    use_op,
+                }))
             }
             ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidMemberAccess(
                 deref!(EnumInvalidMemberAccessData {

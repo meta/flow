@@ -21,6 +21,7 @@
 //! lower bounds when it's just resolved twice because of the separate resolution jobs.
 
 use dupe::Dupe;
+use flow_aloc::ALoc;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_typing_errors::intermediate_error_types::ExponentialSpreadOperandGroup;
 use flow_typing_type::type_::Type;
@@ -41,9 +42,12 @@ pub type LowerBoundGroup = ExponentialSpreadOperandGroup<LowerBound>;
 pub enum CacheState {
     Ok {
         resolve_idx: Option<i32>,
-        slices: FlowOrdMap<i32, (ObjectSlice, LowerBoundGroup)>,
+        slices: FlowOrdMap<i32, (ObjectSlice, Option<ALoc>, LowerBoundGroup)>,
     },
-    Error(LowerBoundGroup, LowerBoundGroup),
+    Error(
+        (Option<ALoc>, LowerBoundGroup),
+        (Option<ALoc>, LowerBoundGroup),
+    ),
 }
 
 #[derive(Debug, Clone, Default, Dupe)]
@@ -62,6 +66,7 @@ pub fn add_lower_bound(
     cache: &mut SpreadCache,
     spread_id: i32,
     resolve_idx: i32,
+    operand_loc: Option<ALoc>,
     bound: LowerBound,
     objtypes: &Vec1<ObjectSlice>,
 ) {
@@ -83,6 +88,7 @@ pub fn add_lower_bound(
                     None => {
                         let entry = (
                             objtypes.first().clone(),
+                            operand_loc,
                             ExponentialSpreadOperandGroup {
                                 first: bound,
                                 second: None,
@@ -91,7 +97,7 @@ pub fn add_lower_bound(
                         let has_multi = objtypes.len() != 1;
                         (entry, has_multi)
                     }
-                    Some((slice, group)) => {
+                    Some((slice, prev_loc, group)) => {
                         let has_new_lower_bound = objtypes.iter().any(|s| &slice != s);
                         // The members of a union operand can arrive in more than one part: they
                         // are still that one union.
@@ -107,7 +113,10 @@ pub fn add_lower_bound(
                             first: group.first,
                             second,
                         };
-                        ((slice, group), has_new_lower_bound)
+                        (
+                            (slice, prev_loc.or(operand_loc), group),
+                            has_new_lower_bound,
+                        )
                     }
                 }
             };
@@ -117,9 +126,9 @@ pub fn add_lower_bound(
             if has_multiple_lower_bounds {
                 match idx_option {
                     Some(idx) if idx != resolve_idx => {
-                        let group1 = map.get(&resolve_idx).unwrap().1.clone();
-                        let group2 = map.get(&idx).unwrap().1.clone();
-                        CacheState::Error(group1, group2)
+                        let (_, loc1, group1) = map.get(&resolve_idx).unwrap().clone();
+                        let (_, loc2, group2) = map.get(&idx).unwrap().clone();
+                        CacheState::Error((loc1, group1), (loc2, group2))
                     }
                     _ => CacheState::Ok {
                         resolve_idx: Some(resolve_idx),
@@ -137,7 +146,13 @@ pub fn add_lower_bound(
     cache.0.insert(spread_id, state_prime);
 }
 
-pub fn get_error_groups(cache: &SpreadCache, spread_id: i32) -> (LowerBoundGroup, LowerBoundGroup) {
+pub fn get_error_groups(
+    cache: &SpreadCache,
+    spread_id: i32,
+) -> (
+    (Option<ALoc>, LowerBoundGroup),
+    (Option<ALoc>, LowerBoundGroup),
+) {
     match cache.0.get(&spread_id) {
         Some(CacheState::Error(group1, group2)) => (group1.clone(), group2.clone()),
         _ => panic!(

@@ -1221,7 +1221,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                         type_::object::spread::Operand::Slice(os) => {
                             operand_slice(&os.reason, &os.prop_map, &os.dicts)
                         }
-                        type_::object::spread::Operand::Type(t) => kid(tvars, t),
+                        type_::object::spread::Operand::Type(t, _) => kid(tvars, t),
                     }
                 };
             let todo_strs: Vec<String> = state
@@ -3759,9 +3759,11 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         }
         ErrorMessage::EExponentialSpread(
             deref!(EExponentialSpreadData {
+                loc,
                 spread_loc,
                 operand1,
                 operand2,
+                use_op,
             }),
         ) => {
             let format_operand_group =
@@ -3773,10 +3775,12 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                     format!("[{}; {}]", dump_error_type_reference(cx, &g.first), second)
                 };
             format!(
-                "EExponentialSpread(Box::new(EExponentialSpreadData {})) ({}) ({})",
+                "EExponentialSpread(Box::new(EExponentialSpreadData ({}, {}, {}, {}, {})))",
+                string_of_aloc(None, loc),
                 string_of_aloc(None, spread_loc),
                 format_operand_group(operand1),
-                format_operand_group(operand2)
+                format_operand_group(operand2),
+                string_of_use_op(use_op)
             )
         }
         ErrorMessage::EEnumError(enum_error) => match enum_error {

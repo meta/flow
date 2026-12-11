@@ -3464,9 +3464,10 @@ fn merge_annot<'cx>(
                 |cx: &mut Context<'cx>, elem: &ObjSpreadAnnotElem<ALoc, Pack::Packed<ALoc>>| {
                     match elem {
                         ObjSpreadAnnotElem::ObjSpreadAnnotElem(t) => {
-                            Some(type_::object::spread::Operand::Type(merge_impl(
-                                env, cx, file, t, false, false,
-                            )))
+                            Some(type_::object::spread::Operand::Type(
+                                merge_impl(env, cx, file, t, false, false),
+                                None,
+                            ))
                         }
                         ObjSpreadAnnotElem::ObjSpreadAnnotSlice(
                             deref!(ObjSpreadAnnotSliceData {
@@ -3491,12 +3492,12 @@ fn merge_annot<'cx>(
                 .collect();
             let first = merged_elems_rev.remove(0);
             let (t, todo_rev, head_slice) = match first {
-                type_::object::spread::Operand::Type(t) => (t, merged_elems_rev, None),
+                type_::object::spread::Operand::Type(t, _) => (t, merged_elems_rev, None),
                 type_::object::spread::Operand::Slice(slice) => match merged_elems_rev.first() {
-                    Some(type_::object::spread::Operand::Type(_)) => {
+                    Some(type_::object::spread::Operand::Type(..)) => {
                         let second = merged_elems_rev.remove(0);
                         match second {
-                            type_::object::spread::Operand::Type(t) => {
+                            type_::object::spread::Operand::Type(t, _) => {
                                 (t, merged_elems_rev, Some(slice))
                             }
                             _ => unreachable!(),
@@ -3521,6 +3522,7 @@ fn merge_annot<'cx>(
                             target,
                             todo_rev.into_iter().collect(),
                             head_slice,
+                            None,
                         ),
                     ))),
                 )),
@@ -4145,9 +4147,10 @@ fn merge_obj_spread_lit<'cx>(
             })
         };
     let merge_elem = |elem: &ObjValueSpreadElem<ALoc, Pack::Packed<ALoc>>| match elem {
-        ObjValueSpreadElem::ObjValueSpreadElem(t) => {
-            type_::object::spread::Operand::Type(merge_impl(env, cx, file, t, as_const, false))
-        }
+        ObjValueSpreadElem::ObjValueSpreadElem(t) => type_::object::spread::Operand::Type(
+            merge_impl(env, cx, file, t, as_const, false),
+            None,
+        ),
         ObjValueSpreadElem::ObjValueSpreadSlice(props) => {
             type_::object::spread::Operand::Slice(merge_slice(cx, props))
         }
@@ -4156,12 +4159,14 @@ fn merge_obj_spread_lit<'cx>(
         elems.iter().rev().map(merge_elem).collect();
     let first = merged_elems_rev.remove(0);
     let (t, todo_rev, head_slice) = match first {
-        type_::object::spread::Operand::Type(t) => (t, merged_elems_rev, None),
+        type_::object::spread::Operand::Type(t, _) => (t, merged_elems_rev, None),
         type_::object::spread::Operand::Slice(slice) => match merged_elems_rev.first() {
-            Some(type_::object::spread::Operand::Type(_)) => {
+            Some(type_::object::spread::Operand::Type(..)) => {
                 let second = merged_elems_rev.remove(0);
                 match second {
-                    type_::object::spread::Operand::Type(t) => (t, merged_elems_rev, Some(slice)),
+                    type_::object::spread::Operand::Type(t, _) => {
+                        (t, merged_elems_rev, Some(slice))
+                    }
                     _ => unreachable!(),
                 }
             }
@@ -4204,6 +4209,7 @@ fn merge_obj_spread_lit<'cx>(
         spread_id: reason::mk_id() as i32,
         union_t: None,
         curr_resolve_idx: 0,
+        curr_operand_loc: None,
     };
     annotation_inference::object_spread(cx, use_op, reason, target, state, t)
 }

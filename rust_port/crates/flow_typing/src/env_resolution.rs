@@ -691,7 +691,7 @@ fn resolve_hint<'cx>(
                             }
                             ObjectPropPatternHint::ObjectSpreadPropPatternHint(h) => {
                                 let t = resolve_hint_node(cx, loc.dupe(), h)?;
-                                acc.add_spread(t)
+                                acc.add_spread(t, None)
                             }
                         })
                     },
@@ -1675,7 +1675,7 @@ fn resolve_binding<'cx>(
                             {
                                 let spread =
                                     synthesizable_expression(cx, EnclosingContext::NoContext, exp)?;
-                                acc.add_spread(spread)
+                                acc.add_spread(spread, Some(exp.loc().dupe()))
                             }
                             Property::NormalProperty(NormalProperty::Method {
                                 loc: prop_loc,

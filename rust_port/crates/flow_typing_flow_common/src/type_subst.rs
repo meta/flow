@@ -1832,9 +1832,9 @@ impl<'cx> TypeMapper<'cx, ()> for StrictnessJoiner {
                 })))
             }
             // A spread produces an object with the strictness of its target.
-            Destructor::SpreadType(deref!(DestructorSpreadTypeData(target, operands, acc)))
-                if self.join.join(target.strictness_kind()) != target.strictness_kind() =>
-            {
+            Destructor::SpreadType(
+                deref!(DestructorSpreadTypeData(target, operands, acc, first_loc,)),
+            ) if self.join.join(target.strictness_kind()) != target.strictness_kind() => {
                 let target_prime = match *target {
                     object::spread::Target::Value {
                         make_seal,
@@ -1857,6 +1857,7 @@ impl<'cx> TypeMapper<'cx, ()> for StrictnessJoiner {
                     target_prime,
                     operands.dupe(),
                     acc.clone(),
+                    first_loc.dupe(),
                 ))))
             }
             _ => t_prime,
