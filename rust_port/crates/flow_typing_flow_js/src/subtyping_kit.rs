@@ -3586,6 +3586,39 @@ fn flow_to_mutable_child<'cx>(
 //    * [T1, T2] ~> Array<Y>[U1] checks T1 ~> U1
 //    * [T1] ~> Array<Y>[U1, U2] checks T1 ~> U1
 //    * Array<X>[T1, T2] ~> Array<Y>[U1, U2] checks [T1, T2] ~> Array<Y>[U1, U2]
+fn single_elem_loc(
+    is_lit: bool,
+    elements: &[TupleElement],
+    inexact: bool,
+    rest: Option<&TupleElement>,
+) -> Option<ALoc> {
+    if is_lit && !inexact && rest.is_none() && elements.len() == 1 {
+        Some(elements[0].reason.loc().dupe())
+    } else {
+        None
+    }
+}
+
+fn array_elem_compat_use_op(
+    r1: &Reason,
+    r2: &Reason,
+    lower_t: flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT,
+    upper_t: flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT,
+    elem_loc: Option<ALoc>,
+    use_op: UseOp,
+) -> UseOp {
+    VirtualUseOp::frame(
+        VirtualFrameUseOp::ArrayElementCompatibility(Box::new(ArrayElementCompatibilityData {
+            lower: r1.dupe(),
+            upper: r2.dupe(),
+            lower_t,
+            upper_t,
+            elem_loc,
+        })),
+        use_op,
+    )
+}
+
 fn array_flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3593,10 +3626,11 @@ fn array_flow<'cx>(
     use_op: UseOp,
     lit1: bool,
     strictness_kind: TypeStrictnessKind,
-    _r1: &Reason,
+    r1: &Reason,
+    r2: &Reason,
     l: &Type,
     u: &Type,
-    ts1: &[Type],
+    elements1: &[TupleElement],
     inexact1: bool,
     rest1: Option<&TupleElement>,
     e1: &Type,
@@ -3604,13 +3638,34 @@ fn array_flow<'cx>(
     rest2: Option<&TupleElement>,
     e2: &Type,
 ) -> Result<(), FlowJsException> {
+    let lower_t = flow_js_utils::type_or_type_desc_for_error(l);
+    let upper_t = flow_js_utils::type_or_type_desc_for_error(u);
+    let default_use_op = array_elem_compat_use_op(
+        r1,
+        r2,
+        lower_t.clone(),
+        upper_t.clone(),
+        None,
+        use_op.dupe(),
+    );
+    let mk_elem_use_op = |elem_loc: Option<ALoc>| match elem_loc {
+        None => default_use_op.dupe(),
+        Some(_) => array_elem_compat_use_op(
+            r1,
+            r2,
+            lower_t.clone(),
+            upper_t.clone(),
+            elem_loc,
+            use_op.dupe(),
+        ),
+    };
     let lit = lit1 || strictness_kind.is_typescript_loose();
     // Against an upper rest element, the unknown elements of an inexact lower view are like a
     // rest element of its element type.
     let lower_rest_t = rest1
         .map(|rest| &rest.t)
         .or_else(|| (inexact1 && rest2.is_some()).then_some(e1));
-    let mut iter1 = ts1.iter();
+    let mut iter1 = elements1.iter();
     let mut iter2 = ts2.iter();
     let mut index = 0usize;
     loop {
@@ -3625,7 +3680,7 @@ fn array_flow<'cx>(
                                 cx,
                                 env,
                                 trace,
-                                use_op.dupe(),
+                                default_use_op.dupe(),
                                 cause,
                                 lit,
                                 rest1_t,
@@ -3638,23 +3693,41 @@ fn array_flow<'cx>(
                             lower_array_t: l.dupe(),
                             upper_array_t: u.dupe(),
                         };
-                        flow_to_mutable_child(cx, env, trace, use_op, cause, lit, rest1_t, e2)?;
+                        flow_to_mutable_child(
+                            cx,
+                            env,
+                            trace,
+                            default_use_op,
+                            cause,
+                            lit,
+                            rest1_t,
+                            e2,
+                        )?;
                     }
                 }
                 break;
             }
             // The remaining lower elements go to the upper rest element.
-            (Some(t1_elem), None) if let Some(TupleElement { t: rest2_t, .. }) = rest2 => {
-                for t1_elem in std::iter::once(t1_elem).chain(iter1).chain(lower_rest_t) {
+            (Some(elem1), None) if let Some(TupleElement { t: rest2_t, .. }) = rest2 => {
+                for (t1_elem, elem_loc) in std::iter::once(elem1)
+                    .chain(iter1)
+                    .map(|e| {
+                        (
+                            type_util::slot_value_t(&e.t, e.optional),
+                            lit1.then(|| e.reason.loc().dupe()),
+                        )
+                    })
+                    .chain(lower_rest_t.map(|t| (t.dupe(), None)))
+                {
                     let cause = UnifyCause::Uncategorized;
                     flow_to_mutable_child(
                         cx,
                         env,
                         trace,
-                        use_op.dupe(),
+                        mk_elem_use_op(elem_loc),
                         cause,
                         lit,
-                        t1_elem,
+                        &t1_elem,
                         rest2_t,
                     )?;
                 }
@@ -3666,7 +3739,7 @@ fn array_flow<'cx>(
                         cx,
                         env,
                         trace,
-                        use_op,
+                        default_use_op,
                         UnifyCause::MutableArray {
                             lower_array_t: l.dupe(),
                             upper_array_t: u.dupe(),
@@ -3684,7 +3757,7 @@ fn array_flow<'cx>(
                     cx,
                     env,
                     trace,
-                    use_op,
+                    mk_elem_use_op(single_elem_loc(lit1, elements1, inexact1, rest1)),
                     UnifyCause::MutableArray {
                         lower_array_t: l.dupe(),
                         upper_array_t: u.dupe(),
@@ -3695,15 +3768,16 @@ fn array_flow<'cx>(
                 )?;
                 break;
             }
-            (Some(t1_elem), Some(t2_elem)) => {
+            (Some(elem1), Some(t2_elem)) => {
+                let t1_elem = type_util::slot_value_t(&elem1.t, elem1.optional);
                 flow_to_mutable_child(
                     cx,
                     env,
                     trace,
-                    use_op.dupe(),
+                    mk_elem_use_op(lit1.then(|| elem1.reason.loc().dupe())),
                     UnifyCause::Uncategorized,
                     lit1 || strictness_kind.is_typescript_loose(),
-                    t1_elem,
+                    &t1_elem,
                     t2_elem,
                 )?;
                 index += 1;
@@ -3938,6 +4012,7 @@ impl TupleElementCompat<'_> {
         env: &FlowJsEnv,
         trace: DepthTrace,
         n: i32,
+        elem_loc: Option<ALoc>,
         (t1, p1, optional1): (&Type, Polarity, bool),
         (t2, p2, optional2): (&Type, Polarity, bool),
         missing1: bool,
@@ -3968,6 +4043,7 @@ impl TupleElementCompat<'_> {
                 upper: r2.dupe(),
                 lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                 upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                elem_loc: if self.literal { elem_loc } else { None },
             })),
             use_op.dupe(),
         );
@@ -4134,6 +4210,7 @@ fn generic_tuple_subtype<'cx>(
                         upper: r2.dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                        elem_loc: None,
                     },
                 )),
                 use_op.dupe(),
@@ -4252,6 +4329,7 @@ fn generic_tuple_subtype<'cx>(
                 env,
                 trace,
                 n as i32,
+                None,
                 (t1, p1, optional1),
                 (t2, p2, optional2),
                 false,
@@ -7136,18 +7214,10 @@ pub fn rec_sub_t<'cx>(
                 elem_t: t2, tuple_view: tv2, strictness_kind: strictness_kind2, ..
             })))))),
         ) => {
-            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
-                    ArrayElementCompatibilityData {
-                        lower: r1.dupe(),
-                        upper: r2.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                )), use_op);
-            let ts1 = tv1
+            let elements1 = tv1
                 .as_ref()
-                .map(|tv| type_util::tuple_ts_of_elements(&tv.elements))
-                .unwrap_or_default();
+                .map(|tv| tv.elements.as_ref())
+                .unwrap_or(&[]);
             let ts2 = tv2
                 .as_ref()
                 .map(|tv| type_util::tuple_ts_of_elements(&tv.elements))
@@ -7160,9 +7230,10 @@ pub fn rec_sub_t<'cx>(
                 *lit1,
                 strictness_kind1.join(*strictness_kind2),
                 r1,
+                r2,
                 l,
                 u,
-                &ts1,
+                elements1,
                 tv1.as_ref().is_some_and(|tv| tv.inexact),
                 tv1.as_ref().and_then(|tv| tv.rest.as_ref()),
                 t1,
@@ -7227,6 +7298,7 @@ pub fn rec_sub_t<'cx>(
                         (None, None) => break,
                         (
                             Some(TupleElement {
+                                reason: r1_elem,
                                 t: t1,
                                 polarity: p1,
                                 optional: optional1,
@@ -7244,6 +7316,7 @@ pub fn rec_sub_t<'cx>(
                                 env,
                                 trace,
                                 n,
+                                Some(r1_elem.loc().dupe()),
                                 (t1, *p1, *optional1),
                                 (t2, *p2, *optional2),
                                 false,
@@ -7259,7 +7332,16 @@ pub fn rec_sub_t<'cx>(
                                 ..
                             }),
                         ) if let Some(TupleElement { t: t1, polarity: p1, .. }) = rest1 => {
-                            compat.check(cx, env, trace, n, (t1, *p1, false), (t2, *p2, false), false)?;
+                            compat.check(
+                                cx,
+                                env,
+                                trace,
+                                n,
+                                None,
+                                (t1, *p1, false),
+                                (t2, *p2, false),
+                                false,
+                            )?;
                             n += 1;
                         }
                         (
@@ -7276,12 +7358,13 @@ pub fn rec_sub_t<'cx>(
                                 r1.clone().replace_desc_new(None),
                                 flow_typing_type::type_::VoidSource::TupleOutOfBoundsAccess(n),
                             );
-                            compat.check(cx, env, trace, n, (&t1, p1, false), (t2, *p2, *optional2), true)?;
+                            compat.check(cx, env, trace, n, None, (&t1, p1, false), (t2, *p2, *optional2), true)?;
                             n += 1;
                         }
                         // The remaining lower elements go to the upper rest element.
                         (
                             Some(TupleElement {
+                                reason: r1_elem,
                                 t: t1,
                                 polarity: p1,
                                 optional: optional1,
@@ -7289,7 +7372,16 @@ pub fn rec_sub_t<'cx>(
                             }),
                             None,
                         ) if let Some(TupleElement { t: t2, polarity: p2, .. }) = rest2 => {
-                            compat.check(cx, env, trace, n, (t1, *p1, *optional1), (t2, *p2, false), false)?;
+                            compat.check(
+                                cx,
+                                env,
+                                trace,
+                                n,
+                                Some(r1_elem.loc().dupe()),
+                                (t1, *p1, *optional1),
+                                (t2, *p2, false),
+                                false,
+                            )?;
                             n += 1;
                         }
                         _ => {}
@@ -7300,7 +7392,16 @@ pub fn rec_sub_t<'cx>(
                     Some(TupleElement { t: t2, polarity: p2, .. }),
                 ) = (rest1, rest2)
                 {
-                    compat.check(cx, env, trace, n, (t1, *p1, false), (t2, *p2, false), false)?;
+                    compat.check(
+                        cx,
+                        env,
+                        trace,
+                        n,
+                        None,
+                        (t1, *p1, false),
+                        (t2, *p2, false),
+                        false,
+                    )?;
                 }
             }
             Ok(())
@@ -7310,7 +7411,7 @@ pub fn rec_sub_t<'cx>(
         #[rustfmt::skip]
         (
             DefT(r1, deref!(ArrT(deref!(TupleAT(deref!(TupleATData {
-                elem_t: t1, strictness_kind: strictness_kind1, ..
+                elem_t: t1, elements, inexact, rest, strictness_kind: strictness_kind1, literal, ..
             })))))),
             DefT(r2, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
                 elem_t: t2, strictness_kind: strictness_kind2, ..
@@ -7319,14 +7420,14 @@ pub fn rec_sub_t<'cx>(
                     .join(*strictness_kind2)
                     .is_typescript_loose() =>
         {
-            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
-                    ArrayElementCompatibilityData {
-                        lower: r1.dupe(),
-                        upper: r2.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                )), use_op);
+            let use_op = array_elem_compat_use_op(
+                r1,
+                r2,
+                flow_js_utils::type_or_type_desc_for_error(l),
+                flow_js_utils::type_or_type_desc_for_error(u),
+                single_elem_loc(literal.is_literal(), elements, *inexact, rest.as_ref()),
+                use_op,
+            );
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t1, t2)
         }
 
@@ -7377,23 +7478,33 @@ pub fn rec_sub_t<'cx>(
         // Read only arrays are the super type of all tuples and arrays
         #[rustfmt::skip]
         (
-            DefT(r1, deref!(ArrT(deref!(
-                ArrayAT(deref!(ArrayATData { elem_t: t1, .. }))
-                | TupleAT(deref!(TupleATData { elem_t: t1, .. }))
-                | ROArrayAT(deref!(ROArrayATData { elem_t: t1, .. }))
-            )))),
+            DefT(r1, deref!(ArrT(arr1))),
             DefT(r2, deref!(ArrT(deref!(ROArrayAT(deref!(ROArrayATData { elem_t: t2, .. })))))),
         ) => {
-            let use_op = VirtualUseOp::frame(VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
-                    ArrayElementCompatibilityData {
-                        lower: r1.dupe(),
-                        upper: r2.dupe(),
-                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    },
-                )), use_op);
+            let (t1, elem_loc) = match arr1.deref() {
+                ArrayAT(deref!(ArrayATData { elem_t, tuple_view, fresh, .. })) => (
+                    elem_t,
+                    tuple_view.as_ref().and_then(|tv| {
+                        single_elem_loc(*fresh, &tv.elements, tv.inexact, tv.rest.as_ref())
+                    }),
+                ),
+                TupleAT(deref!(TupleATData { elem_t, elements, inexact, rest, literal, .. })) => (
+                    elem_t,
+                    single_elem_loc(literal.is_literal(), elements, *inexact, rest.as_ref()),
+                ),
+                ROArrayAT(deref!(ROArrayATData { elem_t, .. })) => (elem_t, None),
+            };
+            let use_op = array_elem_compat_use_op(
+                r1,
+                r2,
+                flow_js_utils::type_or_type_desc_for_error(l),
+                flow_js_utils::type_or_type_desc_for_error(u),
+                elem_loc,
+                use_op,
+            );
             FlowJs::rec_flow_with_env(
-                cx, env,
+                cx,
+                env,
                 trace,
                 t1,
                 &UseT::new(UseT(use_op, t2.dupe())),

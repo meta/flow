@@ -1493,12 +1493,14 @@ where
                     upper,
                     lower_t,
                     upper_t,
+                    elem_loc,
                 }),
             ) => ArrayElementCompatibility(Box::new(ArrayElementCompatibilityData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
                 lower_t,
                 upper_t,
+                elem_loc: elem_loc.map(f),
             })),
             FunCompatibility { lower, upper } => FunCompatibility {
                 lower: mod_reason(lower),
@@ -1655,6 +1657,7 @@ where
                     upper,
                     lower_t,
                     upper_t,
+                    elem_loc,
                 }),
             ) => TupleElementCompatibility(Box::new(TupleElementCompatibilityData {
                 n,
@@ -1662,6 +1665,7 @@ where
                 upper: mod_reason(upper),
                 lower_t,
                 upper_t,
+                elem_loc: elem_loc.map(f),
             })),
             TupleAssignment => TupleAssignment,
             TypeArgCompatibility(

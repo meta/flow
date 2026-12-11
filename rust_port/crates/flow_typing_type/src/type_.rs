@@ -1687,14 +1687,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunReturnData<L> {
     }
 }
 
-/// Compared without `lower_t` and `upper_t`: the types are what the error prints, and must not
-/// tell apart errors or constraints that are otherwise the same.
+/// Compared without `lower_t`, `upper_t`, and `elem_loc`: they carry error-reporting details and
+/// must not tell apart errors or constraints that are otherwise the same (e.g. `dedupe_by_flip`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ArrayElementCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
     pub lower_t: type_or_type_desc::TypeOrTypeDescT,
     pub upper_t: type_or_type_desc::TypeOrTypeDescT,
+    pub elem_loc: Option<L>,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for ArrayElementCompatibilityData<L> {
@@ -1844,8 +1845,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for PropertyCompatibilityD
     }
 }
 
-/// Compared without `lower_t` and `upper_t`: the types are what the error prints, and must not
-/// tell apart errors or constraints that are otherwise the same.
+/// Compared without `lower_t`, `upper_t`, and `elem_loc`: they carry error-reporting details and
+/// must not tell apart errors or constraints that are otherwise the same (e.g. `dedupe_by_flip`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TupleElementCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub n: i32,
@@ -1853,6 +1854,7 @@ pub struct TupleElementCompatibilityData<L: Dupe + PartialEq + Eq + PartialOrd +
     pub upper: VirtualReason<L>,
     pub lower_t: type_or_type_desc::TypeOrTypeDescT,
     pub upper_t: type_or_type_desc::TypeOrTypeDescT,
+    pub elem_loc: Option<L>,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for TupleElementCompatibilityData<L> {

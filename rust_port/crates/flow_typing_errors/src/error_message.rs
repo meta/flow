@@ -7697,6 +7697,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper,
                                 lower_t,
                                 upper_t,
+                                elem_loc,
                             }),
                         ) => VirtualFrameUseOp::ArrayElementCompatibility(Box::new(
                             ArrayElementCompatibilityData {
@@ -7704,6 +7705,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
+                                elem_loc: elem_loc.dupe(),
                             },
                         )),
                         VirtualFrameUseOp::IndexerKeyCompatibility(
@@ -7745,6 +7747,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper,
                                 lower_t,
                                 upper_t,
+                                elem_loc,
                             }),
                         ) => VirtualFrameUseOp::TupleElementCompatibility(Box::new(
                             TupleElementCompatibilityData {
@@ -7753,6 +7756,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper: upper.dupe(),
                                 lower_t: f(lower_t.clone()),
                                 upper_t: f(upper_t.clone()),
+                                elem_loc: elem_loc.dupe(),
                             },
                         )),
                         VirtualFrameUseOp::UnionRepresentative(

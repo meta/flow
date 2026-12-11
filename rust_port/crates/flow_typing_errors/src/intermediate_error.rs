@@ -470,12 +470,14 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
                 upper,
                 lower_t,
                 upper_t,
+                elem_loc: _,
             }),
         ) => ArrayElementCompatibility(Box::new(ArrayElementCompatibilityData {
             lower: upper,
             upper: lower,
             lower_t: upper_t,
             upper_t: lower_t,
+            elem_loc: None,
         })),
         FunCompatibility { lower, upper } => FunCompatibility {
             lower: upper,
@@ -560,6 +562,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
                 upper,
                 lower_t,
                 upper_t,
+                elem_loc: _,
             }),
         ) => TupleElementCompatibility(Box::new(TupleElementCompatibilityData {
             n,
@@ -567,6 +570,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             upper: lower,
             lower_t: upper_t,
             upper_t: lower_t,
+            elem_loc: None,
         })),
         TypeArgCompatibility(
             deref!(TypeArgCompatibilityData {
@@ -1422,6 +1426,7 @@ where
                                     n,
                                     lower,
                                     upper,
+                                    elem_loc,
                                     ..
                                 }),
                             ) if opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe()))
@@ -1431,6 +1436,10 @@ where
 
                                 let lower_loc = if lower_loc_prime.contains(&lower_loc) {
                                     lower_loc
+                                } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
+                                    && lower_loc_prime.contains(&eloc)
+                                {
+                                    eloc
                                 } else {
                                     lower_loc_prime
                                 };
@@ -2908,11 +2917,16 @@ where
                                 upper,
                                 lower_t,
                                 upper_t,
+                                elem_loc,
                             }),
                         ) => {
                             let frame_loc = loc_of_aloc(&lower.loc);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
+                            } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
+                                && frame_loc.contains(&eloc)
+                            {
+                                eloc
                             } else {
                                 frame_loc
                             };
@@ -3362,6 +3376,7 @@ where
                                 lower,
                                 upper,
                                 lower_t,
+                                elem_loc,
                                 ..
                             }),
                         ) => {
@@ -3373,6 +3388,10 @@ where
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
+                            } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
+                                && frame_loc.contains(&eloc)
+                            {
+                                eloc
                             } else {
                                 frame_loc.dupe()
                             };
