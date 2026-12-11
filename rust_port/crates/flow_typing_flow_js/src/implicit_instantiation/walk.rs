@@ -2979,7 +2979,7 @@ impl<'e> Walker<'e> {
     /// unknown length on, the types of the elements that may be at any position. `None` if the
     /// elements of a spread are not known.
     fn flatten_args<'cx>(
-        &self,
+        &mut self,
         cx: &mut Context<'cx>,
         args: &[CallArg],
     ) -> Result<Option<(Vec<Type>, Option<Tail>)>, FlowJsException> {
@@ -2990,7 +2990,7 @@ impl<'e> Walker<'e> {
                 CallArgInner::Arg(t) => vec![t.dupe()],
                 CallArgInner::SpreadArg(spread) => {
                     let t = &spread.0;
-                    let t = self.resolve(cx, t);
+                    let t = self.evaluated(cx, t)?;
                     if let Some(elements) = tuple_elements(&t) {
                         elements
                     } else {
@@ -3009,22 +3009,27 @@ impl<'e> Walker<'e> {
                             TypeInner::GenericT(_) => (self.iterable_elem(cx, &t)?, Some(t.dupe())),
                             // A spread of a union of tuples is also that union as the array, as the
                             // call spreads each member, whose elements may be at any position.
-                            TypeInner::UnionT(_, rep)
-                                if rep
-                                    .members_iter()
-                                    .all(|m| tuple_elements(&self.resolve(cx, m)).is_some()) =>
-                            {
-                                let elems: Vec<Type> = rep
-                                    .members_iter()
-                                    .flat_map(|m| {
-                                        tuple_elements(&self.resolve(cx, m)).unwrap_or_default()
-                                    })
-                                    .collect();
-                                let reason = type_util::reason_of_t(&t).dupe();
-                                (
-                                    Some(type_util::union_of_ts(reason, elems, None)),
-                                    Some(t.dupe()),
-                                )
+                            TypeInner::UnionT(_, rep) => {
+                                let mut all_tuples = true;
+                                let mut elems = Vec::new();
+                                for m in rep.members_iter() {
+                                    let m = self.evaluated(cx, m)?;
+                                    if let Some(member_elems) = tuple_elements(&m) {
+                                        elems.extend(member_elems);
+                                    } else {
+                                        all_tuples = false;
+                                        break;
+                                    }
+                                }
+                                if all_tuples {
+                                    let reason = type_util::reason_of_t(&t).dupe();
+                                    (
+                                        Some(type_util::union_of_ts(reason, elems, None)),
+                                        Some(t.dupe()),
+                                    )
+                                } else {
+                                    (self.iterable_elem(cx, &t)?, None)
+                                }
                             }
                             _ => (self.iterable_elem(cx, &t)?, None),
                         };
