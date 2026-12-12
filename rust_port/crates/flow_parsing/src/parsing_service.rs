@@ -153,7 +153,7 @@ fn parse_source_file(
     flow_parser::parse_program_file::<()>(false, None, parse_options, file.dupe(), content)
 }
 
-fn has_ts_global_augmentation(
+pub fn has_ts_global_augmentation(
     options: &Options,
     is_lib_file: bool,
     file: &FileKey,

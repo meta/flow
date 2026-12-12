@@ -96,6 +96,22 @@ fn parse_libs<'arena: 'ast, 'ast>(
     for (ast, strictness_kind, file_sig) in global_augmentation_asts {
         tbls.set_strictness_kind(*strictness_kind);
         let global_enabled = opts.ts_augmentation_support.global_enabled();
+        let file_opts;
+        let aug_opts = if global_enabled && strictness_kind.is_typescript_loose() {
+            file_opts = TypeSigOptions {
+                is_ts_file: true,
+                is_dts_file: ast
+                    .loc
+                    .source
+                    .as_ref()
+                    .is_some_and(|f| flow_parser::file_key::has_dts_ext(f.as_str())),
+                enable_enums: true,
+                ..opts.clone()
+            };
+            &file_opts
+        } else {
+            opts
+        };
         if global_enabled {
             tbls.set_current_source(ast.loc.source.dupe());
         }
@@ -118,7 +134,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
                 )
             {
                 parse::declare_global(
-                    opts,
+                    aug_opts,
                     augmentation_scope,
                     &mut scopes,
                     &mut tbls,
@@ -133,7 +149,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
             {
                 parse::scope::bind_umd_global(&mut scopes, &mut tbls, module_scope, &inner.id);
             } else {
-                parse::statement(opts, module_scope, &mut scopes, &mut tbls, stmt);
+                parse::statement(aug_opts, module_scope, &mut scopes, &mut tbls, stmt);
             }
         }
         if global_enabled {

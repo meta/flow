@@ -823,7 +823,7 @@ pub fn mk_check_file(
                   dependencies,
                   file_key,
                   resolved_modules: Vec<(FlowImportSpecifier, ResolvedModule)>,
-                  _ast,
+                  ast,
                   docblock: Arc<Docblock>,
                   aloc_table| {
                 let arena = store
@@ -832,7 +832,12 @@ pub fn mk_check_file(
                 let ccx = arena.add_component();
                 let mut metadata = docblock_overrides(&docblock, &file_key, base_metadata.clone());
                 metadata.overridable.is_ts_global_augmentation =
-                    transaction.has_ts_global_augmentation(&file_key);
+                    flow_parsing::parsing_service::has_ts_global_augmentation(
+                        &options,
+                        file_key.is_lib_file(),
+                        &file_key,
+                        &ast,
+                    );
                 // The requires are resolved in the context, so it resolves none until it exists.
                 let unresolved_require: ResolveRequire =
                     Rc::new(|_cx: &mut Context<'_>, mref: &FlowImportSpecifier| {

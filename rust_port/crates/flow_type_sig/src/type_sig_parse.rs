@@ -845,9 +845,24 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
         Lazy::new(Box::new(move |opts, scopes, tbls| {
             let previous = tbls.strictness_kind;
             let previous_source = tbls.current_source.dupe();
+            let aug_opts;
+            let effective_opts = if opts.ts_augmentation_support.global_enabled()
+                && strictness_kind.is_typescript_loose()
+                && let Some(ref src) = current_source
+            {
+                aug_opts = TypeSigOptions {
+                    is_ts_file: true,
+                    is_dts_file: flow_parser::file_key::has_dts_ext(src.as_str()),
+                    enable_enums: true,
+                    ..opts.clone()
+                };
+                &aug_opts
+            } else {
+                opts
+            };
             tbls.strictness_kind = strictness_kind;
             tbls.current_source = current_source;
-            let value = value(opts, scopes, tbls);
+            let value = value(effective_opts, scopes, tbls);
             tbls.strictness_kind = previous;
             tbls.current_source = previous_source;
             value
@@ -1286,6 +1301,8 @@ pub(crate) mod scope {
         DeclareGlobal {
             parent: ScopeId,
             global_target: ScopeId,
+            local_values: BTreeSet<FlowSmolStr>,
+            local_types: BTreeSet<FlowSmolStr>,
         },
         GlobalAugmentation {
             parent: ScopeId,
@@ -1707,6 +1724,8 @@ pub(crate) mod scope {
         scopes.push(Scope::DeclareGlobal {
             parent,
             global_target,
+            local_values: BTreeSet::new(),
+            local_types: BTreeSet::new(),
         })
     }
 
@@ -2662,6 +2681,18 @@ pub(crate) mod scope {
             }
         }
 
+        if let Scope::DeclareGlobal {
+            local_values,
+            local_types,
+            ..
+        } = scopes.get_mut(id)
+        {
+            if type_only {
+                local_types.insert(name.dupe());
+            } else {
+                local_values.insert(name.dupe());
+            }
+        }
         let id = binding_scope(scopes, id);
         let new_binding = match scope_check_bind(scopes, id, name, type_only) {
             CheckBindResult::SameKindExisting {
@@ -2745,8 +2776,12 @@ pub(crate) mod scope {
                 Scope::DeclareGlobal {
                     parent,
                     global_target,
+                    local_values,
+                    ..
                 } => {
-                    if let Some(binding) = lookup_value(scopes, *global_target, name) {
+                    if local_values.contains(name)
+                        && let Some(binding) = lookup_value(scopes, *global_target, name)
+                    {
                         return Some(binding);
                     }
                     id = *parent;
@@ -3166,8 +3201,12 @@ pub(crate) mod scope {
                 Scope::DeclareGlobal {
                     parent,
                     global_target,
+                    local_values,
+                    local_types,
                 } => {
-                    if let Some(binding) = lookup_type(scopes, *global_target, name, is_ts) {
+                    if (local_types.contains(name) || local_values.contains(name))
+                        && let Some(binding) = lookup_type(scopes, *global_target, name, is_ts)
+                    {
                         return Some(binding);
                     }
                     id = *parent;
@@ -7396,6 +7435,18 @@ pub(crate) mod scope {
             }
             _ => panic!("The scope must be DeclareNamespace"),
         };
+        if let Scope::DeclareGlobal {
+            local_values,
+            local_types,
+            ..
+        } = scopes.get_mut(parent)
+        {
+            if is_type_only {
+                local_types.insert(name.dupe());
+            } else {
+                local_values.insert(name.dupe());
+            }
+        }
         let parent = binding_scope(scopes, parent);
         let (values, types) = match scopes.get_mut(parent) {
             Scope::Global { values, types, .. }
@@ -7555,6 +7606,18 @@ pub(crate) mod scope {
                 ns_values.extend(exported_values.clone());
                 ns_types.extend(exported_types.clone());
                 let parent = *parent;
+                if let Scope::DeclareGlobal {
+                    local_values,
+                    local_types,
+                    ..
+                } = scopes.get_mut(parent)
+                {
+                    if is_type_only {
+                        local_types.insert(name.dupe());
+                    } else {
+                        local_values.insert(name.dupe());
+                    }
+                }
                 let parent = binding_scope(scopes, parent);
                 let (parent_values, parent_types) = match scopes.get_mut(parent) {
                     Scope::Global { values, types, .. }
