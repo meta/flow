@@ -1,0 +1,170 @@
+=== 1. Generate saved states A and B ===
+No errors!
+
+=== 2. Same-root saved state (lazy) + transitive dep edit after load ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:8:26
+    8| export const s: string = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:8:17
+    8| export const s: string = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 3. Saved state with transitive dep changed BEFORE load (non-lazy & lazy) ===
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:8:26
+    8| export const s: string = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:8:17
+    8| export const s: string = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:8:26
+    8| export const s: string = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:8:17
+    8| export const s: string = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 4. Saved state where ONLY consumer.ts changed before load (non-lazy & lazy --saved-state-force-recheck) ===
+Error ------------------------------------------------------------------------------------------------- consumer.ts:1:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:1:26
+    1| export const s: number = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:1:17
+    1| export const s: number = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+Error ------------------------------------------------------------------------------------------------- consumer.ts:1:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:1:26
+    1| export const s: number = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:1:17
+    1| export const s: number = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 5. Saved-state reinit on libdef + mergebase change preserves aug.ts in checked_files ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:8:26
+    8| export const s: string = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:8:17
+    8| export const s: string = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 6. Different-root saved state (lazy) + transitive dep invalidation ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:26
+
+Cannot assign `myWin.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:8:26
+    8| export const s: string = myWin.mid.leaf;
+                                ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:8:17
+    8| export const s: string = myWin.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 7. Different-root saved state rejects aug.ts change (no-fallback) & falls back cleanly ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:1:28
+
+Cannot assign `myWin.extraNum` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:1:28
+   1| export const bad: string = myWin.extraNum;
+                                 ^^^^^^^^^^^^^^
+
+References:
+   aug.ts:5:15
+   5|     extraNum: number;
+                    ^^^^^^ [1]
+   consumer.ts:1:19
+   1| export const bad: string = myWin.extraNum;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
