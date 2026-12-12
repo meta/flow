@@ -998,6 +998,417 @@
         }
       ],
       "type": "ExportNamedDeclaration"
+    },
+    {
+      "body": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 22,
+            "line": 18
+          },
+          "source": null,
+          "start": {
+            "column": 20,
+            "line": 18
+          }
+        },
+        "properties": [],
+        "range": [
+          673,
+          675
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "extends": [],
+      "id": {
+        "loc": {
+          "end": {
+            "column": 19,
+            "line": 18
+          },
+          "source": null,
+          "start": {
+            "column": 14,
+            "line": 18
+          }
+        },
+        "name": "Klass",
+        "optional": false,
+        "range": [
+          667,
+          672
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "implements": [],
+      "loc": {
+        "end": {
+          "column": 22,
+          "line": 18
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 18
+        }
+      },
+      "mixins": [],
+      "range": [
+        653,
+        675
+      ],
+      "type": "DeclareClass",
+      "typeParameters": null
+    },
+    {
+      "declaration": null,
+      "exportKind": "type",
+      "loc": {
+        "end": {
+          "column": 22,
+          "line": 19
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 19
+        }
+      },
+      "range": [
+        676,
+        698
+      ],
+      "source": null,
+      "specifiers": [
+        {
+          "exportKind": "value",
+          "exported": {
+            "loc": {
+              "end": {
+                "column": 19,
+                "line": 19
+              },
+              "source": null,
+              "start": {
+                "column": 14,
+                "line": 19
+              }
+            },
+            "name": "Klass",
+            "optional": false,
+            "range": [
+              690,
+              695
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "loc": {
+            "end": {
+              "column": 19,
+              "line": 19
+            },
+            "source": null,
+            "start": {
+              "column": 14,
+              "line": 19
+            }
+          },
+          "local": {
+            "loc": {
+              "end": {
+                "column": 19,
+                "line": 19
+              },
+              "source": null,
+              "start": {
+                "column": 14,
+                "line": 19
+              }
+            },
+            "name": "Klass",
+            "optional": false,
+            "range": [
+              690,
+              695
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "range": [
+            690,
+            695
+          ],
+          "type": "ExportSpecifier"
+        }
+      ],
+      "type": "ExportNamedDeclaration"
+    },
+    {
+      "declaration": null,
+      "exportKind": "value",
+      "loc": {
+        "end": {
+          "column": 17,
+          "line": 20
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 20
+        }
+      },
+      "range": [
+        699,
+        716
+      ],
+      "source": null,
+      "specifiers": [
+        {
+          "exportKind": "value",
+          "exported": {
+            "loc": {
+              "end": {
+                "column": 14,
+                "line": 20
+              },
+              "source": null,
+              "start": {
+                "column": 9,
+                "line": 20
+              }
+            },
+            "name": "Klass",
+            "optional": false,
+            "range": [
+              708,
+              713
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "loc": {
+            "end": {
+              "column": 14,
+              "line": 20
+            },
+            "source": null,
+            "start": {
+              "column": 9,
+              "line": 20
+            }
+          },
+          "local": {
+            "loc": {
+              "end": {
+                "column": 14,
+                "line": 20
+              },
+              "source": null,
+              "start": {
+                "column": 9,
+                "line": 20
+              }
+            },
+            "name": "Klass",
+            "optional": false,
+            "range": [
+              708,
+              713
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "range": [
+            708,
+            713
+          ],
+          "type": "ExportSpecifier"
+        }
+      ],
+      "type": "ExportNamedDeclaration"
+    },
+    {
+      "declaration": {
+        "declarations": [
+          {
+            "id": {
+              "loc": {
+                "end": {
+                  "column": 34,
+                  "line": 21
+                },
+                "source": null,
+                "start": {
+                  "column": 21,
+                  "line": 21
+                }
+              },
+              "name": "Klass",
+              "optional": false,
+              "range": [
+                747,
+                760
+              ],
+              "type": "Identifier",
+              "typeAnnotation": {
+                "loc": {
+                  "end": {
+                    "column": 34,
+                    "line": 21
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 26,
+                    "line": 21
+                  }
+                },
+                "range": [
+                  752,
+                  760
+                ],
+                "type": "TypeAnnotation",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 34,
+                      "line": 21
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 28,
+                      "line": 21
+                    }
+                  },
+                  "range": [
+                    754,
+                    760
+                  ],
+                  "type": "NumberTypeAnnotation"
+                }
+              }
+            },
+            "init": null,
+            "loc": {
+              "end": {
+                "column": 34,
+                "line": 21
+              },
+              "source": null,
+              "start": {
+                "column": 21,
+                "line": 21
+              }
+            },
+            "range": [
+              747,
+              760
+            ],
+            "type": "VariableDeclarator"
+          }
+        ],
+        "kind": "const",
+        "loc": {
+          "end": {
+            "column": 35,
+            "line": 21
+          },
+          "source": null,
+          "start": {
+            "column": 15,
+            "line": 21
+          }
+        },
+        "range": [
+          741,
+          761
+        ],
+        "type": "DeclareVariable"
+      },
+      "default": false,
+      "loc": {
+        "end": {
+          "column": 35,
+          "line": 21
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 21
+        }
+      },
+      "range": [
+        726,
+        761
+      ],
+      "source": null,
+      "specifiers": [],
+      "type": "DeclareExportDeclaration"
+    },
+    {
+      "exportKind": "value",
+      "exported": {
+        "loc": {
+          "end": {
+            "column": 17,
+            "line": 22
+          },
+          "source": null,
+          "start": {
+            "column": 12,
+            "line": 22
+          }
+        },
+        "name": "value",
+        "optional": false,
+        "range": [
+          783,
+          788
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 33,
+          "line": 22
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 22
+        }
+      },
+      "range": [
+        771,
+        804
+      ],
+      "source": {
+        "loc": {
+          "end": {
+            "column": 32,
+            "line": 22
+          },
+          "source": null,
+          "start": {
+            "column": 23,
+            "line": 22
+          }
+        },
+        "range": [
+          794,
+          803
+        ],
+        "raw": "\"./other\"",
+        "type": "Literal",
+        "value": "./other"
+      },
+      "type": "ExportAllDeclaration"
     }
   ],
   "comments": [
@@ -1133,6 +1544,82 @@
       ],
       "type": "Line",
       "value": " ERROR"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 76,
+          "line": 17
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 17
+        }
+      },
+      "range": [
+        576,
+        652
+      ],
+      "type": "Line",
+      "value": " A type export specifier and a value export specifier cannot share a name."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 26,
+          "line": 20
+        },
+        "source": null,
+        "start": {
+          "column": 18,
+          "line": 20
+        }
+      },
+      "range": [
+        717,
+        725
+      ],
+      "type": "Line",
+      "value": " ERROR"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 44,
+          "line": 21
+        },
+        "source": null,
+        "start": {
+          "column": 36,
+          "line": 21
+        }
+      },
+      "range": [
+        762,
+        770
+      ],
+      "type": "Line",
+      "value": " ERROR"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 42,
+          "line": 22
+        },
+        "source": null,
+        "start": {
+          "column": 34,
+          "line": 22
+        }
+      },
+      "range": [
+        805,
+        813
+      ],
+      "type": "Line",
+      "value": " ERROR"
     }
   ],
   "errors": [
@@ -1191,12 +1678,40 @@
         }
       },
       "message": "Duplicate export for `value`"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 14,
+          "line": 20
+        },
+        "source": null,
+        "start": {
+          "column": 9,
+          "line": 20
+        }
+      },
+      "message": "Duplicate export for `Klass`"
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 17,
+          "line": 22
+        },
+        "source": null,
+        "start": {
+          "column": 12,
+          "line": 22
+        }
+      },
+      "message": "Duplicate export for `value`"
     }
   ],
   "loc": {
     "end": {
       "column": 0,
-      "line": 16
+      "line": 23
     },
     "source": null,
     "start": {
@@ -1206,7 +1721,7 @@
   },
   "range": [
     0,
-    575
+    814
   ],
   "type": "Program"
 }

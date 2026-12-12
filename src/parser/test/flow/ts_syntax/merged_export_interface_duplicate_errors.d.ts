@@ -13,3 +13,10 @@ export type { ExplicitExport }; // ERROR
 declare const value: number;
 export { value };
 export { value }; // ERROR
+
+// A type export specifier and a value export specifier cannot share a name.
+declare class Klass {}
+export type { Klass };
+export { Klass }; // ERROR
+export declare const Klass: number; // ERROR
+export * as value from "./other"; // ERROR

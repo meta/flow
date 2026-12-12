@@ -283,8 +283,9 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
 
     fn record_export(
         env: &mut ParserEnv,
-        seen: &mut (HashSet<String>, HashSet<String>),
+        seen: &mut (HashSet<String>, HashSet<String>, HashSet<String>),
         kind: ExportKind,
+        is_specifier: bool,
         loc: &Loc,
         export_name: &str,
     ) {
@@ -296,17 +297,21 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
             ExportKind::ExportType => &seen.0,
             ExportKind::ExportValue => &seen.1,
         };
-        if relevant_seen.contains(export_name) {
+        // As in TypeScript, two export specifiers cannot export the same name, even when one
+        // exports a type and the other a value.
+        if relevant_seen.contains(export_name) || (is_specifier && seen.2.contains(export_name)) {
             env.error_at(
                 loc.dupe(),
                 ParseError::DuplicateExport(export_name.to_owned()),
             )
             .ok();
-        } else {
-            match kind {
-                ExportKind::ExportType => seen.0.insert(export_name.to_owned()),
-                ExportKind::ExportValue => seen.1.insert(export_name.to_owned()),
-            };
+        }
+        match kind {
+            ExportKind::ExportType => seen.0.insert(export_name.to_owned()),
+            ExportKind::ExportValue => seen.1.insert(export_name.to_owned()),
+        };
+        if is_specifier {
+            seen.2.insert(export_name.to_owned());
         }
     }
 
@@ -360,7 +365,7 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
         result
     }
 
-    let mut seen = (HashSet::new(), HashSet::new());
+    let mut seen = (HashSet::new(), HashSet::new(), HashSet::new());
     let mut seen_interfaces = HashSet::new();
 
     for stmt in stmts {
@@ -370,27 +375,47 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
                     env,
                     &mut seen,
                     inner.export_kind(),
+                    false,
                     &inner.default,
                     "default",
                 );
             }
             StatementInner::ExportNamedDeclaration { inner, .. } => {
                 if inner.declaration.is_none() {
-                    if let Some(
-                        ast::statement::export_named_declaration::Specifier::ExportSpecifiers(
-                            specs,
-                        ),
-                    ) = &inner.specifiers
-                    {
-                        let statement_export_kind = inner.export_kind;
-                        for spec in specs {
-                            let kind = ast_utils::effective_export_kind(
-                                statement_export_kind,
-                                spec.export_kind,
-                            );
-                            let exported = spec.exported.as_ref().unwrap_or(&spec.local);
-                            record_export(env, &mut seen, kind, &exported.loc, &exported.name);
+                    match &inner.specifiers {
+                        Some(
+                            ast::statement::export_named_declaration::Specifier::ExportSpecifiers(
+                                specs,
+                            ),
+                        ) => {
+                            let statement_export_kind = inner.export_kind;
+                            for spec in specs {
+                                let kind = ast_utils::effective_export_kind(
+                                    statement_export_kind,
+                                    spec.export_kind,
+                                );
+                                let exported = spec.exported.as_ref().unwrap_or(&spec.local);
+                                record_export(
+                                    env,
+                                    &mut seen,
+                                    kind,
+                                    true,
+                                    &exported.loc,
+                                    &exported.name,
+                                );
+                            }
                         }
+                        Some(
+                            ast::statement::export_named_declaration::Specifier::ExportBatchSpecifier(
+                                ast::statement::export_named_declaration::ExportBatchSpecifier {
+                                    specifier: Some(id),
+                                    ..
+                                },
+                            ),
+                        ) => {
+                            record_export(env, &mut seen, inner.export_kind, true, &id.loc, &id.name);
+                        }
+                        _ => {}
                     }
                 }
 
@@ -398,34 +423,41 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
                     let export_kind = inner.export_kind;
                     match decl.deref() {
                         StatementInner::TypeAlias { loc, inner } => {
-                            record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                            record_export(env, &mut seen, export_kind, false, loc, &inner.id.name);
                         }
                         StatementInner::OpaqueType { loc, inner } => {
-                            record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                            record_export(env, &mut seen, export_kind, false, loc, &inner.id.name);
                         }
                         StatementInner::InterfaceDeclaration { loc, inner } => {
                             if !env.is_ts() || seen_interfaces.insert(inner.id.name.dupe()) {
-                                record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                                record_export(
+                                    env,
+                                    &mut seen,
+                                    export_kind,
+                                    false,
+                                    loc,
+                                    &inner.id.name,
+                                );
                             }
                         }
                         StatementInner::ClassDeclaration { loc, inner } => {
                             if let Some(ref id) = inner.id {
-                                record_export(env, &mut seen, export_kind, loc, &id.name);
+                                record_export(env, &mut seen, export_kind, false, loc, &id.name);
                             }
                         }
                         StatementInner::FunctionDeclaration { loc, inner } => {
                             if let Some(ref id) = inner.id {
-                                record_export(env, &mut seen, export_kind, loc, &id.name);
+                                record_export(env, &mut seen, export_kind, false, loc, &id.name);
                             }
                         }
                         StatementInner::EnumDeclaration { loc, inner } => {
-                            record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                            record_export(env, &mut seen, export_kind, false, loc, &inner.id.name);
                         }
                         StatementInner::ComponentDeclaration { loc, inner } => {
-                            record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                            record_export(env, &mut seen, export_kind, false, loc, &inner.id.name);
                         }
                         StatementInner::RecordDeclaration { loc, inner } => {
-                            record_export(env, &mut seen, export_kind, loc, &inner.id.name);
+                            record_export(env, &mut seen, export_kind, false, loc, &inner.id.name);
                         }
                         StatementInner::VariableDeclaration {
                             inner: var_inner, ..
@@ -437,6 +469,7 @@ fn check_for_duplicate_exports(env: &mut ParserEnv, stmts: &[ast::statement::Sta
                                         env,
                                         &mut seen,
                                         export_kind,
+                                        false,
                                         &name.loc,
                                         &name.name,
                                     );
