@@ -708,52 +708,34 @@ References:
                                    ^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------- get_set_elem.js:5:3
+Error ---------------------------------------------------------------------------------------------- get_set_elem.js:5:1
 
-Cannot access `React.AbstractComponentStatics` [1] with computed property using `string` [2]. [invalid-computed-prop]
+Cannot get `x[y]` because an index signature declaring the expected key / value type is missing in
+`React.AbstractComponentStatics` [1]. [prop-missing]
 
-   get_set_elem.js:5:3
+   get_set_elem.js:5:1
     5| x[y]; // error
-         ^
+       ^^^^
 
 References:
-   <BUILTINS>/react.js:25:47
-                                                     v
-   25| declare type React$AbstractComponentStatics = {
-   26|   displayName?: ?string,
-   27|   // This is only on function components, but trying to access name when
-   28|   // displayName is undefined is a common pattern.
-   29|   name?: ?string,
-   30|   propTypes?: {[key: string]: any, ...},
-   31|   ...
-   32| };
-       ^ [1]
-   get_set_elem.js:4:18
-    4| declare const y: string;
-                        ^^^^^^ [2]
+   <BUILTINS>/react.js:26:19
+   26| declare interface React$AbstractComponentStatics {
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------- get_set_elem.js:6:3
+Error ---------------------------------------------------------------------------------------------- get_set_elem.js:6:1
 
 Cannot assign `y` to `x[y]` because an index signature declaring the expected key / value type is missing in
 `React.AbstractComponentStatics` [1]. [prop-missing]
 
-   get_set_elem.js:6:3
+   get_set_elem.js:6:1
     6| x[y] = y; // error: no indexed type
-         ^
+       ^^^^
 
 References:
-   <BUILTINS>/react.js:25:47
-                                                     v
-   25| declare type React$AbstractComponentStatics = {
-   26|   displayName?: ?string,
-   27|   // This is only on function components, but trying to access name when
-   28|   // displayName is undefined is a common pattern.
-   29|   name?: ?string,
-   30|   propTypes?: {[key: string]: any, ...},
-   31|   ...
-   32| };
-       ^ [1]
+   <BUILTINS>/react.js:26:19
+   26| declare interface React$AbstractComponentStatics {
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------- get_set_props.js:8:17
@@ -765,8 +747,8 @@ Cannot call `x.displayName.toString` because property `toString` is missing in `
                        ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:17
-   26|   displayName?: ?string,
+   <BUILTINS>/react.js:27:17
+   27|   displayName?: ?string;
                        ^^^^^^^ [1]
 
 
@@ -779,8 +761,8 @@ Cannot call `x.displayName.toString` because property `toString` is missing in `
                        ^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:26:17
-   26|   displayName?: ?string,
+   <BUILTINS>/react.js:27:17
+   27|   displayName?: ?string;
                        ^^^^^^^ [1]
 
 
@@ -808,17 +790,9 @@ Cannot get `x.definitelyNotHere` because property `definitelyNotHere` is missing
            ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:25:47
-                                                     v
-   25| declare type React$AbstractComponentStatics = {
-   26|   displayName?: ?string,
-   27|   // This is only on function components, but trying to access name when
-   28|   // displayName is undefined is a common pattern.
-   29|   name?: ?string,
-   30|   propTypes?: {[key: string]: any, ...},
-   31|   ...
-   32| };
-       ^ [1]
+   <BUILTINS>/react.js:26:19
+   26| declare interface React$AbstractComponentStatics {
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- get_set_props.js:11:19
@@ -830,8 +804,8 @@ Cannot assign `3` to `x.displayName` because `3` [1] is incompatible with `strin
                          ^ [1]
 
 References:
-   <BUILTINS>/react.js:26:18
-   26|   displayName?: ?string,
+   <BUILTINS>/react.js:27:18
+   27|   displayName?: ?string;
                         ^^^^^^ [2]
 
 

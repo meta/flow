@@ -1514,17 +1514,9 @@ Cannot get `X.defaultProps` because property `defaultProps` is missing in `React
                                 ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:25:47
-                                                     v
-   25| declare type React$AbstractComponentStatics = {
-   26|   displayName?: ?string,
-   27|   // This is only on function components, but trying to access name when
-   28|   // displayName is undefined is a common pattern.
-   29|   name?: ?string,
-   30|   propTypes?: {[key: string]: any, ...},
-   31|   ...
-   32| };
-       ^ [1]
+   <BUILTINS>/react.js:26:19
+   26| declare interface React$AbstractComponentStatics {
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- react.js:65:13

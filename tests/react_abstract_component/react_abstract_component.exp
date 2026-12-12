@@ -66,5 +66,22 @@ References:
                        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------- test_prop.js:6:3
 
-Found 4 errors
+Cannot cast `x.customStatic` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   test_prop.js:6:3
+   6|   x.customStatic as empty; // Error: string, merged in from flow-typed/statics.js
+        ^^^^^^^^^^^^^^
+
+References:
+   flow-typed/statics.js:2:17
+   2|   customStatic: string;
+                      ^^^^^^ [1]
+   test_prop.js:6:21
+   6|   x.customStatic as empty; // Error: string, merged in from flow-typed/statics.js
+                          ^^^^^ [2]
+
+
+
+Found 5 errors
