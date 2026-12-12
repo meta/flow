@@ -1319,6 +1319,52 @@
           },
           {
             "computed": false,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 10,
+                  "line": 16
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 16
+                }
+              },
+              "name": "override",
+              "optional": false,
+              "range": [
+                514,
+                522
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "loc": {
+              "end": {
+                "column": 10,
+                "line": 16
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 16
+              }
+            },
+            "optional": false,
+            "range": [
+              514,
+              522
+            ],
+            "static": false,
+            "tsAccessibility": null,
+            "type": "PropertyDefinition",
+            "typeAnnotation": null,
+            "value": null,
+            "variance": null
+          },
+          {
+            "computed": false,
             "decorators": [],
             "key": {
               "loc": {
@@ -1350,12 +1396,11 @@
               "source": null,
               "start": {
                 "column": 2,
-                "line": 16
+                "line": 17
               }
             },
-            "override": true,
             "range": [
-              514,
+              525,
               542
             ],
             "static": false,

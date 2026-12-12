@@ -249,6 +249,27 @@ pub(crate) mod lookahead {
             result
         }
 
+        pub(super) fn next_starts_mapped_type(&mut self) -> bool {
+            if self.results_0.is_none() {
+                self.lex();
+            }
+            let cursor_0 = self.results_0.as_ref().unwrap().cursor;
+            let next1 = self.lex_env.lex(self.lex_mode);
+            let result = if next1.token_kind == TokenKind::TLbracket {
+                let next2 = self.lex_env.lex(self.lex_mode);
+                if token_is_type_identifier_under_lex_mode(self.lex_mode, &next2.token_kind) {
+                    let next3 = self.lex_env.lex(self.lex_mode);
+                    matches!(next3.token_kind, TokenKind::TIdentifier { ref raw, .. } if raw == "in")
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            self.lex_env.seek(cursor_0);
+            result
+        }
+
         pub(super) fn reset_to(
             &mut self,
             lex_mode: LexMode,
@@ -1930,15 +1951,23 @@ pub(crate) mod peek {
     }
 
     pub(crate) fn opaque_token_is_followed_by_type(env: &mut ParserEnv) -> bool {
-        current_token_is_followed_by_word(env, "type", |token| token == &TokenKind::TType)
+        current_token_is_followed_by_word_on_current_end_line(env, "type", |token| {
+            token == &TokenKind::TType
+        })
+    }
+
+    pub(crate) fn token_after_current_starts_mapped_type(env: &mut ParserEnv) -> bool {
+        env.lookahead.next_starts_mapped_type()
     }
 
     pub(crate) fn declare_token_is_followed_by_export(env: &mut ParserEnv) -> bool {
-        current_token_is_followed_by_word(env, "export", |token| token == &TokenKind::TExport)
+        current_token_is_followed_by_word_on_current_end_line(env, "export", |token| {
+            token == &TokenKind::TExport
+        })
     }
 
-    pub(crate) fn declaration_after_declare(env: &mut ParserEnv) -> TokenKind {
-        lexer_lookahead1_token_kind(env)
+    pub(crate) fn declaration_after_declare(env: &mut ParserEnv) -> Option<TokenKind> {
+        lexer_lookahead1_token_kind_on_current_end_line(env)
     }
 
     pub(crate) fn token_after_current_is_identifier_token(env: &mut ParserEnv) -> bool {
@@ -2456,8 +2485,9 @@ pub(crate) mod peek {
     }
 
     pub(crate) fn abstract_token_is_followed_by_class(env: &mut ParserEnv) -> bool {
-        (env.should_parse_types() || !has_line_terminator_after_current(env))
-            && current_token_is_followed_by_word(env, "class", |token| token == &TokenKind::TClass)
+        current_token_is_followed_by_word_on_current_end_line(env, "class", |token| {
+            token == &TokenKind::TClass
+        })
     }
 
     pub(crate) fn match_token_is_followed_by_lparen_on_same_line(env: &mut ParserEnv) -> bool {

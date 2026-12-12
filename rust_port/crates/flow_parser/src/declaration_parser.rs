@@ -388,21 +388,23 @@ pub(super) fn parse_function_params(
             }
 
             // Check conditions before the match to avoid borrow checker issues
-            let is_accessibility_with_ident =
-                matches!(
-                    peek::token(env),
-                    TokenKind::TPublic | TokenKind::TPrivate | TokenKind::TProtected
-                ) && peek::current_token_is_followed_by_identifier(env);
+            let is_accessibility_with_ident = matches!(
+                peek::token(env),
+                TokenKind::TPublic | TokenKind::TPrivate | TokenKind::TProtected
+            ) && !peek::has_line_terminator_after_current(env)
+                && peek::current_token_is_followed_by_identifier(env);
 
             let is_readonly_with_ident = matches!(
                 peek::token(env),
                 TokenKind::TIdentifier { raw, .. } if raw == "readonly"
-            ) && peek::current_token_is_followed_by_identifier(env);
+            ) && !peek::has_line_terminator_after_current(env)
+                && peek::current_token_is_followed_by_identifier(env);
 
             let is_writeonly_with_ident = matches!(
                 peek::token(env),
                 TokenKind::TIdentifier { raw, .. } if raw == "writeonly"
-            ) && peek::current_token_is_followed_by_identifier(env);
+            ) && !peek::has_line_terminator_after_current(env)
+                && peek::current_token_is_followed_by_identifier(env);
 
             if is_accessibility_with_ident {
                 let (acc_loc, (kind, leading)) = with_loc(None, env, |env| {
@@ -620,24 +622,32 @@ pub(super) fn parse_variance(
         TokenKind::TIdentifier { raw, .. }
             if parse_property_variance_keyword && raw == "readonly" =>
         {
-            let leading = peek::comments(env);
-            eat::token(env)?;
-            Some(Variance {
-                loc: loc.dupe(),
-                kind: VarianceKind::Readonly,
-                comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
-            })
+            if peek::has_line_terminator_after_current(env) {
+                None
+            } else {
+                let leading = peek::comments(env);
+                eat::token(env)?;
+                Some(Variance {
+                    loc: loc.dupe(),
+                    kind: VarianceKind::Readonly,
+                    comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
+                })
+            }
         }
         TokenKind::TIdentifier { raw, .. }
             if parse_property_variance_keyword && raw == "writeonly" =>
         {
-            let leading = peek::comments(env);
-            eat::token(env)?;
-            Some(Variance {
-                loc: loc.dupe(),
-                kind: VarianceKind::Writeonly,
-                comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
-            })
+            if peek::has_line_terminator_after_current(env) {
+                None
+            } else {
+                let leading = peek::comments(env);
+                eat::token(env)?;
+                Some(Variance {
+                    loc: loc.dupe(),
+                    kind: VarianceKind::Writeonly,
+                    comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
+                })
+            }
         }
         _ => None,
     };

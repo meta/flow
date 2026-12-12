@@ -810,9 +810,7 @@ fn binary_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
         while let Some(keyword) = match peek::token(env) {
             TokenKind::TIdentifier { raw, .. } => {
                 let keyword = raw.to_owned();
-                if (&keyword == "as" || &keyword == "satisfies")
-                    && (env.should_parse_types() || !peek::is_line_terminator(env))
-                {
+                if (&keyword == "as" || &keyword == "satisfies") && !peek::is_line_terminator(env) {
                     if !env.should_parse_types() {
                         env.error(ParseError::UnexpectedTypeOperator)?;
                     }

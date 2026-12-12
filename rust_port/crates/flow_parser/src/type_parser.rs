@@ -78,16 +78,22 @@ fn maybe_variance(
             })
         }
         TokenKind::TIdentifier { raw, .. } if raw == "in" && parse_in_out => {
-            if peek::current_token_is_followed_by_type_identifier(env) {
+            if !peek::has_line_terminator_after_current(env)
+                && peek::current_token_is_followed_by_type_identifier(env)
+            {
                 let leading = peek::comments(env);
                 eat::token(env)?;
-                let (kind, loc) = match peek::token(env) {
-                    TokenKind::TIdentifier { raw, .. } if raw == "out" => {
-                        let end_loc = peek::loc(env).dupe();
-                        eat::token(env)?;
-                        (VarianceKind::InOut, Loc::between(&loc, &end_loc))
-                    }
-                    _ => (VarianceKind::In, loc),
+                let (kind, loc) = if matches!(
+                    peek::token(env),
+                    TokenKind::TIdentifier { raw, .. } if raw == "out"
+                ) && !peek::has_line_terminator_after_current(env)
+                    && peek::current_token_is_followed_by_type_identifier(env)
+                {
+                    let end_loc = peek::loc(env).dupe();
+                    eat::token(env)?;
+                    (VarianceKind::InOut, Loc::between(&loc, &end_loc))
+                } else {
+                    (VarianceKind::In, loc)
                 };
                 Some(Variance {
                     loc,
@@ -99,7 +105,9 @@ fn maybe_variance(
             }
         }
         TokenKind::TIdentifier { raw, .. } if raw == "out" && parse_in_out => {
-            if peek::current_token_is_followed_by_type_identifier(env) {
+            if !peek::has_line_terminator_after_current(env)
+                && peek::current_token_is_followed_by_type_identifier(env)
+            {
                 let leading = peek::comments(env);
                 eat::token(env)?;
                 Some(Variance {
@@ -116,16 +124,15 @@ fn maybe_variance(
 }
 
 fn maybe_const(env: &mut ParserEnv) -> Result<Option<(Loc, Option<Syntax<Loc, ()>>)>, Rollback> {
-    match peek::token(env) {
-        TokenKind::TConst => {
-            let (loc, comments) = with_loc(None, env, |env| {
-                let leading = peek::comments(env);
-                eat::token(env)?;
-                Ok(mk_comments_opt(Some(leading.into()), None))
-            })?;
-            Ok(Some((loc, comments)))
-        }
-        _ => Ok(None),
+    if peek::token(env) == &TokenKind::TConst && !peek::has_line_terminator_after_current(env) {
+        let (loc, comments) = with_loc(None, env, |env| {
+            let leading = peek::comments(env);
+            eat::token(env)?;
+            Ok(mk_comments_opt(Some(leading.into()), None))
+        })?;
+        Ok(Some((loc, comments)))
+    } else {
+        Ok(None)
     }
 }
 
@@ -3812,7 +3819,9 @@ fn object_type(
                 && !override_
                 && matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "override")
             {
-                if object_key_after_current_in_normal_mode(env, is_class) {
+                if !peek::has_line_terminator_after_current(env)
+                    && object_key_after_current_in_normal_mode(env, is_class)
+                {
                     leading = [leading, peek::comments(env)].concat();
                     eat::token(env)?;
                     allow_static = false;
@@ -3827,7 +3836,9 @@ fn object_type(
             if allow_abstract
                 && matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "abstract")
             {
-                if object_key_after_current_in_normal_mode(env, is_class) {
+                if !peek::has_line_terminator_after_current(env)
+                    && object_key_after_current_in_normal_mode(env, is_class)
+                {
                     if static_.is_some() {
                         env.error(ParseError::StaticAbstractMethod)?;
                     }
@@ -3879,8 +3890,9 @@ fn object_type(
                         "public" => class::ts_accessibility::Kind::Public,
                         _ => unreachable!("Must be one of the above"),
                     };
-                    if object_key_after_current_in_normal_mode(env, is_class)
-                        || peek::token_after_current_is_static(env)
+                    if !peek::has_line_terminator_after_current(env)
+                        && (object_key_after_current_in_normal_mode(env, is_class)
+                            || peek::token_after_current_is_static(env))
                     {
                         let acc_loc = peek::loc(env).dupe();
                         leading = [leading, peek::comments(env)].concat();
@@ -3904,7 +3916,11 @@ fn object_type(
                             matches!(v.kind, VarianceKind::Plus | VarianceKind::Minus)
                         }
                     };
-                    if variance_allows && object_key_after_current_in_normal_mode(env, is_class) {
+                    if variance_allows
+                        && (!peek::has_line_terminator_after_current(env)
+                            || (!is_class && peek::token_after_current_starts_mapped_type(env)))
+                        && object_key_after_current_in_normal_mode(env, is_class)
+                    {
                         let variance_op = match &variance {
                             Some(v) if v.kind == VarianceKind::Plus => {
                                 Some(types::object::MappedTypeVarianceOp::Add)

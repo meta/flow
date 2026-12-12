@@ -1386,6 +1386,9 @@ fn declare_type_alias(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
     let (loc, s) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
         expect::token(env, TokenKind::TDeclare)?;
+        if peek::has_line_terminator_after_current(env) {
+            env.error_unexpected(Some("an identifier".to_owned()))?;
+        }
         let type_alias = type_alias_helper(env, leading)?;
         Ok(type_alias)
     })?;
@@ -1656,6 +1659,9 @@ fn declare_interface(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Lo
     let (loc, s) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
         expect::token(env, TokenKind::TDeclare)?;
+        if peek::has_line_terminator_after_current(env) {
+            env.error_unexpected(Some("an identifier".to_owned()))?;
+        }
         let iface = interface_helper(env, leading)?;
         Ok(iface)
     })?;
@@ -1670,7 +1676,9 @@ fn declare_interface(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Lo
 /// Disambiguate between a value named `interface`, like `var interface = 1; interface++`,
 /// and an interface declaration like `interface Foo {}`.
 fn interface(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>, Rollback> {
-    if peek::current_token_is_followed_by_identifier_name(env) {
+    if peek::current_token_is_followed_by_identifier_name(env)
+        && !peek::has_line_terminator_after_current(env)
+    {
         let (loc, iface) = with_loc(None, env, |env| interface_helper(env, Vec::new()))?;
         Ok(statement::Statement::new(
             StatementInner::InterfaceDeclaration {
@@ -1803,6 +1811,9 @@ fn declare_class_statement(
             expect::token(env, TokenKind::TDeclare)?;
         }
         if abstract_ {
+            if peek::has_line_terminator_after_current(env) {
+                env.error_unexpected(Some("the keyword `class`".to_owned()))?;
+            }
             expect::identifier(env, "abstract")?;
         }
         declare_class_helper(env, abstract_, leading)
@@ -1878,6 +1889,9 @@ fn declare_async_statement(
     let (loc, inner) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
         expect::token(env, TokenKind::TDeclare)?;
+        if peek::has_line_terminator_after_current(env) {
+            env.error_unexpected(Some("the keyword `function`".to_owned()))?;
+        }
         // Now T_ASYNC is at position 0 and we can peek at position 1
         let is_component =
             env.parse_options().components && peek::async_token_is_followed_by_component(env);
@@ -2222,11 +2236,15 @@ fn declare_module(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>,
         l.extend(peek::comments(env));
         l
     };
+    let has_line_terminator = peek::has_line_terminator_after_current(env);
     expect::identifier(env, "module")?;
     if peek::token(env) == &TokenKind::TPeriod {
         let module_exports = declare_module_exports(env, start_loc, leading)?;
         Ok(module_exports)
     } else {
+        if has_line_terminator {
+            env.error_unexpected(Some("a module name".to_owned()))?;
+        }
         let is_d_ts = env.is_d_ts();
         match peek::token(env) {
             TokenKind::TString { .. } => {
@@ -2318,6 +2336,9 @@ fn declare_namespace(
             l
         };
         if !global {
+            if peek::has_line_terminator_after_current(env) {
+                env.error_unexpected(Some("an identifier".to_owned()))?;
+            }
             let keyword = match peek::token(env) {
                 TokenKind::TIdentifier { raw, .. } if raw == "module" && is_d_ts => {
                     expect::identifier(env, "module")?;
@@ -2448,47 +2469,69 @@ fn declare(
     env: &mut ParserEnv,
     in_module_or_namespace: bool,
 ) -> Result<statement::Statement<Loc, Loc>, Rollback> {
-    if !env.should_parse_types() {
-        env.error(ParseError::UnexpectedTypeDeclaration)?;
-    }
-
     let parse_components = env.parse_options().components;
     let parse_enums = env.parse_options().enums;
     let current_token_is_import = peek::token(env) == &TokenKind::TImport;
+    let after_declare = peek::declaration_after_declare(env);
+    let is_type_declaration = match &after_declare {
+        Some(TokenKind::TClass)
+        | Some(TokenKind::TConst)
+        | Some(TokenKind::TInterface)
+        | Some(TokenKind::TType)
+        | Some(TokenKind::TOpaque)
+        | Some(TokenKind::TFunction)
+        | Some(TokenKind::TAsync)
+        | Some(TokenKind::TVar)
+        | Some(TokenKind::TLet) => true,
+        Some(TokenKind::TEnum) if parse_enums => true,
+        Some(TokenKind::TTypeof) if current_token_is_import => true,
+        Some(TokenKind::TExport) if in_module_or_namespace => true,
+        Some(TokenKind::TIdentifier { raw, .. })
+            if matches!(raw.as_str(), "abstract" | "module" | "global" | "namespace")
+                || (parse_components && matches!(raw.as_str(), "hook" | "component")) =>
+        {
+            true
+        }
+        _ => in_module_or_namespace,
+    };
+    if is_type_declaration && !env.should_parse_types() {
+        env.error(ParseError::UnexpectedTypeDeclaration)?;
+    }
+
     // Eventually, just emit a wrapper AST node
-    match peek::declaration_after_declare(env) {
-        TokenKind::TClass => declare_class_statement(env, true, false),
-        TokenKind::TIdentifier { raw, .. } if raw == "abstract" => {
+    match after_declare {
+        Some(TokenKind::TClass) => declare_class_statement(env, true, false),
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "abstract" => {
             declare_class_statement(env, true, true)
         }
-        TokenKind::TConst => declare_const_or_enum(env),
-        TokenKind::TEnum if parse_enums => declare_enum(env, false),
-        TokenKind::TInterface => declare_interface(env),
-        TokenKind::TType => {
+        Some(TokenKind::TConst) => declare_const_or_enum(env),
+        Some(TokenKind::TEnum) if parse_enums => declare_enum(env, false),
+        Some(TokenKind::TInterface) => declare_interface(env),
+        Some(TokenKind::TType) => {
             if peek::token(env) == &TokenKind::TImport && in_module_or_namespace {
                 import_declaration(env)
             } else {
                 declare_type_alias(env)
             }
         }
-        TokenKind::TOpaque => declare_opaque_type(env),
-        TokenKind::TTypeof if current_token_is_import => import_declaration(env),
-        TokenKind::TFunction => declare_function_statement(env),
-        TokenKind::TAsync => declare_async_statement(env),
-        TokenKind::TIdentifier { raw, .. } if raw == "hook" && parse_components => {
+        Some(TokenKind::TOpaque) => declare_opaque_type(env),
+        Some(TokenKind::TTypeof) if current_token_is_import => import_declaration(env),
+        Some(TokenKind::TFunction) => declare_function_statement(env),
+        Some(TokenKind::TAsync) => declare_async_statement(env),
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "hook" && parse_components => {
             declare_function_statement(env)
         }
-        TokenKind::TVar => declare_var_statement(env, VariableKind::Var),
-        TokenKind::TLet => declare_var_statement(env, VariableKind::Let),
-        TokenKind::TExport if in_module_or_namespace => declare_export_declaration(env),
-        TokenKind::TIdentifier { raw, .. } if raw == "module" => declare_module(env),
-        TokenKind::TIdentifier { raw, .. } if raw == "global" => {
+        Some(TokenKind::TVar) => declare_var_statement(env, VariableKind::Var),
+        Some(TokenKind::TLet) => declare_var_statement(env, VariableKind::Let),
+        Some(TokenKind::TExport) if in_module_or_namespace => declare_export_declaration(env),
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "module" => declare_module(env),
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "global" => {
             declare_namespace(env, true, false)
         }
-        TokenKind::TIdentifier { raw, .. } if raw == "namespace" => {
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "namespace" => {
             declare_namespace(env, false, false)
         }
-        TokenKind::TIdentifier { raw, .. } if raw == "component" && parse_components => {
+        Some(TokenKind::TIdentifier { raw, .. }) if raw == "component" && parse_components => {
             declare_component_statement(env)
         }
         _ if in_module_or_namespace => {
@@ -3291,6 +3334,9 @@ fn export_declaration(
                     if !env.should_parse_types() {
                         env.error(ParseError::UnexpectedTypeDeclaration)?;
                     }
+                    if peek::has_line_terminator_after_current(env) {
+                        env.error_unexpected(Some("a declaration after 'export declare'".to_owned()))?;
+                    }
                     let leading = {
                         let mut l = leading;
                         l.extend(peek::comments(env));
@@ -3687,6 +3733,9 @@ fn declare_export_declaration_body(
                     }
                     TokenKind::TIdentifier { raw, .. } if raw == "abstract" => {
                         // declare export default abstract class foo { ... }
+                        if peek::has_line_terminator_after_current(env) {
+                            env.error_unexpected(Some("the keyword `class`".to_owned()))?;
+                        }
                         eat::token(env)?;
                         let (loc, declaration) =
                             with_loc(None, env, |env| declare_class_helper(env, true, Vec::new()))?;
@@ -4026,6 +4075,9 @@ fn declare_export_declaration_body(
         TokenKind::TIdentifier { raw, .. } if raw == "abstract" => {
             // declare export abstract class foo { ... }
             let declaration = {
+                if peek::has_line_terminator_after_current(env) {
+                    env.error_unexpected(Some("the keyword `class`".to_owned()))?;
+                }
                 eat::token(env)?;
                 let (loc, declaration) =
                     with_loc(None, env, |env| declare_class_helper(env, true, Vec::new()))?;
@@ -5179,13 +5231,18 @@ fn parse_statement_list_item(
         TokenKind::TEnum if parse_enums => {
             declaration_parser::parse_enum_declaration(env, None, None, false)
         }
-        TokenKind::TIdentifier { raw, .. } if raw == "namespace" && in_ambient_context => {
+        TokenKind::TIdentifier { raw, .. }
+            if raw == "namespace"
+                && in_ambient_context
+                && !peek::has_line_terminator_after_current(env) =>
+        {
             declare_namespace(env, false, true)
         }
         TokenKind::TIdentifier { raw, .. }
             if raw == "module"
                 && in_ambient_context
                 && is_d_ts
+                && !peek::has_line_terminator_after_current(env)
                 && peek::token_after_current_is_identifier_token(env) =>
         {
             declare_namespace(env, false, true)

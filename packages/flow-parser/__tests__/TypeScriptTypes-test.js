@@ -132,13 +132,13 @@ describe.each([
   );
 });
 
-// Type-enabled parsing continues to accept modifiers across line terminators.
+// Type-enabled parsing also treats modifiers followed by a line terminator as class fields.
 test('type modifier across a line terminator', () => {
   const ast = FlowParser.parse('class C { public\nx; } // OK', {
     sourceFilename: 'test.js',
     enableTypes: true,
   });
-  expect(ast.body[0].body.body).toHaveLength(1); // OK
+  expect(ast.body[0].body.body).toHaveLength(2); // OK
 });
 
 // TypeScript filenames enable annotations and ambiguous types without a Flow pragma.

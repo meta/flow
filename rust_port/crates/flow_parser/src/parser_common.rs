@@ -303,7 +303,7 @@ pub(super) fn is_start_of_type_guard(env: &mut ParserEnv) -> bool {
     let token_1_is_identifier_name = peek::is_identifier_name(env);
     let token_1 = peek::token(env).clone();
     eat::pop_lex_mode(env);
-    if !token_1_is_identifier_name {
+    if !token_1_is_identifier_name || peek::has_line_terminator_after_current(env) {
         return false;
     }
     let token_2 = peek::type_guard_second_token_kind(env);

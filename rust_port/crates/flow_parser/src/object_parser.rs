@@ -2030,7 +2030,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
     }
 
     fn type_modifier_continues(env: &mut ParserEnv) -> bool {
-        env.should_parse_types() || !peek::has_line_terminator_after_current(env)
+        !peek::has_line_terminator_after_current(env)
     }
 
     fn implies_identifier(env: &mut ParserEnv) -> bool {
@@ -2637,15 +2637,18 @@ fn parse_class(
         let mut all_decorators = decorators;
         all_decorators.extend(parse_decorator_list(env)?);
         let leading = peek::comments(env);
-        let abstract_ = match peek::token(env) {
-            TokenKind::TIdentifier { raw, .. } if raw == "abstract" => {
-                if !env.should_parse_types() {
-                    env.error(ParseError::UnexpectedTypeModifier)?;
-                }
-                eat::token(env)?;
-                true
+        let abstract_ = if matches!(
+            peek::token(env),
+            TokenKind::TIdentifier { raw, .. } if raw == "abstract"
+        ) && !peek::has_line_terminator_after_current(env)
+        {
+            if !env.should_parse_types() {
+                env.error(ParseError::UnexpectedTypeModifier)?;
             }
-            _ => false,
+            eat::token(env)?;
+            true
+        } else {
+            false
         };
         expect::token(env, TokenKind::TClass)?;
         let id = match (optional_id, peek::token(env)) {

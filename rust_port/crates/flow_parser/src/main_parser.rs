@@ -967,13 +967,13 @@ mod tests {
             }
         }
 
-        // Type-enabled parsing continues to accept modifiers across line terminators.
+        // Type-enabled parsing also treats modifiers followed by a line terminator as class fields.
         let (program, errors) =
             parse_program_without_file(false, None, None, Ok("class C { public\nx; } // OK"));
         assert!(errors.is_empty(), "{errors:?}"); // OK
         assert!(matches!(
             &*program.statements[0],
-            StatementInner::ClassDeclaration { inner, .. } if inner.body.body.len() == 1
+            StatementInner::ClassDeclaration { inner, .. } if inner.body.body.len() == 2
         )); // OK
     }
 
@@ -1332,6 +1332,103 @@ mod tests {
             "type \\u0069nfer = number;",
             "type \\u0075nique = number;",
             "type writeonly = number;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+        }
+    }
+
+    #[test]
+    fn line_terminators_after_contextual_keywords() {
+        // Two separate statements / fields when separated by a line terminator.
+        for source in [
+            "x\nas(y);",
+            "x\nsatisfies(y);",
+            "x /*\n*/ as(y);",
+            "abstract\nclass C {}",
+            "declare\nconst x = 1;",
+            "declare\nfunction f() {}",
+            "declare\nclass C {}",
+            "declare\ntype T = 1;",
+            "declare\nexport const x = 1;",
+            "interface\nFoo;",
+            "opaque\ntype;",
+        ] {
+            let (program, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+            assert_eq!(program.statements.len(), 2, "{source}");
+        }
+
+        // JS mode (`types: false`): `declare\nconst x = 1;` must not emit UnexpectedTypeDeclaration.
+        let js_options = ParseOptions {
+            types: false,
+            ambiguous_types: false,
+            ..crate::PERMISSIVE_PARSE_OPTIONS
+        };
+        for source in [
+            "declare\nconst x = 1;",
+            "declare\nfunction f() {}",
+            "declare\nclass C {}",
+            "declare\nexport const x = 1;",
+            "opaque\ntype;",
+        ] {
+            let (program, errors) =
+                parse_program_without_file(false, None, Some(js_options.clone()), Ok(source));
+            assert!(errors.is_empty(), "types=false {source}: {errors:?}");
+            assert_eq!(program.statements.len(), 2, "types=false {source}");
+        }
+
+        // Rejected across line terminators (matches Oxc).
+        for source in [
+            "x\nas number;",
+            "x\nsatisfies number;",
+            "declare abstract\nclass C {}",
+            "export declare\nconst x: number;",
+            "export declare abstract\nclass C {}",
+            "declare export abstract\nclass C {}",
+            "declare export default abstract\nclass C {}",
+            "@dec abstract\nclass C {}",
+            "declare type\nT = 1;",
+            "declare interface\nI {}",
+            "declare module\n'm' {}",
+            "declare namespace\nN {}",
+            "declare async\nfunction f(): void;",
+            "class C { constructor(public\nx: number) {} }",
+            "class C { constructor(readonly\nx: number) {} }",
+            "class C { constructor(public readonly\nx: number) {} }",
+            "interface I { readonly\nx: number }",
+            "interface I { readonly\n[k: string]: number }",
+            "declare class C { public\nx: number }",
+            "declare class C { override\nx: number }",
+            "declare class C { abstract\nx(): void }",
+            "function f(x: any): x\nis string { return true; }",
+            "function f(): this\nis Foo { return true; }",
+            "function f(x: any): asserts\nx is string {}",
+            "function f<const\nT>() {}",
+            "type F<in\nT> = (x: T) => void;",
+            "type F<out\nT> = () => T;",
+            "type F<in\nout T> = (x: T) => T;",
+            "type F<in out\nT> = (x: T) => T;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(!errors.is_empty(), "expected error for: {source}");
+        }
+
+        // Allowed across line terminators in Oxc (and Flow-only `declare module.exports`).
+        for source in [
+            "const x = y as\nnumber;",
+            "const x = y satisfies\nnumber;",
+            "export type\nT = number;",
+            "export interface\nI {}",
+            "declare module\n.exports: number;",
+            "type M<T> = { readonly\n[K in keyof T]: T[K] };",
+            "type M<T> = { +readonly\n[K in keyof T]: T[K] };",
+            "type M<T> = { -readonly\n[K in keyof T]: T[K] };",
+            "type A = readonly\nstring[];",
+            "type K = keyof\nT;",
+            "function f(x: any): asserts x\nis string {}",
+            "function f(): asserts this\nis Foo {}",
+            "class C { static\nx = 1; get\ny() { return 1; } set\nz(v) {} }",
         ] {
             let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
             assert!(errors.is_empty(), "{source}: {errors:?}");
