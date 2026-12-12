@@ -1671,7 +1671,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::ExitRendersT { .. } => "ExitRendersT".to_string(),
         UseTInner::EvalTypeDestructorT(
             deref!(EvalTypeDestructorTData {
                 destructor,

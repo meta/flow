@@ -477,6 +477,17 @@ impl FlowJs {
         helpers::get_builtin_react_type(cx, env, trace, reason, use_desc, purpose)
     }
 
+    pub(super) fn exit_renders_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        renders_reason: &Reason,
+        t: &Type,
+        u: &UseT<Cx>,
+    ) -> Result<(), FlowJsException> {
+        helpers::exit_renders(cx, env, trace, renders_reason, t, u)
+    }
+
     pub fn get_builtin_typeapp_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

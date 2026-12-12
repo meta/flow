@@ -12,6 +12,18 @@ References:
            ^ [2]
 
 
+Error -------------------------------------------------------------------------------------------- cyclic_types.js:10:40
+
+Render types must be a subtype of `React.Node` or a reference to a component-syntax component: the recursion limit was
+exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   10| declare function selfBounded<T extends renders T>(): void; // error: recursion limit
+                                              ^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------- fragment.js:9:29
 
 Cannot assign `<>...</>` to `el3` because `React.Node` [1] does not render `Bad` [2]. [incompatible-type]
@@ -2034,4 +2046,4 @@ Cannot use `number` [1] as the type argument of renders type. [invalid-render]
 
 
 
-Found 146 errors
+Found 147 errors

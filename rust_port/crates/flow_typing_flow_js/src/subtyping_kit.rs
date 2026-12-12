@@ -7304,18 +7304,17 @@ pub fn rec_sub_t<'cx>(
             }), _))),
             _,
         ) => {
-            let u_prime = UseT::new(ExitRendersT {
-                renders_reason: r.dupe(),
-                u: Box::new(UseT::new(UseT(use_op, u.dupe()))),
-            });
-            FlowJs::rec_flow_with_env(cx, env, trace, t, &u_prime)
+            FlowJs::exit_renders_with_env(cx, env, trace, r, t, &UseT::new(UseT(use_op, u.dupe())))
         }
         (DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::DefaultRenders), _))), _) => {
-            let u_prime = UseT::new(ExitRendersT {
-                renders_reason: r.dupe(),
-                u: Box::new(UseT::new(UseT(use_op, u.dupe()))),
-            });
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &u_prime)
+            let node = FlowJs::get_builtin_react_type_with_env(
+                cx, env,
+                Some(trace),
+                r,
+                None,
+                intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactNodeType,
+            )?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &node, u)
         }
 
         // ***********************************************

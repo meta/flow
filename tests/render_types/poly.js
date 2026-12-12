@@ -67,3 +67,7 @@ const menu = // OK!
       </Fragment>
     </Menu>
   );
+
+function exitsThroughBound<T extends renders Foo>(x: renders T): React.MixedElement {
+  return x; // OK
+}

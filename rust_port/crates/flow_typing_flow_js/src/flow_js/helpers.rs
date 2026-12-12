@@ -98,6 +98,7 @@ use super::any_helpers::any_short_circuits;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
+use crate::default_resolve;
 use crate::intersection_kit::Normalizer;
 use crate::object_kit;
 use crate::speculation_kit;
@@ -2789,6 +2790,119 @@ pub(super) fn get_builtin_react_type<'cx>(
     mk_instance(cx, env, None, trace, reason, use_desc, &t)
 }
 
+/// Flows what a render type of structural type `t` renders into `u`, out of the renders world:
+/// a `React.MixedElement` for the render type of a component or an intrinsic, and a `React.Node`
+/// for anything else.
+pub(super) fn exit_renders<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    renders_reason: &Reason,
+    t: &Type,
+    u: &UseT<Cx>,
+) -> Result<(), FlowJsException> {
+    // Render types and intersections come out of this concretization whole.
+    for l in
+        possible_concrete_types_for_enum_exhaustive_check(cx, env, Some(trace), renders_reason, t)?
+    {
+        match l.deref() {
+            TypeInner::DefT(
+                _,
+                deref!(DefTInner::RendersT(
+                    deref!(
+                        CanonicalRendersForm::IntrinsicRenders(_)
+                            | CanonicalRendersForm::NominalRenders { .. }
+                    ),
+                    _
+                )),
+            ) => {
+                let mixed_element = get_builtin_react_type(
+                    cx,
+                    env,
+                    Some(trace),
+                    renders_reason,
+                    None,
+                    ExpectedModulePurpose::ReactModuleForReactMixedElementType,
+                )?;
+                rec_flow(cx, env, trace, (&mixed_element, u))?;
+            }
+            TypeInner::DefT(
+                r,
+                deref!(DefTInner::RendersT(
+                    deref!(CanonicalRendersForm::StructuralRenders {
+                        renders_variant: RendersVariant::RendersNormal,
+                        renders_structural_type,
+                    }),
+                    _
+                )),
+            ) => {
+                exit_renders(
+                    cx,
+                    env,
+                    DepthTrace::rec_trace(trace),
+                    r,
+                    renders_structural_type,
+                    u,
+                )?;
+            }
+            TypeInner::IntersectionT(r, rep) => {
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            exit_renders(
+                                cx,
+                                env,
+                                DepthTrace::rec_trace(trace),
+                                renders_reason,
+                                member,
+                                u,
+                            )
+                        }) as _
+                    })
+                    .collect();
+                let callee = (r.dupe(), rep.members_iter().duped().collect());
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    None,
+                    None,
+                    Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        default_resolve::default_resolve_touts(
+                            cx,
+                            &|cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| flow(cx, env, (t, u)),
+                            Some(&callee),
+                            env,
+                            r.loc().dupe(),
+                            u,
+                        )
+                    })),
+                    renders_reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) if any_short_circuits(u) => {}
+            _ => {
+                let node = get_builtin_react_type(
+                    cx,
+                    env,
+                    Some(trace),
+                    renders_reason,
+                    None,
+                    ExpectedModulePurpose::ReactModuleForReactNodeType,
+                )?;
+                rec_flow(cx, env, trace, (&node, u))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn flow_all_in_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3223,7 +3337,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
             use_op_of_use_t_for_recursion_limit(t_out).or_else(|| Some(use_op.dupe()))
         }
         UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
-        UseTInner::ExitRendersT { u, .. } => use_op_of_use_t_for_recursion_limit(u),
         UseTInner::SealGenericT(data) => match &data.cont {
             Cont::Lower(use_op, _) => Some(use_op.dupe()),
             Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),

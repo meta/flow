@@ -11622,26 +11622,6 @@ fn __flow_impl<'cx>(
         // Render Type Misc Uses
         #[rustfmt::skip]
         (
-            DefT(_, deref!(RendersT(deref!(
-                CanonicalRendersForm::IntrinsicRenders(_)
-                | CanonicalRendersForm::NominalRenders { .. }
-            ), _))),
-            ExitRendersT {
-                renders_reason,
-                u: exit_u,
-            },
-        ) => {
-            let mixed_element = FlowJs::get_builtin_react_type_with_env(
-                cx, env,
-                Some(trace),
-                renders_reason,
-                None,
-                flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactMixedElementType,
-            )?;
-            rec_flow(cx, env, trace, (&mixed_element, exit_u))?;
-        }
-        #[rustfmt::skip]
-        (
             DefT(renders_reason, deref!(RendersT(deref!(
                 CanonicalRendersForm::IntrinsicRenders(_)
                 | CanonicalRendersForm::NominalRenders { .. }
@@ -11665,28 +11645,7 @@ fn __flow_impl<'cx>(
             }), _))),
             _,
         ) => {
-            let t = renders_structural_type;
-            let exit_u = UseT::new(ExitRendersT {
-                renders_reason: r.dupe(),
-                u: Box::new(u.dupe()),
-            });
-            rec_flow(cx, env, trace, (t, &exit_u))?;
-        }
-        (
-            _,
-            ExitRendersT {
-                renders_reason,
-                u: exit_u,
-            },
-        ) => {
-            let node = FlowJs::get_builtin_react_type_with_env(
-                cx, env,
-                Some(trace),
-                renders_reason,
-                None,
-                flow_typing_errors::intermediate_error_types::ExpectedModulePurpose::ReactModuleForReactNodeType,
-            )?;
-            rec_flow(cx, env, trace, (&node, exit_u))?;
+            exit_renders(cx, env, trace, r, renders_structural_type, u)?;
         }
         // ***********************
         // * Object library call *

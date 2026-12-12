@@ -12,10 +12,6 @@ use super::*;
 /// output collector or types that check/expand `any` specially).
 pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
     match u.deref() {
-        UseTInner::ExitRendersT {
-            renders_reason: _,
-            u: inner_u,
-        } => any_short_circuits(inner_u),
         UseTInner::UseT(_, t) => match t.deref() {
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::RendersT(renders_form, _) => matches!(
