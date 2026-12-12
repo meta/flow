@@ -49,6 +49,7 @@ use flow_typing_flow_js::distribute_union_intersection;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::implicit_instantiation;
+use flow_typing_flow_js::speculation_kit;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_key::Key;
@@ -1907,7 +1908,7 @@ fn perform_type_cast_with_env<'cx>(
         }
         TypeInner::UnionT(_, rep) => {
             if matches!(resolved_cast_to.deref(), TypeInner::UnionT(_, _)) {
-                flow(cx, &concrete_l)
+                flow(cx, l)
             } else {
                 let flowed_single = {
                     if !rep.is_optimized_finally() {
@@ -1989,12 +1990,30 @@ fn perform_type_cast_with_env<'cx>(
         // A value of `E & ...` is a value of `E`, so it casts as `E` when `E` can.
         TypeInner::IntersectionT(_, rep) => {
             for member in rep.members_iter() {
-                let member = FlowJs::singleton_concrete_type_for_type_cast(
-                    cx,
-                    env,
-                    reason_of_t(member),
-                    member,
-                )?;
+                let mut resolved = None;
+                let failed = cx
+                    .with_suppressed_errors(|cx| {
+                        speculation_kit::try_singleton_custom_with_error(
+                            cx,
+                            env,
+                            Box::new(|cx, env| {
+                                resolved = Some(FlowJs::singleton_concrete_type_for_type_cast(
+                                    cx,
+                                    env,
+                                    reason_of_t(member),
+                                    member,
+                                )?);
+                                Ok(())
+                            }),
+                        )
+                    })?
+                    .is_some();
+                if failed {
+                    continue;
+                }
+                let Some(member) = resolved else {
+                    continue;
+                };
                 if let TypeInner::DefT(_, def_t) = member.deref()
                     && let DefTInner::EnumValueT(enum_info) = def_t.deref()
                 {

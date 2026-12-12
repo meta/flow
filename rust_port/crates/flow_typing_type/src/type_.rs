@@ -7672,6 +7672,7 @@ pub enum ConcretizationKind {
     /// Capture results before unwrapping their constraint nodes.
     ConcretizeForLowerBounds,
     ConcretizeForCJSExtractNamedExportsAndTypeExports,
+    ConcretizeForTypeCast,
     ConcretizeForOptionalChain,
     ConcretizeForImportsExports,
     ConcretizeForInspection,
@@ -13715,6 +13716,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports => {
                 "ConcretizeT ConcretizeForCJSExtractNamedExportsAndTypeExports".to_string()
+            }
+            ConcretizationKind::ConcretizeForTypeCast => {
+                "ConcretizeT ConcretizeForTypeCast".to_string()
             }
             ConcretizationKind::ConcretizeForOptionalChain => {
                 "ConcretizeT ConcretizeForOptionalChain".to_string()

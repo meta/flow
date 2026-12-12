@@ -75,3 +75,42 @@ type I<T> = T;
   declare const x: I<S>;
   const s: string = x as string; // OK
 }
+
+// EvalT-wrapped enum unions and intersections
+{
+  type U = NonNullable<?(S | string)>;
+  declare const u: U;
+  const s1: string = u as string; // OK
+  const u1: U = u as U; // OK
+  u as ?string; // Error
+
+  declare function nonNull<T>(x: T): NonNullable<T>;
+  declare const maybeUnion: ?(S | string);
+  const s2: string = nonNull(maybeUnion) as string; // OK
+
+  declare const vals: Values<{a: S, b: string}>;
+  const s3: string = vals as string; // OK
+
+  declare const ro: Readonly<{a: S | string}>;
+  const s4: string = ro.a as string; // OK
+
+  declare const nested: NonNullable<Values<Readonly<{a: ?S, b: ?string}>>>;
+  const s5: string = nested as string; // OK
+
+  declare const bad: NonNullable<?(S | number)>;
+  bad as string; // Error on number only
+
+  declare const evalInter: NonNullable<?(S & number)>;
+  const s6: string = evalInter as string; // OK
+
+  declare const interEnum: NonNullable<?S> & number;
+  const s7: string = interEnum as string; // OK
+
+  function interBadDestructorFirst<T>(x: Values<T> & S): string {
+    return x as string; // OK
+  }
+
+  function interBadDestructorSecond<T>(x: string & Values<T>): string {
+    return x as string; // OK
+  }
+}

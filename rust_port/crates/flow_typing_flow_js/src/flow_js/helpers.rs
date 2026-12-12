@@ -3516,27 +3516,16 @@ pub(super) fn singleton_concrete_type_for_inspection<'cx>(
 pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    _reason: &Reason,
+    reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    fn resolve<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        match t.deref() {
-            TypeInner::AnnotT(r, inner, use_desc) => {
-                let repositioned = reposition_reason(cx, env, None, r, *use_desc, inner)?;
-                resolve(cx, env, &repositioned)
-            }
-            TypeInner::OpenT(tvar) => {
-                let t1 = cx.resolve_tvar(tvar.id() as i32);
-                resolve(cx, env, &t1)
-            }
-            _ => Ok(t.dupe()),
-        }
-    }
-    resolve(cx, env, t)
+    singleton_concrete_type(
+        ConcretizationKind::ConcretizeForTypeCast,
+        cx,
+        env,
+        reason,
+        t,
+    )
 }
 
 pub(super) fn add_specialized_callee_method_action(

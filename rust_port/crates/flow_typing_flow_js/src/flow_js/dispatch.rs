@@ -1169,7 +1169,12 @@ fn __flow_impl<'cx>(
                 }),
             ),
             ConcretizeT(deref!(ConcretizeTData { kind, .. })),
-        ) if !matches!(kind, ConcretizationKind::ConcretizeForClassExtends(_)) => {
+        ) if !matches!(
+            kind,
+            ConcretizationKind::ConcretizeForClassExtends(_)
+                | ConcretizationKind::ConcretizeForTypeCast
+        ) =>
+        {
             let reason = upper_operation_reason_or(u, r);
             let fixed =
                 flow_js_utils::fix_this_instance(cx, reason, r.dupe(), i, *this, subst_name.dupe());
@@ -1306,7 +1311,8 @@ fn __flow_impl<'cx>(
             UnionT(_, _),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSentinelPropTest,
+                    kind: ConcretizationKind::ConcretizeForSentinelPropTest
+                        | ConcretizationKind::ConcretizeForTypeCast,
                     collector,
                     ..
                 }),
@@ -1595,7 +1601,8 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports,
+                    kind: ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports
+                        | ConcretizationKind::ConcretizeForTypeCast,
                     collector,
                     ..
                 }),

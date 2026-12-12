@@ -588,6 +588,42 @@ References:
               ^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- cast.js:85:3
+
+Cannot cast `u` to `?string` because `S` [1] is incompatible with `string` [2]. [incompatible-type]
+
+You can explicitly cast your enum value to a string using `<expr> as string`.
+
+   cast.js:85:3
+   85|   u as ?string; // Error
+         ^
+
+References:
+   cast.js:82:20
+   82|   declare const u: U;
+                          ^ [1]
+   cast.js:85:9
+   85|   u as ?string; // Error
+               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- cast.js:101:3
+
+Cannot cast `bad` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   cast.js:101:3
+   101|   bad as string; // Error on number only
+          ^^^
+
+References:
+   cast.js:100:40
+   100|   declare const bad: NonNullable<?(S | number)>;
+                                               ^^^^^^ [1]
+   cast.js:101:10
+   101|   bad as string; // Error on number only
+                 ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------- computed-property.js:14:1
 
 Cannot cast `o` to `{A: number, ...}` because in the indexer property's key: `"A"` [1] is incompatible with `E` [2].
@@ -5127,4 +5163,4 @@ References:
 
 
 
-Found 300 errors
+Found 302 errors
