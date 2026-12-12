@@ -717,7 +717,15 @@ pub type PostInferenceValidationCallback =
 #[derive(Debug, Clone, Copy, Dupe)]
 pub enum Cx {}
 
-pub type NarrowingCacheMap = MultiLevelMap<(type_::BoundedId, Type, type_::UseT<Cx>), Type>;
+/// What narrows the bound of a bounded type, for the narrowing cache: a use, with its output
+/// replaced by a placeholder, or a filter of nullish values at a reason.
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Narrowing {
+    Use(type_::UseT<Cx>),
+    NullishFilter(Reason, type_::NullishFilter),
+}
+
+pub type NarrowingCacheMap = MultiLevelMap<(type_::BoundedId, Type, Narrowing), Type>;
 
 impl ContextFamily for Cx {
     type Context<'cx> = Context<'cx>;

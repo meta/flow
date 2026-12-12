@@ -1436,18 +1436,11 @@ pub mod special_cased_functions {
                                     false,
                                     name.dupe(),
                                 );
-                                let prop_t = tvar_resolver::collect_and_fully_resolve_where(
+                                let prop_t = flow_js::filter_optional_with_env(
                                     cx,
-                                    reason_prop.dupe(),
-                                    |cx, tout| -> Result<(), FlowJsException> {
-                                        let use_t = UseT::new(UseTInner::FilterOptionalT(
-                                            reason_prop.dupe(),
-                                            tout.dupe(),
-                                            false,
-                                        ));
-                                        flow_js::flow_with_env(cx, env, (&prop_t, &use_t))?;
-                                        Ok(())
-                                    },
+                                    env,
+                                    &reason_prop,
+                                    &prop_t,
                                 )?;
                                 let set_prop_use = UseT::new(UseTInner::SetPropT(
                                     use_op.clone(),

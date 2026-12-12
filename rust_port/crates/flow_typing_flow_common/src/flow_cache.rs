@@ -253,23 +253,34 @@ pub mod this_specialize {
     }
 }
 
-// Keyed on a bounded type, its upper bound and the use that narrows it, with the use's output
-// replaced by a placeholder: the type variable holding the narrowed upper bound.
+// Keyed on a bounded type, its upper bound and what narrows it.
 pub mod narrowing {
     use dupe::Dupe;
+    use flow_typing_context::Narrowing;
     use flow_typing_type::type_::BoundedId;
 
     use super::*;
 
-    pub fn find(cx: &Context, bounded_id: &BoundedId, upper: &Type, u: &UseT<Cx>) -> Option<Type> {
+    pub fn find(
+        cx: &Context,
+        bounded_id: &BoundedId,
+        upper: &Type,
+        narrowing: &Narrowing,
+    ) -> Option<Type> {
         (cx.narrowing_cache())
-            .get(&(bounded_id.clone(), upper.dupe(), u.dupe()))
+            .get(&(bounded_id.clone(), upper.dupe(), narrowing.dupe()))
             .map(|t| t.dupe())
     }
 
-    pub fn add(cx: &mut Context, bounded_id: BoundedId, upper: Type, u: UseT<Cx>, narrowed: Type) {
+    pub fn add(
+        cx: &mut Context,
+        bounded_id: BoundedId,
+        upper: Type,
+        narrowing: Narrowing,
+        narrowed: Type,
+    ) {
         cx.narrowing_cache_mut()
-            .insert((bounded_id, upper, u), narrowed);
+            .insert((bounded_id, upper, narrowing), narrowed);
     }
 }
 

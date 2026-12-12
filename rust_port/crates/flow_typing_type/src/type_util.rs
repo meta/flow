@@ -957,8 +957,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         | UseTInner::MixinT(_, _)
         | UseTInner::DeepReadOnlyT(_, _, _)
         | UseTInner::HooklikeT(_, _)
-        | UseTInner::FilterOptionalT(_, _, _)
-        | UseTInner::FilterMaybeT(_, _, _)
         | UseTInner::ThisSpecializeT(_, _, _)
         | UseTInner::LookupT(..)
         | UseTInner::ObjRestT(_, _, _, _, _)

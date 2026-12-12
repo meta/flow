@@ -65,6 +65,7 @@ use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
+use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ObjRestGuardKey;
 use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
@@ -1455,6 +1456,22 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
+        // A maybe filter takes a union apart itself.
+        (
+            UnionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
+                        maybe: true,
+                        ..
+                    }),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            collector.add(l.dupe());
+        }
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -2441,46 +2458,13 @@ fn __flow_impl<'cx>(
                 }
             }
         }
-        // ***************
-        // * maybe types *
-        // ***************
-
-        // `FilterMaybeT` drops `null` and `undefined` (and TypeScript's `void` unless kept).
-        (DefT(r, deref!(NullT(_) | VoidT(_))), FilterMaybeT(_, tout, _))
-        | (DefT(r, deref!(TsVoidT)), FilterMaybeT(_, tout, false)) => {
-            tout.add(empty_t::why(r.dupe()));
-        }
-        (
-            DefT(r, deref!(MixedT(MixedFlavor::MixedEverything, source))),
-            FilterMaybeT(_, tout, _),
-        ) => {
-            tout.add(Type::new(DefT(
-                r.dupe(),
-                DefT::new(MixedT(MixedFlavor::MixedNonMaybe, *source)),
-            )));
-        }
-        (DefT(_, deref!(EmptyT)), FilterMaybeT(_, tout, _)) => {
-            tout.add(l.dupe());
-        }
-
         // ******************
         // * optional types *
         // ******************
 
-        // `FilterOptionalT` drops `undefined` (and TypeScript's `void` unless kept).
-        (DefT(r, deref!(VoidT(_))), FilterOptionalT(_, tout, _))
-        | (DefT(r, deref!(TsVoidT)), FilterOptionalT(_, tout, false)) => {
-            tout.add(empty_t::why(r.dupe()));
-        }
-        // The values of an optional slot: dropping `undefined` leaves the slot's type.
-        (UnionT(..), FilterMaybeT(..) | FilterOptionalT(..))
-            if let Some(t) = type_util::optional_slot_type(l) =>
-        {
-            rec_flow(cx, env, trace, (&t, u))?;
-        }
-        // Otherwise `undefined` and the slot's type flow on their own, except where the values
-        // are repositioned or resolved whole, or meet a conditional type that does not
-        // distribute over them.
+        // The values of an optional slot: `undefined` and the slot's type flow on their own,
+        // except where the values are repositioned or resolved whole, or meet a conditional type
+        // that does not distribute over them.
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
                 && !matches!(
@@ -3802,55 +3786,6 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::Flow(tc_env, tc_l, tc_u, reason)));
             }
         }
-        (UnionT(reason, rep), FilterMaybeT(r, tout, keep_ts_void)) => {
-            let void_t = void::why(reason.dupe());
-            let null_t = null::why(reason.dupe());
-            let filter_null_and_void = |t: &Type| -> bool {
-                type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void_t)
-                    || type_util::quick_subtype(None::<&mut fn(&Type)>, t, &null_t)
-            };
-            match rep.check_enum() {
-                Some(_) => {
-                    let filtered = flow_js_utils::remove_predicate_from_union(
-                        reason.dupe(),
-                        cx,
-                        filter_null_and_void,
-                        rep,
-                    );
-                    tout.add(filtered);
-                }
-                None => {
-                    let non_maybe_union = flow_js_utils::map_union(
-                        |cx_inner, trace_inner, t_inner| {
-                            let member = type_collector::TypeCollector::create();
-                            rec_flow(
-                                cx_inner,
-                                env,
-                                *trace_inner,
-                                (
-                                    t_inner,
-                                    &UseT::new(FilterMaybeT(
-                                        r.dupe(),
-                                        member.dupe(),
-                                        *keep_ts_void,
-                                    )),
-                                ),
-                            )?;
-                            Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                                cx_inner,
-                                type_util::reason_of_t(t_inner).dupe(),
-                                &member,
-                            ))
-                        },
-                        cx,
-                        &trace,
-                        rep,
-                        reason.dupe(),
-                    )?;
-                    tout.add(non_maybe_union);
-                }
-            }
-        }
         (UnionT(reason, rep), _) if rep.members_iter().any(flow_js_utils::is_union_resolvable) => {
             flow_js_utils::iter_resolve_union(
                 |cx_inner, env_inner, trace_inner, (t_inner, u_inner)| {
@@ -4172,8 +4107,17 @@ fn __flow_impl<'cx>(
                 flow_all_in_union(cx, env, trace, rep, u)?;
             }
         }
-        (_, FilterOptionalT(_, tout, _) | FilterMaybeT(_, tout, _)) => {
-            tout.add(l.dupe());
+        (
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForNullishFilter(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            collector.add(l.dupe());
         }
         // special treatment for some operations on intersections: these
         // rules fire for particular UBs whose constraints can (or must)

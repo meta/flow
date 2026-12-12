@@ -50,8 +50,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::GetStaticsT(..)
         | UseTInner::GetValuesT(..)
         | UseTInner::GetDictValuesT(..)
-        | UseTInner::FilterOptionalT(..)
-        | UseTInner::FilterMaybeT(..)
         | UseTInner::DeepReadOnlyT(..)
         | UseTInner::HooklikeT(..)
         | UseTInner::ConcretizeT(..)

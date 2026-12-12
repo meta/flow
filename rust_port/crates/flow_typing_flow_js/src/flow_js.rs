@@ -1830,7 +1830,7 @@ fn get_builtin_react_type_with_env<'cx>(
     FlowJs::get_builtin_react_type_with_env(cx, env, None, reason, use_desc, purpose)
 }
 
-pub(super) fn filter_optional_with_env<'cx>(
+pub fn filter_optional_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
@@ -2049,6 +2049,19 @@ pub fn reposition_non_speculating<'cx>(
     t: Type,
 ) -> Result<Type, JobError> {
     flow_js_utils::flow_js_result_to_job_error(reposition_with_env(cx, &FlowJsEnv::entry(), loc, t))
+}
+
+pub fn filter_optional_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    opt_t: &Type,
+) -> Result<Type, JobError> {
+    flow_js_utils::flow_js_result_to_job_error(filter_optional_with_env(
+        cx,
+        &FlowJsEnv::entry(),
+        reason,
+        opt_t,
+    ))
 }
 
 pub fn mk_typeapp_instance_annot_non_speculating<'cx>(

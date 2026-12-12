@@ -3799,8 +3799,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     ResolveSpreadT(Box<ResolveSpreadTData>),
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
-    FilterOptionalT(Reason, type_collector::TypeCollector, bool),
-    FilterMaybeT(Reason, type_collector::TypeCollector, bool),
     DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
@@ -3909,10 +3907,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => UseTInner::ResolveSpreadT(a.clone()),
             UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
-            UseTInner::FilterOptionalT(a, b, c) => {
-                UseTInner::FilterOptionalT(a.clone(), b.clone(), *c)
-            }
-            UseTInner::FilterMaybeT(a, b, c) => UseTInner::FilterMaybeT(a.clone(), b.clone(), *c),
             UseTInner::DeepReadOnlyT(a, b, c) => {
                 UseTInner::DeepReadOnlyT(a.clone(), b.clone(), c.clone())
             }
@@ -4039,12 +4033,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1 == a2,
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
-            (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2
-            }
-            (UseTInner::FilterMaybeT(a1, b1, c1), UseTInner::FilterMaybeT(a2, b2, c2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2
-            }
             (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2
             }
@@ -4203,16 +4191,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => a.hash(state),
             UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
-            UseTInner::FilterOptionalT(a, b, c) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-            }
-            UseTInner::FilterMaybeT(a, b, c) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-            }
             UseTInner::DeepReadOnlyT(a, b, c) => {
                 a.hash(state);
                 b.hash(state);
@@ -4284,8 +4262,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ResolveSpreadT(..) => 43,
                 UseTInner::ExtendsUseT(..) => 45,
                 UseTInner::ResolveUnionT(..) => 47,
-                UseTInner::FilterOptionalT(..) => 52,
-                UseTInner::FilterMaybeT(..) => 53,
                 UseTInner::DeepReadOnlyT(..) => 54,
                 UseTInner::HooklikeT(..) => 55,
                 UseTInner::SealGenericT(..) => 56,
@@ -4438,12 +4414,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1.cmp(a2),
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
-            (UseTInner::FilterOptionalT(a1, b1, c1), UseTInner::FilterOptionalT(a2, b2, c2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
-            }
-            (UseTInner::FilterMaybeT(a1, b1, c1), UseTInner::FilterMaybeT(a2, b2, c2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
-            }
             (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
@@ -4601,18 +4571,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => f.debug_tuple("ResolveSpreadT").field(a).finish(),
             UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
-            UseTInner::FilterOptionalT(a, b, c) => f
-                .debug_tuple("FilterOptionalT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .finish(),
-            UseTInner::FilterMaybeT(a, b, c) => f
-                .debug_tuple("FilterMaybeT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .finish(),
             UseTInner::DeepReadOnlyT(a, b, c) => f
                 .debug_tuple("DeepReadOnlyT")
                 .field(a)
@@ -7667,6 +7625,14 @@ pub enum MatchArgIntersections {
     RecordOtherMembers(type_collector::TypeCollector),
 }
 
+/// The nullish values filtered out of a type: `undefined`, and `null` too for the inner type of
+/// a maybe type (`maybe`). TypeScript's `void` is filtered out with them unless `keep_ts_void`.
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NullishFilter {
+    pub maybe: bool,
+    pub keep_ts_void: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
     /// Capture results before unwrapping their constraint nodes.
@@ -7680,6 +7646,9 @@ pub enum ConcretizationKind {
     /// act on one of these markers stays unevaluated.
     ConcretizeForWalk(Arc<BTreeSet<SubstName>>),
     ConcretizeForClassExtends(Type),
+    /// A maybe filter keeps unions whole, and a type known only through its bound comes back with
+    /// the filter's narrowing of its bound.
+    ConcretizeForNullishFilter(NullishFilter),
     ConcretizeForEnumExhaustiveCheck,
     ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
@@ -13782,6 +13751,15 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForClassExtends(_) => {
                 "ConcretizeT ConcretizeForClassExtends".to_string()
             }
+            ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
+                maybe,
+                keep_ts_void,
+            }) => {
+                format!(
+                    "ConcretizeT ConcretizeForNullishFilter {{maybe={}, keep_ts_void={}}}",
+                    maybe, keep_ts_void
+                )
+            }
             ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
                 "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
             }
@@ -13884,8 +13862,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ValueToTypeReferenceT(..) => "ValueToTypeReferenceT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
         UseTInner::ResolveUnionT(..) => "ResolveUnionT".to_string(),
-        UseTInner::FilterOptionalT(..) => "FilterOptionalT".to_string(),
-        UseTInner::FilterMaybeT(..) => "FilterMaybeT".to_string(),
         UseTInner::DeepReadOnlyT(..) => "DeepReadOnlyT".to_string(),
         UseTInner::HooklikeT(..) => "HooklikeT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),

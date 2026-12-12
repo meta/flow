@@ -336,10 +336,6 @@ pub fn default_resolve_touts<C>(
             collector.add(any.dupe());
             Ok(())
         }
-        UseTInner::FilterOptionalT(_, tout, _) | UseTInner::FilterMaybeT(_, tout, _) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
         UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })) => {
             tout.add(any.dupe());

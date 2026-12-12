@@ -14,6 +14,7 @@ use std::sync::Arc;
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
 use flow_common_utils::option_utils;
+use flow_typing_context::Narrowing;
 use flow_typing_context::TypingMode;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
@@ -61,6 +62,7 @@ use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PositiveTypeGuardConsistencyData;
 use flow_typing_type::type_::Property;
@@ -504,7 +506,15 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
             false
         }
         UseTInner::ConditionalT(..) => false,
-        UseTInner::FilterMaybeT(..) => false,
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
+                    maybe: true,
+                    ..
+                }),
+                ..
+            }),
+        ) => false,
         UseTInner::ObjKitT(..) => false,
         UseTInner::OptionalIndexedAccessT(..) => false,
         UseTInner::ReposLowerT { .. } => false,
@@ -622,9 +632,16 @@ pub(super) fn handle_bounded<'cx>(
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
-    let narrow_generic = |cx: &mut Context<'cx>,
-                          mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
-                          cont: Cont<Cx>|
+    // `narrow` collects the narrowing of the bound under the env that records it. The narrowing
+    // is sealed with the type's identity and goes on to `cont`.
+    let narrow_bound = |cx: &mut Context<'cx>,
+                        narrowing: &dyn Fn() -> Narrowing,
+                        narrow: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException>,
+                        cont: Cont<Cx>|
      -> Result<(), FlowJsException> {
         // An opaque type that is a member of its own upper bound, reached again inside its own
         // narrowing, goes on unnarrowed.
@@ -636,8 +653,7 @@ pub(super) fn handle_bounded<'cx>(
         // The narrowing of a type by a use is the same wherever the type is met, such as in both
         // bounds of another opaque type. A narrowing in a speculation branch may miss the flows
         // the branch defers, so it is not reused.
-        let cache_key = (!env.speculating())
-            .then(|| NARROWING_KEY_COLLECTOR.with(|collector| mk_use_t(collector.dupe(), true)));
+        let cache_key = (!env.speculating()).then(narrowing);
         let t = match &cache_key {
             Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
             None => None,
@@ -646,9 +662,7 @@ pub(super) fn handle_bounded<'cx>(
             Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
             None => {
                 let narrowed = type_collector::TypeCollector::create();
-                let use_t = mk_use_t(narrowed.dupe(), false);
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(cx, &bound_env, trace, (&repos_bound, &use_t))?;
+                narrow(cx, &bound_env, &narrowed)?;
                 let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
                 if let Some(key) = cache_key {
                     flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
@@ -662,6 +676,47 @@ pub(super) fn handle_bounded<'cx>(
             cont,
         })));
         rec_flow(cx, env, trace, (&t, &seal))
+    };
+    let narrow_generic = |cx: &mut Context<'cx>,
+                          mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
+                          cont: Cont<Cx>|
+     -> Result<(), FlowJsException> {
+        narrow_bound(
+            cx,
+            &|| {
+                NARROWING_KEY_COLLECTOR
+                    .with(|collector| Narrowing::Use(mk_use_t(collector.dupe(), true)))
+            },
+            &|cx, bound_env, narrowed| {
+                let use_t = mk_use_t(narrowed.dupe(), false);
+                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                rec_flow(cx, bound_env, trace, (&repos_bound, &use_t))
+            },
+            cont,
+        )
+    };
+    let filter_generic = |cx: &mut Context<'cx>,
+                          filter_reason: &Reason,
+                          filter: NullishFilter,
+                          cont: Cont<Cx>|
+     -> Result<(), FlowJsException> {
+        narrow_bound(
+            cx,
+            &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
+            &|cx, bound_env, narrowed| {
+                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                filter_nullish(
+                    cx,
+                    bound_env,
+                    Some(DepthTrace::rec_trace(trace)),
+                    filter_reason,
+                    &repos_bound,
+                    filter,
+                    narrowed,
+                )
+            },
+            cont,
+        )
     };
     let wait_for_concrete_bound =
         |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
@@ -948,28 +1003,24 @@ pub(super) fn handle_bounded<'cx>(
             Ok(true)
         }
         UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::non_maybe_members(t) => {
-            narrow_generic(
+            filter_generic(
                 cx,
-                &|narrowed, _| {
-                    UseT::new(UseTInner::FilterMaybeT(
-                        type_util::reason_of_t(t).dupe(),
-                        narrowed,
-                        true,
-                    ))
+                type_util::reason_of_t(t),
+                NullishFilter {
+                    maybe: true,
+                    keep_ts_void: true,
                 },
                 Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
             )?;
             Ok(true)
         }
         UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::optional_slot_type(t) => {
-            narrow_generic(
+            filter_generic(
                 cx,
-                &|narrowed, _| {
-                    UseT::new(UseTInner::FilterOptionalT(
-                        type_util::reason_of_t(t).dupe(),
-                        narrowed,
-                        true,
-                    ))
+                type_util::reason_of_t(t),
+                NullishFilter {
+                    maybe: false,
+                    keep_ts_void: true,
                 },
                 Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
             )?;
@@ -997,24 +1048,15 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::FilterMaybeT(r, collector, keep_ts_void) => {
-            let keep_ts_void = *keep_ts_void;
-            narrow_generic(
-                cx,
-                &|narrowed, _| UseT::new(UseTInner::FilterMaybeT(r.dupe(), narrowed, keep_ts_void)),
-                Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
-        }
-        UseTInner::FilterOptionalT(r, collector, keep_ts_void) => {
-            let keep_ts_void = *keep_ts_void;
-            narrow_generic(
-                cx,
-                &|narrowed, _| {
-                    UseT::new(UseTInner::FilterOptionalT(r.dupe(), narrowed, keep_ts_void))
-                },
-                Cont::Collect(collector.dupe()),
-            )?;
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: filter_reason,
+                kind: ConcretizationKind::ConcretizeForNullishFilter(filter),
+                collector,
+                ..
+            }),
+        ) => {
+            filter_generic(cx, filter_reason, *filter, Cont::Collect(collector.dupe()))?;
             Ok(true)
         }
         UseTInner::ObjRestT(r, xs, t_out, obj_rest_id, literal) => {
@@ -1555,24 +1597,117 @@ pub(super) fn filter_optional<'cx>(
     opt_t: &Type,
 ) -> Result<Type, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    flow_opt(
+    filter_nullish(
         cx,
         env,
-        trace,
-        (
-            opt_t,
-            &UseT::new(UseTInner::FilterOptionalT(
-                reason.dupe(),
-                collector.dupe(),
-                false,
-            )),
-        ),
+        trace.map(DepthTrace::rec_trace),
+        reason,
+        opt_t,
+        NullishFilter {
+            maybe: false,
+            keep_ts_void: false,
+        },
+        &collector,
     )?;
     Ok(tvar_resolver::mk_fully_resolved_of_collector(
         cx,
         reason.dupe(),
         &collector,
     ))
+}
+
+/// Adds to `tout` the possible types of `t` without the nullish values that `filter` filters out.
+/// A type known only through its bound keeps its identity, with its bound filtered. `trace` is that
+/// of the flow the filter runs in, if any.
+pub(super) fn filter_nullish<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    filter: NullishFilter,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    if let Some(trace) = trace {
+        recursion_check::check(cx, trace)?;
+    }
+    for l in possible_concrete_types_for_nullish_filter(cx, env, trace, reason, t, filter)? {
+        match l.deref() {
+            // A union comes whole only to a maybe filter. The values of an optional slot:
+            // dropping `undefined` leaves the slot's type.
+            TypeInner::UnionT(..) if let Some(t) = type_util::optional_slot_type(&l) => {
+                filter_nullish(
+                    cx,
+                    env,
+                    trace.map(DepthTrace::rec_trace),
+                    reason,
+                    &t,
+                    filter,
+                    tout,
+                )?;
+            }
+            TypeInner::UnionT(union_reason, rep) => {
+                let void_t = void::why(union_reason.dupe());
+                let null_t = null::why(union_reason.dupe());
+                let filter_null_and_void = |t: &Type| -> bool {
+                    type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void_t)
+                        || type_util::quick_subtype(None::<&mut fn(&Type)>, t, &null_t)
+                };
+                match rep.check_enum() {
+                    Some(_) => {
+                        tout.add(flow_js_utils::remove_predicate_from_union(
+                            union_reason.dupe(),
+                            cx,
+                            filter_null_and_void,
+                            rep,
+                        ));
+                    }
+                    None => {
+                        let members = rep
+                            .members_iter()
+                            .map(|member| {
+                                tvar_resolver::collect_and_fully_resolve_where(
+                                    cx,
+                                    type_util::reason_of_t(member).dupe(),
+                                    |cx, member_out| {
+                                        filter_nullish(
+                                            cx,
+                                            env,
+                                            trace.map(DepthTrace::rec_trace),
+                                            reason,
+                                            member,
+                                            filter,
+                                            member_out,
+                                        )
+                                    },
+                                )
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        tout.add(type_util::union_of_ts(union_reason.dupe(), members, None));
+                    }
+                }
+            }
+            TypeInner::DefT(_, def_t)
+                if match def_t.deref() {
+                    DefTInner::VoidT(_) => true,
+                    DefTInner::NullT(_) => filter.maybe,
+                    DefTInner::TsVoidT => !filter.keep_ts_void,
+                    _ => false,
+                } => {}
+            TypeInner::DefT(r, def_t)
+                if filter.maybe
+                    && let DefTInner::MixedT(MixedFlavor::MixedEverything, source) =
+                        def_t.deref() =>
+            {
+                tout.add(Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::MixedT(MixedFlavor::MixedNonMaybe, *source)),
+                )));
+            }
+            _ => tout.add(l.dupe()),
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
@@ -3458,6 +3593,24 @@ pub(super) fn possible_concrete_types_for_class_extends<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForClassExtends(this_t.dupe()),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_nullish_filter<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    filter: NullishFilter,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForNullishFilter(filter),
         cx,
         env,
         trace,

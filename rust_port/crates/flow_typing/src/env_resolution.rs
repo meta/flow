@@ -2079,19 +2079,7 @@ fn resolve_binding<'cx>(
             let t = match lazy_hint(cx, false, true, None, ctx_reason.dupe())? {
                 type_::HintEvalResult::HintAvailable(t, _) => {
                     let t = if default_expression.is_some() {
-                        flow_typing_flow_js::tvar_resolver::collect_and_fully_resolve_where(
-                            cx,
-                            ctx_reason.dupe(),
-                            |cx, tout| -> Result<(), JobError> {
-                                let use_t = UseT::new(type_::UseTInner::FilterOptionalT(
-                                    ctx_reason.dupe(),
-                                    tout.dupe(),
-                                    false,
-                                ));
-                                flow_js::flow_non_speculating(cx, (&t, &use_t))?;
-                                Ok(())
-                            },
-                        )?
+                        flow_js::filter_optional_non_speculating(cx, ctx_reason, &t)?
                     } else {
                         t
                     };

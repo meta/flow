@@ -1612,7 +1612,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),
-        UseTInner::FilterOptionalT(..) | UseTInner::FilterMaybeT(..) => p(cx, use_t, false, ""),
         UseTInner::DeepReadOnlyT(..) | UseTInner::HooklikeT(..) => p(cx, use_t, true, ""),
         UseTInner::SealGenericT(
             deref!(SealGenericTData {

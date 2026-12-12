@@ -23,6 +23,7 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ResolveSpreadTData;
@@ -151,11 +152,20 @@ pub(super) fn eval_selector<'cx>(
             index: *i,
             tout: tout.dupe(),
         }))),
-        Selector::Default => UseT::new(UseTInner::FilterOptionalT(
-            reason.dupe(),
-            tout.dupe(),
-            false,
-        )),
+        Selector::Default => {
+            return filter_nullish(
+                cx,
+                env,
+                trace.map(DepthTrace::rec_trace),
+                reason,
+                curr_t,
+                NullishFilter {
+                    maybe: false,
+                    keep_ts_void: false,
+                },
+                tout,
+            );
+        }
     };
     match trace {
         None => helpers::flow(cx, env, (curr_t, &use_t)),
@@ -1538,14 +1548,17 @@ fn eval_destructor_inner<'cx>(
                 Destructor::NormalizeIntersection { .. } => {
                     rec_flow(cx, env, trace, (t, &tout_use()))
                 }
-                Destructor::NonMaybeType => rec_flow(
+                Destructor::NonMaybeType => filter_nullish(
                     cx,
                     env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::FilterMaybeT(reason.dupe(), tout.dupe(), false)),
-                    ),
+                    Some(DepthTrace::rec_trace(trace)),
+                    reason,
+                    t,
+                    NullishFilter {
+                        maybe: true,
+                        keep_ts_void: false,
+                    },
+                    tout,
                 ),
                 Destructor::PropertyType { name } => {
                     let reason_op = reason.dupe().replace_desc(None);
