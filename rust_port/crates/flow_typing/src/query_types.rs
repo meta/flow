@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::ops::Deref;
 use std::sync::Arc;
 
 use dupe::Dupe;
@@ -13,6 +14,7 @@ use flow_analysis::bindings;
 use flow_analysis::scope_api;
 use flow_common::for_tool_options::ForToolLayout;
 use flow_common::reason::Name;
+use flow_common::reason::VirtualReasonDesc;
 use flow_common_ty::ty::ALocElt;
 use flow_common_ty::ty::Alias;
 use flow_common_ty::ty::AliasKind;
@@ -44,27 +46,36 @@ use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::file_sig::Require;
 use flow_typing_context::Context;
 use flow_typing_debug;
+use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_ty_normalizer::env::EvaluateTypeDestructorsMode;
 use flow_typing_ty_normalizer::env::Options;
 use flow_typing_ty_normalizer::normalizer::Error;
+use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::constraint::Constraints;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_util;
 use flow_typing_utils::convert_types;
 use flow_typing_utils::type_env;
 use flow_typing_utils::typed_ast_utils;
+use flow_utils_concurrency::job_error::JobError;
 use serde_json::Value as Json;
 use serde_json::json;
 
 use crate::ty_normalizer_flow;
 use crate::typed_ast_finder;
 use crate::typed_ast_finder::type_at_pos::Framing;
+use crate::typed_ast_finder::type_at_pos::TargetKind;
 use crate::typed_ast_finder::type_at_pos::TypeAtPosResult as FinderResult;
 
 pub enum QueryResult<A> {
@@ -529,6 +540,167 @@ pub fn dump_type_at_pos(
     )
 }
 
+fn try_resolve_tvar<'cx>(cx: &mut Context<'cx>, id: i32) -> Result<Type, JobError> {
+    match cx.find_constraints(id) {
+        Constraints::Resolved(t) => Ok(t.dupe()),
+        Constraints::FullyResolved(s) => {
+            let s = s.clone();
+            cx.try_force_fully_resolved_tvar(&s)
+        }
+    }
+}
+
+fn peek_open_t<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    seen_tvars: &[i32],
+) -> Result<Option<(Type, Vec<i32>)>, JobError> {
+    let mut current = t.dupe();
+    let mut visited = Vec::new();
+    while let TypeInner::OpenT(tvar) = current.deref() {
+        let id = tvar.id() as i32;
+        if seen_tvars.contains(&id) || visited.contains(&id) {
+            return Ok(None);
+        }
+        visited.push(id);
+        current = try_resolve_tvar(cx, id)?;
+    }
+    Ok(Some((current, visited)))
+}
+
+fn operand_is_instance<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
+    let mut current = t.dupe();
+    let mut seen_tvars = Vec::new();
+    let mut seen_evals = Vec::new();
+    loop {
+        match current.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if seen_tvars.contains(&id) {
+                    return Ok(false);
+                }
+                seen_tvars.push(id);
+                current = try_resolve_tvar(cx, id)?;
+            }
+            TypeInner::AnnotT(_, inner_t, _) => current = inner_t.dupe(),
+            TypeInner::EvalT {
+                type_: inner_t,
+                defer_use_t,
+                id: eval_id,
+            } if matches!(
+                defer_use_t.2.deref(),
+                Destructor::ReadOnlyType | Destructor::PartialType | Destructor::RequiredType
+            ) =>
+            {
+                if seen_evals.contains(eval_id) {
+                    return Ok(false);
+                }
+                seen_evals.push(eval_id.dupe());
+                current = inner_t.dupe();
+            }
+            TypeInner::DefT(_, def_t) => {
+                return Ok(matches!(def_t.deref(), DefTInner::InstanceT(_)));
+            }
+            TypeInner::ThisInstanceT(_) => return Ok(true),
+            _ => return Ok(false),
+        }
+    }
+}
+
+/// Evaluate unaliased top-level object-resolution `EvalT` destructors on a value
+/// expression's type before normalizing for hover.
+///
+/// Value expressions in the typed AST can retain unevaluated `EvalT` wrappers
+/// (e.g. `Readonly<O>`, `{...O2, ...}`, `Readonly<{...A, ...C}>`), while
+/// `EvaluateForHover` preserves written utility spellings for declarations and
+/// type annotations. Evaluating unaliased top-level `ReadOnlyType`, `PartialType`,
+/// `RequiredType`, `ExactType`, and `SpreadType` chains here (inside
+/// `run_and_rolled_back_cache`) resolves expression-level destructors without
+/// eagerly forcing them during checking, overriding `EvaluateForHover` on generic
+/// indexed-access / conditional / mapped destructors, or expanding named aliases.
+fn evaluate_toplevel_eval_t<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    max_depth: u32,
+) -> Result<Type, JobError> {
+    let mut last_result = t.dupe();
+    let mut seen_tvars: Vec<i32> = Vec::new();
+    let mut seen_evals: Vec<eval::Id> = Vec::new();
+    let mut eval_steps: u32 = 0;
+    let Some((mut current, visited)) = peek_open_t(cx, t, &seen_tvars)? else {
+        return Ok(last_result);
+    };
+    seen_tvars.extend(visited);
+    loop {
+        let TypeInner::EvalT {
+            type_: root,
+            defer_use_t,
+            id: eval_id,
+        } = current.deref()
+        else {
+            return Ok(last_result);
+        };
+        let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+        if matches!(
+            reason.desc(false),
+            Some(VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()
+        ) || seen_evals.contains(eval_id)
+        {
+            return Ok(last_result);
+        }
+        seen_evals.push(eval_id.dupe());
+        if matches!(d.deref(), Destructor::ReactDRO(_)) {
+            let Some((next, visited)) = peek_open_t(cx, root, &seen_tvars)? else {
+                return Ok(last_result);
+            };
+            seen_tvars.extend(visited);
+            current = next;
+            continue;
+        }
+        let should_eval = match d.deref() {
+            Destructor::ReadOnlyType | Destructor::PartialType | Destructor::RequiredType => {
+                !operand_is_instance(cx, root)?
+            }
+            Destructor::ExactType | Destructor::SpreadType(..) => true,
+            _ => false,
+        };
+        if !should_eval || eval_steps >= max_depth {
+            return Ok(last_result);
+        }
+        eval_steps += 1;
+        let errors_before = cx.errors().len();
+        let evaluated =
+            match flow_js::mk_type_destructor(cx, use_op.dupe(), reason, root, d, eval_id.dupe()) {
+                Ok(evaluated) => evaluated,
+                Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
+                Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
+                Err(FlowJsException::DebugThrow { loc }) => {
+                    return Err(JobError::DebugThrow { loc });
+                }
+                Err(_) => return Ok(last_result),
+            };
+        let Some((resolved, visited)) = peek_open_t(cx, &evaluated, &seen_tvars)? else {
+            return Ok(last_result);
+        };
+        let is_failed = matches!(resolved.deref(), TypeInner::AnyT(_, AnySource::AnyError(_)))
+            || (cx.errors().len() > errors_before
+                && matches!(
+                    resolved.deref(),
+                    TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+                ))
+            || matches!(
+                resolved.deref(),
+                TypeInner::EvalT { id, .. } if seen_evals.contains(id)
+            );
+        if is_failed {
+            return Ok(last_result);
+        }
+        last_result = evaluated;
+        seen_tvars.extend(visited);
+        current = resolved;
+    }
+}
+
 pub fn type_at_pos_type<'a>(
     cx: &mut Context<'a>,
     file_sig: Arc<FileSig>,
@@ -568,11 +740,14 @@ pub fn type_at_pos_type<'a>(
             }
             FinderResult::TypeResult {
                 loc,
-                is_type_identifier_reference: toplevel_is_type_identifier_reference,
+                target_kind,
                 type_: t,
                 framing,
                 alias: found_alias,
             } => {
+                let toplevel_is_type_identifier_reference =
+                    target_kind == TargetKind::TypeIdentifierReference;
+                let is_value_expression = target_kind == TargetKind::ValueExpression;
                 let typed_ast_opt = if no_typed_ast_for_imports {
                     None
                 } else {
@@ -689,7 +864,19 @@ pub fn type_at_pos_type<'a>(
                 // is no second form to fall back on.
                 let (ty, type_parameter_context, inst) = cx.run_and_rolled_back_cache(|cx| {
                     let errors = cx.errors();
-                    let (ty, _) = from_type(cx, &t, EvaluateTypeDestructorsMode::EvaluateForHover);
+                    let hover_t = if is_value_expression {
+                        match evaluate_toplevel_eval_t(cx, &t, max_depth) {
+                            Ok(evaluated) => evaluated,
+                            Err(err) => {
+                                cx.reset_errors(errors);
+                                return Err(err);
+                            }
+                        }
+                    } else {
+                        t.dupe()
+                    };
+                    let (ty, _) =
+                        from_type(cx, &hover_t, EvaluateTypeDestructorsMode::EvaluateForHover);
                     let type_parameter_context = match type_parameter_context.as_ref() {
                         None => Ok(None),
                         Some(context) => {
@@ -780,8 +967,8 @@ pub fn type_at_pos_type<'a>(
                         Some(Arc::new(Instantiation { signature, targs }))
                     });
                     cx.reset_errors(errors);
-                    (ty, type_parameter_context, inst)
-                });
+                    Ok((ty, type_parameter_context, inst))
+                })?;
                 match ty.and_then(|ty| {
                     type_parameter_context
                         .map(|type_parameter_context| (ty, type_parameter_context))

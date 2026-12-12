@@ -283,10 +283,17 @@ pub mod type_at_pos {
         },
     }
 
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub enum TargetKind {
+        ValueExpression,
+        TypeIdentifierReference,
+        Other,
+    }
+
     pub enum TypeAtPosResult {
         TypeResult {
             loc: Loc,
-            is_type_identifier_reference: bool,
+            target_kind: TargetKind,
             type_: Type,
             framing: Option<Framing>,
             alias: Option<Alias>,
@@ -298,7 +305,7 @@ pub mod type_at_pos {
     enum FoundResult {
         FoundType {
             loc: ALoc,
-            is_type_identifier_reference: bool,
+            target_kind: TargetKind,
             type_: Type,
             framing: Option<Box<Framing>>,
             alias: Option<Alias>,
@@ -404,12 +411,12 @@ pub mod type_at_pos {
             &self,
             loc: &ALoc,
             t: &Type,
-            is_type_identifier: bool,
+            target_kind: TargetKind,
             framing: Option<Framing>,
         ) -> Result<(), FoundResult> {
             Err(FoundResult::FoundType {
                 loc: loc.dupe(),
-                is_type_identifier_reference: is_type_identifier,
+                target_kind,
                 type_: t.dupe(),
                 framing: framing.map(Box::new),
                 alias: None,
@@ -429,7 +436,7 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             Err(FoundResult::FoundType {
                 loc: loc.dupe(),
-                is_type_identifier_reference: false,
+                target_kind: TargetKind::Other,
                 type_: t.dupe(),
                 framing: Some(Box::new(framing)),
                 alias: Some(Alias {
@@ -474,7 +481,7 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             Err(FoundResult::FoundType {
                 loc: loc.dupe(),
-                is_type_identifier_reference: false,
+                target_kind: TargetKind::Other,
                 type_: t.dupe(),
                 framing: Some(Box::new(Framing::Binder {
                     binder: Binder {
@@ -534,7 +541,22 @@ pub mod type_at_pos {
                 .find(|(member, _)| *member == name)
                 .map(|(_, kind)| *kind)
                 .unwrap_or(BinderKind::Property);
-            self.find_binder(loc, t, kind, &name)
+            match self.find_binder(loc, t, kind, &name) {
+                Err(FoundResult::FoundType {
+                    loc,
+                    type_,
+                    framing,
+                    alias,
+                    ..
+                }) => Err(FoundResult::FoundType {
+                    loc,
+                    target_kind: TargetKind::ValueExpression,
+                    type_,
+                    framing,
+                    alias,
+                }),
+                other => other,
+            }
         }
 
         /// The name and type of a property key, when the target is on the key
@@ -817,7 +839,7 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             let (loc, t) = &id.loc;
             if self.covers_target(loc) {
-                self.find_loc(loc, t, false, Some(Framing::IdentifierRef))
+                self.find_loc(loc, t, TargetKind::Other, Some(Framing::IdentifierRef))
             } else {
                 ast_visitor::identifier_default(self, id)
             }
@@ -840,7 +862,7 @@ pub mod type_at_pos {
                 return self.find_loc(
                     id_loc,
                     t,
-                    false,
+                    TargetKind::ValueExpression,
                     Some(Framing::MemberRef {
                         name: id.name.dupe(),
                         object_type: object_type.dupe(),
@@ -862,7 +884,7 @@ pub mod type_at_pos {
                 self.find_loc(
                     loc,
                     t,
-                    true,
+                    TargetKind::TypeIdentifierReference,
                     Some(Framing::TypeIdentifierRef {
                         type_parameter_context: self.type_parameter_context(t),
                     }),
@@ -878,7 +900,7 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             let (loc, t) = &ident.loc;
             if self.covers_target(loc) {
-                self.find_loc(loc, t, false, None)
+                self.find_loc(loc, t, TargetKind::Other, None)
             } else {
                 ast_visitor::jsx_identifier_default(self, ident)
             }
@@ -893,7 +915,12 @@ pub mod type_at_pos {
         ) -> Result<(), FoundResult> {
             let (loc, t) = &ident.loc;
             if self.covers_target(loc) {
-                self.find_loc(loc, t, false, Some(Framing::IdentifierRef))
+                self.find_loc(
+                    loc,
+                    t,
+                    TargetKind::ValueExpression,
+                    Some(Framing::IdentifierRef),
+                )
             } else {
                 ast_visitor::jsx_element_name_identifier_default(self, ident)
             }
@@ -914,7 +941,7 @@ pub mod type_at_pos {
                 return self.find_loc(
                     loc,
                     t,
-                    false,
+                    TargetKind::ValueExpression,
                     Some(Framing::MemberRef {
                         name: member.property.name.dupe(),
                         object_type: object_type.dupe(),
@@ -1021,7 +1048,7 @@ pub mod type_at_pos {
                 | Key::BigIntLiteral(((loc, t), _))
                     if self.covers_target(loc) =>
                 {
-                    self.find_loc(loc, t, false, None)
+                    self.find_loc(loc, t, TargetKind::Other, None)
                 }
                 _ => ast_visitor::object_key_default(self, key),
             }
@@ -1034,11 +1061,20 @@ pub mod type_at_pos {
             use ast::expression::ExpressionInner;
             use ast::expression::member;
             match expr.deref() {
+                ExpressionInner::Identifier { inner: id, .. } if self.covers_target(&id.loc.0) => {
+                    let (loc, t) = &id.loc;
+                    self.find_loc(
+                        loc,
+                        t,
+                        TargetKind::ValueExpression,
+                        Some(Framing::IdentifierRef),
+                    )
+                }
                 ExpressionInner::This { loc: (loc, t), .. }
                 | ExpressionInner::Super { loc: (loc, t), .. }
                     if self.covers_target(loc) =>
                 {
-                    self.find_loc(loc, t, false, None)
+                    self.find_loc(loc, t, TargetKind::ValueExpression, None)
                 }
                 ExpressionInner::Member { loc: (_, t), inner }
                     if let member::Property::PropertyPrivateName(pn) = &inner.property
@@ -1096,7 +1132,7 @@ pub mod type_at_pos {
                     (Some((name_loc, name)), Some(t)) => {
                         self.find_binder(name_loc, &t, BinderKind::Constructor, name)
                     }
-                    (None, Some(t)) => self.find_loc(callee_loc, &t, false, None),
+                    (None, Some(t)) => self.find_loc(callee_loc, &t, TargetKind::Other, None),
                     (_, None) => ast_visitor::new_default(self, loc, expr),
                 }
             } else {
@@ -1144,7 +1180,7 @@ pub mod type_at_pos {
                                 None,
                             )
                         } else {
-                            self.find_loc(loc, &t, false, None)
+                            self.find_loc(loc, &t, TargetKind::Other, None)
                         }
                     }
                     // No hint: the prop is not in the component's declared
@@ -1269,7 +1305,7 @@ pub mod type_at_pos {
                 return self.find_loc(
                     id_loc,
                     t,
-                    false,
+                    TargetKind::Other,
                     Some(Framing::MemberRef {
                         name: id.name.dupe(),
                         object_type: scrutinee,
@@ -1300,7 +1336,7 @@ pub mod type_at_pos {
                 return self.find_loc(
                     index_aloc,
                     result_t,
-                    false,
+                    TargetKind::Other,
                     Some(Framing::MemberRef {
                         name: literal.value.dupe(),
                         object_type: object_t.dupe(),
@@ -1354,7 +1390,7 @@ pub mod type_at_pos {
                 return self.find_loc(
                     loc,
                     &member_t,
-                    false,
+                    TargetKind::Other,
                     Some(Framing::MemberRef {
                         name,
                         object_type: enum_t.dupe(),
@@ -1526,7 +1562,7 @@ pub mod type_at_pos {
                         return self.find_loc(
                             remote_loc,
                             remote_t,
-                            false,
+                            TargetKind::Other,
                             Some(Framing::RemoteIdentifierRef {
                                 def_loc: spec.remote_name_def_loc.dupe(),
                                 name: spec.remote.name.dupe(),
@@ -1828,7 +1864,7 @@ pub mod type_at_pos {
                 CallTypeArg::Implicit(implicit) => {
                     let (loc, ty) = &implicit.loc;
                     if self.covers_target(loc) {
-                        self.find_loc(loc, ty, false, None)
+                        self.find_loc(loc, ty, TargetKind::Other, None)
                     } else {
                         ast_visitor::call_type_arg_default(self, t)
                     }
@@ -1857,13 +1893,13 @@ pub mod type_at_pos {
             Ok(()) => Ok(TypeAtPosResult::NoResult),
             Err(FoundResult::FoundType {
                 loc,
-                is_type_identifier_reference,
+                target_kind,
                 type_,
                 framing,
                 alias,
             }) => Ok(TypeAtPosResult::TypeResult {
                 loc: loc.to_loc_exn().dupe(),
-                is_type_identifier_reference,
+                target_kind,
                 type_,
                 framing: framing.map(|framing| *framing),
                 alias,
