@@ -1487,6 +1487,7 @@ fn json_of_destructor<'cx>(
             deref!(DestructorSpreadTupleTypeData {
                 reason_tuple: _,
                 reason_spread: _,
+                spread_loc: _,
                 inexact,
                 resolved: resolved_rev,
                 unresolved,

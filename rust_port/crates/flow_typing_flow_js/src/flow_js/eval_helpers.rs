@@ -1654,6 +1654,7 @@ fn eval_destructor_inner<'cx>(
                     deref!(DestructorSpreadTupleTypeData {
                         reason_tuple,
                         reason_spread: _,
+                        spread_loc,
                         inexact,
                         resolved: resolved_rev,
                         unresolved,
@@ -1672,6 +1673,7 @@ fn eval_destructor_inner<'cx>(
                                 tout: tout.dupe(),
                                 strictness_kind: *strictness_kind,
                             },
+                            rrt_spread_loc: spread_loc.dupe(),
                         }),
                     })));
                     rec_flow(cx, env, trace, (t, &u))

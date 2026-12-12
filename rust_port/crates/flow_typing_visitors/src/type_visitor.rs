@@ -694,7 +694,9 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
                     ResolvedSpreadArg(
                         deref!(flow_typing_type::type_::ResolvedSpreadArgData(_, arr, _,)),
                     ) => visitor.arr_type(cx, pole_todo(), acc, arr),
-                    ResolvedVariadicSpreadArg(t) => visitor.type_(cx, pole_todo(), acc, t),
+                    ResolvedVariadicSpreadArg(deref!((_, t))) => {
+                        visitor.type_(cx, pole_todo(), acc, t)
+                    }
                     ResolvedAnySpreadArg(..) => acc,
                 }
             });

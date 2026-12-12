@@ -533,7 +533,7 @@ pub(super) fn resolve_spread_list<'cx>(
     ))
 }
 
-fn strip_spread_anchor(use_op: UseOp) -> UseOp {
+pub(super) fn strip_spread_anchor(use_op: UseOp) -> UseOp {
     match use_op.deref() {
         VirtualUseOpInner::Op(VirtualRootUseOp::ArraySpread(_)) => unknown_use(),
         VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => {
@@ -604,8 +604,8 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                 ))));
             }
             UnresolvedParam::UnresolvedSpreadArg(deref!((next_t, spread_loc))) => {
-                let use_op = match spread_loc {
-                    Some(loc) => with_spread_anchor(use_op, loc),
+                let use_op = match &spread_loc {
+                    Some(loc) => with_spread_anchor(use_op, loc.dupe()),
                     None => use_op,
                 };
                 if matches!(resolve_to, SpreadResolve::ResolveSpreadsToTupleType { .. })
@@ -630,6 +630,7 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                                             rrt_resolved: resolved_rev,
                                             rrt_unresolved: unresolved,
                                             rrt_resolve_to: resolve_to,
+                                            rrt_spread_loc: spread_loc,
                                         }),
                                     },
                                 ))),
@@ -650,6 +651,7 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                                 rrt_resolved: resolved_rev,
                                 rrt_unresolved: unresolved,
                                 rrt_resolve_to: resolve_to,
+                                rrt_spread_loc: spread_loc,
                             }),
                         }))),
                     ),
@@ -738,8 +740,9 @@ fn as_variadic(param: &ResolvedParam) -> ResolvedParam {
     match param {
         ResolvedParam::ResolvedSpreadArg(
             deref!(ResolvedSpreadArgData(reason, arrtype, Some(id),)),
-        ) if is_rest_spread(param) => ResolvedParam::ResolvedVariadicSpreadArg(Type::new(
-            TypeInner::GenericT(Box::new(GenericTData {
+        ) if is_rest_spread(param) => ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+            reason.dupe(),
+            Type::new(TypeInner::GenericT(Box::new(GenericTData {
                 id: id.clone(),
                 bound: Type::new(TypeInner::DefT(
                     reason.dupe(),
@@ -748,8 +751,8 @@ fn as_variadic(param: &ResolvedParam) -> ResolvedParam {
                 reason: reason.dupe(),
                 name: id.subst_name(),
                 no_infer: false,
-            })),
-        )),
+            }))),
+        ))),
         _ => param.clone(),
     }
 }
@@ -1558,10 +1561,12 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     t,
                     polarity: Polarity::Neutral,
                 }),
-                ResolvedParam::ResolvedVariadicSpreadArg(t) => Some(SpreadTupleItem::Variadic {
-                    t,
-                    polarity: Polarity::Neutral,
-                }),
+                ResolvedParam::ResolvedVariadicSpreadArg(deref!((_, t))) => {
+                    Some(SpreadTupleItem::Variadic {
+                        t,
+                        polarity: Polarity::Neutral,
+                    })
+                }
             })
             .collect();
         build_tuple_from_items(
@@ -1804,7 +1809,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 generic.as_ref(),
                                 array_spread::RoStatus::NonROSpread,
                             ),
-                            ResolvedParam::ResolvedVariadicSpreadArg(t) => (
+                            ResolvedParam::ResolvedVariadicSpreadArg(deref!((_, t))) => (
                                 spread_element_type(cx, use_op.dupe(), t),
                                 None,
                                 array_spread::RoStatus::NonROSpread,
@@ -2262,7 +2267,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                                 rest,
                             )
                         }
-                        ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                        ResolvedParam::ResolvedVariadicSpreadArg(deref!((_, t))) => {
                             type_ex_set::add(spread_element_type(cx, unknown_use(), t), &mut tset);
                             let mut rest = resolved.dupe();
                             rest.drop_first();

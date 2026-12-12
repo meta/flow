@@ -4870,6 +4870,15 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             let reason = reason_of_t(l);
+            let spread_reason = match &resolve_spread.rrt_spread_loc {
+                Some(loc) => reason.dupe().reposition(loc.dupe()),
+                None => match flow_js_utils::primary_reason_of_use_op(&strip_spread_anchor(
+                    use_op.dupe(),
+                )) {
+                    Some(op_reason) => reason.dupe().reposition(op_reason.loc().dupe()),
+                    None => reason.dupe(),
+                },
+            };
             let tuple_type_inexact = match &resolve_spread.rrt_resolve_to {
                 SpreadResolve::ResolveSpreadsToTupleType { inexact, .. } => Some(*inexact),
                 _ => None,
@@ -4894,7 +4903,13 @@ fn __flow_impl<'cx>(
             // A spread in a tuple type of a type of unknown length known only through its bound is
             // kept: the tuple type is generic until the type is known.
             let spread_variadic = |cx: &mut Context<'cx>| {
-                continue_with(cx, vec![ResolvedParam::ResolvedVariadicSpreadArg(l.dupe())])
+                continue_with(
+                    cx,
+                    vec![ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+                        spread_reason.dupe(),
+                        l.dupe(),
+                    )))],
+                )
             };
             // A generalized tuple type spreads its elements, in a tuple type, an array literal or
             // an argument list, as in TypeScript. A spread copies its elements into writable ones,
@@ -4914,7 +4929,7 @@ fn __flow_impl<'cx>(
                         nominal::GenericTupleElement::Element { name, optional, .. } => {
                             ResolvedParam::ResolvedArg(Box::new(ResolvedArgData(
                                 TupleElement {
-                                    reason: reason.dupe(),
+                                    reason: spread_reason.dupe(),
                                     name: name.dupe(),
                                     t: t.dupe(),
                                     polarity: Polarity::Neutral,
@@ -4925,7 +4940,7 @@ fn __flow_impl<'cx>(
                         }
                         nominal::GenericTupleElement::Rest { .. } => {
                             ResolvedParam::ResolvedSpreadArg(Box::new(ResolvedSpreadArgData(
-                                reason.dupe(),
+                                spread_reason.dupe(),
                                 ArrayAT(Box::new(ArrayATData {
                                     elem_t: t.dupe(),
                                     tuple_view: None,
@@ -4938,7 +4953,10 @@ fn __flow_impl<'cx>(
                             )))
                         }
                         nominal::GenericTupleElement::Variadic { .. } => {
-                            ResolvedParam::ResolvedVariadicSpreadArg(t.dupe())
+                            ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+                                spread_reason.dupe(),
+                                t.dupe(),
+                            )))
                         }
                     })
                     .collect();
@@ -5235,7 +5253,7 @@ fn __flow_impl<'cx>(
                                     let mut rrt_resolved = resolve_spread.rrt_resolved.dupe();
                                     rrt_resolved.push_front(ResolvedParam::ResolvedSpreadArg(
                                         Box::new(ResolvedSpreadArgData(
-                                            reason.dupe(),
+                                            spread_reason.dupe(),
                                             arrtype.clone(),
                                             generic.clone(),
                                         )),
@@ -5287,6 +5305,9 @@ fn __flow_impl<'cx>(
                                                                     literal,
                                                                     fresh,
                                                                 },
+                                                            rrt_spread_loc: resolve_spread
+                                                                .rrt_spread_loc
+                                                                .dupe(),
                                                         },
                                                     ),
                                                 },
@@ -5316,7 +5337,7 @@ fn __flow_impl<'cx>(
                                     let mut rrt_resolved = resolve_spread.rrt_resolved.dupe();
                                     rrt_resolved.push_front(ResolvedParam::ResolvedSpreadArg(
                                         Box::new(ResolvedSpreadArgData(
-                                            reason.dupe(),
+                                            spread_reason.dupe(),
                                             arrtype.clone(),
                                             generic.clone(),
                                         )),
@@ -5395,7 +5416,7 @@ fn __flow_impl<'cx>(
                                     let mut rrt_resolved = resolve_spread.rrt_resolved.dupe();
                                     rrt_resolved.push_front(ResolvedParam::ResolvedSpreadArg(
                                         Box::new(ResolvedSpreadArgData(
-                                            reason.dupe(),
+                                            spread_reason.dupe(),
                                             new_arrtype,
                                             generic.clone(),
                                         )),
@@ -5421,7 +5442,11 @@ fn __flow_impl<'cx>(
                 SpreadResolve::ResolveSpreadsToArray { .. } => {
                     let mut rrt_resolved = resolve_spread.rrt_resolved.dupe();
                     rrt_resolved.push_front(ResolvedParam::ResolvedSpreadArg(Box::new(
-                        ResolvedSpreadArgData(reason.dupe(), arrtype.clone(), generic.clone()),
+                        ResolvedSpreadArgData(
+                            spread_reason.dupe(),
+                            arrtype.clone(),
+                            generic.clone(),
+                        ),
                     )));
                     resolve_spread_list_rec(
                         cx,

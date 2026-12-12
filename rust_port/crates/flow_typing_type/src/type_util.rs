@@ -3033,8 +3033,9 @@ pub fn reason_of_resolved_param(param: &crate::type_::ResolvedParam) -> &Reason 
     use crate::type_::ResolvedParam::*;
 
     match param {
-        ResolvedSpreadArg(deref!(crate::type_::ResolvedSpreadArgData(reason, _, _))) => reason,
-        ResolvedAnySpreadArg(t) | ResolvedVariadicSpreadArg(t) => reason_of_t(t),
+        ResolvedSpreadArg(deref!(crate::type_::ResolvedSpreadArgData(reason, _, _)))
+        | ResolvedVariadicSpreadArg(deref!((reason, _))) => reason,
+        ResolvedAnySpreadArg(t) => reason_of_t(t),
         ResolvedArg(deref!(crate::type_::ResolvedArgData(tuple_elem, _))) => &tuple_elem.reason,
     }
 }

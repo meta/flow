@@ -3871,7 +3871,7 @@ mod type_converter {
                     let t = Arc::new(ty::Ty::Any(kind));
                     head.push(ty::TupleElement::TupleSpread { name: None, t });
                 }
-                ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                ResolvedParam::ResolvedVariadicSpreadArg(deref!((_, t))) => {
                     let t = type__::<I>(env, state, None, t)?;
                     head.push(ty::TupleElement::TupleSpread { name: None, t });
                 }

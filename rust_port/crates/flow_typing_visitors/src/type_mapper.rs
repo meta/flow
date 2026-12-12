@@ -1474,6 +1474,7 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             deref!(DestructorSpreadTupleTypeData {
                 reason_tuple,
                 reason_spread,
+                spread_loc,
                 inexact,
                 resolved,
                 unresolved,
@@ -1537,12 +1538,15 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                                 generic.clone(),
                             )))
                         }
-                        ResolvedParam::ResolvedVariadicSpreadArg(t) => {
+                        ResolvedParam::ResolvedVariadicSpreadArg(deref!((reason, t))) => {
                             let t_prime = mapper.type_(cx, map_cx, t.dupe());
                             if !t.ptr_eq(&t_prime) {
                                 resolved_changed = true;
                             }
-                            ResolvedParam::ResolvedVariadicSpreadArg(t_prime)
+                            ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+                                reason.dupe(),
+                                t_prime,
+                            )))
                         }
                         ResolvedParam::ResolvedAnySpreadArg(_) => el.clone(),
                     })
@@ -1554,6 +1558,7 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                     DestructorSpreadTupleTypeData {
                         reason_tuple: reason_tuple.dupe(),
                         reason_spread: reason_spread.dupe(),
+                        spread_loc: spread_loc.dupe(),
                         inexact: *inexact,
                         resolved: resolved_prime,
                         unresolved: unresolved_prime,

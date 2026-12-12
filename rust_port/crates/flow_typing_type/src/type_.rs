@@ -7439,6 +7439,7 @@ pub struct DestructorSpreadTypeData(
 pub struct DestructorSpreadTupleTypeData {
     pub reason_tuple: Reason,
     pub reason_spread: Reason,
+    pub spread_loc: Option<ALoc>,
     pub inexact: bool,
     pub resolved: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
     pub unresolved: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
@@ -7609,6 +7610,8 @@ pub struct ResolveSpreadType {
     pub rrt_unresolved: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam>,
     /// Once all the elements have been resolved, this tells us what type to construct
     pub rrt_resolve_to: SpreadResolve,
+    /// AST location of the spread element currently being resolved, if known.
+    pub rrt_spread_loc: Option<ALoc>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -7645,7 +7648,7 @@ pub enum ResolvedParam {
     /// A spread in a tuple type of a type of unknown length known only through its bound, which
     /// other elements follow or which follows a spread of unknown length, which is the type held.
     /// The tuple type is generic until the type is known.
-    ResolvedVariadicSpreadArg(Type),
+    ResolvedVariadicSpreadArg(Box<(Reason, Type)>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

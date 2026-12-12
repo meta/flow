@@ -11875,7 +11875,7 @@ where
     )> = flow_data_structure_wrapper::list::FlowOcamlList::new();
     let mut unresolved_rev: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> =
         flow_data_structure_wrapper::list::FlowOcamlList::new();
-    let mut first_spread: Option<(Reason, Type)> = None;
+    let mut first_spread: Option<(Reason, Option<ALoc>, Type)> = None;
 
     for el in elements {
         match (&el, &first_spread) {
@@ -11886,7 +11886,11 @@ where
                 resolved_rev.push_front((tuple_el.clone(), generic.clone()));
             }
             (UnresolvedParam::UnresolvedSpreadArg(spread), None) => {
-                first_spread = Some((reason_of_t(&spread.0).dupe(), spread.0.dupe()));
+                first_spread = Some((
+                    reason_of_t(&spread.0).dupe(),
+                    spread.1.dupe(),
+                    spread.0.dupe(),
+                ));
             }
             (_, Some(_)) => {
                 unresolved_rev.push_front(el);
@@ -11895,7 +11899,7 @@ where
     }
 
     match first_spread {
-        Some((reason_spread, spread_t)) => {
+        Some((reason_spread, spread_loc, spread_t)) => {
             let mut unresolved = unresolved_rev;
             unresolved.reverse();
             let resolved_rev: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam> =
@@ -11917,6 +11921,7 @@ where
                 Destructor::SpreadTupleType(Box::new(DestructorSpreadTupleTypeData {
                     reason_tuple: reason,
                     reason_spread,
+                    spread_loc,
                     inexact,
                     resolved: resolved_rev,
                     unresolved,
