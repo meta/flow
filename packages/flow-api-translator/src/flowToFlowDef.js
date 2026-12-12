@@ -33,7 +33,6 @@ import type {
   ESNode,
   ExportDefaultDeclaration,
   ExportNamedDeclaration,
-  ExportSpecifier,
   Expression,
   FunctionDeclaration,
   FunctionParameter,
@@ -1118,23 +1117,13 @@ function convertExportNamedDeclaration(
     return convertExportDeclaration(decl, {default: false}, context);
   }
 
-  const resultSpecfiers = stmt.specifiers.map(spec =>
-    asDetachedNode<ExportSpecifier>(spec),
-  );
   const specifiersDeps: Array<Dep> =
     stmt.source != null
       ? []
       : stmt.specifiers.flatMap(({local}) =>
           analyzeTypeDependencies(local, context),
         );
-  return [
-    t.ExportNamedDeclarationWithSpecifiers({
-      exportKind: stmt.exportKind,
-      source: asDetachedNode(stmt.source),
-      specifiers: resultSpecfiers,
-    }),
-    specifiersDeps,
-  ];
+  return [asDetachedNode(stmt), specifiersDeps];
 }
 
 function convertVariableDeclaration(

@@ -195,6 +195,11 @@ describe('flowToFlowDef', () => {
     it('value specifier with source', async () => {
       await expectTranslateUnchanged(`export {Foo, Bar as Baz} from 'Baz';`);
     });
+    it('specifier with attributes', async () => {
+      await expectTranslateUnchanged(
+        `export {Foo} from 'Baz' with {type: 'json'};`,
+      );
+    });
     it('all with source', async () => {
       await expectTranslateUnchanged(`export * as Foo from 'Foo';`);
     });
