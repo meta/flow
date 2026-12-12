@@ -346,11 +346,20 @@ pub(super) fn perform_lookup_action<'cx>(
                 mode,
             }),
         ) => {
-            match (
-                property::write_slot_of_property_type(p, Some(*write_ctx)),
-                target_kind,
-                mode,
-            ) {
+            let write_slot = match prop {
+                Some((p_prop, _))
+                    if let PropertyInner::Method {
+                        type_,
+                        optional,
+                        writable: true,
+                        ..
+                    } = p_prop.deref() =>
+                {
+                    Some((type_.dupe(), *optional))
+                }
+                _ => property::write_slot_of_property_type(p, Some(*write_ctx)),
+            };
+            match (write_slot, target_kind, mode) {
                 (Some((t, _)), PropertySource::IndexerProperty, SetMode::Delete) => {
                     // Always OK to delete a property we found via an indexer
                     let void = void::why(reason_of_t(&t).dupe());

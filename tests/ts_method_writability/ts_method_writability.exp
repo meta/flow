@@ -1,0 +1,746 @@
+Error ------------------------------------------------------------------------------------------------ consumer.js:22:27
+
+Cannot assign `123` to `Error.prepareStackTrace` because `123` [1] is incompatible with
+`(this: ErrorConstructor, err: Error, stackTraces: Array<CallSite>) => any` [2]. [incompatible-type]
+
+   consumer.js:22:27
+   22| Error.prepareStackTrace = 123; // ERROR: incompatible
+                                 ^^^ [1]
+
+References:
+   lib/globals.d.ts:13:3
+   13|   prepareStackTrace(err: Error, stackTraces: CallSite[]): any;
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:27:7
+
+Cannot assign function to `i.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.js:27:7
+   27| i.m = (x: string) => {}; // ERROR: incompatible
+             ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:16:8
+   16|   m(x: number): void;
+              ^^^^^^ [1]
+   consumer.js:27:11
+   27| i.m = (x: string) => {}; // ERROR: incompatible
+                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:30:5
+
+Cannot assign function to `roi.m` because property `m` is not writable. [cannot-write]
+
+   30| roi.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:34:11
+
+Cannot assign function to `iover.m` because in the first parameter: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   consumer.js:34:11
+   34| iover.m = (x: number): number => x; // ERROR: missing string overload
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:21:8
+   21|   m(x: string): string;
+              ^^^^^^ [1]
+   consumer.js:34:15
+   34| iover.m = (x: number): number => x; // ERROR: missing string overload
+                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:34:24
+
+Cannot assign function to `iover.m` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.js:34:24
+   34| iover.m = (x: number): number => x; // ERROR: missing string overload
+                              ^^^^^^ [1]
+
+References:
+   lib.ts:21:17
+   21|   m(x: string): string;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:55:4
+
+Cannot assign function to `fi.m` because property `m` is not writable. [cannot-write]
+
+   55| fi.m = (x: number) => {}; // ERROR: cannot-write
+          ^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:57:4
+
+Cannot assign function to `fo.m` because property `m` is not writable. [cannot-write]
+
+   57| fo.m = (x: number) => {}; // ERROR: cannot-write
+          ^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:59:4
+
+Cannot assign function to `fc.m` because property `m` is not writable. [cannot-write]
+
+   59| fc.m = (x: number) => {}; // ERROR: cannot-write
+          ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:60:11
+
+Cannot assign function to `FlowClass.sm` because property `sm` is not writable. [cannot-write]
+
+   60| FlowClass.sm = (x: number) => {}; // ERROR: cannot-write
+                 ^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:61:12
+
+Cannot assign function to `flowObjLit.m` because property `m` is not writable. [cannot-write]
+
+   61| flowObjLit.m = (x: number) => {}; // ERROR: cannot-write
+                  ^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:68:5
+
+Cannot assign function to `lfi.m` because property `m` is not writable. [cannot-write]
+
+   68| lfi.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:70:14
+
+Cannot assign function to `localFlowLit.m` because property `m` is not writable. [cannot-write]
+
+   70| localFlowLit.m = (x: number) => {}; // ERROR: cannot-write
+                    ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:75:14
+
+Cannot assign function to `mixedSpread1.m` because property `m` is not writable. [cannot-write]
+
+   75| mixedSpread1.m = (x: number) => {}; // ERROR: cannot-write
+                    ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:77:14
+
+Cannot assign function to `mixedSpread2.m` because property `m` is not writable. [cannot-write]
+
+   77| mixedSpread2.m = (x: number) => {}; // ERROR: cannot-write
+                    ^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:80:17
+
+Cannot assign function to `mixedTypeSpread.m` because property `m` is not writable. [cannot-write]
+
+   80| mixedTypeSpread.m = (x: number) => {}; // ERROR: cannot-write
+                       ^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:90:7
+
+Cannot assign function to `roSet.add` because property `add` is not writable. [cannot-write]
+
+   90| roSet.add = (v: number) => roSet as any; // ERROR: cannot-write
+             ^^^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:91:7
+
+Cannot assign `(...) => new Set()` to `roSet.difference` because property `difference` is not writable. [cannot-write]
+
+   91| roSet.difference = ((other: any) => new Set()) as any; // ERROR: cannot-write
+             ^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------- consumer.js:108:47
+
+Cannot assign `flowROField` to `flowRWField` because property `m` is read-only in
+`{readonly m: (x: number) => void}` [1] but writable in `{m: (x: number) => void}` [2]. [incompatible-variance]
+
+   consumer.js:108:47
+   108| const flowRWField: {m: (x: number) => void} = flowROField; // ERROR: incompatible-variance
+                                                      ^^^^^^^^^^^
+
+References:
+   consumer.js:107:28
+   107| declare const flowROField: {readonly m: (x: number) => void};
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.js:108:20
+   108| const flowRWField: {m: (x: number) => void} = flowROField; // ERROR: incompatible-variance
+                           ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------------ lib.ts:80:5
+
+Cannot assign function to `this.#pm` because property `#pm` is missing in `TsClass` [1]. [prop-missing]
+
+   lib.ts:80:5
+   80|     this.#pm = (x: number) => {}; // ERROR: private methods are not writable
+           ^^^^^^^^
+
+References:
+   lib.ts:75:14
+   75| export class TsClass {
+                    ^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:40:7
+
+Cannot assign function to `i.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:40:7
+   40| i.m = (x: string) => {}; // ERROR: incompatible
+             ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:16:8
+   16|   m(x: number): void;
+              ^^^^^^ [1]
+   test.ts:40:11
+   40| i.m = (x: string) => {}; // ERROR: incompatible
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:42:10
+
+Cannot assign function to `i['m']` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:42:10
+   42| i['m'] = (x: string) => {}; // ERROR: incompatible
+                ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:16:8
+   16|   m(x: number): void;
+              ^^^^^^ [1]
+   test.ts:42:14
+   42| i['m'] = (x: string) => {}; // ERROR: incompatible
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:53:11
+
+Cannot assign function to `iover.m` because in the first parameter: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.ts:53:11
+   53| iover.m = (x: number): number => x; // ERROR: missing string overload
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:21:8
+   21|   m(x: string): string;
+              ^^^^^^ [1]
+   test.ts:53:15
+   53| iover.m = (x: number): number => x; // ERROR: missing string overload
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:53:24
+
+Cannot assign function to `iover.m` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:53:24
+   53| iover.m = (x: number): number => x; // ERROR: missing string overload
+                              ^^^^^^ [1]
+
+References:
+   lib.ts:21:17
+   21|   m(x: string): string;
+                       ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:59:10
+
+Cannot assign function to `iopt.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:59:10
+   59| iopt.m = (x: string) => {}; // ERROR: incompatible
+                ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:25:9
+   25|   m?(x: number): void;
+               ^^^^^^ [1]
+   test.ts:59:14
+   59| iopt.m = (x: string) => {}; // ERROR: incompatible
+                    ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:64:7
+
+Cannot assign function to `o.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:64:7
+   64| o.m = (x: string) => {}; // ERROR: incompatible
+             ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:29:8
+   29|   m(x: number): void;
+              ^^^^^^ [1]
+   test.ts:64:11
+   64| o.m = (x: string) => {}; // ERROR: incompatible
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:70:14
+
+Cannot assign function to `localObj.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:70:14
+   70| localObj.m = (x: string) => {}; // ERROR: incompatible
+                    ^^^^^^^^^^^^^^^^^
+
+References:
+   test.ts:68:32
+   68| declare const localObj: { m(x: number): void; opt?(x: number): void };
+                                      ^^^^^^ [1]
+   test.ts:70:18
+   70| localObj.m = (x: string) => {}; // ERROR: incompatible
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:76:5
+
+Cannot assign function to `roi.m` because property `m` is not writable. [cannot-write]
+
+   76| roi.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:77:5
+
+Cannot assign function to `roi['m']` because property `m` is not writable. [cannot-write]
+
+   77| roi['m'] = (x: number) => {}; // ERROR: cannot-write
+           ^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:80:5
+
+Cannot assign function to `roo.m` because property `m` is not writable. [cannot-write]
+
+   80| roo.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:83:5
+
+Cannot assign function to `cro.m` because property `m` is not writable. [cannot-write]
+
+   83| cro.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:91:8
+
+Cannot assign function to `dc.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:91:8
+   91| dc.m = (x: string) => {}; // ERROR: incompatible
+              ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:70:8
+   70|   m(x: number): void;
+              ^^^^^^ [1]
+   test.ts:91:12
+   91| dc.m = (x: string) => {}; // ERROR: incompatible
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:93:16
+
+Cannot assign function to `DeclClass.sm` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:93:16
+   93| DeclClass.sm = (x: string) => {}; // ERROR: incompatible
+                      ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:71:16
+   71|   static sm(x: number): void;
+                      ^^^^^^ [1]
+   test.ts:93:20
+   93| DeclClass.sm = (x: string) => {}; // ERROR: incompatible
+                          ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:94:4
+
+Cannot assign function to `dc.rp` because property `rp` is not writable. [cannot-write]
+
+   94| dc.rp = (x: number) => {}; // ERROR: cannot-write
+          ^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:102:5
+
+Cannot assign function to `iro.m` because property `m` is not writable. [cannot-write]
+
+   102| iro.m = (x: number) => {}; // ERROR: cannot-write
+            ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:108:13
+
+Cannot assign function to `ph.handle` because in the first parameter: `Animal` [1] is incompatible with `Dog` [2]. For
+example, property `b` is missing in `Animal` [1] but exists in `Dog` [2]. [incompatible-type]
+
+   test.ts:108:13
+   108| ph.handle = (d: Dog) => {}; // ERROR: function property is contravariant
+                    ^^^^^^^^^^^^^^
+
+References:
+   lib.ts:42:15
+    42|   handle: (a: Animal) => void;
+                      ^^^^^^ [1]
+   test.ts:108:17
+   108| ph.handle = (d: Dog) => {}; // ERROR: function property is contravariant
+                        ^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:111:26
+
+Cannot assign `objNarrowProp` to `ph2` because `{handle: (d: Dog) => void}` [1] is incompatible with `PropHandler` [2].
+For example, property `b` is missing in `Animal` [3] but exists in `Dog` [4]. [incompatible-type]
+
+   test.ts:111:26
+   111| const ph2: PropHandler = objNarrowProp; // ERROR: function property is contravariant
+                                 ^^^^^^^^^^^^^
+
+References:
+   test.ts:109:30
+   109| declare const objNarrowProp: { handle: (d: Dog) => void };
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.ts:111:12
+   111| const ph2: PropHandler = objNarrowProp; // ERROR: function property is contravariant
+                   ^^^^^^^^^^^ [2]
+   lib.ts:42:15
+    42|   handle: (a: Animal) => void;
+                      ^^^^^^ [3]
+   test.ts:109:44
+   109| declare const objNarrowProp: { handle: (d: Dog) => void };
+                                                   ^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:116:8
+
+Cannot assign function to `mi.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:116:8
+   116| mi.m = (x: string) => {}; // ERROR: incompatible
+               ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:16:8
+    16|   m(x: number): void;
+               ^^^^^^ [1]
+   test.ts:116:12
+   116| mi.m = (x: string) => {}; // ERROR: incompatible
+                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:125:10
+
+Cannot assign function to `pickedRO.m` because property `m` is not writable. [cannot-write]
+
+   125| pickedRO.m = (x: number) => {}; // ERROR: cannot-write
+                 ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:127:11
+
+Cannot assign function to `omittedRO.m` because property `m` is not writable. [cannot-write]
+
+   127| omittedRO.m = (x: number) => {}; // ERROR: cannot-write
+                  ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:138:7
+
+Cannot assign function to `roSet.add` because property `add` is not writable. [cannot-write]
+
+   138| roSet.add = (v: number) => roSet as any; // ERROR: cannot-write
+              ^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:139:7
+
+Cannot assign `(...) => new Set()` to `roSet.difference` because property `difference` is not writable. [cannot-write]
+
+   139| roSet.difference = ((other: any) => new Set()) as any; // ERROR: cannot-write
+              ^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:144:9
+
+Cannot assign function to `der.b` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:144:9
+   144| der.b = (x: string) => {}; // ERROR: incompatible
+                ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:46:8
+    46|   b(x: number): void;
+               ^^^^^^ [1]
+   test.ts:144:13
+   144| der.b = (x: string) => {}; // ERROR: incompatible
+                    ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:148:12
+
+Cannot assign function to `merged.m` because in the first parameter: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.ts:148:12
+   148| merged.m = (x: number): number => x; // ERROR: missing string overload
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:57:8
+    57|   m(x: string): string;
+               ^^^^^^ [1]
+   test.ts:148:16
+   148| merged.m = (x: number): number => x; // ERROR: missing string overload
+                       ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:148:25
+
+Cannot assign function to `merged.m` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:148:25
+   148| merged.m = (x: number): number => x; // ERROR: missing string overload
+                                ^^^^^^ [1]
+
+References:
+   lib.ts:57:17
+    57|   m(x: string): string;
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:152:13
+
+Cannot assign function to `isym[sym]` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:152:13
+   152| isym[sym] = (x: string) => {}; // ERROR: incompatible
+                    ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:62:12
+    62|   [sym](x: number): void;
+                   ^^^^^^ [1]
+   test.ts:152:17
+   152| isym[sym] = (x: string) => {}; // ERROR: incompatible
+                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:154:8
+
+Cannot assign function to `roisym[sym]` because property `[symbol]` is not writable. [cannot-write]
+
+   154| roisym[sym] = (x: number) => {}; // ERROR: cannot-write
+               ^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:158:12
+
+Cannot assign function to `objLit.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:158:12
+   158| objLit.m = (x: string) => {}; // ERROR: incompatible
+                   ^^^^^^^^^^^^^^^^^
+
+References:
+   lib.ts:90:30
+    90| export const objLit = { m(x: number): void {} };
+                                     ^^^^^^ [1]
+   test.ts:158:16
+   158| objLit.m = (x: string) => {}; // ERROR: incompatible
+                       ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:159:13
+
+Cannot assign function to `objLitConst.m` because property `m` is not writable. [cannot-write]
+
+   159| objLitConst.m = (x: number) => {}; // ERROR: cannot-write
+                    ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:160:14
+
+Cannot assign function to `objLitFrozen.m` because property `m` is not writable. [cannot-write]
+
+   160| objLitFrozen.m = (x: number) => {}; // ERROR: cannot-write
+                     ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:165:12
+
+Cannot assign function to `localConst.m` because property `m` is not writable. [cannot-write]
+
+   165| localConst.m = (x: number) => {}; // ERROR: cannot-write
+                   ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:177:23
+
+Cannot assign function to `localPropLit.handle` because in the first parameter: `Animal` [1] is incompatible with
+`Dog` [2]. For example, property `b` is missing in `Animal` [1] but exists in `Dog` [2]. [incompatible-type]
+
+   test.ts:177:23
+   177| localPropLit.handle = (d: Dog) => {}; // ERROR: function property is contravariant
+                              ^^^^^^^^^^^^^^
+
+References:
+   test.ts:176:36
+   176| const localPropLit = { handle: (a: Animal) => {} };
+                                           ^^^^^^ [1]
+   test.ts:177:27
+   177| localPropLit.handle = (d: Dog) => {}; // ERROR: function property is contravariant
+                                  ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:183:9
+
+Cannot assign function to `frozenI.m` because property `m` is not writable. [cannot-write]
+
+   183| frozenI.m = (x: number) => {}; // ERROR: cannot-write
+                ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:193:3
+
+Cannot assign function to `c.constructor` because property `constructor` is not writable. [cannot-write]
+
+   193| c.constructor = () => {}; // ERROR: cannot-write
+          ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:194:4
+
+Cannot assign function to `dc.constructor` because property `constructor` is not writable. [cannot-write]
+
+   194| dc.constructor = () => {}; // ERROR: cannot-write
+           ^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:198:4
+
+Cannot assign function to `u1.m` because property `m` is not writable. [cannot-write]
+
+   198| u1.m = (x: number) => {}; // ERROR: cannot-write (union with Readonly)
+           ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:205:8
+
+Cannot assign function to `it.m` because in the `this` parameter: `number` [1] is incompatible with `IThis` [2].
+[incompatible-type]
+
+   test.ts:205:8
+   205| it.m = function (this: number, x: number) {}; // ERROR: incompatible `this`
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.ts:205:24
+   205| it.m = function (this: number, x: number) {}; // ERROR: incompatible `this`
+                               ^^^^^^ [1]
+   lib.ts:66:11
+    66|   m(this: IThis, x: number): void;
+                  ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:210:5
+
+Cannot assign function to `rpi.m` because property `m` is not writable. [cannot-write]
+
+   210| rpi.m = (x: number) => {}; // ERROR: cannot-write
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:212:5
+
+Cannot assign function to `pri.m` because property `m` is not writable. [cannot-write]
+
+   212| pri.m = (x: number) => {}; // ERROR: cannot-write
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:225:4
+
+Cannot assign function to `fi.m` because property `m` is not writable. [cannot-write]
+
+   225| fi.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:227:4
+
+Cannot assign function to `fo.m` because property `m` is not writable. [cannot-write]
+
+   227| fo.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:229:4
+
+Cannot assign function to `fc.m` because property `m` is not writable. [cannot-write]
+
+   229| fc.m = (x: number) => {}; // ERROR: cannot-write
+           ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:230:11
+
+Cannot assign function to `FlowClass.sm` because property `sm` is not writable. [cannot-write]
+
+   230| FlowClass.sm = (x: number) => {}; // ERROR: cannot-write
+                  ^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:231:12
+
+Cannot assign function to `flowObjLit.m` because property `m` is not writable. [cannot-write]
+
+   231| flowObjLit.m = (x: number) => {}; // ERROR: cannot-write
+                   ^
+
+
+
+Found 63 errors

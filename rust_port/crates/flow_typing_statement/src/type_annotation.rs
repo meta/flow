@@ -5115,6 +5115,7 @@ fn convert_object<'a>(
                                         key_loc: Some(key_loc_clone),
                                         type_: t_clone,
                                         optional,
+                                        writable: ts_method,
                                     }),
                                 );
                             });
@@ -5263,6 +5264,7 @@ fn convert_object<'a>(
                                                 key_loc: Some(id_loc_clone),
                                                 type_: t_clone,
                                                 optional,
+                                                writable: ts_method,
                                             }),
                                         );
                                     });

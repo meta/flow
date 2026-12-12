@@ -755,6 +755,7 @@ fn to_method<'a, C: crate::func_params_intf::Config>(
             &info.func_sig,
         ),
         optional: false,
+        writable: false,
     })
 }
 
@@ -890,6 +891,7 @@ fn elements<'a, C: crate::func_params_intf::Config>(
             (func_info.set_type)(t);
         }
     }
+    let has_constructor = constructor.is_some();
     // Re-add the constructor as a method.
     if let Some(t) = constructor {
         methods.insert(Name::new(FlowSmolStr::new("constructor")), t);
@@ -966,15 +968,18 @@ fn elements<'a, C: crate::func_params_intf::Config>(
         .iter()
         .map(|(name, entry)| (name.dupe(), to_field(entry)))
         .collect();
+    let writable = cx.type_strictness_kind().is_typescript_loose();
     let mut methods_props: BTreeMap<Name, Property> = methods
         .into_iter()
         .map(|(name, (key_loc, type_))| {
+            let prop_writable = writable && !(has_constructor && name.matches_str("constructor"));
             (
                 name,
                 Property::new(PropertyInner::Method {
                     key_loc,
                     type_,
                     optional: false,
+                    writable: prop_writable,
                 }),
             )
         })

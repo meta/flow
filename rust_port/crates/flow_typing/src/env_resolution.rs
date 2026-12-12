@@ -1762,6 +1762,13 @@ fn resolve_binding<'cx>(
                             }) => {
                                 let t =
                                     resolve_prop(cx, false, prop_loc.dupe(), fn_loc.dupe(), fn_)?;
+                                let is_ts = cx.type_strictness_kind().is_typescript_loose();
+                                let t = if is_ts {
+                                    type_util::object_type_method_signature(&t)
+                                } else {
+                                    t
+                                };
+                                let writable = is_ts;
                                 match key {
                                     Key::Identifier(id) => {
                                         let name_loc = id.loc.dupe();
@@ -1774,6 +1781,7 @@ fn resolve_binding<'cx>(
                                                         key_loc: Some(name_loc.dupe()),
                                                         type_: t,
                                                         optional: false,
+                                                        writable,
                                                     },
                                                 ),
                                             );
@@ -1789,6 +1797,7 @@ fn resolve_binding<'cx>(
                                                         key_loc: Some(name_loc.dupe()),
                                                         type_: t,
                                                         optional: false,
+                                                        writable,
                                                     },
                                                 ),
                                             );
@@ -2768,8 +2777,13 @@ fn merge_props_by_id<'cx>(
                         key_loc,
                         type_: t1,
                         optional,
+                        writable: w1,
                     },
-                    PropertyInner::Method { type_: t2, .. },
+                    PropertyInner::Method {
+                        type_: t2,
+                        writable: w2,
+                        ..
+                    },
                 ) = (&*target_prop, &**source_prop)
                 {
                     let reason = type_util::reason_of_t(t1).dupe();
@@ -2783,6 +2797,7 @@ fn merge_props_by_id<'cx>(
                             key_loc: key_loc.dupe(),
                             type_: combined,
                             optional: *optional,
+                            writable: *w1 || *w2,
                         }),
                     );
                 }

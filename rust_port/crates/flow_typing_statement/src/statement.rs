@@ -421,11 +421,21 @@ pub mod object_expression_acc {
                         let prop = match obj_pmap.get(&name) {
                             Some(p) => {
                                 let (t, optional) = slice_utils::type_optionality(p);
+                                let is_method = property::is_method(p);
+                                let prop_polarity = if is_method && polarity != Polarity::Positive {
+                                    if property::is_writable(p) {
+                                        Polarity::Neutral
+                                    } else {
+                                        Polarity::Positive
+                                    }
+                                } else {
+                                    polarity
+                                };
                                 slice_utils::mk_slice_prop(
                                     property::first_loc(p).or_else(|| Some(key_loc.dupe())),
                                     union_of_ts(reason.dupe(), vec![t, value.dupe()], None),
-                                    polarity,
-                                    property::is_method(p),
+                                    prop_polarity,
+                                    is_method,
                                     optional,
                                 )
                             }
@@ -5815,6 +5825,13 @@ fn object_prop<'a>(
                     };
                     let (t, typed_func) =
                         mk_jsdoc_function_expr(cx, reason, fn_loc.dupe(), func, jsdoc_annot)?;
+                    let is_ts = cx.type_strictness_kind().is_typescript_loose();
+                    let t = if is_ts {
+                        object_type_method_signature(&t)
+                    } else {
+                        t
+                    };
+                    let writable = !as_const && !frozen && is_ts;
                     let t_clone = t.dupe();
                     let acc = acc.add_prop(|pmap| {
                         pmap.insert(
@@ -5823,6 +5840,7 @@ fn object_prop<'a>(
                                 key_loc: Some(loc.dupe()),
                                 type_: t_clone,
                                 optional: false,
+                                writable,
                             }),
                         );
                     });

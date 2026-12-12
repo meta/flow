@@ -7120,10 +7120,12 @@ pub enum PropertyInner {
     },
     GetSet(Rc<GetSetData>),
     /// An optional method may be missing, and holds `undefined` then.
+    /// In TypeScript, methods are writable unless made read-only (e.g. by `Readonly<T>`).
     Method {
         key_loc: Option<ALoc>,
         type_: Type,
         optional: bool,
+        writable: bool,
     },
 }
 
@@ -8038,6 +8040,15 @@ pub mod property {
         }
     }
 
+    pub fn is_writable(p: &Property) -> bool {
+        match p.deref() {
+            PropertyInner::Field(fd) => Polarity::compat(fd.polarity, Polarity::Negative),
+            PropertyInner::Set { .. } | PropertyInner::GetSet(_) => true,
+            PropertyInner::Get { .. } => false,
+            PropertyInner::Method { writable, .. } => *writable,
+        }
+    }
+
     pub fn polarity_of_property_type(pt: &PropertyType) -> Polarity {
         match pt {
             PropertyType::OrdinaryField { polarity, .. } => *polarity,
@@ -8144,6 +8155,11 @@ pub mod property {
             PropertyInner::Field(f) => f.key_loc.dupe(),
             PropertyInner::Set { key_loc, .. } => key_loc.dupe(),
             PropertyInner::GetSet(gs) => gs.set_key_loc.dupe(),
+            PropertyInner::Method {
+                key_loc,
+                writable: true,
+                ..
+            } => key_loc.dupe(),
             PropertyInner::Method { .. } | PropertyInner::Get { .. } => None,
         }
     }
@@ -8279,6 +8295,7 @@ pub mod property {
                 key_loc,
                 type_,
                 optional,
+                writable,
             } => {
                 let type_prime = f(type_);
                 if type_.ptr_eq(&type_prime) {
@@ -8288,6 +8305,7 @@ pub mod property {
                         key_loc: key_loc.dupe(),
                         type_: type_prime,
                         optional: *optional,
+                        writable: *writable,
                     })
                 }
             }
@@ -8355,6 +8373,7 @@ pub mod property {
                 key_loc,
                 type_,
                 optional,
+                writable,
             } => {
                 let type_prime = f(type_);
                 if Rc::ptr_eq(&type_prime.0, &type_.0) {
@@ -8364,6 +8383,7 @@ pub mod property {
                         key_loc: key_loc.dupe(),
                         type_: type_prime,
                         optional: *optional,
+                        writable: *writable,
                     }))
                 }
             }
@@ -8409,8 +8429,9 @@ pub mod property {
         }
     }
 
-    /// Return a Property with the field polarity overridden. Method/Get/Set/GetSet
-    /// have no field polarity and are returned unchanged.
+    /// Return a Property with the field polarity overridden. A writable method
+    /// becomes read-only when overridden to `Polarity::Positive`; Get/Set/GetSet
+    /// and non-writable methods are returned unchanged.
     pub fn with_polarity(p: &Property, polarity: Polarity) -> Property {
         match p.deref() {
             PropertyInner::Field(fd) if fd.polarity == polarity => p.dupe(),
@@ -8418,6 +8439,17 @@ pub mod property {
                 polarity,
                 ..fd.dupe()
             })),
+            PropertyInner::Method {
+                key_loc,
+                type_,
+                optional,
+                writable: true,
+            } if polarity == Polarity::Positive => Property::new(PropertyInner::Method {
+                key_loc: key_loc.dupe(),
+                type_: type_.dupe(),
+                optional: *optional,
+                writable: false,
+            }),
             _ => p.dupe(),
         }
     }
@@ -8504,15 +8536,22 @@ pub mod property {
                 key_loc,
                 type_,
                 optional,
+                writable,
             } => {
                 let type_prime = f(type_);
-                if type_.ptr_eq(&type_prime) {
+                let writable_prime = if polarity == Polarity::Positive {
+                    false
+                } else {
+                    *writable
+                };
+                if type_.ptr_eq(&type_prime) && *writable == writable_prime {
                     p.dupe()
                 } else {
                     Property::new(PropertyInner::Method {
                         key_loc: key_loc.dupe(),
                         type_: type_prime,
                         optional: *optional,
+                        writable: writable_prime,
                     })
                 }
             }

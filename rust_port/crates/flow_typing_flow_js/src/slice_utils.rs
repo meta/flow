@@ -403,6 +403,7 @@ pub fn mk_slice_prop(
             key_loc,
             type_,
             optional,
+            writable: Polarity::compat(polarity, Polarity::Negative),
         })
     } else {
         Property::new(PropertyInner::Field(FieldData {
@@ -939,27 +940,46 @@ fn spread2<'cx>(
     let merge_props = |t1: &Property, t2: &Property| -> Property {
         let method1 = property::is_method(t1);
         let method2 = property::is_method(t2);
+        let is_writable_method =
+            |p: &Property| matches!(p.deref(), PropertyInner::Method { writable: true, .. });
         let kl2 = property::first_loc(t2);
         let (t1_inner, opt1) = type_optionality(t1);
         let (t2_inner, opt2) = type_optionality(t2);
         if !opt2 {
-            mk_slice_prop(kl2, t2_inner, Polarity::Neutral, method2, false)
+            let pol = if method2 && !is_writable_method(t2) {
+                Polarity::Positive
+            } else {
+                Polarity::Neutral
+            };
+            mk_slice_prop(kl2, t2_inner, pol, method2, false)
         } else if opt1 && opt2 {
             // Since we cannot be sure which is spread, if either
             // are methods we must treat the result as a method
+            let pol = if (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2)
+            {
+                Polarity::Positive
+            } else {
+                Polarity::Neutral
+            };
             mk_slice_prop(
                 None,
                 union(t1_inner, t2_inner),
-                Polarity::Neutral,
+                pol,
                 method2 || method1,
                 true,
             )
         } else {
             // In this case, we know opt2 is true and opt1 is false
+            let pol = if (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2)
+            {
+                Polarity::Positive
+            } else {
+                Polarity::Neutral
+            };
             mk_slice_prop(
                 None,
                 union(t1_inner, t2_inner),
-                Polarity::Neutral,
+                pol,
                 method1 || method2,
                 false,
             )
@@ -1231,6 +1251,24 @@ pub fn spread_mk_object<'cx>(
                 Polarity::object_literal_polarity(positive_polarity),
                 |t| mk_dro(t.dupe()),
             );
+            let new_p = if !positive_polarity && target.strictness_kind().is_typescript_loose() {
+                match new_p.deref() {
+                    PropertyInner::Method {
+                        key_loc,
+                        type_,
+                        optional,
+                        writable: false,
+                    } => Property::new(PropertyInner::Method {
+                        key_loc: key_loc.dupe(),
+                        type_: type_.dupe(),
+                        optional: *optional,
+                        writable: true,
+                    }),
+                    _ => new_p,
+                }
+            } else {
+                new_p
+            };
             (k.dupe(), new_p)
         })
         .collect();
@@ -2093,6 +2131,9 @@ pub fn object_update_optionality<'cx>(
                             }))
                         }
                     }
+                    PropertyInner::Method { .. } if *frozen => {
+                        property::with_polarity(p, Polarity::Positive)
+                    }
                     _ => p.dupe(),
                 };
                 (k.dupe(), new_p)
@@ -2296,13 +2337,12 @@ fn intersect_slice_contents<'cx>(
             t2
         };
         let t = policy.intersect(cx, t1, t2);
-        mk_slice_prop(
-            key_loc,
-            t,
-            intersect_polarity(p1, p2),
-            m1 || m2,
-            opt1 && opt2,
-        )
+        let polarity = if (m1 || m2) && (property::is_writable(q1) || property::is_writable(q2)) {
+            Polarity::Neutral
+        } else {
+            intersect_polarity(p1, p2)
+        };
+        mk_slice_prop(key_loc, t, polarity, m1 || m2, opt1 && opt2)
     };
     // A key read from an indexer is present exactly when the prop it merges with is.
     let read_dict_prop = |r: &Reason, d: &DictType, optional: bool| -> Property {
@@ -4355,7 +4395,14 @@ pub fn map_object<'cx>(
                               prop: &Property|
      -> Result<(ALoc, Property), FlowJsException> {
         let prop_t = property::type_(prop);
-        let prop_polarity = property::polarity(prop);
+        let prop_polarity = match prop.deref() {
+            PropertyInner::Method { writable: true, .. }
+                if strictness_kind.is_typescript_loose() =>
+            {
+                Polarity::Neutral
+            }
+            _ => property::polarity(prop),
+        };
         let key_loc = property::first_loc(prop)
             .unwrap_or_else(|| type_util::reason_of_t(prop_t).loc().dupe());
         // A symbol-typed key contributes its `unique symbol` type, not a string literal.

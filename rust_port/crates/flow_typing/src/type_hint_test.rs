@@ -1073,6 +1073,7 @@ mod tests {
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 optional: false,
+                writable: false,
             })),
             None,
         );
@@ -1090,6 +1091,7 @@ mod tests {
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 optional: false,
+                writable: false,
             })),
         );
     }

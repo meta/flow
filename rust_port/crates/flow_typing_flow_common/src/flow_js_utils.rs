@@ -1087,6 +1087,7 @@ fn repoint_base_instance<'cx>(
                         key_loc: None,
                         type_: void_returning(construct),
                         optional: false,
+                        writable: false,
                     }),
                 );
                 cx.generate_property_map(props)
@@ -8088,10 +8089,12 @@ pub fn method_property_for_read(
             key_loc,
             type_: t,
             optional,
+            writable,
         } => flow_typing_type::type_::Property::new(PropertyInner::Method {
             key_loc: key_loc.dupe(),
             type_: properties::method_to_function(t, method_accessible),
             optional: *optional,
+            writable: *writable,
         }),
         _ => p,
     }

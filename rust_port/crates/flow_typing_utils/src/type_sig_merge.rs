@@ -576,6 +576,7 @@ fn add_default_constructor<T>(
                     key_loc: None,
                     type_,
                     optional: false,
+                    writable: false,
                 }),
             );
         }
@@ -647,6 +648,7 @@ fn add_record_constructor<'cx>(
             type_::DefT::new(type_::DefTInner::FunT(statics, Rc::new(funtype))),
         )),
         optional: false,
+        writable: false,
     });
     class_props.insert(
         Name::new(FlowSmolStr::new_inline("constructor")),
@@ -1950,6 +1952,7 @@ fn merge_overloaded_methods<M>(
     ms: &Vec1<M>,
     merge_one: impl FnMut(&M) -> Type,
     id_loc: impl Fn(&M) -> &ALoc,
+    writable: bool,
 ) -> type_::Property {
     let key_loc = id_loc(&ms[0]).dupe();
     let mut iter = ms.iter().map(merge_one);
@@ -1969,6 +1972,7 @@ fn merge_overloaded_methods<M>(
         key_loc: Some(key_loc),
         type_,
         optional: false,
+        writable,
     })
 }
 
@@ -2339,12 +2343,15 @@ fn merge_overloaded_property(
     match (&**existing_prop, &*new_prop) {
         (
             type_::PropertyInner::Method {
-                type_: existing_t, ..
+                type_: existing_t,
+                writable: existing_writable,
+                ..
             },
             type_::PropertyInner::Method {
                 key_loc,
                 type_: new_t,
                 optional,
+                writable,
             },
         ) => {
             let reason = type_util::reason_of_t(new_t).dupe();
@@ -2355,6 +2362,7 @@ fn merge_overloaded_property(
                     type_::inter_rep::make(existing_t.dupe(), new_t.dupe(), vec![].into()),
                 )),
                 optional: *optional,
+                writable: *existing_writable || *writable,
             })
         }
         _ => merge_accessor_pair(existing_prop, &new_prop).unwrap_or(new_prop),
@@ -4335,7 +4343,7 @@ fn merge_obj_value_prop<'cx>(
                         true,
                         def.strictness_kind,
                     );
-                    merge_fun(
+                    let type_ = merge_fun(
                         env,
                         cx,
                         file,
@@ -4348,9 +4356,19 @@ fn merge_obj_value_prop<'cx>(
                         false,
                         false,
                         true,
-                    )
+                    );
+                    if def.strictness_kind.is_typescript_loose() {
+                        type_util::object_type_method_signature(&type_)
+                    } else {
+                        type_
+                    }
                 };
-            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc)
+            let writable = !as_const
+                && !frozen
+                && ms
+                    .iter()
+                    .any(|m| m.def.strictness_kind.is_typescript_loose());
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, writable)
         }
     }
 }
@@ -4402,7 +4420,10 @@ fn merge_class_prop<'cx>(
                         true,
                     )
                 };
-            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc)
+            let writable = ms
+                .iter()
+                .any(|m| m.def.strictness_kind.is_typescript_loose());
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, writable)
         }
     }
 }
@@ -4456,7 +4477,8 @@ fn merge_obj_annot_prop<'cx>(
                 false,
                 false,
             );
-            let type_ = if def.strictness_kind.is_typescript_loose() {
+            let is_ts = def.strictness_kind.is_typescript_loose();
+            let type_ = if is_ts {
                 type_util::object_type_method_signature(&type_)
             } else {
                 type_
@@ -4465,6 +4487,7 @@ fn merge_obj_annot_prop<'cx>(
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 optional: false,
+                writable: is_ts,
             })
         }
     }
@@ -4508,7 +4531,10 @@ fn merge_interface_prop<'cx>(
                     false,
                 )
             };
-            merge_overloaded_methods(ms, merge_one, |(id_loc, _, _)| id_loc)
+            let writable = ms
+                .iter()
+                .any(|(_, _, def)| def.strictness_kind.is_typescript_loose());
+            merge_overloaded_methods(ms, merge_one, |(id_loc, _, _)| id_loc, writable)
         }
     }
 }
@@ -5357,6 +5383,11 @@ fn merge_this_class_t<'cx>(
         let mut proto_props_map: BTreeMap<Name, type_::Property> = BTreeMap::new();
         for (k, prop) in proto_props {
             let p = merge_class_prop(&env, cx, file, &prop, false);
+            let p = if k.as_str() == "constructor" {
+                type_::property::with_polarity(&p, Polarity::Positive)
+            } else {
+                p
+            };
             proto_props_map.insert(Name::new(k.dupe()), p);
         }
         for (key, prop) in &computed_proto_props {
@@ -6122,6 +6153,11 @@ fn merge_declare_class<'cx>(
             }
             for (k, prop) in proto_props {
                 let p = merge_interface_prop(&env, cx, file, prop, false);
+                let p = if k.as_str() == "constructor" {
+                    type_::property::with_polarity(&p, Polarity::Positive)
+                } else {
+                    p
+                };
                 let name = Name::new(k.dupe());
                 record_prop_loc(&mut proto_locs, &name, prop);
                 proto.insert(name, p);

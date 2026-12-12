@@ -15,7 +15,7 @@ References:
 Error ----------------------------------------------------------------------------------------------------- test.js:12:9
 
 Cannot get `statics.nope` because property `nope` is missing in
-`{readonly clone: typeof C["clone"], count: typeof C["count"], readonly extra: typeof C["extra"], rea...` [1].
+`{clone: typeof C["clone"], count: typeof C["count"], extra: typeof C["extra"], getType: typeof C["ge...` [1].
 [prop-missing]
 
    test.js:12:9

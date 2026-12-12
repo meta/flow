@@ -1247,10 +1247,24 @@ pub(super) fn run_with_env<'cx>(
                                 let t = collector
                                     .union_opt(reason.dupe())
                                     .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason));
+                                let is_writable_method = |p: &Property| {
+                                    matches!(
+                                        p.deref(),
+                                        PropertyInner::Method { writable: true, .. }
+                                    )
+                                };
+                                let merged_polarity = if is_method
+                                    && !is_writable_method(p1_prop)
+                                    && !is_writable_method(p2_prop)
+                                {
+                                    Polarity::Positive
+                                } else {
+                                    prop_polarity
+                                };
                                 Some(slice_utils::mk_slice_prop(
                                     l,
                                     t,
-                                    prop_polarity,
+                                    merged_polarity,
                                     is_method,
                                     false,
                                 ))

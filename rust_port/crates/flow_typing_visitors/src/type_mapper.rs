@@ -2224,6 +2224,7 @@ pub fn prop_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             key_loc,
             type_,
             optional,
+            writable,
         } => {
             let type_prime = mapper.type_(cx, map_cx, type_.dupe());
             if type_.ptr_eq(&type_prime) {
@@ -2233,6 +2234,7 @@ pub fn prop_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                     key_loc: key_loc.clone(),
                     type_: type_prime,
                     optional: *optional,
+                    writable: *writable,
                 })
             }
         }
