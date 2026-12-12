@@ -386,6 +386,28 @@ fn prioritize_unchecked(
     Err(CheckedDependenciesCanceled)
 }
 
+fn extend_unchecked_augmentation_dependencies(
+    options: &Options,
+    transaction: &Transaction,
+    master_cx: &MasterContext,
+    unchecked: &mut FlowOrdSet<FileKey>,
+) {
+    if !options.ts_augmentation_support.global_enabled() {
+        return;
+    }
+    for aug_file in &master_cx.augmentation_index().global_augmentation_files {
+        if transaction.get_typed_parse(aug_file).is_some()
+            && transaction.get_leader(aug_file).is_none()
+        {
+            unchecked.insert(aug_file.dupe());
+        } else if let Some(aug_reqs) = transaction.get_requires(aug_file) {
+            for dep in unchecked_dependencies(options, transaction, aug_file, &aug_reqs) {
+                unchecked.insert(dep);
+            }
+        }
+    }
+}
+
 /// `ensure_checked_dependencies` for a whole set, cancelling once for all of them rather than once
 /// per file. A recheck merges everything the files it is given need, so scheduling the direct
 /// dependencies is enough — the rest of the closure comes with them.
@@ -393,9 +415,10 @@ pub fn ensure_checked_dependencies_of_set<'a>(
     orchestrator: Option<&ServerOrchestratorHandle>,
     options: &Options,
     transaction: &Transaction,
+    master_cx: &MasterContext,
     files: impl IntoIterator<Item = &'a FileKey>,
 ) -> Result<(), CheckedDependenciesCanceled> {
-    let unchecked: FlowOrdSet<FileKey> = files
+    let mut unchecked: FlowOrdSet<FileKey> = files
         .into_iter()
         .filter_map(|file| {
             let requires = transaction.get_requires(file)?;
@@ -408,6 +431,7 @@ pub fn ensure_checked_dependencies_of_set<'a>(
         })
         .flatten()
         .collect();
+    extend_unchecked_augmentation_dependencies(options, transaction, master_cx, &mut unchecked);
 
     prioritize_unchecked(orchestrator, unchecked)
 }
@@ -421,13 +445,13 @@ fn ensure_checked_dependencies(
     orchestrator: Option<&ServerOrchestratorHandle>,
     options: &Options,
     transaction: &Transaction,
+    master_cx: &MasterContext,
     file: &FileKey,
     requires: &[flow_common::flow_import_specifier::FlowImportSpecifier],
 ) -> Result<(), CheckedDependenciesCanceled> {
-    prioritize_unchecked(
-        orchestrator,
-        unchecked_dependencies(options, transaction, file, requires),
-    )
+    let mut unchecked = unchecked_dependencies(options, transaction, file, requires);
+    extend_unchecked_augmentation_dependencies(options, transaction, master_cx, &mut unchecked);
+    prioritize_unchecked(orchestrator, unchecked)
 }
 
 // file+contents may not agree with file system state
@@ -449,9 +473,14 @@ pub fn check_contents(
     flow_utils_concurrency::job_error::JobError,
 > {
     with_timer(options, "MergeContents", || {
-        if let Err(e) =
-            ensure_checked_dependencies(orchestrator, options, &transaction, &filename, requires)
-        {
+        if let Err(e) = ensure_checked_dependencies(
+            orchestrator,
+            options,
+            &transaction,
+            &master_cx,
+            &filename,
+            requires,
+        ) {
             return Ok(Err(e));
         }
         Ok(Ok(merge_service::check_contents_context(
@@ -493,6 +522,7 @@ pub fn compute_env_of_contents(
                 orchestrator,
                 options,
                 &transaction,
+                &master_cx,
                 &filename,
                 requires,
             ) {
