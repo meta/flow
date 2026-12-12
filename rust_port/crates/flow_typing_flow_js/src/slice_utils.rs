@@ -3786,11 +3786,22 @@ fn resolve_with_env<'cx, A>(
             )?;
         }
         _ => {
+            let loc = match root_use_op_unwrapping_speculation(&use_op) {
+                VirtualRootUseOp::UnknownUse => match tool {
+                    object::Tool::Spread(deref!((_, state))) => state
+                        .curr_operand_loc
+                        .as_ref()
+                        .unwrap_or_else(|| reason.loc())
+                        .dupe(),
+                    _ => reason.loc().dupe(),
+                },
+                _ => type_util::reason_of_t(&t).loc().dupe(),
+            };
             add_output(
                 cx,
                 env,
                 ErrorMessage::EInvalidObjectKit(Box::new(EInvalidObjectKitData {
-                    loc: type_util::reason_of_t(&t).loc().dupe(),
+                    loc,
                     value: flow_js_utils::type_reference_for_error(&t),
                     use_op: use_op.clone(),
                     requirement: if matches!(tool, object::Tool::ReadOnly) {

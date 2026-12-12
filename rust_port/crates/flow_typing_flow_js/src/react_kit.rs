@@ -149,13 +149,14 @@ fn eval_annot_op<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    cache_reason: &Reason,
     reason: &Reason,
     type_: Type,
     destructor: Destructor,
 ) -> Result<Type, FlowJsException> {
     let defer_use_t = TypeDestructorT::new(TypeDestructorTInner(
         unknown_use(),
-        reason.dupe(),
+        cache_reason.dupe(),
         Rc::new(destructor.clone()),
     ));
     let id = match flow_cache::eval::id(cx, type_.dupe(), defer_use_t).deref() {
@@ -499,6 +500,7 @@ fn props_to_tout<'cx>(
                     env,
                     trace,
                     reason_op,
+                    reason_op,
                     i.dupe(),
                     Destructor::PropertyType {
                         name: Name::new("props"),
@@ -653,8 +655,17 @@ pub fn get_config<'cx>(
         && let DefTInner::ClassT(instance) = def_t.deref()
     {
         let reason_props = reason_component.dupe().replace_desc(None);
+        let reason_eval = reason_op.dupe().replace_desc(None);
         let eval = |cx: &mut Context<'cx>, type_: Type, destructor: Destructor| {
-            eval_annot_op(cx, env, trace, &reason_props, type_, destructor)
+            eval_annot_op(
+                cx,
+                env,
+                trace,
+                &reason_props,
+                &reason_eval,
+                type_,
+                destructor,
+            )
         };
         // type Props = I['props'];
         let props = eval(
