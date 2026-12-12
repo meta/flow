@@ -13,6 +13,74 @@ References:
              ^ [1]
 
 
+Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:41:1
+
+Cannot cast `ref` to `empty` because `Handler` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   chained_eval_walk_depth.js:41:1
+   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+       ^^^
+
+References:
+   chained_eval_walk_depth.js:36:20
+   36| declare const ref: React.ElementRef<typeof Container>;
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   chained_eval_walk_depth.js:41:8
+   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+              ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:41:1
+
+Cannot cast `ref` to `empty` because `null` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   chained_eval_walk_depth.js:41:1
+   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+       ^^^
+
+References:
+   chained_eval_walk_depth.js:36:20
+   36| declare const ref: React.ElementRef<typeof Container>;
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   chained_eval_walk_depth.js:41:8
+   41| ref as empty; // error: Handler ~> empty and null ~> empty (not unknown)
+              ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:57:1
+
+Cannot cast `u` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   chained_eval_walk_depth.js:57:1
+   57| u as empty; // error: number ~> empty
+       ^
+
+References:
+   chained_eval_walk_depth.js:55:52
+   55| const u = inferFromUpper((_x: Chain35<{readonly v: number}>) => {});
+                                                          ^^^^^^ [1]
+   chained_eval_walk_depth.js:57:6
+   57| u as empty; // error: number ~> empty
+            ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- chained_eval_walk_depth.js:67:1
+
+Cannot cast `a` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   chained_eval_walk_depth.js:67:1
+   67| a as empty; // error: string ~> empty
+       ^
+
+References:
+   chained_eval_walk_depth.js:60:24
+   60| type A0 = {readonly v: string};
+                              ^^^^^^ [1]
+   chained_eval_walk_depth.js:67:6
+   67| a as empty; // error: string ~> empty
+            ^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------- conditional_type_distributive_nested.js:7:1
 
 Cannot cast `r` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -1307,4 +1375,4 @@ References:
 
 
 
-Found 81 errors
+Found 85 errors

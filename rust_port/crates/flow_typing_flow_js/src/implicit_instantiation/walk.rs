@@ -197,6 +197,56 @@ fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
     Some(t)
 }
 
+/// Cycle guard for tvar chains: stores the first few ids inline on the stack and spills to a
+/// `BTreeSet` only for longer chains.
+struct TvarCycleGuard {
+    inline: [i32; 8],
+    len: usize,
+    overflow: BTreeSet<i32>,
+}
+
+impl TvarCycleGuard {
+    fn new() -> Self {
+        Self {
+            inline: [0; 8],
+            len: 0,
+            overflow: BTreeSet::new(),
+        }
+    }
+
+    fn insert(&mut self, id: i32) -> bool {
+        if self.inline[..self.len].contains(&id) {
+            return false;
+        }
+        if self.len < self.inline.len() {
+            self.inline[self.len] = id;
+            self.len += 1;
+            true
+        } else {
+            self.overflow.insert(id)
+        }
+    }
+}
+
+/// Follows tvars and annotations to the type they stand for, stopping on any tvar cycle.
+fn resolve_tvar_or_annot<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
+    let mut t = t.dupe();
+    let mut seen = TvarCycleGuard::new();
+    loop {
+        t = match t.deref() {
+            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if !seen.insert(id) {
+                    return t;
+                }
+                cx.resolve_tvar(id)
+            }
+            _ => return t,
+        };
+    }
+}
+
 /// Adds `t` to `bounds` with `priority`, or raises the priority of `t` if it is there.
 fn add_bound(bounds: &mut Vec<(Type, Priority)>, t: &Type, priority: Priority) {
     match bounds.iter_mut().find(|(b, _)| b.ptr_eq(t)) {
@@ -1334,27 +1384,7 @@ impl<'e> Walker<'e> {
 
     /// Follows tvars and annotations to the type they stand for.
     fn resolve<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        let mut t = t.dupe();
-        for _ in 0..16 {
-            let next = match t.deref() {
-                TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-                TypeInner::OpenT(_) => self.resolve_tvar(cx, &t),
-                _ => return t,
-            };
-            if addr(&next) == addr(&t) {
-                return t;
-            }
-            t = next;
-        }
-        t
-    }
-
-    /// What the tvar `t` stands for: its resolved type.
-    fn resolve_tvar<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        let TypeInner::OpenT(tvar) = t.deref() else {
-            return t.dupe();
-        };
-        cx.resolve_tvar(tvar.id() as i32)
+        resolve_tvar_or_annot(cx, t)
     }
 
     /// `t` resolved as a lower bound: as in subtyping, an annotation repositions the object,
@@ -1362,19 +1392,22 @@ impl<'e> Walker<'e> {
     fn resolve_lower<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
         let mut annot = None;
         let mut t = t.dupe();
-        for _ in 0..16 {
-            let next = match t.deref() {
+        let mut seen = TvarCycleGuard::new();
+        loop {
+            t = match t.deref() {
                 TypeInner::AnnotT(r, inner, use_desc) => {
                     annot.get_or_insert((r.dupe(), *use_desc));
                     inner.dupe()
                 }
-                TypeInner::OpenT(_) => self.resolve_tvar(cx, &t),
+                TypeInner::OpenT(tvar) => {
+                    let id = tvar.id() as i32;
+                    if !seen.insert(id) {
+                        break;
+                    }
+                    cx.resolve_tvar(id)
+                }
                 _ => break,
             };
-            if addr(&next) == addr(&t) {
-                break;
-            }
-            t = next;
         }
         let Some((r, use_desc)) = annot else {
             return t;
@@ -6311,13 +6344,8 @@ impl<'e> Walker<'e> {
                 TypeInner::ThisInstanceT(d) => return Ok(Some(d.instance.dupe())),
                 // A destructor without markers, such as the normalization of an intersection,
                 // stands for what it evaluates to, as `GetStaticsT` evaluates it.
-                TypeInner::EvalT {
-                    type_,
-                    defer_use_t,
-                    id,
-                } if !self.mentions(cx, &t) => {
-                    let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
-                    if let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? {
+                TypeInner::EvalT { .. } if !self.mentions(cx, &t) => {
+                    if let Some(result) = self.eval_sandboxed_chain(cx, &t, false)? {
                         todo.push(self.resolve(cx, &result));
                     }
                 }
@@ -7004,6 +7032,52 @@ impl<'e> Walker<'e> {
         instantiation_solver::sandboxed(result)
     }
 
+    /// Follows chained marker-free `EvalT` destructors in a sandbox, guarding against cycles and
+    /// the recursion limit. Returns `None` if any step fails under speculation, hits a cycle, or
+    /// exceeds the recursion limit.
+    ///
+    /// When `unwrap_rest_config` is true (upper position), a `ReactCheckComponentConfig` with no
+    /// declared props is unwrapped to its rest parameter rather than evaluated: evaluating an
+    /// intersection with a type parameter in it would produce a generic that says nothing about
+    /// the markers.
+    fn eval_sandboxed_chain<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        unwrap_rest_config: bool,
+    ) -> Result<Option<Type>, FlowJsException> {
+        let mut raw = t.dupe();
+        let mut resolved = self.resolve(cx, &raw);
+        let mut path = Vec::new();
+        while let TypeInner::EvalT {
+            type_,
+            defer_use_t,
+            id,
+        } = resolved.deref()
+            && !self.mentions(cx, &resolved)
+        {
+            if path.len() >= cx.recursion_limit() as usize || path.contains(id) {
+                return Ok(None);
+            }
+            path.push(id.dupe());
+            let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+            if unwrap_rest_config
+                && let Destructor::ReactCheckComponentConfig { props } = d.deref()
+                && props.is_empty()
+            {
+                raw = type_.dupe();
+                resolved = self.resolve(cx, &raw);
+                continue;
+            }
+            let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? else {
+                return Ok(None);
+            };
+            raw = result;
+            resolved = self.resolve(cx, &raw);
+        }
+        Ok(Some(raw))
+    }
+
     fn walk_to_eval<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
@@ -7020,16 +7094,8 @@ impl<'e> Walker<'e> {
         };
         let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
         if !self.mentions(cx, u) {
-            // The config of a component with only a rest parameter is the type of the rest
-            // parameter, which `l` meets as it is: evaluated, an intersection with a type
-            // parameter in it would become a generic, which says nothing about the markers.
-            if let Destructor::ReactCheckComponentConfig { props } = d.deref()
-                && props.is_empty()
-            {
-                return self.walk(cx, l, type_);
-            }
-            let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? else {
-                return Ok(());
+            let Some(result) = self.eval_sandboxed_chain(cx, u, true)? else {
+                return self.give_up(cx, "destructor", l, u);
             };
             return self.walk(cx, l, &result);
         }
@@ -8008,17 +8074,15 @@ impl<'e> Walker<'e> {
         u: &Type,
     ) -> Result<(), FlowJsException> {
         let TypeInner::EvalT {
-            type_,
-            defer_use_t,
-            id,
+            type_, defer_use_t, ..
         } = l.deref()
         else {
             return Ok(());
         };
-        let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
+        let TypeDestructorTInner(_, reason, d) = defer_use_t.deref();
         if !self.mentions(cx, l) {
-            let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? else {
-                return Ok(());
+            let Some(result) = self.eval_sandboxed_chain(cx, l, false)? else {
+                return self.give_up(cx, "destructor", l, u);
             };
             return self.walk(cx, &result, u);
         }
@@ -8846,15 +8910,7 @@ fn key_markers_seen<'cx>(
                     _ => {}
                 },
                 TypeInner::TypeAppT(a) => {
-                    let mut resolved = a.type_.dupe();
-                    for _ in 0..16 {
-                        let next = match resolved.deref() {
-                            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-                            TypeInner::OpenT(tvar) => cx.resolve_tvar(tvar.id() as i32),
-                            _ => break,
-                        };
-                        resolved = next;
-                    }
+                    let resolved = resolve_tvar_or_annot(cx, &a.type_);
                     if let TypeInner::DefT(_, d) = resolved.deref()
                         && let DefTInner::PolyT(p) = d.deref()
                         && self.seen.insert(p.id.dupe())
