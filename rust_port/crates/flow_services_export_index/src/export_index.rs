@@ -174,14 +174,12 @@ pub fn add(name: &str, source: Source, kind: Kind, t: &mut ExportIndex) {
 }
 
 pub fn merge(x: &ExportIndex, y: &ExportIndex) -> ExportIndex {
-    if x.is_empty() {
-        return y.dupe();
-    }
-    if y.is_empty() || x.ptr_eq(y) {
+    if x.ptr_eq(y) {
         return x.dupe();
     }
-    let mut result = x.dupe();
-    merge_into(&mut result, y);
+    let (big, small) = if x.len() >= y.len() { (x, y) } else { (y, x) };
+    let mut result = big.dupe();
+    merge_into(&mut result, small);
     result
 }
 
