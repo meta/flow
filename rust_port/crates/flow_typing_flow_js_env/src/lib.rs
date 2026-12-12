@@ -22,13 +22,16 @@
 //! *inside* the scope — a speculation case and a `flow_js` helper-trait method
 //! — which is why those take an env of their own.
 
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_aloc::ALoc;
+use flow_aloc::ALocSet;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::ImplicitTypeParam;
@@ -141,6 +144,32 @@ struct PolymorphicLowerFrame {
     enclosing: Option<Rc<PolymorphicLowerFrame>>,
 }
 
+/// Per-solve primitive/template literal check scope. Carries a thread-local unique non-zero `id`
+/// included in `constraint_cache` keys so a solve never skips `update_lit_type_from_annot`
+/// on a flow cached under a different scope while still getting cache hits within its own scope.
+#[derive(Debug)]
+struct PrimitiveLiteralChecks {
+    id: u32,
+    locs: RefCell<ALocSet>,
+}
+
+impl PrimitiveLiteralChecks {
+    fn new(locs: ALocSet) -> Rc<Self> {
+        thread_local! {
+            static NEXT_ID: Cell<u32> = const { Cell::new(1) };
+        }
+        let id = NEXT_ID.with(|cell| {
+            let id = cell.get();
+            cell.set(if id == u32::MAX { 1 } else { id + 1 });
+            id
+        });
+        Rc::new(Self {
+            id,
+            locs: RefCell::new(locs),
+        })
+    }
+}
+
 /// The environment for `flow_js` related functions. Callers outside the
 /// `flow_js` system use [`FlowJsEnv::entry`]; any non-default env out there
 /// must be carefully audited (see the module docs for the two ways one can
@@ -163,6 +192,9 @@ pub struct FlowJsEnv {
     polymorphic_lower_stack: Option<Rc<PolymorphicLowerFrame>>,
     /// Whether an implicit-instantiation solve is ongoing.
     implicit_instantiation: bool,
+    /// Primitive/template literal locations checked against a precise type during the
+    /// active implicit-instantiation solve (or overloaded call), or [`None`] outside one.
+    primitive_literal_checks: Option<Rc<PrimitiveLiteralChecks>>,
     /// Whether placeholders are seen without their bounds, as TypeScript's
     /// restrictive instantiation sees type parameters when it decides that a
     /// conditional type definitely holds.
@@ -247,6 +279,7 @@ impl FlowJsEnv {
             instantiation_stack: self.instantiation_stack.dupe(),
             polymorphic_lower_stack: self.polymorphic_lower_stack.dupe(),
             implicit_instantiation: self.implicit_instantiation,
+            primitive_literal_checks: self.primitive_literal_checks.dupe(),
             restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
         }
@@ -271,8 +304,100 @@ impl FlowJsEnv {
     pub fn solving_implicit_instantiation(&self) -> Self {
         Self {
             implicit_instantiation: true,
+            primitive_literal_checks: Some(
+                self.primitive_literal_checks
+                    .dupe()
+                    .unwrap_or_else(|| PrimitiveLiteralChecks::new(ALocSet::new())),
+            ),
             ..self.dupe()
         }
+    }
+
+    /// Clear the literal-check scope while preserving `implicit_instantiation`, for phases
+    /// after `generalize_singletons` that should run under the normal `id == 0` cache scope.
+    pub fn without_primitive_literal_checks(&self) -> Self {
+        Self {
+            primitive_literal_checks: None,
+            ..self.dupe()
+        }
+    }
+
+    /// Derive an env with an isolated literal-check set, preserving `implicit_instantiation`.
+    pub fn with_fresh_primitive_literal_checks(&self) -> Self {
+        Self {
+            primitive_literal_checks: self
+                .implicit_instantiation
+                .then(|| PrimitiveLiteralChecks::new(ALocSet::new())),
+            ..self.dupe()
+        }
+    }
+
+    /// Derive an env with a private copy of the current literal-check set so speculative
+    /// lookups can add checks without mutating `self`.
+    pub fn fork_primitive_literal_checks(&self) -> Self {
+        Self {
+            primitive_literal_checks: if self.implicit_instantiation
+                && let Some(checks) = &self.primitive_literal_checks
+            {
+                Some(PrimitiveLiteralChecks::new(checks.locs.borrow().clone()))
+            } else {
+                None
+            },
+            ..self.dupe()
+        }
+    }
+
+    /// Unique id of the active literal-check scope when recording checks, or `0` outside one.
+    pub fn primitive_literal_checks_id(&self) -> u32 {
+        if self.implicit_instantiation
+            && let Some(checks) = &self.primitive_literal_checks
+        {
+            checks.id
+        } else {
+            0
+        }
+    }
+
+    pub fn record_primitive_literal_check(&self, loc: ALoc) {
+        if self.implicit_instantiation
+            && let Some(checks) = &self.primitive_literal_checks
+        {
+            checks.locs.borrow_mut().insert(loc);
+        }
+    }
+
+    pub fn record_primitive_literal_checks(&self, locs: &ALocSet) {
+        if self.implicit_instantiation
+            && let Some(checks) = &self.primitive_literal_checks
+        {
+            checks.locs.borrow_mut().extend(locs.iter().duped());
+        }
+    }
+
+    pub fn unrecord_primitive_literal_check(&self, loc: &ALoc) {
+        if let Some(checks) = &self.primitive_literal_checks {
+            checks.locs.borrow_mut().remove(loc);
+        }
+    }
+
+    pub fn is_primitive_literal_checked(&self, loc: &ALoc) -> bool {
+        self.primitive_literal_checks
+            .as_ref()
+            .is_some_and(|checks| checks.locs.borrow().contains(loc))
+    }
+
+    pub fn has_primitive_literal_checks(&self) -> bool {
+        self.primitive_literal_checks
+            .as_ref()
+            .is_some_and(|checks| !checks.locs.borrow().is_empty())
+    }
+
+    pub fn take_primitive_literal_checks(&self) -> ALocSet {
+        self.primitive_literal_checks
+            .as_ref()
+            .map_or_else(ALocSet::new, |checks| {
+                std::mem::take(&mut *checks.locs.borrow_mut())
+            })
     }
 
     pub fn with_restrictive_placeholders(&self) -> Self {
@@ -354,6 +479,7 @@ impl FlowJsEnv {
             })),
             polymorphic_lower_stack: self.polymorphic_lower_stack.dupe(),
             implicit_instantiation: self.implicit_instantiation,
+            primitive_literal_checks: self.primitive_literal_checks.dupe(),
             restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
         })
@@ -462,6 +588,7 @@ impl FlowJsEnv {
             instantiation_stack: None,
             polymorphic_lower_stack: None,
             implicit_instantiation: self.implicit_instantiation,
+            primitive_literal_checks: None,
             restrictive_placeholders: false,
             infer_type_bounds: None,
         }

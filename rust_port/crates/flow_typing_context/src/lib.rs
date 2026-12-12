@@ -582,9 +582,13 @@ pub struct ComponentT {
     callee_instantiations: ALocMap<type_::CalleeInstantiation>,
     // Union optimization checks
     union_opt: ALocMap<Type>,
-    // Natural inference (records checks on primitive literal types during
-    // implicit instantiation)
-    primitive_literal_checks: ALocSet,
+    // Tvids of fully-resolved `OpenT` wrappers around primitive/template literals
+    // kept precise by an implicit-instantiation check, interned by literal `Type`
+    // so identical union branches (e.g. `Platform.select`) share the same tvar id.
+    checked_literal_tvars: IntHashSet<u32>,
+    checked_literal_tvar_cache: HashMap<Type, Type>,
+    checked_props_cache:
+        HashMap<(type_::properties::Id, type_::properties::PropertiesMap), type_::properties::Id>,
     // `call`/`apply`/`bind` accesses that resolved on `Function.prototype`
     // rather than on a property of the receiver. Keyed by the location of the
     // property identifier.
@@ -1247,7 +1251,9 @@ fn make_ccx() -> ComponentT {
         ctor_callee: ALocMap::new(),
         callee_instantiations: ALocMap::new(),
         union_opt: ALocMap::new(),
-        primitive_literal_checks: ALocSet::new(),
+        checked_literal_tvars: IntHashSet::default(),
+        checked_literal_tvar_cache: HashMap::new(),
+        checked_props_cache: HashMap::new(),
         fun_proto_method_lookups: ALocSet::new(),
         enclosing_context_for_call: ALocMap::new(),
     }
@@ -1654,6 +1660,7 @@ impl<'a> Context<'a> {
     pub fn add_constraint_cache_with_scope(
         &mut self,
         restrictive_placeholders: bool,
+        literal_checks_id: u32,
         speculating: bool,
         open_scope: bool,
         l: type_::Type,
@@ -1662,6 +1669,7 @@ impl<'a> Context<'a> {
         let ccx = self.ccx_mut();
         let res = ccx.constraint_cache.add_with_scope(
             restrictive_placeholders,
+            literal_checks_id,
             speculating,
             open_scope,
             l,
@@ -2881,16 +2889,32 @@ impl<'a> Context<'a> {
         self.ccx().callee_instantiations.get(loc).duped()
     }
 
-    pub fn record_primitive_literal_check(&mut self, loc: ALoc) {
-        self.ccx_mut().primitive_literal_checks.insert(loc);
+    pub fn checked_literal_tvar(&self, t: &Type) -> Option<Type> {
+        self.ccx().checked_literal_tvar_cache.get(t).duped()
     }
 
-    pub fn unrecord_primitive_literal_check(&mut self, loc: &ALoc) {
-        self.ccx_mut().primitive_literal_checks.remove(loc);
+    pub fn record_checked_literal_tvar(&mut self, t: Type, tvar: Type, id: u32) {
+        let ccx = self.ccx_mut();
+        ccx.checked_literal_tvars.insert(id);
+        ccx.checked_literal_tvar_cache.insert(t, tvar);
     }
 
-    pub fn is_primitive_literal_checked(&self, loc: &ALoc) -> bool {
-        self.ccx().primitive_literal_checks.contains(loc)
+    pub fn is_checked_literal_tvar(&self, id: u32) -> bool {
+        self.ccx().checked_literal_tvars.contains(&id)
+    }
+
+    pub fn intern_checked_property_map(
+        &mut self,
+        source_id: type_::properties::Id,
+        props: type_::properties::PropertiesMap,
+    ) -> type_::properties::Id {
+        let key = (source_id, props);
+        if let Some(id) = self.ccx().checked_props_cache.get(&key) {
+            return id.dupe();
+        }
+        let id = self.generate_property_map(key.1.dupe());
+        self.ccx_mut().checked_props_cache.insert(key, id.dupe());
+        id
     }
 
     pub fn record_fun_proto_method_lookup(&mut self, loc: ALoc) {

@@ -1174,7 +1174,14 @@ pub(super) fn run_with_env<'cx>(
                         let inst_component = if has_ast_syntactic_hint(cx, reason_op.loc()) {
                             inst_component
                         } else {
-                            generalize_singletons(cx, reason_op.loc(), false, inst_component)
+                            generalize_singletons(
+                                cx,
+                                &FlowJsEnv::entry(),
+                                reason_op.loc(),
+                                false,
+                                inst_component,
+                            )
+                            .0
                         };
                         callee_recorder::add_callee(
                             env,

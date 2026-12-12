@@ -165,6 +165,10 @@ pub enum SingletonAction {
     /// avoid generalizing singleton types that are checked against annotations
     /// where the added precision is useful.
     KeepAsIs,
+    /// Keep singleton type with `from_annot: false`, wrapped in a checked literal
+    /// `OpenT` so subsequent implicit instantiations keep it precise while
+    /// `convert_literal_type` (e.g. `let` / object widening) still generalizes it.
+    KeepAsChecked,
     /// Keep singleton type, but change `from_annot` to `true`.
     /// Used for 'const' type parameter conversion.
     KeepAsConst,
@@ -194,7 +198,7 @@ impl LiteralMapCx {
 // Free-function versions of singleton handlers, parameterized by SingletonAction.
 fn singleton_str_action(action: SingletonAction, t: Type, r: &Reason, value: &FlowSmolStr) -> Type {
     match action {
-        SingletonAction::KeepAsIs => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
         SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
             r.dupe(),
             DefT::new(DefTInner::SingletonStrT {
@@ -216,7 +220,7 @@ fn singleton_num_action(
     value: &NumberLiteral,
 ) -> Type {
     match action {
-        SingletonAction::KeepAsIs => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
         SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
             r.dupe(),
             DefT::new(DefTInner::SingletonNumT {
@@ -233,7 +237,7 @@ fn singleton_num_action(
 
 fn singleton_bool_action(action: SingletonAction, t: Type, r: &Reason, value: bool) -> Type {
     match action {
-        SingletonAction::KeepAsIs => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
         SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
             r.dupe(),
             DefT::new(DefTInner::SingletonBoolT {
@@ -255,7 +259,7 @@ fn singleton_bigint_action(
     value: &BigIntLiteral,
 ) -> Type {
     match action {
-        SingletonAction::KeepAsIs => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
         SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
             r.dupe(),
             DefT::new(DefTInner::SingletonBigIntT {
@@ -277,7 +281,7 @@ fn unique_symbol_action(
     data: &UniqueSymbolTData,
 ) -> Type {
     match action {
-        SingletonAction::KeepAsIs => t,
+        SingletonAction::KeepAsIs | SingletonAction::KeepAsChecked => t,
         SingletonAction::KeepAsConst => Type::new(TypeInner::DefT(
             r.dupe(),
             DefT::new(DefTInner::UniqueSymbolT(UniqueSymbolTData {
@@ -297,7 +301,9 @@ fn unique_symbol_action(
 // already the precise form that `const` type parameters want.
 fn template_literal_action(action: SingletonAction, t: Type, r: &Reason) -> Type {
     match action {
-        SingletonAction::KeepAsIs | SingletonAction::KeepAsConst => t,
+        SingletonAction::KeepAsIs
+        | SingletonAction::KeepAsChecked
+        | SingletonAction::KeepAsConst => t,
         SingletonAction::DoNotKeep => Type::new(TypeInner::DefT(
             r.dupe().replace_desc(None),
             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
@@ -321,6 +327,10 @@ fn literal_type_mapper_tvar<'cx>(
             let t_prime = type_fn(cx, map_cx, t.dupe());
             if t.ptr_eq(&t_prime) {
                 id
+            } else if let TypeInner::OpenT(tv) = t_prime.deref()
+                && cx.is_checked_literal_tvar(tv.id())
+            {
+                tv.id()
             } else {
                 flow_typing_tvar::mk_fully_resolved_no_wrap(cx, t_prime) as u32
             }
@@ -334,10 +344,14 @@ fn literal_type_mapper_tvar<'cx>(
 enum LiteralMapAction {
     // Return this type as-is
     Done(Type),
-    // Call type_default on this type
-    TypeDefault(Type),
-    // Call map_literal_array on this type
-    LiteralArray(Type),
+    // Return this generalized (widened) type
+    Widened(Type),
+    // Wrap this checked literal in a tracked OpenT so later implicit instantiations keep it
+    KeepChecked(Type),
+    // Call type_default on this type (`stripped` is true when a literal flag was cleared)
+    TypeDefault { t: Type, stripped: bool },
+    // Call map_literal_array on this type (`stripped` is true when a literal flag was cleared)
+    LiteralArray { t: Type, stripped: bool },
 }
 
 // The element type of a literal array with several element types resolves to
@@ -412,94 +426,119 @@ fn map_literal_array<'cx, M: TypeMapper<'cx, LiteralMapCx>>(
     type_mapper::type_default(mapper, cx, map_cx, t)
 }
 
+fn singleton_map_action(
+    action: SingletonAction,
+    t: &Type,
+    apply: impl FnOnce(SingletonAction) -> Type,
+) -> LiteralMapAction {
+    match action {
+        SingletonAction::KeepAsChecked => LiteralMapAction::KeepChecked(t.dupe()),
+        SingletonAction::DoNotKeep => LiteralMapAction::Widened(apply(action)),
+        action => LiteralMapAction::Done(apply(action)),
+    }
+}
+
 // Both LiteralTypeMapper and ConvertLiteralTypeToConstMapper delegate to this.
 fn literal_type_mapper_type_dispatch<'cx>(
     singleton_action: &dyn Fn(&Context<'_>, &ALoc) -> SingletonAction,
+    preserve_literal_flags: bool,
     cx: &mut Context<'cx>,
     t: &Type,
 ) -> LiteralMapAction {
     match t.deref() {
-        TypeInner::OpenT(_) => LiteralMapAction::TypeDefault(t.dupe()),
+        TypeInner::OpenT(_) => LiteralMapAction::TypeDefault {
+            t: t.dupe(),
+            stripped: false,
+        },
         TypeInner::DefT(_, def_t)
             if let DefTInner::ArrT(arr) = def_t.deref()
                 && arr.literal().is_literal() =>
         {
-            let t = match arr.literal() {
-                ArrLiteral::LiteralExpression => {
-                    non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
-                }
-                ArrLiteral::NonLiteral | ArrLiteral::Literal | ArrLiteral::Expression => t.dupe(),
+            let stripped =
+                !preserve_literal_flags && matches!(arr.literal(), ArrLiteral::LiteralExpression);
+            let t = if stripped {
+                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
+            } else {
+                t.dupe()
             };
-            LiteralMapAction::LiteralArray(t)
+            LiteralMapAction::LiteralArray { t, stripped }
         }
         TypeInner::DefT(_, def_t)
             if let DefTInner::ObjT(o) = def_t.deref()
                 && o.literal.is_literal() =>
         {
-            let t = match o.literal {
-                ObjLiteral::LiteralExpression => {
-                    non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
-                }
-                ObjLiteral::NonLiteral | ObjLiteral::Literal | ObjLiteral::Expression => t.dupe(),
+            let stripped =
+                !preserve_literal_flags && matches!(o.literal, ObjLiteral::LiteralExpression);
+            let t = if stripped {
+                non_literal_of_t(&mod_reason_of_t(&|r| r.replace_desc_new(None), t))
+            } else {
+                t.dupe()
             };
-            LiteralMapAction::TypeDefault(t)
+            LiteralMapAction::TypeDefault { t, stripped }
         }
         TypeInner::DefT(r, def_t)
             if let DefTInner::FunT(statics, ft) = def_t.deref()
                 && ft.literal =>
         {
-            LiteralMapAction::TypeDefault(Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::FunT(
-                    statics.dupe(),
-                    Rc::new(FunType {
-                        literal: false,
-                        ..ft.as_ref().clone()
-                    }),
-                )),
-            )))
+            let stripped = !preserve_literal_flags;
+            let t = if stripped {
+                Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::FunT(
+                        statics.dupe(),
+                        Rc::new(FunType {
+                            literal: false,
+                            ..ft.as_ref().clone()
+                        }),
+                    )),
+                ))
+            } else {
+                t.dupe()
+            };
+            LiteralMapAction::TypeDefault { t, stripped }
         }
         TypeInner::TypeAppT(deref!(TypeAppTData { type_, .. }))
             if is_builtin_promise(cx, type_) =>
         {
             // async expressions will wrap result in Promise<>, so we need to descend here
-            LiteralMapAction::TypeDefault(t.dupe())
+            LiteralMapAction::TypeDefault {
+                t: t.dupe(),
+                stripped: false,
+            }
         }
-        TypeInner::UnionT(_, rep) if is_literal_union(rep) => {
-            LiteralMapAction::TypeDefault(t.dupe())
-        }
+        TypeInner::UnionT(_, rep) if is_literal_union(rep) => LiteralMapAction::TypeDefault {
+            t: t.dupe(),
+            stripped: false,
+        },
         TypeInner::DefT(r, def_t) => match def_t.deref() {
             DefTInner::SingletonStrT {
                 from_annot: false,
                 value,
-            } => {
-                let action = singleton_action(cx, r.loc());
-                LiteralMapAction::Done(singleton_str_action(action, t.dupe(), r, value))
-            }
+            } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
+                singleton_str_action(a, t.dupe(), r, value)
+            }),
             DefTInner::SingletonNumT {
                 from_annot: false,
                 value,
-            } => {
-                let action = singleton_action(cx, r.loc());
-                LiteralMapAction::Done(singleton_num_action(action, t.dupe(), r, value))
-            }
+            } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
+                singleton_num_action(a, t.dupe(), r, value)
+            }),
             DefTInner::SingletonBoolT {
                 from_annot: false,
                 value,
-            } => {
-                let action = singleton_action(cx, r.loc());
-                LiteralMapAction::Done(singleton_bool_action(action, t.dupe(), r, *value))
-            }
+            } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
+                singleton_bool_action(a, t.dupe(), r, *value)
+            }),
             DefTInner::SingletonBigIntT {
                 from_annot: false,
                 value,
-            } => {
-                let action = singleton_action(cx, r.loc());
-                LiteralMapAction::Done(singleton_bigint_action(action, t.dupe(), r, value))
-            }
+            } => singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
+                singleton_bigint_action(a, t.dupe(), r, value)
+            }),
             DefTInner::UniqueSymbolT(data) if !data.from_annot => {
-                let action = singleton_action(cx, r.loc());
-                LiteralMapAction::Done(unique_symbol_action(action, t.dupe(), r, data))
+                singleton_map_action(singleton_action(cx, r.loc()), t, |a| {
+                    unique_symbol_action(a, t.dupe(), r, data)
+                })
             }
             _ => LiteralMapAction::Done(t.dupe()),
         },
@@ -507,10 +546,9 @@ fn literal_type_mapper_type_dispatch<'cx>(
             reason,
             from_annot: false,
             ..
-        } => {
-            let action = singleton_action(cx, reason.loc());
-            LiteralMapAction::Done(template_literal_action(action, t.dupe(), reason))
-        }
+        } => singleton_map_action(singleton_action(cx, reason.loc()), t, |a| {
+            template_literal_action(a, t.dupe(), reason)
+        }),
         _ => LiteralMapAction::Done(t.dupe()),
     }
 }
@@ -540,6 +578,10 @@ fn literal_func_type_guard<'cx, A, M: TypeMapper<'cx, A>>(
 // determine this.)
 struct LiteralTypeMapper<F: Fn(&Context<'_>, &ALoc) -> SingletonAction> {
     singleton_action: F,
+    keep_checked_tvars: bool,
+    preserve_literal_flags: bool,
+    widened: bool,
+    used_checked_tvar: bool,
 }
 
 impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, LiteralMapCx>
@@ -569,12 +611,17 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, Literal
         map_cx: &LiteralMapCx,
         id: properties::Id,
     ) -> properties::Id {
+        let outer_used = std::mem::replace(&mut self.used_checked_tvar, false);
         let props_map = cx.find_props(id.dupe());
         let props_map_prime = props_map.ident_map(|prop| {
             property::ident_map_t(|t| self.type_(cx, map_cx, t.dupe()), prop).into_owned()
         });
+        let used = self.used_checked_tvar;
+        self.used_checked_tvar = outer_used || used;
         if props_map.ptr_eq(&props_map_prime) {
             id
+        } else if self.keep_checked_tvars && used {
+            cx.intern_checked_property_map(id, props_map_prime)
         } else {
             cx.generate_property_map(props_map_prime)
         }
@@ -594,6 +641,10 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, Literal
     }
 
     fn tvar(&mut self, cx: &mut Context<'cx>, map_cx: &LiteralMapCx, _r: &Reason, id: u32) -> u32 {
+        if self.keep_checked_tvars && cx.is_checked_literal_tvar(id) {
+            self.used_checked_tvar = true;
+            return id;
+        }
         literal_type_mapper_tvar(
             &mut |cx, map_cx, t| self.type_(cx, map_cx, t),
             cx,
@@ -603,10 +654,45 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, Literal
     }
 
     fn type_(&mut self, cx: &mut Context<'cx>, map_cx: &LiteralMapCx, t: Type) -> Type {
-        match literal_type_mapper_type_dispatch(&self.singleton_action, cx, &t) {
+        if self.keep_checked_tvars
+            && let TypeInner::OpenT(tvar) = t.deref()
+            && cx.is_checked_literal_tvar(tvar.id())
+        {
+            self.used_checked_tvar = true;
+            return t;
+        }
+        match literal_type_mapper_type_dispatch(
+            &self.singleton_action,
+            self.preserve_literal_flags,
+            cx,
+            &t,
+        ) {
             LiteralMapAction::Done(t) => t,
-            LiteralMapAction::TypeDefault(t) => type_mapper::type_default(self, cx, map_cx, t),
-            LiteralMapAction::LiteralArray(t) => map_literal_array(self, cx, map_cx, t),
+            LiteralMapAction::Widened(t) => {
+                self.widened = true;
+                t
+            }
+            LiteralMapAction::KeepChecked(t) => {
+                self.used_checked_tvar = true;
+                if let Some(tvar) = cx.checked_literal_tvar(&t) {
+                    tvar
+                } else {
+                    let r = reason_of_t(&t).dupe();
+                    let tvar = crate::tvar_resolver::mk_fully_resolved_of_type(cx, r, t.dupe());
+                    if let TypeInner::OpenT(tv) = tvar.deref() {
+                        cx.record_checked_literal_tvar(t, tvar.dupe(), tv.id());
+                    }
+                    tvar
+                }
+            }
+            LiteralMapAction::TypeDefault { t, stripped } => {
+                self.widened |= stripped;
+                type_mapper::type_default(self, cx, map_cx, t)
+            }
+            LiteralMapAction::LiteralArray { t, stripped } => {
+                self.widened |= stripped;
+                map_literal_array(self, cx, map_cx, t)
+            }
         }
     }
 }
@@ -618,7 +704,13 @@ pub fn convert_literal_type<'cx>(
     singleton_action: impl Fn(&Context<'_>, &ALoc) -> SingletonAction,
     t: Type,
 ) -> Type {
-    let mut mapper = LiteralTypeMapper { singleton_action };
+    let mut mapper = LiteralTypeMapper {
+        singleton_action,
+        keep_checked_tvars: false,
+        preserve_literal_flags: false,
+        widened: false,
+        used_checked_tvar: false,
+    };
     mapper.type_(cx, &LiteralMapCx::new(), t)
 }
 
@@ -667,6 +759,9 @@ fn is_literal_type<'cx>(cx: &mut Context<'cx>, seen: &mut BTreeSet<i32>, t: &Typ
 
 struct ImplicitInstantiationLiteralMapper<F: Fn(&Context<'_>, &ALoc) -> SingletonAction> {
     singleton_action: F,
+    preserve_literal_flags: bool,
+    widened: bool,
+    used_checked_tvar: bool,
 }
 
 impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
@@ -681,7 +776,20 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
     }
 
     fn props(&mut self, cx: &mut Context<'cx>, map_cx: &(), id: properties::Id) -> properties::Id {
-        type_subst::props(self, cx, map_cx, id)
+        let outer_used = std::mem::replace(&mut self.used_checked_tvar, false);
+        let props_map = cx.find_props(id.dupe());
+        let props_map_prime = props_map.ident_map(|prop| {
+            property::ident_map_t(|t| self.type_(cx, map_cx, t.dupe()), prop).into_owned()
+        });
+        let used = self.used_checked_tvar;
+        self.used_checked_tvar = outer_used || used;
+        if props_map.ptr_eq(&props_map_prime) {
+            id
+        } else if used {
+            cx.intern_checked_property_map(id, props_map_prime)
+        } else {
+            cx.generate_property_map(props_map_prime)
+        }
     }
 
     fn exports(&mut self, cx: &mut Context<'cx>, map_cx: &(), id: exports::Id) -> exports::Id {
@@ -698,8 +806,24 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
     }
 
     fn type_(&mut self, cx: &mut Context<'cx>, map_cx: &(), t: Type) -> Type {
+        if let TypeInner::OpenT(tvar) = t.deref()
+            && cx.is_checked_literal_tvar(tvar.id())
+        {
+            self.used_checked_tvar = true;
+            return t;
+        }
         if is_literal_type(cx, &mut BTreeSet::new(), &t) {
-            return convert_literal_type(cx, &self.singleton_action, t);
+            let mut mapper = LiteralTypeMapper {
+                singleton_action: &self.singleton_action,
+                keep_checked_tvars: true,
+                preserve_literal_flags: self.preserve_literal_flags,
+                widened: false,
+                used_checked_tvar: false,
+            };
+            let result = mapper.type_(cx, &LiteralMapCx::new(), t);
+            self.widened |= mapper.widened;
+            self.used_checked_tvar |= mapper.used_checked_tvar;
+            return result;
         }
         match t.deref() {
             TypeInner::EvalT {
@@ -753,10 +877,17 @@ impl<'cx, F: Fn(&Context<'_>, &ALoc) -> SingletonAction> TypeMapper<'cx, ()>
 pub fn convert_implicit_instantiation_literal_type<'cx>(
     cx: &mut Context<'cx>,
     singleton_action: impl Fn(&Context<'_>, &ALoc) -> SingletonAction,
+    preserve_literal_flags: bool,
     t: Type,
-) -> Type {
-    let mut mapper = ImplicitInstantiationLiteralMapper { singleton_action };
-    mapper.type_(cx, &(), t)
+) -> (Type, bool) {
+    let mut mapper = ImplicitInstantiationLiteralMapper {
+        singleton_action,
+        preserve_literal_flags,
+        widened: false,
+        used_checked_tvar: false,
+    };
+    let t = mapper.type_(cx, &(), t);
+    (t, mapper.widened)
 }
 
 fn aloc_contains(outer: &ALoc, inner: &ALoc) -> bool {
@@ -920,10 +1051,15 @@ impl ConvertLiteralTypeToConstMapper {
         map_cx: &LiteralMapCx,
         t: Type,
     ) -> Type {
-        match literal_type_mapper_type_dispatch(&|_, _| SingletonAction::KeepAsConst, cx, &t) {
-            LiteralMapAction::Done(t) => t,
-            LiteralMapAction::TypeDefault(t) => type_mapper::type_default(self, cx, map_cx, t),
-            LiteralMapAction::LiteralArray(t) => map_literal_array(self, cx, map_cx, t),
+        match literal_type_mapper_type_dispatch(&|_, _| SingletonAction::KeepAsConst, false, cx, &t)
+        {
+            LiteralMapAction::Done(t)
+            | LiteralMapAction::Widened(t)
+            | LiteralMapAction::KeepChecked(t) => t,
+            LiteralMapAction::TypeDefault { t, .. } => {
+                type_mapper::type_default(self, cx, map_cx, t)
+            }
+            LiteralMapAction::LiteralArray { t, .. } => map_literal_array(self, cx, map_cx, t),
         }
     }
 }

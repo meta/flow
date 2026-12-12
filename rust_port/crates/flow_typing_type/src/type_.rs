@@ -12398,30 +12398,47 @@ enum FlowStatus {
     Failed,
 }
 
-/// Flattened 24-byte rollback log entry (packing `restrictive_placeholders` and
-/// `prev` into the tail padding next to the two `Rc` pointers).
+// Packs `restrictive_placeholders` and `literal_checks_id` into one 8-byte word so
+// `(FlowCacheScope, Type, UseT<CX>)` stays 24 bytes (same size as `(bool, Type, UseT<CX>)`).
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
+struct FlowCacheScope {
+    restrictive_placeholders: bool,
+    literal_checks_id: u32,
+}
+
+/// Flattened 24-byte rollback log entry (packing `literal_checks_id`,
+/// `restrictive_placeholders`, and `prev` into one 8-byte word next to the two `Rc` pointers).
 #[derive(Debug, Clone)]
 struct FlowLogEntry<CX: ContextFamily> {
     l: Type,
     u: UseT<CX>,
+    literal_checks_id: u32,
     restrictive_placeholders: bool,
     prev: Option<FlowStatus>,
 }
 
 impl<CX: ContextFamily> FlowLogEntry<CX> {
     #[inline]
-    fn new(key: (bool, Type, UseT<CX>), prev: Option<FlowStatus>) -> Self {
+    fn new(key: (FlowCacheScope, Type, UseT<CX>), prev: Option<FlowStatus>) -> Self {
         Self {
             l: key.1,
             u: key.2,
-            restrictive_placeholders: key.0,
+            literal_checks_id: key.0.literal_checks_id,
+            restrictive_placeholders: key.0.restrictive_placeholders,
             prev,
         }
     }
 
     #[inline]
-    fn into_key(self) -> (bool, Type, UseT<CX>) {
-        (self.restrictive_placeholders, self.l, self.u)
+    fn into_key(self) -> (FlowCacheScope, Type, UseT<CX>) {
+        (
+            FlowCacheScope {
+                restrictive_placeholders: self.restrictive_placeholders,
+                literal_checks_id: self.literal_checks_id,
+            },
+            self.l,
+            self.u,
+        )
     }
 }
 
@@ -12438,7 +12455,7 @@ pub enum FlowCacheInsert {
 
 #[derive(Clone)]
 pub struct FlowSet<CX: ContextFamily = ()> {
-    // Single canonical map from `(restrictive_placeholders, l, u)` to `FlowStatus`
+    // Single canonical map from `(FlowCacheScope, l, u)` to `FlowStatus`
     // (`Clean` or `Failed`). A 1-byte value keeps `BTreeMap` leaf nodes in the same
     // 5-cache-line (`320B`) bin as `BTreeSet` and handles both verified hits and
     // known-failed deduplication in a single O(log N) lookup.
@@ -12447,7 +12464,7 @@ pub struct FlowSet<CX: ContextFamily = ()> {
     // reuse `logs[top_idx]` (including `logs[0]` while `active_base_scopes > 0`)
     // via a `(level_idx, log_start, clear_gen)` mark, giving O(failing-flow-size)
     // rollback without per-flow `Vec` allocations or `O(|set|)` scans.
-    set: BTreeMap<(bool, Type, UseT<CX>), FlowStatus>,
+    set: BTreeMap<(FlowCacheScope, Type, UseT<CX>), FlowStatus>,
     // Per-level rollback logs (`24B` per entry). `prev == None` means the key
     // was newly inserted (remove on rollback); `prev == Some(old)` means an
     // existing `Failed` key was temporarily upgraded to `Clean` under
@@ -12478,19 +12495,27 @@ impl<CX: ContextFamily> Default for FlowSet<CX> {
 }
 
 impl<CX: ContextFamily> FlowSet<CX> {
-    /// Insert `(restrictive_placeholders, l, u)` if absent, or re-check a
-    /// `Failed` entry under speculation. When `open_scope` is true on a new
-    /// insertion, returns `Inserted(level_idx, log_start, clear_gen)` so the
-    /// caller can roll back everything added since `log_start` on failure.
+    /// Insert `(FlowCacheScope, l, u)` if absent, or re-check a `Failed` entry
+    /// under speculation. When `open_scope` is true on a new insertion, returns
+    /// `Inserted(level_idx, log_start, clear_gen)` so the caller can roll back
+    /// everything added since `log_start` on failure.
     pub fn add_with_scope(
         &mut self,
         restrictive_placeholders: bool,
+        literal_checks_id: u32,
         speculating: bool,
         open_scope: bool,
         l: Type,
         u: UseT<CX>,
     ) -> FlowCacheInsert {
-        let key = (restrictive_placeholders, l, u);
+        let key = (
+            FlowCacheScope {
+                restrictive_placeholders,
+                literal_checks_id,
+            },
+            l,
+            u,
+        );
         let top_idx = self.logs.len() - 1;
         match self.set.entry(key) {
             std::collections::btree_map::Entry::Occupied(mut e) => match *e.get() {
@@ -14725,6 +14750,11 @@ mod tests {
         assert_eq!(size_of::<super::LookupKind>(), 16);
         assert_eq!(size_of::<super::ElemAction>(), 24);
         assert_eq!(size_of::<super::SpeculationHintState>(), 16);
+        assert_eq!(
+            size_of::<(super::FlowCacheScope, super::Type, super::UseT<()>)>(),
+            24
+        );
+        assert_eq!(size_of::<super::FlowLogEntry<()>>(), 24);
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
         assert_eq!(size_of::<super::nominal::Id>(), 16);

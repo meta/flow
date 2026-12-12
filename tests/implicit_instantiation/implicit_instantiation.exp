@@ -256,6 +256,24 @@ References:
                                    ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:87:1
+
+Cannot cast `genericOverloaded(...)` to `string` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   poly_value_rounds.js:87:1
+   87| genericOverloaded(id, 1) as string; // ERROR
+       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   poly_value_rounds.js:87:23
+   87| genericOverloaded(id, 1) as string; // ERROR
+                             ^ [1]
+   poly_value_rounds.js:87:29
+   87| genericOverloaded(id, 1) as string; // ERROR
+                                   ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------- poly_value_rounds.js:93:7
 
 Cannot call `apply` with `needsN` bound to `fn` because in type argument `T`: property `n` is missing in
@@ -857,4 +875,4 @@ References:
 
 
 
-Found 51 errors
+Found 52 errors

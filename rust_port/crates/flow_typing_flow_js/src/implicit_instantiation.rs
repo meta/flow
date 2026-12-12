@@ -157,24 +157,45 @@ fn union_flatten(t: Type) -> Vec<Type> {
 // the rather impractical `42` (resp. `(42)=>void`).
 pub(crate) fn generalize_singletons<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     call_loc: &flow_aloc::ALoc,
     has_syntactic_hint: bool,
     t: Type,
-) -> Type {
+) -> (Type, bool) {
     let needs_precise = has_syntactic_hint
         || cx.get_enclosing_context_for_call(call_loc) == Some(EnclosingContext::IndexContext);
     if needs_precise {
-        t
-    } else {
-        let singleton_action = |cx: &Context<'_>, loc: &flow_aloc::ALoc| {
-            let checked = cx.is_primitive_literal_checked(loc);
-            if checked {
+        if !env.has_primitive_literal_checks() {
+            return (t, false);
+        }
+        let singleton_action = |_cx: &Context<'_>, loc: &flow_aloc::ALoc| {
+            if env.is_primitive_literal_checked(loc) {
+                natural_inference::SingletonAction::KeepAsChecked
+            } else {
                 natural_inference::SingletonAction::KeepAsIs
+            }
+        };
+        let (t, _) = natural_inference::convert_implicit_instantiation_literal_type(
+            cx,
+            singleton_action,
+            true,
+            t,
+        );
+        (t, false)
+    } else {
+        let singleton_action = |_cx: &Context<'_>, loc: &flow_aloc::ALoc| {
+            if env.is_primitive_literal_checked(loc) {
+                natural_inference::SingletonAction::KeepAsChecked
             } else {
                 natural_inference::SingletonAction::DoNotKeep
             }
         };
-        natural_inference::convert_implicit_instantiation_literal_type(cx, singleton_action, t)
+        natural_inference::convert_implicit_instantiation_literal_type(
+            cx,
+            singleton_action,
+            false,
+            t,
+        )
     }
 }
 
@@ -184,6 +205,7 @@ pub struct GeneralizedTarg {
     pub inferred: Type,
     pub generalized: Type,
     pub targ_loc: Option<ALoc>,
+    pub widened: bool,
 }
 
 impl GeneralizedTarg {
@@ -1092,6 +1114,21 @@ fn marks_of_check<'cx>(
     Some(marked_tparams)
 }
 
+fn with_scoped_constraint_cache<'cx, T>(
+    cx: &mut Context<'cx>,
+    owns_scope: bool,
+    f: impl FnOnce(&mut Context<'cx>) -> Result<T, FlowJsException>,
+) -> Result<T, FlowJsException> {
+    if !owns_scope {
+        return f(cx);
+    }
+    let level = cx.constraint_cache().level_count();
+    cx.constraint_cache_mut().push_level();
+    let result = f(cx);
+    cx.constraint_cache_mut().truncate_to(level);
+    result
+}
+
 /// The element type of an empty array literal decomposed from its hint `t`, or `None` if the hint
 /// says nothing about it.
 pub fn empty_array_element<'cx>(
@@ -1100,8 +1137,11 @@ pub fn empty_array_element<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
+    let owns_scope = env.primitive_literal_checks_id() == 0;
     let env = &env.solving_implicit_instantiation();
-    walk::solve_empty_array_element(cx, env, None, reason, t)
+    with_scoped_constraint_cache(cx, owns_scope, |cx| {
+        walk::solve_empty_array_element(cx, env, None, reason, t)
+    })
 }
 
 /// The bounds the walk records for a marker: the types it must be a supertype of, a subtype of,
@@ -1136,8 +1176,11 @@ pub fn bounds_of_subtyping<'cx>(
     n: usize,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
+    let owns_scope = env.primitive_literal_checks_id() == 0;
     let env = &env.solving_implicit_instantiation();
-    walk::bounds_of_subtyping(cx, env, trace, reason, n, false, mk)
+    with_scoped_constraint_cache(cx, owns_scope, |cx| {
+        walk::bounds_of_subtyping(cx, env, trace, reason, n, false, mk)
+    })
 }
 
 /// As `bounds_of_subtyping`, for the speculative flows of a hint: each member of a type without
@@ -1149,8 +1192,11 @@ pub fn bounds_of_speculative_subtyping<'cx>(
     n: usize,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
+    let owns_scope = env.primitive_literal_checks_id() == 0;
     let env = &env.solving_implicit_instantiation();
-    walk::bounds_of_subtyping(cx, env, None, reason, n, true, mk)
+    with_scoped_constraint_cache(cx, owns_scope, |cx| {
+        walk::bounds_of_subtyping(cx, env, None, reason, n, true, mk)
+    })
 }
 
 /// The `TNext` of the iterable `t`, or of the async iterable when `async_`: what walking `t`
@@ -1162,13 +1208,16 @@ pub fn iterable_next<'cx>(
     async_: bool,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
+    let owns_scope = env.primitive_literal_checks_id() == 0;
     let env = &env.solving_implicit_instantiation();
     let name = if async_ { "AsyncIterable" } else { "Iterable" };
-    walk::solve_marker(cx, env, None, reason, |cx, next| {
-        let mixed = mixed_t::why(reason.dupe());
-        let targs = vec![mixed.dupe(), mixed, next];
-        let iterable = FlowJs::get_builtin_typeapp_with_env(cx, env, reason, None, name, targs);
-        (t.dupe(), iterable)
+    with_scoped_constraint_cache(cx, owns_scope, |cx| {
+        walk::solve_marker(cx, env, None, reason, |cx, next| {
+            let mixed = mixed_t::why(reason.dupe());
+            let targs = vec![mixed.dupe(), mixed, next];
+            let iterable = FlowJs::get_builtin_typeapp_with_env(cx, env, reason, None, name, targs);
+            (t.dupe(), iterable)
+        })
     })
 }
 
@@ -1330,7 +1379,7 @@ pub mod instantiation_solver {
             })
             .filter(walk::is_value_literal)
             .map(|t| type_util::reason_of_t(&t).loc().dupe())
-            .filter(|loc| !cx.is_primitive_literal_checked(loc))
+            .filter(|loc| !env.is_primitive_literal_checked(loc))
             .collect();
         let succeeds = speculative_subtyping_succeeds(
             cx,
@@ -1341,7 +1390,7 @@ pub mod instantiation_solver {
             &extends_subst,
         )?;
         for loc in &unchecked {
-            cx.unrecord_primitive_literal_check(loc);
+            env.unrecord_primitive_literal_check(loc);
         }
         if !succeeds {
             return Ok(None);
@@ -1808,6 +1857,7 @@ pub mod kit {
                         inferred: gt.inferred.dupe(),
                         generalized: generalized_prime,
                         targ_loc: gt.targ_loc.dupe(),
+                        widened: gt.widened,
                     },
                 )
             })
@@ -1844,8 +1894,7 @@ pub mod kit {
         // receive overly narrow singletons. Skipped when no widening happened or a
         // callback argument is itself generic (its tparams would straddle both
         // precisions).
-        let needs_routing =
-            !skip_routing && subst_map.values().any(|gt| gt.inferred != gt.generalized);
+        let needs_routing = !skip_routing && subst_map.values().any(|gt| gt.widened);
         let (poly_t, subst_map) = if needs_routing {
             // Fresh names must avoid every free name in the polytype (and every
             // substitution key); alpha_rename then guarantees they alias nothing.
@@ -1950,18 +1999,21 @@ pub mod kit {
                 .unwrap_or(false)
         };
 
-        let env = &env.solving_implicit_instantiation();
+        let owns_scope = env.primitive_literal_checks_id() == 0;
+        let solve_env = &env.solving_implicit_instantiation();
         let (_, _, ref t, _) = check.poly_t;
-        let (soln, inferred_targs) = solve_targs(
-            cx,
-            env,
-            Some(trace),
-            use_op.dupe(),
-            allow_underconstrained,
-            has_syntactic_hint,
-            rh,
-            check,
-        )?;
+        let (soln, inferred_targs) = with_scoped_constraint_cache(cx, owns_scope, |cx| {
+            solve_targs(
+                cx,
+                solve_env,
+                Some(trace),
+                use_op.dupe(),
+                allow_underconstrained,
+                has_syntactic_hint,
+                rh,
+                check,
+            )
+        })?;
         if has_syntactic_hint
             && !hint_available
             && !matches!(check.operation.2, Operation::SubtypeLowerPoly(_))
@@ -1972,9 +2024,14 @@ pub mod kit {
             cx.set_synthesis_produced_uncacheable_result();
         }
         let has_generic_arg = has_generic_arg(cx, check);
+        let inst_env = if owns_scope {
+            solve_env.without_primitive_literal_checks()
+        } else {
+            solve_env.dupe()
+        };
         let result_t = instantiate_poly_with_subst_map(
             cx,
-            env,
+            &inst_env,
             trace,
             t,
             &soln,
@@ -2016,20 +2073,24 @@ pub mod kit {
             is_const: false,
             recursive: false,
         });
-        let env = &env.solving_implicit_instantiation();
-        let extends_t = extends_t(cx, env, &generic_t);
-        let solution = solve_conditional_type_targs(
-            cx,
-            env,
-            DepthTrace::dummy_trace(),
-            use_op,
-            reason,
-            &[tparam],
-            t,
-            &extends_t,
-            &generic_t,
-            false,
-        )?;
+        let env = &env
+            .solving_implicit_instantiation()
+            .with_fresh_primitive_literal_checks();
+        let solution = with_scoped_constraint_cache(cx, true, |cx| {
+            let extends_t = extends_t(cx, env, &generic_t);
+            solve_conditional_type_targs(
+                cx,
+                env,
+                DepthTrace::dummy_trace(),
+                use_op,
+                reason,
+                &[tparam],
+                t,
+                &extends_t,
+                &generic_t,
+                false,
+            )
+        })?;
         Ok(solution.map(|subst_map| {
             type_subst::subst(
                 cx,
@@ -2152,6 +2213,7 @@ pub mod kit {
                 inferred: inferred.dupe(),
                 generalized: inferred,
                 targ_loc: None,
+                widened: false,
             };
             subst_map.insert(tparam.name.dupe(), gt);
         }
@@ -2190,20 +2252,23 @@ pub mod kit {
                 || flow_js_utils::tvar_visitors::has_reached_placeholders(cx, extends_t);
             cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), reached)
         };
+        let owns_scope = env.primitive_literal_checks_id() == 0;
         let nested_env = env.solving_implicit_instantiation();
         let t = {
-            let result = solve_conditional_type_targs(
-                cx,
-                &nested_env,
-                trace,
-                &use_op,
-                reason,
-                tparams,
-                check_t,
-                extends_t,
-                true_t,
-                true,
-            )?;
+            let result = with_scoped_constraint_cache(cx, owns_scope, |cx| {
+                solve_conditional_type_targs(
+                    cx,
+                    &nested_env,
+                    trace,
+                    &use_op,
+                    reason,
+                    tparams,
+                    check_t,
+                    extends_t,
+                    true_t,
+                    true,
+                )
+            })?;
             match result {
                 // If the subtyping can succeed even when the GenericTs are still abstract, then it must
                 // succeed under every possible instantiation, so we can take the true branch.

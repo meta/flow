@@ -33,10 +33,12 @@
 //! parameter without evidence from being underconstrained, is found by flowing its arguments
 //! (`check_instantiation`).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
+use flow_aloc::ALocSet;
 use flow_common::reason::Name;
 use flow_common::subst_name::SubstNameInner;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -694,6 +696,13 @@ struct Walker<'e> {
     /// The bounds of the markers' type parameters, with the markers in place of the type
     /// parameters, for the ones that bound anything.
     bounds: BTreeMap<SubstName, Type>,
+    /// Signature body and substituted tparam bounds for lazily computing `key_markers`.
+    key_marker_sources: Vec<Type>,
+    /// Markers that appear as computed keys in the signature or bounds (e.g. `Map[K]`),
+    /// populated lazily on first literal-bearing query.
+    key_markers: Option<BTreeSet<SubstName>>,
+    /// Memoized bound literal checks for `solution_so_far`, keyed by `(addr(l), addr(bound))`.
+    solution_bound_checks: HashMap<(usize, usize), (Type, Type, ALocSet)>,
     /// Set while the return type is walked against the hint.
     in_hint: bool,
     /// Set while the solution of a type parameter is walked against its bound.
@@ -989,6 +998,9 @@ impl<'e> Walker<'e> {
             nesting: Vec::new(),
             defaults: BTreeMap::new(),
             bounds: BTreeMap::new(),
+            key_marker_sources: Vec::new(),
+            key_markers: None,
+            solution_bound_checks: HashMap::new(),
             tparams: BTreeMap::new(),
             spread_tuple_pairs: Vec::new(),
             reached: BTreeSet::new(),
@@ -6117,10 +6129,10 @@ impl<'e> Walker<'e> {
         let map: FlowOrdMap<SubstName, Type> = names
             .into_iter()
             .map(|name| {
-                let t = self.current_solution(cx, &name, &reason);
-                (name, t)
+                let t = self.current_solution(cx, &name, &reason)?;
+                Ok((name, t))
             })
-            .collect();
+            .collect::<Result<_, FlowJsException>>()?;
         let (l, u) = (subst(cx, &map, l), subst(cx, &map, u));
         let env = self.env;
         let ok = sandbox(cx, env, self.preserve, |cx| {
@@ -7244,7 +7256,7 @@ impl<'e> Walker<'e> {
                 }
                 // The props to remove may depend on other markers (`Omit<T, keyof U>`): those
                 // with evidence take their solution so far, as in the flow-based solve.
-                let t_rest = &self.with_evidence(cx, t_rest, reason);
+                let t_rest = &self.with_evidence(cx, t_rest, reason)?;
                 let env = self.env;
                 let Some(reversed) = sandbox(cx, env, self.preserve, |cx| {
                     reverse_rest(cx, env, reason, t_rest, l)
@@ -7262,7 +7274,7 @@ impl<'e> Walker<'e> {
             // a reversal.
             Destructor::SpreadType(deref!(DestructorSpreadTypeData(target, ..)))
                 if !self.mentions(cx, l)
-                    && let Some((bounded, d)) = self.reversal_target(cx, type_, d)
+                    && let Some((bounded, d)) = self.reversal_target(cx, type_, d)?
                     && let Destructor::SpreadType(
                         deref!(DestructorSpreadTypeData(_, todo_rev, head_slice, _)),
                     ) = &d =>
@@ -7362,7 +7374,7 @@ impl<'e> Walker<'e> {
                 let reason = type_util::reason_of_t(type_).dupe();
                 let mut fixed = FlowOrdMap::new();
                 for name in names {
-                    let solution = match self.solution_so_far(cx, &name, &reason) {
+                    let solution = match self.solution_so_far(cx, &name, &reason)? {
                         Some(solution) if !is_placeholder(&solution) => solution,
                         Some(_) => return self.give_up(cx, "destructor", l, u),
                         None if !self.second_pass => {
@@ -7772,7 +7784,7 @@ impl<'e> Walker<'e> {
         cx: &mut Context<'cx>,
         type_: &Type,
         d: &Destructor,
-    ) -> Option<(ReversalTarget, Destructor)> {
+    ) -> Result<Option<(ReversalTarget, Destructor)>, FlowJsException> {
         let Destructor::SpreadType(
             deref!(DestructorSpreadTypeData(
                 target,
@@ -7782,9 +7794,9 @@ impl<'e> Walker<'e> {
             )),
         ) = d
         else {
-            return self
+            return Ok(self
                 .marker_through_identity(cx, type_)
-                .map(|name| (ReversalTarget::Marker(name), d.clone()));
+                .map(|name| (ReversalTarget::Marker(name), d.clone())));
         };
         // The other operands may have markers inside, but not be one, unless it has evidence: then
         // it stands for its solution so far. The reversal takes their props away by name.
@@ -7804,12 +7816,12 @@ impl<'e> Walker<'e> {
                     match self.marker_through_identity(cx, t) {
                         Some(name) if !self.has_evidence(&name) => {
                             if found.is_some() {
-                                return None;
+                                return Ok(None);
                             }
                             found = Some((name, loc.dupe()));
                         }
                         Some(_) => {
-                            let t = self.with_evidence(cx, t, &reason);
+                            let t = self.with_evidence(cx, t, &reason)?;
                             others.push(object::spread::Operand::Type(t, loc.dupe()));
                         }
                         None if self.is_spread_with_markers(cx, t) => nested.push(operand.clone()),
@@ -7827,13 +7839,13 @@ impl<'e> Walker<'e> {
             (None, [object::spread::Operand::Type(t, loc)]) => {
                 (ReversalTarget::Spread(t.dupe()), loc.dupe())
             }
-            (None, _) => return None,
+            (None, _) => return Ok(None),
         };
         let mut list = flow_data_structure_wrapper::list::FlowOcamlList::new();
         for operand in others.into_iter().rev() {
             list.push_front(operand);
         }
-        Some((
+        Ok(Some((
             name,
             Destructor::SpreadType(Box::new(DestructorSpreadTypeData(
                 target.clone(),
@@ -7841,7 +7853,7 @@ impl<'e> Walker<'e> {
                 head_slice.clone(),
                 target_loc,
             ))),
-        ))
+        )))
     }
 
     /// The reversal of a destructor bounds its target: a marker, with the priority of a reversal,
@@ -8043,7 +8055,7 @@ impl<'e> Walker<'e> {
         let env = self.env;
         let reversed = match d {
             Destructor::RestType(_, t_rest) => {
-                let t_rest = self.with_evidence(cx, t_rest, reason);
+                let t_rest = self.with_evidence(cx, t_rest, reason)?;
                 sandbox(cx, env, self.preserve, |cx| {
                     reverse_rest(cx, env, reason, &t_rest, t)
                 })?
@@ -8160,7 +8172,7 @@ impl<'e> Walker<'e> {
                     self.deferred.push((l.dupe(), u.dupe()));
                     return Ok(());
                 }
-                if let Some((target, d)) = self.reversal_target(cx, type_, d) {
+                if let Some((target, d)) = self.reversal_target(cx, type_, d)? {
                     // A pending spread whose marker still has no evidence at the end gives nothing
                     // more.
                     if self.spreads_pass {
@@ -8221,7 +8233,7 @@ impl<'e> Walker<'e> {
                 // A pending spread whose marker has evidence at the end: the spread with the
                 // solutions so far, against `u`.
                 if self.spreads_pass && matches!(d.deref(), Destructor::SpreadType(_)) {
-                    let spread = self.with_evidence(cx, l, reason);
+                    let spread = self.with_evidence(cx, l, reason)?;
                     if let TypeInner::EvalT {
                         type_, defer_use_t, ..
                     } = spread.deref()
@@ -8386,10 +8398,10 @@ impl<'e> Walker<'e> {
         for name in names {
             // A default stands in for a marker without evidence only on the second pass, once the
             // later arguments have given theirs.
-            let solution = match self.solution_so_far(cx, &name, &reason) {
+            let solution = match self.solution_so_far(cx, &name, &reason)? {
                 Some(solution) => solution,
                 None if !self.second_pass => return Ok(None),
-                None => self.current_solution(cx, &name, &reason),
+                None => self.current_solution(cx, &name, &reason)?,
             };
             if is_placeholder(&solution) {
                 return Ok(None);
@@ -8722,60 +8734,133 @@ impl<'e> Walker<'e> {
     }
 
     /// `t` with the markers that have evidence replaced by their solution so far.
-    fn with_evidence<'cx>(&mut self, cx: &mut Context<'cx>, t: &Type, reason: &Reason) -> Type {
-        let map: FlowOrdMap<SubstName, Type> = self
+    fn with_evidence<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        t: &Type,
+        reason: &Reason,
+    ) -> Result<Type, FlowJsException> {
+        let names: Vec<SubstName> = self
             .markers_in(cx, t)
             .into_iter()
             .filter(|name| {
                 let bounds = &self.vars[name];
                 !(bounds.lower.is_empty() && bounds.exact.is_empty())
             })
-            .map(|name| {
-                let solution = self.current_solution(cx, &name, reason);
-                (name, solution)
-            })
             .collect();
-        if map.is_empty() {
-            return t.dupe();
+        if names.is_empty() {
+            return Ok(t.dupe());
         }
-        subst(cx, &map, t)
+        let mut map = FlowOrdMap::new();
+        for name in names {
+            let solution = self.current_solution(cx, &name, reason)?;
+            map.insert(name, solution);
+        }
+        Ok(subst(cx, &map, t))
     }
 
     /// What a marker stands for so far, for instantiating a generic value against it: the union
     /// of its lower bounds, otherwise its first upper bound (of the highest priority, but `Soft`),
     /// otherwise its default or a placeholder.
     fn current_solution<'cx>(
-        &self,
+        &mut self,
         cx: &mut Context<'cx>,
         name: &SubstName,
         reason: &Reason,
-    ) -> Type {
-        match self.solution_so_far(cx, name, reason) {
+    ) -> Result<Type, FlowJsException> {
+        Ok(match self.solution_so_far(cx, name, reason)? {
             Some(t) => t,
             None => match self.defaults.get(name) {
                 Some(default) => default.dupe(),
                 None => placeholder_t::why(reason.dupe(), mixed_t::why(reason.dupe())),
             },
+        })
+    }
+
+    fn ensure_key_markers<'cx>(&mut self, cx: &mut Context<'cx>) -> &BTreeSet<SubstName> {
+        if self.key_markers.is_none() {
+            let mut keys = BTreeSet::new();
+            for t in &self.key_marker_sources {
+                key_markers(cx, t, &mut keys);
+            }
+            self.key_markers = Some(keys);
         }
+        self.key_markers
+            .as_ref()
+            .expect("key_markers initialized above")
     }
 
     /// What the evidence of a marker says it stands for so far, if anything.
     fn solution_so_far<'cx>(
-        &self,
+        &mut self,
         cx: &mut Context<'cx>,
         name: &SubstName,
         reason: &Reason,
-    ) -> Option<Type> {
+    ) -> Result<Option<Type>, FlowJsException> {
         let bounds = &self.vars[name];
         let lower = best(&bounds.lower);
         let upper = best(&bounds.upper);
         if let Some(t) = bounds.exact.first() {
-            Some(t.dupe())
+            Ok(Some(t.dupe()))
         } else if !lower.is_empty() {
             let t = type_util::union_of_ts(reason.dupe(), lower, None);
-            Some(generalize_singletons(cx, &self.call_loc, false, t))
+            if !has_inferred_literal(cx, &t) {
+                return Ok(Some(
+                    generalize_singletons(cx, self.env, &self.call_loc, false, t).0,
+                ));
+            }
+            if self.ensure_key_markers(cx).contains(name) {
+                let (t, _) = natural_inference::convert_implicit_instantiation_literal_type(
+                    cx,
+                    |_, _| natural_inference::SingletonAction::KeepAsChecked,
+                    true,
+                    t,
+                );
+                return Ok(Some(t));
+            }
+            if let Some(bound) = self.bounds.get(name).map(Dupe::dupe)
+                && !self.mentions(cx, &bound)
+                && keeps_literals(cx, &bound)
+            {
+                let members = match self.concretize(cx, &t)? {
+                    members if members.len() > 1 => members,
+                    _ => vec![t.dupe()],
+                };
+                let mut local_checks = ALocSet::new();
+                for l in members {
+                    let key = (addr(&l), addr(&bound));
+                    if let Some((_, _, cached)) = self.solution_bound_checks.get(&key) {
+                        local_checks.extend(cached.iter().duped());
+                    } else {
+                        let local_env = self.env.with_fresh_primitive_literal_checks();
+                        let errors = cx.errors();
+                        let deferred = local_env.deferred_error_count();
+                        let level = cx.constraint_cache().level_count();
+                        cx.constraint_cache_mut().push_level();
+                        let flowed = FlowJs::flow_t_with_env(cx, &local_env, &l, &bound);
+                        cx.constraint_cache_mut().truncate_to(level);
+                        cx.reset_errors(errors);
+                        local_env.truncate_deferred_errors(deferred);
+                        instantiation_solver::sandboxed(flowed)?;
+                        let checked = local_env.take_primitive_literal_checks();
+                        local_checks.extend(checked.iter().duped());
+                        self.solution_bound_checks
+                            .insert(key, (l, bound.dupe(), checked));
+                    }
+                }
+                if !local_checks.is_empty() {
+                    let local_env = self.env.fork_primitive_literal_checks();
+                    local_env.record_primitive_literal_checks(&local_checks);
+                    return Ok(Some(
+                        generalize_singletons(cx, &local_env, &self.call_loc, false, t).0,
+                    ));
+                }
+            }
+            Ok(Some(
+                generalize_singletons(cx, self.env, &self.call_loc, false, t).0,
+            ))
         } else {
-            upper.into_iter().next()
+            Ok(upper.into_iter().next())
         }
     }
 
@@ -8792,7 +8877,7 @@ impl<'e> Walker<'e> {
         let names: Vec<SubstName> = self.vars.keys().duped().collect();
         let mut fixed = FlowOrdMap::new();
         for name in names {
-            let t = self.current_solution(cx, &name, &reason);
+            let t = self.current_solution(cx, &name, &reason)?;
             fixed.insert(name, t);
         }
         let u_fixed = subst(cx, &fixed, u);
@@ -8842,7 +8927,7 @@ impl<'e> Walker<'e> {
             } else if !bounds.lower.is_empty() {
                 let lower = types(&bounds.lower).duped().collect();
                 let t = type_util::union_of_ts(tparam.reason.dupe(), lower, None);
-                generalize_singletons(cx, &self.call_loc, false, t)
+                generalize_singletons(cx, inner.env, &self.call_loc, false, t).0
             } else if let Some(u) = types(&bounds.upper).next() {
                 u.dupe()
             } else {
@@ -9835,6 +9920,13 @@ fn solve_targs_in_snapshot<'cx>(
             walker.bounds.insert(name.dupe(), bound);
         }
     }
+    walker.key_marker_sources.push(body.dupe());
+    for tparam in tparams.iter() {
+        if !is_mixed_or_any(&tparam.bound) {
+            let bound = subst(cx, &subst_map, &tparam.bound);
+            walker.key_marker_sources.push(bound);
+        }
+    }
     let mut return_t = None;
 
     macro_rules! give_up {
@@ -10146,14 +10238,14 @@ fn solve_targs_in_snapshot<'cx>(
                         None if !lower.is_empty() => {
                             type_util::union_of_ts(tparam.reason.dupe(), lower, None)
                         }
-                        None => walker.current_solution(cx, name, &tparam.reason),
+                        None => walker.current_solution(cx, name, &tparam.reason)?,
                     }
                 }
                 None => subst_map[&tparam.name].dupe(),
             };
-            (tparam.name.dupe(), t)
+            Ok((tparam.name.dupe(), t))
         })
-        .collect();
+        .collect::<Result<_, FlowJsException>>()?;
     let mut pairs: Vec<(Type, Type)> = Vec::new();
     for (tparam, marker) in tparams.iter().zip(markers.iter()) {
         let Some(name) = marker else { continue };
@@ -10228,17 +10320,11 @@ fn solve_targs_in_snapshot<'cx>(
             }
         }
     }
-    let mut keys = BTreeSet::new();
     if !literal_lowers.is_empty() {
-        key_markers(cx, &body, &mut keys);
-        for tparam in tparams.iter() {
-            let bound = subst(cx, &subst_map, &tparam.bound);
-            key_markers(cx, &bound, &mut keys);
-        }
-    }
-    for name in keys.iter() {
-        for l in literal_lowers.get(name).into_iter().flatten() {
-            flow_js_utils::update_lit_type_from_annot(cx, env, l);
+        for name in walker.ensure_key_markers(cx).iter() {
+            for l in literal_lowers.get(name).into_iter().flatten() {
+                flow_js_utils::update_lit_type_from_annot(cx, env, l);
+            }
         }
     }
     for (l, u) in pairs {
@@ -10327,10 +10413,14 @@ fn solve_targs_in_snapshot<'cx>(
         let solution: Vec<Type> = (tparams.iter())
             .map(|tparam| solution[&tparam.name].generalized.dupe())
             .collect();
-        let failed = run_keeping_clean_flows(cx, env, preserve, |cx| {
-            check_instantiation(cx, env, check, &solution)?;
-            Ok(cx.error_version() != errors.version())
-        });
+        let check_env = env.with_fresh_primitive_literal_checks();
+        let deferred = check_env.deferred_error_count();
+        let level = cx.constraint_cache().level_count();
+        cx.constraint_cache_mut().push_level();
+        let failed = check_instantiation(cx, &check_env, check, &solution)
+            .map(|_| cx.error_version() != errors.version());
+        cx.constraint_cache_mut().truncate_to(level);
+        check_env.truncate_deferred_errors(deferred);
         cx.reset_errors(errors);
         if instantiation_solver::sandboxed(failed)?.unwrap_or(true) {
             cx.reset_errors(init_errors.dupe());
@@ -10627,25 +10717,42 @@ fn pin<'cx>(
         } else {
             inferred
         };
-        let generalized = match op {
+        let (inferred, generalized, widened) = match op {
             Operation::Call(_) | Operation::Constructor(_, _) | Operation::Method { .. }
                 if tparam.is_const =>
             {
                 // Adjust 'const' type parameters. Keeping container reasons for
                 // compatibility with existing code.
-                natural_inference::convert_literal_type_to_const(
+                let generalized = natural_inference::convert_literal_type_to_const(
                     call_loc.dupe(),
                     cx,
                     inferred.dupe(),
-                )
+                );
+                let widened = inferred != generalized;
+                (inferred, generalized, widened)
             }
             _ if matches!(tparam.bound.deref(), TypeInner::DefT(_, d)
                 if matches!(d.deref(), DefTInner::NumGeneralT(_))) =>
             {
-                inferred.dupe()
+                let (generalized, _) = generalize_singletons(cx, env, &call_loc, true, inferred);
+                (generalized.dupe(), generalized, false)
             }
             // Prevent leaking of precise singleton types
-            _ => generalize_singletons(cx, &call_loc, pinning.has_syntactic_hint, inferred.dupe()),
+            _ => {
+                let (generalized, widened) = generalize_singletons(
+                    cx,
+                    env,
+                    &call_loc,
+                    pinning.has_syntactic_hint,
+                    inferred.dupe(),
+                );
+                let inferred = if widened {
+                    inferred
+                } else {
+                    generalized.dupe()
+                };
+                (inferred, generalized, widened)
+            }
         };
         let targ_loc = match explicit.and_then(|ts| ts.get(i)) {
             Some(Targ::ExplicitArg(_, loc)) => loc.dupe(),
@@ -10659,6 +10766,7 @@ fn pin<'cx>(
                 inferred,
                 generalized,
                 targ_loc,
+                widened,
             },
         );
     }

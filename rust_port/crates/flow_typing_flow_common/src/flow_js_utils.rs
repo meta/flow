@@ -1689,15 +1689,13 @@ pub fn is_dictionary_exempt(name: &Name) -> bool {
     is_object_prototype_method(name)
 }
 
-pub fn update_lit_type_from_annot<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) {
+pub fn update_lit_type_from_annot<'cx>(_cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) {
     match t.deref() {
         TypeInner::DefT(r, def_t) => match def_t.deref() {
             DefTInner::SingletonStrT {
                 from_annot: false, ..
-            } if env.in_implicit_instantiation() => {
-                cx.record_primitive_literal_check(r.loc().dupe());
             }
-            DefTInner::SingletonNumT {
+            | DefTInner::SingletonNumT {
                 from_annot: false, ..
             }
             | DefTInner::SingletonBoolT {
@@ -1705,8 +1703,8 @@ pub fn update_lit_type_from_annot<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t
             }
             | DefTInner::SingletonBigIntT {
                 from_annot: false, ..
-            } if env.in_implicit_instantiation() => {
-                cx.record_primitive_literal_check(r.loc().dupe());
+            } => {
+                env.record_primitive_literal_check(r.loc().dupe());
             }
             _ => {}
         },
@@ -1714,8 +1712,8 @@ pub fn update_lit_type_from_annot<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t
             reason,
             from_annot: false,
             ..
-        } if env.in_implicit_instantiation() => {
-            cx.record_primitive_literal_check(reason.loc().dupe());
+        } => {
+            env.record_primitive_literal_check(reason.loc().dupe());
         }
         _ => {}
     }

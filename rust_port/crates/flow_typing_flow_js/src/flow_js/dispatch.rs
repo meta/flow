@@ -1020,6 +1020,7 @@ fn __flow_check_fast_paths<'cx>(
     match flow_typing_flow_common::flow_cache::flow_constraint::get(
         cx,
         env.restrictive_placeholders(),
+        env.primitive_literal_checks_id(),
         env.speculating(),
         scope.is_none() && !env.speculating(),
         l,

@@ -707,7 +707,21 @@ where
     // Here errs records all errors we have seen up to this point.
     let mut errs = Vec::new();
 
+    let isolate_overload_literal_checks = env.primitive_literal_checks_id() != 0
+        && matches!(
+            &spec,
+            CasesSpec::IntersectionCases { use_t, .. }
+                if matches!(use_t.deref(), UseTInner::CallT(_) | UseTInner::MethodT(_))
+        );
+
     for (case_id, case_spec) in trials {
+        let forked_env;
+        let trial_env = if isolate_overload_literal_checks {
+            forked_env = env.fork_primitive_literal_checks();
+            &forked_env
+        } else {
+            env
+        };
         let information_for_synthesis_logging = match &case_spec {
             CaseSpec::FlowCase(lhs_t, use_t)
                 if let UseTInner::CallT(
@@ -746,7 +760,7 @@ where
 
         // speculatively match the pair of types in this trial
         let error = match speculative_match(
-            env,
+            trial_env,
             SpeculationBranch {
                 speculation_id,
                 case: case.clone(),
@@ -787,6 +801,9 @@ where
             // Keep the constraint cache entries from this successful branch,
             // unless it deferred errors or ran a failing non-speculative flow.
             None => {
+                if isolate_overload_literal_checks {
+                    env.record_primitive_literal_checks(&trial_env.take_primitive_literal_checks());
+                }
                 if case.errors.borrow().is_empty() && cx.error_version() == branch_errors.version()
                 {
                     let cc = cx.constraint_cache_mut();

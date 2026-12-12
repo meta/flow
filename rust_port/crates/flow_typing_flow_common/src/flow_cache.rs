@@ -77,6 +77,7 @@ pub mod flow_constraint {
     pub fn get<'cx>(
         cx: &mut Context<'cx>,
         restrictive_placeholders: bool,
+        literal_checks_id: u32,
         speculating: bool,
         open_scope: bool,
         l: &Type,
@@ -139,6 +140,7 @@ pub mod flow_constraint {
                 };
                 let res = match cx.add_constraint_cache_with_scope(
                     restrictive_placeholders,
+                    literal_checks_id,
                     speculating,
                     open_scope,
                     l.dupe(),
