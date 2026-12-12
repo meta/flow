@@ -654,10 +654,17 @@ pub fn file_options(
         .collect();
 
     let mut module_file_exts = flowconfig.options.module_file_exts.clone();
-    if flowconfig.options.typescript_library_definition_support {
+    if flowconfig.options.typescript_library_definition_support || flowconfig.options.tsrs_checker {
         for ext in flow_parser::file_key::DTS_EXTENSIONS {
             if !module_file_exts.contains(&ext.into()) {
                 module_file_exts.insert(0, ext.into());
+            }
+        }
+    }
+    if flowconfig.options.tsrs_checker {
+        for ext in [".ts", ".tsx", ".mts", ".cts"] {
+            if !module_file_exts.contains(&ext.into()) {
+                module_file_exts.push(ext.into());
             }
         }
     }
@@ -1175,6 +1182,7 @@ pub fn make_options(
                 ts_augmentation_support,
                 ts_syntax,
                 tslib_syntax,
+                tsrs_checker,
                 typescript_library_definition_support,
                 typescript_library_definition_support_includes: _,
                 enable_custom_error,
@@ -1534,6 +1542,7 @@ pub fn make_options(
         ts_augmentation_support,
         ts_syntax,
         tslib_syntax,
+        tsrs_checker,
         typescript_library_definition_support,
         type_expansion_recursion_limit,
         unsuppressable_error_codes,

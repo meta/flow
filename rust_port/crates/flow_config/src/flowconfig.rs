@@ -256,6 +256,7 @@ pub mod opts {
         pub ts_augmentation_support: TsAugmentationSupport,
         pub ts_syntax: Option<bool>,
         pub tslib_syntax: Option<bool>,
+        pub tsrs_checker: bool,
         pub typescript_library_definition_support: bool,
         pub typescript_library_definition_support_includes: Vec<FlowconfigGlobPattern>,
         pub enable_custom_error: bool,
@@ -411,6 +412,7 @@ pub mod opts {
             ts_augmentation_support: TsAugmentationSupport::Off,
             ts_syntax: None,
             tslib_syntax: None,
+            tsrs_checker: false,
             typescript_library_definition_support: false,
             typescript_library_definition_support_includes: Vec::new(),
             enable_custom_error: false,
@@ -2313,6 +2315,16 @@ pub mod opts {
                 parse_boolean(
                     |opts, v| {
                         opts.tslib_syntax = Some(v);
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
+            ("experimental.tsrs_checker", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.tsrs_checker = v;
                         Ok(())
                     },
                     values,
