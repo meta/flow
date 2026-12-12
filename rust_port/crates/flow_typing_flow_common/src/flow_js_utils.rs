@@ -1802,8 +1802,10 @@ pub fn is_union_resolvable(t: &Type) -> bool {
 
 pub mod tvar_visitors {
 
+    use std::collections::BTreeMap;
     use std::collections::BTreeSet;
     use std::ops::Deref;
+    use std::rc::Rc;
 
     use dupe::Dupe;
     use flow_common::polarity::Polarity;
@@ -1811,9 +1813,11 @@ pub mod tvar_visitors {
     use flow_typing_context::Context;
     use flow_typing_type::type_::DefT;
     use flow_typing_type::type_::DefTInner;
+    use flow_typing_type::type_::NominalType;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::constraint::Constraints;
+    use flow_typing_type::type_::nominal;
     use flow_typing_type::type_::properties;
     use flow_typing_type::type_util;
     use flow_typing_visitors::type_visitor::TypeVisitor;
@@ -1862,9 +1866,68 @@ pub mod tvar_visitors {
         /// Whether the walk hit an already-seen property map (which may still be on the active
         /// stack and therefore not yet proven placeholder-free).
         reached_seen_props: bool,
+        /// Lazily allocated cache of already-visited stuck-eval nominal types (stored on
+        /// `&mut self` rather than by-value `Seen` so ordinary walks pay zero overhead).
+        seen_stuck_evals: Option<Box<(BTreeMap<usize, bool>, Vec<Rc<NominalType>>)>>,
     }
 
     impl HasPlaceholdersVisitor {
+        #[cold]
+        #[inline(never)]
+        fn visit_stuck_eval_nominal<'cx>(
+            &mut self,
+            cx: &mut Context<'cx>,
+            pole: Polarity,
+            seen: Seen,
+            t: &Type,
+            nominal_type: &Rc<NominalType>,
+        ) -> Result<Seen, TvarVisitorResult> {
+            let running_eval_id = match &nominal_type.nominal_id {
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(
+                    ev,
+                )) => Some(ev.0.dupe()),
+                _ => None,
+            };
+            let is_running = running_eval_id.is_some();
+            if is_running {
+                self.visited_resolved_tvar = true;
+            }
+            let ptr = Rc::as_ptr(nominal_type) as usize;
+            let cache = self.seen_stuck_evals.get_or_insert_with(Default::default);
+            if let Some(&clean) = cache.0.get(&ptr) {
+                if !clean {
+                    self.reached_seen_props = true;
+                }
+                return Ok(seen);
+            }
+            cache.0.insert(ptr, false);
+            cache.1.push(nominal_type.dupe());
+            let prev_seen_props = std::mem::replace(&mut self.reached_seen_props, false);
+            let prev_resolved_tvar = std::mem::replace(&mut self.visited_resolved_tvar, false);
+            let mut res = type_default(self, cx, pole, Ok(seen), t);
+            if let Some(ev_id) = running_eval_id
+                && let Some(ev) = cx.get_evaluated(&ev_id)
+                && !matches!(
+                    ev.deref(),
+                    TypeInner::NominalT { nominal_type: nt, .. }
+                        if matches!(
+                            nt.nominal_id,
+                            nominal::Id::StuckEval(
+                                nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_)
+                            )
+                        )
+                )
+            {
+                res = self.type_(cx, pole, res, &ev);
+            }
+            let clean = !is_running && !self.reached_seen_props && !self.visited_resolved_tvar;
+            self.reached_seen_props |= prev_seen_props;
+            self.visited_resolved_tvar |= prev_resolved_tvar;
+            if let Some(cache) = self.seen_stuck_evals.as_mut() {
+                cache.0.insert(ptr, clean);
+            }
+            res
+        }
         fn constraint_node<'cx>(
             &mut self,
             cx: &mut Context<'cx>,
@@ -1906,6 +1969,11 @@ pub mod tvar_visitors {
                 TypeInner::PlaceholderT(_) => Ok(seen),
                 TypeInner::OpenT(tvar) => {
                     self.constraint_node(cx, pole, Ok(seen), tvar.id() as i32)
+                }
+                TypeInner::NominalT { nominal_type, .. }
+                    if matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_)) =>
+                {
+                    self.visit_stuck_eval_nominal(cx, pole, seen, t, nominal_type)
                 }
                 _ => type_default(self, cx, pole, Ok(seen), t),
             }
@@ -1984,6 +2052,7 @@ pub mod tvar_visitors {
             reached_only: false,
             visited_resolved_tvar: false,
             reached_seen_props: false,
+            seen_stuck_evals: None,
         };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,
@@ -2016,6 +2085,7 @@ pub mod tvar_visitors {
             reached_only: true,
             visited_resolved_tvar: false,
             reached_seen_props: false,
+            seen_stuck_evals: None,
         };
         match visitor.type_(cx, Polarity::Positive, Ok(Seen::default()), t) {
             Err(TvarVisitorResult::EncounteredPlaceholderType) => true,

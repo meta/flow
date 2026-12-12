@@ -36,6 +36,7 @@ use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
 use flow_typing_type::type_::NamedSymbol;
+use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::ObjType;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Predicate;
@@ -54,6 +55,7 @@ use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::exports;
 use flow_typing_type::type_::mixed_t;
+use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
@@ -218,20 +220,207 @@ impl FvAcc {
     }
 }
 
+enum MemoState {
+    Active(usize),
+    InCycle {
+        min_dep: usize,
+        max_dep: usize,
+        fvs: Rc<[SubstName]>,
+    },
+    Finalized(Rc<[SubstName]>),
+}
+
+enum InCycleKey {
+    Poly(usize),
+    Stuck(usize),
+    Props(properties::Id),
+}
+
 #[derive(Default)]
+struct InCycleMemo {
+    props: FxHashMap<properties::Id, (usize, usize, Rc<[SubstName]>)>,
+    by_depth: Vec<Vec<InCycleKey>>,
+}
+
 struct FreeVarVisitor {
-    /// The type parameters free in each property map already visited. Many properties can reach
-    /// the same map, such as the source object of a mapped type, which each property's type
+    /// The type parameters free in each closed property map already visited. Many properties can
+    /// reach the same map, such as the source object of a mapped type, which each property's type
     /// refers to.
     seen_props: ExactIdMap<Rc<[SubstName]>>,
     /// The type parameters free in each polymorphic type already visited, by address (holding
-    /// the `DefT` alive for the walk), or `None` while being visited.
-    seen_polys: FxHashMap<usize, (DefT, Option<Rc<[SubstName]>>)>,
+    /// the `DefT` alive for the walk).
+    seen_polys: FxHashMap<usize, (DefT, MemoState)>,
+    /// Lazily allocated cache of free variables in stuck-eval `NominalT`s, allocated only when
+    /// one is encountered so ordinary walks pay zero overhead.
+    seen_stuck_evals: Option<Box<FxHashMap<usize, (Rc<NominalType>, MemoState)>>>,
+    /// Lazily allocated cycle-scoped memo state (property maps depending on an open ancestor cycle
+    /// and depth-bucketed eviction keys), allocated only when a cycle is hit.
+    in_cycle: Option<Box<InCycleMemo>>,
+    /// Tarjan lowlink tracking: current recursion depth of active `PolyT`/stuck-eval frames,
+    /// shallowest ancestor depth (`usize::MAX` when none), and deepest ancestor depth (`0` when
+    /// none) reached by a cycle.
+    active_depth: usize,
+    min_cycle_depth: usize,
+    max_cycle_depth: usize,
     /// Whether to reuse and populate `cx.property_map_free_vars` across nested property maps.
     use_cx_cache: bool,
     /// Whether this walk encountered an in-progress `PolyT` cycle; once set, nested property maps
     /// may have incomplete free-var sets and are kept in `seen_props` rather than persisted to `cx`.
     hit_poly_cycle: bool,
+}
+
+impl Default for FreeVarVisitor {
+    fn default() -> Self {
+        Self {
+            seen_props: ExactIdMap::default(),
+            seen_polys: FxHashMap::default(),
+            seen_stuck_evals: None,
+            in_cycle: None,
+            active_depth: 0,
+            min_cycle_depth: usize::MAX,
+            max_cycle_depth: 0,
+            use_cx_cache: false,
+            hit_poly_cycle: false,
+        }
+    }
+}
+
+impl FreeVarVisitor {
+    #[cold]
+    #[inline(never)]
+    fn record_in_cycle(&mut self, max_dep: usize, key: InCycleKey) {
+        let buckets = &mut self.in_cycle.get_or_insert_with(Default::default).by_depth;
+        if buckets.len() <= max_dep {
+            buckets.resize_with(max_dep + 1, Vec::new);
+        }
+        buckets[max_dep].push(key);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn evict_in_cycle_from(&mut self, depth: usize) {
+        let Some(memo) = self.in_cycle.as_mut() else {
+            return;
+        };
+        if memo.by_depth.len() <= depth {
+            return;
+        }
+        for bucket in memo.by_depth.drain(depth..) {
+            for key in bucket {
+                match key {
+                    InCycleKey::Poly(k) => {
+                        if matches!(
+                            self.seen_polys.get(&k),
+                            Some((_, MemoState::InCycle { .. }))
+                        ) {
+                            self.seen_polys.remove(&k);
+                        }
+                    }
+                    InCycleKey::Stuck(k) => {
+                        if let Some(cache) = self.seen_stuck_evals.as_mut()
+                            && matches!(cache.get(&k), Some((_, MemoState::InCycle { .. })))
+                        {
+                            cache.remove(&k);
+                        }
+                    }
+                    InCycleKey::Props(id) => {
+                        memo.props.remove(&id);
+                    }
+                }
+            }
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn visit_stuck_eval_nominal<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        pole: Polarity,
+        mut acc: FvAcc,
+        t: &Type,
+        nominal_type: &Rc<NominalType>,
+    ) -> FvAcc {
+        let key = Rc::as_ptr(nominal_type) as usize;
+        let cache = self.seen_stuck_evals.get_or_insert_with(Default::default);
+        match cache.get(&key).map(|(_, state)| state) {
+            Some(MemoState::Finalized(free_vars)) => {
+                let free_vars = free_vars.dupe();
+                free_vars.iter().for_each(|name| acc.add_free(name));
+                acc
+            }
+            Some(MemoState::InCycle {
+                min_dep,
+                max_dep,
+                fvs,
+            }) => {
+                let min_dep = *min_dep;
+                let max_dep = *max_dep;
+                let free_vars = fvs.dupe();
+                self.hit_poly_cycle = true;
+                self.min_cycle_depth = self.min_cycle_depth.min(min_dep);
+                self.max_cycle_depth = self.max_cycle_depth.max(max_dep);
+                free_vars.iter().for_each(|name| acc.add_free(name));
+                acc
+            }
+            Some(MemoState::Active(ancestor_depth)) => {
+                let d = *ancestor_depth;
+                self.hit_poly_cycle = true;
+                self.min_cycle_depth = self.min_cycle_depth.min(d);
+                self.max_cycle_depth = self.max_cycle_depth.max(d);
+                acc
+            }
+            None => {
+                let my_depth = self.active_depth;
+                self.active_depth += 1;
+                let prev_min = std::mem::replace(&mut self.min_cycle_depth, usize::MAX);
+                let prev_max = std::mem::replace(&mut self.max_cycle_depth, 0);
+                cache.insert(key, (nominal_type.dupe(), MemoState::Active(my_depth)));
+                let sub_acc = flow_typing_visitors::type_visitor::type_default(
+                    self,
+                    cx,
+                    pole,
+                    FvAcc::default(),
+                    t,
+                );
+                self.active_depth -= 1;
+                let child_min = self.min_cycle_depth;
+                let child_max = self.max_cycle_depth;
+                self.evict_in_cycle_from(my_depth);
+                let free_vars: Rc<[SubstName]> = sub_acc.free.into();
+                if child_min < my_depth {
+                    let dep_max = child_max.min(my_depth - 1);
+                    if let Some(cache) = self.seen_stuck_evals.as_mut() {
+                        cache.insert(
+                            key,
+                            (
+                                nominal_type.dupe(),
+                                MemoState::InCycle {
+                                    min_dep: child_min,
+                                    max_dep: dep_max,
+                                    fvs: free_vars.dupe(),
+                                },
+                            ),
+                        );
+                    }
+                    self.record_in_cycle(dep_max, InCycleKey::Stuck(key));
+                    self.min_cycle_depth = prev_min.min(child_min);
+                    self.max_cycle_depth = prev_max.max(dep_max);
+                } else {
+                    if let Some(cache) = self.seen_stuck_evals.as_mut() {
+                        cache.insert(
+                            key,
+                            (nominal_type.dupe(), MemoState::Finalized(free_vars.dupe())),
+                        );
+                    }
+                    self.min_cycle_depth = prev_min;
+                    self.max_cycle_depth = prev_max;
+                }
+                free_vars.iter().for_each(|name| acc.add_free(name));
+                acc
+            }
+        }
+    }
 }
 
 impl TypeVisitor<FvAcc> for FreeVarVisitor {
@@ -264,6 +453,11 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                 }
                 flow_typing_visitors::type_visitor::type_default(self, cx, pole, acc, t)
             }
+            TypeInner::NominalT { nominal_type, .. }
+                if matches!(nominal_type.nominal_id, nominal::Id::StuckEval(_)) =>
+            {
+                self.visit_stuck_eval_nominal(cx, pole, acc, t, nominal_type)
+            }
             TypeInner::DefT(_, def_t) => {
                 if let DefTInner::PolyT(
                     deref!(PolyTData {
@@ -274,27 +468,75 @@ impl TypeVisitor<FvAcc> for FreeVarVisitor {
                 ) = def_t.deref()
                 {
                     let key = def_t.as_ptr() as usize;
-                    match self.seen_polys.get(&key).and_then(|(_, fvs)| fvs.as_ref()) {
-                        Some(free_vars) => {
+                    match self.seen_polys.get(&key).map(|(_, state)| state) {
+                        Some(MemoState::Finalized(free_vars)) => {
                             let free_vars = free_vars.dupe();
                             free_vars.iter().for_each(|name| acc.add_free(name));
                             acc
                         }
-                        None if self.seen_polys.contains_key(&key) => {
+                        Some(MemoState::InCycle {
+                            min_dep,
+                            max_dep,
+                            fvs,
+                        }) => {
+                            let min_dep = *min_dep;
+                            let max_dep = *max_dep;
+                            let free_vars = fvs.dupe();
                             self.hit_poly_cycle = true;
+                            self.min_cycle_depth = self.min_cycle_depth.min(min_dep);
+                            self.max_cycle_depth = self.max_cycle_depth.max(max_dep);
+                            free_vars.iter().for_each(|name| acc.add_free(name));
+                            acc
+                        }
+                        Some(MemoState::Active(ancestor_depth)) => {
+                            let d = *ancestor_depth;
+                            self.hit_poly_cycle = true;
+                            self.min_cycle_depth = self.min_cycle_depth.min(d);
+                            self.max_cycle_depth = self.max_cycle_depth.max(d);
                             acc
                         }
                         None => {
-                            self.seen_polys.insert(key, (def_t.dupe(), None));
+                            let my_depth = self.active_depth;
+                            self.active_depth += 1;
+                            let prev_min = std::mem::replace(&mut self.min_cycle_depth, usize::MAX);
+                            let prev_max = std::mem::replace(&mut self.max_cycle_depth, 0);
+                            self.seen_polys
+                                .insert(key, (def_t.dupe(), MemoState::Active(my_depth)));
                             let mut poly_acc = FvAcc::default();
                             for tp in xs.iter() {
                                 poly_acc.bound.push(tp.name.dupe());
                                 poly_acc = self.type_param(cx, pole, poly_acc, tp);
                             }
                             poly_acc = self.type_(cx, pole, poly_acc, inner);
+                            self.active_depth -= 1;
+                            let child_min = self.min_cycle_depth;
+                            let child_max = self.max_cycle_depth;
+                            self.evict_in_cycle_from(my_depth);
                             let free_vars: Rc<[SubstName]> = poly_acc.free.into();
-                            self.seen_polys
-                                .insert(key, (def_t.dupe(), Some(free_vars.dupe())));
+                            if child_min < my_depth {
+                                let dep_max = child_max.min(my_depth - 1);
+                                self.seen_polys.insert(
+                                    key,
+                                    (
+                                        def_t.dupe(),
+                                        MemoState::InCycle {
+                                            min_dep: child_min,
+                                            max_dep: dep_max,
+                                            fvs: free_vars.dupe(),
+                                        },
+                                    ),
+                                );
+                                self.record_in_cycle(dep_max, InCycleKey::Poly(key));
+                                self.min_cycle_depth = prev_min.min(child_min);
+                                self.max_cycle_depth = prev_max.max(dep_max);
+                            } else {
+                                self.seen_polys.insert(
+                                    key,
+                                    (def_t.dupe(), MemoState::Finalized(free_vars.dupe())),
+                                );
+                                self.min_cycle_depth = prev_min;
+                                self.max_cycle_depth = prev_max;
+                            }
                             free_vars.iter().for_each(|name| acc.add_free(name));
                             acc
                         }
@@ -403,6 +645,18 @@ impl FreeVarVisitor {
         if let Some(free_vars) = self.seen_props.get(&props_id) {
             return free_vars.dupe();
         }
+        if let Some((min_dep, max_dep, free_vars)) = self
+            .in_cycle
+            .as_ref()
+            .and_then(|memo| memo.props.get(&props_id))
+        {
+            self.hit_poly_cycle = true;
+            self.min_cycle_depth = self.min_cycle_depth.min(*min_dep);
+            self.max_cycle_depth = self.max_cycle_depth.max(*max_dep);
+            return free_vars.dupe();
+        }
+        let prev_min = std::mem::replace(&mut self.min_cycle_depth, usize::MAX);
+        let prev_max = std::mem::replace(&mut self.max_cycle_depth, 0);
         let free_vars: Rc<[SubstName]> = flow_typing_visitors::type_visitor::props_default(
             self,
             cx,
@@ -412,10 +666,24 @@ impl FreeVarVisitor {
         )
         .free
         .into();
-        if self.use_cx_cache && !self.hit_poly_cycle {
-            cx.set_property_map_free_vars(props_id, free_vars.dupe());
+        let child_min = self.min_cycle_depth;
+        let child_max = self.max_cycle_depth;
+        if child_min == usize::MAX {
+            self.min_cycle_depth = prev_min;
+            self.max_cycle_depth = prev_max;
+            if self.use_cx_cache && !self.hit_poly_cycle {
+                cx.set_property_map_free_vars(props_id, free_vars.dupe());
+            } else {
+                self.seen_props.insert(&props_id, free_vars.dupe());
+            }
         } else {
-            self.seen_props.insert(&props_id, free_vars.dupe());
+            self.in_cycle
+                .get_or_insert_with(Default::default)
+                .props
+                .insert(props_id.dupe(), (child_min, child_max, free_vars.dupe()));
+            self.record_in_cycle(child_max, InCycleKey::Props(props_id));
+            self.min_cycle_depth = prev_min.min(child_min);
+            self.max_cycle_depth = prev_max.max(child_max);
         }
         free_vars
     }
