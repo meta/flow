@@ -773,6 +773,17 @@ impl FlowJs {
         helpers::reposition_reason(cx, env, trace, reason, use_desc.unwrap_or(false), t)
     }
 
+    pub fn get_statics_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        use_op: &UseOp,
+        reason_op: &Reason,
+        instance: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        helpers::get_statics(cx, env, trace, use_op, reason_op, instance)
+    }
+
     pub(super) fn multiflow_subtype_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

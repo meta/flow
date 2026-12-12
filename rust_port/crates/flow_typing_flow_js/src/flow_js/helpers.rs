@@ -21,6 +21,7 @@ use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ERecursionLimitWithUseOpData;
 use flow_typing_errors::error_message::ETooFewTypeArgsData;
 use flow_typing_errors::error_message::ETooManyTypeArgsData;
+use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::NamedReferenceData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_cache;
@@ -1469,7 +1470,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::ObjTestProtoT(..)
             | UseTInner::MethodT(..)
             | UseTInner::PrivateMethodT(..)
-            | UseTInner::GetStaticsT(..)
             | UseTInner::GetProtoT(..)
             | UseTInner::ObjRestT(..)
             | UseTInner::LookupT(..)
@@ -1492,7 +1492,8 @@ pub(super) fn handle_placeholder<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
-                    | ConcretizationKind::ConcretizeForOptionalChain,
+                    | ConcretizationKind::ConcretizeForOptionalChain
+                    | ConcretizationKind::ConcretizeForStatics,
                 ..
             }))
             | UseTInner::TestPropT(..)
@@ -2347,6 +2348,102 @@ pub(super) fn instance_lookup_kind<'cx>(
             )))
         }
     }
+}
+
+/// The statics of the classes whose instance type is `instance`.
+pub(super) fn get_statics<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    instance: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    let statics = type_collector::TypeCollector::create();
+    let instances = possible_concrete_types(
+        ConcretizationKind::ConcretizeForStatics,
+        cx,
+        env,
+        trace,
+        reason_op,
+        instance,
+    )?;
+    for l in &instances {
+        match l.deref() {
+            TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
+                let static_ = reposition_reason(cx, env, trace, reason_op, false, &inst_t.static_)?;
+                let mut lowers = Vec::new();
+                flow_js_utils::collect_lowers(
+                    true,
+                    cx,
+                    &mut BTreeSet::new(),
+                    &mut lowers,
+                    vec![static_],
+                );
+                lowers.into_iter().for_each(|t| statics.add(t));
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                statics.add(flow_js_utils::any_result(l, reason_op.dupe()));
+            }
+            TypeInner::ObjProtoT(_) => {
+                statics.add(reposition_reason(cx, env, trace, reason_op, false, l)?);
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        let statics = statics.dupe();
+                        let spec_use_op = spec_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            get_statics(cx, env, trace, &spec_use_op, reason_op, member)?
+                                .into_iter()
+                                .for_each(|t| statics.add(t));
+                            Ok(())
+                        }) as _
+                    })
+                    .collect();
+                let no_match_statics = statics.dupe();
+                let any = any_t::at(AnySource::AnyError(None), reason_of_t(l).loc().dupe());
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    Some(Box::new(move |_, _| {
+                        no_match_statics.add(any);
+                        Ok(())
+                    })),
+                    reason_op.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        l,
+                        IncompatibleUpperData {
+                            loc: reason_op.loc().dupe(),
+                            kind: UpperKind::IncompatibleGetStaticsT,
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+                statics.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(l).loc().dupe(),
+                ));
+            }
+        }
+    }
+    Ok(statics.collect_to_vec())
 }
 
 /// Reposition `t` to `reason` for immediate flow/concretization, unwrapping top-level `OpenT`

@@ -2225,7 +2225,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into())
             }
         }
-        UseTInner::GetStaticsT(..) => UpperKind::IncompatibleGetStaticsT,
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
     }
 }
@@ -2247,7 +2246,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::SetElemT(data) => data.reason.loc().dupe(),
         UseTInner::GetElemT(data) => data.reason.loc().dupe(),
         UseTInner::CallElemT(data) => data.reason.loc().dupe(),
-        UseTInner::GetStaticsT(_, reason, _) => reason.loc().dupe(),
         UseTInner::GetProtoT(reason, _) => reason.loc().dupe(),
         UseTInner::ReposLowerT { reason, .. } => reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),

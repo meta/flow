@@ -4518,7 +4518,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
-                        | ConcretizationKind::ConcretizeForDestructuring,
+                        | ConcretizationKind::ConcretizeForDestructuring
+                        | ConcretizationKind::ConcretizeForStatics,
                     ..
                 }),
             ),
@@ -7621,43 +7622,6 @@ fn __flow_impl<'cx>(
                 chain,
             )?;
         }
-        // *************************
-        // * statics can be read   *
-        // *************************
-        (DefT(_, deref!(InstanceT(inst_t))), GetStaticsT(_, reason_op, collector)) => {
-            let static_ = helpers::reposition_reason(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                false,
-                &inst_t.static_,
-            )?;
-            let mut statics = Vec::new();
-            flow_js_utils::collect_lowers(
-                true,
-                cx,
-                &mut BTreeSet::new(),
-                &mut statics,
-                vec![static_],
-            );
-            for static_ in statics {
-                collector.add(static_);
-            }
-        }
-        (AnyT(_, _) | PlaceholderT(_), GetStaticsT(_, reason_op, collector)) => {
-            collector.add(flow_js_utils::any_result(l, reason_op.dupe()));
-        }
-        (ObjProtoT(_), GetStaticsT(_, reason_op, collector)) => {
-            collector.add(helpers::reposition_reason(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                false,
-                l,
-            )?);
-        }
         // ********************
         // * __proto__ getter *
         // ********************
@@ -10321,16 +10285,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            let collector = type_collector::TypeCollector::create();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
-                ),
-            )?;
+            let statics = helpers::get_statics(cx, env, Some(trace), use_op, reason, instance)?;
             let method_type = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_lookup.dupe(),
@@ -10350,8 +10305,8 @@ fn __flow_impl<'cx>(
                         use_desc: false,
                         use_t: Box::new(get_prop_u),
                     });
-                    for static_ in collector.collect_to_vec() {
-                        rec_flow(cx, env, trace, (&static_, &repos_use))?;
+                    for static_ in &statics {
+                        rec_flow(cx, env, trace, (static_, &repos_use))?;
                     }
                     Ok::<(), FlowJsException>(())
                 },
@@ -10368,18 +10323,10 @@ fn __flow_impl<'cx>(
             )?;
         }
         (DefT(reason, deref!(ClassT(instance))), _) if flow_js_utils::object_like_op(u) => {
-            let collector = type_collector::TypeCollector::create();
             let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(GetStaticsT(statics_use_op, reason.dupe(), collector.dupe())),
-                ),
-            )?;
-            for static_ in collector.collect_to_vec() {
+            for static_ in
+                helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
+            {
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
@@ -10406,18 +10353,10 @@ fn __flow_impl<'cx>(
           types.
         */
         (DefT(reason, deref!(ClassT(instance))), CallT(..)) => {
-            let collector = type_collector::TypeCollector::create();
             let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(GetStaticsT(statics_use_op, reason.dupe(), collector.dupe())),
-                ),
-            )?;
-            for static_ in collector.collect_to_vec() {
+            for static_ in
+                helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
+            {
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
@@ -11510,17 +11449,7 @@ fn __flow_impl<'cx>(
             DefT(reason, deref!(ClassT(instance))),
             ExtendsUseT(deref!(ExtendsUseTData { use_op, .. })),
         ) => {
-            let collector = type_collector::TypeCollector::create();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
-                ),
-            )?;
-            for static_ in collector.collect_to_vec() {
+            for static_ in helpers::get_statics(cx, env, Some(trace), use_op, reason, instance)? {
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
@@ -11762,6 +11691,19 @@ fn __flow_impl<'cx>(
         // ***********************
         // * Object library call *
         // ***********************
+        // `Object.prototype` is its own statics, not the statics of the `Object` class.
+        (
+            ObjProtoT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForStatics,
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            collector.add(l.dupe());
+        }
         (ObjProtoT(reason), _) => {
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
@@ -12287,6 +12229,7 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     reason: _,
                     kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck
+                        | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

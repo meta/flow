@@ -68,5 +68,24 @@ References:
                                       ^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------------- test3.js:8:1
 
-Found 5 errors
+Cannot get `c.a` because: [incompatible-use]
+ - Either `() => void` [1] is not an instance type.
+ - Or `{a: number, ...}` [2] is not an instance type.
+
+   test3.js:8:1
+   8| c.a; // error: no member of the intersection is an instance type
+      ^
+
+References:
+   test3.js:7:23
+   7| declare var c: Class<(() => void) & {a: number, ...}>;
+                            ^^^^^^^^^^ [1]
+   test3.js:7:37
+   7| declare var c: Class<(() => void) & {a: number, ...}>;
+                                          ^^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 6 errors

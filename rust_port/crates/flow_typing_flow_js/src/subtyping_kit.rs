@@ -151,7 +151,6 @@ use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;
 use flow_typing_type::type_::root_of_use_op;
-use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
@@ -8562,15 +8561,9 @@ pub fn rec_sub_t<'cx>(
             | AnyT(_, _)
             | PlaceholderT(_),
         ) => {
-            let collector = TypeCollector::create();
-            FlowJs::rec_flow_with_env(
-                cx,
-                env,
-                trace,
-                instance,
-                &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
-            )?;
-            for static_ in collector.collect_to_vec() {
+            let statics =
+                FlowJs::get_statics_with_env(cx, env, Some(trace), &use_op, reason, instance)?;
+            for static_ in statics {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &static_, u)?;
             }
             Ok(())
@@ -8599,15 +8592,9 @@ pub fn rec_sub_t<'cx>(
         // excluded from subclass compatibility checks, but are allowed on ClassT
         // types.
         (DefT(reason, deref!(ClassT(instance))), DefT(_, deref!(FunT(_, _)))) => {
-            let collector = TypeCollector::create();
-            FlowJs::rec_flow_with_env(
-                cx,
-                env,
-                trace,
-                instance,
-                &UseT::new(GetStaticsT(use_op.dupe(), reason.dupe(), collector.dupe())),
-            )?;
-            for static_ in collector.collect_to_vec() {
+            let statics =
+                FlowJs::get_statics_with_env(cx, env, Some(trace), &use_op, reason, instance)?;
+            for static_ in statics {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &static_, u)?;
             }
             Ok(())

@@ -1744,21 +1744,11 @@ pub(super) fn run_with_env<'cx>(
                    r: &Reason,
                    i: &Type|
      -> Result<Type, FlowJsException> {
-        let collector = TypeCollector::create();
-        FlowJs::rec_flow_with_env(
-            cx,
-            env,
-            trace,
-            i,
-            &UseT::new(UseTInner::GetStaticsT(
-                statics_use_op.dupe(),
-                r.dupe(),
-                collector.dupe(),
-            )),
-        )?;
-        Ok(collector
-            .union_opt(r.dupe())
-            .unwrap_or_else(|| tvar_resolver::default_no_lowers(r)))
+        let statics = FlowJs::get_statics_with_env(cx, env, Some(trace), &statics_use_op, r, i)?;
+        Ok(
+            type_util::union_of_ts_opt(r.dupe(), statics, Some(union_rep::UnionKind::ResolvedKind))
+                .unwrap_or_else(|| tvar_resolver::default_no_lowers(r)),
+        )
     };
     slice_utils::run_with_env(
         &flow_js_utils::add_output_with_env,

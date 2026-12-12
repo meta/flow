@@ -2872,7 +2872,7 @@ impl<'e> Walker<'e> {
                     _ => Ok(()),
                 }
             }
-            // Class statics against an object type: subtyping checks the statics that `GetStaticsT`
+            // Class statics against an object type: subtyping checks the statics that `get_statics`
             // gives.
             (DefTInner::ClassT(instance), DefTInner::ObjT(_)) => {
                 let Some(i) = self.instance_of(cx, instance)? else {
@@ -6358,7 +6358,7 @@ impl<'e> Walker<'e> {
                 }
                 TypeInner::ThisInstanceT(d) => return Ok(Some(d.instance.dupe())),
                 // A destructor without markers, such as the normalization of an intersection,
-                // stands for what it evaluates to, as `GetStaticsT` evaluates it.
+                // stands for what it evaluates to, as `get_statics` evaluates it.
                 TypeInner::EvalT { .. } if !self.mentions(cx, &t) => {
                     if let Some(result) = self.eval_sandboxed_chain(cx, &t, false)? {
                         todo.push(self.resolve(cx, &result));

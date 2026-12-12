@@ -253,10 +253,6 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => resolve_method_action(cx, action),
-        UseTInner::GetStaticsT(_, _, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::GetProtoT(_, collector) => {
             collector.add(any.dupe());
             Ok(())

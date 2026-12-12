@@ -570,16 +570,20 @@ fn instantiate_callee<'cx>(
                     }
                     DefTInner::ClassT(instance) => {
                         let class_reason = type_util::reason_of_t(t);
-                        let collector = TypeCollector::create();
-                        let use_t = UseT::new(UseTInner::GetStaticsT(
-                            unknown_use(),
+                        let statics = FlowJs::get_statics_with_env(
+                            cx,
+                            env,
+                            None,
+                            &unknown_use(),
+                            class_reason,
+                            instance,
+                        )?;
+                        let statics = type_util::union_of_ts_opt(
                             class_reason.dupe(),
-                            collector.dupe(),
-                        ));
-                        flow_js::flow_with_env(cx, env, (instance, &use_t))?;
-                        let statics = collector
-                            .union_opt(class_reason.dupe())
-                            .unwrap_or_else(|| tvar_resolver::default_no_lowers(class_reason));
+                            statics,
+                            Some(UnionKind::ResolvedKind),
+                        )
+                        .unwrap_or_else(|| tvar_resolver::default_no_lowers(class_reason));
                         let resolved = get_t(cx, statics);
                         handle_poly(
                             cx,
