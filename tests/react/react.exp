@@ -457,7 +457,7 @@ References:
                                                             ^^^^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------- default_props_undefined.js:16:4
+Error ---------------------------------------------------------------------------------- default_props_undefined.js:16:8
 
 Cannot create `Bar` element because in property `baz`: [incompatible-type]
  - Either `string` [1] is incompatible with `number` [2].
@@ -466,9 +466,9 @@ Cannot create `Bar` element because in property `baz`: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   default_props_undefined.js:16:4
+   default_props_undefined.js:16:8
     16|   <Bar baz={x} />; // Error: where `x` is empty, React uses the default, a string
-           ^^^
+               ^^^
 
 References:
    default_props_undefined.js:12:30
