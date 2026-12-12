@@ -89,6 +89,28 @@ References:
                    ^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------- recursive_member.js:12:1
+
+Incorrect arguments passed to `Object.assign` because property `a` is missing in object literal [1]. [prop-missing]
+
+   recursive_member.js:12:1
+   12| Object.assign({}, growing);
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   recursive_member.js:12:15
+   12| Object.assign({}, growing);
+                     ^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- recursive_member.js:12:1
+
+Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-object-assign]
+
+   12| Object.assign({}, growing);
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------ test_obj.js:29:12
 
 Cannot assign `c` to `e` because in the indexer property: `number` [1] is not exactly the same as `string` [2].
@@ -122,4 +144,4 @@ References:
 
 
 
-Found 7 errors
+Found 9 errors

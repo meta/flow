@@ -6,6 +6,7 @@
  */
 
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use flow_common::error_ref::NamedReferenceData;
@@ -97,6 +98,7 @@ use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WriteElemData;
+use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -617,6 +619,102 @@ fn monomorphize_intersection_members<'cx>(
     let mut members = members.into_iter();
     let rep = rep.ident_map(|t| members.next().unwrap_or_else(|| t.dupe()));
     Ok(Some(Type::new(IntersectionT(reason.dupe(), rep))))
+}
+
+/// The intersection `l` that the concretization `data` keeps whole, with its members concretized
+/// where it stands, under the current depth trace and type application expansions: a member that
+/// expands back into the intersection is cut off, and nested members add up toward the recursion
+/// limit. A member that concretizes to an intersection gives its members in its place. An
+/// intersection reached again in the same concretization, such as a shared alias, is concretized
+/// once, and one reached again inside its own members is cut off.
+fn concretize_kept_intersection<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    rep: &InterRep,
+    data: &ConcretizeTData,
+) -> Result<Option<Type>, FlowJsException> {
+    let concretized = match data.seen.start_kept_intersection(rep) {
+        KeptIntersection::Done(t) => t,
+        KeptIntersection::InProgress => return Ok(None),
+        KeptIntersection::New => {
+            match concretize_intersection_members(cx, env, trace, l, reason, rep, data) {
+                Ok(t) => {
+                    data.seen.finish_kept_intersection(rep, Some(t.dupe()));
+                    t
+                }
+                Err(e) => {
+                    data.seen.finish_kept_intersection(rep, None);
+                    return Err(e);
+                }
+            }
+        }
+    };
+    Ok(Some(match concretized.deref() {
+        IntersectionT(_, members) if members.ptr_eq(rep) => l.dupe(),
+        IntersectionT(_, members) => Type::new(IntersectionT(reason.dupe(), members.dupe())),
+        _ => concretized,
+    }))
+}
+
+fn concretize_intersection_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    rep: &InterRep,
+    data: &ConcretizeTData,
+) -> Result<Type, FlowJsException> {
+    let mut members: Vec<Type> = vec![];
+    let mut identities = HashSet::new();
+    let mut add_member = |members: &mut Vec<Type>, t: Type| {
+        if identities.insert(std::ptr::from_ref(t.deref()) as usize) {
+            members.push(t);
+        }
+    };
+    let mut changed = false;
+    for member in rep.members_iter() {
+        let member_collector = type_collector::TypeCollector::create();
+        let member_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+            reason: data.reason.dupe(),
+            kind: data.kind.clone(),
+            seen: data.seen.for_members(),
+            collector: member_collector.dupe(),
+        })));
+        rec_flow(cx, env, trace, (member, &member_u))?;
+        let ts = member_collector.collect_to_vec();
+        match ts.as_slice() {
+            [t] if let IntersectionT(_, inner) = t.deref() => {
+                changed = true;
+                inner
+                    .members_iter()
+                    .for_each(|t| add_member(&mut members, t.dupe()));
+            }
+            [t] if Type::ptr_eq(t, member) => add_member(&mut members, t.dupe()),
+            _ => {
+                changed = true;
+                add_member(
+                    &mut members,
+                    type_util::union_of_ts(reason_of_t(member).dupe(), ts, None),
+                );
+            }
+        }
+    }
+    if !changed && members.len() == rep.members_iter().count() {
+        return Ok(l.dupe());
+    }
+    let mut members = members.into_iter();
+    Ok(match (members.next(), members.next()) {
+        (Some(t0), Some(t1)) => Type::new(IntersectionT(
+            reason.dupe(),
+            rep.with_members(t0, t1, members.collect()),
+        )),
+        (Some(t), None) => t,
+        (None, _) => l.dupe(),
+    })
 }
 
 /// The part of the member `t` of an intersection that has keys and values: `t` itself, the union
@@ -4411,23 +4509,37 @@ fn __flow_impl<'cx>(
         ) => {
             tout.add(l.dupe());
         }
+        // These kinds keep an intersection whole, and their callers go through its members.
         (
-            IntersectionT(_, _),
+            IntersectionT(r, rep),
             ConcretizeT(
-                deref!(ConcretizeTData {
-                    reason: _,
+                data @ deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForOptionalChain
                         | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
-                        | ConcretizationKind::ConcretizeForDestructuring
-                        | ConcretizationKind::ConcretizeForMatchArg {
-                            intersections: MatchArgIntersections::Keep,
-                            ..
-                        },
-                    seen: _,
+                        | ConcretizationKind::ConcretizeForDestructuring,
+                    ..
+                }),
+            ),
+        ) => {
+            if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
+                data.collector.add(t);
+            }
+        }
+        // A `match` argument keeps an intersection as written: the exhaustiveness check
+        // concretizes the whole intersection again, recording its other members as they are.
+        (
+            IntersectionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMatchArg {
+                        intersections: MatchArgIntersections::Keep,
+                        ..
+                    },
                     collector,
+                    ..
                 }),
             ),
         ) => {
