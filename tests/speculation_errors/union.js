@@ -54,3 +54,34 @@ type G = string | Z;
 
 type M = W<string> | interface {p: string};
 new W() as W<number> as M;
+
+// Non-speculative failing flow must not poison a subsequent union speculation.
+type SBox<T> = {readonly p: T};
+type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+declare const sa: SA;
+declare const sboxA: SBox<SA>;
+[sa, sboxA] as [SB, SBox<SB> | boolean];
+
+// Recursive cycle with nested union speculation while outer failing flow is active.
+type CA = {readonly x: CB, readonly y: CC};
+type CB = {readonly c: CC, readonly bad: number};
+type CC = {readonly a: CA, readonly b: CB};
+type CA2 = {readonly x: CB2, readonly y: CC2 | boolean};
+type CB2 = {readonly c: CC2, readonly bad: string};
+type CC2 = {readonly a: CA2, readonly b: CB2};
+declare const ca: CA;
+ca as CA2;
+
+// Separate failing statement followed by union speculation on the same types.
+sa as SB;
+sboxA as SBox<SB> | boolean;
+
+// Transitive failure through a cached Failed non-speculative sub-flow.
+type TBad = {readonly v: number};
+type TGood = {readonly v: string};
+type TWrapA = {readonly x: TGood};
+type TWrapB = {readonly y: TGood};
+declare const twrapA: {readonly x: TBad};
+declare const twrapB: {readonly y: TBad};
+[twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];

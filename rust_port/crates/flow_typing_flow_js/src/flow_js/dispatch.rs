@@ -27,6 +27,7 @@ use flow_typing_errors::error_message::EnumModificationData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_flow_common::concrete_type_eq;
+use flow_typing_flow_common::flow_cache::flow_constraint::CacheLookup;
 use flow_typing_flow_common::flow_js_utils::get_prop_t_kit::IndexerFallbackMode;
 use flow_typing_flow_common::flow_js_utils::instantiation_kit::TypeArgCheck;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -795,47 +796,129 @@ fn this_specialize_constructor<'cx>(
 /// the end of a match arm is in tail position and optimized by the compiler.
 /// In Rust, we return these as TailCall continuations and process them in a
 /// loop to avoid stack overflow.
+#[derive(Clone, Copy)]
+struct FlowCacheScope {
+    level_idx: u32,
+    log_start: u32,
+    scope_gen: u64,
+    error_version: u64,
+}
+
+#[inline]
+fn __flow_check_fast_paths<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    (l, u): (&Type, &UseT<Cx>),
+    trace: &DepthTrace,
+    scope: &mut Option<FlowCacheScope>,
+) -> bool {
+    if flow_typing_type::type_util::ground_subtype_use_t(
+        &mut |t| flow_js_utils::update_lit_type_from_annot(cx, env, t),
+        l,
+        u,
+    ) {
+        print_types_if_verbose(cx, trace, None, l, u);
+        return true;
+    }
+    // Fast path: if l is pointer-equal to the Type inside UseT<Cx>, it's trivially l <: l.
+    // This must come after ground_subtype_use_t, which has a side effect of recording
+    // singleton literal checks needed by implicit instantiation.
+    if let UseT(_, t) = u.deref()
+        && l.ptr_eq(t)
+    {
+        return true;
+    }
+    match flow_typing_flow_common::flow_cache::flow_constraint::get(
+        cx,
+        env.restrictive_placeholders(),
+        env.speculating(),
+        scope.is_none() && !env.speculating(),
+        l,
+        u,
+    ) {
+        CacheLookup::Hit => {
+            print_types_if_verbose(cx, trace, Some("(cached)"), l, u);
+            true
+        }
+        CacheLookup::Scope {
+            level_idx,
+            log_start,
+            scope_gen,
+            error_version,
+        } => {
+            *scope = Some(FlowCacheScope {
+                level_idx,
+                log_start,
+                scope_gen,
+                error_version,
+            });
+            false
+        }
+        CacheLookup::Uncached => false,
+    }
+}
+
 pub(super) fn __flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     (l, u): (&Type, &UseT<Cx>),
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
-    let mut tc = __flow_impl(cx, env, (l, u), trace)?;
-    let mut env = env.dupe();
-    let mut catch_limit: Option<(Type, UseT<Cx>, Reason)> = None;
+    let mut scope = None;
+    if __flow_check_fast_paths(cx, env, (l, u), &trace, &mut scope) {
+        return Ok(());
+    }
+    let res = (|| -> Result<(), FlowJsException> {
+        let mut tc = __flow_impl(cx, env, (l, u), trace)?;
+        let mut tc_env: Option<FlowJsEnv> = None;
+        let mut catch_limit: Option<(Type, UseT<Cx>, Reason)> = None;
 
-    // Process tail calls iteratively instead of recursing
-    while let Some(tail_call) = tc {
-        let (tc_l, tc_u, tc_trace) = match tail_call {
-            TailCall::Flow(tc_env, l, u, reason) => {
-                env = tc_env;
-                catch_limit = Some((l.dupe(), u.dupe(), reason));
-                (l, u, DepthTrace::unit_trace())
-            }
-            TailCall::RecFlow(l, u, t) => (l, u, t),
-        };
-        match __flow_impl(cx, &env, (&tc_l, &tc_u), tc_trace) {
-            Ok(next) => tc = next,
-            Err(FlowJsException::LimitExceeded) if let Some((cl, cu, ru)) = catch_limit => {
-                // flow() handles LimitExceeded by recording an error and continuing
-                let rl = reason_of_t(&cl).dupe();
-                let use_op = use_op_of_use_t_for_recursion_limit(&cu);
-                let ru = use_op
-                    .as_ref()
-                    .and_then(flow_js_utils::primary_reason_of_use_op)
-                    .unwrap_or(ru);
-                let loc = match cu.deref() {
-                    UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
-                    _ => pick_recursion_limit_loc(cx, &rl, &ru),
-                };
-                add_recursion_limit_error(cx, &env, loc, use_op)?;
+        // Process tail calls iteratively instead of recursing
+        while let Some(tail_call) = tc {
+            let (tc_l, tc_u, tc_trace) = match tail_call {
+                TailCall::Flow(new_env, l, u, reason) => {
+                    tc_env = Some(new_env);
+                    catch_limit = Some((l.dupe(), u.dupe(), reason));
+                    (l, u, DepthTrace::unit_trace())
+                }
+                TailCall::RecFlow(l, u, t) => (l, u, t),
+            };
+            let cur_env = tc_env.as_ref().unwrap_or(env);
+            if __flow_check_fast_paths(cx, cur_env, (&tc_l, &tc_u), &tc_trace, &mut scope) {
                 break;
             }
-            Err(e) => return Err(e),
+            match __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace) {
+                Ok(next) => tc = next,
+                Err(FlowJsException::LimitExceeded) if let Some((cl, cu, ru)) = catch_limit => {
+                    // flow() handles LimitExceeded by recording an error and continuing
+                    let rl = reason_of_t(&cl).dupe();
+                    let use_op = use_op_of_use_t_for_recursion_limit(&cu);
+                    let ru = use_op
+                        .as_ref()
+                        .and_then(flow_js_utils::primary_reason_of_use_op)
+                        .unwrap_or(ru);
+                    let loc = match cu.deref() {
+                        UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
+                        _ => pick_recursion_limit_loc(cx, &rl, &ru),
+                    };
+                    add_recursion_limit_error(cx, cur_env, loc, use_op)?;
+                    break;
+                }
+                Err(e) => return Err(e),
+            }
         }
+        Ok(())
+    })();
+    if let Some(s) = scope {
+        cx.finish_flow_scope(
+            s.level_idx,
+            s.log_start,
+            s.scope_gen,
+            s.error_version,
+            res.is_err(),
+        );
     }
-    Ok(())
+    res
 }
 
 fn __flow_impl<'cx>(
@@ -844,31 +927,6 @@ fn __flow_impl<'cx>(
     (l, u): (&Type, &UseT<Cx>),
     trace: DepthTrace,
 ) -> Result<Option<TailCall>, FlowJsException> {
-    if flow_typing_type::type_util::ground_subtype_use_t(
-        &mut |t| flow_js_utils::update_lit_type_from_annot(cx, env, t),
-        l,
-        u,
-    ) {
-        print_types_if_verbose(cx, &trace, None, l, u);
-        return Ok(None);
-    }
-    // Fast path: if l is pointer-equal to the Type inside UseT<Cx>, it's trivially l <: l.
-    // This must come after ground_subtype_use_t, which has a side effect of recording
-    // singleton literal checks needed by implicit instantiation.
-    if let UseT(_, t) = u.deref()
-        && l.ptr_eq(t)
-    {
-        return Ok(None);
-    }
-    if flow_typing_flow_common::flow_cache::flow_constraint::get(
-        cx,
-        env.restrictive_placeholders(),
-        l,
-        u,
-    ) {
-        print_types_if_verbose(cx, &trace, Some("(cached)"), l, u);
-        return Ok(None);
-    }
     print_types_if_verbose(cx, &trace, None, l, u);
 
     // limit recursion depth

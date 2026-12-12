@@ -12325,28 +12325,69 @@ pub struct TypeContext<CX: ContextFamily = ()> {
     pub evaluated: eval::Map<Type>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FlowStatus {
+    Clean,
+    Failed,
+}
+
+/// Flattened 24-byte rollback log entry (packing `restrictive_placeholders` and
+/// `prev` into the tail padding next to the two `Rc` pointers).
+#[derive(Debug, Clone)]
+struct FlowLogEntry<CX: ContextFamily> {
+    l: Type,
+    u: UseT<CX>,
+    restrictive_placeholders: bool,
+    prev: Option<FlowStatus>,
+}
+
+impl<CX: ContextFamily> FlowLogEntry<CX> {
+    #[inline]
+    fn new(key: (bool, Type, UseT<CX>), prev: Option<FlowStatus>) -> Self {
+        Self {
+            l: key.1,
+            u: key.2,
+            restrictive_placeholders: key.0,
+            prev,
+        }
+    }
+
+    #[inline]
+    fn into_key(self) -> (bool, Type, UseT<CX>) {
+        (self.restrictive_placeholders, self.l, self.u)
+    }
+}
+
+pub enum FlowCacheInsert {
+    Hit,
+    FailedHit,
+    Uncached,
+    Inserted {
+        level_idx: u32,
+        log_start: u32,
+        scope_gen: u64,
+    },
+}
+
 #[derive(Clone)]
 pub struct FlowSet<CX: ContextFamily = ()> {
-    // Single canonical set for membership lookup. `add` is O(log N) instead
-    // of O(L * log N) — no walking of separate BTreeMap layers per call.
+    // Single canonical map from `(restrictive_placeholders, l, u)` to `FlowStatus`
+    // (`Clean` or `Failed`). A 1-byte value keeps `BTreeMap` leaf nodes in the same
+    // 5-cache-line (`320B`) bin as `BTreeSet` and handles both verified hits and
+    // known-failed deduplication in a single O(log N) lookup.
     //
-    // The original Rust port stacked one `BTreeMap<Type, BTreeSet<UseT>>`
-    // per speculation level; every `add` had to walk all layers checking
-    // for duplicates. Profiling showed this dominated `__flow_impl` for
-    // workloads with deep speculation nesting and was unique to the Rust
-    // port — OCaml uses a single immutable `UseTypeSet.t TypeMap.t` with
-    // ref-eq snapshot/restore, paying only one lookup per `add`.
-    //
-    // Snapshot/restore for speculation rollback now uses a per-level log
-    // of inserted (l, u) pairs: `pop_level` undoes its log entries from
-    // the canonical set, restoring the pre-snapshot state. The vast
-    // majority of inserts succeed (entries kept) and never pay the
-    // rollback cost.
-    set: BTreeSet<(bool, Type, UseT<CX>)>,
-    // Per-level rollback logs. Each entry is the (restrictive_placeholders, l, u)
-    // tuple inserted at that level. There is always one base level whose log is
-    // unused (entries at the base never need to be rolled back).
-    logs: Vec<Vec<(bool, Type, UseT<CX>)>>,
+    // Speculation/snapshot levels use `logs[1..]`; non-speculative `__flow` scopes
+    // reuse `logs[top_idx]` (including `logs[0]` while `active_base_scopes > 0`)
+    // via a `(level_idx, log_start, clear_gen)` mark, giving O(failing-flow-size)
+    // rollback without per-flow `Vec` allocations or `O(|set|)` scans.
+    set: BTreeMap<(bool, Type, UseT<CX>), FlowStatus>,
+    // Per-level rollback logs (`24B` per entry). `prev == None` means the key
+    // was newly inserted (remove on rollback); `prev == Some(old)` means an
+    // existing `Failed` key was temporarily upgraded to `Clean` under
+    // speculation (restore `old` on rollback if still present).
+    logs: Vec<Vec<FlowLogEntry<CX>>>,
+    active_base_scopes: usize,
+    clear_gen: u64,
 }
 
 impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
@@ -12361,37 +12402,141 @@ impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
 impl<CX: ContextFamily> Default for FlowSet<CX> {
     fn default() -> Self {
         Self {
-            set: BTreeSet::new(),
+            set: BTreeMap::new(),
             logs: vec![Vec::new()],
+            active_base_scopes: 0,
+            clear_gen: 0,
         }
     }
 }
 
 impl<CX: ContextFamily> FlowSet<CX> {
-    /// Returns whether the entry is inserted into the set.
-    pub fn add(&mut self, restrictive_placeholders: bool, l: Type, u: UseT<CX>) -> bool {
-        // The base level is never rolled back, so outside speculation the
-        // entry is not logged.
-        if self.logs.len() == 1 {
-            return self.set.insert((restrictive_placeholders, l, u));
+    /// Insert `(restrictive_placeholders, l, u)` if absent, or re-check a
+    /// `Failed` entry under speculation. When `open_scope` is true on a new
+    /// insertion, returns `Inserted(level_idx, log_start, clear_gen)` so the
+    /// caller can roll back everything added since `log_start` on failure.
+    pub fn add_with_scope(
+        &mut self,
+        restrictive_placeholders: bool,
+        speculating: bool,
+        open_scope: bool,
+        l: Type,
+        u: UseT<CX>,
+    ) -> FlowCacheInsert {
+        let key = (restrictive_placeholders, l, u);
+        let top_idx = self.logs.len() - 1;
+        match self.set.entry(key) {
+            std::collections::btree_map::Entry::Occupied(mut e) => match *e.get() {
+                FlowStatus::Clean => FlowCacheInsert::Hit,
+                FlowStatus::Failed => {
+                    if !speculating {
+                        return FlowCacheInsert::FailedHit;
+                    }
+                    *e.get_mut() = FlowStatus::Clean;
+                    if top_idx > 0 || self.active_base_scopes > 0 {
+                        self.logs[top_idx]
+                            .push(FlowLogEntry::new(e.key().dupe(), Some(FlowStatus::Failed)));
+                    }
+                    FlowCacheInsert::Uncached
+                }
+            },
+            std::collections::btree_map::Entry::Vacant(v) => {
+                if top_idx == 0 && !open_scope && self.active_base_scopes == 0 {
+                    v.insert(FlowStatus::Clean);
+                    return FlowCacheInsert::Uncached;
+                }
+                let log_key = v.key().dupe();
+                v.insert(FlowStatus::Clean);
+                let top_log = &mut self.logs[top_idx];
+                let log_start = top_log.len() as u32;
+                top_log.push(FlowLogEntry::new(log_key, None));
+                if open_scope {
+                    if top_idx == 0 {
+                        self.active_base_scopes += 1;
+                    }
+                    FlowCacheInsert::Inserted {
+                        level_idx: top_idx as u32,
+                        log_start,
+                        scope_gen: self.clear_gen,
+                    }
+                } else {
+                    FlowCacheInsert::Uncached
+                }
+            }
         }
-        let inserted = self
-            .set
-            .insert((restrictive_placeholders, l.dupe(), u.dupe()));
-        if inserted {
-            self.logs
-                .last_mut()
-                .unwrap()
-                .push((restrictive_placeholders, l, u));
+    }
+
+    #[inline]
+    pub fn complete_clean_scope(&mut self, level_idx: u32) {
+        if level_idx == 0 {
+            self.active_base_scopes = self.active_base_scopes.saturating_sub(1);
+            if self.active_base_scopes == 0 {
+                self.logs[0].clear();
+            }
         }
-        inserted
+    }
+
+    #[cold]
+    #[inline(never)]
+    pub fn rollback_scope(
+        &mut self,
+        level_idx: u32,
+        log_start: u32,
+        scope_gen: u64,
+        record_failed: bool,
+    ) {
+        let level_idx = level_idx as usize;
+        let log_start = log_start as usize;
+        if level_idx == 0 {
+            self.active_base_scopes = self.active_base_scopes.saturating_sub(1);
+        }
+        self.truncate_to(level_idx + 1);
+        if scope_gen != self.clear_gen {
+            if level_idx < self.logs.len() {
+                let log = std::mem::take(&mut self.logs[level_idx]);
+                self.rollback_log(log);
+            }
+            return;
+        }
+        let mut root_entry = None;
+        if level_idx < self.logs.len() && log_start < self.logs[level_idx].len() {
+            for (i, log_entry) in self.logs[level_idx].drain(log_start..).enumerate().rev() {
+                let prev = log_entry.prev;
+                let key = log_entry.into_key();
+                if i == 0 && prev.is_none() && record_failed {
+                    if let Some(status) = self.set.get_mut(&key) {
+                        *status = FlowStatus::Failed;
+                        if level_idx > 0 {
+                            root_entry = Some(key);
+                        }
+                    }
+                } else {
+                    match prev {
+                        None => {
+                            self.set.remove(&key);
+                        }
+                        Some(prev_status) => {
+                            if let Some(status) = self.set.get_mut(&key) {
+                                *status = prev_status;
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(key) = root_entry {
+                self.logs[level_idx].push(FlowLogEntry::new(key, None));
+            }
+        }
+        if level_idx == 0 && self.active_base_scopes == 0 {
+            self.logs[0].clear();
+        }
     }
 
     pub fn fold<F, R>(&self, mut f: F, init: R) -> R
     where
         F: FnMut(R, (&Type, &UseT<CX>)) -> R,
     {
-        self.set.iter().fold(init, |acc, (_, l, u)| f(acc, (l, u)))
+        self.set.keys().fold(init, |acc, (_, l, u)| f(acc, (l, u)))
     }
 
     pub fn level_count(&self) -> usize {
@@ -12431,12 +12576,11 @@ impl<CX: ContextFamily> FlowSet<CX> {
         if top_idx == target {
             return;
         }
-        if target >= self.logs.len() {
-            // The cache was externally reset (e.g., via clear()) during
-            // speculation, destroying levels that callers still reference.
-            // The target level no longer exists; the entries that were in
-            // the top level's log refer to entries that may not be safe to
-            // roll back, so just drop the log (entries stay in the set).
+        if target >= self.logs.len() || (target == 0 && self.active_base_scopes == 0) {
+            // The base level is only rolled back while an active non-speculative
+            // base scope exists, and an out-of-range target means the cache was
+            // externally reset during speculation. Either way, drop the log
+            // (entries stay in `set`).
             self.logs[top_idx].clear();
             return;
         }
@@ -12444,26 +12588,28 @@ impl<CX: ContextFamily> FlowSet<CX> {
         self.logs[target].extend(entries);
     }
 
-    /// Clear a specific level's entries without removing it from the stack.
-    /// Undoes all entries logged at that level from the canonical set.
-    pub fn clear_level(&mut self, index: usize) {
-        if index >= self.logs.len() {
-            return;
-        }
-        let log = std::mem::take(&mut self.logs[index]);
-        self.rollback_log(log);
-    }
-
     pub fn clear(&mut self) {
         self.set.clear();
         for log in &mut self.logs {
             log.clear();
         }
+        self.clear_gen = self.clear_gen.wrapping_add(1);
     }
 
-    fn rollback_log(&mut self, log: Vec<(bool, Type, UseT<CX>)>) {
-        for entry in &log {
-            self.set.remove(entry);
+    fn rollback_log(&mut self, log: Vec<FlowLogEntry<CX>>) {
+        for log_entry in log.into_iter().rev() {
+            let prev = log_entry.prev;
+            let key = log_entry.into_key();
+            match prev {
+                None => {
+                    self.set.remove(&key);
+                }
+                Some(prev_status) => {
+                    if let Some(status) = self.set.get_mut(&key) {
+                        *status = prev_status;
+                    }
+                }
+            }
         }
     }
 }

@@ -256,12 +256,15 @@ fn run_keeping_clean_flows<'cx, T>(
     preserve: usize,
     f: impl FnOnce(&mut Context<'cx>) -> Result<T, FlowJsException>,
 ) -> Result<T, FlowJsException> {
-    let errors = cx.errors();
+    let error_version = cx.error_version();
     let deferred = env.deferred_error_count();
     let level = cx.constraint_cache().level_count();
     cx.constraint_cache_mut().push_level();
     let result = f(cx);
-    if result.is_ok() && errors.ptr_eq(&cx.errors()) && env.deferred_error_count() == deferred {
+    if result.is_ok()
+        && cx.error_version() == error_version
+        && env.deferred_error_count() == deferred
+    {
         cx.constraint_cache_mut()
             .move_top_entries_to_level(preserve);
     }
@@ -9477,10 +9480,22 @@ pub(super) fn solve_conditional_targs<'cx>(
     use_op: &UseOp,
     check: &ImplicitInstantiationCheck,
 ) -> Result<Solution, FlowJsException> {
-    let preserve_level = cx.constraint_cache().level_count() - 1;
+    let preserve_level = cx.constraint_cache().level_count();
+    let cache = cx.constraint_cache_mut();
+    cache.push_level();
+    // Scratch level above `preserve_level` so only flows explicitly verified by
+    // `run_keeping_clean_flows` survive into `preserve_level`.
+    cache.push_level();
     // The type arguments are the inferred types, which need no generalization, as with a syntactic
     // hint.
-    solve_targs_in_snapshot(cx, env, preserve_level, use_op, true, true, &None, check)
+    let result = solve_targs_in_snapshot(cx, env, preserve_level, use_op, true, true, &None, check);
+    let cache = cx.constraint_cache_mut();
+    cache.truncate_to(preserve_level + 1);
+    if result.is_ok() {
+        cache.move_top_entries_to_level(preserve_level - 1);
+    }
+    cache.truncate_to(preserve_level);
+    result
 }
 
 /// The element type of an empty array literal from its hint: what walking `Array<T>` against the
@@ -10216,7 +10231,7 @@ fn solve_targs_in_snapshot<'cx>(
             .collect();
         let failed = run_keeping_clean_flows(cx, env, preserve, |cx| {
             check_instantiation(cx, env, check, &solution)?;
-            Ok(!errors.ptr_eq(&cx.errors()))
+            Ok(cx.error_version() != errors.version())
         });
         cx.reset_errors(errors);
         if instantiation_solver::sandboxed(failed)?.unwrap_or(true) {

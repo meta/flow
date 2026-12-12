@@ -1638,6 +1638,54 @@ impl<'a> Context<'a> {
         self.ccx().errors.dupe()
     }
 
+    pub fn error_version(&self) -> u64 {
+        self.ccx().errors.version()
+    }
+
+    #[inline]
+    pub fn add_constraint_cache_with_scope(
+        &mut self,
+        restrictive_placeholders: bool,
+        speculating: bool,
+        open_scope: bool,
+        l: type_::Type,
+        u: type_::UseT<Cx>,
+    ) -> (type_::FlowCacheInsert, u64) {
+        let ccx = self.ccx_mut();
+        let res = ccx.constraint_cache.add_with_scope(
+            restrictive_placeholders,
+            speculating,
+            open_scope,
+            l,
+            u,
+        );
+        if matches!(res, type_::FlowCacheInsert::FailedHit) {
+            ccx.errors.bump_version();
+        }
+        (res, ccx.errors.version())
+    }
+
+    #[inline]
+    pub fn finish_flow_scope(
+        &mut self,
+        level_idx: u32,
+        log_start: u32,
+        scope_gen: u64,
+        error_version: u64,
+        is_err: bool,
+    ) {
+        let ccx = self.ccx_mut();
+        if is_err || ccx.errors.version() != error_version {
+            ccx.constraint_cache
+                .rollback_scope(level_idx, log_start, scope_gen, !is_err);
+            if !is_err {
+                ccx.errors.bump_version();
+            }
+        } else {
+            ccx.constraint_cache.complete_clean_scope(level_idx);
+        }
+    }
+
     pub fn error_suppressions(&self) -> &ErrorSuppressions {
         &self.ccx().error_suppressions
     }
@@ -2614,7 +2662,10 @@ impl<'a> Context<'a> {
         f: impl FnOnce(&mut Self) -> Result<T, E>,
     ) -> Result<T, E> {
         let saved = self.errors();
+        let level = self.constraint_cache().level_count();
+        self.constraint_cache_mut().push_level();
         let r = f(self);
+        self.constraint_cache_mut().truncate_to(level);
         self.reset_errors(saved);
         r
     }

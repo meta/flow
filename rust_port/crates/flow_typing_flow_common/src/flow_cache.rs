@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_type::type_::FlowCacheInsert;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeInner;
@@ -61,24 +62,37 @@ pub mod flow_constraint {
         mod_use_op_of_use_t(toplevel_use_op, u)
     }
 
+    pub enum CacheLookup {
+        Hit,
+        Uncached,
+        Scope {
+            level_idx: u32,
+            log_start: u32,
+            scope_gen: u64,
+            error_version: u64,
+        },
+    }
+
     // attempt to read LB/UB pair from cache, add if absent
     pub fn get<'cx>(
         cx: &mut Context<'cx>,
         restrictive_placeholders: bool,
+        speculating: bool,
+        open_scope: bool,
         l: &Type,
         u: &UseT<Cx>,
-    ) -> bool {
+    ) -> CacheLookup {
         match (l.deref(), u.deref()) {
             // Don't cache constraints involving type variables, since the
             // corresponding typing rules are already sufficiently robust.
-            (TypeInner::OpenT(_), _) => false,
+            (TypeInner::OpenT(_), _) => CacheLookup::Uncached,
             (_, UseTInner::UseT(_, inner_t)) if matches!(inner_t.deref(), TypeInner::OpenT(_)) => {
-                false
+                CacheLookup::Uncached
             }
-            (_, UseTInner::ReposUseT(..)) => false,
+            (_, UseTInner::ReposUseT(..)) => CacheLookup::Uncached,
             // Don't cache concretization constraints, since the concretization operation should already
             // have defense against bad cyclic types.
-            (_, UseTInner::ConcretizeT(..)) => false,
+            (_, UseTInner::ConcretizeT(..)) => CacheLookup::Uncached,
             (
                 _,
                 UseTInner::CallT(..)
@@ -102,7 +116,7 @@ pub mod flow_constraint {
                 | UseTInner::ObjKitT { .. }
                 | UseTInner::HasOwnPropT(..)
                 | UseTInner::ResolveSpreadT(..),
-            ) => false,
+            ) => CacheLookup::Uncached,
             _ => {
                 // Use ops are purely for better error messages: they should have no
                 // effect on type checking. However, recursively nested use ops can pose
@@ -113,8 +127,7 @@ pub mod flow_constraint {
                 // top-level, `mod_use_op_of_use_t` would allocate a fresh
                 // `Rc<UseTInner>` whose contents are bit-for-bit identical
                 // to the input. Skip the allocation in that case and reuse
-                // `u.dupe()` (cheap Rc clone) for both the cache key and
-                // the verbose-log path.
+                // `u.dupe()` (cheap Rc clone) for the cache key.
                 let already_toplevel = match u.deref() {
                     UseTInner::UseT(use_op, _) => is_toplevel_use_op(use_op),
                     _ => false,
@@ -124,22 +137,38 @@ pub mod flow_constraint {
                 } else {
                     key_of_use_t(u)
                 };
-                let found = !cx.constraint_cache_mut().add(
+                let res = match cx.add_constraint_cache_with_scope(
                     restrictive_placeholders,
+                    speculating,
+                    open_scope,
                     l.dupe(),
-                    u_owned.dupe(),
-                );
-                if !found {
-                    // New entry
-                } else if cx.is_verbose() {
+                    u_owned,
+                ) {
+                    (FlowCacheInsert::Hit | FlowCacheInsert::FailedHit, _) => CacheLookup::Hit,
+                    (FlowCacheInsert::Uncached, _) => CacheLookup::Uncached,
+                    (
+                        FlowCacheInsert::Inserted {
+                            level_idx,
+                            log_start,
+                            scope_gen,
+                        },
+                        error_version,
+                    ) => CacheLookup::Scope {
+                        level_idx,
+                        log_start,
+                        scope_gen,
+                        error_version,
+                    },
+                };
+                if matches!(res, CacheLookup::Hit) && cx.is_verbose() {
                     eprintln!(
                         "{}FlowConstraint cache hit on ({}, {})",
                         cx.pid_prefix(),
                         string_of_ctor(l),
-                        string_of_use_ctor(&u_owned)
+                        string_of_use_ctor(u)
                     );
                 }
-                found
+                res
             }
         }
     }

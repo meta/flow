@@ -741,10 +741,11 @@ where
         // Save the constraint cache before this branch so we can roll back
         // on failure. Entries added during a failed speculative branch may
         // only be valid under the speculative assumption of that branch.
+        let branch_errors = cx.errors();
         cx.constraint_cache_mut().push_level();
 
         // speculatively match the pair of types in this trial
-        let error = speculative_match(
+        let error = match speculative_match(
             env,
             SpeculationBranch {
                 speculation_id,
@@ -770,20 +771,31 @@ where
                 }
                 CaseSpec::CustomCase(f) => f(cx, env),
             },
-        )?;
+        ) {
+            Ok(error) => error,
+            Err(e) => {
+                cx.constraint_cache_mut().truncate_to(cc_base_level);
+                if cx.errors().ptr_eq(&branch_errors) {
+                    cx.reset_errors(branch_errors);
+                }
+                return Err(e.into());
+            }
+        };
 
         match error {
             // no error, looking great so far...
-            // Keep the constraint cache entries from this successful branch.
+            // Keep the constraint cache entries from this successful branch,
+            // unless it deferred errors or ran a failing non-speculative flow.
             None => {
-                // Move entries from both pushed levels back below the
-                // truncation line so they survive any outer truncate_to.
+                if case.errors.borrow().is_empty() && cx.error_version() == branch_errors.version()
                 {
                     let cc = cx.constraint_cache_mut();
                     cc.move_top_entries_to_level(cc_base_level - 1);
                     cc.pop_level();
                     cc.move_top_entries_to_level(cc_base_level - 1);
                     cc.pop_level();
+                } else {
+                    cx.constraint_cache_mut().truncate_to(cc_base_level);
                 }
                 fire_actions(cx, env, trace, spec, case, speculation_id)?;
                 return Ok(());
@@ -796,6 +808,9 @@ where
                 // the levels the branch left pushed, such as the preservation
                 // level of an implicit instantiation.
                 cx.constraint_cache_mut().truncate_to(cc_base_level + 1);
+                if cx.errors().ptr_eq(&branch_errors) {
+                    cx.reset_errors(branch_errors);
+                }
                 // ...adding to the error list if no promising alternative has been
                 // found yet
                 errs.push(*err.0);

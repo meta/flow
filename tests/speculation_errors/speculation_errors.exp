@@ -4121,5 +4121,182 @@ References:
                                           ^^^^^^ [4]
 
 
+Error ---------------------------------------------------------------------------------------------------- union.js:64:2
 
-Found 185 errors
+Cannot cast array literal to `[SB, SBox<SB> | boolean]` because in index `0`: properties `a_rec` and `z_bad` of `SA` [1]
+are incompatible with `SB` [2]. [incompatible-type]
+
+   union.js:64:2
+   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
+        ^^
+
+References:
+   union.js:62:19
+   62| declare const sa: SA;
+                         ^^ [1]
+   union.js:64:17
+   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
+                       ^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- union.js:64:6
+
+Cannot cast array literal to `[SB, SBox<SB> | boolean]` because in index `1`: [incompatible-type]
+ - Either 
+    - `SA` [1] is incompatible with `SB` [2]
+       - in property `p.a_rec` > property `p.z_bad`: `number` [3] is incompatible with `string` [4]
+ - Or in property `p.a_rec`: `{readonly p: SA}` [5] is incompatible with `boolean` [6].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union.js:64:6
+   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
+            ^^^^^
+
+References:
+   union.js:63:27
+   63| declare const sboxA: SBox<SA>;
+                                 ^^ [1]
+   union.js:64:26
+   64| [sa, sboxA] as [SB, SBox<SB> | boolean];
+                                ^^ [2]
+   union.js:60:54
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                                            ^^^^^^ [3]
+   union.js:61:64
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                                                      ^^^^^^ [4]
+   union.js:60:28
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                  ^^^^^^^^ [5]
+   union.js:61:39
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                             ^^^^^^^ [6]
+
+
+Error ---------------------------------------------------------------------------------------------------- union.js:74:1
+
+Cannot cast `ca` to `CA2` because in property `x`: properties `bad` and `c` of `CB` [1] are incompatible with `CB2` [2].
+[incompatible-type]
+
+   union.js:74:1
+   74| ca as CA2;
+       ^^
+
+References:
+   union.js:67:24
+   67| type CA = {readonly x: CB, readonly y: CC};
+                              ^^ [1]
+   union.js:70:25
+   70| type CA2 = {readonly x: CB2, readonly y: CC2 | boolean};
+                               ^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- union.js:77:1
+
+Cannot cast `sa` to `SB` because properties `a_rec` and `z_bad` of `SA` [1] are incompatible with `SB` [2].
+[incompatible-type]
+
+   union.js:77:1
+   77| sa as SB;
+       ^^
+
+References:
+   union.js:62:19
+   62| declare const sa: SA;
+                         ^^ [1]
+   union.js:77:7
+   77| sa as SB;
+             ^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- union.js:78:1
+
+Cannot cast `sboxA` to `SBox<SB> | boolean` because: [incompatible-type]
+ - Either 
+    - `SA` [1] is incompatible with `SB` [2]
+       - in property `p.a_rec` > property `p.z_bad`: `number` [3] is incompatible with `string` [4]
+ - Or in property `p.a_rec`: `{readonly p: SA}` [5] is incompatible with `boolean` [6].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union.js:78:1
+   78| sboxA as SBox<SB> | boolean;
+       ^^^^^
+
+References:
+   union.js:63:27
+   63| declare const sboxA: SBox<SA>;
+                                 ^^ [1]
+   union.js:78:15
+   78| sboxA as SBox<SB> | boolean;
+                     ^^ [2]
+   union.js:60:54
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                                            ^^^^^^ [3]
+   union.js:61:64
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                                                      ^^^^^^ [4]
+   union.js:60:28
+   60| type SA = {readonly a_rec: SBox<SA>, readonly z_bad: number};
+                                  ^^^^^^^^ [5]
+   union.js:61:39
+   61| type SB = {readonly a_rec: SBox<SB> | boolean, readonly z_bad: string};
+                                             ^^^^^^^ [6]
+
+
+Error ---------------------------------------------------------------------------------------------------- union.js:87:2
+
+Cannot cast array literal to `[TWrapA, TWrapB, TWrapB | boolean]` because in property `0.x` > property `v`: `number` [1]
+is incompatible with `string` [2]. [incompatible-type]
+
+   union.js:87:2
+   87| [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
+        ^^^^^^
+
+References:
+   union.js:81:26
+   81| type TBad = {readonly v: number};
+                                ^^^^^^ [1]
+   union.js:82:27
+   82| type TGood = {readonly v: string};
+                                 ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- union.js:87:18
+
+Cannot cast array literal to `[TWrapA, TWrapB, TWrapB | boolean]` because in index `2`: [incompatible-type]
+ - Either 
+    - `{readonly y: TBad}` [1] is incompatible with `TWrapB` [2]
+       - in property `y` > property `v`: `number` [3] is incompatible with `string` [4]
+ - Or `{readonly y: TBad}` [1] is incompatible with `boolean` [5].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   union.js:87:18
+   87| [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
+                        ^^^^^^
+
+References:
+   union.js:86:23
+   86| declare const twrapB: {readonly y: TBad};
+                             ^^^^^^^^^^^^^^^^^^ [1]
+   union.js:87:46
+   87| [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
+                                                    ^^^^^^ [2]
+   union.js:81:26
+   81| type TBad = {readonly v: number};
+                                ^^^^^^ [3]
+   union.js:82:27
+   82| type TGood = {readonly v: string};
+                                 ^^^^^^ [4]
+   union.js:87:55
+   87| [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
+                                                             ^^^^^^^ [5]
+
+
+
+Found 192 errors

@@ -115,8 +115,32 @@ pub fn ordered_reasons(
     }
 }
 
-#[derive(Debug, Clone, Dupe, PartialEq)]
-pub struct ErrorSet(FlowOrdSet<FlowError<ALoc>>);
+#[derive(Debug, Clone, Dupe)]
+pub struct ErrorSet {
+    set: FlowOrdSet<FlowError<ALoc>>,
+    version: u64,
+}
+
+impl PartialEq for ErrorSet {
+    fn eq(&self, other: &Self) -> bool {
+        self.set == other.set
+    }
+}
+
+fn next_error_set_version() -> u64 {
+    static NEXT_TID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    thread_local! {
+        static NEXT_VERSION: std::cell::Cell<u64> = std::cell::Cell::new(
+            (NEXT_TID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) << 40) | 1
+        );
+    }
+    NEXT_VERSION.with(|v| {
+        let cur = v.get();
+        let next = cur.wrapping_add(1);
+        v.set(if next == 0 { 1 } else { next });
+        cur
+    })
+}
 
 impl serde::Serialize for ErrorSet {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -142,7 +166,10 @@ impl ErrorSet {
         thread_local! {
             static CACHED: FlowOrdSet<FlowError<ALoc>> = FlowOrdSet::new();
         }
-        Self(CACHED.with(|c| c.clone()))
+        Self {
+            set: CACHED.with(|c| c.clone()),
+            version: 0,
+        }
     }
 
     pub fn empty() -> Self {
@@ -151,102 +178,128 @@ impl ErrorSet {
 
     pub fn singleton(error: FlowError<ALoc>) -> Self {
         let mut set = Self::new();
-        set.0.insert(error);
+        set.add(error);
         set
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.set.is_empty()
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.set.len()
+    }
+
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    pub fn bump_version(&mut self) {
+        self.version = next_error_set_version();
     }
 
     pub fn ptr_eq(&self, other: &Self) -> bool {
-        self.0.ptr_eq(&other.0)
+        self.set.ptr_eq(&other.set)
     }
 
     pub fn add(&mut self, error: FlowError<ALoc>) {
-        self.0.insert(error);
+        self.set.insert(error);
+        self.version = next_error_set_version();
     }
 
     pub fn mem(&self, error: &FlowError<ALoc>) -> bool {
-        self.0.contains(error)
+        self.set.contains(error)
     }
 
     pub fn remove(&mut self, error: &FlowError<ALoc>) {
-        self.0.remove(error);
+        self.set.remove(error);
+        self.version = next_error_set_version();
     }
 
     pub fn union(&self, other: &Self) -> Self {
-        if other.0.is_empty() {
+        if other.set.is_empty() {
             return self.dupe();
         }
-        if self.0.is_empty() {
-            return other.dupe();
+        if self.set.is_empty() {
+            if self.version == 0 {
+                return other.dupe();
+            }
+            return Self {
+                set: other.set.dupe(),
+                version: next_error_set_version(),
+            };
         }
-        if self.0.ptr_eq(&other.0) {
+        if self.set.ptr_eq(&other.set) {
             return self.dupe();
         }
-        Self(
-            self.0
+        Self {
+            set: self
+                .set
                 .dupe()
                 .into_inner()
-                .union(other.0.dupe().into_inner())
+                .union(other.set.dupe().into_inner())
                 .into(),
-        )
+            version: next_error_set_version(),
+        }
     }
 
     pub fn union_mut(&mut self, other: Self) {
-        for error in other.0 {
-            self.0.insert(error);
+        if other.set.is_empty() {
+            return;
         }
+        for error in other.set {
+            self.set.insert(error);
+        }
+        self.version = next_error_set_version();
     }
 
     pub fn inter(&self, other: &Self) -> Self {
-        Self(
-            self.0
+        Self {
+            set: self
+                .set
                 .dupe()
                 .into_inner()
-                .intersection(other.0.dupe().into_inner())
+                .intersection(other.set.dupe().into_inner())
                 .into(),
-        )
+            version: next_error_set_version(),
+        }
     }
 
     pub fn diff(&self, other: &Self) -> Self {
-        Self(
-            self.0
+        Self {
+            set: self
+                .set
                 .dupe()
                 .into_inner()
-                .relative_complement(other.0.dupe().into_inner())
+                .relative_complement(other.set.dupe().into_inner())
                 .into(),
-        )
+            version: next_error_set_version(),
+        }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &FlowError<ALoc>> {
-        self.0.iter()
+        self.set.iter()
     }
 
     pub fn fold<A, F>(self, init: A, f: F) -> A
     where
         F: FnMut(A, FlowError<ALoc>) -> A,
     {
-        self.0.into_iter().fold(init, f)
+        self.set.into_iter().fold(init, f)
     }
 
     pub fn for_all<F>(&self, f: F) -> bool
     where
         F: Fn(&FlowError<ALoc>) -> bool,
     {
-        self.0.iter().all(f)
+        self.set.iter().all(f)
     }
 
     pub fn exists<F>(&self, f: F) -> bool
     where
         F: Fn(&FlowError<ALoc>) -> bool,
     {
-        self.0.iter().any(f)
+        self.set.iter().any(f)
     }
 
     pub fn filter<F>(self, f: F) -> Self
@@ -254,24 +307,30 @@ impl ErrorSet {
         F: Fn(&FlowError<ALoc>) -> bool,
     {
         // Collecting allocates a new set, even an empty one.
-        if self.0.is_empty() {
+        if self.set.is_empty() {
             return self;
         }
-        Self(self.0.into_iter().filter(|e| f(e)).collect())
+        Self {
+            set: self.set.into_iter().filter(|e| f(e)).collect(),
+            version: next_error_set_version(),
+        }
     }
 
     pub fn filter_ref<F>(&self, f: F) -> Self
     where
         F: Fn(&FlowError<ALoc>) -> bool,
     {
-        Self(self.0.iter().filter(|e| f(e)).cloned().collect())
+        Self {
+            set: self.set.iter().filter(|e| f(e)).cloned().collect(),
+            version: next_error_set_version(),
+        }
     }
 
     pub fn partition<F>(self, f: F) -> (Self, Self)
     where
         F: Fn(&FlowError<ALoc>) -> bool,
     {
-        let (yes, no): (Vec<_>, Vec<_>) = self.0.into_iter().partition(|e| f(e));
+        let (yes, no): (Vec<_>, Vec<_>) = self.set.into_iter().partition(|e| f(e));
         (yes.into_iter().collect(), no.into_iter().collect())
     }
 
@@ -279,25 +338,34 @@ impl ErrorSet {
     where
         F: FnMut(FlowError<ALoc>) -> FlowError<ALoc>,
     {
-        Self(self.0.into_iter().map(f).collect())
+        Self {
+            set: self.set.into_iter().map(f).collect(),
+            version: next_error_set_version(),
+        }
     }
 
     pub fn elements(&self) -> Vec<FlowError<ALoc>> {
-        self.0.iter().cloned().collect()
+        self.set.iter().cloned().collect()
     }
 
     pub fn is_lint_only_errorset(&self) -> bool {
-        self.0.iter().all(|e| e.msg.defered_in_speculation())
+        self.set.iter().all(|e| e.msg.defered_in_speculation())
     }
 
     pub fn into_inner(self) -> FlowOrdSet<FlowError<ALoc>> {
-        self.0
+        self.set
     }
 }
 
 impl FromIterator<FlowError<ALoc>> for ErrorSet {
     fn from_iter<I: IntoIterator<Item = FlowError<ALoc>>>(iter: I) -> Self {
-        Self(iter.into_iter().collect())
+        let set: FlowOrdSet<FlowError<ALoc>> = iter.into_iter().collect();
+        let version = if set.is_empty() {
+            0
+        } else {
+            next_error_set_version()
+        };
+        Self { set, version }
     }
 }
 
@@ -306,7 +374,7 @@ impl IntoIterator for ErrorSet {
     type IntoIter = ConsumingIter<FlowError<ALoc>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
+        self.set.into_iter()
     }
 }
 
@@ -315,7 +383,7 @@ impl<'a> IntoIterator for &'a ErrorSet {
     type IntoIter = OrdSetIter<'a, FlowError<ALoc>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.iter()
+        self.set.iter()
     }
 }
 
