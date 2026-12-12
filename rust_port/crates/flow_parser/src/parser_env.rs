@@ -232,6 +232,23 @@ pub(crate) mod lookahead {
             result
         }
 
+        pub(super) fn next_is_colon_or_pling_colon(&mut self) -> bool {
+            if self.results_0.is_none() {
+                self.lex();
+            }
+            let cursor_0 = self.results_0.as_ref().unwrap().cursor;
+            let next1 = self.lex_env.lex(self.lex_mode);
+            let result = match next1.token_kind {
+                TokenKind::TColon => true,
+                TokenKind::TPling => {
+                    self.lex_env.lex(self.lex_mode).token_kind == TokenKind::TColon
+                }
+                _ => false,
+            };
+            self.lex_env.seek(cursor_0);
+            result
+        }
+
         pub(super) fn reset_to(
             &mut self,
             lex_mode: LexMode,
@@ -389,6 +406,7 @@ pub(crate) struct ParserEnvFlags {
     in_ambient_context: bool,
     in_jsdoc_type: bool,
     in_tuple_type: bool,
+    tuple_element_readonly_start: Option<Position>,
 }
 
 pub struct ParserEnv<'a> {
@@ -529,6 +547,7 @@ fn init_env_with_lex_env<'a>(
             in_ambient_context: false,
             in_jsdoc_type,
             in_tuple_type: false,
+            tuple_element_readonly_start: None,
         },
         error_callback: None,
         error_callback_rejected: false,
@@ -640,6 +659,22 @@ impl<'a> ParserEnv<'a> {
 
     pub(crate) fn in_tuple_type(&self) -> bool {
         self.flags.in_tuple_type
+    }
+
+    pub(crate) fn is_tuple_element_readonly_start(&self, pos: Position) -> bool {
+        self.flags.tuple_element_readonly_start == Some(pos)
+    }
+
+    pub(crate) fn with_tuple_element_readonly_start<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
+        &mut self,
+        readonly_start: Option<Position>,
+        f: F,
+    ) -> T {
+        let saved_flags = self.flags;
+        self.flags.tuple_element_readonly_start = readonly_start;
+        let result = f(self);
+        self.flags = saved_flags;
+        result
     }
 
     pub(crate) fn with_in_tuple_type<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
@@ -1264,7 +1299,7 @@ pub(crate) fn is_reserved(str_val: &str) -> bool {
 
 pub(crate) fn token_is_reserved(token: &TokenKind) -> bool {
     match token {
-        TokenKind::TIdentifier { raw, .. } if is_reserved(raw) => true,
+        TokenKind::TIdentifier { value, .. } if is_reserved(value) => true,
         TokenKind::TBreak
         | TokenKind::TCase
         | TokenKind::TCatch
@@ -2024,6 +2059,10 @@ pub(crate) mod peek {
         }
     }
 
+    pub(crate) fn token_after_current_is_colon_or_pling_colon(env: &mut ParserEnv) -> bool {
+        env.lookahead.next_is_colon_or_pling_colon()
+    }
+
     pub(crate) fn token_after_current_is_colon(env: &mut ParserEnv) -> bool {
         match offset_after_current_trivia(env) {
             Ok((Some(offset), _)) => {
@@ -2297,6 +2336,10 @@ pub(crate) mod peek {
 
     pub(crate) fn current_token_is_followed_by_identifier(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, token_kind_is_identifier)
+    }
+
+    pub(crate) fn current_token_is_followed_by_reserved(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, token_is_reserved)
     }
 
     pub(crate) fn current_token_is_followed_by_type_identifier(env: &mut ParserEnv) -> bool {

@@ -714,7 +714,7 @@ fn typeof_arg(env: &mut ParserEnv) -> Result<Option<types::typeof_::Target<Loc, 
             let id = parser_common::identifier_name(env)?;
             Some(raw_typeof_expr_with_identifier(env, id)?)
         }
-        _ if peek::is_identifier(env) => Some(typeof_expr(env)?),
+        token if peek::is_identifier(env) && !token_is_reserved(&token) => Some(typeof_expr(env)?),
         _ => {
             env.error(ParseError::InvalidTypeof)?;
             None
@@ -983,11 +983,15 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
             }))
         }
         TokenKind::TReadonly => {
+            let readonly_start = peek::loc(env).start;
+            let is_tuple_element_readonly = env.is_tuple_element_readonly_start(readonly_start);
             let (loc, readonly) = with_loc(None, env, |env| {
                 let leading = peek::comments(env);
                 eat::token(env)?;
                 let trailing = eat::trailing_comments(env);
-                let argument = if token_needs_identifier_reparse_before_label(env) {
+                let argument = if is_tuple_element_readonly
+                    && token_needs_identifier_reparse_before_label(env)
+                {
                     generic_type_from_current_identifier_name(env)?
                 } else {
                     env.with_allow_oxc_arrow_return_fn_type(false, |env| {
@@ -1401,7 +1405,9 @@ fn tuple(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                         Ok(ElementResult::InexactTupleMarker)
                     }
                     _ => {
-                        let annot = env.with_in_tuple_type(true, type_annotation_before_label)?;
+                        let annot = env.with_tuple_element_readonly_start(None, |env| {
+                            env.with_in_tuple_type(true, type_annotation_before_label)
+                        })?;
                         let (name, annot) = match peek::token(env) {
                             TokenKind::TPling | TokenKind::TColon => {
                                 let name = reparse_type_annotation_as_identifier(env, &annot)?;
@@ -1455,7 +1461,10 @@ fn tuple(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                     Ok(())
                 };
 
-                let annot = env.with_in_tuple_type(true, type_annotation_before_label)?;
+                let readonly_start = readonly_loc.as_ref().map(|loc| loc.start);
+                let annot = env.with_tuple_element_readonly_start(readonly_start, |env| {
+                    env.with_in_tuple_type(true, type_annotation_before_label)
+                })?;
                 let readonly_type_prefix =
                     readonly_loc.is_some() && matches!(annot.deref(), TypeInner::ReadOnly { .. });
                 let (variance, annot) = match (readonly_loc, annot.deref()) {
@@ -1780,12 +1789,18 @@ fn token_needs_identifier_reparse_before_label(env: &mut ParserEnv) -> bool {
         | TokenKind::TImplies
         | TokenKind::TVoidType
         | TokenKind::TTypeof => true,
-        TokenKind::TIdentifier { raw, .. } => {
-            raw == "component" || raw == "renders" || raw == "function"
+        TokenKind::TIdentifier { value, raw, .. } => {
+            raw == "component"
+                || raw == "renders"
+                || raw == "function"
+                || (value != raw
+                    && (is_reserved_type(value)
+                        || is_reserved(value)
+                        || matches!(value.as_str(), "infer" | "unique")))
         }
         _ => false,
     };
-    token_needs_reparse && peek::token_after_current_is_pling_or_colon(env)
+    token_needs_reparse && peek::token_after_current_is_colon_or_pling_colon(env)
 }
 
 fn type_annotation_before_label(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
@@ -2607,6 +2622,12 @@ fn type_guard(env: &mut ParserEnv) -> Result<types::TypeGuard<Loc, Loc>, Rollbac
         // Parse the identifier part as normal code, since this can be any name that
         // a parameter can be.
         eat::push_lex_mode(env, LexMode::Normal);
+        if let TokenKind::TIdentifier { value, raw, .. } = peek::token(env)
+            && value != raw
+            && value == "this"
+        {
+            env.error(ParseError::UnexpectedReserved)?;
+        }
         let param = parser_common::identifier_name(env)?;
         eat::pop_lex_mode(env);
 
@@ -4029,9 +4050,13 @@ fn object_type(
             }
 
             let leading_key = peek::comments(env);
+            let raw_key = match peek::token(env) {
+                TokenKind::TIdentifier { raw, .. } => Some(raw.dupe()),
+                _ => None,
+            };
             match object_key(env)? {
                 (key_loc, expression::object::Key::Identifier(id))
-                    if id.name == "get" || id.name == "set" =>
+                    if matches!(raw_key.as_deref(), Some("get" | "set")) =>
                 {
                     let name = id.name.dupe();
                     let mut key = expression::object::Key::Identifier(id);
@@ -4109,6 +4134,12 @@ fn object_type(
                 }
                 (key_loc, key) => match peek::token(env).clone() {
                     TokenKind::TLessThan | TokenKind::TLparen => {
+                        if let expression::object::Key::Identifier(id) = &key
+                            && id.name == "new"
+                            && raw_key.as_deref().is_some_and(|raw| raw != "new")
+                        {
+                            env.error_at(id.loc.dupe(), ParseError::UnexpectedReserved)?;
+                        }
                         error_unexpected_proto(env, proto.as_ref())?;
                         error_unexpected_variance(env, variance.as_ref())?;
                         method_property(
@@ -4252,9 +4283,15 @@ fn interface_helper(
 }
 
 pub(super) fn type_identifier(env: &mut ParserEnv) -> Result<Identifier<Loc, Loc>, Rollback> {
+    let escaped_reserved = matches!(
+        peek::token(env),
+        TokenKind::TIdentifier { value, raw, .. } if value != raw && is_reserved(value)
+    );
     let id = parser_common::identifier_name(env)?;
     if is_reserved_type(&id.name) {
         env.error_at(id.loc.dupe(), ParseError::UnexpectedReservedType)?;
+    } else if escaped_reserved {
+        env.error_at(id.loc.dupe(), ParseError::UnexpectedReserved)?;
     }
     Ok(id)
 }
@@ -4496,6 +4533,12 @@ fn type_args(env: &mut ParserEnv) -> Result<Option<types::TypeArgs<Loc, Loc>>, R
 }
 
 pub fn generic(env: &mut ParserEnv) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
+    if let TokenKind::TIdentifier { value, raw, .. } = peek::token(env)
+        && value != raw
+        && matches!(value.as_str(), "infer" | "unique")
+    {
+        env.error(ParseError::UnexpectedReservedType)?;
+    }
     let id = type_identifier(env)?;
     raw_generic_with_identifier(env, id)
 }

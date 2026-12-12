@@ -1251,4 +1251,90 @@ mod tests {
                 )
         ));
     }
+
+    #[test]
+    fn escaped_keywords_in_type_positions() {
+        for source in [
+            "type X = \\u0073tring;",
+            "type \\u0073tring = number;",
+            "type \\u0063lass = number;",
+            "export type \\u0063lass = number;",
+            "declare type \\u0063lass = number;",
+            "opaque type \\u0063lass = number;",
+            "interface \\u0063lass {}",
+            "type Foo<\\u0063lass> = number;",
+            "type X = T extends infer \\u0063lass ? number : boolean;",
+            "type T = { [\\u0063lass in keyof U]: number };",
+            "import type { \\u0063lass } from 'm';",
+            "import type { Foo as \\u0063lass } from 'm';",
+            "import type \\u0063lass from 'm';",
+            "import type * as \\u0063lass from 'm';",
+            "import { type \\u0063lass } from 'm';",
+            "type X = \\u0074his;",
+            "type X = \\u0069nfer;",
+            "type X = \\u0075nique;",
+            "type X = \\u0069mport;",
+            "type X = \\u006eew;",
+            "type X = typeof \\u0074his;",
+            "type X = typeof \\u0069mport;",
+            "type X = typeof \\u0063lass;",
+            "interface I extends \\u0074his {}",
+            "class C implements \\u0074his {}",
+            "import X = \\u0074his.Y;",
+            "type T = [\\u0073tring?];",
+            "type T = [readonly \\u0073tring?];",
+            "type T = A extends B ? readonly \\u0073tring : number;",
+            "type T = [A extends B ? readonly \\u0073tring : number];",
+            "type T = [readonly A extends B ? readonly \\u0073tring : number];",
+            "type T = [readonly \\u0073tring ? number : boolean];",
+            "type F = (\\u0074his: Foo) => void;",
+            "type F = (\\u0063lass: number) => void;",
+            "type F = (x: number, \\u0066or: number) => void;",
+            "type F = (...\\u0063lass: number[]) => void;",
+            "type F = () => \\u0074his is Foo;",
+            "type F = () => asserts \\u0074his is Foo;",
+            "type F = (x: unknown) => x \\u0069s string;",
+            "type F = (x: unknown) => \\u0061sserts x is string;",
+            "type T = { \\u0067et x(): number };",
+            "type T = { \\u0073et x(v: number): void };",
+            "interface I { \\u006eew (): Foo; }",
+            "const x = a \\u0061s number;",
+            "const x = a \\u0073atisfies number;",
+            "\\u0074ype Foo = number;",
+            "\\u0069nterface Foo {}",
+            "\\u0064eclare const x: number;",
+            "\\u0061bstract class C {}",
+            "import \\u0074ype { A } from 'm';",
+            "import { \\u0074ype A } from 'm';",
+            "export \\u0074ype { A };",
+            "class C { \\u0070ublic x: number; }",
+            "class C { \\u0072eadonly x: number; }",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(!errors.is_empty(), "expected error for: {source}");
+        }
+
+        for source in [
+            "const \\u0061s = 1;",
+            "import \\u0074ype from 'm';",
+            "type T = { \\u0073tring: number };",
+            "type T = { \\u006eew: number };",
+            "type T = { \\u006eew?(): Foo };",
+            "type T = Foo.\\u0073tring;",
+            "type F = (\\u0073tring: number) => void;",
+            "type F = (\\u0073tring?: number) => void;",
+            "type T = [\\u0073tring: number];",
+            "type T = [\\u0073tring?: number];",
+            "type T = [readonly \\u0073tring: number];",
+            "type T = [readonly \\u0073tring?: number];",
+            "type T = [\\u0074his: number];",
+            "type T = [\\u0063lass: number];",
+            "type \\u0069nfer = number;",
+            "type \\u0075nique = number;",
+            "type writeonly = number;",
+        ] {
+            let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+        }
+    }
 }

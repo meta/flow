@@ -48,6 +48,7 @@ use crate::parser_env::LexMode;
 use crate::parser_env::ParserEnv;
 use crate::parser_env::eat;
 use crate::parser_env::expect;
+use crate::parser_env::is_reserved;
 use crate::parser_env::is_reserved_type;
 use crate::parser_env::peek;
 use crate::parser_env::try_parse;
@@ -1402,6 +1403,7 @@ fn declare_type_alias(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
 /// separators are disallowed.
 fn type_alias(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>, Rollback> {
     if peek::current_token_is_followed_by_identifier(env)
+        && !peek::current_token_is_followed_by_reserved(env)
         && !peek::current_token_is_followed_by_implicit_semicolon(env)
     {
         let (loc, type_alias) = with_loc(None, env, |env| type_alias_helper(env, Vec::new()))?;
@@ -4445,11 +4447,14 @@ fn import_declaration(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
         fn check_identifier(
             env: &mut ParserEnv,
             for_type: bool,
+            escaped_reserved: bool,
             id: &Identifier<Loc, Loc>,
         ) -> Result<(), Rollback> {
             if for_type {
                 if is_reserved_type(&id.name) {
                     env.error_at(id.loc.dupe(), ParseError::UnexpectedReservedType)?;
+                } else if escaped_reserved {
+                    env.error_at(id.loc.dupe(), ParseError::UnexpectedReserved)?;
                 }
             } else {
                 assert_identifier_name_is_identifier(None, env, id)?;
@@ -4458,6 +4463,10 @@ fn import_declaration(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
         }
 
         let current_is_type_import = is_type_import(peek::token(env));
+        let remote_escaped_reserved = matches!(
+            peek::token(env),
+            TokenKind::TIdentifier { value, raw, .. } if value != raw && is_reserved(value)
+        );
         let remote = identifier_name(env)?;
         match peek::token(env) {
             TokenKind::TIdentifier { raw, .. } if raw == "as" => {
@@ -4470,7 +4479,7 @@ fn import_declaration(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
                 Ok((remote, Some(local)))
             }
             TokenKind::TEof | TokenKind::TComma | TokenKind::TRcurly => {
-                check_identifier(env, for_type, &remote)?;
+                check_identifier(env, for_type, remote_escaped_reserved, &remote)?;
                 Ok((remote, None))
             }
             _ => {
@@ -4480,7 +4489,7 @@ fn import_declaration(env: &mut ParserEnv) -> Result<statement::Statement<Loc, L
                         return Ok((type_parser::type_identifier(env)?, None));
                     }
                 }
-                check_identifier(env, for_type, &remote)?;
+                check_identifier(env, for_type, remote_escaped_reserved, &remote)?;
                 Ok((remote, None))
             }
         }
