@@ -211,6 +211,15 @@ impl Kind {
         ns1.iter().any(|n| ns2.contains(n))
     }
 
+    /// Whether the binding is an import. As in TypeScript, two imports cannot bind the same
+    /// name, even when one imports a type and the other a value.
+    pub fn is_import(&self) -> bool {
+        matches!(
+            self,
+            Self::Import { .. } | Self::TsImport | Self::Type { imported: true, .. }
+        )
+    }
+
     /// Whether two binding kinds for the same name can coexist. Looser than
     /// `!same_namespace`: kinds can coexist when their namespaces are disjoint,
     /// and additionally as a TypeScript-style declaration-merging carve-out

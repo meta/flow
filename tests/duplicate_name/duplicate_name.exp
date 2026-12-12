@@ -82,5 +82,33 @@ References:
                   ^ [1]
 
 
+Error ----------------------------------------------------------------------------------- imported_type_and_value.js:3:9
 
-Found 6 errors
+Cannot declare `A` [1] because the name is already bound. [name-already-bound]
+
+   imported_type_and_value.js:3:9
+   3| import {A} from './exported_class_and_interface'; // ERROR
+              ^
+
+References:
+   imported_type_and_value.js:2:14
+   2| import type {A} from './exported_type_and_var';
+                   ^ [1]
+
+
+Error ---------------------------------------------------------------------------------- imported_type_and_value.js:5:14
+
+Cannot declare `B` [1] because the name is already bound. [name-already-bound]
+
+   imported_type_and_value.js:5:14
+   5| import type {B} from './exported_type_and_var'; // ERROR
+                   ^
+
+References:
+   imported_type_and_value.js:4:13
+   4| import * as B from './exported_type_and_var';
+                  ^ [1]
+
+
+
+Found 8 errors

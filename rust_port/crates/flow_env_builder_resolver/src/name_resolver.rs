@@ -33,6 +33,7 @@ use flow_aloc::ALoc;
 use flow_aloc::ALocSet;
 use flow_analysis::bindings::Bindings;
 use flow_analysis::bindings::Kind as BindingsKind;
+use flow_analysis::bindings::Namespace;
 use flow_analysis::bindings::SyntheticVar;
 use flow_analysis::bindings::VarKey;
 use flow_analysis::hoister::LexicalHoister;
@@ -9739,11 +9740,54 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         bindings: flow_analysis::bindings::Bindings<ALoc>,
         statements: &[flow_parser::ast::statement::Statement<ALoc, ALoc>],
     ) -> Option<AbruptCompletion> {
+        self.report_duplicate_imports(&bindings);
         self.with_bindings(true, loc, bindings, |resolver| {
             let completion = resolver.run_to_completion(|r| r.statement_list(statements));
             Ok(completion)
         })
         .unwrap_or_default()
+    }
+
+    /// Reports an import of a name that an earlier import binds, even when one imports a type and
+    /// the other a value. The error points to the first binding of the name in a namespace the
+    /// import populates, as the rebinding check's error does, so that a pair it already reports is
+    /// reported once.
+    fn report_duplicate_imports(&mut self, bindings: &Bindings<ALoc>) {
+        for (key, (_, entries)) in bindings.to_map() {
+            let VarKey::Name(name) = key else {
+                continue;
+            };
+            for (i, (loc, kind)) in entries.iter().enumerate() {
+                let earlier = &entries[..i];
+                if !kind.is_import() {
+                    continue;
+                }
+                let Some(first_import) = earlier
+                    .iter()
+                    .find(|(_, earlier_kind)| earlier_kind.is_import())
+                else {
+                    continue;
+                };
+                let (def_loc, _) = [Namespace::Value, Namespace::Type]
+                    .iter()
+                    .filter(|namespace| kind.namespaces().contains(namespace))
+                    .find_map(|namespace| {
+                        earlier
+                            .iter()
+                            .find(|(_, earlier_kind)| earlier_kind.namespaces().contains(namespace))
+                    })
+                    .unwrap_or(first_import);
+                Fl::add_output(
+                    self.cx,
+                    ErrorMessage::EBindingError(Box::new((
+                        BindingError::ENameAlreadyBound,
+                        loc.dupe(),
+                        flow_common::reason::Name::new(name.dupe()),
+                        def_loc.dupe(),
+                    ))),
+                );
+            }
+        }
     }
 
     fn statements_with_global_bindings(
