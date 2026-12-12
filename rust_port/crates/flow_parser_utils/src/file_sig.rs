@@ -353,9 +353,10 @@ impl FileSig {
                 }
             }
             if opts.check_jsdoc && crate::jsdoc_type::enabled_for_file(file_key) {
-                crate::jsdoc_type::visit_types(ast, |annot| {
+                let jsdoc_types = crate::jsdoc_type::JsdocTypeMap::from_program(ast);
+                for annot in jsdoc_types.iter() {
                     let Ok(()) = calc.type_(&annot.annotation);
-                });
+                }
             }
         }
         Self {

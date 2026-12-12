@@ -11,6 +11,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use dupe::Dupe;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_parser::ast::CommentKind;
 use flow_parser::ast::Program;
@@ -78,7 +79,7 @@ pub trait JsdocLoc: private::Sealed {}
 impl JsdocLoc for Loc {}
 impl JsdocLoc for ALoc {}
 
-pub fn enabled_for_file(file: &FileKey) -> bool {
+pub(crate) fn enabled_for_file(file: &FileKey) -> bool {
     !file.is_lib_file() && !file_key::has_ts_ext(file.as_str())
 }
 
@@ -90,7 +91,7 @@ fn has_type_tag<M: Dupe, T: Dupe>(comments: Option<&Syntax<M, T>>) -> bool {
 /// Ensures an intervening non-`@type` comment (such as `// note`) does not mask
 /// an outer `@type` comment (e.g. a line-1 docblock in `Program.comments`), while
 /// still stopping at `@type {const}` or empty/malformed `@type` tags.
-pub fn select_comments<'a, M: Dupe, T: Dupe>(
+fn select_comments<'a, M: Dupe, T: Dupe>(
     primary: Option<&'a Syntax<M, T>>,
     fallback: Option<&'a Syntax<M, T>>,
 ) -> Option<&'a Syntax<M, T>> {
@@ -253,7 +254,7 @@ fn leftmost_comments_of_assignment_left<'a, M: Dupe>(
     }
 }
 
-pub fn var_declarator<M: JsdocLoc>(
+fn var_declarator<M: JsdocLoc>(
     decl: &statement::VariableDeclaration<M, M>,
     export_comments: Option<&Syntax<M, ()>>,
     idx: usize,
@@ -274,7 +275,7 @@ pub fn var_declarator<M: JsdocLoc>(
     }
 }
 
-pub fn function_decl<M: JsdocLoc>(
+fn function_decl<M: JsdocLoc>(
     func: &function::Function<M, M>,
     export_comments: Option<&Syntax<M, ()>>,
 ) -> Option<Annotation<M, M>> {
@@ -284,21 +285,21 @@ pub fn function_decl<M: JsdocLoc>(
     type_of_comment_chain(&[func.comments.as_ref(), export_comments])
 }
 
-pub fn pattern<M: JsdocLoc>(pat: &pattern::Pattern<M, M>) -> Option<Annotation<M, M>> {
+fn pattern<M: JsdocLoc>(pat: &pattern::Pattern<M, M>) -> Option<Annotation<M, M>> {
     if pattern_has_annotation(pat) {
         return None;
     }
     type_of_pattern_comments(pat)
 }
 
-pub fn param<M: JsdocLoc>(param: &function::Param<M, M>) -> Option<Annotation<M, M>> {
+fn param<M: JsdocLoc>(param: &function::Param<M, M>) -> Option<Annotation<M, M>> {
     let function::Param::RegularParam { argument, .. } = param else {
         return None;
     };
     pattern(argument)
 }
 
-pub fn rest_param<M: JsdocLoc>(
+fn rest_param<M: JsdocLoc>(
     argument: &pattern::Pattern<M, M>,
     rest_comments: Option<&Syntax<M, ()>>,
 ) -> Option<Annotation<M, M>> {
@@ -311,7 +312,7 @@ pub fn rest_param<M: JsdocLoc>(
     ])
 }
 
-pub fn class_property<M: JsdocLoc>(prop: &class::Property<M, M>) -> Option<Annotation<M, M>> {
+fn class_property<M: JsdocLoc>(prop: &class::Property<M, M>) -> Option<Annotation<M, M>> {
     if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
         return None;
     }
@@ -323,9 +324,7 @@ pub fn class_property<M: JsdocLoc>(prop: &class::Property<M, M>) -> Option<Annot
     ])
 }
 
-pub fn class_private_field<M: JsdocLoc>(
-    prop: &class::PrivateField<M, M>,
-) -> Option<Annotation<M, M>> {
+fn class_private_field<M: JsdocLoc>(prop: &class::PrivateField<M, M>) -> Option<Annotation<M, M>> {
     if !matches!(prop.annot, AnnotationOrHint::Missing(_)) {
         return None;
     }
@@ -337,7 +336,7 @@ pub fn class_private_field<M: JsdocLoc>(
     ])
 }
 
-pub fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotation<M, M>> {
+fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotation<M, M>> {
     if method.kind == class::MethodKind::Constructor {
         return None;
     }
@@ -359,7 +358,7 @@ pub fn class_method<M: JsdocLoc>(method: &class::Method<M, M>) -> Option<Annotat
     }
 }
 
-pub fn object_property<M: JsdocLoc>(
+fn object_property<M: JsdocLoc>(
     prop: &expression::object::NormalProperty<M, M>,
 ) -> Option<Annotation<M, M>> {
     match prop {
@@ -399,7 +398,7 @@ pub fn object_property<M: JsdocLoc>(
     }
 }
 
-pub fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
+fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool {
     let pattern::Pattern::Expression { inner, .. } = pat else {
         return false;
     };
@@ -412,7 +411,7 @@ pub fn is_member_pattern<M: Dupe, T: Dupe>(pat: &pattern::Pattern<M, T>) -> bool
     matches!(cur.deref(), expression::ExpressionInner::Member { .. })
 }
 
-pub fn assignment<M: JsdocLoc>(
+fn assignment<M: JsdocLoc>(
     expr: &expression::Assignment<M, M>,
     stmt_comments: Option<&Syntax<M, ()>>,
 ) -> Option<Annotation<M, M>> {
@@ -429,7 +428,7 @@ pub fn assignment<M: JsdocLoc>(
     ])
 }
 
-pub fn export_default_expr<M: JsdocLoc>(
+fn export_default_expr<M: JsdocLoc>(
     decl: &statement::ExportDefaultDeclaration<M, M>,
     outer_comments: Option<&Syntax<M, ()>>,
 ) -> Option<Annotation<M, M>> {
@@ -561,7 +560,7 @@ pub fn func_type_param_parts<M: Dupe>(
 
 /// Looks up the JSDoc fallback annotation and optionality for the `index`-th positional JS
 /// parameter against a JSDoc function type `ft`.
-pub fn func_param_at<M: JsdocLoc>(
+fn func_param_at<M: JsdocLoc>(
     ft: &types::Function<M, M>,
     index: usize,
 ) -> (Option<Annotation<M, M>>, bool) {
@@ -671,11 +670,10 @@ pub fn map_type_guard_param<M: Dupe>(
 
 /// Builds the rest-parameter annotation for a JS function with `source_param_count` positional
 /// parameters and a trailing `...rest` parameter against a JSDoc function type `ft`.
-pub fn rest_tail_annotation<M: JsdocLoc>(
+fn rest_tail_annotation<M: JsdocLoc>(
     ft: &types::Function<M, M>,
     source_param_count: usize,
 ) -> Option<Annotation<M, M>> {
-    use types::function::ParamKind;
     use types::tuple;
 
     let remaining_params = ft.params.params.get(source_param_count..).unwrap_or(&[]);
@@ -694,15 +692,14 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
                 }),
             });
         };
-        let rest_ty = match &tr.argument.param {
-            ParamKind::Anonymous(t) | ParamKind::Labeled { annot: t, .. } => t,
-            ParamKind::Destructuring(_) => return None,
+        let (_, Some(rest_ty), _) = func_type_param_parts(&tr.argument.param) else {
+            return None;
         };
         let consumed_from_rest = source_param_count.saturating_sub(ft.params.params.len());
         if consumed_from_rest == 0 || array_elem_type(rest_ty).is_some() {
             return Some(Annotation {
                 loc: rest_ty.loc().dupe(),
-                annotation: rest_ty.clone(),
+                annotation: rest_ty.dupe(),
             });
         }
         if let Some((outer_loc, tup_loc, tup, is_readonly)) = tuple_of_type(rest_ty) {
@@ -759,54 +756,41 @@ pub fn rest_tail_annotation<M: JsdocLoc>(
         Vec::with_capacity(remaining_params.len() + usize::from(ft.params.rest.is_some()));
     let first_loc = remaining_params[0].loc.dupe();
     for tp in remaining_params {
-        match &tp.param {
-            ParamKind::Anonymous(t) => {
-                elements.push(tuple::Element::UnlabeledElement {
-                    loc: tp.loc.dupe(),
-                    annot: t.clone(),
-                    optional: false,
-                });
-            }
-            ParamKind::Labeled {
-                name,
-                annot,
-                optional,
-            } => {
+        let (name_opt, Some(annot), optional) = func_type_param_parts(&tp.param) else {
+            return None;
+        };
+        match name_opt {
+            Some(name) => {
                 elements.push(tuple::Element::LabeledElement {
                     loc: tp.loc.dupe(),
                     element: tuple::LabeledElement {
-                        name: name.clone(),
-                        annot: annot.clone(),
+                        name: name.dupe(),
+                        annot: annot.dupe(),
                         variance: None,
-                        optional: *optional,
+                        optional,
                     },
                 });
             }
-            ParamKind::Destructuring(_) => return None,
+            None => {
+                elements.push(tuple::Element::UnlabeledElement {
+                    loc: tp.loc.dupe(),
+                    annot: annot.dupe(),
+                    optional,
+                });
+            }
         }
     }
     if let Some(tr) = &ft.params.rest {
-        match &tr.argument.param {
-            ParamKind::Anonymous(t) => {
-                elements.push(tuple::Element::SpreadElement {
-                    loc: tr.loc.dupe(),
-                    element: tuple::SpreadElement {
-                        name: None,
-                        annot: t.clone(),
-                    },
-                });
-            }
-            ParamKind::Labeled { name, annot, .. } => {
-                elements.push(tuple::Element::SpreadElement {
-                    loc: tr.loc.dupe(),
-                    element: tuple::SpreadElement {
-                        name: Some(name.clone()),
-                        annot: annot.clone(),
-                    },
-                });
-            }
-            ParamKind::Destructuring(_) => return None,
-        }
+        let (name_opt, Some(annot), _) = func_type_param_parts(&tr.argument.param) else {
+            return None;
+        };
+        elements.push(tuple::Element::SpreadElement {
+            loc: tr.loc.dupe(),
+            element: tuple::SpreadElement {
+                name: name_opt.duped(),
+                annot: annot.dupe(),
+            },
+        });
     }
     let tuple_ty = Type::new(TypeInner::Tuple {
         loc: first_loc.dupe(),
@@ -837,7 +821,7 @@ fn tuple_of_type<M: Dupe>(ty: &Type<M, M>) -> Option<(&M, &M, &types::Tuple<M, M
 }
 
 /// Extracts element type `T` from `T[]`, `readonly T[]`, `Array<T>`, or `ReadonlyArray<T>`.
-pub fn array_elem_type<M: Dupe>(ty: &Type<M, M>) -> Option<Type<M, M>> {
+fn array_elem_type<M: Dupe>(ty: &Type<M, M>) -> Option<Type<M, M>> {
     match ty.deref() {
         TypeInner::Array { inner, .. } => Some(inner.argument.clone()),
         TypeInner::ReadOnly { inner, .. } => match inner.argument.deref() {
@@ -1234,16 +1218,5 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         }
         let Ok(()) = ast_visitor::assignment_default(self, loc, expr);
         Ok(())
-    }
-}
-
-/// Visits active JSDoc `@type` fallback annotations in `program`.
-pub fn visit_types<M: JsdocLoc + Ord>(
-    program: &Program<M, M>,
-    mut on_annot: impl FnMut(&Annotation<M, M>),
-) {
-    let map = JsdocTypeMap::from_program(program);
-    for annot in map.iter() {
-        on_annot(annot);
     }
 }
