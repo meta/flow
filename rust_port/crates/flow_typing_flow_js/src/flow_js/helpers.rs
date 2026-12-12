@@ -605,6 +605,16 @@ pub(super) fn handle_bounded<'cx>(
     if let TypeInner::PlaceholderT(_) = bound.deref() {
         return Ok(false);
     }
+    if matches!(
+        bounded_id,
+        BoundedId::Nominal(nt)
+            if matches!(
+                nt.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+            )
+    ) {
+        return Ok(false);
+    }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
     let narrow_generic = |cx: &mut Context<'cx>,
                           mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
@@ -2430,11 +2440,20 @@ fn reposition_inner<'cx>(
                     Type::ptr_eq,
                     nominal_type.lower_t.dupe(),
                 )?;
-                let upper_t = option_utils::try_ident_map(
-                    |ut| recurse(cx, env, trace, desc, false, mod_reason, seen, ut),
-                    Type::ptr_eq,
-                    nominal_type.upper_t.dupe(),
-                )?;
+                let upper_t = if matches!(
+                    nominal_type.nominal_id,
+                    nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(
+                        _
+                    ))
+                ) {
+                    nominal_type.upper_t.dupe()
+                } else {
+                    option_utils::try_ident_map(
+                        |ut| recurse(cx, env, trace, desc, false, mod_reason, seen, ut),
+                        Type::ptr_eq,
+                        nominal_type.upper_t.dupe(),
+                    )?
+                };
                 Ok(Type::new(TypeInner::NominalT {
                     reason: r,
                     nominal_type: Rc::new(NominalType::new(NominalTypeInner {

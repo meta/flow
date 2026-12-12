@@ -608,6 +608,35 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                     Some(loc) => with_spread_anchor(use_op, loc),
                     None => use_op,
                 };
+                if matches!(resolve_to, SpreadResolve::ResolveSpreadsToTupleType { .. })
+                    && !unresolved
+                        .iter()
+                        .any(|u| matches!(u, UnresolvedParam::UnresolvedSpreadArg(_)))
+                    && let Some((op_id, running, replaced_t)) =
+                        super::eval_helpers::find_recursive_spread_operand(cx, &next_t, None)
+                {
+                    return super::eval_helpers::with_temp_evaluated(cx, op_id, running, |cx| {
+                        flow_opt(
+                            cx,
+                            env,
+                            trace,
+                            (
+                                &replaced_t,
+                                &UseT::new(UseTInner::ResolveSpreadT(Box::new(
+                                    ResolveSpreadTData {
+                                        use_op,
+                                        reason: reason_op.dupe(),
+                                        resolve_spread_type: Box::new(ResolveSpreadType {
+                                            rrt_resolved: resolved_rev,
+                                            rrt_unresolved: unresolved,
+                                            rrt_resolve_to: resolve_to,
+                                        }),
+                                    },
+                                ))),
+                            ),
+                        )
+                    });
+                }
                 return flow_opt(
                     cx,
                     env,

@@ -470,23 +470,592 @@ pub(super) fn mk_type_destructor<'cx>(
         Ok(result)
     } else {
         let tout = TypeCollector::create();
+        let is_canon_cond = is_canon_stuck_cond_eval(cx, t, d, &id);
+        let is_canon_eval = is_canon_cond || is_running_eval_type(t);
         // A reference to this evaluation while it runs reads `empty`, and its result once it is
-        // done.
+        // done. Canonical stuck-conditional evaluations stay out of `cx.evaluated` until fully
+        // resolved with no errors or cutoffs.
         let result = flow_typing_tvar::mk_resolved(cx, reason.dupe(), empty_t::why(reason.dupe()));
-        cx.add_evaluated(id.dupe(), result.dupe());
+        let error_version_before = if is_canon_eval { cx.error_version() } else { 0 };
+        if !is_canon_eval {
+            cx.add_evaluated(id.dupe(), result.dupe());
+        }
         let eval_result = run_evaluation(cx, use_op.dupe(), reason, t, d, &id, |cx| {
-            evaluate_type_destructor(cx, env, trace, use_op, reason, t, d, &tout)
+            if matches!(
+                d,
+                Destructor::SpreadTupleType(data)
+                    if !data
+                        .unresolved
+                        .iter()
+                        .any(|u| matches!(u, UnresolvedParam::UnresolvedSpreadArg(_)))
+            ) && let Some((op_id, running, replaced_t)) =
+                find_recursive_spread_operand(cx, t, Some(&id))
+            {
+                with_temp_evaluated(cx, op_id, running, |cx| {
+                    evaluate_type_destructor(cx, env, trace, use_op, reason, &replaced_t, d, &tout)
+                })
+            } else if is_canon_cond {
+                eval_destructor_inner(cx, env, trace, use_op, reason, t, d, &tout)
+            } else {
+                evaluate_type_destructor(cx, env, trace, use_op, reason, t, d, &tout)
+            }
         });
         if let Err(err) = eval_result {
             cx.remove_evaluated(&id);
             return Err(err);
         }
         crate::tvar_resolver::resolve_collector_into_tvar(cx, reason, &result, &tout);
+        if is_canon_eval {
+            let can_cache = !env.speculating()
+                && !env.in_implicit_instantiation()
+                && !env.restrictive_placeholders()
+                && cx.stuck_bound_flows().is_empty()
+                && cx.running_bound_flows().is_empty()
+                && cx.error_version() == error_version_before
+                && is_fully_resolved_t(cx, &result)
+                && !is_self_running_eval_ref(cx, &result, &id)
+                && !matches!(
+                    unwrap_without_forcing(cx, &result).deref(),
+                    TypeInner::AnyT(_, AnySource::AnyError(_))
+                );
+            if can_cache {
+                cx.add_evaluated(id, result.dupe());
+            }
+        } else if is_self_running_eval_ref(cx, &result, &id) {
+            cx.remove_evaluated(&id);
+        }
         Ok(result)
     }
 }
 
+pub(super) fn with_temp_evaluated<'cx, R>(
+    cx: &mut Context<'cx>,
+    id: eval::Id,
+    temp: Type,
+    f: impl FnOnce(&mut Context<'cx>) -> R,
+) -> R {
+    let prev = cx.get_evaluated(&id);
+    cx.add_evaluated(id.dupe(), temp);
+    let res = f(cx);
+    match prev {
+        Some(prev) => cx.add_evaluated(id, prev),
+        None => cx.remove_evaluated(&id),
+    }
+    res
+}
+
+fn is_deferrable_stuck_conditional_destructor(d: &Destructor) -> bool {
+    matches!(
+        d,
+        Destructor::ReadOnlyType
+            | Destructor::PartialType
+            | Destructor::RequiredType
+            | Destructor::ExactType
+            | Destructor::PropertyType { .. }
+            | Destructor::ElementType { .. }
+            | Destructor::OptionalIndexedAccessNonMaybeType { .. }
+            | Destructor::ValuesType
+    ) || matches!(
+        d,
+        Destructor::MappedType(deref!(DestructorMappedTypeData { homomorphic, .. }))
+            if !matches!(homomorphic, MappedTypeHomomorphicFlag::Unspecialized)
+    )
+}
+
+fn is_lazy_property_destructor(d: &Destructor) -> bool {
+    matches!(
+        d,
+        Destructor::PropertyType { .. }
+            | Destructor::ElementType { .. }
+            | Destructor::OptionalIndexedAccessNonMaybeType { .. }
+            | Destructor::ValuesType
+    )
+}
+
+fn unwrap_without_forcing(cx: &Context<'_>, t: &Type) -> Type {
+    let mut cur = t.dupe();
+    let mut depth = 0;
+    while depth < 16 {
+        depth += 1;
+        match cur.deref() {
+            TypeInner::AnnotT(_, inner, _) => cur = inner.dupe(),
+            TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
+                constraint::Constraints::Resolved(inner) => cur = inner.dupe(),
+                constraint::Constraints::FullyResolved(s) => match s.forced() {
+                    Some(inner) => cur = inner,
+                    None => return cur,
+                },
+            },
+            _ => return cur,
+        }
+    }
+    cur
+}
+
+fn is_self_running_eval_ref(cx: &Context<'_>, t: &Type, id: &eval::Id) -> bool {
+    let unwrapped = unwrap_without_forcing(cx, t);
+    matches!(
+        unwrapped.deref(),
+        TypeInner::NominalT { nominal_type, .. }
+            if matches!(
+                &nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(ev))
+                    if &ev.0 == id
+            )
+    )
+}
+
+fn is_running_eval_type(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::NominalT { nominal_type, .. }
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+            )
+    )
+}
+
+fn is_running_eval_in_cx(cx: &Context<'_>, id: &eval::Id) -> bool {
+    cx.get_evaluated(id)
+        .is_some_and(|ev| is_running_eval_type(&ev))
+}
+
+fn is_chained_running_eval_in_cx(cx: &Context<'_>, nominal_type: &NominalType) -> bool {
+    let mut cur = nominal_type;
+    let mut depth = 0;
+    while depth < 256 {
+        depth += 1;
+        let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(ev)) =
+            &cur.nominal_id
+        else {
+            return false;
+        };
+        let (inner_id, inner_d) = &**ev;
+        if !is_deferrable_stuck_conditional_destructor(inner_d) {
+            return false;
+        }
+        if is_running_eval_in_cx(cx, inner_id) {
+            return true;
+        }
+        let Some((_, _, arg_t, _)) = cur.nominal_type_args.first() else {
+            return false;
+        };
+        let TypeInner::NominalT { nominal_type, .. } = arg_t.deref() else {
+            return false;
+        };
+        cur = nominal_type;
+    }
+    false
+}
+
+fn is_fully_resolved_t(cx: &Context<'_>, t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::OpenT(tvar) => matches!(
+            cx.find_constraints(tvar.id() as i32),
+            constraint::Constraints::FullyResolved(_)
+        ),
+        _ => true,
+    }
+}
+
+fn same_opt_spread_target(
+    cx: &Context<'_>,
+    a: &Option<Type>,
+    b: &Option<Type>,
+    depth: usize,
+) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(t1), Some(t2)) => same_spread_target(cx, t1, t2, depth),
+        _ => false,
+    }
+}
+
+fn same_underlying_t(
+    cx: &Context<'_>,
+    a: &nominal::UnderlyingT,
+    b: &nominal::UnderlyingT,
+    depth: usize,
+) -> bool {
+    match (a, b) {
+        (nominal::UnderlyingT::FullyOpaque, nominal::UnderlyingT::FullyOpaque) => true,
+        (
+            nominal::UnderlyingT::OpaqueWithLocal { t: t1 },
+            nominal::UnderlyingT::OpaqueWithLocal { t: t2 },
+        ) => same_spread_target(cx, t1, t2, depth),
+        (nominal::UnderlyingT::CustomError(c1), nominal::UnderlyingT::CustomError(c2)) => {
+            c1.custom_error_loc == c2.custom_error_loc
+                && same_spread_target(cx, &c1.t, &c2.t, depth)
+        }
+        _ => false,
+    }
+}
+
+fn same_spread_target(cx: &Context<'_>, a: &Type, b: &Type, depth: usize) -> bool {
+    if depth >= 8 {
+        return false;
+    }
+    let a = unwrap_without_forcing(cx, a);
+    let b = unwrap_without_forcing(cx, b);
+    if a.ptr_eq(&b) {
+        return true;
+    }
+    match (a.deref(), b.deref()) {
+        (
+            TypeInner::NominalT {
+                nominal_type: n1, ..
+            },
+            TypeInner::NominalT {
+                nominal_type: n2, ..
+            },
+        ) => {
+            Rc::ptr_eq(n1, n2)
+                || (n1.nominal_id == n2.nominal_id
+                    && n1.nominal_type_args.len() == n2.nominal_type_args.len()
+                    && n1
+                        .nominal_type_args
+                        .iter()
+                        .zip(n2.nominal_type_args.iter())
+                        .all(|((s1, _, t1, p1), (s2, _, t2, p2))| {
+                            s1 == s2 && p1 == p2 && same_spread_target(cx, t1, t2, depth + 1)
+                        })
+                    && same_underlying_t(cx, &n1.underlying_t, &n2.underlying_t, depth + 1)
+                    && same_opt_spread_target(cx, &n1.lower_t, &n2.lower_t, depth + 1)
+                    && same_opt_spread_target(cx, &n1.upper_t, &n2.upper_t, depth + 1))
+        }
+        (TypeInner::GenericT(g1), TypeInner::GenericT(g2)) => {
+            g1.id == g2.id
+                && g1.name == g2.name
+                && g1.no_infer == g2.no_infer
+                && same_spread_target(cx, &g1.bound, &g2.bound, depth + 1)
+        }
+        (TypeInner::TypeAppT(d1), TypeInner::TypeAppT(d2)) => {
+            d1.from_value == d2.from_value
+                && d1.strictness_kind == d2.strictness_kind
+                && d1.targs.len() == d2.targs.len()
+                && same_spread_target(cx, &d1.type_, &d2.type_, depth + 1)
+                && d1
+                    .targs
+                    .iter()
+                    .zip(d2.targs.iter())
+                    .all(|(t1, t2)| same_spread_target(cx, t1, t2, depth + 1))
+        }
+        (TypeInner::OpenT(t1), TypeInner::OpenT(t2)) => t1.id() == t2.id(),
+        (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) => {
+            d1.ptr_eq(d2)
+                || match (d1.deref(), d2.deref()) {
+                    (DefTInner::TypeT(k1, t1), DefTInner::TypeT(k2, t2)) => {
+                        k1 == k2 && same_spread_target(cx, t1, t2, depth + 1)
+                    }
+                    (DefTInner::ArrT(a1), DefTInner::ArrT(a2)) => match (a1.deref(), a2.deref()) {
+                        (ArrType::ROArrayAT(r1), ArrType::ROArrayAT(r2)) => {
+                            r1.react_dro == r2.react_dro
+                                && r1.literal == r2.literal
+                                && same_spread_target(cx, &r1.elem_t, &r2.elem_t, depth + 1)
+                        }
+                        _ => false,
+                    },
+                    (DefTInner::MixedT(f1, s1), DefTInner::MixedT(f2, s2)) => f1 == f2 && s1 == s2,
+                    (DefTInner::PolyT(p1), DefTInner::PolyT(p2)) => {
+                        p1.id == p2.id
+                            && p1.kind == p2.kind
+                            && p1.strictness_kind == p2.strictness_kind
+                            && p1.tparams.len() == p2.tparams.len()
+                            && p1.tparams.iter().zip(p2.tparams.iter()).all(|(tp1, tp2)| {
+                                tp1.name == tp2.name
+                                    && tp1.polarity == tp2.polarity
+                                    && tp1.is_this == tp2.is_this
+                                    && tp1.is_const == tp2.is_const
+                                    && same_spread_target(cx, &tp1.bound, &tp2.bound, depth + 1)
+                                    && same_opt_spread_target(
+                                        cx,
+                                        &tp1.default,
+                                        &tp2.default,
+                                        depth + 1,
+                                    )
+                            })
+                            && same_spread_target(cx, &p1.t_out, &p2.t_out, depth + 1)
+                    }
+                    _ => false,
+                }
+        }
+        _ => false,
+    }
+}
+
+fn eval_operand_matches_lazy_prop(
+    cx: &Context<'_>,
+    t: &Type,
+    op_t: &Type,
+    prop_d: &Destructor,
+) -> bool {
+    let mut cur = unwrap_without_forcing(cx, t);
+    let mut depth = 0;
+    while depth < 8 {
+        depth += 1;
+        match cur.deref() {
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                if defer_use_t.2.deref() == prop_d && same_spread_target(cx, type_, op_t, 0) {
+                    return true;
+                }
+                let Some(ev) = cx.get_evaluated(id) else {
+                    return false;
+                };
+                cur = unwrap_without_forcing(cx, &ev);
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn spread_matches_lazy_prop(
+    cx: &Context<'_>,
+    m_type: &Type,
+    m_d: &Destructor,
+    op_t: &Type,
+    prop_d: &Destructor,
+) -> bool {
+    let Destructor::SpreadTupleType(data) = m_d else {
+        return false;
+    };
+    eval_operand_matches_lazy_prop(cx, m_type, op_t, prop_d)
+        || data.unresolved.iter().any(|u| {
+            matches!(
+                u,
+                UnresolvedParam::UnresolvedSpreadArg(u_t)
+                    if eval_operand_matches_lazy_prop(cx, &u_t.0, op_t, prop_d)
+            )
+        })
+}
+
+fn canon_stuck_cond_eval_id<'cx>(
+    cx: &mut Context<'cx>,
+    nominal_type: &Rc<NominalType>,
+    d: &Destructor,
+) -> Option<eval::Id> {
+    let canon_reason = flow_common::reason::locationless_reason(VirtualReasonDesc::RType(
+        flow_data_structure_wrapper::smol_str::FlowSmolStr::new_inline(""),
+    ));
+    let t_canon = Type::new(TypeInner::NominalT {
+        reason: canon_reason.dupe(),
+        nominal_type: nominal_type.dupe(),
+    });
+    let defer_canon = TypeDestructorT::new(TypeDestructorTInner(
+        unknown_use(),
+        canon_reason,
+        Rc::new(d.clone()),
+    ));
+    let canonical = flow_cache::eval::id(cx, t_canon, defer_canon);
+    match canonical.deref() {
+        TypeInner::EvalT { id, .. } => Some(id.dupe()),
+        _ => None,
+    }
+}
+
+fn is_canon_stuck_cond_eval<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    d: &Destructor,
+    id: &eval::Id,
+) -> bool {
+    if let TypeInner::NominalT { nominal_type, .. } = t.deref()
+        && matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForConditionalType { .. })
+        )
+        && is_deferrable_stuck_conditional_destructor(d)
+    {
+        return canon_stuck_cond_eval_id(cx, nominal_type, d).as_ref() == Some(id);
+    }
+    false
+}
+
+/// Detects a recursive lazy property-reading operand of `SpreadTupleType` whose already-evaluated
+/// union contains a currently-running `SpreadTupleType` evaluation (`mid != current_spread_id`).
+/// Returns `(op_id, running_ref, replaced_operand)` so the caller can temporarily bind
+/// `cx.evaluated[op_id] = running_ref` for the duration of the spread and restore it on return.
+pub(super) fn find_recursive_spread_operand<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    current_spread_id: Option<&eval::Id>,
+) -> Option<(eval::Id, Type, Type)> {
+    let mut cur = unwrap_without_forcing(cx, t);
+    let mut last_prop_eval: Option<(eval::Id, Type, TypeDestructorT)> = None;
+    let mut depth = 0;
+    while depth < 16 {
+        depth += 1;
+        match cur.deref() {
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                let ev = cx.get_evaluated(id)?;
+                if is_lazy_property_destructor(&defer_use_t.2) {
+                    if !is_fully_resolved_t(cx, &ev) {
+                        return None;
+                    }
+                    last_prop_eval = Some((id.dupe(), type_.dupe(), defer_use_t.dupe()));
+                }
+                cur = unwrap_without_forcing(cx, &ev);
+            }
+            TypeInner::UnionT(union_r, rep) => {
+                let (op_id, op_t, op_defer) = last_prop_eval?;
+                let mut has_enclosing_spread = false;
+                let mut preserved_members = Vec::new();
+                for m in rep.members_iter() {
+                    let unwrapped = unwrap_without_forcing(cx, m);
+                    if let TypeInner::EvalT {
+                        type_: m_type,
+                        id: mid,
+                        defer_use_t: m_defer,
+                    } = unwrapped.deref()
+                    {
+                        let is_running_spread = current_spread_id != Some(mid)
+                            && cx.get_evaluated(mid).is_some_and(|ev| {
+                                matches!(
+                                    ev.deref(),
+                                    TypeInner::NominalT { nominal_type, .. }
+                                        if matches!(
+                                            &nominal_type.nominal_id,
+                                            nominal::Id::StuckEval(
+                                                nominal::StuckEvalKind::StuckEvalForRunningEvaluation(
+                                                    ev_data,
+                                                )
+                                            ) if matches!(ev_data.1, Destructor::SpreadTupleType(_))
+                                        )
+                                )
+                            });
+                        if is_running_spread {
+                            has_enclosing_spread = true;
+                        } else if !spread_matches_lazy_prop(
+                            cx,
+                            m_type,
+                            &m_defer.2,
+                            &op_t,
+                            &op_defer.2,
+                        ) {
+                            preserved_members.push(m.dupe());
+                        }
+                    } else {
+                        preserved_members.push(m.dupe());
+                    }
+                }
+                if !has_enclosing_spread {
+                    return None;
+                }
+                let union_r = union_r.dupe();
+                let running = running_evaluation_ref(
+                    cx,
+                    op_defer.0.dupe(),
+                    &op_defer.1,
+                    &op_t,
+                    &op_defer.2,
+                    op_id.dupe(),
+                );
+                let replaced = if preserved_members.is_empty() {
+                    running.dupe()
+                } else {
+                    preserved_members.insert(0, running.dupe());
+                    type_util::union_of_ts(union_r, preserved_members, None)
+                };
+                return Some((op_id, running, replaced));
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+#[cold]
+#[inline(never)]
+fn eval_stuck_cond_destructor<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+    nominal_type: &Rc<NominalType>,
+    d: &Destructor,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    match &nominal_type.nominal_id {
+        nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+            if !matches!(
+                d,
+                Destructor::NormalizeIntersection { .. } | Destructor::SpreadTupleType(_)
+            ) =>
+        {
+            if is_chained_running_eval_in_cx(cx, nominal_type)
+                && let Some(deferred_id) = canon_stuck_cond_eval_id(cx, nominal_type, d)
+            {
+                let deferred = running_evaluation_ref(cx, use_op, reason, t, d, deferred_id);
+                tout.add(deferred);
+                return Ok(());
+            }
+        }
+        nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForConditionalType { .. })
+            if is_deferrable_stuck_conditional_destructor(d) =>
+        {
+            if let Some(canon_id) = canon_stuck_cond_eval_id(cx, nominal_type, d) {
+                if let Some(running) = cx.get_evaluated(&canon_id).filter(is_running_eval_type) {
+                    tout.add(running);
+                    return Ok(());
+                }
+                let running =
+                    running_evaluation_ref(cx, use_op.dupe(), reason, t, d, canon_id.dupe());
+                return with_temp_evaluated(cx, canon_id, running, |cx| {
+                    eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
+                });
+            }
+        }
+        _ => {}
+    }
+    eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
+}
+
 pub(super) fn eval_destructor<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+    d: &Destructor,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    if let TypeInner::NominalT { nominal_type, .. } = t.deref()
+        && matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(
+                nominal::StuckEvalKind::StuckEvalForConditionalType { .. }
+                    | nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_)
+            )
+        )
+    {
+        return eval_stuck_cond_destructor(
+            cx,
+            env,
+            trace,
+            use_op,
+            reason,
+            t,
+            nominal_type,
+            d,
+            tout,
+        );
+    }
+    eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
+}
+
+fn eval_destructor_inner<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
