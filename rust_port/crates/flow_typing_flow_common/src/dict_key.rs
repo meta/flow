@@ -251,7 +251,17 @@ impl DictKeyAcc {
             return res;
         }
         let has_brand = non_pure_top.iter().any(|a| a.has_brand);
-        res.has_brand = has_brand;
+        let is_pass_through = |a: &DictKeyAcc| {
+            a.has_top
+                || (a.has_brand
+                    && a.str_dom.is_empty()
+                    && a.num_dom.is_empty()
+                    && a.num_str_keys.is_empty()
+                    && a.bool_dom.is_empty()
+                    && a.bigint_dom.is_empty()
+                    && a.sym_dom.is_empty())
+        };
+        let has_restricting_arm = non_pure_top.iter().any(|a| !is_pass_through(a));
 
         let str_augmented: Vec<PrimDomain<FlowSmolStr>> = non_pure_top
             .iter()
@@ -276,24 +286,24 @@ impl DictKeyAcc {
         let str_arms: Vec<(&PrimDomain<FlowSmolStr>, bool)> = str_augmented
             .iter()
             .zip(non_pure_top.iter())
-            .map(|(d, a)| (d, a.has_top || a.has_brand))
+            .map(|(d, a)| (d, is_pass_through(a)))
             .collect();
         let num_arms: Vec<(&PrimDomain<u64>, bool)> = num_augmented
             .iter()
             .zip(non_pure_top.iter())
-            .map(|(d, a)| (d, a.has_top || a.has_brand))
+            .map(|(d, a)| (d, is_pass_through(a)))
             .collect();
         let bool_arms: Vec<(&BoolDomain, bool)> = non_pure_top
             .iter()
-            .map(|a| (&a.bool_dom, a.has_top || a.has_brand))
+            .map(|a| (&a.bool_dom, is_pass_through(a)))
             .collect();
         let bigint_arms: Vec<(&PrimDomain<FlowSmolStr>, bool)> = non_pure_top
             .iter()
-            .map(|a| (&a.bigint_dom, a.has_top || a.has_brand))
+            .map(|a| (&a.bigint_dom, is_pass_through(a)))
             .collect();
         let sym_arms: Vec<(&PrimDomain<ALoc>, bool)> = non_pure_top
             .iter()
-            .map(|a| (&a.sym_dom, a.has_top || a.has_brand))
+            .map(|a| (&a.sym_dom, is_pass_through(a)))
             .collect();
 
         res.str_dom = PrimDomain::intersect(&str_arms, has_brand);
@@ -301,6 +311,12 @@ impl DictKeyAcc {
         res.bool_dom = BoolDomain::intersect(&bool_arms, has_brand);
         res.bigint_dom = PrimDomain::intersect(&bigint_arms, has_brand);
         res.sym_dom = PrimDomain::intersect(&sym_arms, has_brand);
+        let any_dom_non_empty = !res.str_dom.is_empty()
+            || !res.num_dom.is_empty()
+            || !res.bool_dom.is_empty()
+            || !res.bigint_dom.is_empty()
+            || !res.sym_dom.is_empty();
+        res.has_brand = has_brand && (!has_restricting_arm || any_dom_non_empty);
         res
     }
 }
@@ -345,11 +361,21 @@ fn collect_dict_key_acc_with<E>(
                     }
                 }
             }
+            TypeInner::EvalT {
+                type_, defer_use_t, ..
+            } if matches!(
+                defer_use_t.2.deref(),
+                type_::Destructor::NormalizeIntersection { .. }
+            ) =>
+            {
+                collect_dict_key_acc_with(type_, depth + 1, concretize, acc)?;
+            }
             TypeInner::PlaceholderT(..)
             | TypeInner::OpenT(..)
             | TypeInner::EvalT { .. }
             | TypeInner::TypeAppT(..)
             | TypeInner::AnnotT(..)
+            | TypeInner::KeysT(..)
             | TypeInner::GenericT(..) => {
                 acc.saw_unresolved = true;
             }

@@ -360,4 +360,25 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   declare const cycleCfg: CycleCfg;
   cycleCfg.foo as string; // ok
   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
+
+  // Merged interfaces with ignored aliased literal indexers do not emit merge conflicts
+  interface MergeIgnoredAlias {
+    [key: AliasLit]: boolean; // error
+    [key: string]: string;
+  }
+  interface MergeIgnoredAlias {
+    [key: AliasLit]: number; // error
+    [key: string]: string;
+  }
+
+  // Opaque brands & collapsed empty/disjoint branded intersections
+  declare opaque type OpaqueBrand;
+  type BadOpaqueBrandInter = {[key: 'a' & OpaqueBrand]: number}; // error
+
+  type OkDisjointBranded1 = {[key: 'a' & (number & {__brand: 1})]: number}; // ok (empty)
+  type OkDisjointBranded2 = {[key: 1 & (string & {__brand: 1})]: number}; // ok (empty)
+  type OkDisjointBranded3 = {[key: true & (string & {__brand: 1})]: number}; // ok (empty)
+  type OkCollapsedBrand1 = {[key: 'a' & (empty & {__brand: 1})]: number}; // ok (empty)
+  type OkCollapsedBrand2 = {[key: 'a' & (number & string & {__brand: 1})]: number}; // ok (empty)
+  type OkCollapsedBrand3 = {[key: 'a' & ('b' & 'c' & {__brand: 1})]: number}; // ok (empty)
 }

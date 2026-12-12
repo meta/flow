@@ -1162,6 +1162,20 @@ References:
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:328:12
+
+Cannot get `expInter['a']` because property `a` is missing in `ExportedBadInter` [1]. [prop-missing]
+
+   test.js:328:12
+   328|   expInter['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:327:27
+   327|   declare const expInter: ExportedBadInter;
+                                  ^^^^^^^^^^^^^^^^ [1]
+
+
 Error --------------------------------------------------------------------------------------------------- test.js:331:12
 
 Cannot get `expIface['a']` because property `a` is missing in `ExportedBadIface` [1]. [prop-missing]
@@ -1297,5 +1311,32 @@ References:
                           ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:366:11
 
-Found 123 errors
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   366|     [key: AliasLit]: boolean; // error
+                  ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:370:11
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   370|     [key: AliasLit]: number; // error
+                  ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:376:37
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   376|   type BadOpaqueBrandInter = {[key: 'a' & OpaqueBrand]: number}; // error
+                                            ^^^^^^^^^^^^^^^^^
+
+
+
+Found 127 errors
