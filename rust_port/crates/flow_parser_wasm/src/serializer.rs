@@ -2993,14 +2993,7 @@ impl<'a> Serializer<'a> {
                     self.write_node_header(NodeKind::BabelExportNamedDeclaration, loc);
                     self.write_null_node();
                     self.buf.push(1);
-                    let specifier_loc = Loc {
-                        source: loc.source.clone(),
-                        start: Position {
-                            line: loc.start.line,
-                            column: loc.start.column + 7,
-                        },
-                        end: exported.loc.end,
-                    };
+                    let specifier_loc = Loc::between(&batch.loc, &exported.loc);
                     self.write_node_header(NodeKind::ExportNamespaceSpecifier, &specifier_loc);
                     self.serialize_identifier_node(exported);
                     match &decl.source {
