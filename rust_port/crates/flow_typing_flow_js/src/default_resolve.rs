@@ -292,10 +292,6 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ObjTestProtoT(_, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::GetDictValuesT(_, _, use_) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), use_)
         }

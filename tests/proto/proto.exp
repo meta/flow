@@ -455,6 +455,76 @@ Cannot use `number` [1] as a prototype. Expected an object or null. [not-an-obje
                                     ^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------- literal.js:30:36
+
+Cannot use `"a"` [1] as a prototype. Expected an object or null. [not-an-object]
+
+   literal.js:30:36
+   30| var o_invalid_union = { __proto__: literals }; // error x2: 'a' and 'b' are not valid protos
+                                          ^^^^^^^^
+
+References:
+   literal.js:29:25
+   29| declare const literals: 'a' | 'b';
+                               ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- literal.js:30:36
+
+Cannot use `"b"` [1] as a prototype. Expected an object or null. [not-an-object]
+
+   literal.js:30:36
+   30| var o_invalid_union = { __proto__: literals }; // error x2: 'a' and 'b' are not valid protos
+                                          ^^^^^^^^
+
+References:
+   literal.js:29:31
+   29| declare const literals: 'a' | 'b';
+                                     ^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- literal.js:34:1
+
+Cannot cast `o_intersection.q` to `empty` because `1` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   literal.js:34:1
+   34| o_intersection.q as empty; // error: 1 ~> empty
+       ^^^^^^^^^^^^^^^^
+
+References:
+   literal.js:32:43
+   32| declare const intersection: number & { q: 1 };
+                                                 ^ [1]
+   literal.js:34:21
+   34| o_intersection.q as empty; // error: 1 ~> empty
+                           ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- literal.js:38:22
+
+Cannot get `o_union_intersection.b` because property `b` is missing in object literal [1]. [prop-missing]
+
+   literal.js:38:22
+   38| o_union_intersection.b; // error: property `b` not found
+                            ^
+
+References:
+   literal.js:37:28
+   37| var o_union_intersection = { __proto__: union_intersection };
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- literal.js:41:21
+
+Cannot instantiate `Loop` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   41| declare const loop: Loop<number>; // error: recursion limit
+                           ^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------------ null.js:5:8
 
 Cannot call `o_null.toString` because property `toString` is missing in object literal [1]. [prop-missing]
@@ -548,4 +618,4 @@ Mutating this prototype is unsupported. [cannot-write]
 
 
 
-Found 40 errors
+Found 45 errors

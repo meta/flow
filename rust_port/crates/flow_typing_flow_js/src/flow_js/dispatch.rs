@@ -7034,35 +7034,6 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        (AnyT(_, _) | PlaceholderT(_), ObjTestProtoT(reason_op, u_inner)) => {
-            let any = flow_js_utils::any_result(l, reason_op.dupe());
-            u_inner.add(any);
-        }
-        (DefT(_, deref!(NullT(_))), ObjTestProtoT(reason_op, u_inner)) => {
-            let null_proto = Type::new(NullProtoT(reason_op.dupe().replace_desc(None)));
-            u_inner.add(null_proto);
-        }
-        (_, ObjTestProtoT(reason_op, u_inner)) => {
-            let proto = if flow_js_utils::object_like(l) {
-                helpers::reposition(
-                    cx,
-                    env,
-                    Some(trace),
-                    reason_op.loc().dupe(),
-                    None,
-                    None,
-                    l.dupe(),
-                )?
-            } else {
-                flow_js_utils::add_output_with_env(
-                    cx,
-                    env,
-                    flow_js_utils::invalid_prototype_error(reason_op.loc().dupe(), l),
-                )?;
-                Type::new(ObjProtoT(reason_op.dupe().replace_desc(None)))
-            };
-            u_inner.add(proto);
-        }
 
         // **************************************************
         // * instances of classes follow declared hierarchy *

@@ -6490,17 +6490,7 @@ fn object_<'a>(
                             None
                         };
                     let vt = vt_cast.as_ref().unwrap_or(raw_vt);
-                    let collector = TypeCollector::create();
-                    flow_js::flow_non_speculating(
-                        cx,
-                        (
-                            vt,
-                            &UseT::new(UseTInner::ObjTestProtoT(reason.dupe(), collector.dupe())),
-                        ),
-                    )?;
-                    let t = collector
-                        .union_opt(reason.dupe())
-                        .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason));
+                    let t = type_operation_utils::obj_test_proto(cx, &reason, vt)?;
                     let acc = acc.add_proto(t);
                     prop_asts.push(Property::NormalProperty(NormalProperty::Init {
                         loc: prop_loc.dupe(),
@@ -15299,20 +15289,7 @@ fn static_method_call_object<'a>(
             let e_ast = expression(None, None, None, cx, e)?;
             let e_t = e_ast.loc().1.dupe();
             let proto_reason = mk_reason(None, e.loc().dupe());
-            let collector = TypeCollector::create();
-            flow_js::flow_non_speculating(
-                cx,
-                (
-                    &e_t,
-                    &UseT::new(UseTInner::ObjTestProtoT(
-                        proto_reason.dupe(),
-                        collector.dupe(),
-                    )),
-                ),
-            )?;
-            let proto = collector
-                .union_opt(proto_reason.dupe())
-                .unwrap_or_else(|| tvar_resolver::default_no_lowers(&proto_reason));
+            let proto = type_operation_utils::obj_test_proto(cx, &proto_reason, &e_t)?;
             let t = obj_type::mk_with_proto(
                 cx,
                 reason.dupe(),

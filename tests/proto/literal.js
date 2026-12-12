@@ -25,3 +25,23 @@ o_loop.p as empty; // error: number ~> empty
 o_loop.q as empty; // error: property `q` not found
 
 var o_invalid = { __proto__: 0 }; // error: 0 is not a valid proto
+
+declare const literals: 'a' | 'b';
+var o_invalid_union = { __proto__: literals }; // error x2: 'a' and 'b' are not valid protos
+
+declare const intersection: number & { q: 1 };
+var o_intersection = { __proto__: intersection };
+o_intersection.q as empty; // error: 1 ~> empty
+
+declare const union_intersection: ({ b: 1 } | number) & { a: 1 };
+var o_union_intersection = { __proto__: union_intersection };
+o_union_intersection.b; // error: property `b` not found
+
+type Loop<X> = X extends number ? Loop<X> : { q: 1 };
+declare const loop: Loop<number>; // error: recursion limit
+var o_loop_conditional = { __proto__: loop };
+
+type Id<X> = X;
+type SelfIntersection<X> = Id<SelfIntersection<X>> & { q: 1 };
+declare const self_intersection: SelfIntersection<string>;
+var o_self_intersection = { __proto__: self_intersection };

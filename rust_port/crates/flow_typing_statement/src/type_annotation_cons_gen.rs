@@ -40,6 +40,7 @@ use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
+use flow_typing_utils::type_operation_utils;
 use flow_utils_concurrency::job_error::JobError;
 
 pub fn specialize<'a>(
@@ -139,14 +140,7 @@ pub fn mixin<'a>(cx: &mut Context<'a>, reason: Reason, i: Type) -> Type {
 pub fn obj_test_proto<'a>(cx: &mut Context<'a>, reason: Reason, t: Type) -> Type {
     let reason_inner = reason.dupe();
     let f = move |cx: &mut Context<'_>, t: Type| -> Result<Type, JobError> {
-        let reason_for_proto = reason_inner.dupe();
-        let collector = TypeCollector::create();
-        let use_t = UseT::new(UseTInner::ObjTestProtoT(reason_for_proto, collector.dupe()));
-        flow_js::flow_non_speculating(cx, (&t, &use_t))?;
-        let t = collector
-            .union_opt(reason_inner.dupe())
-            .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner));
-        Ok(t)
+        type_operation_utils::obj_test_proto(cx, &reason_inner, &t)
     };
     map_on_resolved_type(cx, reason, t, f)
 }

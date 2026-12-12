@@ -1488,7 +1488,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("[{}]", xs.join("; "));
             p(cx, use_t, true, &extra)
         }
-        UseTInner::ObjTestProtoT(_, _) => p(cx, use_t, true, ""),
         UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { index, .. })) => {
             let extra = match index {
                 type_::OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(t) => {

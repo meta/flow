@@ -1820,6 +1820,97 @@ pub mod special_cased_functions {
     }
 }
 
+/// The prototype of an object whose `__proto__` is `t`, as in `{__proto__: t}` and
+/// `Object.create(t)`.
+pub fn obj_test_proto<'cx>(
+    cx: &mut Context<'cx>,
+    reason_op: &Reason,
+    t: &Type,
+) -> Result<Type, JobError> {
+    let collector = type_::type_collector::TypeCollector::create();
+    flow_js_utils::flow_js_result_to_job_error(obj_test_proto_with_env(
+        cx,
+        &FlowJsEnv::entry(),
+        reason_op,
+        t,
+        &collector,
+    ))?;
+    Ok(collector
+        .union_opt(reason_op.dupe())
+        .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_op)))
+}
+
+fn obj_test_proto_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason_op: &Reason,
+    t: &Type,
+    collector: &type_::type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    for l in FlowJs::possible_concrete_types_for_object_assign(cx, env, reason_op, t)? {
+        match l.deref() {
+            TypeInner::IntersectionT(reason, rep) => {
+                let cases = rep
+                    .members_iter()
+                    .map(|member| {
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            let member_collector = type_::type_collector::TypeCollector::create();
+                            obj_test_proto_with_env(cx, env, reason_op, member, &member_collector)?;
+                            (member_collector.collect_to_vec().into_iter())
+                                .for_each(|proto| collector.add(proto));
+                            Ok(())
+                        })
+                            as Box<
+                                dyn FnOnce(
+                                        &mut Context<'cx>,
+                                        &FlowJsEnv,
+                                    )
+                                        -> Result<(), FlowJsException>
+                                    + '_,
+                            >
+                    })
+                    .collect();
+                let any = type_::any_t::at(type_::AnySource::AnyError(None), reason.loc().dupe());
+                speculation_flow::try_custom(
+                    cx,
+                    env,
+                    None,
+                    None,
+                    Some(Box::new(move |_, _| {
+                        collector.add(any);
+                        Ok(())
+                    })),
+                    reason_op.loc().dupe(),
+                    cases,
+                )?;
+            }
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => {
+                collector.add(flow_js_utils::any_result(&l, reason_op.dupe()));
+            }
+            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::NullT(_)) => {
+                collector.add(type_::null_proto::why(reason_op.dupe()));
+            }
+            _ if flow_js_utils::object_like(&l) => {
+                collector.add(flow_js::reposition_with_env(
+                    cx,
+                    env,
+                    reason_op.loc().dupe(),
+                    l.dupe(),
+                )?);
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::invalid_prototype_error(reason_op.loc().dupe(), &l),
+                )?;
+                collector.add(type_::obj_proto::why(reason_op.dupe()));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn perform_type_cast<'cx>(
     cx: &mut Context<'cx>,
     use_op: UseOp,

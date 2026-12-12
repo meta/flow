@@ -3761,7 +3761,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         i32,
         bool,
     ),
-    ObjTestProtoT(Reason, type_collector::TypeCollector),
     ArrRestT(Box<ArrRestTData>),
     GetKeysT {
         reason: Reason,
@@ -3864,7 +3863,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ObjRestT(a, b, c, d, e) => {
                 UseTInner::ObjRestT(a.clone(), b.clone(), c.clone(), *d, *e)
             }
-            UseTInner::ObjTestProtoT(a, b) => UseTInner::ObjTestProtoT(a.clone(), b.clone()),
             UseTInner::ArrRestT(a) => UseTInner::ArrRestT(a.clone()),
             UseTInner::GetKeysT {
                 reason,
@@ -3974,9 +3972,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1 == a2,
             (UseTInner::ObjRestT(a1, b1, c1, d1, e1), UseTInner::ObjRestT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
-            }
-            (UseTInner::ObjTestProtoT(a1, b1), UseTInner::ObjTestProtoT(a2, b2)) => {
-                a1 == a2 && b1 == b2
             }
             (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1 == a2,
             (
@@ -4114,10 +4109,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 d.hash(state);
                 e.hash(state);
             }
-            UseTInner::ObjTestProtoT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::ArrRestT(a) => a.hash(state),
             UseTInner::GetKeysT {
                 reason,
@@ -4215,7 +4206,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
-                UseTInner::ObjTestProtoT(..) => 31,
                 UseTInner::ArrRestT(..) => 33,
                 UseTInner::GetKeysT { .. } => 34,
                 UseTInner::HasOwnPropT(..) => 35,
@@ -4322,9 +4312,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     .then_with(|| c1.cmp(c2))
                     .then_with(|| d1.cmp(d2))
                     .then_with(|| e1.cmp(e2))
-            }
-            (UseTInner::ObjTestProtoT(a1, b1), UseTInner::ObjTestProtoT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
             (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1.cmp(a2),
             (
@@ -4469,9 +4456,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(d)
                 .field(e)
                 .finish(),
-            UseTInner::ObjTestProtoT(a, b) => {
-                f.debug_tuple("ObjTestProtoT").field(a).field(b).finish()
-            }
             UseTInner::ArrRestT(a) => f.debug_tuple("ArrRestT").field(a).finish(),
             UseTInner::GetKeysT {
                 reason,
@@ -13769,7 +13753,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
         UseTInner::MixinT(..) => "MixinT".to_string(),
         UseTInner::ObjRestT(..) => "ObjRestT".to_string(),
-        UseTInner::ObjTestProtoT(..) => "ObjTestProtoT".to_string(),
         UseTInner::ReactKitT(..) => "ReactKitT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),

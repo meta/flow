@@ -1468,7 +1468,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
             | UseTInner::CallT(..)
-            | UseTInner::ObjTestProtoT(..)
             | UseTInner::MethodT(..)
             | UseTInner::PrivateMethodT(..)
             | UseTInner::GetProtoT(..)
