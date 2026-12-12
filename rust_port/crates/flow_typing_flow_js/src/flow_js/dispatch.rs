@@ -136,6 +136,71 @@ enum TailCall {
     /// Replaces a tail call to `rec_flow()` (e.g. from EvalT, OpenT handlers):
     /// uses given trace, propagates LimitExceeded.
     RecFlow(Type, UseT<Cx>, DepthTrace),
+    /// Replaces a tail call to `rec_flow()` under a derived `FlowJsEnv` (e.g.
+    /// after `type_app_expansion::push_unless_loop`). When `expanding_type_app`
+    /// is `Some(app)`, `u` is a `ConcretizeT` and `app` stays on its
+    /// `expanding_type_apps` stack until the trampoline returns.
+    RecFlowInEnv {
+        env: FlowJsEnv,
+        l: Type,
+        u: UseT<Cx>,
+        trace: DepthTrace,
+        expanding_type_app: Option<Type>,
+    },
+}
+
+struct ExpandingTypeAppGuard {
+    first: Option<(UseT<Cx>, usize)>,
+    rest: Vec<(UseT<Cx>, usize)>,
+}
+
+impl ExpandingTypeAppGuard {
+    fn new() -> Self {
+        Self {
+            first: None,
+            rest: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, u: &UseT<Cx>, app: Type) {
+        if let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref() {
+            seen.push_expanding_type_app(app);
+            if let Some((last, count)) = self.rest.last_mut() {
+                if last.ptr_eq(u) {
+                    *count += 1;
+                } else {
+                    self.rest.push((u.dupe(), 1));
+                }
+            } else if let Some((first, count)) = self.first.as_mut() {
+                if first.ptr_eq(u) {
+                    *count += 1;
+                } else {
+                    self.rest.push((u.dupe(), 1));
+                }
+            } else {
+                self.first = Some((u.dupe(), 1));
+            }
+        }
+    }
+}
+
+impl Drop for ExpandingTypeAppGuard {
+    fn drop(&mut self) {
+        for (u, count) in self.rest.drain(..).rev() {
+            if let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref() {
+                for _ in 0..count {
+                    seen.pop_expanding_type_app();
+                }
+            }
+        }
+        if let Some((u, count)) = self.first.take()
+            && let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref()
+        {
+            for _ in 0..count {
+                seen.pop_expanding_type_app();
+            }
+        }
+    }
 }
 
 fn upper_operation_reason_or<CX: ContextFamily>(u: &UseT<CX>, fallback: &Reason) -> Reason {
@@ -871,17 +936,31 @@ pub(super) fn __flow<'cx>(
     let res = (|| -> Result<(), FlowJsException> {
         let mut tc = __flow_impl(cx, env, (l, u), trace)?;
         let mut tc_env: Option<FlowJsEnv> = None;
-        let mut catch_limit: Option<(Type, UseT<Cx>, Reason)> = None;
+        let mut catch_limit: Option<(FlowJsEnv, Type, UseT<Cx>, Reason)> = None;
+        let mut expanding_guard = ExpandingTypeAppGuard::new();
 
         // Process tail calls iteratively instead of recursing
         while let Some(tail_call) = tc {
             let (tc_l, tc_u, tc_trace) = match tail_call {
                 TailCall::Flow(new_env, l, u, reason) => {
-                    tc_env = Some(new_env);
-                    catch_limit = Some((l.dupe(), u.dupe(), reason));
+                    tc_env = Some(new_env.dupe());
+                    catch_limit = Some((new_env, l.dupe(), u.dupe(), reason));
                     (l, u, DepthTrace::unit_trace())
                 }
                 TailCall::RecFlow(l, u, t) => (l, u, t),
+                TailCall::RecFlowInEnv {
+                    env: new_env,
+                    l,
+                    u,
+                    trace,
+                    expanding_type_app,
+                } => {
+                    tc_env = Some(new_env);
+                    if let Some(app) = expanding_type_app {
+                        expanding_guard.push(&u, app);
+                    }
+                    (l, u, trace)
+                }
             };
             let cur_env = tc_env.as_ref().unwrap_or(env);
             if __flow_check_fast_paths(cx, cur_env, (&tc_l, &tc_u), &tc_trace, &mut scope) {
@@ -889,7 +968,10 @@ pub(super) fn __flow<'cx>(
             }
             match __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace) {
                 Ok(next) => tc = next,
-                Err(FlowJsException::LimitExceeded) if let Some((cl, cu, ru)) = catch_limit => {
+                Err(FlowJsException::LimitExceeded)
+                    if let Some((catch_env, cl, cu, ru)) = catch_limit =>
+                {
+                    drop(expanding_guard);
                     // flow() handles LimitExceeded by recording an error and continuing
                     let rl = reason_of_t(&cl).dupe();
                     let use_op = use_op_of_use_t_for_recursion_limit(&cu);
@@ -901,7 +983,7 @@ pub(super) fn __flow<'cx>(
                         UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
                         _ => pick_recursion_limit_loc(cx, &rl, &ru),
                     };
-                    add_recursion_limit_error(cx, cur_env, loc, use_op)?;
+                    add_recursion_limit_error(cx, &catch_env, loc, use_op)?;
                     break;
                 }
                 Err(e) => return Err(e),
@@ -2439,7 +2521,11 @@ fn __flow_impl<'cx>(
                 targs.dupe(),
                 *strictness_kind,
             )?;
-            rec_flow(cx, env, trace, (&t, u))?;
+            return Ok(Some(TailCall::RecFlow(
+                t,
+                u.dupe(),
+                DepthTrace::rec_trace(trace),
+            )));
         }
         // This is the second step in checking a TypeAppT ~> TypeAppT.
         // The first step is in subtyping_kit.rs, and concretizes the c (the
@@ -2638,13 +2724,9 @@ fn __flow_impl<'cx>(
                     targs,
                 )
             {
-                let env = &env;
-                if let Some(seen) = seen {
-                    seen.push_expanding_type_app(l.dupe());
-                }
-                let result = mk_typeapp_instance_annot(
+                let t = mk_typeapp_instance_annot(
                     cx,
-                    env,
+                    &env,
                     Some(trace),
                     use_op.dupe(),
                     &reason_op,
@@ -2654,12 +2736,14 @@ fn __flow_impl<'cx>(
                     type_,
                     targs.dupe(),
                     *strictness_kind,
-                )
-                .and_then(|t| rec_flow(cx, env, trace, (&t, u)));
-                if let Some(seen) = seen {
-                    seen.pop_expanding_type_app();
-                }
-                result?;
+                )?;
+                return Ok(Some(TailCall::RecFlowInEnv {
+                    env,
+                    l: t,
+                    u: u.dupe(),
+                    trace: DepthTrace::rec_trace(trace),
+                    expanding_type_app: seen.map(|_| l.dupe()),
+                }));
             }
         }
         // Concretize types for type inspection purpose up to this point. The rest are

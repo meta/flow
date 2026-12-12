@@ -363,6 +363,25 @@ References:
       ^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------ recursive_conditional.js:2:21
+
+Cannot instantiate `Loop` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   2| declare const loop: Loop<number>; // error: recursion limit
+                          ^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------- recursive_conditional.js:3:1
+
+Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-object-assign]
+
+   3| Object.assign({}, loop);
+      ^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error ---------------------------------------------------------------------------------------------------- scope.js:32:3
 
 Cannot cast `obj.attr` to `number` because `"hello"` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -551,4 +570,4 @@ Flow's support for `Object.assign` is unsafe. Use spreads instead. [unsafe-objec
 
 
 
-Found 39 errors
+Found 41 errors
