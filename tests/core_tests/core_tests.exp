@@ -51,8 +51,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:50:26
     50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:268:24
-   268| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:242:24
+   242| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
@@ -75,8 +75,8 @@ Cannot assign `new Map(...)` to `y` because in type argument `K` [1]: `"foo"` [2
                                                    ^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:246:15
-   246| interface Map<K, V> extends ReadonlyMap<K, V> {
+   <BUILTINS>/misc.js:220:15
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {
                       ^ [1]
    map.js:29:16
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -93,8 +93,8 @@ Cannot assign `new Map(...)` to `y` because in type argument `V` [1]: `123` [2] 
                                                           ^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:246:18
-   246| interface Map<K, V> extends ReadonlyMap<K, V> {
+   <BUILTINS>/misc.js:220:18
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {
                          ^ [1]
    map.js:29:24
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -554,8 +554,8 @@ Cannot cast `numSet` to `Set<number | string>` because in type argument `T` [1]:
         ^^^^^^
 
 References:
-   <BUILTINS>/misc.js:258:15
-   258| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:232:15
+   232| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:25:24
     25| numSet as Set<number | string>; // error
@@ -575,8 +575,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: `string` 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:258:15
-   258| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:232:15
+   232| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:31:14
     31| inter as Set<string>; // error
@@ -597,8 +597,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: [incompat
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:258:15
-   258| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:232:15
+   232| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:28:29
     28| declare const unionSet: Set<number | string>;

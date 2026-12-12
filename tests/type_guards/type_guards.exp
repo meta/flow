@@ -2091,8 +2091,8 @@ Error --------------------------------------------------------------------------
                                          ^^^^^^^^^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:242:11
-   242| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:216:11
+   216| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
 
 
@@ -2106,8 +2106,8 @@ Error --------------------------------------------------------------------------
                                          ^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:270:11
-   270| interface Iterable<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:244:11
+   244| interface Iterable<out T, out TReturn, in TNext> {}
                   ^^^^^^^^ [2]
 
 
@@ -2121,8 +2121,8 @@ Cannot return `(typeof x) == "number"` because `Generator<unknown, boolean, empt
                  ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:242:11
-   242| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:216:11
+   216| interface Generator<out T, out TReturn, in TNext> {}
                   ^^^^^^^^^ [1]
    invalid.js:19:34
     19| function *generator(x: unknown): x is number { // error
@@ -2164,8 +2164,8 @@ Cannot return `(typeof x) == "number"` because `Promise<boolean>` [1] is incompa
                  ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:195:11
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:11
+   169| interface Promise<out T = unknown> {}
                   ^^^^^^^ [1]
    invalid.js:28:35
     28| async function async(x: unknown): x is number { // error

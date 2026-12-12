@@ -306,13 +306,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringPrefix` [1] without 1-2 type arguments. [missing-type-arg]
 
    prefix.js:77:15
-    77| type NoArgs = StringPrefix; // ERROR
-                      ^^^^^^^^^^^^
+   77| type NoArgs = StringPrefix; // ERROR
+                     ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:112:18
-   112| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:18
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:78:21
@@ -320,13 +320,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringPrefix` [1] with fewer than 1 type argument. [missing-type-arg]
 
    prefix.js:78:21
-    78| type ZeroTypeArgs = StringPrefix<>; // ERROR
-                            ^^^^^^^^^^^^^^
+   78| type ZeroTypeArgs = StringPrefix<>; // ERROR
+                           ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:112:18
-   112| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:18
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- prefix.js:79:24
@@ -334,13 +334,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringPrefix` [1] with more than 2 type arguments. [extra-type-arg]
 
    prefix.js:79:24
-    79| type TooManyTypeArgs = StringPrefix<'foo', 'bar', 'baz'>; // ERROR
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   79| type TooManyTypeArgs = StringPrefix<'foo', 'bar', 'baz'>; // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:112:18
-   112| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:86:18
+   86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- prefix.js:84:1
@@ -435,8 +435,8 @@ Cannot instantiate `StringPrefix` because in type argument `R`: `1` [1] is incom
                                                     ^ [1]
 
 References:
-   <BUILTINS>/misc.js:112:55
-   112| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
+   <BUILTINS>/misc.js:86:55
+    86| type StringPrefix<out P extends string, out R extends string = string> = `${P}${R}`;
                                                               ^^^^^^ [2]
 
 
@@ -596,13 +596,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringSuffix` [1] without 1-2 type arguments. [missing-type-arg]
 
    suffix.js:62:15
-    62| type NoArgs = StringSuffix; // ERROR
-                      ^^^^^^^^^^^^
+   62| type NoArgs = StringSuffix; // ERROR
+                     ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:121:18
-   121| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:18
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- suffix.js:63:21
@@ -610,13 +610,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringSuffix` [1] with fewer than 1 type argument. [missing-type-arg]
 
    suffix.js:63:21
-    63| type ZeroTypeArgs = StringSuffix<>; // ERROR
-                            ^^^^^^^^^^^^^^
+   63| type ZeroTypeArgs = StringSuffix<>; // ERROR
+                           ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:121:18
-   121| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:18
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- suffix.js:64:24
@@ -624,13 +624,13 @@ Error --------------------------------------------------------------------------
 Cannot use `StringSuffix` [1] with more than 2 type arguments. [extra-type-arg]
 
    suffix.js:64:24
-    64| type TooManyTypeArgs = StringSuffix<'foo', 'bar', 'baz'>; // ERROR
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   64| type TooManyTypeArgs = StringSuffix<'foo', 'bar', 'baz'>; // ERROR
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:121:18
-   121| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/misc.js:95:18
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- suffix.js:69:1
@@ -723,13 +723,13 @@ Cannot instantiate `StringSuffix` because in type argument `R`: `1` [1] is incom
 [incompatible-type]
 
    suffix.js:96:45
-    96| type RemainderTypeErr = StringSuffix<'foo', 1>; // ERROR
-                                                    ^ [1]
+   96| type RemainderTypeErr = StringSuffix<'foo', 1>; // ERROR
+                                                   ^ [1]
 
 References:
-   <BUILTINS>/misc.js:121:55
-   121| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
-                                                              ^^^^^^ [2]
+   <BUILTINS>/misc.js:95:55
+   95| type StringSuffix<out S extends string, out R extends string = string> = `${R}${S}`;
+                                                             ^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------------------------- suffix.js:101:3

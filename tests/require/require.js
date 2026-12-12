@@ -31,5 +31,5 @@ require(a); // Error: Param must be string literal
 require(`./E`); // template literals are ok...
 require(`${'./E'}`); // error: but only if they have no expressions
 
-// require.call is allowed but circumverts Flow's static analysis
-require.call(null, "DoesNotExist");
+// Non-direct uses of `require` require a libdef declaring `require`
+require.call(null, "DoesNotExist"); // Error: cannot-resolve-name

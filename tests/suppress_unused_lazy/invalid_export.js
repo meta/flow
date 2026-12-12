@@ -5,5 +5,5 @@
 import {b} from './b';
 
 function bar() {
-  const x = module.exports;
+  module.exports = 1;
 }

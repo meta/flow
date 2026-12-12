@@ -1,5 +1,5 @@
 // @flow
 
 function foo() {
-  const x = module.exports;
+  module.exports = 1;
 }

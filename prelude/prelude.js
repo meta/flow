@@ -80,13 +80,6 @@ declare opaque type $Flow$ModuleRef<out T>;
 declare opaque type $Flow$EsmModuleMarkerWrapperInModuleRef<out T>: T;
 declare opaque type React$CreateElement;
 
-declare var module: {
-  exports: any,
-  ...
-};
-
-declare var exports: {writeonly [key: string]: unknown};
-
 declare module 'react' {
   type Node = any;
   type RefSetter<T> = any;

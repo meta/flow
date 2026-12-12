@@ -1,21 +1,21 @@
 FLOW STATUS:
-Error ------------------------------------------------------------------------------------------------- libs/libs.js:3:1
+Error ------------------------------------------------------------------------------------------------ libs/libs.js:15:1
 
 Cannot use block statements in a library file. The statement will be ignored. [unsupported-syntax]
 
-      v
-   3| {
-   4|   exports.foo = 5;
-   5| }
-      ^
+       v
+   15| {
+   16|   exports.foo = 5;
+   17| }
+       ^
 
 
-Error ------------------------------------------------------------------------------------------------- libs/libs.js:4:3
+Error ------------------------------------------------------------------------------------------------ libs/libs.js:16:3
 
 Exports can only appear at the top level [invalid-export]
 
-   4|   exports.foo = 5;
-        ^^^^^^^
+   16|   exports.foo = 5;
+         ^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------- bad-default-export.js:4:3

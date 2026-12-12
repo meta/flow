@@ -110,3 +110,5 @@ declare namespace non_ns_type {
 declare namespace non_ns_type {
   type T1 = string;
 }
+
+declare var global: any;

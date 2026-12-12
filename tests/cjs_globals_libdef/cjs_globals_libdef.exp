@@ -1,0 +1,54 @@
+Error --------------------------------------------------------------------------------------------- exports_hint.js:4:19
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at identifier: [signature-verification-failure]
+
+   4| exports.handler = req => {
+                        ^^^
+
+
+Error ---------------------------------------------------------------------------------------------- exports_hint.js:6:3
+
+Cannot cast `req` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   exports_hint.js:6:3
+   6|   req as string; // Error: incompatible-type
+        ^^^
+
+References:
+   lib/cjs.js:3:18
+   3|   handler: (req: number) => void,
+                       ^^^^^^ [1]
+   exports_hint.js:6:10
+   6|   req as string; // Error: incompatible-type
+               ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- module_exports_hint.js:4:26
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Missing type
+annotation at identifier: [signature-verification-failure]
+
+   4| module.exports.handler = req => {
+                               ^^^
+
+
+Error --------------------------------------------------------------------------------------- module_exports_hint.js:6:3
+
+Cannot cast `req` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   module_exports_hint.js:6:3
+   6|   req as string; // Error: incompatible-type
+        ^^^
+
+References:
+   lib/cjs.js:3:18
+   3|   handler: (req: number) => void,
+                       ^^^^^^ [1]
+   module_exports_hint.js:6:10
+   6|   req as string; // Error: incompatible-type
+               ^^^^^^ [2]
+
+
+
+Found 4 errors

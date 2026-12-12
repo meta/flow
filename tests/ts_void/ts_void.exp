@@ -247,8 +247,8 @@ Cannot assign `g()` to `c` because in type argument `TNext` [1]: `void` [2] is i
                                                   ^^^
 
 References:
-   <BUILTINS>/misc.js:268:43
-   268| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:242:43
+   242| interface Iterator<out T, out TReturn, in TNext> {}
                                                   ^^^^^ [1]
    generators.js:4:16
      4|   (yield 1) as void;
@@ -319,8 +319,8 @@ Cannot cast `asyncNoReturn()` to `Promise<undefined>` because in type argument `
         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:195:23
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
                               ^ [1]
    inferred_return.js:11:31
     11| async function asyncNoReturn() {}
@@ -365,8 +365,8 @@ Cannot cast `asyncMayThrow()` to `Promise<undefined>` because in type argument `
         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:195:23
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
                               ^ [1]
    inferred_return.js:23:5
     23|     return;
@@ -447,8 +447,8 @@ Cannot cast `exportedAsync()` to `Promise<undefined>` because in type argument `
         ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:195:23
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
                               ^ [1]
    inferred_return.js:51:38
     51| export async function exportedAsync() {}
@@ -552,8 +552,8 @@ with `number` [3]. [incompatible-type]
                                                                 ^ [2]
 
 References:
-   <BUILTINS>/misc.js:195:23
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
                               ^ [1]
    inferred_return_neighbors.js:79:31
     79| const wrapped: () => Promise<?number> = wrap(async () => {}); // ERROR

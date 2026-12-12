@@ -2,5 +2,5 @@
 
 function foo() {
   // $FlowFixMe[invalid-export]
-  const x = module.exports;
+  module.exports = 1;
 }

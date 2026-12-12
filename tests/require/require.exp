@@ -6,6 +6,183 @@ Error --------------------------------------------------------------------------
        ^^^^^^^
 
 
+Error -------------------------------------------------------------------------------------------------------- E.js:10:1
+
+Cannot resolve name `exports`. [cannot-resolve-name]
+
+   10| exports = {stringValue: ''};
+       ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_globals.js:12:1
+
+Cannot resolve name `global`. [cannot-resolve-name]
+
+   12| global; // Error: cannot-resolve-name
+       ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_globals.js:13:1
+
+Cannot resolve name `module`. [cannot-resolve-name]
+
+   13| module.id; // Error: cannot-resolve-name
+       ^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_globals.js:14:1
+
+Cannot resolve name `require`. [cannot-resolve-name]
+
+   14| require.resolve('./A'); // Error: cannot-resolve-name
+       ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_globals.js:15:1
+
+Cannot resolve name `exports`. [cannot-resolve-name]
+
+   15| exports.fromExports; // Error: cannot-resolve-name
+       ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- cjs_globals.js:16:1
+
+Cannot resolve name `module`. [cannot-resolve-name]
+
+   16| module.exports.fromModuleExports; // Error: single cannot-resolve-name on `module`
+       ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:17:18
+
+Cannot resolve name `module`. [cannot-resolve-name]
+
+   17| type TM = typeof module; // Error: cannot-resolve-name
+                        ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:18:18
+
+Cannot resolve name `exports`. [cannot-resolve-name]
+
+   18| type TE = typeof exports; // Error: cannot-resolve-name
+                        ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:19:18
+
+Cannot resolve name `require`. [cannot-resolve-name]
+
+   19| type TR = typeof require; // Error: cannot-resolve-name
+                        ^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:20:18
+
+Cannot resolve name `global`. [cannot-resolve-name]
+
+   20| type TG = typeof global; // Error: cannot-resolve-name
+                        ^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:25:20
+
+Cannot assign `'bad'` to `module.exports` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   cjs_globals.js:25:20
+   25|   module.exports = 'bad'; // Error: incompatible-type
+                          ^^^^^ [1]
+
+References:
+   cjs_globals.js:24:27
+   24|   const module: {exports: number} = {exports: 1};
+                                 ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- cjs_globals.js:28:20
+
+Cannot assign function to `exports.fn` because in the first parameter: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   cjs_globals.js:28:20
+   28|   exports.fn = (x: string) => 1; // Error: incompatible-type
+                          ^^^^^^ [1]
+
+References:
+   cjs_globals.js:26:27
+   26|   const exports: {fn: (x: number) => number} = {fn: x => x};
+                                 ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- cjs_globals_refined.js:4:20
+
+Cannot assign `'wrong'` to `module.exports.a` because `"wrong"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   cjs_globals_refined.js:4:20
+   4| module.exports.a = 'wrong'; // Error: incompatible-type
+                         ^^^^^^^ [1]
+
+References:
+   cjs_globals_refined.js:3:32
+   3| module.exports = {a: 1} as {a: number};
+                                     ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------- cjs_globals_refined.js:7:16
+
+Cannot assign `2` to `module.exports.a` because property `a` is not writable. [cannot-write]
+
+   7| module.exports.a = 2; // Error: cannot-write
+                     ^
+
+
+Error ------------------------------------------------------------------------------------- cjs_globals_refined.js:10:16
+
+Cannot assign `1` to `module.exports.foo` because property `foo` is missing in `null` [1]. [incompatible-use]
+
+   cjs_globals_refined.js:10:16
+   10| module.exports.foo = 1; // Error: incompatible-use
+                      ^^^
+
+References:
+   cjs_globals_refined.js:9:18
+    9| module.exports = null;
+                        ^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------- cjs_globals_refined.js:13:16
+
+Cannot assign `2` to `module.exports.b` because property `b` is missing in object literal [1]. [prop-missing]
+
+   cjs_globals_refined.js:13:16
+   13| module.exports.b = 2; // Error: prop-missing
+                      ^
+
+References:
+   cjs_globals_refined.js:12:18
+   12| module.exports = {a: 1};
+                        ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------- cjs_globals_refined.js:20:3
+
+Cannot cast `req` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   cjs_globals_refined.js:20:3
+   20|   req as string; // Error: incompatible-type
+         ^^^
+
+References:
+   cjs_globals_refined.js:16:18
+   16|   handler: (req: number) => void,
+                        ^^^^^^ [1]
+   cjs_globals_refined.js:20:10
+   20|   req as string; // Error: incompatible-type
+                ^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------- require-type-error.js:4:8
 
 Property `MyType` is missing in `{readonly default: {}}` [1]. [prop-missing]
@@ -89,5 +266,13 @@ The parameter passed to `require` must be a string literal. [unsupported-syntax]
        ^^^^^^^^^^^^^^^^^^^
 
 
+Error -------------------------------------------------------------------------------------------------- require.js:35:1
 
-Found 7 errors
+Cannot resolve name `require`. [cannot-resolve-name]
+
+   35| require.call(null, "DoesNotExist"); // Error: cannot-resolve-name
+       ^^^^^^^
+
+
+
+Found 25 errors

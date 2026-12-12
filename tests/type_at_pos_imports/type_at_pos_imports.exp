@@ -305,27 +305,27 @@ module-export-0.js:3:20,3:20
 
 module-export-1.js:3:8
 Flags:
-(property) exports: number
+number
 module-export-1.js:3:8,3:14
 
 module-export-1.js:5:9
 Flags:
-(property) exports: number
+number
 module-export-1.js:5:8,5:14
 
 module-export-1.js:9:10
 Flags:
-(property) exports: string
+string
 module-export-1.js:9:10,9:16
 
 module-export-1.js:11:11
 Flags:
-(property) exports: string
+string
 module-export-1.js:11:10,11:16
 
 module-export-1.js:14:9
 Flags:
-(property) exports: number | string
+number | string
 module-export-1.js:14:8,14:14
 
 module-import.js:3:7
@@ -834,27 +834,27 @@ module-export-0.js:3:20,3:20
 
 module-export-1.js:3:8
 Flags: --do_not_use_typed_AST_for_imports
-(property) exports: number
+number
 module-export-1.js:3:8,3:14
 
 module-export-1.js:5:9
 Flags: --do_not_use_typed_AST_for_imports
-(property) exports: number
+number
 module-export-1.js:5:8,5:14
 
 module-export-1.js:9:10
 Flags: --do_not_use_typed_AST_for_imports
-(property) exports: string
+string
 module-export-1.js:9:10,9:16
 
 module-export-1.js:11:11
 Flags: --do_not_use_typed_AST_for_imports
-(property) exports: string
+string
 module-export-1.js:11:10,11:16
 
 module-export-1.js:14:9
 Flags: --do_not_use_typed_AST_for_imports
-(property) exports: number | string
+number | string
 module-export-1.js:14:8,14:14
 
 module-import.js:3:7

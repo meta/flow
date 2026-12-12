@@ -48,20 +48,20 @@ Cannot instantiate `EnumValue` because in type argument `TRepresentationType`: [
                          ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:127:32
-   127| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
+   <BUILTINS>/misc.js:101:32
+   101| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
                                        ^^^^^^ [2]
-   <BUILTINS>/misc.js:127:41
-   127| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
+   <BUILTINS>/misc.js:101:41
+   101| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
                                                 ^^^^^^ [3]
-   <BUILTINS>/misc.js:127:50
-   127| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
+   <BUILTINS>/misc.js:101:50
+   101| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
                                                          ^^^^^^ [4]
-   <BUILTINS>/misc.js:127:59
-   127| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
+   <BUILTINS>/misc.js:101:59
+   101| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
                                                                   ^^^^^^^ [5]
-   <BUILTINS>/misc.js:127:69
-   127| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
+   <BUILTINS>/misc.js:101:69
+   101| type EnumRepresentationTypes = string | number | symbol | boolean | bigint;
                                                                             ^^^^^^ [6]
 
 
@@ -143,8 +143,8 @@ Cannot cast `x` to `EnumValue<boolean>` because in the enum's representation typ
           ^
 
 References:
-   <BUILTINS>/misc.js:141:16
-   141| > = $EnumValue<TRepresentationType>;
+   <BUILTINS>/misc.js:115:16
+   115| > = $EnumValue<TRepresentationType>;
                        ^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:35:18
     35|   x as EnumValue<boolean>; // ERROR
@@ -161,8 +161,8 @@ Cannot cast `x` to `EnumValue<boolean>` because in the enum's representation typ
           ^
 
 References:
-   <BUILTINS>/misc.js:141:16
-   141| > = $EnumValue<TRepresentationType>;
+   <BUILTINS>/misc.js:115:16
+   115| > = $EnumValue<TRepresentationType>;
                        ^^^^^^^^^^^^^^^^^^^ [1]
    abstract-enum-value.js:35:18
     35|   x as EnumValue<boolean>; // ERROR
@@ -235,8 +235,8 @@ Cannot instantiate `Enum` because in type argument `TEnumValue`: `boolean` [1] i
                       ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/misc.js:158:34
-   158| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
+   <BUILTINS>/misc.js:132:34
+   132| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
                                          ^^^^^^^^^^^ [2]
 
 
@@ -267,11 +267,11 @@ Cannot cast `x` to `Enum<EnumValue<boolean>>` because in type argument `TEnumVal
           ^
 
 References:
-   <BUILTINS>/misc.js:158:15
-   158| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
+   <BUILTINS>/misc.js:132:15
+   132| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
                       ^^^^^^^^^^ [1]
-   <BUILTINS>/misc.js:140:7
-   140|   out TRepresentationType extends EnumRepresentationTypes = EnumRepresentationTypes
+   <BUILTINS>/misc.js:114:7
+   114|   out TRepresentationType extends EnumRepresentationTypes = EnumRepresentationTypes
               ^^^^^^^^^^^^^^^^^^^ [2]
    abstract-enum.js:15:35
     15|   declare const x: Enum<EnumValue<string>>;
@@ -291,8 +291,8 @@ Cannot cast `x` to `Enum<E>` because in type argument `TEnumValue` [1]: `EnumVal
           ^
 
 References:
-   <BUILTINS>/misc.js:158:15
-   158| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
+   <BUILTINS>/misc.js:132:15
+   132| type Enum<out TEnumValue extends EnumValue<> = EnumValue<>> = $Enum<TEnumValue>;
                       ^^^^^^^^^^ [1]
    abstract-enum.js:15:25
     15|   declare const x: Enum<EnumValue<string>>;
@@ -2254,8 +2254,8 @@ Cannot expect `Generator<void, number, void>` as the return type of generator fu
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   <BUILTINS>/misc.js:242:32
-   242| interface Generator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:216:32
+   216| interface Generator<out T, out TReturn, in TNext> {}
                                        ^^^^^^^ [1]
    exhaustive-check-implicit-return.js:201:36
    201| function* u(x: E): Generator<void, number, void> { // Error: switch isn't exhaustive
@@ -2287,8 +2287,8 @@ incompatible with `undefined` [3]. [incompatible-type]
                                 ^^^^^^^^^^^^^^^ [3]
 
 References:
-   <BUILTINS>/misc.js:195:23
-   195| interface Promise<out T = unknown> {}
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
                               ^ [1]
    exhaustive-check-implicit-return.js:208:33
    208| async function v(x: E): Promise<number> { // Error: switch isn't exhaustive
@@ -2417,22 +2417,22 @@ subtype of `E` [3]. In **rare** cases, these types may have overlapping values b
 that happens, you can cast one side to the union of both types to pass the flow check.  [invalid-compare]
 
    exhaustive-check.js:80:3
-    80|   case E.isValid: break; // Error
-          ^^^^^^^^^^^^^^
+   80|   case E.isValid: break; // Error
+         ^^^^^^^^^^^^^^
 
 References:
    exhaustive-check.js:68:9
-    68| switch (x)  {
-                ^ [1]
+   68| switch (x)  {
+               ^ [1]
    exhaustive-check.js:80:8
-    80|   case E.isValid: break; // Error
-               ^^^^^^^^^ [2]
+   80|   case E.isValid: break; // Error
+              ^^^^^^^^^ [2]
    exhaustive-check.js:3:6
-     3| enum E {
-             ^ [3]
-   <BUILTINS>/misc.js:100:3
-   100|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+    3| enum E {
+            ^ [3]
+   <BUILTINS>/misc.js:74:3
+   74|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:80:8
@@ -3113,20 +3113,20 @@ Cannot get `E.nonExistent` because property `nonExistent` is missing in
 [prop-missing]
 
    methods.js:29:3
-    29| E.nonExistent; // Error
-          ^^^^^^^^^^^
+   29| E.nonExistent; // Error
+         ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:97:59
-                                                                  v
-    97| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
-    98|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
-    99|   getName(this: TEnum, input: TEnumValue): string,
-   100|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
-   101|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
-   102|   __proto__: null,
-   103| }
-        ^ [1]
+   <BUILTINS>/misc.js:71:59
+                                                                 v
+   71| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
+   72|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
+   73|   getName(this: TEnum, input: TEnumValue): string,
+   74|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
+   75|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
+   76|   __proto__: null,
+   77| }
+       ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- methods.js:32:3
@@ -3136,20 +3136,20 @@ Cannot call `E.nonExistent` because property `nonExistent` is missing in
 [prop-missing]
 
    methods.js:32:3
-    32| E.nonExistent(); // Error
-          ^^^^^^^^^^^
+   32| E.nonExistent(); // Error
+         ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:97:59
-                                                                  v
-    97| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
-    98|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
-    99|   getName(this: TEnum, input: TEnumValue): string,
-   100|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
-   101|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
-   102|   __proto__: null,
-   103| }
-        ^ [1]
+   <BUILTINS>/misc.js:71:59
+                                                                 v
+   71| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
+   72|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
+   73|   getName(this: TEnum, input: TEnumValue): string,
+   74|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
+   75|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
+   76|   __proto__: null,
+   77| }
+       ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- methods.js:35:3
@@ -3173,20 +3173,20 @@ Cannot call `E.A` because property `A` is missing in
 [prop-missing]
 
    methods.js:38:3
-    38| E.A(); // Error
-          ^
+   38| E.A(); // Error
+         ^
 
 References:
-   <BUILTINS>/misc.js:97:59
-                                                                  v
-    97| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
-    98|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
-    99|   getName(this: TEnum, input: TEnumValue): string,
-   100|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
-   101|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
-   102|   __proto__: null,
-   103| }
-        ^ [1]
+   <BUILTINS>/misc.js:71:59
+                                                                 v
+   71| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
+   72|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
+   73|   getName(this: TEnum, input: TEnumValue): string,
+   74|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
+   75|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
+   76|   __proto__: null,
+   77| }
+       ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- methods.js:41:3
@@ -3196,20 +3196,20 @@ Cannot call `E.toString` because property `toString` is missing in
 [prop-missing]
 
    methods.js:41:3
-    41| E.toString(); // Error
-          ^^^^^^^^
+   41| E.toString(); // Error
+         ^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:97:59
-                                                                  v
-    97| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
-    98|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
-    99|   getName(this: TEnum, input: TEnumValue): string,
-   100|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
-   101|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
-   102|   __proto__: null,
-   103| }
-        ^ [1]
+   <BUILTINS>/misc.js:71:59
+                                                                 v
+   71| type $EnumProto<TEnum, TEnumValue, TRepresentationType> = {
+   72|   cast(this: TEnum, input: ?TRepresentationType): undefined | TEnumValue,
+   73|   getName(this: TEnum, input: TEnumValue): string,
+   74|   isValid(this: TEnum, input: ?TRepresentationType | TEnumValue): boolean,
+   75|   members(this: TEnum): IteratorObject<TEnumValue, BuiltinIteratorReturn, unknown>,
+   76|   __proto__: null,
+   77| }
+       ^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- methods.js:44:1
@@ -3221,8 +3221,8 @@ Cannot cast `E.getName(...)` to `boolean` because `string` [1] is incompatible w
        ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:99:44
-   99|   getName(this: TEnum, input: TEnumValue): string,
+   <BUILTINS>/misc.js:73:44
+   73|   getName(this: TEnum, input: TEnumValue): string,
                                                   ^^^^^^ [1]
    methods.js:44:19
    44| E.getName(E.B) as boolean; // Error - wrong type

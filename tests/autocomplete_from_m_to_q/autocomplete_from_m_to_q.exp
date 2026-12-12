@@ -424,13 +424,11 @@ Flags: --pretty
     {"name":"escape","type":"(string: string) => string"},
     {"name":"eval","type":"(x: string) => any"},
     {"name":"EvalError","type":"EvalErrorConstructor"},
-    {"name":"exports","type":"{writeonly [key: string]: unknown}"},
     {"name":"FinalizationRegistry","type":"FinalizationRegistryConstructor"},
     {"name":"Float16Array","type":"Float16ArrayConstructor"},
     {"name":"Float32Array","type":"Float32ArrayConstructor"},
     {"name":"Float64Array","type":"Float64ArrayConstructor"},
     {"name":"Function","type":"FunctionConstructor"},
-    {"name":"global","type":"any"},
     {"name":"globalThis","type":"typeof globalThis"},
     {"name":"Infinity","type":"number"},
     {"name":"Int16Array","type":"Int16ArrayConstructor"},
@@ -443,10 +441,6 @@ Flags: --pretty
     {"name":"JSON","type":"JSON"},
     {"name":"Map","type":"MapConstructor"},
     {"name":"Math","type":"Math"},
-    {
-      "name":"module",
-      "type":"{children: Array<any>, exports: any, filename: string, id: string, isPreloading: boolean, loaded: boolean, parent: any, path: string, paths: Array<string>, require(id: string): any, ...}"
-    },
     {"name":"NaN","type":"number"},
     {"name":"Number","type":"NumberConstructor"},
     {"name":"Object","type":"ObjectConstructor"},
@@ -465,10 +459,6 @@ Flags: --pretty
     {"name":"ReferenceError","type":"ReferenceErrorConstructor"},
     {"name":"Reflect","type":"typeof Reflect"},
     {"name":"RegExp","type":"RegExpConstructor"},
-    {
-      "name":"require",
-      "type":"{(id: string): any, cache: any, main: {children: Array<any>, exports: any, filename: string, id: string, isPreloading: boolean, loaded: boolean, parent: any, path: string, paths: Array<string>, require(id: string): any, ...}, resolve: (id: string, options?: {paths?: Array<string>, ...}) => string, ...}"
-    },
     {"name":"Set","type":"SetConstructor"},
     {
       "name":"setInterval",

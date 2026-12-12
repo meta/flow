@@ -67,8 +67,8 @@ Cannot get `React.unstable_AsyncMode` because property `unstable_AsyncMode` is m
                                         ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/prelude.js:90:16
-   90| declare module 'react' {
+   <BUILTINS>/prelude.js:83:16
+   83| declare module 'react' {
                       ^^^^^^^ [1]
 
 

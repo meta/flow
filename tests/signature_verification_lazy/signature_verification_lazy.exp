@@ -47,12 +47,12 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 
 ===== suppressed signature-verification error should not be reported after focus-checking bad_module_export.js: =====
-Error ---------------------------------------------------------------------------------------- bad_module_export.js:4:13
+Error ----------------------------------------------------------------------------------------- bad_module_export.js:4:3
 
-`module` may only be used as part of a legal top level export statement [invalid-export]
+Exports can only appear at the top level [invalid-export]
 
-   4|   const x = module.exports;
-                  ^^^^^^
+   4|   module.exports = 1;
+        ^^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- parse_error.js:6:10
@@ -71,12 +71,12 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 
 ===== unsuppressed signature-verification error should be reported after focus-checking signature_verification_error.js: =====
-Error ---------------------------------------------------------------------------------------- bad_module_export.js:4:13
+Error ----------------------------------------------------------------------------------------- bad_module_export.js:4:3
 
-`module` may only be used as part of a legal top level export statement [invalid-export]
+Exports can only appear at the top level [invalid-export]
 
-   4|   const x = module.exports;
-                  ^^^^^^
+   4|   module.exports = 1;
+        ^^^^^^^^^^^^^^
 
 
 Error ---------------------------------------------------------------------------------------------- parse_error.js:6:10
@@ -104,12 +104,12 @@ To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 
 ===== unsuppressed signature-verification error in file which is part of a cycle should be reported when focusing on another part of the cycle =====
-Error ---------------------------------------------------------------------------------------- bad_module_export.js:4:13
+Error ----------------------------------------------------------------------------------------- bad_module_export.js:4:3
 
-`module` may only be used as part of a legal top level export statement [invalid-export]
+Exports can only appear at the top level [invalid-export]
 
-   4|   const x = module.exports;
-                  ^^^^^^
+   4|   module.exports = 1;
+        ^^^^^^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- cycleC.js:5:31

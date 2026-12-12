@@ -86,12 +86,12 @@ The Flow server is currently in lazy mode and is only checking 9/9 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Status after focusing dependents:
-Error ------------------------------------------------------------------------------------------- invalid_export.js:8:13
+Error -------------------------------------------------------------------------------------------- invalid_export.js:8:3
 
-`module` may only be used as part of a legal top level export statement [invalid-export]
+Exports can only appear at the top level [invalid-export]
 
-   8|   const x = module.exports;
-                  ^^^^^^
+   8|   module.exports = 1;
+        ^^^^^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------- signature_verification_error.js:8:31
